@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
@@ -7,6 +8,8 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Features.StartSession;
+using Aw.Sindri.Host;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Callers;
@@ -65,6 +68,9 @@ public sealed class RemoteStartSessionTests : IAsyncLifetime
         Assert.True(started.Status == HttpStatusCode.OK, started.Body);
         using var answer = JsonDocument.Parse(started.Body);
         Assert.Equal(["actId", "id", "state"], answer.RootElement.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        var read = AwJson.Deserialize<StartedSession>(System.Text.Encoding.UTF8.GetBytes(started.Body), SindriJson.CreateOptions());
+        Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
+        Assert.Null(read.Value.Host);
         _ = Assert.Single(_tmux.Started);
         var events = (await _host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(0, 500, Token)).Value;
         Assert.Equal("remote:" + id.Value, Assert.Single(events, static e => string.Equals(e.Envelope.Type, EventTypes.AgentOp, StringComparison.Ordinal)).Envelope.Actor);

@@ -14,6 +14,7 @@ public sealed class SindriApiClientAgentStartTests
 {
     private static readonly Uri _api = new("http://127.0.0.1:7410/");
     private const string Started = """{"id":"sindri-act00000001","actId":"act00000001","state":"starting","host":{"socket":"/tmp/tmux-1000/sindri-launch","session":"sindri-act00000001","pane":"%4"}}""";
+    private const string StartedForDevice = """{"id":"sindri-act00000001","actId":"act00000001","state":"starting"}""";
     private const string NotSignedIn = """{"type":"about:blank","title":"SND-AGENT-013","status":400,"detail":"Codex is not signed in (fix: codex login)","command":"codex login"}""";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -32,6 +33,15 @@ public sealed class SindriApiClientAgentStartTests
         Assert.Equal((HttpMethod.Post, "/sindri/sessions"), (canned.Methods[0], canned.Seen[0].AbsolutePath));
         Assert.Equal(("sindri", "claude-code", "-fix it", true, "act00000001"), (sent.GetProperty("repo").GetString(), sent.GetProperty("agent").GetString(), sent.GetProperty("prompt").GetString(), sent.GetProperty("worktree").GetBoolean(), sent.GetProperty("actId").GetString()));
         Assert.Equal(new AgentStartedView("sindri-act00000001", "act00000001", "starting", new AgentStartedHost("/tmp/tmux-1000/sindri-launch", "sindri-act00000001", "%4")), started.Value);
+    }
+
+    [Fact]
+    public async Task Start_reads_the_answer_a_paired_device_gets_which_has_no_host()
+    {
+        var started = await Client(new Canned(HttpStatusCode.OK, StartedForDevice)).Start(_api, new StartAgentRequest("sindri", "claude-code", Prompt: null, Worktree: false, "act00000001"), Token);
+
+        Assert.True(started.IsSuccess, started.IsError ? started.Error.ToString() : null);
+        Assert.Equal(("sindri-act00000001", null), (started.Value.Id, started.Value.Host));
     }
 
     [Fact]
