@@ -71,7 +71,6 @@ using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Infrastructure.Resources;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
-using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Skills;
@@ -290,13 +289,4 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
     private static HttpClient NoRedirectClient() => new(_noRedirect, disposeHandler: false);
 
     private static readonly SocketsHttpHandler _noRedirect = new() { AllowAutoRedirect = false };
-
-    /// <summary>
-    /// Makes the secret-pointer resolver (env:, file:, keychain:, op:) over <paramref name="environment"/>, for Composition to
-    /// build before the container exists (context spec §4 "Secrets"); AddSindriInfrastructure registers the same kind.
-    /// </summary>
-    /// <param name="environment">Reads an env: pointer's variable. Nothing else is read from it.</param>
-    /// <returns>The resolver.</returns>
-    public static ISecretPointers CreateSecretPointers(Func<string, string?> environment)
-        => new PointerSecrets(environment, new ProcessToolRunner());
 }
