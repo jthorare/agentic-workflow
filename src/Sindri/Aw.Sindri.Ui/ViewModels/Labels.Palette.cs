@@ -69,9 +69,10 @@ internal static partial class Labels
     internal static string PaletteUnread(string sources) => "Couldn't read: " + sources;
 
     /// <summary>The offer when nothing is found.</summary>
+    /// <param name="board">The board's name.</param>
     /// <param name="title">The typed words.</param>
     /// <returns>The words.</returns>
-    internal static string PaletteNewCard(string title) => "Add a card: " + title;
+    internal static string PaletteNewCard(string board, string title) => "Add a card to " + board + ": " + title;
 
     /// <summary>A cli-only entry's status: "Copy: sindri doctor".</summary>
     /// <param name="cli">The catalog's CLI.</param>

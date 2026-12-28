@@ -46,6 +46,21 @@ public sealed class LinearSubtaskStoreTests : IDisposable
         Assert.Equal(["ENG-2", "ENG-3"], found.Select(static s => s.Identifier), StringComparer.Ordinal);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task Titles_come_newest_first_for_the_issues_the_caller_may_see_and_no_more_than_asked()
+    {
+        await Seed();
+        var store = new SqliteLinearIssueStore(_world.Database);
+
+        var all = (await store.Titles(10, Audience("linear:team-a"), Ct)).Value;
+        var one = (await store.Titles(1, Audience("linear:team-a"), Ct)).Value;
+        var unseen = (await store.Titles(10, Audience("linear:team-b"), Ct)).Value;
+
+        Assert.Equal(["ENG-1", "ENG-2", "ENG-3"], all.Select(static t => t.Identifier).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(all[0], Assert.Single(one));
+        Assert.Empty(unseen);
+    }
+
     private static RecordAudience Audience(string key) => new(new HashSet<AudienceKey> { AudienceKey.From(key) }, new HashSet<RecordKey>());
 
     private async Task Seed()

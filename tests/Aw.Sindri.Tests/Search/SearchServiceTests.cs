@@ -94,6 +94,27 @@ public sealed class SearchServiceTests
         Assert.Equal(8, found.PullRequests.Count);
     }
 
+    [Theory]
+    [InlineData("utf-0")]
+    [InlineData("notification-2")]
+    public async Task Words_shaped_like_a_key_that_is_none_still_search_the_titles(string query)
+    {
+        _ = _issues.WithIssues(LinearIssueRows.Row("ENG-7", assignee: null) with { Title = "Fix " + query + " in the export" });
+
+        var found = await Search(query);
+
+        Assert.Equal("ENG-7", Assert.Single(found.Issues).Key);
+        Assert.Empty(found.Failed);
+    }
+
+    [Fact]
+    public async Task Only_titles_are_read_not_pages_of_whole_issues()
+    {
+        _ = await Search("title");
+
+        Assert.Equal((1, 0), (_issues.TitleReads, _issues.Asked.Count));
+    }
+
     [Fact]
     public async Task A_source_that_fails_is_named_and_the_other_still_answers()
     {

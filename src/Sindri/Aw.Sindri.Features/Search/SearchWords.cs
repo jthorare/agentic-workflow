@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Aw.Context.Core.Linear;
 
 namespace Aw.Sindri.Features.Search;
 
@@ -30,7 +31,7 @@ internal sealed partial class SearchWords
         get
         {
             var found = IsLink ? LinkedKey().Match(_path) : TypedKey().Match(_text);
-            return found.Success ? found.Groups["key"].Value.ToUpperInvariant() : null;
+            return found.Success && LinearIssueKey.Parse(found.Groups["key"].Value) is { IsSuccess: true } key ? key.Value.ToString() : null;
         }
     }
 

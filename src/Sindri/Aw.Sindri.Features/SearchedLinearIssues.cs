@@ -8,8 +8,7 @@ namespace Aw.Sindri.Features;
 /// <param name="issues">The stored issues.</param>
 internal sealed class SearchedLinearIssues(ILinearIssueFacts issues) : ISearchedIssues
 {
-    private const int PageSize = 200;
-    private const int MostPages = 5;
+    private const int Newest = 1000;
 
     public async ValueTask<Result<IReadOnlyList<SearchIssueView>>> Stored(string? key, CancellationToken cancellationToken)
     {
@@ -30,22 +29,22 @@ internal sealed class SearchedLinearIssues(ILinearIssueFacts issues) : ISearched
             return named.Error;
         }
 
-        var newest = await Newest(cancellationToken).ConfigureAwait(false);
+        var newest = await issues.Titles(Newest, cancellationToken).ConfigureAwait(false);
         if (newest.IsError)
         {
             return newest.Error;
         }
 
-        var rows = named.Value.Concat(newest.Value).DistinctBy(static r => r.Record, StringComparer.Ordinal);
-        return Results.Success<IReadOnlyList<SearchIssueView>>([.. rows.Select(static r => new SearchIssueView(r.Key, r.Title, r.State.Name, r.Url))]);
+        var rows = named.Value.Concat(newest.Value.Select(static t => new SearchIssueView(t.Identifier, t.Title, t.StateRaw ?? t.StateType ?? string.Empty, t.Url)));
+        return Results.Success<IReadOnlyList<SearchIssueView>>([.. rows.DistinctBy(static r => r.Key, StringComparer.Ordinal)]);
     }
 
-    // the issue the key names may be older than every page read
-    private async ValueTask<Result<IReadOnlyList<LinearIssueRowView>>> Named(string? key, CancellationToken cancellationToken)
+    // the issue the key names may be older than the newest read
+    private async ValueTask<Result<IReadOnlyList<SearchIssueView>>> Named(string? key, CancellationToken cancellationToken)
     {
         if (key is null)
         {
-            return Results.Success<IReadOnlyList<LinearIssueRowView>>([]);
+            return Results.Success<IReadOnlyList<SearchIssueView>>([]);
         }
 
         var read = await issues.Detail(key, cancellationToken).ConfigureAwait(false);
@@ -54,31 +53,6 @@ internal sealed class SearchedLinearIssues(ILinearIssueFacts issues) : ISearched
             return read.Error;
         }
 
-        return Results.Success<IReadOnlyList<LinearIssueRowView>>(read.Value is { Removed: false } detail ? [detail.Row] : []);
-    }
-
-    private async ValueTask<Result<IReadOnlyList<LinearIssueRowView>>> Newest(CancellationToken cancellationToken)
-    {
-        var filter = new LinearIssueFactsFilter(Team: null, Assignee: null, StateTypes: null, Project: null, Cycle: null, PageSize);
-        List<LinearIssueRowView> rows = [];
-        LinearIssuePosition? position = null;
-        for (var page = 0; page < MostPages; page++)
-        {
-            var read = await issues.Issues(filter, position, cancellationToken).ConfigureAwait(false);
-            if (read.IsError)
-            {
-                return read.Error;
-            }
-
-            rows.AddRange(read.Value.Issues);
-            if (!read.Value.More || read.Value.Issues.Count == 0)
-            {
-                break;
-            }
-
-            position = new LinearIssuePosition(read.Value.Issues[^1].UpdatedAt, read.Value.Issues[^1].Record);
-        }
-
-        return Results.Success<IReadOnlyList<LinearIssueRowView>>(rows);
+        return Results.Success<IReadOnlyList<SearchIssueView>>(read.Value is { Removed: false, Row: var row } ? [new SearchIssueView(row.Key, row.Title, row.State.Name, row.Url)] : []);
     }
 }

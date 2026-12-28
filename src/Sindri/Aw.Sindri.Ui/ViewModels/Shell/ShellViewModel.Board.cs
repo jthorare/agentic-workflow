@@ -93,20 +93,25 @@ internal sealed partial class ShellViewModel
     // The palette's cards (issue 6445): the ones the board has read, those its filter hides too.
     private List<BoardCardViewModel> HeldCards() => [.. Board.Columns.SelectMany(static column => column.All)];
 
-    private bool HasBoardColumn() => Board.IsEnabled && Board.HasBoard && Board.Columns.Count > 0;
+    private string? CardBoard() => Board.IsEnabled && Board.HasBoard && Board.Columns.Count > 0 ? Board.BoardName : null;
 
-    // The palette's "Add a card": the board's own form, filled and sent, so a refusal stays on the form with the title in it.
-    private void AddPaletteCard(string title)
+    // The palette's "Add a card", sent from a form of its own so a draft in the column's form keeps its words and its agent.
+    private async Task AddPaletteCard(string title)
     {
         if (!OpenBoard() || Board.Columns.Count == 0)
         {
             return;
         }
 
-        var column = Board.Columns[0];
-        column.BeginAddCard();
-        column.NewCardTitle = title;
-        _ = Board.SubmitAddCard(column, CancellationToken.None);
+        var sent = new BoardColumnViewModel(Board.Columns[0].Key) { NewCardTitle = title };
+        await Board.SubmitAddCard(sent, CancellationToken.None).ConfigureAwait(true);
+
+        // why: a refused card's title must not be lost, so it goes to the column's form when that one is free
+        if (sent.NewCardTitle.Length > 0 && Board.Columns.Count > 0 && Board.Columns[0] is { IsAddingCard: false } column)
+        {
+            column.BeginAddCard();
+            (column.NewCardTitle, column.AddProblem) = (sent.NewCardTitle, sent.AddProblem);
+        }
     }
 
     private void OpenHeldCard(BoardCardViewModel card)
