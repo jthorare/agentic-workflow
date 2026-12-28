@@ -22,7 +22,7 @@
   <v:NearItems x:Name="RowList" Source="{Binding Rows}" AllRows="{DynamicResource Phone.ReadsAloud}">
     <ItemsControl.ItemsPanel>
       <ItemsPanelTemplate>
-        <v:ChatRows />
+        <v:ChatRows BodySize="{DynamicResource Phone.Size.Body}" TextSize="{DynamicResource Phone.Size.Text}" CaptionSize="{DynamicResource Phone.Size.Caption}" />
       </ItemsPanelTemplate>
     </ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate>

@@ -113,6 +113,61 @@ public sealed class PickListNearTests
         window.Close();
     });
 
+    // why: every row is as high as the next, so a row added or taken above changes nothing about the list's height
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_read_that_adds_or_takes_one_row_above_keeps_the_top_row(bool adds) => OnUi(() =>
+    {
+        var (window, items, panes) = Show();
+        ScrollTo(window, 500);
+        var (row, share) = Top(window);
+
+        if (adds)
+        {
+            items.Insert(0, new Card("new"));
+        }
+        else
+        {
+            items.RemoveAt(0);
+        }
+
+        panes.Update();
+        Dispatcher.UIThread.RunJobs();
+
+        AssertTop(window, row, share);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_row_that_arrives_at_the_end_of_20_is_built_without_a_scroll() => OnUi(() =>
+    {
+        var (window, items, panes) = Show(count: 20);
+        ScrollTo(window, Scroll(window).Extent.Height);
+
+        items.Add(new Card("20"));
+        panes.Update();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(21, Built(window).Count);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Another_column_starts_with_a_few_rows_built_again() => OnUi(() =>
+    {
+        var (window, items, panes) = Show();
+        ToEnd(window);
+
+        items.Clear();
+        items.AddRange(Enumerable.Range(Cards, Cards).Select(static i => new Card(i.ToString(CultureInfo.InvariantCulture))));
+        panes.Update();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.InRange(Built(window).Count, 10, Few);
+        window.Close();
+    });
+
     [Fact]
     public Task The_picked_row_far_down_is_built_and_brought_into_view() => OnUi(() =>
     {
@@ -153,9 +208,9 @@ public sealed class PickListNearTests
         window.Close();
     });
 
-    private static (Window Window, List<IListed> Items, ListDetail Panes) Show(double width = 381)
+    private static (Window Window, List<IListed> Items, ListDetail Panes) Show(double width = 381, int count = Cards)
     {
-        List<IListed> items = [.. Enumerable.Range(0, Cards).Select(static i => new Card(i.ToString(CultureInfo.InvariantCulture)))];
+        List<IListed> items = [.. Enumerable.Range(0, count).Select(static i => new Card(i.ToString(CultureInfo.InvariantCulture)))];
         var panes = new ListDetail(items, pages: true) { IsWide = width >= 700 };
         var window = new Window { Width = width, Height = 600, Content = new ScrollViewer { Content = new PickList { DataContext = panes } } };
         window.Show();

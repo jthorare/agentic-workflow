@@ -25,6 +25,9 @@ public sealed partial class MateChatOlderViewTests
 
         public int Size { get; init; } = 50;
 
+        // the first message is long enough to have a "Show all" button
+        public bool LongFirst { get; init; }
+
         private TaskCompletionSource<Result<MateMessagesView>>? _first;
 
         public Task<Result<MateMessagesView>> Read()
@@ -73,7 +76,7 @@ public sealed partial class MateChatOlderViewTests
         private MateMessagesView Part(int before)
         {
             var from = Math.Max(1, before - Size);
-            return new MateMessagesView("a", "idle", [.. Enumerable.Range(from, before - from).Select(i => Said(i, words))], from > 1, Before: (Silent || before <= count) && from > 1 ? from : null);
+            return new MateMessagesView("a", "idle", [.. Enumerable.Range(from, before - from).Select(i => Said(i, LongFirst && i == 1 ? 200 : words))], from > 1, Before: (Silent || before <= count) && from > 1 ? from : null);
         }
     }
 }

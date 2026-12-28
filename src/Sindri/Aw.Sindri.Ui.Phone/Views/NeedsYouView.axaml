@@ -62,7 +62,7 @@
       <v:NearItems x:Name="Stacked" Step="4" Source="{Binding Panes.Stacked}" AllRows="{DynamicResource Phone.ReadsAloud}" ItemTemplate="{StaticResource Card}">
         <v:NearItems.ItemsPanel>
           <ItemsPanelTemplate>
-            <v:ChatRows />
+            <v:ChatRows BodySize="{DynamicResource Phone.Size.Body}" TextSize="{DynamicResource Phone.Size.Text}" CaptionSize="{DynamicResource Phone.Size.Caption}" />
           </ItemsPanelTemplate>
         </v:NearItems.ItemsPanel>
       </v:NearItems>

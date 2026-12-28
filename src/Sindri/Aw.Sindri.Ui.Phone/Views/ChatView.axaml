@@ -1,16 +1,16 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
+             xmlns:c="using:Aw.Sindri.Ui.Phone.Chat"
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
-             x:Class="Aw.Sindri.Ui.Phone.Views.MateChatView"
-             x:DataType="m:MateChat">
-  <!-- The chat with the Mate (mobile mockup 9): your messages right, the Mate's left, the box below. -->
+             x:Class="Aw.Sindri.Ui.Phone.Views.ChatView"
+             x:DataType="c:ChatTalk">
+  <!-- A chat with an agent (mobile mockup 9): your messages right, its left, the box below. The words come from the chat, the rest from the page around it. -->
   <UserControl.Resources>
-    <x:Double x:Key="Mate.BubbleWidth">300</x:Double>
+    <x:Double x:Key="Chat.BubbleWidth">300</x:Double>
     <!-- Transient: the menu takes no focus, so an open keyboard stays and the chat does not move under it. -->
-    <MenuFlyout x:Key="Mate.Copy" Placement="Custom" ShowMode="Transient">
+    <MenuFlyout x:Key="Chat.Copy" Placement="Custom" ShowMode="Transient">
       <MenuItem Header="Copy" Focusable="False" MinHeight="44" MinWidth="88" FontSize="{DynamicResource Phone.Size.Body}" />
     </MenuFlyout>
   </UserControl.Resources>
@@ -67,20 +67,28 @@
   </UserControl.Styles>
   <!-- The talk, what waits for you, then the box. A question or a note that leaves the talk no room leads the page, which then scrolls. -->
   <l:PageScroll Margin="0,0,0,8" HorizontalScrollBarVisibility="Disabled">
-    <l:FirstThenRest FirstBelow="True" MayScroll="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ChatMayScroll, FallbackValue=False}"
-                     Leads="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ChatLeads, FallbackValue={x:Null}}">
+    <l:FirstThenRest FirstBelow="True" MayScroll="{Binding $parent[v:ChatView].Host.ChatMayScroll, FallbackValue=False}"
+                     Leads="{Binding $parent[v:ChatView].Host.ChatLeads, FallbackValue={x:Null}}">
       <ScrollViewer Margin="16,0,16,0" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="6">
-          <TextBlock Classes="phone-caption" Text="Working…" IsVisible="{Binding IsWorking}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="phone-caption" Text="{Binding Subject.Working}" AutomationProperties.LiveSetting="Polite">
+            <TextBlock.IsVisible>
+              <!-- A page that says so elsewhere has no words here, and an empty line must take no room. -->
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="IsWorking" />
+                <Binding Path="Subject.Working" Converter="{x:Static ObjectConverters.IsNotNull}" />
+              </MultiBinding>
+            </TextBlock.IsVisible>
+          </TextBlock>
           <Border Classes="phone-card asking" Padding="12" IsVisible="{Binding IsAsking}">
             <StackPanel Spacing="8">
-              <TextBlock Classes="phone-strong" Text="The Mate is asking you something" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-              <Button Classes="phone small" Classes.primary="{Binding !$parent[v:PhoneMateView].((m:MateTab)DataContext).Mate.IsAsking, FallbackValue=True}" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
+              <TextBlock Classes="phone-strong" Text="{Binding Subject.Asks}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <Button Classes="phone small" Classes.primary="{Binding $parent[v:ChatView].Host.AskingIsMain, FallbackValue=False}" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:ChatView].Host.OpenTerminal}" IsVisible="{Binding $parent[v:ChatView].Host.OffersTerminal, FallbackValue=False}" />
             </StackPanel>
           </Border>
           <TextBlock Classes="phone-text" Classes.refused="{Binding IsRefused}" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
           <Panel IsVisible="{Binding NeedsTerminal}">
-            <Button Classes="phone small" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OpenTerminal}" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).OffersTerminal, FallbackValue=False}" />
+            <Button Classes="phone small" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:ChatView].Host.OpenTerminal}" IsVisible="{Binding $parent[v:ChatView].Host.OffersTerminal, FallbackValue=False}" />
           </Panel>
         </StackPanel>
       </ScrollViewer>
@@ -93,14 +101,15 @@
             <ItemsControl x:Name="Talk">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <v:ChatRows RowWidth="{DynamicResource Mate.BubbleWidth}" />
+                  <v:ChatRows RowWidth="{DynamicResource Chat.BubbleWidth}" BodySize="{DynamicResource Phone.Size.Body}"
+                              TextSize="{DynamicResource Phone.Size.Text}" CaptionSize="{DynamicResource Phone.Size.Caption}" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.DataTemplates>
-                <DataTemplate x:DataType="m:MateDivider">
+                <DataTemplate x:DataType="c:ChatDivider">
                   <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" />
                 </DataTemplate>
-                <DataTemplate x:DataType="m:MateBubble">
+                <DataTemplate x:DataType="c:ChatBubble">
                   <StackPanel Classes="message" Classes.yours="{Binding IsYours}">
                     <Border Classes="bubble" Classes.yours="{Binding IsYours}">
                       <StackPanel Spacing="6">
@@ -120,7 +129,8 @@
                     </Border>
                     <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" />
                     <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}"
-                            IsEnabled="{Binding $parent[v:MateChatView].((m:MateChat)DataContext).CanRetry}" />
+                            IsEnabled="{Binding $parent[v:ChatView].((c:ChatTalk)DataContext).CanRetry}" />
+                    <Button Classes="phone small" Content="Dismiss" AutomationProperties.Name="Dismiss this message" Command="{Binding Dismiss}" IsVisible="{Binding CanDismiss}" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.DataTemplates>
@@ -136,12 +146,16 @@
         <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
       </Panel>
       <!-- First in line for the room that a keyboard leaves. Send stands beside the box, or under it at large text, and the keyboard never covers it while the box shows. -->
-      <v:BoxRow Margin="16,8,16,0" IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ShowsBox, FallbackValue=True}">
-        <!-- ReturnKeyType: Avalonia closes the keyboard after Done, Go, Send and Search. The box then keeps its focus, and no tap opens it again. -->
-        <TextBox x:Name="Message" Classes="phone compose" Padding="12,10" MaxHeight="160" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return"
-                 Text="{Binding Draft}" PlaceholderText="Message Mate" AutomationProperties.Name="Message Mate" />
-        <Button Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Send}" IsEnabled="{Binding CanSend}" Click="OnSend" />
-      </v:BoxRow>
+      <DockPanel IsVisible="{Binding $parent[v:ChatView].Host.ShowsFoot, FallbackValue=True}">
+        <TextBlock DockPanel.Dock="Top" Classes="phone-caption" Margin="16,8,16,0" TextWrapping="Wrap" Text="{Binding $parent[v:ChatView].Host.BoxLine, FallbackValue={x:Null}}"
+                   IsVisible="{Binding $parent[v:ChatView].Host.BoxLine, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" />
+        <v:BoxRow Margin="16,8,16,0" IsVisible="{Binding $parent[v:ChatView].Host.ShowsBox, FallbackValue=True}">
+          <!-- ReturnKeyType: Avalonia closes the keyboard after Done, Go, Send and Search. The box then keeps its focus, and no tap opens it again. -->
+          <TextBox x:Name="Message" Classes="phone compose" Padding="12,10" MaxHeight="160" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return"
+                   Text="{Binding Draft}" PlaceholderText="{Binding Subject.Box}" AutomationProperties.Name="{Binding Subject.Box}" />
+          <Button Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Send}" IsEnabled="{Binding CanSend}" Click="OnSend" />
+        </v:BoxRow>
+      </DockPanel>
     </l:FirstThenRest>
   </l:PageScroll>
 </UserControl>
