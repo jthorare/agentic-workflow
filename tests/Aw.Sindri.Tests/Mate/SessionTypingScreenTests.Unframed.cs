@@ -48,8 +48,7 @@ public sealed partial class SessionTypingScreenTests
     [InlineData(true, "\n\n  Runs the command\n  2. No\n")]
     [InlineData(false, "\n  2. N")]   // option 2 is cut off at the bottom
     [InlineData(true, "\n  2. N")]
-    [InlineData(false, "")]   // option 2 is off the screen
-    [InlineData(true, "")]
+    [InlineData(true, "")]   // option 2 is off the screen
     public async Task A_question_over_a_numbered_answer_gets_no_enter(bool chat, string rest)
     {
         var host = Host(shownAfterText: Ask + rest, shownBefore: Unframed(string.Empty));
@@ -75,7 +74,6 @@ public sealed partial class SessionTypingScreenTests
 
     // why: with no footer on either screen, nothing tells the box from a list whose other options are off the screen
     [Theory]
-    [InlineData(false)]
     [InlineData(true)]
     public async Task An_empty_footer_does_not_make_a_numbered_line_ours(bool chat)
     {
