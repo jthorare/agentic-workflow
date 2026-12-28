@@ -79,4 +79,19 @@ public sealed class StartSessionReplayTests : IDisposable
         Assert.Equal(SindriErrors.AgentPaneUnknown.Code, replay.Error.Code);
         Assert.Equal((1, 1, 1), (_r.Host.Started.Count, _r.Worktrees.Names.Count, Recorded()));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_replay_after_a_restart_in_the_middle_of_a_start_takes_over_the_session_it_left_running()
+    {
+        var left = new HostSession("sindri-" + Act, StartRig.RepoPath, ["claude"], new Dictionary<string, string>(StringComparer.Ordinal));
+        _ = await _r.Host.Start(left, TimeSpan.FromSeconds(4), Token);   // the first try made it and died before its event was written
+        var later = _r.Restarted();
+
+        var replay = await later.Handle(Request(), Token);
+        var again = await later.Handle(Request(), Token);
+
+        Assert.True(replay.IsSuccess, replay.IsError ? replay.Error.ToString() : null);
+        Assert.Equal(replay.Value, again.Value);
+        Assert.Equal((1, 0, 1, 1), (_r.Host.Started.Count, _r.Worktrees.Names.Count, _r.Host.LiveCount, Recorded()));
+    }
 }
