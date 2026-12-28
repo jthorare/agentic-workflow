@@ -33,7 +33,14 @@ internal sealed class FakeSession : ISessionSource, IChatMemory
 
     public KeptChat? Load() => Kept;
 
-    public void Save(KeptChat chat) => Kept = chat;
+    /// <summary>Gets every save, the oldest first.</summary>
+    internal List<KeptChat> Saves { get; } = [];
+
+    public void Save(KeptChat chat)
+    {
+        Kept = chat;
+        Saves.Add(chat);
+    }
 
     public Task<Result<SessionRead>> Read(long? after, string? conversation, CancellationToken cancellationToken)
     {

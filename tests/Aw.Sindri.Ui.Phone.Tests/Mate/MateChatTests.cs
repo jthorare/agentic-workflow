@@ -116,7 +116,7 @@ public sealed class MateChatTests
         await Say("push it");
 
         Assert.EndsWith(MateChatWords.LookThere, Bubble().Caption, StringComparison.Ordinal);
-        Assert.False(Bubble().CanRetry);
+        Assert.Equal((false, true), (Bubble().CanRetry, Bubble().CanDismiss));
         _chat.Shown(on: false);
     });
 

@@ -42,6 +42,17 @@ public sealed class RemoteSessionSourceTests : IDisposable
         Assert.Equal("Ready.", Assert.Single(read.Chat.Messages).Text);
     }
 
+    // why: without the name Sindri can't tell that a resumed agent goes on in the same transcript
+    [Fact]
+    public async Task A_read_without_a_place_still_names_the_conversation()
+    {
+        _sindri.On("GET " + Route, Chat);
+
+        _ = await _source.Read(after: null, "a", TestContext.Current.CancellationToken);
+
+        Assert.Equal("?conversation=a", Assert.Single(_sindri.Queries));
+    }
+
     [Fact]
     public async Task Older_messages_are_asked_before_a_place()
     {

@@ -20,7 +20,14 @@ internal sealed class InMemoryPhoneStore : IPhoneStore
     /// <summary>Gets the computers whose chats were removed.</summary>
     internal List<string> Forgotten { get; } = [];
 
-    public void ForgetChats(string computer) => Forgotten.Add(computer);
+    /// <summary>Gets or sets what to look at when a computer's chats are removed.</summary>
+    internal Action? Forgetting { get; set; }
+
+    public void ForgetChats(string computer)
+    {
+        Forgetting?.Invoke();
+        Forgotten.Add(computer);
+    }
 
     public string? ChatFolder { get; set; }
 }

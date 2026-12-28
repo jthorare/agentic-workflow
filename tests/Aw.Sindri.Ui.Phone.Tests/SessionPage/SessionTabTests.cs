@@ -218,6 +218,97 @@ public sealed class SessionTabTests
         await page.Chat.Lines.OfType<ChatBubble>().Last().Retry.Run();
 
         Assert.Equal("1 message may have arrived", page.BoxLine);
+        Assert.DoesNotContain("Not sent", page.Chat.Note, StringComparison.Ordinal);
+
+        _computer.Now = View("idle", Said(2, "you", "go on") with { At = _clock.GetUtcNow() });
+        await Pass(5);
+
+        Assert.Equal((null, null), (page.BoxLine, page.Chat.Note));
+    });
+
+    [Fact]
+    public Task Dismissing_a_doubted_one_takes_the_reason_of_its_last_try_along() => OnUi(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        var page = Page();
+        await Say(page, "go on");
+        _computer.Answer = static _ => new Error("SND-CHAT-005", ErrorKind.Conflict, "refused this time");
+        var bubble = page.Chat.Lines.OfType<ChatBubble>().Last();
+        await bubble.Retry.Run();
+        _computer.Now = View("ended");
+        await Pass(5);
+
+        await bubble.Dismiss.Run();
+
+        Assert.Null(page.Chat.Note);
+    });
+
+    // why: the same id only gets the same answer, so without this it would stand for good
+    [Fact]
+    public Task One_the_computer_cannot_tell_about_can_be_taken_away_also_after_a_restart() => OnUi(async () =>
+    {
+        _computer.Answer = static b => new MateMessageResult(b.Id, "uncertain");
+        var first = Page();
+        await Say(first, "go on");
+        Assert.True(first.Chat.Lines.OfType<ChatBubble>().Last() is { CanDismiss: true, CanRetry: true });
+        first.Dispose();
+
+        Assert.True(Page().Chat.Lines.OfType<ChatBubble>().Last() is { CanDismiss: true, CanRetry: true });
+    });
+
+    [Theory]
+    [InlineData("idle")]
+    [InlineData("ended")]
+    public Task A_refused_one_can_be_taken_away_where_nothing_can_be_sent(string state) => OnUi(async () =>
+    {
+        _computer.Held = new TaskCompletionSource<Result<MateMessageResult>>();
+        var page = Page();
+        page.Chat.Draft = "go on";
+        var sending = page.Chat.Send.Run();
+        // why: with another text in the box, the refused one stays among the messages
+        page.Chat.Draft = "next";
+        _computer.Held.SetResult(new Error("SND-CHAT-003", ErrorKind.Conflict, "asking"));
+        await sending;
+        var bubble = page.Chat.Lines.OfType<ChatBubble>().Last();
+        Assert.False(bubble.CanDismiss);
+
+        _computer.Now = new SessionRead(new MateMessagesView("a", state, [Said(1, "mate", "Ready.")]), CanSend: false);
+        await Pass(5);
+
+        Assert.True(bubble.CanDismiss);
+    });
+
+    // why: the app may end at any save, and then the text must be in the file, in the box or as a message
+    [Fact]
+    public Task No_save_on_the_way_out_loses_the_text() => OnUi(async () =>
+    {
+        _computer.Held = new TaskCompletionSource<Result<MateMessageResult>>();
+        var page = Page();
+        page.Chat.Draft = "go on";
+        _computer.Saves.Clear();
+
+        var sending = page.Chat.Send.Run();
+
+        Assert.NotEmpty(_computer.Saves);
+        Assert.All(_computer.Saves, static kept => Assert.True(kept.Draft.Length > 0 || kept.Messages.Count > 0));
+        _computer.Held.SetResult(new MateMessageResult("x", "delivered"));
+        await sending;
+    });
+
+    // why: a resumed agent has a new conversation name for the same transcript
+    [Fact]
+    public Task A_kept_message_stays_when_the_same_transcript_has_a_new_conversation_name() => OnUi(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        var first = Page();
+        await Say(first, "go on");
+        first.Dispose();
+        _computer.Now = new SessionRead(new MateMessagesView("b", "idle", [], Continues: true));
+
+        var bubble = Page().Chat.Lines.OfType<ChatBubble>().Last();
+
+        Assert.True(bubble.CanRetry);
+        Assert.Equal("go on", Assert.Single(_computer.Kept!.Messages).Text);
     });
 
     // why: it can't be sent again from here, so without this it would stand for good
