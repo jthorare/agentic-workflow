@@ -3,7 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.OpenTargets;
 
 namespace Aw.Sindri.Core.NeedsYou;
@@ -29,7 +29,7 @@ public static partial class NeedsYouRows
         var agent = back.Agent is { } named ? $"A lost {named.Value} agent" : "A lost agent";
         var until = back.Until is { } last ? "by " + last.ToString("HH:mm", CultureInfo.InvariantCulture) : "within 30 minutes of its loss";
         // why: a clock time and not "7 min ago": the list's tag never moves with the clock, so a served age would go stale
-        var lost = back.Until is { } end ? "lost at " + (end - LaunchRules.Lease).ToString("HH:mm", CultureInfo.InvariantCulture) : "lost and heard again";
+        var lost = back.Until is { } end ? "lost at " + (end - LaunchLease.Length).ToString("HH:mm", CultureInfo.InvariantCulture) : "lost and heard again";
         return new NeedsYouRow(
             id,
             NeedsYouKind.AgentBack,
