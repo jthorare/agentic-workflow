@@ -33801,3 +33801,4 @@ const Aw.Sindri.Core.Launch.SessionMarks.PluginPrefix = "CLAUDE_PLUGIN_" -> stri
 static Aw.Sindri.Core.Launch.SessionMarks.Always.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.FromAClaudeSession.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.SessionMarks.Of(System.Collections.Generic.IReadOnlyCollection<string!>! names) -> System.Collections.Generic.IReadOnlyList<string!>!
+const Aw.Sindri.Core.Events.EventTypes.BoardCardMerged = "board.card.merged" -> string!
