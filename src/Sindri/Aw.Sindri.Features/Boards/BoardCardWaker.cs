@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>
 /// Decides who works on a red pull request (issue 5979), under the lock of its card (<see cref="ICardAutomationGate"/>), so hands-off lands before all of it or after it. A pull request without a card,
 /// a hands-off card, a card off its board and a card in its board's last column wake nobody. Then the runs are read (<see cref="BoardWakeRuns"/>), then the card's own agent gets the message (<see cref="BoardWakeMessenger"/>).
-/// Only a card with no open run and no agent to go on gets a new one. A comment on a pull request without a card starts one too. A run can ask for hours, so the forge is read first: a commit that is no longer the red head of an open pull request wakes nobody.
+/// Only a card with no open run and no agent to go on gets a new one. A comment never starts one: a new agent would not be told whose comments to act on, nor to mark its replies. A run can ask for hours, so the forge is read first: a commit that is no longer the red head of an open pull request wakes nobody.
 /// </summary>
 /// <param name="gate">The card's lock and the hands-off check.</param>
 /// <param name="pulls">Reads the pull request.</param>
@@ -29,15 +29,9 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return found.Error;
         }
 
-        // why: a comment on a pull request that no card holds is answered as before, by an agent the workflow starts
-        if (found.Value is null && ask.Comment)
-        {
-            return new BoardWoken(BoardWakeBranch.Start, Card: null, "no card holds this pull request") { EventKey = ask.EventKey };
-        }
-
         if (found.Value is not { Archived: false } card)
         {
-            return new BoardWoken(BoardWakeBranch.Skip, Card: null, "no card on a board holds this pull request");
+            return new BoardWoken(BoardWakeBranch.Skip, Card: null, ask.Comment ? "no card holds this pull request, and a comment starts no agent" : "no card on a board holds this pull request") { EventKey = ask.EventKey };
         }
 
         // why: before the card's lock, which must not wait for the forge
@@ -164,8 +158,13 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return answer;
         }
 
-        return cardRun
-            ? new BoardWoken(BoardWakeBranch.Skip, card.Id, "the card's run is between two agents and goes on by itself") { AskAgain = true }
+        if (cardRun)
+        {
+            return new BoardWoken(BoardWakeBranch.Skip, card.Id, "the card's run is between two agents and goes on by itself") { AskAgain = true };
+        }
+
+        return ask.Comment
+            ? new BoardWoken(BoardWakeBranch.Skip, card.Id, "no agent of the card to go on with, and a comment starts none")
             : await Start(ask, card.Id, cancellationToken).ConfigureAwait(false);
     }
 

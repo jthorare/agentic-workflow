@@ -59,7 +59,7 @@ public sealed partial class CardReplyServiceTests
         var said = (await w.Ledger.ReadAfter(0, 1000, Token)).Value
             .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplied, StringComparison.Ordinal))
             .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text)
-            .Count(static t => t.StartsWith("Not sent yet:", StringComparison.Ordinal));
+            .Count(static t => t.StartsWith("Not sent:", StringComparison.Ordinal));
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(61));
         var later = await first.Messenger.Tell(Commented(8), _card, Token);   // the next comment after the hour
 

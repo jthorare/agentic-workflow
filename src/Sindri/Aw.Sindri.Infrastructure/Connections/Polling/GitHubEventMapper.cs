@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Connections.Polling;
 
 namespace Aw.Sindri.Infrastructure.Connections.Polling;
@@ -25,7 +26,7 @@ internal static class GitHubEventMapper
         [EventKind.GitHubPrMerged.Key] = [.. _prBase, "draft"],
         [EventKind.GitHubPrReviewRequested.Key] = [.. _prBase, "reviewer"],
         [EventKind.GitHubPrReviewSubmitted.Key] = [.. _prBase, "reviewer", "state", "prState"],
-        [EventKind.GitHubPrComment.Key] = [.. _prBase, "commenter", "body", "threadId", "prState"],
+        [EventKind.GitHubPrComment.Key] = [.. _prBase, "commenter", "body", "agentReply", "threadId", "prState"],
         [EventKind.GitHubPrChecks.Key] = [.. _prBase, "conclusion", "failing"],
         [EventKind.GitHubPrConflict.Key] = _prBase,
         [EventKind.GitHubIssueOpened.Key] = _issue,
@@ -225,8 +226,12 @@ internal static class GitHubEventMapper
         var comment = PollJson.Member(payload, "comment") ?? default;
         Set(fields, "commenter", PollJson.Text(PollJson.Path(comment, "user", "login")));
         Set(fields, "body", PollJson.Text(PollJson.Member(comment, "body")));
+        // why: decided from the whole text: 'body' is cut, so the mark at the end of a long reply would be gone
+        Set(fields, "agentReply", BoardCardWakeBlock.IsAgentReply(Whole(PollJson.Member(comment, "body"))) ? "true" : "false");
         Set(fields, "threadId", PollJson.Text(PollJson.Member(comment, "in_reply_to_id")) ?? PollJson.Text(PollJson.Member(comment, "id")));   // a reply names its thread's first comment
     }
+
+    private static string? Whole(JsonElement? text) => text is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
 
     private static void IssueFields(Dictionary<string, string> fields, JsonElement payload)
     {

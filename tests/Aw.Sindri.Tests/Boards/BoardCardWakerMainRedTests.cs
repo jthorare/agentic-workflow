@@ -100,7 +100,7 @@ public sealed class BoardCardWakerMainRedTests
     public async Task A_comment_does_not_wait_behind_a_run_that_waits_for_the_base()
     {
         using var rig = await BoardWakeRig.Start();
-        _ = await rig.Card();
+        await rig.LinkedAgent(await rig.Card());
         _ = Red(rig, "build");
         Base(rig, "build");
         _ = await rig.Wake(await rig.EventRun());
@@ -108,7 +108,7 @@ public sealed class BoardCardWakerMainRedTests
 
         var woken = (await rig.Comment()).Value;
 
-        Assert.NotEqual(BoardWakeBranch.Skip, woken.Branch);
+        Assert.Equal(BoardWakeBranch.Told, woken.Branch);
     }
 
     [Fact]

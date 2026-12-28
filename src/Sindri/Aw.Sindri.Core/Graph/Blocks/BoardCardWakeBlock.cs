@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <summary>
 /// The 'board_card_wake' block (issue 5979): a red pull request, or with 'event' set to 'conflict' one that conflicts with its base, wakes the agent of its card. It leaves by 'told' when the card's own agent gets the message, by 'start' when the card has no agent to go on
 /// and the workflow has to start one, and by 'skip' when nobody has to be woken. A branch with no edge ends the run as succeeded.
-/// With 'event' set to 'comment' a new comment wakes it, under the key in 'eventKey'; a 'body' that holds <see cref="AgentMarker"/> is an agent's own reply and wakes nobody.
+/// With 'event' set to 'comment' a new comment wakes it, under the key in 'eventKey'; with 'agentReply' set to "true" the comment is an agent's own and wakes nobody.
 /// While its answer says <see cref="AskAgainField"/>, the workflow parks on a Temporal timer and runs the block again, as it does for 'pr_wait'.
 /// </summary>
 /// <param name="boards">Finds the card and tells its agent.</param>
@@ -34,6 +34,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
     private const string EventProblem = "Use 'checks', 'conflict' or 'comment'";
     private const string KeyProblem = "Use 'comment:' followed by the comment's delivery id";
     private const string LoginProblem = "Use the login of the comment's writer or a reference to it";
+    private const string AgentProblem = "Use 'true', 'false' or a reference to whether an agent wrote the comment";
     private const string BotSuffix = "[bot]";
 
     /// <summary>The seconds between two asks.</summary>
@@ -74,7 +75,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
         new("headSha", BlockFieldType.Text, Required: false, Caption: "Head commit"),
         new("event", BlockFieldType.Text, Required: false, Caption: "Event"),
         new("eventKey", BlockFieldType.Text, Required: false, Caption: "Comment key"),
-        new("body", BlockFieldType.Text, Required: false, Caption: "Comment text"),
+        new("agentReply", BlockFieldType.Text, Required: false, Caption: "Written by an agent"),
         new("commenter", BlockFieldType.Text, Required: false, Caption: "Commenter"),
     ]);
 
@@ -110,9 +111,9 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
             problems.Add(problem);
         }
 
-        if (CheckCommenter(config) is { } unnamed)
+        if (IsComment(config))
         {
-            problems.Add(unnamed);
+            problems.AddRange(CheckWriter(config));
         }
 
         if (config["event"] is { } set && ConfigValues.Text(set) is not ("checks" or ConflictEvent or CommentEvent))
@@ -134,7 +135,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
         }
 
         var ask = read.Value;
-        if (ask.Comment && IsAgentReply(ConfigValues.Text(context.Config["body"])))
+        if (ask.Comment && string.Equals(ConfigValues.Text(context.Config["agentReply"]), "true", StringComparison.Ordinal))
         {
             return Done(new BoardWoken(BoardWakeBranch.Skip, Card: null, "an agent wrote this comment") { EventKey = ask.EventKey });
         }
@@ -156,28 +157,42 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
             return SindriErrors.GraphBlockFailed.With($"{TypeName}: {PrProblem}");
         }
 
-        var comment = IsComment(context.Config);
-        var key = comment ? ConfigValues.Text(context.Config["eventKey"]) ?? string.Empty : string.Empty;
-        var sha = comment ? string.Empty : ConfigValues.Text(context.Config["headSha"]) ?? string.Empty;
-        var commenter = comment ? ConfigValues.Text(context.Config["commenter"]) ?? string.Empty : string.Empty;
-        if (Wrong(comment, key, sha, commenter) is { } problem)
+        var pr = BoardPr.Format(repo, number);
+        return IsComment(context.Config) ? CommentAsk(context, pr) : CheckAsk(context, pr);
+    }
+
+    private static Result<BoardWakeAsk> CheckAsk(BlockContext context, string pr)
+    {
+        var sha = ConfigValues.Text(context.Config["headSha"]) ?? string.Empty;
+        if (!IsCommit(sha))
         {
-            return SindriErrors.GraphBlockFailed.With($"{TypeName}: {problem}");
+            return SindriErrors.GraphBlockFailed.With($"{TypeName}: {ShaProblem}");
         }
 
-        return new BoardWakeAsk(context.RunId, context.Node, BoardPr.Format(repo, number), sha)
+        return new BoardWakeAsk(context.RunId, context.Node, pr, sha)
         {
             Conflict = string.Equals(ConfigValues.Text(context.Config["event"]), ConflictEvent, StringComparison.Ordinal),
-            Comment = comment,
+        };
+    }
+
+    // why: the line tells the agent whose comments to act on, so without a login there is no line: never "all of them".
+    // A poll that does not say who wrote the comment must not wake either: the writer could be the agent itself
+    private static Result<BoardWakeAsk> CommentAsk(BlockContext context, string pr)
+    {
+        var key = ConfigValues.Text(context.Config["eventKey"]) ?? string.Empty;
+        var commenter = ConfigValues.Text(context.Config["commenter"]) ?? string.Empty;
+        if (!IsCommentKey(key) || !IsLogin(commenter) || !IsYesNo(ConfigValues.Text(context.Config["agentReply"])))
+        {
+            return SindriErrors.GraphBlockFailed.With($"{TypeName}: {KeyProblem}; {LoginProblem}; {AgentProblem}");
+        }
+
+        return new BoardWakeAsk(context.RunId, context.Node, pr, string.Empty)
+        {
+            Comment = true,
             CommentKey = key,
             Commenter = commenter,
         };
     }
-
-    // why: the line tells the agent whose comments to act on, so without a login there is no line: never "all of them"
-    private static string? Wrong(bool comment, string key, string sha, string commenter) => comment
-        ? !IsCommentKey(key) ? KeyProblem : IsLogin(commenter) ? null : LoginProblem
-        : IsCommit(sha) ? null : ShaProblem;
 
     private static BlockResult Done(BoardWoken woken)
     {
@@ -212,8 +227,18 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
     public static bool IsAgentReply(string? body) =>
         body?.Split('\n').Select(static l => l.Trim()).LastOrDefault(static l => l.Length > 0 && l[0] != '>')?.EndsWith(AgentMarker, StringComparison.Ordinal) == true;
 
-    private static (string Field, string Problem)? CheckCommenter(JsonObject config) =>
-        !IsComment(config) || (ConfigValues.Text(config["commenter"]) is { } login && (ConfigValues.IsReference(login) || IsLogin(login))) ? null : ("commenter", LoginProblem);
+    private static IEnumerable<(string Field, string Problem)> CheckWriter(JsonObject config)
+    {
+        if (ConfigValues.Text(config["commenter"]) is not { } login || !(ConfigValues.IsReference(login) || IsLogin(login)))
+        {
+            yield return ("commenter", LoginProblem);
+        }
+
+        if (ConfigValues.Text(config["agentReply"]) is not { } written || !(ConfigValues.IsReference(written) || IsYesNo(written)))
+        {
+            yield return ("agentReply", AgentProblem);
+        }
+    }
 
     // why: the login goes into the line an agent reads
     private static bool IsLogin(string login)
@@ -221,6 +246,8 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
         var name = login.EndsWith(BotSuffix, StringComparison.Ordinal) ? login[..^BotSuffix.Length] : login;
         return name.Length is > 0 and <= 39 && name.All(static c => char.IsAsciiLetterOrDigit(c) || c == '-');
     }
+
+    private static bool IsYesNo(string? text) => string.Equals(text, "true", StringComparison.Ordinal) || string.Equals(text, "false", StringComparison.Ordinal);
 
     private static bool IsComment(JsonObject config) => string.Equals(ConfigValues.Text(config["event"]), CommentEvent, StringComparison.Ordinal);
 

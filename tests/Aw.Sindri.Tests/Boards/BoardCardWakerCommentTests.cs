@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 
 namespace Aw.Sindri.Tests.Boards;
 
-/// <summary>Who works on a new comment of a card's pull request (issue 6003): the card's own agent, else the workflow's, as before.</summary>
+/// <summary>Who works on a new comment of a card's pull request (issue 6003): the card's own agent, and no new one when it has none.</summary>
 [Lane(TestLane.Unit)]
 public sealed class BoardCardWakerCommentTests
 {

@@ -4115,10 +4115,10 @@
               "advanced": false
             },
             {
-              "name": "body",
+              "name": "agentReply",
               "type": "text",
               "required": false,
-              "caption": "Comment text",
+              "caption": "Written by an agent",
               "advanced": false
             },
             {

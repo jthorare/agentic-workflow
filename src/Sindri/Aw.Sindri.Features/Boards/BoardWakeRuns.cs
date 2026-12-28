@@ -20,6 +20,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
 {
     // why: the skill a stage runs to get a pull request's checks green, and the one 'event-pr-ci-failed' starts
     private const string ChampionSkill = "pr-champion";
+    private const string CommentEventKind = "github.pr.comment";
     private const int Looked = 100;   // the workflow's newest runs that are searched for the same commit
 
     /// <summary>Reads the runs.</summary>
@@ -64,34 +65,20 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     private async ValueTask<Result<BoardWakeBusy?>> SamePull(BoardWakeAsk ask, (WorkflowRun Run, bool Aside) asking, List<WorkflowRun> about, CancellationToken cancellationToken)
     {
         var self = asking.Run;
+        // why: a comment's line is the same for every comment and the card's lock holds them apart, so one comment waits for no other
+        if (ask.Comment)
+        {
+            return await Ahead(asking, about.FindAll(r => r.WorkflowId != self.WorkflowId), cancellationToken).ConfigureAwait(false);
+        }
+
         var same = about.FindAll(r => r.WorkflowId == self.WorkflowId);
-        var rest = about;
         foreach (var run in same)
         {
             var woke = await WokeSomebody(run, ask.Node, key: null, cancellationToken).ConfigureAwait(false);
-            if (woke.IsError)
+            if (woke.IsError || woke.Value)
             {
-                return woke.Error;
+                return woke.IsError ? woke.Error : new BoardWakeBusy($"the run {run.Id.Value} already works on this pull request", AskAgain: false);
             }
-
-            if (!woke.Value)
-            {
-                continue;
-            }
-
-            if (!ask.Comment)
-            {
-                return new BoardWakeBusy($"the run {run.Id.Value} already works on this pull request", AskAgain: false);
-            }
-
-            // why: a run that told the card's agent is done, but an agent that was started may have read the threads before this comment, so it is asked about again and never dropped
-            var started = await WokeSomebody(run, ask.Node, key: null, cancellationToken, BoardWakeBranch.Start).ConfigureAwait(false);
-            if (started.IsError || started.Value)
-            {
-                return started.IsError ? started.Error : new BoardWakeBusy($"the agent of the run {run.Id.Value} starts for this pull request", AskAgain: true);
-            }
-
-            rest = rest.FindAll(r => r.Id != run.Id);
         }
 
         if (same.Find(r => IsNewer(r, self)) is { } newer)
@@ -99,7 +86,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
             return new BoardWakeBusy($"the newer run {newer.Id.Value} asks for this pull request", AskAgain: false);
         }
 
-        return await Ahead(asking, rest, cancellationToken).ConfigureAwait(false);
+        return await Ahead(asking, about, cancellationToken).ConfigureAwait(false);
     }
 
     // why: two workflows use the block for one pull request (red checks and a conflict), and each would wait for the other for ever. The older run goes first and the newer one asks again after it
@@ -205,17 +192,16 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
         return false;
     }
 
-    private async ValueTask<Result<bool>> WokeSomebody(WorkflowRun run, NodeId wake, string? key, CancellationToken cancellationToken, BoardWakeBranch? by = null)
+    private async ValueTask<Result<bool>> WokeSomebody(WorkflowRun run, NodeId wake, string? key, CancellationToken cancellationToken)
     {
         var nodes = await runs.NodeRuns(run.Id, cancellationToken).ConfigureAwait(false);
-        return nodes.IsError ? nodes.Error : nodes.Value.Any(n => n.NodeId == wake && Woke(n.Output, key, by));
+        return nodes.IsError ? nodes.Error : nodes.Value.Any(n => n.NodeId == wake && Woke(n.Output, key));
     }
 
     // why: a key is given for a conflict, whose base may have moved since that run
-    private static bool Woke(string? output, string? key, BoardWakeBranch? by) =>
+    private static bool Woke(string? output, string? key) =>
         JsonObjects.TryParse(output) is { } parsed && JsonObjects.Text(parsed, BoardCardWakeBlock.OutcomeField) is { } outcome
         && !string.Equals(outcome, BoardCardWakeBlock.Name(BoardWakeBranch.Skip), StringComparison.Ordinal)
-        && (by is null || string.Equals(outcome, BoardCardWakeBlock.Name(by.Value), StringComparison.Ordinal))
         && (key is null || string.Equals(JsonObjects.Text(parsed, BoardCardWakeBlock.EventKeyField), key, StringComparison.Ordinal));
 
     private async ValueTask<Result<List<GraphNode>>> RunningSteps(WorkflowRun run, CancellationToken cancellationToken)
@@ -258,8 +244,8 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
     private static List<WorkflowRun> Others(IReadOnlyList<WorkflowRun> open, BoardWakeAsk ask) =>
         [.. open.Where(r => r.Id != ask.Run && string.Equals(r.Mode, WorkflowRunMode.Live, StringComparison.Ordinal))];
 
-    // why: the run of an agent's own reply wakes nobody, so no run may wait for it or give way to it
+    // why: a comment's run starts no agent, so a red check or a conflict never waits for one: they stop the card and a comment does not
     private static bool Concerns(WorkflowRun run, BoardWakeAsk ask) =>
         IsAbout(run, ask)
-        && !(JsonObjects.TryParse(run.Trigger) is { } trigger && BoardCardWakeBlock.IsAgentReply(JsonObjects.Text(trigger, "body")));
+        && (ask.Comment || !(JsonObjects.TryParse(run.Trigger) is { } trigger && string.Equals(JsonObjects.Text(trigger, "event"), CommentEventKind, StringComparison.Ordinal)));
 }

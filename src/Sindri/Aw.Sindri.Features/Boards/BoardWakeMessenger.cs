@@ -100,11 +100,11 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
         }
 
         // why: the card says it once an hour and not once for every comment
-        var note = $"Not sent yet: new comments on {ask.Pr}. This card got {CommentLinesAnHour} comment lines in the last hour; the next one goes when the hour is over.";
+        var note = $"Not sent: new comments on {ask.Pr}. This card got {CommentLinesAnHour} comment lines in the last hour. The first comment after the hour has the agent read all open threads.";
         var id = Id($"board_card_wake:{card.Value}:comment-cap:{proof.Now.UtcDateTime.ToString("yyyyMMddHH", CultureInfo.InvariantCulture)}");
         var said = await history.Record(new CardWake(card, id, Hash(note), note, CardWakeState.Delivered) { Actor = "service:workflow" }, cancellationToken).ConfigureAwait(false);
-        // why: the run asks again and the newest one that does sends the line after the hour, so no comment is lost and the cap holds
-        return said.IsError ? said.Error : new BoardWoken(BoardWakeBranch.Skip, card, "the card got five comment lines in the last hour; this one waits") { AskAgain = true };
+        // why: the run ends: a run left open would hold back the card's other wakes, and the next line has the agent read the open threads, this one's too
+        return said.IsError ? said.Error : new BoardWoken(BoardWakeBranch.Skip, card, "the card got five comment lines in the last hour; this one is not sent");
     }
 
     // why: a kept line that waits for no agent may never be typed (a run that asks the owner can end with no agent), so it is not "told" and the run asks again
