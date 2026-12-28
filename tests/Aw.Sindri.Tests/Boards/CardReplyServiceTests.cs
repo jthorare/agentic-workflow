@@ -241,6 +241,9 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public bool Drawn { get; set; } = true;
 
+        /// <summary>Whether the typed line still stands in the box.</summary>
+        public bool Holding { get; set; }
+
         /// <summary>When set, a send stays open until this completes.</summary>
         public Task<CardReplySend>? Hold { get; set; }
 
@@ -255,6 +258,8 @@ public sealed partial class CardReplyServiceTests : IDisposable
         public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(EmptyBox);
 
         public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Drawn);
+
+        public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(Holding);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {

@@ -7,8 +7,11 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Why a message on a card waits, for the card's seat.</summary>
-internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubber, CardResumeGate? gate = null)
+internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubber, CardResumeGate? gate = null, CardWakeTurns? turns = null)
 {
+    /// <summary>What the delivery remembers of the messages it typed.</summary>
+    internal CardWakeTurns? Turns { get; } = turns;
+
     internal ValueTask<Result<CardAgentSeat>> Failure(IViewReader views, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken) =>
         CardStartFailure.Tell(views, scrubber, card, seat, cancellationToken);
 

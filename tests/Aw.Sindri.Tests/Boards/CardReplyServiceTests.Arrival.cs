@@ -2,11 +2,13 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Mate;
+using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -15,6 +17,7 @@ public sealed partial class CardReplyServiceTests
 {
     private const string Talk = "33333333-3333-4333-8333-333333333333";
     private const string LongLine = "The review of your pull request is done, read its two open threads";
+    private const string NotReady = "Open the terminal, the agent isn't ready. Your message waits.";
 
     [Fact]
     public async Task A_resumed_agent_gets_its_message_only_after_it_has_drawn_its_box()
@@ -35,16 +38,23 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_resumed_agent_that_never_draws_a_box_gets_its_message_after_two_minutes()
+    public async Task A_message_waits_until_the_agent_has_drawn_its_box_and_the_card_says_so()
     {
         var (w, _) = await Talking();
         w.Terminal.Drawn = false;
         w.EndTurn();
 
         await Pass(w, seconds: 119);
-        Assert.Empty(w.Terminal.Sent);
+        Assert.NotEqual(NotReady, await WaitsBecause(w));
         await Pass(w, seconds: 1);
+        await Pass(w, seconds: 3600);
 
+        Assert.Empty(w.Terminal.Sent);
+        Assert.Equal((CardWakeState.Waiting, 0), await Fate(w));
+        Assert.Equal(NotReady, await WaitsBecause(w));
+
+        w.Terminal.Drawn = true;
+        await Pass(w, seconds: 2);
         Assert.Equal([Line], w.Terminal.Sent);
     }
 
@@ -102,7 +112,7 @@ public sealed partial class CardReplyServiceTests
 
         w.Terminal.Next = CardReplySend.Sent;
         await Pass(w, seconds: 60);
-        Assert.Equal((CardWakeState.Delivered, 1), await Fate(w));
+        Assert.Equal((CardWakeState.Delivered, 0), await Fate(w));
         Says(w, talk, Line);
         await Pass(w, seconds: 600);
 
@@ -110,16 +120,112 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_message_whose_agent_ended_without_it_waits_for_the_next_agent()
+    public async Task A_message_goes_out_at_most_once_more_and_then_the_card_says_what_happened()
+    {
+        var (w, talk) = await Talking();
+        await Lose(w);
+
+        for (var i = 0; i < 10; i++)
+        {
+            await Pass(w, seconds: 40);
+        }
+
+        Assert.Equal([Line, Line], w.Terminal.Sent);
+        Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w));
+        Assert.Equal("Sent twice, and Sindri saw it arrive neither time. Release it to drop it, or release it and send it again.", await Pending(w));
+
+        Says(w, talk, Line);
+        await Pass(w, seconds: 600);
+        Assert.Equal((CardWakeState.Delivered, 0), await Fate(w));
+    }
+
+    [Fact]
+    public async Task A_second_try_that_the_terminal_refuses_is_not_counted_and_the_message_stays_uncertain()
+    {
+        var (w, _) = await Talking();
+        await Lose(w);
+
+        w.Terminal.Next = CardReplySend.Refused;
+        await Pass(w, seconds: 60);
+        Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w));
+
+        w.Terminal.Next = CardReplySend.Sent;
+        await Pass(w, seconds: 60);
+        Assert.Equal((CardWakeState.Delivered, 0), await Fate(w));
+    }
+
+    [Theory]
+    [InlineData("go on")]
+    [InlineData("  go on")]
+    [InlineData("3 tests fail")]
+    [InlineData("\u00dcber den Test")]
+    [InlineData("\u7d9a\u3051\u3066")]
+    public async Task Plain_text_goes_out_again(string text) => Assert.Equal([text, text], await SentAfterALoss(text));
+
+    [Fact]
+    public async Task Only_plain_text_goes_out_again()
+    {
+        foreach (var first in Enumerable.Range(' ', '\u007f' - ' ').Select(static c => (char)c).Where(static c => !char.IsLetterOrDigit(c)))
+        {
+            foreach (var text in new[] { first + "go on", " \t " + first + "go on" }.Where(t => first != ' '))
+            {
+                Assert.Equal([text], await SentAfterALoss(text));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(CardReplySend.Unknown, true)]
+    [InlineData(CardReplySend.Unchecked, false)]
+    public async Task At_most_once_more_and_the_card_says_why(CardReplySend unproven, bool atOnce)
+    {
+        var (w, talk) = await Talking();
+        (w.Terminal.Holding, w.Terminal.EmptyBox) = (atOnce, false);
+        await Lose(w, unproven);
+        w.Terminal.Holding = true;
+        await Pass(w, seconds: 2);
+        Assert.Equal("A message may not have arrived. Check the agent's terminal, then release it.", await Pending(w));
+
+        (w.Terminal.Holding, w.Terminal.EmptyBox) = (false, true);
+        await Pass(w, seconds: 60);
+        await Pass(w, seconds: 600);
+
+        Assert.Equal([Line], w.Terminal.Sent);
+        Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w));
+        Assert.Equal("Not sent, removed in the terminal. Release it to drop it, or release it and send it again.", await Pending(w));
+
+        Says(w, talk, Line);
+        await Pass(w, seconds: 600);
+        Assert.Equal((CardWakeState.Delivered, 0), await Fate(w));
+    }
+
+    [Theory]
+    [InlineData(599, 2)]
+    [InlineData(600, 1)]
+    public async Task At_most_once_more_and_never_late(int age, int sent)
+    {
+        var (w, _) = await Talking();
+        await Lose(w);
+
+        await Pass(w, seconds: age);
+        await Pass(w, seconds: 600);
+
+        Assert.Equal(sent, w.Terminal.Sent.Count);
+        Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w));
+    }
+
+    [Fact]
+    public async Task A_message_whose_agent_ended_without_it_stays_uncertain()
     {
         var (w, _) = await Talking();
         await Lose(w);
         _ = w.Views.Ended.Add(_launch);
         w.Terminal.Now = TerminalInput.Missing;
+        w.Terminal.EmptyBox = false;
 
         await Pass(w, seconds: 60);
 
-        Assert.Equal((CardWakeState.Waiting, 1), await Fate(w));
+        Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w));
         Assert.Equal([Line], w.Terminal.Sent);
     }
 
@@ -157,18 +263,6 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w));
         Assert.Equal([Line], w.Terminal.Sent);
-    }
-
-    [Fact]
-    public async Task A_slash_command_that_left_no_line_is_not_sent_again()
-    {
-        var (w, _) = await Talking("/model opus");
-        await Lose(w);
-
-        await Pass(w, seconds: 60);
-
-        Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w));
-        Assert.Equal(["/model opus"], w.Terminal.Sent);
     }
 
     [Fact]
@@ -215,9 +309,9 @@ public sealed partial class CardReplyServiceTests
     }
 
     // a card whose agent was resumed, with one kept message and a conversation that holds none of it
-    private async Task<(World World, FakeMateTranscript Talk)> Talking(string line = Line)
+    private async Task<(World World, FakeMateTranscript Talk)> Talking(string line = Line, string? home = null)
     {
-        var w = await World.Start(_home.Path);
+        var w = await World.Start(home ?? _home.Path);
         w.Views.Session = SessionId.From(Talk);
         w.Views.Mode = LaunchMode.Resume;
         var talk = new FakeMateTranscript();
@@ -227,7 +321,31 @@ public sealed partial class CardReplyServiceTests
         var ports = new CardWakePorts(w.Wakes, history, w.Cards, w.Files, new CardTerminal(w.Terminal, w.Targets));
         _ = w.Files.Reporting.Add(_launch);
         _ = await w.Wakes.Add(new NewCardWake(_card, First, "hash", line, "owner") { Actor = "human:cli" }, Token);
-        return (w with { Delivery = new CardWakeDelivery(ports, w.Targets, turns, w.Slice.Clock, arrival: new CardWakeArrival(ports, w.Targets, turns, talk)) }, talk);
+        return (w with { Delivery = new CardWakeDelivery(ports, w.Targets, turns, w.Slice.Clock, arrival: new CardWakeArrival(ports, w.Targets, turns, talk)), Turns = turns }, talk);
+    }
+
+    private async Task<IReadOnlyList<string>> SentAfterALoss(string text)
+    {
+        using var home = new TempHome();
+        var (w, _) = await Talking(text, home.Path);
+        await Lose(w);
+        await Pass(w, seconds: 60);
+        return w.Terminal.Sent;
+    }
+
+    // what the opened card says of the message that blocks it
+    private static async Task<string?> Pending(World w) => (await Shown(w)).Reason;
+
+    // what the opened card says of the message that waits
+    private static async Task<string> WaitsBecause(World w) => Assert.Single((await Shown(w)).Waiting!).Note;
+
+    private static async Task<CardReplyState> Shown(World w)
+    {
+        var resume = new CardAgentResume(w.Views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
+        var seats = new CardSeats(w.Targets, w.Wakes, w.Views, w.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), turns: w.Turns));
+        var seat = await seats.Read((await new OneCard().Get(_card, Token)).Value!, Token);
+        Assert.True(seat.IsSuccess, seat.IsError ? seat.Error.Message : null);
+        return CardWakeSentences.WithReasons(CardWakeSentences.Add(new CardReplyState("ready"), (await w.Wakes.Open(_card, Token)).Value), seat.Value);
     }
 
     private static async Task Lose(World w, CardReplySend unproven = CardReplySend.Unchecked)
@@ -252,5 +370,11 @@ public sealed partial class CardReplyServiceTests
     {
         var wake = (await w.Wakes.Find(First, Token)).Value!;
         return (wake.State, wake.Tries);
+    }
+
+    private sealed partial record World
+    {
+        /// <summary>What the delivery remembers of the messages it typed.</summary>
+        public CardWakeTurns? Turns { get; init; }
     }
 }
