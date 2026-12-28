@@ -139,7 +139,7 @@ public sealed class MateTerminalRexTests : IDisposable
             _screens.Enqueue(screen);
         }
 
-        var terminal = new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(Executable: Path.Combine(_bin, "no-tmux"))), new RexCli(_rex, name => string.Equals(name, "PATH", StringComparison.Ordinal) ? _bin : null, []), _processes, TimeProvider.System);
+        var terminal = new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(Executable: Path.Combine(_bin, "no-tmux"))), new RexCli(_rex, name => string.Equals(name, "PATH", StringComparison.Ordinal) ? _bin : null, []), _processes, TimeProvider.System, new FakeMateStart());
         return await terminal.Send(new MateTarget(new MateRexBlock("sess-1", "blk_1"), 7, 100), "hello Mate", TestContext.Current.CancellationToken);
     }
 }
