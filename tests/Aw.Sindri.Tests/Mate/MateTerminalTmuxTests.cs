@@ -89,9 +89,10 @@ public sealed class MateTerminalTmuxTests : IDisposable
             """case " $* " in""",
             $"""  *pane_pid*) echo "{dead} $(cat '{Pane}')";;""",
             """  *" display-message "*) echo '0 0';;""",
-            """  *" capture-pane "*) printf '\342\224\200\342\224\200\342\224\200\n\342\200\272 \n\342\224\200\342\224\200\342\224\200\n';;""",
-            $"""  *" -l "*) : ; {replace}""",
+            $"""  *" capture-pane "*) printf '\342\224\200\342\224\200\342\224\200\n\342\200\272 %s\n\342\224\200\342\224\200\342\224\200\n' "$(cat '{Pane}-box' 2>/dev/null)";;""",
+            $"""  *" -l "*) printf hello > '{Pane}-box'; {replace}""",
             "  ;;",
+            $"""  *" Enter "*) : > '{Pane}-box';;""",
             "esac",
             "",
         ];

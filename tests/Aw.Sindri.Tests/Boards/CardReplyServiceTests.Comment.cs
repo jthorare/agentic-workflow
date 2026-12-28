@@ -60,13 +60,18 @@ public sealed partial class CardReplyServiceTests
             .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplied, StringComparison.Ordinal))
             .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text)
             .Count(static t => t.StartsWith("Not sent:", StringComparison.Ordinal));
+        var inTheHour = (w.Terminal.Sent.Count, await Lines(w));   // no line waits: the sixth and the seventh were not kept
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(61));
         var later = await first.Messenger.Tell(Commented(8), _card, Token);   // the next comment after the hour
+        var afterTheHour = w.Terminal.Sent.Count;
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
 
         Assert.Equal((BoardWakeBranch.Skip, false), (sixth.Value?.Branch, sixth.Value?.AskAgain));
         Assert.Equal(1, said);
-        Assert.Equal(5, w.Terminal.Sent.Count);
+        Assert.Equal((5, 0), inTheHour);
         Assert.Equal(BoardWakeBranch.Told, later.Value?.Branch);
+        Assert.Equal((6, 6), (afterTheHour, w.Terminal.Sent.Count));
     }
 
     [Theory]

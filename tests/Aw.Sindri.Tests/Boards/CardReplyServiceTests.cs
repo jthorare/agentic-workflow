@@ -237,6 +237,8 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public TerminalInput Now { get; set; } = TerminalInput.Ready;
 
+        public bool EmptyBox { get; set; } = true;
+
         /// <summary>When set, a send stays open until this completes.</summary>
         public Task<CardReplySend>? Hold { get; set; }
 
@@ -247,6 +249,8 @@ public sealed partial class CardReplyServiceTests : IDisposable
         public List<LaunchId> SentTo { get; } = [];
 
         public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Now);
+
+        public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(EmptyBox);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {
