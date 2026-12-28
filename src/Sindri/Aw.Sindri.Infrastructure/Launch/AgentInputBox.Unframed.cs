@@ -5,7 +5,7 @@ internal static partial class AgentInputBox
 {
     private const int MaxFooterRows = 3;
 
-    /// <summary>Like <see cref="Holds"/>, also for a box without a rule, which must show exactly the line over the footer it had before.</summary>
+    /// <summary>Like <see cref="Holds"/>, also for a box without a rule, which must show exactly the line over the status row it had before.</summary>
     /// <param name="screen">The captured pane text.</param>
     /// <param name="before">The screen before the text was typed, when it could be read.</param>
     /// <param name="line">The text that was typed.</param>
@@ -13,14 +13,14 @@ internal static partial class AgentInputBox
     internal static bool? Shows(string screen, string? before, string line) =>
         Holds(screen, line) ?? (BoxWithoutRule(screen) is null ? null : IsOurs(screen, before, line));
 
-    // why: a list has the same mark as a box without a rule; only exactly our text (or a long paste's stand-in) over the unchanged footer is ours
+    // why: a list has the same mark as a box without a rule; only exactly our text (or a long paste's stand-in) over the unchanged status row is ours
     private static bool IsOurs(string screen, string? before, string typed) =>
         before is not null && BoxWithoutRule(screen) is { } now && BoxWithoutRule(before) is { } then
         && (string.Equals(now.Text, Squeeze(typed), StringComparison.Ordinal) || now.Text.Contains("[Pasted", StringComparison.Ordinal))
-        && now.Footer.Length > 0 && string.Equals(now.Footer, then.Footer, StringComparison.Ordinal);
+        && now.Status.Length > 0 && string.Equals(now.Status, then.Status, StringComparison.Ordinal);
 
     // why: what was already said has the same mark; a box has only its own wrapped rows and a short footer below it, all indented
-    private static (string Text, string Footer)? BoxWithoutRule(string screen)
+    private static (string Text, string Status)? BoxWithoutRule(string screen)
     {
         var rows = screen.Split('\n');
         var start = Array.FindLastIndex(rows, IsPrompt);
@@ -37,6 +37,8 @@ internal static partial class AgentInputBox
             return null;
         }
 
-        return (Squeeze(rows[start][1..] + string.Concat(below.Take(wrapped))), string.Join('\n', footer));
+
+        // why: Codex changes the rows under its status row while there is text in the box
+        return (Squeeze(rows[start][1..] + string.Concat(below.Take(wrapped))), footer.FirstOrDefault() ?? string.Empty);
     }
 }
