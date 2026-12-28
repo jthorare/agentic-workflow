@@ -338,6 +338,12 @@ public sealed partial class HomeRowsPageTests
     private static RowGroupHeader Head(HomeRowsPage page, string heading) =>
         page.GetVisualDescendants().OfType<RowGroupHeader>().Single(h => h.IsEffectivelyVisible && h.Group is HomeRowGroup g && string.Equals(g.Heading, heading, StringComparison.Ordinal));
 
+    private void ExpandMoving(HomeRowsViewModel home)
+    {
+        home.MovingExpanded = true;
+        Settle(_windows[0]);
+    }
+
     private void Read(HomeRowsViewModel home, params Aw.Sindri.Ui.Api.Home.HomeRowView[] rows)
     {
         home.Show([HomePages.Of(rows)], HomePages.Now);
@@ -410,6 +416,7 @@ public sealed partial class HomeRowsPageTests
     public Task A_focused_row_that_moves_to_Needs_you_keeps_the_focus() => OnUi(() =>
     {
         var (_, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        ExpandMoving(home);
         home.FocusRows();
         Settle(_windows[0]);
         Press(Key.End, PhysicalKey.End);
@@ -437,6 +444,7 @@ public sealed partial class HomeRowsPageTests
     public Task The_first_row_key_skips_a_folded_group() => OnUi(() =>
     {
         var (_, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        ExpandMoving(home);
         home.Groups[0].IsCollapsed = true;
         Settle(_windows[0]);
 

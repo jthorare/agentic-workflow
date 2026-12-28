@@ -66,6 +66,41 @@ internal static partial class RowKeys
         e.Handled = list.ItemCount > 0;
     }
 
+    // Space or Enter on a head toggles it at the first key down; the repeats of a held key do nothing until it comes up.
+    private static bool ToggleHead(ItemsControl list, int current, Key key)
+    {
+        if (key is not (Key.Space or Key.Enter))
+        {
+            return false;
+        }
+
+        var state = _space.GetOrCreateValue(list);
+        if (state.Toggled == key)
+        {
+            return true;
+        }
+
+        if (list is not IRowKeyTarget target || !target.TryToggle(current))
+        {
+            return false;
+        }
+
+        state.Toggled = key;
+        return true;
+    }
+
+    // True when this key up ends the press that toggled a head.
+    private static bool ReleaseHead(SpaceState state, Key key)
+    {
+        if (state.Toggled != key)
+        {
+            return false;
+        }
+
+        state.Toggled = null;
+        return true;
+    }
+
     // The first Space down starts the clock; a repeat after the hold time shows the peek, and the key up ends it. A repeat inside the tap time is not a second tap.
     private static void SpaceDown(ItemsControl list, int current)
     {
@@ -83,16 +118,17 @@ internal static partial class RowKeys
         }
     }
 
-    // A Space down whose key up goes elsewhere must not turn the next tap into a hold: focus leaving the list ends the press.
+    // A key down whose key up goes elsewhere must not turn the next tap into a hold or swallow the next press: focus leaving the list ends the press.
     private static void OnLostFocus(object? sender, RoutedEventArgs e)
     {
-        if (sender is ItemsControl list && _space.TryGetValue(list, out var state) && state.Start is not null)
+        if (sender is ItemsControl list && _space.TryGetValue(list, out var state) && (state.Start is not null || state.Toggled is not null))
         {
             Dispatcher.UIThread.Post(() =>
             {
                 if (!list.IsKeyboardFocusWithin)
                 {
                     state.Start = null;
+                    state.Toggled = null;
                 }
             });
         }
@@ -100,7 +136,7 @@ internal static partial class RowKeys
 
     private static void OnKeyUp(object? sender, KeyEventArgs e)
     {
-        if (sender is not ItemsControl list || e.Key != Key.Space || !_space.TryGetValue(list, out var state) || state.Start is not { } start)
+        if (sender is not ItemsControl list || !_space.TryGetValue(list, out var state) || ReleaseHead(state, e.Key) || e.Key != Key.Space || state.Start is not { } start)
         {
             return;
         }

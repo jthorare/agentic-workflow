@@ -58,6 +58,7 @@ internal sealed partial class ShellViewModel
         Queue.PageShown(RowScopeOf(CurrentPage));
         OpenPage(CurrentPage);   // a restored page was not navigated to, but it is entered all the same
         await NeedsYou.Restore(cancellationToken).ConfigureAwait(true);
+        HomeRows.MovingExpanded = _preferences.HomeMovingExpanded;
         IsHomeRows = string.Equals(_preferences.HomeLayout, UiPreferences.HomeRows, StringComparison.Ordinal);
         Tour.Restore(_preferences.TourDone);
         Changed(_pageProperties);

@@ -25,6 +25,8 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
     public HomeRowsViewModel()
     {
         Filters = [_repo, _project, _urgency];
+        ShowMoving(expanded: false);
+        _moving.PropertyChanged += OnMovingChanged;
         foreach (var filter in Filters)
         {
             filter.Picked += (_, _) => Fill();
@@ -158,6 +160,7 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
 
         Split = split;
         Open();
+        ShowMoving(_movingExpanded);
         Fill();
         UnfoldFirstMoving();
     }
