@@ -107,7 +107,7 @@ public sealed class LaunchRevivalTests
         await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
 
         var shown = Returned()[^1];
-        var row = NeedsYouRows.ForAgentBack(shown, _s.Now).Value!;
+        var row = NeedsYouRows.ForAgentBack(shown, _s.Now, repo: null).Value!;
         _s.Views.Slice.Clock.Advance(LaunchRules.Lease);
         await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
         await _s.Revival().SweepSilent(_s.Views.Views, Token);

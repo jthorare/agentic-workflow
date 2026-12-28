@@ -104,6 +104,7 @@ internal static class NeedsYouMapper
     {
         NeedsYouKinds.Decision => new StateChip("DECISION", ChipTone.Attn),
         NeedsYouKinds.Failure => new StateChip("FAILED", ChipTone.Fail),
+        NeedsYouKinds.AgentBack => new StateChip("LOST AGENT", ChipTone.Attn),
         _ => new StateChip(kind.ToUpperInvariant(), ChipTone.Attn),
     };
 }
