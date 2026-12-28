@@ -115,6 +115,7 @@ Aw.Sindri.Core.Profile.SindriProfile.Notifications.init -> void
 Aw.Sindri.Core.WaitingNotices.IWaitingMarks
 Aw.Sindri.Core.WaitingNotices.IWaitingMarks.Claim(System.Collections.Generic.IReadOnlyList<string!>! marks, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<string!>!>!>
 Aw.Sindri.Core.WaitingNotices.IWaitingTeller
+Aw.Sindri.Core.WaitingNotices.IWaitingTeller.Still(int waiting, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.WaitingNotices.IWaitingTeller.Tell(Aw.Sindri.Core.WaitingNotices.WaitingBatch! batch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Aw.Sindri.Core.WaitingNotices.WaitingBatch
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.<Clone>$() -> Aw.Sindri.Core.WaitingNotices.WaitingBatch!
@@ -132,6 +133,10 @@ Aw.Sindri.Core.WaitingNotices.WaitingBatch.DeepLink.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Equals(Aw.Sindri.Core.WaitingNotices.WaitingBatch? other) -> bool
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.get -> string!
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Partial.get -> bool
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Partial.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Total.get -> int
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Total.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.get -> int
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.WaitingBatch(string! Identity, int Count, System.Collections.Generic.IReadOnlyList<string!>! Boards, int Unboarded, string! DeepLink, System.DateTimeOffset At, string? CardTitle = null) -> void

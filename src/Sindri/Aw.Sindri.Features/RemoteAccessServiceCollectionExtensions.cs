@@ -1,4 +1,5 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.PhonePush;
 using Aw.Sindri.Features.RemoteAccess;
@@ -24,6 +25,7 @@ internal static class RemoteAccessServiceCollectionExtensions
             .AddScoped<IValidator<TurnRemoteOffRequest>, AcceptAllValidator<TurnRemoteOffRequest>>().AddUngatedCommand<TurnRemoteOffRequest, RemoteStatusResponse, TurnRemoteOffService>()   // a command that holds the gate (one waiting for a locked ledger, say) must not keep the port open; RemoteSwitch keeps an off and an on apart
             .AddScoped<IValidator<MintPairCodeRequest>, AcceptAllValidator<MintPairCodeRequest>>().AddCommand<MintPairCodeRequest, MintPairCodeResponse, MintPairCodeService>()
             .AddScoped<IValidator<RevokeDeviceRequest>, AcceptAllValidator<RevokeDeviceRequest>>().AddUngatedCommand<RevokeDeviceRequest, RevokeDeviceResponse, RevokeDeviceService>()   // a lost phone's own long command holds the gate; its write is one ledger transaction, as a pairing's is
+            .AddSingleton<PhoneSends>().AddSingleton<IPhoneSends>(static sp => sp.GetRequiredService<PhoneSends>())
             .AddScoped<IValidator<SetPushAddressRequest>, AcceptAllValidator<SetPushAddressRequest>>().AddCommand<SetPushAddressRequest, PushAddressResponse, SetPushAddressService>()
             .AddScoped<IValidator<ClearPushAddressRequest>, AcceptAllValidator<ClearPushAddressRequest>>().AddCommand<ClearPushAddressRequest, PushAddressResponse, ClearPushAddressService>()
             .AddScoped<PairedNotice>().AddScoped<IValidator<PairDeviceRequest>, AcceptAllValidator<PairDeviceRequest>>().AddIssue<PairDeviceRequest, PairDeviceResponse, PairDeviceService>()
