@@ -36,7 +36,7 @@ public sealed class SessionWrapTests : IDisposable
 
     private static string[] Args => ["--launch", A.FirstLaunchId.Value, "--", "/bin/sh", "-c", "agent"];
 
-    private SessionWrapCommand Command(Task? hangup = null) => new(_calls, _children, name => _env.GetValueOrDefault(name), _clock, _errors, _ids, new WrapExtras(hangup));
+    private SessionWrapCommand Command(Task? hangup = null, bool terminalGone = false) => new(_calls, _children, name => _env.GetValueOrDefault(name), _clock, _errors, _ids, new WrapExtras(hangup) { TerminalGone = () => terminalGone });
 
     private static async Task Until(Func<bool> condition)
     {
@@ -88,6 +88,17 @@ public sealed class SessionWrapTests : IDisposable
 
         Expect.True(!_children.Child.Killed);
         Expect.Equal(0, code);
+        Expect.True(Expect.Only(_calls.Closed));
+    }
+
+    // the agent reads the end of its terminal and is gone before the hang-up signal reaches wrap: 4 of 7 agents of one closed tmux server
+    [Fact]
+    public async Task An_agent_that_is_gone_before_the_hangup_arrives_reports_a_closed_terminal()
+    {
+        var run = Command(new TaskCompletionSource().Task, terminalGone: true).Run(Args, TestContext.Current.CancellationToken);
+
+        _ = await Finish(run, 0);
+
         Expect.True(Expect.Only(_calls.Closed));
     }
 
