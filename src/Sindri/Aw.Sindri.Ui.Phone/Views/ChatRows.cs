@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
@@ -109,7 +110,8 @@ internal sealed class ChatRows : Panel
 
     private bool IsLate(Control row) => row.GetValue(_measuredFor) is var was && was != default && was != _now;
 
-    // why: an estimate, good enough for the scroll bar: wider rows are lower, and larger words make more and higher lines
+    // why: an estimate, good enough for the scroll bar: wider rows are lower. Larger words take taller lines, and more of them in a long message only; a short one and
+    // the space around the words grow less. So between the size's ratio and its square
     private double PlaceHeight(Control row)
     {
         if (!IsLate(row) || _now.Message <= 0)
@@ -118,7 +120,7 @@ internal sealed class ChatRows : Panel
         }
 
         var was = row.GetValue(_measuredFor);
-        var grown = was.Sizes.Body > 0 ? Math.Pow(_now.Sizes.Body / was.Sizes.Body, 2) : 1;
+        var grown = was.Sizes.Body > 0 ? Math.Pow(_now.Sizes.Body / was.Sizes.Body, 1.5) : 1;
         return Math.Round(row.DesiredSize.Height * grown * was.Message / _now.Message, MidpointRounding.ToEven);
     }
 
@@ -154,6 +156,7 @@ internal sealed class ChatRows : Panel
             ["Phone.Size.Text"] = sizes.Text,
             ["Phone.Size.Caption"] = sizes.Caption,
         };
+        _ = row.SetValue(TextElement.FontSizeProperty, sizes.Body);   // why: or the window's size would still be handed down to the row
         if (again)
         {
             // why: Measure alone would leave the old height, and how far "near" reaches depends on the new one
