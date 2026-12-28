@@ -90,12 +90,38 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets the live session of its agent, or null.</summary>
     internal WallTarget? Session { get; private set; }
 
+    /// <summary>Gets the name, given by Sindri's seat or run, that the session was found under; null for a linked session.</summary>
+    internal string? NamedBy { get; private set; }
+
+    /// <summary>Gets the number of the newest look for a session.</summary>
+    internal int Look { get; private set; }
+
+    /// <summary>Starts a look for a session; an older one no longer counts.</summary>
+    /// <returns>Its number.</returns>
+    internal int NewLook() => ++Look;
+
+    /// <summary>Takes a session that was found under a name off the card.</summary>
+    internal void ForgetNamed()
+    {
+        if (NamedBy is not null)
+        {
+            ShowSession(session: null);
+        }
+    }
+
     /// <summary>Takes over what a read says. What reads the same keeps its drawing.</summary>
     /// <param name="facts">The read.</param>
     internal void Show(CardFacts facts)
     {
         var old = Facts;
         Facts = facts.Chips.SequenceEqual(old.Chips) ? facts with { Chips = old.Chips } : facts;
+        if (!string.Equals(facts.LiveSession, old.LiveSession, StringComparison.Ordinal))
+        {
+            // why: a look under way asked for the old launch
+            _ = NewLook();
+            ForgetNamed();
+        }
+
         if (!facts.MoveTo.SequenceEqual(old.MoveTo, StringComparer.Ordinal))
         {
             Moves = MovesOf(facts);
@@ -127,9 +153,10 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
 
     /// <summary>Its live session was found, or it has none.</summary>
     /// <param name="session">The session.</param>
-    internal void ShowSession(WallTarget? session)
+    /// <param name="namedBy">The name it was found under, or null for a linked one.</param>
+    internal void ShowSession(WallTarget? session, string? namedBy = null)
     {
-        Session = session;
+        (Session, NamedBy) = (session, namedBy);
         Tell(nameof(HasTerminal), nameof(HasActions), nameof(OpenLabel));
     }
 

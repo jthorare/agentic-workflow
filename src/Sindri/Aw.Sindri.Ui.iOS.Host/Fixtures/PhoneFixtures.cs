@@ -246,6 +246,7 @@ internal static class PhoneFixtures
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
             (_, "/sindri/agents/wake/cancel") => PhoneCardFixtures.Cancelled,
             (_, "/sindri/agents/wake") => PhoneSeatFixtures.Woke,
+            (_, "/sindri/sessions") when replies.Contains("snd-L7", StringComparison.Ordinal) => PhoneSeatFixtures.Listed,
             _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
             (_, "/sindri/needs-you") when offers => PhoneQuestionFixtures.Offers(AsOf),
             _ => Body(path),
