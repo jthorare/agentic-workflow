@@ -87,15 +87,20 @@ public sealed class BoardCardMergedTests
         Assert.Equal("Move to Done", card.PrimaryQuickActionLabel);
     }
 
+    // the same rule as Sindri's own move of a merged card (BoardDoneColumn.Of): Done, else the last column
     [Theory]
-    [InlineData("Merged")]
-    [InlineData("Shipped")]
-    [InlineData("Closed")]
-    public void The_finished_column_goes_by_what_it_means_and_not_by_its_place(string finished)
+    [InlineData("Done", "To Do", "Merged", "Done")]
+    [InlineData("Done", "To Do", "Closed", "Done")]
+    [InlineData("Released", "To Do", "In Review", "Released")]
+    [InlineData("QA", "To Do", "In Review", "QA")]
+    [InlineData("Done", "To Do", "Done", "Drafts")]
+    [InlineData("Shipped", "To Do", "In Progress", "Shipped")]
+    public void The_button_picks_the_column_that_sindri_moves_merged_cards_to(string finished, params string[] columns)
     {
-        var card = Card(Merged("To Do", sessions: 1), ["To Do", finished, "In Progress"]);
+        var card = Card(Merged("To Do", sessions: 1), columns);
 
         Assert.Equal(("Move to " + finished, finished), (card.PrimaryQuickActionLabel, card.PrimaryQuickAction?.TargetColumn));
+        Assert.Equal(["Move to " + finished], MovesInMenu(card), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -139,20 +144,6 @@ public sealed class BoardCardMergedTests
         Assert.Equal(["Move to Done"], MovesInMenu(card), StringComparer.Ordinal);
     }
 
-    [Theory]
-    [InlineData(false, "")]
-    [InlineData(true, Labels.RailResume)]
-    public void A_board_without_a_finished_column_offers_no_move(bool ended, string label)
-    {
-        foreach (var column in new[] { "To Do", "Drafts", "In Review" })
-        {
-            var card = Card(Merged(column) with { AgentEnded = ended }, ["To Do", "Drafts", "In Review", "Later"], bound: true);
-
-            Assert.Equal(label, card.PrimaryQuickActionLabel);
-            Assert.Empty(MovesInMenu(card));
-        }
-    }
-
     [Fact]
     public async Task A_hands_off_card_still_moves_because_a_person_presses()
     {
@@ -177,12 +168,16 @@ public sealed class BoardCardMergedTests
         Assert.Equal("Move to Done", card.PrimaryQuickActionLabel);
     }
 
-    [Fact]
-    public void A_merged_card_in_a_finished_column_offers_no_move_out_of_it()
+    [Theory]
+    [InlineData("Done", "To Do", "Done", "Drafts")]
+    [InlineData("Merged", "To Do", "Merged", "Done")]
+    [InlineData("Released", "To Do", "Released")]
+    [InlineData("In Review", "To Do", "In Review")]
+    public void A_merged_card_in_a_finished_column_offers_no_move_and_no_run(string column, params string[] columns)
     {
-        var card = Card(Merged("Done", sessions: 1), ["To Do", "Done", "Drafts"]);
+        var card = Card(Merged(column, sessions: 1), columns, bound: true);
 
-        Assert.NotEqual(BoardCardQuickActionKind.MoveToColumn, card.PrimaryQuickAction?.Kind);
+        Assert.DoesNotContain(card.PrimaryQuickAction?.Kind, new BoardCardQuickActionKind?[] { BoardCardQuickActionKind.MoveToColumn, BoardCardQuickActionKind.RunWorkflow });
         Assert.Empty(MovesInMenu(card));
     }
 }
