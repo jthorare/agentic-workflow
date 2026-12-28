@@ -11,6 +11,12 @@ internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view
     /// <summary>Gets the title.</summary>
     public string Label { get; } = label;
 
+    /// <summary>Gets a value indicating whether the page over the tabs is closed with a cross, as a form is, and not left with "Back".</summary>
+    public bool Closes { get; init; }
+
+    /// <summary>Gets what a screen reader calls the button that takes the page off.</summary>
+    public string Leave => Closes ? "Close" : "Back";
+
     /// <summary>Gets the tab bar's drawing.</summary>
     public string Icon { get; init; } = PhoneIcons.Other;
 
