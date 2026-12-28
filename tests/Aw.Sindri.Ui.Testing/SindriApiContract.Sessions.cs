@@ -11,8 +11,8 @@ public abstract partial class SindriApiContract
 {
     private const string ClaudeTmux = "claude-code/aaaaaaaa-0000-4000-8000-000000000001";
 
-    /// <summary>The three 503 bodies of SND-SESSION-002.</summary>
-    public static TheoryData<string> UnavailableScenarios => ["disabled", "proc-unreadable", "unsupported-platform"];
+    /// <summary>The 503 bodies of SND-SESSION-002.</summary>
+    public static TheoryData<string> UnavailableScenarios => ["disabled", "not-read-yet", "proc-unreadable", "unsupported-platform"];
 
     private static (string Provider, string Id) Split(string reference) => reference.Split('/') is [var provider, var id] ? (provider, id) : throw new FormatException(reference);
 

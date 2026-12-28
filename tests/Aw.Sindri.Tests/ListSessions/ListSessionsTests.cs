@@ -230,17 +230,15 @@ public sealed class ListSessionsTests
         Assert.Null((await List()).RecentlyEnded[0].Resume);
     }
 
-    // a client that keeps its rows over a partial answer must not read this as "none": the server has just started and may run many
+    // "no sessions" and "not read yet" must differ: a client keeps its rows at a refusal, and right after a restart many may run
     [Fact, Trait("Lane", "unit")]
-    public async Task ListSessions_before_the_first_pass_says_the_list_is_not_read_yet()
+    public async Task ListSessions_before_the_first_pass_cannot_see_yet()
     {
         using var human = _r.Human();
 
-        var list = await List();
+        var list = await Service().Handle(new ListSessionsRequest(), SessionsRig.Token);
 
-        Assert.Equal(("The agent list hasn't been read yet.", 0, _r.Base.Clock.GetUtcNow()), (list.Empty, list.Sessions.Count, list.AsOf));
-        var problem = Assert.Single(list.Problems);
-        Assert.Equal(("collector", "SND-SESSION-001", "The agent list hasn't been read yet"), (problem.Source, problem.Code, problem.Text));
+        Assert.Equal(("SND-SESSION-002", "the agent list is not read yet"), (list.Error.Code, list.Error.Message));
     }
 
     [Fact, Trait("Lane", "unit")]
