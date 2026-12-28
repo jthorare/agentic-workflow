@@ -65,4 +65,23 @@ public sealed class StandingInstructionsTests : IDisposable
 
         Assert.Equal(SindriErrors.ProfileUnreadable.Code, read.Error.Code);
     }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_write_from_a_version_is_refused_like_a_read_when_the_stored_text_is_too_long()
+    {
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(_home, "instructions")).FullName, "all.txt");
+        var stored = new string('a', StandingTexts.MaxLength + 1);
+        await File.WriteAllTextAsync(file, stored, Token);
+        var store = new FileStandingInstructions(new FakeSindriHome(_home));
+
+        var stale = await store.Write(board: null, "mine", "0000000000000000", Token);
+        var same = await store.Write(board: null, "mine", StandingTexts.VersionOf(stored), Token);
+        var kept = await File.ReadAllTextAsync(file, Token);
+        var replaced = await store.Write(board: null, "mine", baseVersion: null, Token);
+
+        Assert.Equal(SindriErrors.ProfileUnreadable.Code, stale.Error.Code);
+        Assert.Equal(SindriErrors.ProfileUnreadable.Code, same.Error.Code);
+        Assert.Equal(stored, kept);
+        Assert.False(replaced.IsError);
+    }
 }
