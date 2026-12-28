@@ -78,7 +78,7 @@ internal sealed class CreateBoardService(
             return project.Error;
         }
 
-        var check = await EnsureNameFree(repo.Value, name, cancellationToken).ConfigureAwait(false);
+        var check = await BoardNameCheck.Free(views, repo.Value, name, self: null, cancellationToken).ConfigureAwait(false);
         if (check.IsError)
         {
             return check.Error;
@@ -114,19 +114,6 @@ internal sealed class CreateBoardService(
         return linearSync is null
             ? SindriErrors.InvalidInput.With("Linear isn't connected")
             : await linearSync.Connected(cancellationToken).ConfigureAwait(false);
-    }
-
-    private async ValueTask<Result<Unit>> EnsureNameFree(string? repo, string name, CancellationToken cancellationToken)
-    {
-        var boards = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
-        if (boards.IsError)
-        {
-            return boards.Error;
-        }
-
-        return boards.Value.Any(b => !b.Archived && DefaultBoard.Reads(b, repo) && string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase))
-            ? SindriErrors.BoardNameTaken.With($"A board named '{name}' already exists for {repo ?? "every repo"} (sindri board list shows them). Pick another name.")
-            : Unit.Value;
     }
 
     // Best-effort initial sync: a Linear hiccup or unconnected source never fails board creation itself.

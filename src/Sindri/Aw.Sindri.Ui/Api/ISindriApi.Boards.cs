@@ -220,6 +220,14 @@ internal partial interface ISindriApi
     /// <returns>The updated binding or an error.</returns>
     public Task<Result<BoardBindingResult>> SetBoardBindingState(Uri api, string board, string binding, SetBoardBindingStateBody body, CancellationToken cancellationToken);
 
+    /// <summary>Renames a board and/or sets or clears its icon (issue 6105).</summary>
+    /// <param name="api">The control plane.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="body">What changes.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The board after the change, or the refusal.</returns>
+    public Task<Result<BoardSettingsResult>> SetBoardLayout(Uri api, string board, SetBoardLayoutBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/boards/{board}/settings: updates a board's auto-move setting.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="board">The board's id.</param>

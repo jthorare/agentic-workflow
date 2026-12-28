@@ -982,3 +982,24 @@ override Aw.Sindri.Core.Reviews.ReviewPullFound.GetHashCode() -> int
 override Aw.Sindri.Core.Reviews.ReviewPullFound.ToString() -> string!
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator !=(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator ==(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
+Aw.Sindri.Core.Boards.BoardRow.Icon.get -> string?
+Aw.Sindri.Core.Boards.BoardRow.Icon.init -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated
+Aw.Sindri.Core.Events.BoardLayoutUpdated.<Clone>$() -> Aw.Sindri.Core.Events.BoardLayoutUpdated!
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Board.get -> Aw.Sindri.Core.Ids.BoardId
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Board.init -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.BoardLayoutUpdated(Aw.Sindri.Core.Ids.BoardId Board, string? Icon = null, bool SetIcon = false, string? Name = null) -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Deconstruct(out Aw.Sindri.Core.Ids.BoardId Board, out string? Icon, out bool SetIcon, out string? Name) -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Equals(Aw.Sindri.Core.Events.BoardLayoutUpdated? other) -> bool
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Icon.get -> string?
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Icon.init -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Name.get -> string?
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Name.init -> void
+Aw.Sindri.Core.Events.BoardLayoutUpdated.SetIcon.get -> bool
+Aw.Sindri.Core.Events.BoardLayoutUpdated.SetIcon.init -> void
+const Aw.Sindri.Core.Events.EventTypes.BoardLayoutUpdated = "board.layout.updated" -> string!
+override Aw.Sindri.Core.Events.BoardLayoutUpdated.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardLayoutUpdated.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardLayoutUpdated.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardLayoutUpdated.operator !=(Aw.Sindri.Core.Events.BoardLayoutUpdated? left, Aw.Sindri.Core.Events.BoardLayoutUpdated? right) -> bool
+static Aw.Sindri.Core.Events.BoardLayoutUpdated.operator ==(Aw.Sindri.Core.Events.BoardLayoutUpdated? left, Aw.Sindri.Core.Events.BoardLayoutUpdated? right) -> bool

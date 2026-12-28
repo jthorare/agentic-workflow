@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
@@ -19,6 +20,10 @@ namespace Aw.Sindri.Core.Boards;
 public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false,
     BoardAssignee? Assignee = null, IReadOnlyList<string>? Members = null, int Snapshot = 0, DateTimeOffset? SyncedAt = null)
 {
+    /// <summary>The board's optional icon (an emoji or short symbol), or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Icon { get; init; }
+
     /// <summary>Whether <paramref name="card"/> shows on this board: on an assigned-to-me board, once a sync has completed, only the cards of the last completed one do.</summary>
     /// <param name="card">A card of this board.</param>
     /// <returns>True when it shows.</returns>

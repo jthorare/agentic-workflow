@@ -67,6 +67,7 @@ internal sealed partial class BoardHubViewModel
             choice.IsSelected = string.Equals(choice.Id, _board, StringComparison.Ordinal);
         }
 
+        ShowSelectedIcon();
         Changed(nameof(SelectedBoard), nameof(CanMakeRexWall), nameof(CanRestoreRexWall));
     }
 
@@ -118,6 +119,7 @@ internal sealed partial class BoardHubViewModel
             var choice = Boards.FirstOrDefault(b => string.Equals(b.Id, board.Id, StringComparison.Ordinal)) ?? new BoardChoice(board.Id);
             choice.Name = ChoiceName(board, boards);
             choice.Repo = BoardText.Clean(board.Repo);
+            choice.Icon = BoardText.CleanIcon(board.Icon);
             choices.Add(choice);
         }
 
@@ -134,6 +136,7 @@ internal sealed partial class BoardHubViewModel
             choice.IsSelected = string.Equals(choice.Id, _board, StringComparison.Ordinal);
         }
 
+        ShowSelectedIcon();
         Changed(nameof(ShowsPicker), nameof(ShowsCompactPicker), nameof(SelectedBoard), nameof(CanMakeRexWall), nameof(CanRestoreRexWall));
         return _board;
     }

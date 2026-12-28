@@ -722,6 +722,39 @@ internal sealed partial class FakeSindriApi
         }
     }
 
+    public Task<Result<BoardSettingsResult>> SetBoardLayout(Uri api, string board, SetBoardLayoutBody body, CancellationToken cancellationToken)
+    {
+        var call = body.Name is { } name ? $"board-name {board}|{name}" : $"board-icon {board}|{body.Icon ?? ""}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        if (NotReceived<BoardSettingsResult>(api) is { } unanswered)
+        {
+            return Held(call, unanswered);
+        }
+
+        if (BoardWriteError is { } refused)
+        {
+            return Held<BoardSettingsResult>(call, refused);
+        }
+
+        lock (_gate)
+        {
+            var index = _boards.FindIndex(b => string.Equals(b.Board.Id, board, StringComparison.Ordinal));
+            if (index < 0)
+            {
+                return Held<BoardSettingsResult>(call, new Error("SND-BOARD-404", ErrorKind.NotFound, "no such board"));
+            }
+
+            var row = _boards[index].Board;
+            row = row with { Name = body.Name ?? row.Name, Icon = body.SetIcon ? body.Icon : row.Icon };
+            _boards[index] = _boards[index] with { Board = row };
+            return Held<BoardSettingsResult>(call, new BoardSettingsResult(row, Sequence: 1));
+        }
+    }
+
     public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken)
     {
         var call = $"board-settings {board}|{(autoMove ? "on" : "off")}";
