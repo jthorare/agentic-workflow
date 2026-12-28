@@ -1,5 +1,10 @@
 using Aw.Context.Core;
+using Aw.Kernel;
+using Aw.Kernel.Ids;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features;
 using Aw.Sindri.Features.Search;
@@ -29,9 +34,19 @@ public sealed class SearchServiceTests
     private static ReviewFactsSnapshot Snapshot(params ReviewPull[] pulls) =>
         new(pulls, Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: []));
 
+    private ValueTask<Result<SearchResponse>> Ask(string? query, CallerContext? caller = null)
+    {
+        var profile = new Approved(new LoadedProfile(new SindriProfile(1, "t", Repos: [new RepoEntry("app", "/work/app")]), ProfileHashing.Of([1]), "/profile.yaml"));
+        var callers = new FixedCallerContextAccessor(caller ?? Caller(CallerClass.Human, repo: null));
+        return new SearchService(_pulls, new SearchedLinearIssues(_issues), callers, profile).Handle(new SearchRequest(query), Token);
+    }
+
+    private static CallerContext Caller(CallerClass callerClass, string? repo) => new(
+        callerClass, Terminal: false, "session:mcp", CommandId.From(new Guid(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)), CorrelationId.From(new Guid(2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)), repo is null ? null : RepoName.From(repo));
+
     private async Task<SearchResponse> Search(string? query)
     {
-        var found = await new SearchService(_pulls, new SearchedLinearIssues(_issues)).Handle(new SearchRequest(query), Token);
+        var found = await Ask(query);
         Assert.False(found.IsError);
         return found.Value;
     }
@@ -77,11 +92,53 @@ public sealed class SearchServiceTests
     [InlineData(null)]
     [InlineData("  ")]
     [InlineData("au")]
-    public async Task Too_little_to_go_by_reads_nothing(string? query)
+    public async Task Too_little_to_go_by_is_refused_in_words_and_reads_nothing(string? query)
     {
-        var found = await Search(query);
+        var found = await Ask(query);
 
-        Assert.Equal((0, 0, 0, 0), (found.PullRequests.Count, found.Issues.Count, _pulls.Reads, _issues.Asked.Count));
+        Assert.True(found.IsError);
+        Assert.Contains("three letters or a digit", found.Error.Message, StringComparison.Ordinal);
+        Assert.Equal((0, 0), (_pulls.Reads, _issues.TitleReads));
+    }
+
+    [Fact]
+    public async Task A_text_over_the_limit_is_refused_with_the_limit_and_reads_nothing()
+    {
+        var found = await Ask(new string('a', 501));
+
+        Assert.True(found.IsError);
+        Assert.Contains("500", found.Error.Message, StringComparison.Ordinal);
+        Assert.Equal((0, 0), (_pulls.Reads, _issues.TitleReads));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("elsewhere")]
+    public async Task A_session_without_a_repo_of_the_profile_is_refused_not_answered_empty(string? repo)
+    {
+        var found = await Ask("retry", Caller(CallerClass.Session, repo));
+
+        Assert.True(found.IsError);
+        Assert.Contains("sindri repo add", found.Error.Message, StringComparison.Ordinal);
+        Assert.Equal((0, 0), (_pulls.Reads, _issues.TitleReads));
+    }
+
+    [Fact]
+    public async Task A_session_of_a_profile_repo_is_answered()
+    {
+        var session = await Ask("retry", Caller(CallerClass.Session, "app"));
+
+        Assert.False(session.IsError);
+    }
+
+    [Fact]
+    public async Task A_very_long_title_is_cut_before_anyone_fences_it()
+    {
+        _ = _pulls.With(Snapshot(Pull(5, "Retry " + new string('x', 1000), 1)));
+
+        var found = await Search("retry");
+
+        Assert.Equal(300, Assert.Single(found.PullRequests).Title.Length);
     }
 
     [Fact]
@@ -124,5 +181,10 @@ public sealed class SearchServiceTests
 
         Assert.Equal(["issues"], found.Failed, StringComparer.Ordinal);
         Assert.Equal(2, found.PullRequests.Count);
+    }
+
+    private sealed class Approved(LoadedProfile profile) : IApprovedProfile
+    {
+        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult<Result<LoadedProfile?>>(profile);
     }
 }

@@ -104,6 +104,21 @@ public sealed class MateForwarderFenceAndMiddlewareTests(PlainMcpHost plain) : I
     }
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task The_mate_is_told_what_to_use_instead_of_work_search()
+    {
+        var mate = Mint();
+        var ct = TestContext.Current.CancellationToken;
+
+        await using var mcp = await McpSession.OpenAt(plain.Host, MateSession.McpPath, repo: null, ct, (SindriHeaders.Launch, mate.Launch.Value), (SindriHeaders.LaunchSecret, mate.Secret.Value));
+        var result = await mcp.Call("work_search", """{"query":"retry"}""", ct);
+
+        Assert.True(result.IsError);
+        var text = string.Join(' ', result.Content.OfType<TextContentBlock>().Select(c => c.Text));
+        Assert.Contains("board_pr_radar or board_get", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("sindri mcp register", text, StringComparison.Ordinal);
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
     public async Task The_mate_can_call_owner_and_admin_tools_without_SND_AUTH_002()
     {
         var mate = Mint();
