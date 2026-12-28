@@ -28,7 +28,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     {
         var (host, log) = Recording();
 
-        var send = host.SendReply(_session, "hello", CancellationToken.None).AsTask();
+        var send = host.SendReply(_session, "hello", TestContext.Current.CancellationToken).AsTask();
         await _clock.Paused();
         _clock.Advance(TimeSpan.FromMilliseconds(499));
         Expect.True(!send.IsCompleted && Keys(log).Length == 1);
@@ -44,7 +44,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     public async Task A_reply_cancelled_in_the_pause_is_unknown()
     {
         var (host, log) = Recording();
-        using var stop = new CancellationTokenSource();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
         var send = host.SendReply(_session, "hello", stop.Token).AsTask();
         await _clock.Paused();
@@ -59,10 +59,10 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     public async Task A_nudge_waits_until_a_reply_has_sent_its_Enter()
     {
         var (host, log) = Recording();
-        var reply = host.SendReply(_session, "hello", CancellationToken.None).AsTask();
+        var reply = host.SendReply(_session, "hello", TestContext.Current.CancellationToken).AsTask();
         await _clock.Paused();
 
-        var nudge = host.SendLine(_session, "carry on", CancellationToken.None).AsTask();
+        var nudge = host.SendLine(_session, "carry on", TestContext.Current.CancellationToken).AsTask();
         var typedInThePause = await _clock.PausedWithin(TimeSpan.FromSeconds(2));
 
         Assert.False(typedInThePause);
@@ -102,7 +102,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         var mark = screen.Contains('\u276F', StringComparison.Ordinal) ? '\u276F' : '\u203A';
         var (host, _) = Recording($"\u2500\u2500\u2500\n{mark} \n\u2500\u2500\u2500\n  -- INSERT --\n", screen, mark);
 
-        var send = host.SendReply(_session, "hello there", CancellationToken.None).AsTask();
+        var send = host.SendReply(_session, "hello there", TestContext.Current.CancellationToken).AsTask();
         for (var pause = 0; pause < 2; pause++)
         {
             await _clock.Paused();
@@ -121,8 +121,8 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     {
         var (host, log) = Recording(screen);
 
-        Expect.Equal(CardReplySend.Asking, await host.SendReply(_session, "hello there", CancellationToken.None));
-        Expect.True(!await host.SendLine(_session, "carry on", CancellationToken.None));
+        Expect.Equal(CardReplySend.Asking, await host.SendReply(_session, "hello there", TestContext.Current.CancellationToken));
+        Expect.True(!await host.SendLine(_session, "carry on", TestContext.Current.CancellationToken));
         Assert.Empty(Keys(log));
     }
 
@@ -133,7 +133,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         Assert.NotNull(_tmux.Run("new-session", "-d", "-s", _session.Name, "read -r line; printf %s \"$line\" > '" + read + "'; sleep 60"));
         var host = new TmuxSessionHost(_tmux.Options, _clock);
 
-        var send = host.SendLine(_session, "carry on;", CancellationToken.None).AsTask();
+        var send = host.SendLine(_session, "carry on;", TestContext.Current.CancellationToken).AsTask();
         await _clock.Paused();
         _clock.Advance(TimeSpan.FromMilliseconds(500));
 
