@@ -1103,10 +1103,20 @@ The layer needs a web view that draws inside the window. A native child window w
 What keeps the page as it was: the layer takes the pointer, so the page gets no event, and a link leads nowhere. `page-part.js` only reads. It climbs from the
 point to the nearest button, link or field, looks into open shadow roots and frames of the same origin, and finds disabled controls too. It never reads the value of a field.
 
-What an agent gets: the sentence, the page's path without its query, the part, the window's size and the path of the picture. `PageText` takes secrets out before it
-shortens a text, because half a secret matches no rule. `FaultText` puts the page's words between marks that say they are data. A picture that is one colour or
-almost all black is dropped, and the form says so.
+Before the send, the form shows everything that goes along with the sentence:
 
-A second press after a failure makes no second card and tells the agent once: `FaultSender` keeps the card's local key, the kept picture and the request id.
+- The text: the page's path without its query, the part, its text and the window's size. The person can change it.
+- The picture, with a button that leaves it out. A picture that is one colour or almost all black is dropped, and the form says so.
 
-`PagePartScriptEngineTests` runs the script in WebKit and Chromium. It is in the heavy lane, so a person or a lane runs it by hand.
+`PageText` takes secrets out before it shortens a text, because half a secret matches no rule. Words from the
+page stay short and on their own labelled line.
+
+A second press after a failure makes no second card and tells the agent once: `FaultSender` keeps the card's local key, the kept picture and the request id. A new mark
+starts a new one. While a fault is on its way, no other one starts. The link of an issue makes that issue's card, as in the add box, and the fault goes under the notes that are there.
+
+`scripts/tests/workshop-page-part.test.sh` runs the script on a small model of a page, without a browser. Four things need the real page, so a person tries them in the app:
+
+1. A part in a scrolled area is found where it is drawn.
+2. A link leads nowhere while a person marks.
+3. The page's own listeners get no event.
+4. The picture shows the page. `RenderTargetBitmap` draws it black, so the picture has to be the web engine's own snapshot.
