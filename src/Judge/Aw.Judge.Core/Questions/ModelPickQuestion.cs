@@ -132,6 +132,7 @@ public static class ModelPickQuestion
         Prompt = Prompt,
         InputProblem = InputProblem,
         Sanitize = ModelPickPack.Apply,
+        Fences = true,
         StoredForm = Stored,
         InputCapChars = JevInputCap,
     };

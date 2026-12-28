@@ -62,6 +62,15 @@ public sealed record QuestionDefinition<TInput>
     /// </summary>
     public Func<TInput, JsonNode?>? StoredForm { get; init; }
 
+    /// <summary>
+    /// Whether a second prompt is built from a redacted copy of the input (<see cref="QuestionRef.RedactedPrompt"/>), for a question
+    /// that shortens its fields: a secret cut at a cap no longer matches its rule. The stored input and its digest are of the input as sent.
+    /// </summary>
+    public bool RedactsBeforePrompt { get; init; }
+
+    /// <summary>Whether the prompt holds its input's text in tagged blocks (<see cref="QuestionRef.Fences"/>).</summary>
+    public bool Fences { get; init; }
+
     /// <summary>The cap on the state and the instructions Jev is sent; null keeps the stored input's cap.</summary>
     public int? InputCapChars { get; init; }
 
@@ -110,6 +119,7 @@ public sealed record QuestionDefinition<TInput>
         ExtraProperties = ExtraProperties,
         Criteria = Criteria,
         AskConfidence = AskConfidence,
+        Fences = Fences,
         InputCapChars = InputCapChars,
         JevMaySettle = JevMaySettle,
     };

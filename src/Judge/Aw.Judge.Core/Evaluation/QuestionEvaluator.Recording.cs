@@ -1,7 +1,9 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Judge.Core.Decisions;
 using Aw.Judge.Core.Providers;
 using Aw.Judge.Core.Questions;
+using Aw.Kernel.Json;
 
 namespace Aw.Judge.Core.Evaluation;
 
@@ -133,4 +135,19 @@ public sealed partial class QuestionEvaluator
     // A failed failure write has nothing left to fall back to; the caller already fails open.
     private async ValueTask Fail(string question, string provider, string reasonCode, CancellationToken cancellationToken) =>
         _ = await log.RecordFailure(new FailureRecord(clock.GetUtcNow(), question, provider, reasonCode), cancellationToken).ConfigureAwait(false);
+
+    // What the providers see of the question: for one that shortens its fields, a second prompt from a redacted copy of the input.
+    // run.Input is the same record as JSON; the copy reads back as one, since redaction only replaces text inside strings.
+    private QuestionRef Reference<TInput>(QuestionDefinition<TInput> question, TInput input, EvaluationRun run)
+        where TInput : class
+    {
+        var reference = question.ToRef(input);
+        if (!question.RedactsBeforePrompt)
+        {
+            return reference;
+        }
+
+        var safe = question.ToRef(AwJson.Deserialize<TInput>(Encoding.UTF8.GetBytes(InputJson.Write(redactor.Redact(run.Input), json)), json).Value);
+        return reference with { RedactedPrompt = safe.Prompt, PromptWithoutInput = safe.PromptWithoutInput };
+    }
 }

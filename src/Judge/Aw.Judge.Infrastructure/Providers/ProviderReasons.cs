@@ -26,6 +26,9 @@ internal static class ProviderReasons
     /// <summary>Unavailable: no TypeSafe API key in the environment or the keychain (not a failure).</summary>
     public const string NoApiKey = "no-api-key";
 
+    /// <summary>Redaction made two options' criteria the same, so Jev could not tell them apart.</summary>
+    public const string RedactedCriteriaAlike = "redacted-criteria-alike";
+
     /// <summary>Unavailable: Jev couldn't be reached (offline, DNS, refused).</summary>
     public const string NetworkError = "network-error";
 

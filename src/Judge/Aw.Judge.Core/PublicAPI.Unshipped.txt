@@ -2277,3 +2277,13 @@ static Aw.Judge.Core.Batching.BoxBatchAnswer.operator !=(Aw.Judge.Core.Batching.
 static Aw.Judge.Core.Batching.BoxBatchAnswer.operator ==(Aw.Judge.Core.Batching.BoxBatchAnswer? left, Aw.Judge.Core.Batching.BoxBatchAnswer? right) -> bool
 static Aw.Judge.Core.Batching.BoxBatchQuestion.operator !=(Aw.Judge.Core.Batching.BoxBatchQuestion? left, Aw.Judge.Core.Batching.BoxBatchQuestion? right) -> bool
 static Aw.Judge.Core.Batching.BoxBatchQuestion.operator ==(Aw.Judge.Core.Batching.BoxBatchQuestion? left, Aw.Judge.Core.Batching.BoxBatchQuestion? right) -> bool
+static Aw.Judge.Core.Questions.UntrustedText.CappedPrompt(string! prompt, int cap) -> string!
+Aw.Judge.Core.Questions.QuestionDefinition<TInput>.RedactsBeforePrompt.get -> bool
+Aw.Judge.Core.Questions.QuestionDefinition<TInput>.RedactsBeforePrompt.init -> void
+Aw.Judge.Core.Providers.QuestionRef.Fences.get -> bool
+Aw.Judge.Core.Providers.QuestionRef.Fences.init -> void
+Aw.Judge.Core.Providers.QuestionRef.RedactedPrompt.get -> string?
+Aw.Judge.Core.Providers.QuestionRef.RedactedPrompt.init -> void
+Aw.Judge.Core.Questions.QuestionDefinition<TInput>.Fences.get -> bool
+Aw.Judge.Core.Questions.QuestionDefinition<TInput>.Fences.init -> void
+static Aw.Judge.Core.Questions.UntrustedText.CappedMiddle(string! prompt, int cap) -> string!
