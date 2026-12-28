@@ -8,4 +8,10 @@ public interface ICodexLimits
     /// <param name="since">When the launch started.</param>
     /// <returns>True when it did.</returns>
     public bool Stopped(string worktree, DateTimeOffset since);
+
+    /// <summary>The newest turn of each Codex session in <paramref name="worktrees"/>, written since <paramref name="since"/>, from one walk of the records.</summary>
+    /// <param name="worktrees">The working directories to read.</param>
+    /// <param name="since">The earliest write time.</param>
+    /// <returns>The turns, the newest record first.</returns>
+    public IReadOnlyList<CodexTurn> Turns(IReadOnlySet<string> worktrees, DateTimeOffset since);
 }

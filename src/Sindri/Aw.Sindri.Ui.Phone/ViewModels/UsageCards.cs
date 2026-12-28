@@ -25,6 +25,44 @@ internal static class UsageCards
         return new(name, Unknown: null, found.ObservedAt is { } seen ? "as of " + When(seen, now, clock.LocalTimeZone) : "time not known", old, [.. found.Windows.Select(w => Bar(w, now, clock.LocalTimeZone))]);
     }
 
+    /// <summary>
+    /// What holds a session of <paramref name="provider"/> that stopped at <paramref name="since"/>: a window that is full. With none full, a figure read after the stop says that usage is left
+    /// again; an older one names a window that has started over since, else the fullest. With its age when the figure is old; null when Sindri has no window of it.
+    /// </summary>
+    internal static string? Holding(string provider, UsageLimitsView limits, TimeProvider clock, DateTimeOffset since)
+    {
+        var card = Card(provider, provider, limits, clock);
+        var fullest = card.Bars.Where(static b => b.Used is not null).MaxBy(static b => b.Used);
+        var found = limits.Providers.FirstOrDefault(p => string.Equals(p.Provider, provider, StringComparison.Ordinal));
+        string? words;
+        // why: the card writes the share with no decimals, so from 99.5 it reads "100% used"
+        if (fullest is { Used: >= 99.5 })
+        {
+            words = Named(fullest);
+        }
+        else if (card.Bars.Count > 0 && found?.ObservedAt > since)
+        {
+            words = "There is usage left again";
+        }
+        else
+        {
+            var bar = StartedOver(card, found, clock.GetUtcNow(), since) ?? fullest;
+            words = bar is null ? null : Named(bar);
+        }
+
+        return words is null || !card.IsOld ? words : words + " (" + card.AsOf + ")";
+    }
+
+    private static string Named(UsageBar bar) => bar.Label + ": " + bar.Text;
+
+    // why: the card holds one bar per window, in the windows' order
+    private static UsageBar? StartedOver(UsageCard card, UsageProviderView? found, DateTimeOffset now, DateTimeOffset since) =>
+        card.Bars.Zip(found?.Windows ?? [])
+            .Where(p => p.Second.ResetsAt is { } at && at <= now && at > since)
+            .OrderBy(static p => p.Second.ResetsAt)
+            .Select(static p => p.First)
+            .FirstOrDefault();
+
     /// <summary>A time that has been, as the page says it: the day only when it isn't today.</summary>
     internal static string When(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo zone)
     {

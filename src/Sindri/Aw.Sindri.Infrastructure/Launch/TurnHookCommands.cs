@@ -42,7 +42,8 @@ internal static class TurnHookCommands
     internal static string Resumed => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Background + " " + Since);
 
     /// <summary>The turn ended: mark it, and no tool is running. Background work still running is marked first, so the idle sweep never sees the one without the other.</summary>
-    internal static string Stop => Run(MakeDirectory + MarkBackground + "touch " + Ended + "; rm -f " + Tool);
+    // why: a turn that ended well takes back an earlier failure or limit mark; a resume runs no Stop hook, so a limited session stays marked until it works
+    internal static string Stop => Run(MakeDirectory + MarkBackground + "touch " + Ended + "; rm -f " + Failed + " " + Tool);
 
     /// <summary>
     /// Antigravity's Stop hook fires both when a turn truly finishes (fullyIdle=true) and when the parent pauses
