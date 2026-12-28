@@ -134,7 +134,19 @@ internal sealed class PhoneViewModel : ObservableObject
         }
     }
 
-    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLock, _screens.ShowComputers));
+    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLockAndSay, _screens.ShowComputers));
+
+    // why: a press that is refused again shows the same words, and its mark alone would leave the second press silent
+    private async Task<string?> ChangeLockAndSay(bool on, TimeSpan after)
+    {
+        var why = await ChangeLock(on, after).ConfigureAwait(true);
+        if (why is not null)
+        {
+            Voice.Say(why, urgent: true);
+        }
+
+        return why;
+    }
 
     private async Task<string?> ChangeLock(bool on, TimeSpan after)
     {
