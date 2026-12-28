@@ -12,7 +12,7 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 namespace Aw.Sindri.Infrastructure.Workflows;
 
 /// <summary>
-/// Where an agent Step runs (engine P8 D8): the agent is the APPROVED profile's 'workflow.agent.target', and the item and its repo checkout come from the instance's
+/// Where an agent Step runs (engine P8 D8): the agent is the APPROVED profile's 'workflow.agent.target', else the first of the agreed order (L21), and the item and its repo checkout come from the instance's
 /// stored 'fact:item' and the profile's 'repos' entry of that name. A child instance starts with its declared inputs only, so it has no 'fact:item':
 /// its item (the first part of its address) names the repo through the items port instead. Read when the launch activity runs, so a retry sees the current approval.
 /// </summary>
@@ -22,7 +22,6 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="picker">Takes the first agent of the agreed order when the profile has no target; null takes none.</param>
 internal sealed class AgentTargetResolver(IApprovedProfile approved, IFactContents contents, IItemRepos repos, AgentPicker? picker = null)
 {
-    private readonly AgentPicker? _picker = picker;
     private static readonly System.Text.Json.JsonSerializerOptions _options = AwJson.CreateOptions(WorkflowsJsonContext.Default);
 
     /// <summary>The target, or why there is none.</summary>
@@ -38,9 +37,10 @@ internal sealed class AgentTargetResolver(IApprovedProfile approved, IFactConten
             return latest.Error;
         }
 
-        if (latest.Value?.Profile.Workflow?.Agent?.Target is not { } agent)
+        var agent = await AgentOf(latest.Value?.Profile, cancellationToken).ConfigureAwait(false);
+        if (agent.IsError)
         {
-            return SindriErrors.LaunchAgentMissing.With("the profile has no workflow.agent.target (fix: set it)");
+            return agent.Error;
         }
 
         var read = await ReadItem(item, address, cancellationToken).ConfigureAwait(false);
@@ -49,17 +49,34 @@ internal sealed class AgentTargetResolver(IApprovedProfile approved, IFactConten
             return read.Error;
         }
 
-        return RepoOf(latest.Value.Profile, read.Value, agent);
+        return RepoOf(latest.Value?.Profile, read.Value, agent.Value);
     }
 
-    private static Result<AgentStepTarget> RepoOf(SindriProfile profile, ItemFact item, AgentId agent)
+    // The profile's target, else the first agent of the agreed order that can start here (L21).
+    private async ValueTask<Result<AgentId>> AgentOf(SindriProfile? profile, CancellationToken cancellationToken)
+    {
+        if (profile?.Workflow?.Agent?.Target is { } target)
+        {
+            return target;
+        }
+
+        if (picker is null)
+        {
+            return SindriErrors.LaunchAgentMissing.With("the profile has no workflow.agent.target (fix: set it)");
+        }
+
+        var first = await picker.First(cancellationToken).ConfigureAwait(false);
+        return first.IsError ? first.Error : first.Value.Agent;
+    }
+
+    private static Result<AgentStepTarget> RepoOf(SindriProfile? profile, ItemFact item, AgentId agent)
     {
         if (!ItemId.TryFrom(item.Id, out var id))
         {
             return SindriErrors.InvalidInput.With("the instance's fact:item has an id that isn't an item id (an item id is 'ITM-' and 32 lowercase hex digits)");
         }
 
-        var path = profile.Repos?.FirstOrDefault(r => string.Equals(r.Name, item.Repo, StringComparison.Ordinal))?.Path;
+        var path = profile?.Repos?.FirstOrDefault(r => string.Equals(r.Name, item.Repo, StringComparison.Ordinal))?.Path;
         return path is null
             ? SindriErrors.LaunchRepoMissing.With($"the item's repo '{item.Repo}' is not in the profile's repos (fix: add it)")
             : new AgentStepTarget(id, agent, path, RepoName.TryFrom(item.Repo, out var repo) ? repo : null);

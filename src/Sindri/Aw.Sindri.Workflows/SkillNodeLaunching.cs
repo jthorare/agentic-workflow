@@ -96,13 +96,15 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
             return Failed(input, agentConfig.Error);
         }
 
-        var planned = await Plan(read, prepared, agentConfig.Value, address, cancellationToken).ConfigureAwait(false);
+        input = agentConfig.Value.Told(read.Config) ?? input;
+        var planned = await Plan(read, prepared, agentConfig.Value.Run, address, cancellationToken).ConfigureAwait(false);
         if (planned.IsError)
         {
             return Failed(input, planned.Error);
         }
 
         var (request, repoPath, item, pushApproved, continued) = planned.Value;
+        request = request with { ByOrder = agentConfig.Value.Chosen is not null };
         var launched = await starting.Start(request, ct => _resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
         var watch = launched.Failure is null && !launched.Waiting
             ? await WatchOf(read, prepared, planned.Value, launched.RunDirectory, cancellationToken).ConfigureAwait(false)
@@ -126,18 +128,18 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
     }
 
     // The node's config as a 'run_agent' config; a continuation first stops the earlier session and takes the other agent.
-    private async Task<Result<RunAgentConfig>> AgentConfigFor(Prepared prepared, NodeRunAddress address, CancellationToken cancellationToken)
+    private async Task<Result<StepAgent>> AgentConfigFor(Prepared prepared, NodeRunAddress address, CancellationToken cancellationToken)
     {
         var config = prepared.Config;
         var agentConfig = new RunAgentConfig(config.Repo, [], config.Agent, Prompt: string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), config.Timeout, config.Connections, Wall: null);
         if (!prepared.Node.Pivot)
         {
-            return agentConfig;
+            return await placing.AgentFor(agentConfig, prepared.Node, cancellationToken).ConfigureAwait(false);
         }
 
         return await placing.StopFirst(prepared.Node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running
             ? running
-            : agentConfig with { Agent = AgentNodeLaunching.PivotAgent(prepared.Node.From) };
+            : new StepAgent(agentConfig with { Agent = AgentNodeLaunching.PivotAgent(prepared.Node.From) });
     }
 
     // The launch request and what the result watch needs from the placement.

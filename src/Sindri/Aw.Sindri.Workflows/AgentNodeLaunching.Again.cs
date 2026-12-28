@@ -32,7 +32,8 @@ internal sealed partial class AgentNodeLaunching : IStepResumes
         var read = await reading.Read(node, cancellationToken).ConfigureAwait(false);
         var parsed = RunAgentConfig.Parse(read.Config);
         var run = parsed.IsError || !node.Pivot ? parsed : parsed.Value with { Agent = PivotAgent(node.From) };   // why: a timer resume of the continuation resumes the continuation's agent
-        var again = run.IsError ? run.Error : await Rebuilt(read, node, run.Value, (launch, ended.Session, ended.Model), cancellationToken).ConfigureAwait(false);
+        var chosen = run.IsError ? run.Error : await agents.For(run.Value, node, cancellationToken).ConfigureAwait(false);
+        var again = chosen.IsError ? chosen.Error : await Rebuilt(read, node, chosen.Value.Run, (launch, ended.Session, ended.Model), cancellationToken).ConfigureAwait(false);
         if (again.IsError)
         {
             return new AgentResumed(new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, again.Error.Code, again.Error.Message)), OnCard: null);

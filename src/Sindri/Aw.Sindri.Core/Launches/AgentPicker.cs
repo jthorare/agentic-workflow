@@ -13,8 +13,15 @@ public sealed class AgentPicker(IAgentCatalog catalog, IStartChecks checks, IApp
     /// <summary>The first agent that can start here.</summary>
     /// <param name="cancellationToken">Cancels the checks.</param>
     /// <returns>The agent and the ones passed over; SND-LAUNCH-003 with each reason when none can start.</returns>
-    public async ValueTask<Result<AgentPick>> First(CancellationToken cancellationToken)
+    public ValueTask<Result<AgentPick>> First(CancellationToken cancellationToken) => First(static _ => null, cancellationToken);
+
+    /// <summary>The first agent that can start here and that suits the work.</summary>
+    /// <param name="unfit">Why an agent can't do the work, after 'is'; null when it can.</param>
+    /// <param name="cancellationToken">Cancels the checks.</param>
+    /// <returns>The agent and the ones passed over; SND-LAUNCH-003 with each reason when none can start.</returns>
+    public async ValueTask<Result<AgentPick>> First(Func<AgentId, string?> unfit, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(unfit);
         var usable = await Usable(AgentOrder.Agents, cancellationToken).ConfigureAwait(false);
         if (usable.IsError)
         {
@@ -24,7 +31,7 @@ public sealed class AgentPicker(IAgentCatalog catalog, IStartChecks checks, IApp
         List<AgentSkip> skipped = [];
         foreach (var agent in usable.Value)
         {
-            if (await Lacks(agent, cancellationToken).ConfigureAwait(false) is not { } reason)
+            if ((unfit(agent) ?? await Lacks(agent, cancellationToken).ConfigureAwait(false)) is not { } reason)
             {
                 return new AgentPick(agent, skipped);
             }

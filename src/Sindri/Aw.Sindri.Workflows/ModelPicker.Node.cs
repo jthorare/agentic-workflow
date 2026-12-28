@@ -29,7 +29,22 @@ internal sealed partial class ModelPicker
             return await PickNodeWithSettings(context, config, floor, cancellationToken).ConfigureAwait(false);
         }
 
-        return floor == ModelTier.None ? new ModelPickOutcome(Model: null) : await PickNodeAtFloor(context, floor, cancellationToken).ConfigureAwait(false);
+        if (floor == ModelTier.None)
+        {
+            return request.ByOrder ? await PickOfFamily(context, cancellationToken).ConfigureAwait(false) : new ModelPickOutcome(Model: null);
+        }
+
+        return await PickNodeAtFloor(context, floor, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The agreed order names an agent with a model family (L21): the newest one the agent lists, else the agent's own default.
+    private async Task<ModelPickOutcome> PickOfFamily(PickContext context, CancellationToken cancellationToken)
+    {
+        var models = await catalog.ModelsOf(context.Agent, cancellationToken).ConfigureAwait(false);
+        var picked = FamilyModel.Newest(models, AgentOrder.Family(context.Agent)) is { } newest
+            ? Picked(context, newest.Slug, ModelPickedBy.Constraint, [newest.Slug], PickWhy.Family)
+            : Picked(context, model: null, ModelPickedBy.Default, [], PickWhy.FamilyNotListed);
+        return await Record(context, picked, cancellationToken).ConfigureAwait(false);
     }
 
     // With the pick off the agent runs its own default, except under a risk floor: the cheapest model at or above the floor, as the legacy step path does for a step's floor.

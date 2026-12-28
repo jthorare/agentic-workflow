@@ -924,3 +924,11 @@ Aw.Sindri.Core.Launches.AgentPicker.Usable(System.Collections.Generic.IReadOnlyL
 const Aw.Sindri.Core.Profile.AgentUse.Outside = "not in workflow.agent.use" -> string!
 Aw.Sindri.Core.Boards.CardAgentSeat.Kept.get -> string?
 Aw.Sindri.Core.Boards.CardAgentSeat.Kept.init -> void
+Aw.Sindri.Core.Launch.FamilyModel
+static Aw.Sindri.Core.Launch.FamilyModel.Newest(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.ModelFacts!>! models, string? family) -> Aw.Sindri.Core.Launch.ModelFacts?
+static Aw.Sindri.Core.Launch.AgentOrder.Family(Aw.Sindri.Core.Launch.AgentId agent) -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.ByOrder.get -> bool
+Aw.Sindri.Core.Launch.LaunchRequest.ByOrder.init -> void
+Aw.Sindri.Core.Launches.AgentPicker.First(System.Func<Aw.Sindri.Core.Launch.AgentId, string?>! unfit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launches.AgentPick!>!>
+const Aw.Sindri.Core.Events.PickWhy.Family = "family" -> string!
+const Aw.Sindri.Core.Events.PickWhy.FamilyNotListed = "family-not-listed" -> string!

@@ -14,6 +14,12 @@ public static class PickWhy
     /// <summary>The reason a 'default' pick carries when model choice is off (workflow.agent.pick: off).</summary>
     public const string PickOff = "pick-off";
 
+    /// <summary>The reason of the newest model of the agent's family, for an agent the agreed order gave (L21).</summary>
+    public const string Family = "family";
+
+    /// <summary>The reason a 'default' pick carries when the agent lists no model of its family.</summary>
+    public const string FamilyNotListed = "family-not-listed";
+
     private const string Cheapest = "so Sindri picked the cheapest model allowed.";
 
     /// <summary>The sentence for a recorded pick.</summary>
@@ -33,12 +39,18 @@ public static class PickWhy
     {
         ModelPickedBy.Jev => "Picked by Jev: the cheapest model it expects to pass.",
         ModelPickedBy.Constraint when string.Equals(pick.Reason, "step", StringComparison.Ordinal) => "The recipe names this step's model.",
+        ModelPickedBy.Constraint when string.Equals(pick.Reason, Family, StringComparison.Ordinal) => "Nobody named an agent, so this ran on the newest model of the agent's family.",
         ModelPickedBy.Constraint => "Only one model was allowed here" + Rule(pick.Reason) + ".",
         ModelPickedBy.Rules => Fallback(pick.Reason),
-        ModelPickedBy.Default => string.Equals(pick.Reason, PickOff, StringComparison.Ordinal)
-            ? "Model choice is off, so this ran on the agent's default."
-            : "This agent reports no models, so it ran on its own default.",
+        ModelPickedBy.Default => Default(pick.Reason),
         _ => "Picked by " + pick.By + ".",
+    };
+
+    private static string Default(string? reason) => reason switch
+    {
+        PickOff => "Model choice is off, so this ran on the agent's default.",
+        FamilyNotListed => "The agent lists no model of its family, so this ran on its own default.",
+        _ => "This agent reports no models, so it ran on its own default.",
     };
 
     // The rule that left one model, when the pick names it.

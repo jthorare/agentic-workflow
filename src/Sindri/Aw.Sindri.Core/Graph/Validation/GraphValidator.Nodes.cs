@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Core.Graph.Validation;
 
@@ -106,7 +108,7 @@ public sealed partial class GraphValidator
         {
             Lookup(node, new NameCheck("repo", context.World.Repo, "GRAPH-REPO", "repo"), found);
             Lookup(node, new NameCheck("readOnlyRepos", context.World.Repo, "GRAPH-REPO", "repo"), found);
-            AgentTarget(node, found);
+            AgentAllowed(node, found);
         }
 
         Lookup(node, new NameCheck("connection", context.World.Connection, "GRAPH-NAME", "connection"), found);
@@ -114,18 +116,16 @@ public sealed partial class GraphValidator
         Lookup(node, new NameCheck("memory", context.World.Memory, "GRAPH-NAME", "memory"), found);
     }
 
-    // why: a node with no 'agent' runs on the profile's workflow.agent.target (AgentNodeLaunching.AgentOf); with neither, the first run fails at launch (SND-LAUNCH-003), so say so before activate (#2986)
-    private void AgentTarget(GraphNode node, List<GraphFinding> found)
+    // why: the launcher refuses an agent the profile's list leaves out, so say so before activate; a step with no 'agent' takes the first of the agreed order (L21)
+    private void AgentAllowed(GraphNode node, List<GraphFinding> found)
     {
-        if (context.AgentTarget == GraphLookup.Known || node.Config["agent"] is not null)
+        var named = StringsOf(node.Config["agent"]).FirstOrDefault();
+        if (named is null || !AgentId.TryFrom(string.Equals(named, "agy", StringComparison.Ordinal) ? "antigravity" : named, out var agent) || context.AgentAllowed(agent))
         {
             return;
         }
 
-        var id = node.Id.Value;
-        found.Add(context.AgentTarget == GraphLookup.Unknown
-            ? Found.Gap("GRAPH-AGENT-001", [id], $"node '{id}' names no 'agent' and the profile has no workflow.agent.target, so it has no agent to run", "run `sindri profile set workflow.agent.target <id>`, or set 'agent' on the node")
-            : new GraphFinding("GRAPH-AGENT-002", GraphSeverity.Warning, [id], "config.agent", $"could not check which agent node '{id}' runs on yet", "check by hand that the profile sets workflow.agent.target, or set 'agent' on the node"));
+        found.Add(Found.At("GRAPH-AGENT-001", node.Id.Value, "config.agent", $"names the agent '{agent.Value}', and this computer may not use it: {AgentUse.Key} leaves it out", $"pick another agent on the node, or add {agent.Value} to {AgentUse.Key}"));
     }
 
     private static void Lookup(GraphNode node, NameCheck check, List<GraphFinding> found)

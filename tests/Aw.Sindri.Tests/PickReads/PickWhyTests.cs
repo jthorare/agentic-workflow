@@ -34,13 +34,13 @@ public sealed class PickWhyTests
         { "rules", "rules", "Jev wasn't asked, " + Cheapest },
         { "rules", null, "Jev wasn't asked, " + Cheapest },
         { "default", null, "This agent reports no models, so it ran on its own default." },
+        { "constraint", "family", "Nobody named an agent, so this ran on the newest model of the agent's family." },
+        { "default", "family-not-listed", "The agent lists no model of its family, so this ran on its own default." },
         { "default", "pick-off", "Model choice is off, so this ran on the agent's default." },
     };
 
     [Theory]
     [MemberData(nameof(Table))]
-    [InlineData("constraint", "family", "Nobody named an agent, so this ran on the newest model of the agent's family.")]
-    [InlineData("default", "family-not-listed", "The agent lists no model of its family, so this ran on its own default.")]
     public void Each_by_and_reason_has_its_sentence(string by, string? reason, string sentence) =>
         Assert.Equal(sentence, PickWhy.Sentence(Pick(by, reason)));
 

@@ -62,7 +62,8 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
         }
 
         var run = await ForNode(parsed.Value, node, address, cancellationToken).ConfigureAwait(false);
-        return run.IsError ? Failed(input, run.Error) : await Start(read, node, run.Value, input, cancellationToken).ConfigureAwait(false);
+        var step = run.IsError ? run.Error : await agents.For(run.Value, node, cancellationToken).ConfigureAwait(false);
+        return step.IsError ? Failed(input, step.Error) : await Start(read, node, step.Value, step.Value.Told(config) ?? input, cancellationToken).ConfigureAwait(false);
     }
 
     // A continuation first stops the earlier session and takes the other agent.
@@ -79,9 +80,9 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
     }
 
     // Places the session, checks the Terraform claims and asks the launcher for it.
-    private async Task<AgentNodeLaunched> Start(AgentNodeRead read, AgentNodeRef node, RunAgentConfig run, Fitted input, CancellationToken cancellationToken)
+    private async Task<AgentNodeLaunched> Start(AgentNodeRead read, AgentNodeRef node, StepAgent step, Fitted input, CancellationToken cancellationToken)
     {
-        var row = read.Run;
+        var (row, run) = (read.Run, step.Run);
         var placed = await Place(run, row, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
         {
@@ -90,7 +91,7 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
 
         var request = BuildRequest(read, node, NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex), run, placed.Value);
         var continued = ContinuedStep.Of(row.Trigger, node.Node, node.ItemIndex);
-        request = continued?.Apply(request) ?? request;
+        request = (continued?.Apply(request) ?? request) with { ByOrder = step.Chosen is not null };
         if (await TerraformClaimed(request, cancellationToken).ConfigureAwait(false) is { } claimed)
         {
             return Failed(input, claimed);
@@ -101,6 +102,9 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
         await PutOnCard(row, OnCard(launched, request, placed.Value, node, row), cancellationToken).ConfigureAwait(false);
         return new AgentNodeLaunched(launched, input.Text, run.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
     }
+
+    /// <summary>The agent of a 'run_skill' node, chosen as a 'run_agent' node's is.</summary>
+    internal ValueTask<Result<StepAgent>> AgentFor(RunAgentConfig run, AgentNodeRef node, CancellationToken cancellationToken) => agents.For(run, node, cancellationToken);
 
     // why: one agent per step. The close already stopped the earlier session, but it only logs a failed stop; this asks again and starts nothing unless every host confirms it.
     internal async ValueTask<Error?> StopFirst(LaunchId first, CancellationToken cancellationToken)

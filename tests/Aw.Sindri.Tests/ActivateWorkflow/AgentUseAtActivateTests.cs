@@ -87,7 +87,7 @@ public sealed class AgentUseAtActivateTests : IDisposable
     [InlineData("codex", null)]
     [InlineData("codex", "claude-code, codex")]
     [InlineData("agy", "antigravity")]
-    [InlineData("{{trigger.agent}}", "claude-code")]
+    [InlineData("{{trigger.weekday}}", "claude-code")]
     [InlineData(null, null)]
     [InlineData(null, "claude-code")]
     public async Task Activate_passes_when_the_node_names_an_allowed_agent_or_none(string? agent, string? use)

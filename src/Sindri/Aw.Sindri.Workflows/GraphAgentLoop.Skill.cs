@@ -38,7 +38,7 @@ internal sealed partial class GraphAgentLoop
     /// <returns>The node's outcome.</returns>
     public async Task<GraphBlockOutcome> RunSkill(GraphNode node, int itemIndex)
     {
-        var reference = new AgentNodeRef(_run, node.Id, itemIndex);
+        var reference = new AgentNodeRef(_run, node.Id, itemIndex) { Ordered = Workflow.Patched(AgentOrderPatch) };
         var address = NodeRunAddress.Of(_run, node.Id, itemIndex);
         var launch = new LaunchBox(address.Launch().Value);
         var events = Recorder(address);

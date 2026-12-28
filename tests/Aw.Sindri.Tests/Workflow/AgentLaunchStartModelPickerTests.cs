@@ -234,7 +234,7 @@ public sealed class AgentLaunchStartModelPickerTests
 
         Assert.Equal("gemini-4-neon-high", ordered.Model);
         var picked = (await _slice.Store.ReadAfter(0, 50, Token)).Value.Single(static e => string.Equals(e.Envelope.Type, EventTypes.ModelPicked, StringComparison.Ordinal));
-        Assert.Contains("\"family\"", picked.Envelope.Payload.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"family\"", picked.Envelope.Payload, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -23,6 +23,9 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
     // anyway raced the launch's completion, and the server refused the whole workflow task ("ACTIVITY_UNKNOWN for scheduledEventId"). The one-shot reads and the close are retried without end like the writes
     private static readonly ActivityOptions _agentLaunch = new() { StartToCloseTimeout = TimeSpan.FromMinutes(10), RetryPolicy = GraphActivityOptions.Unbounded, CancellationToken = CancellationToken.None };
     private static readonly ActivityOptions _agentLaunchAttempt = new() { StartToCloseTimeout = TimeSpan.FromMinutes(10), RetryPolicy = new Temporalio.Common.RetryPolicy { MaximumAttempts = 1 }, CancellationToken = CancellationToken.None };
+    // why: a run that began before the agreed order (L21) keeps the profile's 'workflow.agent.target' for its steps
+    private const string AgentOrderPatch = "agent-order-1";
+
     private static readonly ActivityOptions _agentRead = new() { StartToCloseTimeout = TimeSpan.FromMinutes(5), RetryPolicy = GraphActivityOptions.Unbounded };
     private static readonly ActivityOptions _detached = GraphActivityOptions.Detached;
 
@@ -38,7 +41,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
     /// <returns>The node's outcome.</returns>
     public async Task<GraphBlockOutcome> Run(GraphNode node, int itemIndex)
     {
-        var reference = new AgentNodeRef(_run, node.Id, itemIndex);
+        var reference = new AgentNodeRef(_run, node.Id, itemIndex) { Ordered = Workflow.Patched(AgentOrderPatch) };
         var address = NodeRunAddress.Of(_run, node.Id, itemIndex);
         var launch = new LaunchBox(address.Launch().Value);   // why: a continuation on another agent replaces it, and a cancel must stop the one that runs
         var events = new NodeAgentRecorder(_run, node.Id, itemIndex, Workflow.Patched("node-agent-events-1")) { Asks = Workflow.Patched("node-agent-ask-1") };

@@ -42,13 +42,13 @@ internal sealed class ChallengerPick(IAgentCatalog catalog, ILaunchViews launche
             : SindriErrors.LaunchNoUsableAgent.With("no agent in the catalog may run a Step, so the second opinion has nowhere to run (fix: run `sindri launch show`, put an agent's argvHash under agents.<id>.stepArgvHash)");
     }
 
-    // The catalog's agents an unattended Step may use (SL8), in catalog order.
+    // The catalog's agents this computer may use ('workflow.agent.use') for an unattended Step (SL8), in catalog order.
     private async ValueTask<Result<List<AgentId>>> Usable(CancellationToken cancellationToken)
     {
         var limits = await approved.Latest(cancellationToken).ConfigureAwait(false);
         return limits.IsError
             ? limits.Error
-            : catalog.All.Where(e => StepApproval.Check(e, builtinArgvHash: null, limits.Value?.Profile.Agents?.StepArgvHashes(e.Id) ?? []).IsSuccess).Select(static e => e.Id).ToList();
+            : catalog.All.Where(e => AgentUse.Allows(limits.Value?.Profile, e.Id) && StepApproval.Check(e, builtinArgvHash: null, limits.Value?.Profile.Agents?.StepArgvHashes(e.Id) ?? []).IsSuccess).Select(static e => e.Id).ToList();
     }
 
     // The profile's agent when it differs from the drafter's, else the first usable agent that does, else the profile's agent (the same one; the model pick then differs by model).

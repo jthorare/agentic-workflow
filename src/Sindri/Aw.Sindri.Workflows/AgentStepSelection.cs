@@ -9,8 +9,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 
 /// <summary>
 /// Which of a recipe's Steps run on an agent session (engine P8 D6, D7): the descriptor says <see cref="BlockRuntime.Agent"/>, the APPROVED profile
-/// sets 'workflow.agent.target' and a launcher is registered. 'LoadRecipe' reads it once when an instance starts, so the answer is part of history.
-/// With no target or no launcher the list is empty: a deskCapable Step runs at the desk and any other parks with SND-WF-010.
+/// sets 'workflow.agent.target' or an agent of the agreed order can start here (L21), and a launcher is registered. 'LoadRecipe' reads it once when an instance starts, so the answer is part of history.
+/// With no agent or no launcher the list is empty: a deskCapable Step runs at the desk and any other parks with SND-WF-010.
 /// </summary>
 /// <param name="approved">The approved profile.</param>
 /// <param name="launchers">The registered launchers; none when the host has no launcher.</param>
@@ -18,7 +18,6 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 internal sealed class AgentStepSelection(IApprovedProfile approved, IEnumerable<ILauncher> launchers, AgentPicker? picker = null)
 {
     private static readonly IReadOnlyList<BlockId> _none = [];
-    private readonly AgentPicker? _picker = picker;
 
     private static Result<IReadOnlyList<BlockId>> Wrap(IReadOnlyList<BlockId> ids) => Results.Success(ids);
 
@@ -40,7 +39,8 @@ internal sealed class AgentStepSelection(IApprovedProfile approved, IEnumerable<
             return latest.Error;
         }
 
-        return latest.Value?.Profile.Workflow?.Agent?.Target is null
+        var runs = latest.Value?.Profile.Workflow?.Agent?.Target is not null || (picker is not null && (await picker.First(cancellationToken).ConfigureAwait(false)).IsSuccess);
+        return !runs
             ? Wrap(_none)
             : Wrap([.. used.Where(static d => d is { Kind: BlockKind.Step, Runtime: BlockRuntime.Agent }).Select(static d => d.Id).OrderBy(static id => id.Value, StringComparer.Ordinal)]);
     }
