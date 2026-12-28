@@ -12,10 +12,10 @@ internal static class NeedsYouElsewhere
         "agent-asks" => "Only the agent's terminal takes this answer. Open this card on Boards and tap Open terminal, or answer on the computer.",
         "agent-back" => "This phone can't bring an agent back. Do it on the computer, in Needs you.",
         "run-failed" => "This phone can't run it again. Open the run on the computer.",
-        "workflow-notify" => "This phone can't clear a note. Clear it on the computer, in Needs you.",
+        "workflow-notify" => "This phone can't clear a note. Dismiss it on the computer, in Needs you.",
         "connection" => "Signing in happens on the computer: open Connections in Sindri.",
         "setup" => "This phone can't set things up. Open setup in Sindri on the computer.",
-        "failure" => "This phone can't run services. Open the service in Sindri on the computer.",
+        "failure" => "This phone can't act on services. Open the service in Sindri on the computer.",
         _ => "Open Sindri on the computer to act on this.",
     };
 }
