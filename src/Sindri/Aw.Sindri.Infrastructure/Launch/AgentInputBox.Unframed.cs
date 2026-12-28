@@ -43,7 +43,6 @@ internal static partial class AgentInputBox
             return null;
         }
 
-
         // why: only the model names the agent's own footer; the rest of that row and the rows under it change by themselves
         return (Squeeze(rows[start][1..] + string.Concat(below.Take(wrapped))), footer.FirstOrDefault()?.Split(" \u00b7 ")[0] ?? string.Empty);
     }

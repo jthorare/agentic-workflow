@@ -75,6 +75,7 @@ public sealed partial class SessionTypingScreenTests
     [InlineData(Wide, "  tab to queue message                                      " + Warnings + "\n")]
     [InlineData(Narrow, "  tab to queue                             " + Warnings + "\n")]
     [InlineData(Wide, "  ctrl + q to queue message \u00b7 Plan mode\n")]
+    [InlineData("", "  tab to queue message\n")]   // the status line is switched off: no model under the box before the typing
     public async Task A_working_codex_gets_the_text_and_enter(string status, string hint)
     {
         var typing = new SessionTyping(Host(shownAfterText: Codex("hello", hint, string.Empty), shownBefore: Codex(Placeholder, status, Shortcuts)), _processes);
