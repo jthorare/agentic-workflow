@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
@@ -6,6 +7,7 @@ using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Launch;
+using HostKind = Aw.Sindri.Core.Launch.HostKind;
 
 namespace Aw.Sindri.Tests.Mate;
 
@@ -155,6 +157,47 @@ public sealed class MateTerminalTmuxTests : IDisposable
 
         Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
         Assert.Empty(Keys());
+    }
+
+    // why: a numbered answer in a box without a rule looks like a list to pick from, and it is how an agent's numbered questions are answered
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_numbered_answer_in_an_unframed_box_is_submitted(bool chat)
+    {
+        var host = Host("7", shownAfterText: Unframed("1. yes 2. no"), shownBefore: Unframed(string.Empty));
+
+        await TypeInto(host, chat, "1. yes 2. no");
+
+        Assert.Equal(2, Keys().Length);
+    }
+
+    [Theory]
+    [InlineData(false, "1. yes 2. no")]
+    [InlineData(true, "1. yes 2. no")]
+    [InlineData(false, "1. Yes")]   // why: the question's first option reads like the text
+    [InlineData(true, "1. Yes")]
+    public async Task A_question_over_a_numbered_answer_gets_no_enter(bool chat, string line)
+    {
+        var host = Host("7", shownAfterText: "  Do you want to proceed?\n\u203a 1. Yes\n  2. No\n", shownBefore: Unframed(string.Empty));
+
+        await TypeInto(host, chat, line);
+
+        _ = Assert.Single(Keys());
+    }
+
+    private static string Unframed(string text) => "\u203a " + text + "\n\n  model \u00b7 dir\n";
+
+    // why: a card reply types without the chat's extra care
+    private async Task TypeInto(TmuxSessionHost host, bool chat, string line)
+    {
+        if (chat)
+        {
+            _ = await new SessionTyping(host, _processes).Send("sindri-acme", 7, 100, line, TestContext.Current.CancellationToken);
+            return;
+        }
+
+        _ = await host.SendReply(new HostRef(HostKind.Tmux, "snd-card"), line, TestContext.Current.CancellationToken);
     }
 
     private string[] Keys() => File.Exists(Log) ? [.. File.ReadAllLines(Log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))] : [];
