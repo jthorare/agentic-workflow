@@ -156,6 +156,22 @@ public sealed class MateChatTests
         _chat.Shown(on: false);
     });
 
+    // why: a new id would type the text a second time
+    [Fact]
+    public void A_retry_with_an_id_the_mate_no_longer_takes_is_given_up() => UiPump.Run(async () =>
+    {
+        await Open();
+        _answer = static _ => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped"));
+        await Say("push it");
+        _answer = static _ => Task.FromResult<Result<MateMessageResult>>(new Error("SND-MATE-012", ErrorKind.Conflict, "This message id can't be used"));
+
+        await Bubble().Retry.Run();
+
+        Assert.EndsWith(MateChatWords.LookThere, Bubble().Caption, StringComparison.Ordinal);
+        Assert.Equal((string.Empty, false, true), (_chat.Draft, Bubble().CanRetry, Bubble().CanDismiss));
+        _chat.Shown(on: false);
+    });
+
     [Fact]
     public void A_refused_text_doesnt_replace_what_was_typed_since() => UiPump.Run(async () =>
     {

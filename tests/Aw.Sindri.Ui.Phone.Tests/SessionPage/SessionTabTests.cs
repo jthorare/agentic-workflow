@@ -208,6 +208,38 @@ public sealed class SessionTabTests
     });
 
     [Fact]
+    public Task The_line_above_the_box_never_says_not_sent_of_one_that_may_have_arrived() => OnUi(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        var page = Page();
+        await Say(page, "go on");
+        _computer.Answer = static _ => new Error("SND-CHAT-005", ErrorKind.Conflict, "refused this time");
+
+        await page.Chat.Lines.OfType<ChatBubble>().Last().Retry.Run();
+
+        Assert.Equal("1 message may have arrived", page.BoxLine);
+    });
+
+    // why: it can't be sent again from here, so without this it would stand for good
+    [Theory]
+    [InlineData("idle")]
+    [InlineData("ended")]
+    public Task One_that_may_have_arrived_can_be_taken_away_where_nothing_can_be_sent(string state) => OnUi(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        var page = Page();
+        await Say(page, "go on");
+        var bubble = page.Chat.Lines.OfType<ChatBubble>().Last();
+        _computer.Now = new SessionRead(new MateMessagesView("a", state, [Said(1, "mate", "Ready.")]), CanSend: false);
+        await Pass(5);
+
+        Assert.True(bubble.CanDismiss);
+        _computer.Now = View("idle", Said(1, "mate", "Ready."));
+        await Pass(5);
+        Assert.Equal(string.Equals(state, "ended", StringComparison.Ordinal), bubble.CanDismiss);
+    });
+
+    [Fact]
     public Task Typed_text_is_there_again_after_the_app_ended() => OnUi(async () =>
     {
         Page().Chat.Draft = "half a sentence";
