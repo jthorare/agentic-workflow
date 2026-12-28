@@ -250,6 +250,8 @@ public sealed class WorkflowPushApprovalTests
 
         public ValueTask<Result<string>> DefaultBranch(PullRepo repo, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public ValueTask<Result<string>> BranchHead(PullRepo repo, string branch, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<IReadOnlyList<PullDigest>>> Digest(IReadOnlyList<string> links, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<PullFiles>> Files(string link, CancellationToken cancellationToken) => throw new NotSupportedException();

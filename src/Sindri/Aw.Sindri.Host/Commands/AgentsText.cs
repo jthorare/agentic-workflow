@@ -117,7 +117,7 @@ internal static class AgentsText
     private static string State(SessionRow row) =>
         row.State == SessionState.Asking && row.Asking is { } asking
             ? "ASKING · " + asking.Reason.ToString().ToLowerInvariant() + (asking.Tool is { } tool ? " · " + tool : string.Empty)
-            : row.State.ToString().ToUpperInvariant();
+            : row.State.ToString().ToUpperInvariant() + OwnWorkWords.After(row.BackgroundSince);
 
     private static void Field(StringBuilder text, string name, string? value)
     {

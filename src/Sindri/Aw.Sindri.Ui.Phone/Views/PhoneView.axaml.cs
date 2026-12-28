@@ -13,6 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 internal sealed partial class PhoneView : UserControl
 {
     private IInsetsManager? _insets;
+    private TopLevel? _top;
     private readonly Finger _finger;
     private readonly BoxRoom _room = new();
     private IInputPane? _keyboard;
@@ -73,6 +74,8 @@ internal sealed partial class PhoneView : UserControl
         _insets?.SafeAreaChanged += OnEdges;
         _keyboard?.StateChanged += OnKeyboard;
         _finger.Watch(TopLevel.GetTopLevel(this));
+        _top = TopLevel.GetTopLevel(this);
+        _top?.AddHandler(PointerPressedEvent, OnBubblePressed, RoutingStrategies.Tunnel);
         Fit();
     }
 
@@ -82,6 +85,7 @@ internal sealed partial class PhoneView : UserControl
         _insets?.SafeAreaChanged -= OnEdges;
         _keyboard?.StateChanged -= OnKeyboard;
         _finger.Stop();
+        _top?.RemoveHandler(PointerPressedEvent, OnBubblePressed);
         base.OnDetachedFromVisualTree(e);
     }
 

@@ -46,6 +46,12 @@ public static partial class SindriErrors
     /// <summary>SND-MATE-014: the place to read older messages before is not one in the Mate's transcript, or the transcript can't be read (issue 6039; fix: ask without 'before').</summary>
     public static readonly ErrorDefinition MatePlaceRefused = new("SND-MATE-014", ErrorKind.Conflict, "This place in the conversation can't be used");
 
+    /// <summary>SND-MATE-015: no question to the Mate has that id (issue 6109).</summary>
+    public static readonly ErrorDefinition MateAskNotFound = new("SND-MATE-015", ErrorKind.NotFound, "No such question to the Mate");
+
+    /// <summary>SND-MATE-016: the question id was reused for another card or question, is too old, or was already answered with another text (issue 6109).</summary>
+    public static readonly ErrorDefinition MateAskRefused = new("SND-MATE-016", ErrorKind.Conflict, "This question to the Mate can't be used or answered");
+
     private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed, MateWatchBusy, MateCursorRefused, MateProgressInvalid, MateStandingUnknown,
-        MateChatUnavailable, MateConversationChanged, MateAsking, MateMessageRefused, MateReceiptsInvalid, MatePlaceRefused];
+        MateChatUnavailable, MateConversationChanged, MateAsking, MateMessageRefused, MateReceiptsInvalid, MatePlaceRefused, MateAskNotFound, MateAskRefused];
 }

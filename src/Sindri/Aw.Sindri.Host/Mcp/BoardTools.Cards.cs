@@ -83,6 +83,28 @@ internal static partial class BoardTools
         return await CardResult(services, linked, ct).ConfigureAwait(false);
     }
 
+    private static async ValueTask<CallToolResult> CallCardFinish(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(CardFinish, arguments, "skill", "outcome", "note");
+        var skill = McpArguments.RequiredString(CardFinish, arguments, "skill", "review");
+        var outcome = McpArguments.RequiredString(CardFinish, arguments, "outcome", "done");
+        var note = McpArguments.OptionalString(CardFinish, arguments, "note");
+        if ((refused ?? McpArguments.Failed(skill) ?? McpArguments.Failed(outcome) ?? McpArguments.Failed(note)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        ColumnReport? report = outcome.Value switch { "done" => ColumnReport.Done, "blocked" => ColumnReport.Blocked, "needs-answer" => ColumnReport.NeedsAnswer, _ => null };
+        if (report is not { } said)
+        {
+            return McpResults.Failure(services, ContextErrors.McpArgumentsInvalid.With($"{CardFinish}: outcome is done, blocked or needs-answer"));
+        }
+
+        var finished = await services.GetRequiredService<IService<FinishColumnSkillRequest, FinishColumnSkillResponse>>()
+            .Handle(new FinishColumnSkillRequest(skill.Value, said, note.Value), ct).ConfigureAwait(false);
+        return McpResults.From(services, finished, static r => r.Line);
+    }
+
     private static async ValueTask<CallToolResult> CallCardMove(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
         var refused = McpArguments.Only(CardMove, arguments, "card", "column", "version");

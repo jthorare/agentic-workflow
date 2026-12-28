@@ -520,6 +520,22 @@ public sealed class BoardCardViewModelTests
         Assert.NotEqual(BoardSignature.Of(baseBoard), BoardSignature.Of(withRun), StringComparer.Ordinal);
     }
 
+    [Theory]
+    [InlineData("column-skill", "1 of 1: review", "review", false)]
+    [InlineData("column-skill", "1 of 1: review - done", "review - done", false)]
+    [InlineData("column-skill", "1 of 1: review - blocked", "review - blocked", true)]
+    [InlineData("column-skill", "1 of 1: review - needs your answer", "review - needs your answer", true)]
+    [InlineData("column-skill", "1 of 2: rootCause", "1 of 2: rootCause", false)]
+    [InlineData("skill-not-sent", "1 of 1: not sent", "1 of 1: not sent", true)]
+    public void A_column_skills_line_asks_for_the_person_only_when_it_is_stuck(string reason, string served, string shown, bool waits)
+    {
+        var plain = BoardSamples.Card("crd_1", "In Progress", "Plan the route");
+
+        var card = new BoardCardViewModel(plain with { Card = plain.Card with { AutoMove = new BoardCardAutoMoveView(reason, served) } }, Ports);
+
+        Assert.Equal((shown, waits), (card.AutoMoveNote, card.AutoMoveWaits));
+    }
+
     [Fact]
     public void A_refused_column_skill_says_why_on_the_card()
     {

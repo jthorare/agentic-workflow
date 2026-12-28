@@ -166,7 +166,7 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
         Assert.Equal((true, "Taken over"), (first.IsTakenOver, first.StateLabel));
 
         first.Terminal.SocketClosed(4016);
-        Assert.Equal((true, "Gone"), (first.IsGone, first.StateLabel));
+        Assert.Equal((true, "Ended"), (first.IsGone, first.StateLabel));
 
         first.Terminal.SocketDropped();
         Assert.Equal((true, "Reconnecting"), (first.IsReconnecting, first.StateLabel));

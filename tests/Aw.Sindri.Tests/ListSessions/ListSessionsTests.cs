@@ -15,7 +15,7 @@ public sealed class ListSessionsTests
 {
     private readonly SessionsRig _r = new();
 
-    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()), new ListSessionsBoardScope(new ViewsHarness().Views));
+    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files), new ListSessionsBoardScope(new ViewsHarness().Views));
 
     private async Task<SessionList> List(ListSessionsRequest? request = null) => (await Service().Handle(request ?? new ListSessionsRequest(), SessionsRig.Token)).Value;
 
@@ -68,6 +68,38 @@ public sealed class ListSessionsTests
         Assert.Equal(SandboxData.Reading(), list.Sessions[2].Sandbox);
         Assert.Null(list.Sessions[0].Sandbox);   // Claude was not launched by Sindri
         Assert.Equal([launch], _r.Sandboxes.Asked);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task ListSessions_says_that_an_idle_session_waits_for_its_own_background_work()
+    {
+        var launch = LaunchId.From(SessionsRig.Launch);
+        _ = _r.Publish(SessionsRig.Three);
+        using var human = _r.Human();
+
+        var before = (await List()).Sessions[2];
+        _r.Files.Wait(launch, SessionData.T0);
+        var waits = (await List()).Sessions[2];
+        _r.Files.StartTurn(launch);
+        var goesOn = (await List()).Sessions[2];
+
+        Assert.Equal((SessionState.Idle, null), (before.State, before.BackgroundSince));
+        Assert.Equal((SessionState.Idle, SessionData.T0), (waits.State, waits.BackgroundSince));
+        Assert.Null(goesOn.BackgroundSince);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task ListSessions_says_nothing_of_background_work_for_a_session_that_is_not_idle_or_has_ended()
+    {
+        var launch = LaunchId.From(SessionsRig.Launch);
+        _r.Files.Wait(launch, SessionData.T0);
+        _ = _r.Publish([SessionsRig.Cursor() with { State = SessionState.Running }], ended: [new EndedSession(SessionsRig.Cursor(), SessionData.T0.AddMinutes(4))]);
+        using var human = _r.Human();
+
+        var list = await List();
+
+        Assert.Null(Assert.Single(list.Sessions).BackgroundSince);
+        Assert.Null(Assert.Single(list.RecentlyEnded).Session.BackgroundSince);
     }
 
     [Fact, Trait("Lane", "unit")]

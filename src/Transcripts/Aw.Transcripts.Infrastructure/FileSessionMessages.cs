@@ -7,19 +7,22 @@ using Aw.Transcripts.Infrastructure.Reading;
 namespace Aw.Transcripts.Infrastructure;
 
 /// <summary>
-/// <see cref="ISessionMessages"/> over the transcript files. It remembers the file of the last session asked for and reads only what was added since,
-/// because finding a file stats every transcript under the roots.
+/// <see cref="ISessionMessages"/> over the transcript files. It remembers the files of the last <see cref="Kept"/> sessions asked for and reads only what was
+/// added since, because finding a file stats every transcript under the roots.
 /// </summary>
 /// <param name="settings">The roots.</param>
 /// <param name="reader">Makes the provider's line reader.</param>
 /// <param name="clock">Spaces out the searches for a file that isn't there.</param>
 internal sealed class FileSessionMessages(TranscriptsSettings settings, TranscriptFileReader reader, TimeProvider clock) : ISessionMessages, IDisposable
 {
+    // why: several chats are open at once, the Mate's among them; a held file costs memory, so only a few are kept
+    private const int Kept = 8;
+
     private static readonly TimeSpan _searchEvery = TimeSpan.FromSeconds(5);
 
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
-    private (string Session, DateTimeOffset At)? _missed;
-    private (string Session, FollowedFile File)? _followed;
+    private readonly RecentBySession<DateTimeOffset> _missed = new(Kept);
+    private readonly RecentBySession<FollowedFile> _followed = new(Kept);
 
     public ValueTask<SessionMessages?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken) =>
         Following(agentSession, file => file.Page(after, most, cancellationToken), cancellationToken);
@@ -45,7 +48,8 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
             }
 
             // the file went away or can't be read: the next call searches again
-            (_followed, _missed) = (null, (agentSession, clock.GetUtcNow()));
+            _followed.Remove(agentSession);
+            _missed.Set(agentSession, clock.GetUtcNow());
             return null;
         }
         finally
@@ -56,12 +60,12 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
 
     private FollowedFile? Followed(string agentSession)
     {
-        if (_followed is { } known && string.Equals(known.Session, agentSession, StringComparison.Ordinal))
+        if (_followed.TryGet(agentSession, out var known))
         {
-            return known.File;
+            return known;
         }
 
-        if (agentSession.Length == 0 || (_missed is { } miss && string.Equals(miss.Session, agentSession, StringComparison.Ordinal) && clock.GetUtcNow() - miss.At < _searchEvery))
+        if (agentSession.Length == 0 || (_missed.TryGet(agentSession, out var at) && clock.GetUtcNow() - at < _searchEvery))
         {
             return null;
         }
@@ -69,12 +73,13 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
         var found = TranscriptFileFinder.Find(settings.Roots).Where(f => Holds(f, agentSession)).MaxBy(static f => f.ModifiedAt);
         if (found is null)
         {
-            _missed = (agentSession, clock.GetUtcNow());
+            _missed.Set(agentSession, clock.GetUtcNow());
             return null;
         }
 
         var file = new FollowedFile(found, reader);
-        (_followed, _missed) = ((agentSession, file), null);
+        _followed.Set(agentSession, file);
+        _missed.Remove(agentSession);
         return file;
     }
 
