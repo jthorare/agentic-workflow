@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -191,6 +192,7 @@ public sealed class LinearStateMoverTests
     {
         var rig = await LinearStateRig.Start();
         var card = await rig.Card();
+        await rig.Cards.H.Record(EventTypes.BoardSettingsUpdated, new BoardSettingsUpdated(BoardCardsHarness.Work, AutoMove: true), "test.auto-move:1");
         _ = (await rig.Cards.H.Cards().Link(new Core.Boards.BoardCardLinking(card, Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
         await rig.Cards.H.Boards.CatchUp();
 
@@ -213,6 +215,7 @@ public sealed class LinearStateMoverTests
     {
         var rig = await LinearStateRig.Start();
         var card = await rig.Card();
+        await rig.Cards.H.Record(EventTypes.BoardSettingsUpdated, new BoardSettingsUpdated(BoardCardsHarness.Work, AutoMove: true), "test.auto-move:2");
         _ = (await rig.Cards.H.Cards().Link(new Core.Boards.BoardCardLinking(card, Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
         _ = (await rig.Cards.H.Cards().Move(new Core.Boards.BoardCardMoving(card, "Done", Automated: true) { Archive = true }, TestContext.Current.CancellationToken)).Value;
         await rig.Cards.H.Boards.CatchUp();
@@ -222,5 +225,21 @@ public sealed class LinearStateMoverTests
 
         Assert.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : null);
         Assert.Equal((LinearStateRig.Done, 1), (rig.InLinear, rig.Sent));
+    }
+
+    [Fact]
+    public async Task A_pr_merged_trigger_moves_no_issue_when_auto_move_is_off()
+    {
+        var rig = await LinearStateRig.Start();
+        var card = await rig.Card();
+        _ = (await rig.Cards.H.Cards().Link(new Core.Boards.BoardCardLinking(card, Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
+        await rig.Cards.H.Boards.CatchUp();
+
+        var run = await rig.Run(1, """{"kind":"connection_event","event":"github.pr.merged","repo":"jthorare/agentic-workflow","number":5526}""");
+        var moved = await rig.Move(run, "Done");
+
+        Assert.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : null);
+        Assert.False(moved.Value.Moved);
+        Assert.Equal(0, rig.Sent);
     }
 }
