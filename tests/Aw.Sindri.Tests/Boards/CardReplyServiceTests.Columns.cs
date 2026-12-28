@@ -641,7 +641,7 @@ public sealed partial class CardReplyServiceTests
         card.Views.Bindings.Clear();
         if (skill is not null)
         {
-            card.Views.Bindings.Add(new BoardBindingRow(BoardBindingId.From("bnd-1"), card.Cards.Card.Board, "Doing", "enter", ActionName: null, Filter: null, Workflow: null,
+            card.Views.Bindings.Add(new BoardBindingRow(BoardBindingId.From("bnd-1"), card.Cards.Card.Board, card.Cards.Card.Column, "enter", ActionName: null, Filter: null, Workflow: null,
                 WorkflowRevision: 0, SpecHash: null, Repo: null, InputMap: null, OutcomeDestination: null, paused, Disabled: false, Revision: 1, KnownInstants.Epoch)
             { Skills = [new BoardColumnSkill(skill, input)] });
         }
@@ -664,7 +664,8 @@ public sealed partial class CardReplyServiceTests
 
     private sealed class Skills : IAgentSkills
     {
-        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) => skill is "prChampion" or "review";
+        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) =>
+            string.Equals(skill, "prChampion", StringComparison.Ordinal) || string.Equals(skill, "review", StringComparison.Ordinal);
 
         public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("prChampion", "Gets a pull request ready")];
     }

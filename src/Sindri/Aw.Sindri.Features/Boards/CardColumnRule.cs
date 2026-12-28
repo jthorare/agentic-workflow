@@ -17,26 +17,30 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
             return listed.Error;
         }
 
-        var rule = listed.Value.FirstOrDefault(b => b.Board == card.Card.Board && b is { Disabled: false, Skills.Count: > 0 }
-            && string.Equals(b.Event, "enter", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Column, card.Card.Column, StringComparison.OrdinalIgnoreCase));
+        var rule = Of(listed.Value, card);
         if (rule?.Skills is not [var first, ..] || rule.Paused)
         {
             return Nothing(rule is null ? "The column's skill was removed while it waited." : "The column's skill was paused while it waited.");
         }
 
         var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, first.Skill, first.Input, string.Empty) { Output = first.Output }, cancellationToken).ConfigureAwait(false);
-        if (!line.IsError)
-        {
-            return Results.Success<(string?, string)>((line.Value, string.Empty));
-        }
+        return line.IsError ? Refused(line.Error) : Results.Success<(string?, string)>((line.Value, string.Empty));
+    }
 
-        if (string.Equals(line.Error.Code, SindriErrors.WakeSkillValue.Code, StringComparison.Ordinal))
+    private static BoardBindingRow? Of(IReadOnlyList<BoardBindingRow> rules, BoardCardDetail card) =>
+        rules.FirstOrDefault(b => b.Board == card.Card.Board && b is { Disabled: false, Skills.Count: > 0 }
+            && string.Equals(b.Event, "enter", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Column, card.Card.Column, StringComparison.OrdinalIgnoreCase));
+
+    // a line that can't be built drops the waiting one; any other failure is the caller's
+    private static Result<(string? Line, string Why)> Refused(Error error)
+    {
+        if (string.Equals(error.Code, SindriErrors.WakeSkillValue.Code, StringComparison.Ordinal))
         {
             return Nothing(CardRefusalWords.SkillValueMissing);
         }
 
         // why: the sentence for a missing skill names the skill and nothing of this computer
-        return string.Equals(line.Error.Code, SindriErrors.WakeSkillMissing.Code, StringComparison.Ordinal) ? Nothing(line.Error.Message) : line.Error;
+        return string.Equals(error.Code, SindriErrors.WakeSkillMissing.Code, StringComparison.Ordinal) ? Nothing(error.Message) : error;
     }
 
     private static Result<(string? Line, string Why)> Nothing(string why) => Results.Success<(string?, string)>((null, why));

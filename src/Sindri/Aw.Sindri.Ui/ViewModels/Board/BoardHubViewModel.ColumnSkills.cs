@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -91,6 +92,12 @@ internal sealed partial class BoardHubViewModel
         {
             skill.Busy = false;
         }
+    }
+
+    private async Task TakeBindingsAsync(Uri url, string board, int asked, Task<Result<BoardBindingsListView>> listed, CancellationToken cancellationToken)
+    {
+        ApplyLoadedBindings(board, asked, await listed.ConfigureAwait(true));
+        await CheckSkillsAsync(url, board, cancellationToken).ConfigureAwait(true);
     }
 
     // why: a skill deleted after it was chosen must show on the column, not only when its menu is opened

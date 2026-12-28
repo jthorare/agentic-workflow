@@ -190,12 +190,8 @@ internal sealed partial class BoardHubViewModel
         return Task.CompletedTask;
     }
 
-    private async Task LoadBoardBindingsAsync(Uri url, string boardId, int asked, CancellationToken cancellationToken)
-    {
-        var listed = await _api.ListBoardBindings(url, boardId, cancellationToken).ConfigureAwait(true);
-        ApplyLoadedBindings(boardId, asked, listed);
-        await CheckSkillsAsync(url, boardId, cancellationToken).ConfigureAwait(true);
-    }
+    private Task LoadBoardBindingsAsync(Uri url, string boardId, int asked, CancellationToken cancellationToken) =>
+        TakeBindingsAsync(url, boardId, asked, _api.ListBoardBindings(url, boardId, cancellationToken), cancellationToken);
 
     private void ApplyLoadedBindings(string boardId, int asked, Result<BoardBindingsListView> listed)
     {

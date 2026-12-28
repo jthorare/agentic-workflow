@@ -59,6 +59,18 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
             : await Drop(wake, MovedOn, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The waiting line as it is to be typed now; null when the card moved on or the column sends nothing any more, and the line was taken back.</summary>
+    internal async ValueTask<Result<CardWake?>> Still(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    {
+        var dropped = await Dropped(card, wake, cancellationToken).ConfigureAwait(false);
+        if (dropped.IsError || dropped.Value)
+        {
+            return dropped.IsError ? dropped.Error : Results.Success<CardWake?>(value: null);
+        }
+
+        return await Current(card, wake, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The waiting line as the column's rule reads now; null when it was taken back because the rule sends nothing.</summary>
     internal async ValueTask<Result<CardWake?>> Current(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {

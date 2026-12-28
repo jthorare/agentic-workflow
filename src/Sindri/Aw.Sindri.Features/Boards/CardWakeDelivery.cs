@@ -135,13 +135,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     {
         async ValueTask<Result<bool>> Look(BoardCardDetail now)
         {
-            var dropped = await lines.Dropped(now, wake, cancellationToken).ConfigureAwait(false);
-            if (dropped.IsError || dropped.Value)
-            {
-                return dropped.IsError ? dropped.Error : false;
-            }
-
-            var current = await lines.Current(now, wake, cancellationToken).ConfigureAwait(false);
+            var current = await lines.Still(now, wake, cancellationToken).ConfigureAwait(false);
             if (current.IsError || current.Value is not { } line)
             {
                 return current.IsError ? current.Error : false;

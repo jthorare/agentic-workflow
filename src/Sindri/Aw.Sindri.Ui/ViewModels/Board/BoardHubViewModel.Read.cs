@@ -72,8 +72,7 @@ internal sealed partial class BoardHubViewModel
                 FollowDecision();
             }
 
-            ApplyLoadedBindings(board, asked, await bindingsTask.ConfigureAwait(true));
-            await CheckSkillsAsync(url, board, cancellationToken).ConfigureAwait(true);
+            await TakeBindingsAsync(url, board, asked, bindingsTask, cancellationToken).ConfigureAwait(true);
             await workflowsTask.ConfigureAwait(true);
             return;
         }
