@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -5,6 +6,8 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
 
@@ -15,13 +18,14 @@ namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
 public sealed class PhoneWallQuietTests
 {
     private readonly FakeTimeProvider _clock = new();
+    private readonly List<SessionRowView> _sessions = [];
     private Error? _refused;
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private PhoneWallViewModel Wall() => new(
-        _ => Task.FromResult<Result<SessionList>>(_refused is { } no ? no : new SessionList([], [], [], new SessionListCounts(0, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
-        static _ => throw new InvalidOperationException("no session, so no terminal"),
+        _ => Task.FromResult<Result<SessionList>>(_refused is { } no ? no : new SessionList([.. _sessions], [], [], new SessionListCounts(_sessions.Count, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+        static _ => new NoTerminal(),
         _clock);
 
     [Fact]
@@ -71,6 +75,58 @@ public sealed class PhoneWallQuietTests
             return true;
         },
         Cancel);
+
+    // why: the ended row goes with the tab, and until the next read there is neither a pane nor a line
+    [Fact]
+    public async Task Coming_back_after_the_only_session_ended_says_that_it_reads()
+    {
+        _sessions.Add(new SessionRowView(
+            "claude-code/a", "claude-code", "Claude", "a", IdKnown: true, "running", Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
+            new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch,
+            new SessionFocusView("none", Possible: false, Why: null), Title: "the sample session", Pid: null));
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+        _sessions.Clear();
+        await wall.Refresh(Cancel);
+
+        wall.Hide();
+        wall.Show();
+
+        Assert.Equal((0, PhoneWallViewModel.Loading), (wall.Panes.Count, wall.Message));
+    }
+
+    // why: the sentence of a failed read has no fixed length, and "Try again" must not be pushed off the closed phone. 296 x 500 is what its status column and tab bar leave
+    [Theory]
+    [InlineData(1)]
+    [InlineData(53d / 17)]
+    public Task A_long_error_leaves_Try_again_on_the_closed_phone(double text) => WallScreen.OnUi(text, async () =>
+    {
+        using var wall = Wall();
+        var window = new Window { Width = 296, Height = 500, Content = new PhoneWallView { DataContext = wall } };
+        window.Show();
+        wall.Show();
+        _refused = new Error("SND-CLI-001", ErrorKind.Unavailable, string.Join(' ', Enumerable.Repeat("the computer did not answer", 20)));
+        await wall.Refresh(Cancel);
+        Dispatcher.UIThread.RunJobs();
+
+        var line = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && t.Text?.StartsWith("Couldn't read", StringComparison.Ordinal) == true);
+        Assert.Equal<object?>(window.FindResource("Phone.Size.Notice"), line.FontSize);
+        var button = Assert.Single(TryAgain(window));
+        var top = button.TranslatePoint(default, window)!.Value.Y;
+        Assert.True(button.Bounds.Height >= 44 && top >= 0 && top + button.Bounds.Height <= 500, string.Create(CultureInfo.InvariantCulture, $"\"Try again\" stands at {top}, {button.Bounds.Height} high"));
+        window.Close();
+    });
+
+    private sealed class NoTerminal : IWallTerminal
+    {
+        public Control View => null!;
+
+        public void Dispose()
+        {
+            // nothing was opened
+        }
+    }
 
     private static List<Button> TryAgain(Window window) => [.. window.GetVisualDescendants().OfType<Button>()
         .Where(static b => b.IsEffectivelyVisible && Equals(b.Content, "Try again"))];

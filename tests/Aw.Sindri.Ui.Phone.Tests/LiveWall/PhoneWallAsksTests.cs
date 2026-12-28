@@ -86,6 +86,7 @@ public sealed class PhoneWallAsksTests
         if (says is not null)
         {
             wall.Links["a"].Say(says);
+            wall.Links["a"].Say(FakeTerminals.Frame);   // the words come with the next picture
         }
         else if (shows is not null)
         {
