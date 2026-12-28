@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -152,6 +154,15 @@ public sealed class MarkLayerViewTests
 
         Key(window, PhysicalKey.Escape);
         Assert.Equal((false, 0), (marking.IsMarking, _pressed));
+    });
+
+    [Fact]
+    public Task The_small_picture_is_shrunk_smoothly_so_the_frame_stays_in_it() => OnPage((window, marking) =>
+    {
+        Start(window, marking);
+        Click(window, new Point(100, 200));
+
+        Assert.All(["FaultPicture", "MarkPicture"], name => Assert.Equal(BitmapInterpolationMode.HighQuality, RenderOptions.GetBitmapInterpolationMode(Find<Image>(window, name))));
     });
 
     [Fact]

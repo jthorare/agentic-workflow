@@ -25,7 +25,7 @@
       </StackPanel>
       <Button x:Name="FaultUndo" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{x:Static vm:Labels.FaultTextUndo}" IsVisible="{Binding IsTextChanged}" Click="OnUndo" AutomationProperties.Name="{x:Static vm:Labels.FaultTextUndo}" />
       <Button x:Name="FaultLarge" Classes="plain" Margin="0" Padding="{StaticResource Space.XXS.Thickness}" HorizontalAlignment="Left" IsVisible="{Binding SendsPicture}" Click="OnLarge" ToolTip.Tip="{Binding LargeLabel}" AutomationProperties.Name="{Binding LargeLabel}">
-        <Image x:Name="FaultPicture" MaxHeight="160" Stretch="Uniform" StretchDirection="DownOnly" AutomationProperties.Name="{x:Static vm:Labels.FaultPictureName}" />
+        <Image x:Name="FaultPicture" MaxHeight="160" RenderOptions.BitmapInterpolationMode="HighQuality" Stretch="Uniform" StretchDirection="DownOnly" AutomationProperties.Name="{x:Static vm:Labels.FaultPictureName}" />
       </Button>
       <TextBlock x:Name="FaultPictureLine" Classes="caption subtle" Text="{Binding PictureText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
       <Button x:Name="FaultPictureButton" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{Binding PictureLabel}" IsVisible="{Binding HasPicture}" Click="OnPicture" AutomationProperties.Name="{Binding PictureLabel}" />

@@ -44,7 +44,7 @@ public sealed class PictureFrameTests
     {
         int Line(int width) => Enumerable.Range(0, width / 2).Count(x => IsRed(Read(Taken(width, new PartBox(0.25, 0.25, 0.5, 0.5), high: 40)), x, 20));
 
-        Assert.Equal((3, 6), (Line(1200), Line(2400)));
+        Assert.Equal((4, 8), (Line(1000), Line(2000)));
     }
 
     [Fact]

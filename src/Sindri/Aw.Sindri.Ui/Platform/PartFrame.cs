@@ -4,7 +4,7 @@ namespace Aw.Sindri.Ui.Platform;
 internal static class PartFrame
 {
     private const int PixelBytes = 4;
-    private const int Unit = 400;   // one more pixel of the red line for each of these across the picture
+    private const int Unit = 250;   // one more pixel of the red line for each of these across the picture
     private const int MinLine = 3;
 
     /// <summary>Draws it.</summary>
