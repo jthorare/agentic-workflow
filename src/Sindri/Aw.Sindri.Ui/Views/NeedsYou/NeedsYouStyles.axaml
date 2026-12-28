@@ -34,6 +34,11 @@
       </Animation>
     </Style.Animations>
   </Style>
+  <!-- The first row under a group heading on Home (#6592): the heading has the line, so the row's own is clear. It keeps its width, so the content stays put
+       when the row is selected or focused, and those two draw their own border. -->
+  <Style Selector="Border.needs-you-row.headed:not(.selected):not(:focus-visible)">
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
   <!-- The outline's shape (border and padding) holds under the pointer and a press, so the row never changes height; only its colours step aside. -->
   <Style Selector="Border.needs-you-row.outlined">
     <Setter Property="BorderThickness" Value="2" />

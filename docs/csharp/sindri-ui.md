@@ -755,7 +755,7 @@ and the tests read their expected values from the recorded goldens under `tests/
   The summary line, `stalled` and `rebuilding` banners and the empty sentence are the served ones.
 - **Order (issue 5814).** The API serves `pulse` rows first. Then come the open questions, newest first, the other `colour` rows, the failed
   runs, and the `calm` rows. Failed runs are grouped by workflow: the workflow that failed last comes first, its newest run first. Home heads
-  each group with the workflow and its count, and the Needs-you page groups them under "<workflow> · failed runs".
+  each group with the workflow and its count, under the line that starts the group, and the Needs-you page groups them under "<workflow> · failed runs".
 - **Notices (Home).** A workflow's plain notes are not rows of Needs you and are not in its count, the tray or the badge. They sit in their own
   panel under it (`NoticesViewModel`), newest first, five shown until "all N →". Each names its workflow under the title and has Dismiss. "Clear all N" says how many there are and clears
   every one of them, drawn or not, in one request (`POST /sindri/needs-you/notices/clear`); a note that arrives meanwhile stays. A clear that fails
