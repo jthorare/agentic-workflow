@@ -50,12 +50,14 @@ internal sealed partial class PaletteEntry
     /// <summary>The offer of a card with the typed title on a board.</summary>
     /// <param name="board">The board's name.</param>
     /// <param name="title">The title.</param>
+    /// <param name="unchosen">True while the agents are not known, so Enter alone does not run it.</param>
     /// <returns>The entry.</returns>
-    internal static PaletteEntry ForNewCard(string board, string title) =>
+    internal static PaletteEntry ForNewCard(string board, string title, bool unchosen) =>
         new("newcard", Labels.PaletteNewCard(board, title), key: string.Empty, enabled: true, control: null, page: null)
         {
             NewCardTitle = title,
             IsOffer = true,
+            IsAfterthought = unchosen,
             Title = Labels.PaletteAddWithTitle,
             Spoken = Labels.PaletteAddSpoken(board, title),
         };
@@ -75,7 +77,7 @@ internal sealed partial class PaletteEntry
     /// <summary>True for the button shown when nothing has the typed name.</summary>
     public bool IsOffer { get; private init; }
 
-    /// <summary>True for the offer under found rows: Enter runs it only once the arrows chose it.</summary>
+    /// <summary>True for an offer that is not selected by itself (under found rows, or while the agents are not known): Enter runs it only once the arrows chose it.</summary>
     public bool IsAfterthought { get; private init; }
 
     /// <summary>True for a row that adds, drawn with a plus where work has its dot.</summary>

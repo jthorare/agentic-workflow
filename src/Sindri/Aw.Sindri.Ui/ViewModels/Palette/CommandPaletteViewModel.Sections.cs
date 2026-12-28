@@ -53,7 +53,7 @@ internal sealed partial class CommandPaletteViewModel
 
     private static string AgentsHeading(string query) => query.Length == 0 ? Labels.PaletteAgentsAtWork : Labels.PaletteAgents;
 
-    // each source that failed stands where its rows would, after the work that was found
+    // each source that failed stands where its rows would, after the work that was found; agents still on their way are said while there is no row
     private IReadOnlyList<PaletteSection> WithUnread(IReadOnlyList<PaletteSection> sections, string query)
     {
         var failed = Kept(query)?.Failed ?? [];
@@ -61,6 +61,10 @@ internal sealed partial class CommandPaletteViewModel
         if (_agentsFailed)
         {
             unread.Add(new(AgentsHeading(query), []) { Note = Labels.PaletteAgentsUnread });
+        }
+        else if (sections.Count == 0 && AwaitsAgents(query))
+        {
+            unread.Add(new(AgentsHeading(query), []) { Note = Labels.PaletteAgentsAwaited });
         }
 
         if (failed.Contains("pull requests", StringComparer.Ordinal))

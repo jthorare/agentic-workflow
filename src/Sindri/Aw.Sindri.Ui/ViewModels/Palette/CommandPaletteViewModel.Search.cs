@@ -144,14 +144,15 @@ internal sealed partial class CommandPaletteViewModel
         query.Equals(key, StringComparison.OrdinalIgnoreCase)
         || (IsLink(query) && (query.Split('?', '#')[0].TrimEnd('/') + "/").Contains("/issue/" + key + "/", StringComparison.OrdinalIgnoreCase));
 
-    // only once Sindri and the agents have answered: offered earlier, the card would be what a quick Enter adds although work matches a moment later
+    // only once Sindri has answered, and the agents have or are slow: offered earlier, the card would be what a quick Enter adds although work matches a moment later.
+    // While the agents are not known, it is never selected by itself.
     private IEnumerable<PaletteSection> NewCardSection(string query)
     {
-        if (query.Length < FewestLetters || IsLink(query) || Waiting(query) || AwaitsAgents(query) || _agentsFailed || Kept(query)?.Failed.Count > 0 || CardBoard?.Invoke() is not { } board)
+        if (query.Length < FewestLetters || IsLink(query) || Waiting(query) || (AwaitsAgents(query) && !_agentsSlow) || Kept(query)?.Failed.Count > 0 || CardBoard?.Invoke() is not { } board)
         {
             return [];
         }
 
-        return [new PaletteSection(Labels.PaletteNothingNamed, [PaletteEntry.ForNewCard(board, Query.Trim())])];
+        return [new PaletteSection(Labels.PaletteNothingNamed, [PaletteEntry.ForNewCard(board, Query.Trim(), unchosen: _agentsReading || _agentsFailed)])];
     }
 }
