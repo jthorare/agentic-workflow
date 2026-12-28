@@ -56,6 +56,20 @@ public sealed class ChatLateSaveTests
         return Task.CompletedTask;
     });
 
+    // why: a page whose link is down tells its chat after every key that it is not on the screen
+    [Fact]
+    public void A_chat_that_is_not_reading_writes_no_key_at_once()
+    {
+        var chat = Talk(static () => { });
+
+        chat.Draft = "h";
+        chat.Shown(on: false);
+        chat.Draft = "ha";
+        chat.Shown(on: false);
+
+        Assert.Empty(_kept.Saved);
+    }
+
     [Fact]
     public void A_page_that_goes_writes_what_waits()
     {

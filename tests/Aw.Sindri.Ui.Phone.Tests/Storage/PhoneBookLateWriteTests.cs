@@ -73,6 +73,26 @@ public sealed class PhoneBookLateWriteTests
     }
 
     [Fact]
+    public void A_key_does_not_wait_for_the_timer_s_write()
+    {
+        var returned = false;
+        _book.NoteStartPrompt(PhoneRig.Studio.Id, "fix");
+        _store.Writing = () =>
+        {
+            _store.Writing = null;
+            var key = new Thread(() => _book.NoteStartPrompt(PhoneRig.Studio.Id, "fix it"));
+            key.Start();
+            returned = key.Join(TimeSpan.FromSeconds(5));
+        };
+
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+
+        Assert.True(returned);
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+        Assert.Equal("fix it", _store.Data.Computers[0].StartPrompt);
+    }
+
+    [Fact]
     public void A_removed_computer_s_waiting_write_is_made_before_its_chats_go()
     {
         _book.NoteStartPrompt(PhoneRig.Studio.Id, "fix");
