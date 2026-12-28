@@ -42,6 +42,7 @@ internal sealed partial class ShellView : UserControl
         InitializeComponent();
         AddHandler(GotFocusEvent, OnGotFocus, handledEventsToo: true);
         AddHandler(OpenerNote.NotedEvent, NoteInvoker);
+        AddHandler(KeyDownEvent, TakeFromWebPage, RoutingStrategies.Tunnel);
         PagePanel.SizeChanged += (_, e) => PageLayout.SetTier(PagePanel, PageLayout.For(e.NewSize.Width));
         TopBar.Get<ListBox>("Navigation").AddHandler(GotFocusEvent, OnNavigationGotFocus, RoutingStrategies.Bubble);
     }

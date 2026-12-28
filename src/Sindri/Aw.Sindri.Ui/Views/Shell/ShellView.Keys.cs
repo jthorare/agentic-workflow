@@ -58,7 +58,7 @@ internal sealed partial class ShellView
     }
 
     private static bool KeysBlocked(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e) =>
-        shell is not { IsChromeVisible: true, IsNavigationEnabled: true } || e.Source is TextBox
+        shell is not { IsChromeVisible: true, IsNavigationEnabled: true } || IsTyping(e)
         || AnyLayerOpen(shell)
         || (e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None;
 
