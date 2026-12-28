@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -60,5 +61,60 @@ public sealed class RefusedPressSpokenTests
 
         Assert.NotNull(why);
         Assert.Equal([(why, true), (why, true)], rig.System.Announced);
+    }
+
+    // why: the problem names the computer, and the person left the page that asked
+    [Fact]
+    public void A_removal_that_ends_after_Cancel_is_not_spoken()
+    {
+        var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true));
+        RemoveComputerViewModel? page = null;
+        rig.Run(async () =>
+        {
+            var waiting = await Removing(rig);
+            page = waiting.Page;
+            var cancel = page.Cancel.Run();
+            rig.Gate.Release(FakeStep.Open);
+            await cancel;
+            await waiting.Removal;
+        });
+
+        Assert.NotNull(page!.Problem);
+        Assert.Empty(rig.System.Announced);
+    }
+
+    [Fact]
+    public void A_removal_that_ends_under_the_lock_is_not_spoken()
+    {
+        var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true));
+        RemoveComputerViewModel? page = null;
+        rig.Run(async () =>
+        {
+            var waiting = await Removing(rig);
+            page = waiting.Page;
+            await rig.App.Leave();
+            rig.Clock.Advance(TimeSpan.FromMinutes(5));
+            var back = rig.App.Return();
+            rig.Gate.Release(FakeStep.Open);
+            await back;
+            await waiting.Removal;
+        });
+
+        Assert.NotNull(page!.Problem);
+        Assert.Empty(rig.System.Announced);
+    }
+
+    // the remove page, with a removal that waits for the computer
+    private static async Task<(RemoveComputerViewModel Page, Task Removal)> Removing(PhoneRig rig)
+    {
+        await rig.Known(PhoneRig.Studio);
+        await rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await rig.Tap();
+        await rig.On<ComputerFormViewModel>().Remove.Run();
+        var page = rig.On<RemoveComputerViewModel>();
+        rig.Gate.PauseAt(FakeStep.Open, once: true);
+        var removal = page.Remove.Run();
+        await rig.Gate.Reached(FakeStep.Open);
+        return (page, removal);
     }
 }

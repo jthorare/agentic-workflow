@@ -112,6 +112,26 @@ public sealed class SpokenMarksPageTests
         Assert.Equal([(Changed, true), (Changed, true)], shown.Said);
     });
 
+    // why: the reason of a row that has gone moves to the line at the bottom; it was heard on the card
+    [Fact]
+    public Task Words_that_move_from_a_card_to_a_line_are_not_spoken_again() => OnUi(shown =>
+    {
+        var card = Note(Card("a"), words: null);
+        shown.Rows.Children.Add(card);
+        shown.Open();
+        card.Text = "Refused";
+        shown.Look();
+        shown.Clock.Advance(TimeSpan.FromSeconds(10));
+
+        var line = SpokenPage.Marked(AutomationLiveSetting.Assertive);
+        line.Text = "Refused";
+        shown.Rows.Children.Remove(card);
+        shown.Rows.Children.Add(line);
+        shown.Look();
+
+        Assert.Equal([("Refused", true)], shown.Said);
+    });
+
     private static NeedsYouCard Card(string id) => new("Title", "Line", "Question?", []) { Id = id, Key = id };
 
     private static TextBlock Note(NeedsYouCard card, string? words)
