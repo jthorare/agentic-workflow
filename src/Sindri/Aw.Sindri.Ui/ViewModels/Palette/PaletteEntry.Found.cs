@@ -51,5 +51,32 @@ internal sealed partial class PaletteEntry
     /// <param name="board">The board's name.</param>
     /// <param name="title">The title.</param>
     /// <returns>The entry.</returns>
-    internal static PaletteEntry ForNewCard(string board, string title) => new("newcard", Labels.PaletteNewCard(board, title), key: string.Empty, enabled: true, control: null, page: null) { NewCardTitle = title };
+    internal static PaletteEntry ForNewCard(string board, string title) =>
+        new("newcard", Labels.PaletteNewCard(board, title), key: string.Empty, enabled: true, control: null, page: null)
+        {
+            NewCardTitle = title,
+            IsOffer = true,
+            Title = Labels.PaletteAddWithTitle,
+            Spoken = Labels.PaletteAddSpoken(board, title),
+        };
+
+    /// <summary>The offer of another card with the typed words, under what was found.</summary>
+    /// <param name="board">The board's name.</param>
+    /// <param name="title">The title.</param>
+    /// <returns>The entry.</returns>
+    internal static PaletteEntry ForAnotherCard(string board, string title) =>
+        new("newcard", Labels.PaletteAddNamed(title), key: string.Empty, enabled: true, control: null, page: null)
+        {
+            NewCardTitle = title,
+            Detail = Labels.PaletteOnBoard(board),
+        };
+
+    /// <summary>True for the button shown when nothing has the typed name.</summary>
+    public bool IsOffer { get; private init; }
+
+    /// <summary>True for a row that adds, drawn with a plus where work has its dot.</summary>
+    public bool HasPlus => NewCardTitle is not null && !IsOffer;
+
+    // what a screen reader says of the button: its own words first
+    private string Spoken { get; init; } = string.Empty;
 }

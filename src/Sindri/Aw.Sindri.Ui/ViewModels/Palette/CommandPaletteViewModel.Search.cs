@@ -33,12 +33,6 @@ internal sealed partial class CommandPaletteViewModel
     /// <summary>Adds a card with a title to that board's first column.</summary>
     internal Action<string>? AddCard { get; init; }
 
-    /// <summary>"Couldn't read: issues", or empty when every source answered.</summary>
-    public string Unread { get; private set => Set(ref field, value); } = string.Empty;
-
-    /// <summary>True when a source could not be read.</summary>
-    public bool HasUnread { get; private set => Set(ref field, value); }
-
     // the same floor as Sindri's: fewer letters and no digit finds nothing
     private static bool Searchable(string query) => query.Length >= FewestLetters || query.Any(char.IsAsciiDigit);
 
@@ -131,7 +125,7 @@ internal sealed partial class CommandPaletteViewModel
         PaletteSection pulls = new(Labels.PalettePulls, [.. found.PullRequests.Select(PaletteEntry.ForPull)]);
         foreach (var pull in pulls.Entries)
         {
-            pull.ShowChecks(Cards?.Invoke() ?? []);
+            pull.ShowChecks(Held);
         }
 
         PaletteSection issues = new(Labels.PaletteIssues, [.. found.Issues.Select(PaletteEntry.ForIssue)]);
@@ -157,13 +151,5 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         return [new PaletteSection(Labels.PaletteNothingNamed, [PaletteEntry.ForNewCard(board, Query.Trim())])];
-    }
-
-    private void NameUnread(string query)
-    {
-        List<string> names = _agentsFailed ? ["agents"] : [];
-        names.AddRange(Kept(query)?.Failed ?? []);
-        Unread = names.Count == 0 ? string.Empty : Labels.PaletteUnread(string.Join(", ", names));
-        HasUnread = names.Count > 0;
     }
 }

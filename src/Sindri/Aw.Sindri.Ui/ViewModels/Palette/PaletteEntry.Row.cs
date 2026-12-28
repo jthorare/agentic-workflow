@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.ViewModels.Palette;
@@ -47,6 +48,13 @@ internal sealed partial class PaletteEntry
 
     /// <summary>How many of them are bold; 0 for none.</summary>
     public int MatchLength { get; private set; }
+
+    /// <summary>Gives an agent's row the board of the card that holds its session, and the step of the card's run while it is at work.</summary>
+    /// <param name="board">The board's name, or null.</param>
+    /// <param name="card">The card.</param>
+    /// <param name="state">The session's state as served.</param>
+    internal void OnCard(string? board, BoardCardViewModel card, string state) =>
+        Detail = Line(board, string.Equals(state, "running", StringComparison.Ordinal) && card.StepWords is { } step ? step : BoardText.Clean(SessionChips.Word(state)));
 
     /// <summary>Marks the typed letters in a work row's title. A command matches letter by letter, so none of it is marked.</summary>
     /// <param name="query">The query, lower case, without spaces.</param>

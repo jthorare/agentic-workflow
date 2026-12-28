@@ -66,6 +66,7 @@ internal sealed partial class CommandPaletteViewModel
     private void Filter()
     {
         _all ??= Build();
+        _held = null;
         var query = Squeezed();
         var matching = _all.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
         Sections = query.Length == 0 ? [.. matching, .. AgentSection(query)] : Found(matching, query);   // why: last, so the agents arriving moves no row
@@ -74,6 +75,8 @@ internal sealed partial class CommandPaletteViewModel
             Sections = [.. NewCardSection(query)];
         }
 
+        Sections = WithAnotherCard(WithUnread(Sections, query), query);
+
         Entries = [.. Sections.SelectMany(s => s.Entries)];
         foreach (var entry in Entries)
         {
@@ -81,7 +84,6 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         OnChanged(nameof(IsEmpty));
-        NameUnread(query);
         FollowsSelection = false;
         Selected = Entries.FirstOrDefault(e => e.IsEnabled);
         Announce();
@@ -140,12 +142,12 @@ internal sealed partial class CommandPaletteViewModel
         // ordered before the cut: a number typed whole, then a number holding it, then the title's words
         PaletteEntry[] found =
         [
-            .. Cards().Where(card => Finds(card, query, repo))
-                .Select(card => (Entry: PaletteEntry.ForCard(card, board), ByWords: !Numbered(card, query)))
-                .OrderBy(static match => match.ByWords)
-                .ThenBy(match => match.Entry.Rank(query))
+            .. Held.Where(card => Finds(card, query, repo))
+                .Select(static card => (Card: card, Label: PaletteEntry.CardLabel(card)))
+                .OrderBy(match => !Numbered(match.Card, query))
+                .ThenBy(match => PaletteEntry.Grade(match.Label, match.Card, query))
                 .Take(FoundPerKind)
-                .Select(static match => match.Entry),
+                .Select(match => CardRow(match.Card, board)),   // why: a row is made only for what is shown
         ];
         return found.Length == 0 ? [] : [new PaletteSection(Labels.PaletteCards, found)];
     }
@@ -157,9 +159,9 @@ internal sealed partial class CommandPaletteViewModel
             .Where(row => query.Length == 0 ? SessionPresentation.StateRank(row.State) <= 1 : query.Length >= FewestLetters && (Holds(PaletteEntry.ForAgent(row).Label, query) || Holds(row.Repo, query)))
             .OrderBy(static row => SessionPresentation.StateRank(row.State))
             .Take(FoundPerKind)
-            .Select(static row => PaletteEntry.ForAgent(row));
+            .Select(AgentRow);
         PaletteEntry[] entries = [.. found];
-        return entries.Length == 0 ? [] : [new PaletteSection(Labels.PaletteAgents, entries)];
+        return entries.Length == 0 ? [] : [new PaletteSection(AgentsHeading(query), entries)];
     }
 
     private static bool Holds(string? text, string query) =>

@@ -18,7 +18,7 @@ public sealed partial class CommandPaletteSearchTests
     {
         var shell = await Shell();
 
-        shell.Palette.Query = "Rate limit";
+        await Typed(shell, "Rate limit");
 
         var offer = shell.Palette.Entries[^1];
         var board = shell.Board.BoardName;
