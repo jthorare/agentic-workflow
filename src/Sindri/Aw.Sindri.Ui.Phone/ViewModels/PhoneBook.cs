@@ -19,6 +19,9 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     /// <summary>Gets the writes that wait, or null when every change is written at once.</summary>
     internal LateWrites? Writes => writes;
 
+    /// <summary>Writes what still waits, and what an earlier write could not put on the disk, before it returns.</summary>
+    internal void Flush() => writes?.Flush();
+
     /// <summary>Gets what is kept.</summary>
     internal PhoneData Data
     {

@@ -49,6 +49,29 @@ public sealed class PhoneBookLateWriteTests
         Assert.Null(_store.Data.Computers[0].StartPrompt);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_waiting_write_that_fails_is_tried_again_by_the_next_change_or_a_flush(bool flush)
+    {
+        _store.Full = true;
+        _book.NoteStartPrompt(PhoneRig.Studio.Id, "fix");
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+        _store.Full = false;
+
+        if (flush)
+        {
+            _book.Flush();
+        }
+        else
+        {
+            _book.NoteStartPrompt(PhoneRig.Studio.Id, "fix");
+            _clock.Advance(TimeSpan.FromMilliseconds(500));
+        }
+
+        Assert.Equal("fix", _store.Data.Computers[0].StartPrompt);
+    }
+
     [Fact]
     public void A_removed_computer_s_waiting_write_is_made_before_its_chats_go()
     {
