@@ -120,7 +120,7 @@ public sealed class NoticesKeptTests
         await Phone.Until(() => _rig.Calls().Contains(NoticesRig.Clear, StringComparer.Ordinal));
         await first.Cancel.Run();
 
-        await Phone.On<ComputersViewModel>().ToggleEdit.Run();
+        // The list is still in Edit, so a tap opens the computer's form.
         await Phone.Tap();
         await Phone.On<ComputerFormViewModel>().Remove.Run();
         var second = Phone.On<RemoveComputerViewModel>();

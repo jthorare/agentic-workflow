@@ -61,21 +61,29 @@ internal sealed partial class PhoneScreens
 
     private void ShowRemove(Computer computer)
     {
-        // As the person left it: a removal that doesn't happen puts it back.
-        var wanted = _book.Find(computer.Id)?.WantsNotices == true;
-        Open(new RemoveComputerViewModel(
+        // Stands for what this screen removes: a removal that doesn't happen puts back the switch it turned off.
+        var removal = new object();
+        RemoveComputerViewModel? screen = null;
+        screen = new RemoveComputerViewModel(
             computer,
             _book.Find(computer.Id)?.KeyMayBeThere == true,
-            alsoKey => Remove(computer, alsoKey, wanted),
-            () => Kept(computer, wanted, Drop(computer)),
+            alsoKey => Remove(computer, alsoKey, removal),
+            () => Kept(computer, removal, Drop(computer, removal)),
             () =>
             {
+                // One that ended and left the computer there. One still running does this itself when it ends.
+                if (screen?.Problem is not null)
+                {
+                    Notices.Restore(computer.Id, removal);
+                }
+
                 ShowComputers();
                 return _session.StopRemoval();
             })
         {
             AddressNote = _book.Find(computer.Id)?.MayHoldAddress == true && _session.StateOf(computer.Id).Phase != LinkPhase.Connected ? PhoneLabels.MayStillHold(computer) : null,
-        });
+        };
+        Open(screen);
     }
 
     private Task Act(FailureAction action)
