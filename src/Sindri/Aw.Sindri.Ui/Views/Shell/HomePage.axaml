@@ -32,9 +32,10 @@
     <Style Selector="TextBlock.region-focus">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Link}" />
     </Style>
-    <!-- The setup meter's track stays visible on the card in both looks: the surfaces vanish on it. -->
+    <!-- The setup meter's track shows on the card in both looks (the surfaces vanish on it), and its fill holds 3:1 on the track. -->
     <Style Selector="ProgressBar.home-meter">
       <Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.PrimaryHover}" />
     </Style>
     <Style Selector="TextBlock.attention">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
