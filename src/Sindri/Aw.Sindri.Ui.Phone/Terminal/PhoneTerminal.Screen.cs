@@ -30,6 +30,9 @@ internal sealed partial class PhoneTerminal
         }
     }
 
+    // why: an agent prints for a dark screen, so what is round the picture stays dark in both looks, as the desktop's pane does
+    private static void DarkGround(Panel screen) => _ = screen.Bind(Panel.BackgroundProperty, screen.GetResourceObservable("Brush.Terminal.Canvas"));
+
     // why: what is said, and "Retry", over the terminal's first lines
     private void LaySaid()
     {

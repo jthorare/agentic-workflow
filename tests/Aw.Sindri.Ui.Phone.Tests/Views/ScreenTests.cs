@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -71,6 +72,19 @@ public sealed class ScreenTests
         {
             PhoneTextScale.Apply(resources, 1);
         }
+    });
+
+    // why: the headless phone is in the light look, so the dark one is asked for here
+    [Fact]
+    public Task A_screen_in_the_dark_look_stands_on_the_dark_canvas() => OnUi(static () =>
+    {
+        var window = Open("6-home");
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Color.Parse("#08090a"), Assert.IsType<ISolidColorBrush>(window.Background, exactMatch: false).Color);
+        Check(window);
+        window.Close();
     });
 
     [Theory]

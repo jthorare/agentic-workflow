@@ -120,7 +120,7 @@
   <Style Selector="Border.chip.ok"><Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" /></Style>
   <Style Selector="Border.chip.ok > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></Style>
   <Style Selector="Border.chip.primary"><Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" /></Style>
-  <Style Selector="Border.chip.primary > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Border.chip.primary > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.PrimaryHover}" /></Style>
   <Style Selector="Border.chip.warning"><Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" /></Style>
   <Style Selector="Border.chip.warning > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
   <Style Selector="Border.chip.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
@@ -169,7 +169,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.glyph.primary"><Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" /></Style>
-  <Style Selector="Border.glyph.primary > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
+  <Style Selector="Border.glyph.primary > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.PrimaryHover}" /></Style>
   <Style Selector="Border.glyph.warning"><Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" /></Style>
   <Style Selector="Border.glyph.warning > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
   <Style Selector="Border.glyph.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
