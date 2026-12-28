@@ -1127,7 +1127,7 @@ scripts can't see it or change what it calls. The picture is `webkit_web_view_ge
 On macOS and Windows the script goes through the package, and there is no picture yet: macOS needs `takeSnapshot` of WKWebView. Nobody has tried marking there.
 The layer needs a web view that draws inside the window. A native child window would cover the layer.
 
-The keyboard marks too. Tab goes to the next part in view, Shift+Tab goes back, Enter takes the part and Esc stops. The form names the part the keyboard is at.
+The keyboard marks too. Tab goes to the next part in view, Shift+Tab goes back, Enter takes the part and Esc stops. The form names the part the keyboard is at. When the page puts another part there, the form names that one, and Enter never takes a part that the form didn't name.
 Only the parts of the page itself that are in view have a turn: buttons, links, fields, headings, pictures and parts with a test id. A frame counts as no part, and the script looks at the first 2000.
 
 A page can show another view without a load, and the engine says nothing of it. So `FaultMarkViewModel.Follow.cs` asks the page again once a second. Another path or

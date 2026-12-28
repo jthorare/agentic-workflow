@@ -175,13 +175,18 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
 
     private async Task<bool> Mark(string script, (double Across, double Down)? point, CancellationToken cancellationToken)
     {
-        if (!IsMarking || IsSending || KeepsText())
+        if (!TakesMark())
         {
             return false;
         }
 
         var round = ++_round;
         var part = await Ask(script, cancellationToken).ConfigureAwait(true);
+        if (point is null && IsOther(part, script, round))
+        {
+            return false;
+        }
+
         var picture = part is null ? null : await TakePicture(part.Box, cancellationToken).ConfigureAwait(true);
         if (round != _round || KeepsText())
         {

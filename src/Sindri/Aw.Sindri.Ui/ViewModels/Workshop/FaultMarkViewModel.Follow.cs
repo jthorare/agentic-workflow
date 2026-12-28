@@ -10,6 +10,7 @@ internal sealed partial class FaultMarkViewModel
 
     private string? _shown;   // the question whose answer has the outline
     private int? _number;
+    private MarkedPart? _near;   // the part the line names
     private int? _view;
     private int _followed;
 
@@ -44,17 +45,38 @@ internal sealed partial class FaultMarkViewModel
         var part = await Ask(script, cancellationToken).ConfigureAwait(true);
         if (round == _round && _number == number)
         {
-            (Outline, _shown, Near) = (part?.Box, script, part is null ? Labels.FaultNoneInView : FaultText.Short(part));
+            _shown = script;
+            Stand(part);
         }
     }
 
-    /// <summary>Marks the part the keyboard is at.</summary>
+    /// <summary>Marks the part the keyboard is at. When the page has put another part there, that one is named and nothing is marked.</summary>
     /// <param name="cancellationToken">Cancels the question.</param>
     /// <returns>True when a part is marked.</returns>
     internal Task<bool> Take(CancellationToken cancellationToken) =>
         _number is { } number && !HasPart ? Mark(PagePartScript.Number(number), point: null, cancellationToken) : Task.FromResult(false);
 
-    private void Forget() => (_next, _number, _shown, _view, Near) = (null, null, null, null, string.Empty);
+    private void Forget() => (_next, _number, _near, _shown, _view, Near) = (null, null, null, null, null, string.Empty);
+
+    // the outline and the line in the form are always about one part
+    private void Stand(MarkedPart? part) => (_near, Outline, Near) = (part, part?.Box, part is null ? Labels.FaultNoneInView : FaultText.Short(part));
+
+    // why: Enter must not take a part that the person hasn't read the name of, so another one is only shown
+    private bool IsOther(MarkedPart? part, string script, int round)
+    {
+        if (part is null || round != _round || _near?.IsSame(part) == true)
+        {
+            return false;
+        }
+
+        if (_number is { } number && string.Equals(script, PagePartScript.Number(number), StringComparison.Ordinal))
+        {
+            _shown = script;
+            Stand(part);
+        }
+
+        return true;
+    }
 
     private async Task Follow(CancellationToken cancellationToken)
     {
@@ -79,6 +101,10 @@ internal sealed partial class FaultMarkViewModel
         if (_view != answer.View)
         {
             End(Labels.FaultPageWent);
+        }
+        else if (isOutlined && _number is not null)
+        {
+            Stand(answer);
         }
         else if (isOutlined)
         {
