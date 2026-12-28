@@ -3,6 +3,9 @@ namespace Aw.Sindri.Ui.Phone.Chat;
 /// <content>What of the chat is kept, also after the app ends, and what a page reads off it.</content>
 internal sealed partial class ChatTalk
 {
+    // how long a delivered message waits for its line, also over restarts
+    private static readonly TimeSpan _letGo = TimeSpan.FromDays(1);
+
     // why: the reason of a doubted message's last try stands under the box only while that message is in doubt
     private (ChatBubble Bubble, string Words)? _refusedTry;
 
@@ -42,7 +45,9 @@ internal sealed partial class ChatTalk
         if (memory.Load() is { } kept)
         {
             (_conversation, _typedFor) = (kept.Conversation, kept.TypedFor);
-            foreach (var message in kept.Messages)
+            // why: its line lies before what is read, or never comes. Sooner, a late line could settle a lost one with the same words
+            var old = _clock.GetUtcNow() - _letGo;
+            foreach (var message in kept.Messages.Where(m => !string.Equals(m.Mark, ChatWords.Sent, StringComparison.Ordinal) || m.Tried >= old))
             {
                 _lines.Hold(ChatBubble.Kept(message, _clock, Again, Forget, Subject));
             }
@@ -79,7 +84,7 @@ internal sealed partial class ChatTalk
 
     private void Keep()
     {
-        _memory?.Save(new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Where(static b => b.IsUnsettled).Select(static b => b.ToKeep())]));
+        _memory?.Save(new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Select(static b => b.ToKeep())]));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }
