@@ -139,7 +139,7 @@ public sealed partial class StopRollTests
         // 1000 points a second down into the end, and 25 sideways where there is room
         using var coast = new Coast(Phone.Roller(button), step: -16, drift: -0.4);
         Assert.Equal(0, coast.Ended);
-        phone.TouchAt(new Point(150, 300));
+        phone.TouchAt(new Point(30, 290));
 
         Assert.Equal(1, phone.Clicks);
     });

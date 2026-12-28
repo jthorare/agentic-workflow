@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Input.GestureRecognizers;
 using Avalonia.Interactivity;
@@ -18,10 +19,14 @@ internal static class CoastGuard
     private static readonly ConditionalWeakTable<Interactive, Drag> _drags = [];
     private static bool _watching;
     private static IPointer? _stopper;
-    private static bool _stoppedBefore;
+    private static Interactive? _held;
+    private static (Interactive On, Point At)? _again;
 
     // why: in points a second. Slower than this a list moves less than 5 points while a finger taps, and a person takes it to stand
     private const double Standing = 30;
+
+    // why: how far a finger may move and still tap, as Avalonia's touch platforms have it
+    private const double TapSlack = 10;
 
     /// <summary>Gets or sets the clock a coast's age is read from.</summary>
     internal static TimeProvider Clock { get; set; } = TimeProvider.System;
@@ -39,32 +44,50 @@ internal static class CoastGuard
         _ = InputElement.ScrollGestureInertiaStartingEvent.AddClassHandler<Interactive>(Lifted);
         _ = InputElement.ScrollGestureEndedEvent.AddClassHandler<Interactive>(Ended);
 
-        // why: Avalonia raises these also for a press that was handled. A class handler runs before the handlers of the element itself
-        _ = InputElement.TappedEvent.AddClassHandler<Interactive>(static (_, e) => e.Handled |= _stopper is not null);
-        _ = InputElement.HoldingEvent.AddClassHandler<Interactive>(static (_, e) => e.Handled |= _stopper is not null);
 
-        // why: a tap right after the stopping one, in its place, counts as the second of a double tap
-        _ = InputElement.DoubleTappedEvent.AddClassHandler<Interactive>(static (_, e) => e.Handled |= _stoppedBefore);
+        // why: the stopping touch is the list's own, so its tap and long press are raised there; nothing above the list hears them either
+        _ = InputElement.TappedEvent.AddClassHandler<ScrollContentPresenter>(static (at, e) => e.Handled |= e.Pointer == _stopper);
+        _ = InputElement.HoldingEvent.AddClassHandler<ScrollContentPresenter>(static (at, e) => e.Handled |= ReferenceEquals(at, _held) && ReferenceEquals(at, e.Source));
     }
 
-    /// <summary>Takes note of a press, and says whether it stops a rolling scroller around what it touched.</summary>
+    /// <summary>
+    /// Whether a press stops a rolling list around what it touched. The finger is then given to that list, so that it can roll it on and
+    /// nothing under it takes a tap, a double tap or a long press: controls hear their own gestures before any handler of the app could.
+    /// </summary>
     internal static bool Stops(PointerPressedEventArgs e)
     {
-        _stoppedBefore = _stopper is not null;
-        var rolls = e.Pointer.Type != PointerType.Mouse && e.Source is Visual touched
-            && touched.GetSelfAndVisualAncestors().OfType<Interactive>().Any(static at => _drags.TryGetValue(at, out var drag) && drag.Rolls);
-        _stopper = rolls ? e.Pointer : null;
-        return rolls;
+        var after = _stopper is not null;
+        var list = e.Pointer.Type == PointerType.Mouse ? null : (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ScrollContentPresenter>()
+            .FirstOrDefault(static at => _drags.TryGetValue(at, out var drag) && drag.Rolls(at));
+        (_stopper, _held) = (list is null ? null : e.Pointer, list);
+        _again = after && list is null && e.ClickCount % 2 == 0 && e.Source is Interactive on ? (on, e.GetPosition(relativeTo: null)) : null;
+        if (list is null)
+        {
+            return false;
+        }
+
+        e.Pointer.Capture(list);
+        return true;
     }
 
-    /// <summary>Whether <paramref name="pointer"/> is the finger that stopped a roll: its lift is nobody's too.</summary>
+    /// <summary>Whether <paramref name="pointer"/> is the finger that stopped a roll.</summary>
     internal static bool Stopped(IPointer pointer) => ReferenceEquals(pointer, _stopper);
+
+    // why: a tap right after the stopping one, in its place, is the second of a double tap to Avalonia, which then raises no tap at all
+    internal static void Released(PointerReleasedEventArgs e)
+    {
+        if (_again is var (on, at) && Point.Distance(at, e.GetPosition(relativeTo: null)) < TapSlack)
+        {
+            _again = null;
+            on.RaiseEvent(new TappedEventArgs(InputElement.TappedEvent, e));
+        }
+    }
 
     private static void Ended(Interactive at, ScrollGestureEndedEventArgs e)
     {
         if (ReferenceEquals(at, e.Source) && _drags.TryGetValue(at, out var drag) && drag.Id == e.Id)
         {
-            drag.Speed = 0;
+            drag.Speed = default;
         }
     }
 
@@ -79,7 +102,7 @@ internal static class CoastGuard
         var drag = _drags.GetOrCreateValue(at);
         if (drag.Id != e.Id)
         {
-            (drag.Id, drag.Path, drag.Back, drag.Speed) = (e.Id, new FingerPath(), false, 0);
+            (drag.Id, drag.Path, drag.Back, drag.Speed) = (e.Id, new FingerPath(), false, default);
         }
 
         if (drag.Back)
@@ -101,7 +124,7 @@ internal static class CoastGuard
             var across = scrolls.Exists(static r => r.CanHorizontallyScroll);
             var down = scrolls.Exists(static r => r.CanVerticallyScroll);
             drag.Back = drag.Path.Against(e.Inertia, across, down);
-            drag.Speed = drag.Back ? 0 : new Vector(across ? e.Inertia.X : 0, down ? e.Inertia.Y : 0).Length;
+            drag.Speed = drag.Back ? default : new Vector(across ? e.Inertia.X : 0, down ? e.Inertia.Y : 0);
             drag.Since = Clock.GetTimestamp();
         }
     }
@@ -114,12 +137,21 @@ internal static class CoastGuard
 
         internal bool Back { get; set; }
 
-        // the coast's speed at the lift, or 0 once there is no coast
-        internal double Speed { get; set; }
+        // the coast's speed at the lift, or none once there is no coast
+        internal Vector Speed { get; set; }
 
         internal long Since { get; set; }
 
-        // why: the way Avalonia itself slows a coast down
-        internal bool Rolls => Speed * Math.Pow(ScrollGestureRecognizer.InertialResistance, Clock.GetElapsedTime(Since).TotalSeconds) > Standing;
+        // why: the way Avalonia itself slows a coast down. A direction counts while the list, or one around it that takes the coast over,
+        // has room that way: nothing moves at an end, however fast the finger was
+        internal bool Rolls(ScrollContentPresenter list)
+        {
+            var left = Math.Pow(ScrollGestureRecognizer.InertialResistance, Clock.GetElapsedTime(Since).TotalSeconds);
+            return list.GetSelfAndVisualAncestors().OfType<ScrollContentPresenter>().Any(at => new Vector(
+                Room(Speed.X, at.Offset.X, at.Extent.Width - at.Viewport.Width),
+                Room(Speed.Y, at.Offset.Y, at.Extent.Height - at.Viewport.Height)).Length * left > Standing);
+        }
+
+        private static double Room(double speed, double offset, double most) => (speed > 0 ? offset < most - 0.5 : offset > 0.5) ? speed : 0;
     }
 }

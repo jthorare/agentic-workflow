@@ -34,7 +34,7 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(LosingFocusEvent, OnLosingFocus);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
-        AddHandler(PointerReleasedEvent, (_, e) => e.Handled |= CoastGuard.Stopped(e.Pointer), RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, (_, e) => CoastGuard.Released(e), RoutingStrategies.Bubble, handledEventsToo: true);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
         AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
         Cover.PropertyChanged += (_, e) =>
@@ -159,7 +159,7 @@ internal sealed partial class PhoneView : UserControl
     // would send a half-typed reply. That press is nobody's; the platform says how close in time and place makes it the second.
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        // why: handled, so that nothing lights up, clicks or takes the focus; the scroller still hears it and can roll on
+        // why: handled, so that nothing on the way to the list lights up, clicks or takes the focus
         if (CoastGuard.Stops(e) || (_closed && e.ClickCount > 1))
         {
             e.Handled = true;

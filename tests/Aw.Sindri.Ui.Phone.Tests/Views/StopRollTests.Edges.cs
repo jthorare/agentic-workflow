@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -22,15 +23,18 @@ public sealed partial class StopRollTests
         using var phone = Lists(width);
         var scroller = phone.Button("left 0").FindAncestorOfType<ScrollViewer>()!;
         var end = bottom ? scroller.Extent.Height - scroller.Viewport.Height : 0;
-        Flick(phone.Window, scroller, bottom ? end - 150 : 150, bottom ? -100 : 100);
-
-        // the frame that reaches the end, and the one that finds the list there
-        for (var frame = 0; scroller.Offset.Y != end; frame++)
+        // why: the coast runs on the real clock, and frames that follow each other at once can move it too little to show: then flick again
+        for (var attempt = 0; scroller.Offset.Y != end && attempt < 20; attempt++)
         {
-            Assert.True(frame < 5000, "the coast never reached the end");
-            Tick();
+            Flick(phone.Window, scroller, bottom ? end - 110 : 110, bottom ? -100 : 100);
+            for (var frame = 0; scroller.Offset.Y != end && frame < 500; frame++)
+            {
+                Tick();
+            }
         }
 
+        // the frame that reaches the end, and the one that finds the list there
+        Assert.Equal(end, scroller.Offset.Y);
         Tick();
         Tick();
         Fingers.Draw(phone.Window);
@@ -103,7 +107,8 @@ public sealed partial class StopRollTests
     private static void Flick(Window window, ScrollViewer list, double from, double by)
     {
         var coasting = false;
-        list.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
+        void Coasting(object? sender, RoutedEventArgs e) => coasting = true;
+        list.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, Coasting, handledEventsToo: true);
 
         // why: Avalonia gives no coast when 40 ms of real time pass between the last move and the lift: such a flick is made again
         for (var attempt = 0; !coasting && attempt < 50; attempt++)
@@ -120,6 +125,7 @@ public sealed partial class StopRollTests
             window.TouchEnd(finger, at + new Vector(0, by));
         }
 
+        list.RemoveHandler(InputElement.ScrollGestureInertiaStartingEvent, Coasting);
         Assert.True(coasting, "no flick of 50 coasted");
     }
 }
