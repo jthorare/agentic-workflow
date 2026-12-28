@@ -2,6 +2,8 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Infrastructure.PhonePush;
+using Aw.Sindri.Testing;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.PhonePush;
 
@@ -11,7 +13,23 @@ public sealed class PushDoctorChecksTests
 {
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    private static async Task<DoctorCheck> Row(PushFolder folder) => Assert.Single(await new PushDoctorChecks(folder.Keys, folder.Refusal).Run(Cancel));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero));
+
+    private readonly FakePairedDeviceStore _store;
+
+    public PushDoctorChecksTests() => _store = new FakePairedDeviceStore(_clock);
+
+    private async Task<DoctorCheck> Row(PushFolder folder) => Assert.Single(await new PushDoctorChecks(folder.Keys, folder.Refusal, _store, _clock).Run(Cancel));
+
+    private async Task PairPhone(string? environment)
+    {
+        _ = await _store.Mint("code", TimeSpan.FromMinutes(5), "owner", Cancel);
+        var phone = (await _store.Pair("code", "hash", "phone", Cancel)).Value.Device!;
+        if (environment is not null)
+        {
+            _ = await _store.SetPushAddress(phone.Id, "a1b2", environment, Cancel);
+        }
+    }
 
     [Fact]
     public async Task Without_a_key_it_is_off_and_that_is_fine()
@@ -28,11 +46,79 @@ public sealed class PushDoctorChecksTests
     public async Task With_a_key_it_is_on()
     {
         using var folder = new PushFolder();
+        await PairPhone("production");
 
         var row = await Row(folder);
 
         Assert.Equal(CheckState.Ok, row.State);
         Assert.StartsWith("on", row.Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("sandbox")]
+    [InlineData("production")]
+    public async Task It_names_Apples_service_for_the_addresses_it_has(string environment)
+    {
+        using var folder = new PushFolder();
+        await PairPhone(environment);
+
+        var row = await Row(folder);
+
+        Assert.Contains("1 " + environment, row.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("a1b2", row.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_key_and_no_phone_with_an_address_warns()
+    {
+        using var folder = new PushFolder();
+        await PairPhone(environment: null);
+
+        var row = await Row(folder);
+
+        Assert.Equal(CheckState.Warn, row.State);
+        Assert.Contains("no paired phone has given an address", row.Detail, StringComparison.Ordinal);
+        Assert.Contains("Notifications", row.Fix, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_remote_access_off_it_says_that_nothing_is_sent()
+    {
+        using var folder = new PushFolder();
+        _ = await _store.SetEnabled(enabled: false, "owner", Cancel);
+
+        var row = await Row(folder);
+
+        Assert.Contains("remote access is off", row.Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("key.json")]
+    [InlineData("AuthKey_KEY1234567.p8")]
+    public async Task A_half_set_up_folder_warns_that_the_key_file_is_missing(string left)
+    {
+        using var folder = new PushFolder(withKey: false);
+        folder.Write(left, "made up");
+
+        var row = await Row(folder);
+
+        Assert.Equal(CheckState.Warn, row.State);
+        Assert.Contains("key.p8", row.Fix, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("short", "TEAM123456")]
+    [InlineData("KEY1234567", "<team id>")]
+    [InlineData("key1234567", "TEAM123456")]
+    public async Task An_id_that_Apple_cannot_have_given_warns_before_any_send(string keyId, string teamId)
+    {
+        using var folder = new PushFolder();
+        folder.Write("key.json", $$"""{"keyId":"{{keyId}}","teamId":"{{teamId}}","topic":"com.example.sindri"}""");
+
+        var row = await Row(folder);
+
+        Assert.Equal(CheckState.Warn, row.State);
+        Assert.Contains("10 capital letters or digits", row.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -64,6 +150,9 @@ public sealed class PushDoctorChecksTests
     [InlineData("BadDeviceToken", "gives its address again")]
     [InlineData("BadTopic", "bundle id")]
     [InlineData("InvalidProviderToken", "keyId and teamId")]
+    [InlineData("InvalidProviderToken", "revoked")]
+    [InlineData("BadDeviceToken", "TestFlight")]
+    [InlineData("Forbidden", "Apple developer account")]
     [InlineData("ServiceUnavailable", "nothing to change")]
     [InlineData("status-418", "look up")]
     public async Task The_fix_names_the_cause_of_the_reason(string reason, string cause)
