@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews.Readiness;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -73,7 +74,7 @@ public sealed partial class MergeCardServiceTests
     {
         var card = await Card(Green(1));
 
-        var looked = await new GetCardMergeService(_rig.H.Cards(), Look()).Handle(new GetCardMergeRequest(card.Value), Token);
+        var looked = await new GetCardMergeService(_rig.H.Cards(), Look(), new InMemoryProfiles()).Handle(new GetCardMergeRequest(card.Value), Token);
 
         Assert.Equal(("approved", "Passing", null), (looked.Value.Review, looked.Value.Checks, looked.Value.Blocker));
     }

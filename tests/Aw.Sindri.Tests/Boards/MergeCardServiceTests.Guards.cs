@@ -71,7 +71,7 @@ public sealed partial class MergeCardServiceTests
         var card = await Card(Green(1));
         _ = await Press(card);
 
-        var looked = await new GetCardMergeService(_rig.H.Cards(), Look()).Handle(new GetCardMergeRequest(card.Value), Token);
+        var looked = await new GetCardMergeService(_rig.H.Cards(), Look(), new InMemoryProfiles()).Handle(new GetCardMergeRequest(card.Value), Token);
 
         Assert.Contains("acme/api#1 is already merged", looked.Error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("nothing was merged", looked.Error.Message, StringComparison.Ordinal);
@@ -132,7 +132,7 @@ public sealed partial class MergeCardServiceTests
     {
         var card = await Card(Green(1));
 
-        var looked = await new GetCardMergeService(_rig.H.Cards(), Look()).Handle(new GetCardMergeRequest(card.Value), Token);
+        var looked = await new GetCardMergeService(_rig.H.Cards(), Look(), new InMemoryProfiles()).Handle(new GetCardMergeRequest(card.Value), Token);
 
         Assert.Equal(("reviewer", "main"), (looked.Value.Reviewer, looked.Value.Base));
     }

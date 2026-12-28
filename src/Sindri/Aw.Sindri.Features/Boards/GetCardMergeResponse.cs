@@ -11,6 +11,9 @@ public sealed record GetCardMergeResponse(string Pull, string Head, string? Revi
     /// <summary>The base branch the pull request merges into.</summary>
     public string Base { get; init; } = string.Empty;
 
+    /// <summary>How a press merges: 'squash', 'merge' or 'rebase', as the profile's setting says now.</summary>
+    public string Method { get; init; } = "squash";
+
     /// <summary>Who approved, for an approval.</summary>
     public string? Reviewer { get; init; }
 }

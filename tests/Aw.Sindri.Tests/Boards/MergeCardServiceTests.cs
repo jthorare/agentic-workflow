@@ -165,7 +165,7 @@ public sealed partial class MergeCardServiceTests
         pull.Draft = true;
         var card = await Card(pull);
 
-        var looked = await new GetCardMergeService(_rig.H.Cards(), Look()).Handle(new GetCardMergeRequest(card.Value), Token);
+        var looked = await new GetCardMergeService(_rig.H.Cards(), Look(), new InMemoryProfiles()).Handle(new GetCardMergeRequest(card.Value), Token);
 
         Assert.Equal(("acme/api#1", Head), (looked.Value.Pull, looked.Value.Head));
         Assert.Contains("draft", looked.Value.Blocker, StringComparison.Ordinal);

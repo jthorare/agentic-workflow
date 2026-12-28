@@ -23,13 +23,27 @@ public sealed class BoardCardMergeTests
         var card = await Card(hub);
 
         await hub.AskMerge(card, Token);
-        Assert.Equal("Merge acme/api#1 into main at 0123456? Approved. Checks passed.", card.MergeQuestion);
+        Assert.Equal("Squash and merge acme/api#1 into main at 0123456? Approved. Checks passed.", card.MergeQuestion);
         Assert.Empty(_server.Merged);
         await hub.Merge(card, Token);
         await hub.Merge(card, Token);
 
         var sent = Assert.Single(_server.Merged);
         Assert.Equal(("acme/api#1", "main", "0123456789abcdef0123456789abcdef01234567"), (sent.Pull, sent.Base, sent.Head));
+    }
+
+    [Theory]
+    [InlineData("merge", "Merge acme/api#1 into main")]
+    [InlineData("rebase", "Rebase and merge acme/api#1 into main")]
+    public async Task The_question_names_the_method_of_the_setting(string method, string start)
+    {
+        _server.MergeLook = new CardMergeView("acme/api#1", "0123456789abcdef0123456789abcdef01234567", "approved", Checks: "Passing", Base: "main") { Method = method };
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var card = await Card(hub);
+
+        await hub.AskMerge(card, Token);
+
+        Assert.StartsWith(start, card.MergeQuestion, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -310,3 +310,5 @@ Aw.Sindri.Features.Boards.GetCardMergeResponse.Base.get -> string!
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Base.init -> void
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Reviewer.get -> string?
 Aw.Sindri.Features.Boards.GetCardMergeResponse.Reviewer.init -> void
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Method.get -> string!
+Aw.Sindri.Features.Boards.GetCardMergeResponse.Method.init -> void

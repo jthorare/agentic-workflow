@@ -69,6 +69,9 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets or sets a status Merge answers instead of merging; null merges when the expected head holds.</summary>
     public PullMergeStatus? MergeStatus { get; set; }
 
+    /// <summary>Gets or sets the reason a <see cref="MergeStatus"/> answer carries.</summary>
+    public string? MergeReason { get; set; }
+
     /// <summary>Gets or sets an outcome Push answers instead of checking its lease; null checks it.</summary>
     public PullPushOutcome? PushAnswer { get; set; }
 
@@ -305,7 +308,7 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         {
             if (MergeStatus is { } forced)
             {
-                return new PullMergeOutcome(forced, MergedSha: null, "set by the test");
+                return new PullMergeOutcome(forced, MergedSha: null, MergeReason ?? "set by the test");
             }
 
             if (p.State != PullState.Open)
