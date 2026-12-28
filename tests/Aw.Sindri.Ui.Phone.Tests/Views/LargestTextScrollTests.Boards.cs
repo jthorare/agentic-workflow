@@ -94,9 +94,16 @@ public sealed partial class LargestTextScrollTests
         tab.Refused.Text = "This card changed since the board was read. Look at it again, then move it.";
         Settle();
 
-        view.Fit(default, view.Bounds.Height * Keyboard);
+        // why: the pills lose their height only while the note leaves 132 to 176 points, just too much for the page to scroll
+        const double Left = 150;
+        const double Low = 100;
+        var sides = view.GetVisualDescendants().OfType<Grid>().Single(static g => g.IsEffectivelyVisible && string.Equals(g.Name, "Sides", StringComparison.Ordinal));
+        view.Fit(default, Low);
+        Settle();
+        view.Fit(default, Low + sides.Bounds.Height - Left);
         Settle();
         Settle();
+        Assert.Equal(Left, sides.Bounds.Height, 1.0);
 
         var pills = view.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => string.Equals(s.Name, "PillScroll", StringComparison.Ordinal));
         Assert.True(pills.Bounds.Height >= Reach - Edge, $"the pills have {pills.Bounds.Height} points");
