@@ -1,8 +1,8 @@
 using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Connections.Polling;
+using Aw.Sindri.Core.Graph.Blocks;
 
 namespace Aw.Sindri.Infrastructure.Connections.Polling;
 

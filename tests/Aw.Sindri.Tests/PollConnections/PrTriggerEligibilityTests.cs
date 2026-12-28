@@ -12,9 +12,9 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Tests.Connections;
 using Aw.Sindri.Tests.Graph;
+using Aw.Sindri.Tests.Library;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Aw.Sindri.Tests.Library;
 
 namespace Aw.Sindri.Tests.PollConnections;
 
