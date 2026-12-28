@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
@@ -80,11 +81,20 @@ internal sealed class ClaudeSessionRecords(string directory, IReadOnlyList<strin
             }
 
             bytes = new byte[stream.Length];
-            stream.ReadExactly(bytes);
+            if (stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false) < bytes.Length)
+            {
+                return null;   // the session rewrote it while we read
+            }
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;   // the session ended between the listing and the read
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return null;   // the session ended while we read
+            // why: its session may be running, so it is not left out; the records beside it were read and stay fresh
+            var named = int.TryParse(Path.GetFileNameWithoutExtension(file), NumberStyles.None, CultureInfo.InvariantCulture, out var pid);
+            return new ClaudeRecord(named ? pid : 0, ProcStart: null) { Unopened = file };
         }
 
         var parsed = AwJson.Deserialize<ClaudeRecordFile>(bytes, _json);

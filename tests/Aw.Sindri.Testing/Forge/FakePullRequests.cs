@@ -234,6 +234,24 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         }));
     }
 
+    /// <summary>Gets the commits of branches, newest first, by branch name.</summary>
+    public IDictionary<string, IReadOnlyList<BranchCommitChecks>> BranchChecks { get; } = new Dictionary<string, IReadOnlyList<BranchCommitChecks>>(StringComparer.Ordinal);
+
+    /// <summary>Gets or sets an error that <see cref="RecentChecks"/> answers when set (the branch can't be read).</summary>
+    public Error? RecentFailure { get; set; }
+
+    /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken)
+    {
+        Calls.Add("RecentChecks");
+        if (RecentFailure is { } down)
+        {
+            return Done<IReadOnlyList<BranchCommitChecks>>(down);
+        }
+
+        return Done(Locate(link).Map(_ => BranchChecks.TryGetValue(branch, out var commits) ? commits : []));
+    }
+
     /// <inheritdoc />
     public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
     {

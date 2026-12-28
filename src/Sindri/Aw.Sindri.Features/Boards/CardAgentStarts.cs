@@ -13,11 +13,19 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
 {
     private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
 
+    private const string StepLost = "The conversation of this step's agent can't go on, and can't come back. Your message is kept. Press Start to give it to a new agent.";
+
     private const string Closing = "The card's run is still open. Your message goes in after the run ends.";
 
     /// <summary>What a message does while a workflow step's agent is on its way to the card: it waits for that agent; null when none is.</summary>
     internal async ValueTask<Result<CardAgentTold?>> Coming(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
+        // why: a chosen agent that the card can't take is refused before anything is kept
+        if (message.Agent is { } agent && await Choosable(card, agent, cancellationToken).ConfigureAwait(false) is { IsError: true } refused)
+        {
+            return refused.Error;
+        }
+
         var coming = seat is null ? Results.Success<LaunchId?>(value: null) : await seat.Coming(card.Card.Id, cancellationToken).ConfigureAwait(false);
         if (coming.IsError || coming.Value is not { } launch)
         {
@@ -34,6 +42,10 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, launch.Value, Run: null, Node: null, CardWakeSentences.Waiting);
     }
 
+    /// <summary>Whether <paramref name="agent"/> can be chosen for the card now.</summary>
+    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken) =>
+        first is null ? Unit.Value : await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false);
+
     /// <summary>Resumes, starts, or keeps the message for an agent that is not proven gone.</summary>
     internal async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
@@ -47,7 +59,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
 
         if (found.Value is not { } conversation)
         {
-            return await Start(card, message, lost: false, SindriErrors.WakeNotBuilt.With(NotBack), cancellationToken).ConfigureAwait(false);
+            return await NoneToBringBack(card, message, cancellationToken).ConfigureAwait(false);
         }
 
         // why: a person's message is for the agent they saw, so it is aimed at it: only a launch that continues that conversation takes it
@@ -60,6 +72,15 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         return conversation.Gone is { } last
             ? await Resume(card, last, aimed, cancellationToken).ConfigureAwait(false)
             : await Unproven(aimed, conversation.Seen, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: no conversation of the card's to go on with: a first agent, but never in place of a step's agent that can't come back
+    private async ValueTask<Result<CardAgentTold>> NoneToBringBack(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var stuck = await resume.NoWayBack(card, cancellationToken).ConfigureAwait(false);
+        return stuck.IsError ? stuck.Error
+            : stuck.Value is { } at && !CardWakeSentences.IsPress(message) ? await Stays(message with { Launch = at.Launch }, SindriErrors.WakeAgentUnreachable.With(at.Why), at.Why, cancellationToken).ConfigureAwait(false)   // why: aimed at the card's linked session, so a later Start takes it along
+            : await Start(card, message, lost: false, SindriErrors.WakeNotBuilt.With(NotBack), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>What a kept message did to the card's agent, and the launch that got it with its first message.</summary>
@@ -102,8 +123,11 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
 
         var row = await resume.Row(launch.Value, cancellationToken).ConfigureAwait(false);
         var hold = row.IsError || row.Value is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(row.Value, cancellationToken).ConfigureAwait(false);
-        return row.IsError || hold.IsError ? row.IsError ? row.Error : hold.Error : hold.Value is null;
+        return row.IsError || hold.IsError ? row.IsError ? row.Error : hold.Error : hold.Value is null && ComesByItself(row.Value);
     }
+
+    // why: an unknown launch is left to what holds it
+    private static bool ComesByItself(LaunchRow? ended) => ended is null || CardAgents.ComesBackUnasked(ended.Target.Value);
 
     /// <inheritdoc cref="CardAgentResume.Row"/>
     internal ValueTask<Result<LaunchRow?>> Row(string launch, CancellationToken cancellationToken) => resume.Row(launch, cancellationToken);
@@ -152,14 +176,33 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         return held.IsError ? held.Error : SindriErrors.WakeAgentUnreachable.With($"The card's agent is not proven gone, so nothing starts beside it. Your message is kept (fix: look at {seen}, or take the message back)");
     }
 
+    // why: the old conversation is lost, so the card gets a new agent rather than none (issue 6774). Never in place of a step's agent
+    private async ValueTask<Result<CardAgentTold>> Gone(BoardCardDetail card, LaunchRow last, NewCardWake message, Error why, CancellationToken cancellationToken)
+    {
+        var step = await resume.OfAStep(last, cancellationToken).ConfigureAwait(false);
+        return step.IsError ? step.Error
+            : step.Value && !CardWakeSentences.IsPress(message) ? await Stays(message, why, StepLost, cancellationToken).ConfigureAwait(false)
+            : await Replace(card, message, why, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<CardAgentTold>> Stays(NewCardWake message, Error why, string note, CancellationToken cancellationToken)
+    {
+        if (message.Payload.Length == 0)
+        {
+            return why;
+        }
+
+        var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, message.Launch, Run: null, Node: null, note) { Held = true };
+    }
+
     // why: the message is kept first, so a session never starts for a message the queue refuses; what would fail the start is asked before that
     private async ValueTask<Result<CardAgentTold>> Resume(BoardCardDetail card, LaunchRow last, NewCardWake message, CancellationToken cancellationToken)
     {
         var next = await resume.Next(last, cancellationToken).ConfigureAwait(false);
         if (next.IsError && Lost(next.Error))
         {
-            // why: the old conversation is lost, so the card gets a new agent rather than none (issue 6774)
-            return await Replace(card, message, next.Error, cancellationToken).ConfigureAwait(false);
+            return await Gone(card, last, message, next.Error, cancellationToken).ConfigureAwait(false);
         }
 
         if (await Blocked(last, message, next, cancellationToken).ConfigureAwait(false) is { } blocked)
@@ -181,12 +224,12 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     private async ValueTask<Result<CardAgentTold>?> Blocked(LaunchRow last, NewCardWake message, Result<(LaunchId Launch, bool Asked)> next, CancellationToken cancellationToken)
     {
         // why: a resume that is asked for already is held by nothing
-        if (gate is null || next.IsError || next.Value.Asked)
+        if (next.IsError || next.Value.Asked)
         {
             return null;
         }
 
-        var hold = await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+        var hold = await Hold(last, message, cancellationToken).ConfigureAwait(false);
         if (hold.IsError)
         {
             return hold.Error;
@@ -206,10 +249,20 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, message.Launch, Run: null, Node: null, held.Note) { Held = true };
     }
 
+    private async ValueTask<Result<CardResumeHold?>> Hold(LaunchRow last, NewCardWake message, CancellationToken cancellationToken)
+    {
+        if (!CardWakeSentences.IsPress(message) && !CardAgents.ComesBackUnasked(last.Target.Value))
+        {
+            return CardAgents.OnlyByPress(last.Target.Value);
+        }
+
+        return gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)
     {
         var hasText = message.Payload.Length > 0;
-        var started = next.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, (next.Launch, hasText), cancellationToken).ConfigureAwait(false);
+        var started = next.Asked ? Unit.Value : await resume.Start(card.Card.Id, last, (next.Launch, hasText, ForMessage: hasText || !CardWakeSentences.IsPerson(message.Source)), cancellationToken).ConfigureAwait(false);
 
         // why: from here on the message is for the session asked for it, over a restart too; the idle sweep keeps that one
         return started.IsError || !hasText ? started : await wakes.Aim(message.Request, next.Launch.Value, CancellationToken.None).ConfigureAwait(false);

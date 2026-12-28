@@ -698,6 +698,8 @@ Aw.Sindri.Core.Boards.IBoardSubtaskReader
 Aw.Sindri.Core.Boards.IBoardSubtaskReader.Read(System.Collections.Generic.IReadOnlyList<string!>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.IssueSubtaskRead!>!>
 Aw.Sindri.Core.Boards.ComposedBoard.ReadPulls.get -> string?
 Aw.Sindri.Core.Boards.ComposedBoard.ReadPulls.init -> void
+Aw.Sindri.Core.Boards.ComposedBoard.PullsSkipped.get -> string?
+Aw.Sindri.Core.Boards.ComposedBoard.PullsSkipped.init -> void
 Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.Unread.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Reviews.ReviewFactsSnapshot.Unread.init -> void
 Aw.Sindri.Core.Reviews.UnreadPullRepos
@@ -806,3 +808,5 @@ Aw.Sindri.Core.WaitingNotices.IAskingCards
 Aw.Sindri.Core.WaitingNotices.IAskingCards.Due(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>
 static readonly Aw.Sindri.Core.SindriErrors.MergeNotReady -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.MergeUnknown -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.CardFacts.BackgroundSince.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.CardFacts.BackgroundSince.init -> void

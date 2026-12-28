@@ -59,6 +59,24 @@ public sealed partial class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task With_two_agents_on_a_card_the_reply_names_the_one_that_gets_it_before_and_after_the_send()
+    {
+        var w = await World.Start(_home.Path);
+        var detail = (await new OneCard().Get(_card, Token)).Value!;
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var persons = (await w.Targets.Resolve(detail, automatic: false, Token)).Value;
+        var runs = (await w.Targets.Resolve(detail, automatic: true, Token)).Value;
+        var sent = await w.Reply(First);
+        var again = await w.Reply(First);
+
+        Assert.Equal("claude-code/" + LaunchSessionName.For(_launch), persons.Agent);   // why: the words of the card's own session link, so a person can match them
+        Assert.Equal("claude-code/" + LaunchSessionName.For(_runLaunch), runs.Agent);
+        Assert.Equal(persons.Agent, sent.Value.To);
+        Assert.Null(again.Value.To);   // why: the second call typed nothing
+    }
+
+    [Fact]
     public async Task A_reply_is_sent_and_recorded_once_and_the_same_id_sends_nothing_again()
     {
         var w = await World.Start(_home.Path);
@@ -325,9 +343,9 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var files = new FakeLaunchFiles();
             var hooks = real ?? files;
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, hooks);
-            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
+            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, new CardTerminal(terminal, targets)), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
             var cards = new OneCard(session);
-            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, terminal), targets, new CardWakeTurns(slice.Clock), slice.Clock);
+            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, new CardTerminal(terminal, targets)), targets, new CardWakeTurns(slice.Clock), slice.Clock);
             return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards, LedgerReader = reader };
         }
 
@@ -386,6 +404,9 @@ public sealed partial class CardReplyServiceTests : IDisposable
     /// <summary>Views that hold one live launch and no workflow run.</summary>
     private sealed class LiveLaunch : IViewReader
     {
+        /// <summary>The agent of both launches.</summary>
+        public AgentId Target { get; set; } = AgentId.From("claude-code");
+
         /// <summary>When set, both launches report this session: one conversation, resumed.</summary>
         public SessionId? Session { get; set; }
 
@@ -398,7 +419,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
-            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
+            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { Target = Target, SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
             return ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>(rows));
         }
 

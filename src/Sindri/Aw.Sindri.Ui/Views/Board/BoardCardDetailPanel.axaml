@@ -275,6 +275,7 @@
           <!-- PULL REQUEST: only for a card that has none yet -->
           <StackPanel x:Name="DetailPrSection" Spacing="6" DataContext="{Binding $parent[UserControl].DataContext}" x:DataType="board:BoardHubViewModel" IsVisible="{Binding ShowLinkPr}">
             <TextBlock Classes="eyebrow subtle" Text="{Binding DetailPrTitle}" />
+            <TextBlock x:Name="DetailPrSkipped" Classes="board-card-status waiting" Text="{Binding PullsSkipped}" IsVisible="{Binding HasPullsSkipped}" TextWrapping="Wrap" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
               <TextBox x:Name="DetailPrBox" Text="{Binding PrDraft, Mode=TwoWay}" IsReadOnly="{Binding IsSendingPr}" PlaceholderText="{Binding DetailPrPrompt}" KeyDown="OnPrKeyDown" AutomationProperties.Name="{Binding DetailPrName}" />
               <Button x:Name="DetailPrLink" Grid.Column="1" Content="{Binding DetailPrLinkText}" Click="OnLinkPr" IsEnabled="{Binding CanLinkPr}" />
