@@ -346,8 +346,8 @@
                                     <Run Text=" " />
                                     <Run Text="{Binding DisplayIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
                                   </TextBlock>
-                                  <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
-                                          AutomationProperties.Name="{Binding OpenLinkText}" />
+                                  <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding HasCornerLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
+                                          ToolTip.Tip="{Binding CornerLinkText}" AutomationProperties.Name="{Binding CornerLinkText}" />
                                 </Grid>
 
                                 <TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" />

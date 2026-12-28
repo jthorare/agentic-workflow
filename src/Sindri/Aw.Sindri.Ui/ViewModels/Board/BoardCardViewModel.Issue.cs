@@ -1,21 +1,55 @@
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>The web page of the card's GitHub issue (<see cref="BoardCardViewModel"/>, continued; issue 7160).</summary>
+/// <summary>The web page of the card's GitHub issue (<see cref="BoardCardViewModel"/>, continued; issue 7160). The card holds only a key such as 'GH-34', which means an issue of the board's repository.</summary>
 internal sealed partial class BoardCardViewModel
 {
-    /// <summary>The issue's page on GitHub, or null.</summary>
-    public Uri? IssueLink { get; private set; }
+    private string? _repo;
 
-    /// <summary>What the arrow in the card's corner opens.</summary>
-    public Uri? CornerLink => Link;
+    /// <summary>The issue's page on GitHub; null for a card with no issue, another tracker's key, and a board with no repository.</summary>
+    public Uri? IssueLink => HasIssue ? BoardText.GitHubLink(_repo + DisplayIssueTag, "issues") : null;
+
+    /// <summary>True when the issue can be opened.</summary>
+    public bool CanOpenIssue => IssueLink is not null;
+
+    /// <summary>True when the issue is only text, with no page to open.</summary>
+    public bool ShowsIssueText => HasIssue && !CanOpenIssue;
+
+    /// <summary>What the arrow in the card's corner opens: the pull request, or the issue of a card that has none.</summary>
+    public Uri? CornerLink => Link ?? IssueLink;
+
+    /// <summary>True when the card draws the arrow.</summary>
+    public bool HasCornerLink => CornerLink is not null;
+
+    /// <summary>What the arrow opens, in words.</summary>
+    public string CornerLinkText => Link is null ? OpenIssueName : OpenLinkText;
+
+    /// <summary>The issue number as a link.</summary>
+    public string IssueLinkText => DisplayIssueTag + " ↗";
+
+    /// <summary>What that link opens, in words.</summary>
+    public string OpenIssueName => Labels.BoardOpenIssueOnGithub(DisplayIssueTag);
+
+    /// <summary>Tells the card which repository its board is for. The board's repository can change while the card doesn't.</summary>
+    /// <param name="repo">The repository ('owner/name'), or null.</param>
+    internal void SetRepo(string? repo)
+    {
+        if (string.Equals(_repo, repo, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _repo = repo;
+        RaiseComputed();
+        RefreshQuickAction();
+    }
 
     /// <summary>Opens what the arrow in the card's corner stands for.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>True when the system took the link.</returns>
-    internal Task<bool> OpenCornerLink(CancellationToken cancellationToken) => OpenLink(cancellationToken);
+    internal Task<bool> OpenCornerLink(CancellationToken cancellationToken) => Open(CornerLink, cancellationToken);
 
     /// <summary>Opens the card's issue in the browser.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>True when the system took the link.</returns>
-    internal Task<bool> OpenIssue(CancellationToken cancellationToken) => OpenLink(cancellationToken);
+    internal Task<bool> OpenIssue(CancellationToken cancellationToken) => Open(IssueLink, cancellationToken);
 }
