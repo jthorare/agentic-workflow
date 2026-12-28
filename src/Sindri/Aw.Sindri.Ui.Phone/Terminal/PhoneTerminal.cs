@@ -78,7 +78,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Grid.SetRowSpan(_said, 2);
         layout.Children.Add(new Grid { RowDefinitions = new("Auto,*"), Children = { screen, _said } });
         _scroll.Tapped += (_, _) => Keyboard.Open();
-        _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel, handledEventsToo: true);   // why: the next tap or swipe takes the words away
+        _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel);   // why: the next tap or swipe takes the words away
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
         _retry.Click += (_, _) =>
