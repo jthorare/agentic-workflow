@@ -128,7 +128,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(pages);
         _open = [.. pages.Concat(minion ?? []).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now, zone))];
         SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now, zone);
-        _lanesPending = pages.Count > 0 && (pages[^1].Sources ?? []).Any(static s => string.Equals(s.Name, "home-lanes", StringComparison.Ordinal) && s.State is not ("ok" or "not-set-up"));
+        _lanesPending = LanesPending(pages);
         if (Filters.Any(f => f.IsOffered && !f.WouldOffer(_open)))
         {
             FiltersHiding?.Invoke(this, new HomeFiltersHidingEventArgs([.. Filters.Where(f => f.WouldOffer(_open))], clearing: false));
@@ -141,6 +141,9 @@ internal sealed class HomeRowsViewModel : ObservableObject
 
         Fill();
     }
+
+    private static bool LanesPending(IReadOnlyList<HomeView> pages) =>
+        pages.Count > 0 && (pages[^1].Sources ?? []).Any(static s => string.Equals(s.Name, "home-lanes", StringComparison.Ordinal) && s.State is not ("ok" or "not-set-up"));
 
     /// <summary>Selects a split: its rows show, the counts and the filters stay.</summary>
     /// <param name="split">The split to show.</param>
