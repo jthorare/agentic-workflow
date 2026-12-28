@@ -30,12 +30,12 @@ public sealed class NewAgentFormTests
     }
 
     [Fact]
-    public void Open_puts_focus_on_Prompt_and_Tab_walks_Prompt_Repo_Agent_Worktree_Start_and_wraps()
+    public void Open_puts_focus_on_Prompt_and_Tab_walks_Prompt_Ticket_Repo_Agent_Worktree_Start_and_wraps()
     {
         var form = Form();
         var seen = new List<NewAgentField> { form.Focused };
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 6; i++)
         {
             form.MoveFocus(back: false);
             seen.Add(form.Focused);
@@ -44,7 +44,7 @@ public sealed class NewAgentFormTests
         form.MoveFocus(back: true);
 
         Assert.Equal(
-            [NewAgentField.Prompt, NewAgentField.Repo, NewAgentField.Agent, NewAgentField.Worktree, NewAgentField.Start, NewAgentField.Prompt],
+            [NewAgentField.Prompt, NewAgentField.Ticket, NewAgentField.Repo, NewAgentField.Agent, NewAgentField.Worktree, NewAgentField.Start, NewAgentField.Prompt],
             seen);
         Assert.Equal(NewAgentField.Start, form.Focused);
     }
