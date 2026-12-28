@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace Aw.Sindri.Infrastructure.Locks;
 
@@ -19,6 +20,11 @@ internal static partial class Libc
     internal const int NotPermitted = 1;
 
     private const string Library = "libc";
+
+    private const int NoSuchFile = 2;       // the same number on macOS and Linux
+    private const int NotADirectory = 20;   // the same number on macOS and Linux
+    private const int LinuxReadNoWait = 0x800 | 0x80000;     // O_RDONLY | O_NONBLOCK | O_CLOEXEC
+    private const int MacReadNoWait = 0x4 | 0x1000000;       // the same three on macOS
 
     private const int SigTtou = 22;   // the same number on macOS and Linux
 
@@ -70,6 +76,28 @@ internal static partial class Libc
     internal static int Signal(int pid, int signal) =>
         Kill(pid, signal) == 0 ? 0 : Marshal.GetLastPInvokeError();
 
+    /// <summary>Opens a file for reading and never waits for another process, as a plain open of a pipe does.</summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The open file.</returns>
+    /// <exception cref="FileNotFoundException">Nothing is there.</exception>
+    /// <exception cref="IOException">It can't be opened.</exception>
+    internal static SafeFileHandle OpenWithoutWaiting(string path)
+    {
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
+        {
+            return File.OpenHandle(path);
+        }
+
+        var file = Open(path, OperatingSystem.IsMacOS() ? MacReadNoWait : LinuxReadNoWait);
+        if (file >= 0)
+        {
+            return new SafeFileHandle(file, ownsHandle: true);
+        }
+
+        var error = Marshal.GetLastPInvokeError();
+        throw error is NoSuchFile or NotADirectory ? new FileNotFoundException(Marshal.GetPInvokeErrorMessage(error)) : new IOException(Marshal.GetPInvokeErrorMessage(error));
+    }
+
     /// <summary>The process group id of this process.</summary>
     /// <returns>The group id.</returns>
     internal static int OwnGroup() => GetPgrp();
@@ -96,6 +124,9 @@ internal static partial class Libc
             // no controlling terminal (piped, --json, a service): nothing was handed over
         }
     }
+
+    [LibraryImport(Library, EntryPoint = "open", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int Open(string path, int flags);
 
     [LibraryImport(Library, EntryPoint = "getpgrp")]
     private static partial int GetPgrp();

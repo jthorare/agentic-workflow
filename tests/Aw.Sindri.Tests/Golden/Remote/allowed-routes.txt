@@ -59,5 +59,6 @@ POST /sindri/linear/triage/{}/act
 POST /sindri/mate/messages
 POST /sindri/mate/restart
 POST /sindri/rex/focus
+POST /sindri/sessions
 POST /sindri/sessions/{}/{}/messages
 POST /sindri/workflow-runs/{}/nodes/{}/answer

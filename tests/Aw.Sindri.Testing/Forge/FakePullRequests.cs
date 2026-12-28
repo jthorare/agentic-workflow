@@ -78,6 +78,9 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets or sets a status Merge answers instead of merging; null merges when the expected head holds.</summary>
     public PullMergeStatus? MergeStatus { get; set; }
 
+    /// <summary>Gets or sets the reason a <see cref="MergeStatus"/> answer carries.</summary>
+    public string? MergeReason { get; set; }
+
     /// <summary>Gets or sets an outcome Push answers instead of checking its lease; null checks it.</summary>
     public PullPushOutcome? PushAnswer { get; set; }
 
@@ -302,32 +305,63 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         return Done(Locate(link).Map<IReadOnlyList<PullThread>>(p => [.. p.Threads]));
     }
 
+    /// <summary>Gets or sets an error that <see cref="Merge"/> answers when set.</summary>
+    public Error? MergeFailure { get; set; }
+
+    /// <summary>Gets or sets whether the merge behind <see cref="MergeFailure"/> still happens: a lost answer.</summary>
+    public bool MergeLandsAnyway { get; set; }
+
+    /// <summary>Gets or sets an error that <see cref="Get"/> answers from the moment <see cref="Merge"/> is called.</summary>
+    public Error? GetFailureAfterMerge { get; set; }
+
+    /// <summary>Gets or sets what runs during <see cref="Merge"/> after the call is recorded.</summary>
+    public Action? OnMerge { get; set; }
+
     /// <inheritdoc />
     public ValueTask<Result<PullMergeOutcome>> Merge(PullMerge request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         Calls.Add("Merge");
         Merges.Add(request);
-        return Done(Locate(request.Link).Map(p =>
+        OnMerge?.Invoke();
+        GetFailure = GetFailureAfterMerge ?? GetFailure;
+        if (MergeFailure is { } failure)
         {
-            if (MergeStatus is { } forced)
+            if (MergeLandsAnyway)
             {
-                return new PullMergeOutcome(forced, MergedSha: null, "set by the test");
+                _ = Locate(request.Link).Map(static p => p.State = PullState.Merged);
             }
 
-            if (p.State != PullState.Open)
+            return ValueTask.FromResult<Result<PullMergeOutcome>>(failure);
+        }
+
+        return Done(Locate(request.Link).Map(p => Outcome(p, request.ExpectedHead)));
+    }
+
+    private PullMergeOutcome Outcome(FakePull p, string expectedHead)
+    {
+        if (MergeStatus is { } forced)
+        {
+            if (MergeLandsAnyway)
             {
-                return new PullMergeOutcome(PullMergeStatus.Blocked, MergedSha: null, "already merged or closed");
+                p.State = PullState.Merged;
             }
 
-            if (p.HeadSha != request.ExpectedHead)
-            {
-                return new PullMergeOutcome(PullMergeStatus.HeadMoved, MergedSha: null, Reason: null);
-            }
+            return new PullMergeOutcome(forced, MergedSha: null, MergeReason ?? "set by the test");
+        }
 
-            p.State = PullState.Merged;
-            return new PullMergeOutcome(PullMergeStatus.Merged, new string('m', 40), Reason: null);
-        }));
+        if (p.State != PullState.Open)
+        {
+            return new PullMergeOutcome(PullMergeStatus.Blocked, MergedSha: null, "already merged or closed");
+        }
+
+        if (p.HeadSha != expectedHead)
+        {
+            return new PullMergeOutcome(PullMergeStatus.HeadMoved, MergedSha: null, Reason: null);
+        }
+
+        p.State = PullState.Merged;
+        return new PullMergeOutcome(PullMergeStatus.Merged, new string('m', 40), Reason: null);
     }
 
     /// <inheritdoc />
