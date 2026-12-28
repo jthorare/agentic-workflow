@@ -146,23 +146,31 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     // why: the lanes' rows come from one source; only a current read of it can say that nobody is out
     private void Show(List<UsageStopCard> stops, HomeSourceHealthView? lanes, bool partial, string? problem, bool sessionsRead)
     {
-        List<UsageStopCard> now = [.. _sessions, .. stops];
+        ShowStops([.. _sessions, .. stops]);
+        ShowLanes(lanes, stops.Count > 0);
+        Partial = partial ? "Only the first five pages of Home were checked. More lanes may be out of usage." : null;
+        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && sessionsRead && _stops.Count == 0, problem);
+    }
+
+    private void ShowStops(List<UsageStopCard> now)
+    {
         var said = now.ConvertAll(static c => c.Stop);   // before Follow: a card that stays takes the new words
         _stops.Follow(now, static c => c.Key);
         foreach (var (card, stop) in _stops.Zip(said))
         {
             card.Stop = stop;
         }
+    }
 
+    private void ShowLanes(HomeSourceHealthView? lanes, bool any)
+    {
         // why: Sindri keeps rows that it hasn't read anew, and no headline may say "none" or "can't see" over them
         var current = Is(lanes, "ok") || Is(lanes, "stale");
-        var kept = !current && stops.Count > 0;
+        var kept = !current && any;
         Old = kept ? Kept(lanes) : Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
         // why: with no team there are no lanes to miss, so no headline about them stands over a stopped session
         var listed = kept || (Is(lanes, "not-set-up") && _sessions.Count > 0);
         (Unseen, UnseenNext) = listed ? (null, null) : Unseeable(lanes);
-        Partial = partial ? "Only the first five pages of Home were checked. More lanes may be out of usage." : null;
-        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && sessionsRead && _stops.Count == 0, problem);
     }
 
     private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);
