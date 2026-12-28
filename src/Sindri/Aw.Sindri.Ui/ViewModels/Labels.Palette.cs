@@ -51,11 +51,35 @@ internal static partial class Labels
     /// <summary>A found pull request's state: the search holds open ones only.</summary>
     internal const string PalettePullOpen = "open";
 
-    /// <summary>The palette's keys, in one line at its bottom.</summary>
-    internal const string PaletteKeys = "Enter opens · Ctrl+Enter shows it on the board · Esc closes";
+    /// <summary>The Enter key's cap.</summary>
+    internal const string PaletteEnterKey = "Enter";
+
+    /// <summary>What Enter does.</summary>
+    internal const string PaletteEnterDoes = "opens";
+
+    /// <summary>The chord's cap.</summary>
+    internal const string PaletteBoardKey = "Ctrl+Enter";
+
+    /// <summary>What the chord does.</summary>
+    internal const string PaletteBoardDoes = "shows it on the board";
+
+    /// <summary>The Escape key's cap.</summary>
+    internal const string PaletteEscKey = "Esc";
+
+    /// <summary>What Escape does.</summary>
+    internal const string PaletteEscDoes = "closes";
+
+    /// <summary>The three keys as one line, for a screen reader.</summary>
+    internal const string PaletteKeys = PaletteEnterKey + " " + PaletteEnterDoes + ", " + PaletteBoardKey + " " + PaletteBoardDoes + ", " + PaletteEscKey + " " + PaletteEscDoes;
 
     /// <summary>What Ctrl+Enter says of a row that no card of the board holds.</summary>
     internal const string PaletteNotOnBoard = "No card on this board holds it";
+
+    /// <summary>What Ctrl+Enter says before any board was read.</summary>
+    internal const string PaletteNoBoard = "The board isn't loaded yet. Open Work, then try again";
+
+    /// <summary>What it says when several cards hold the row and none stands out.</summary>
+    internal const string PaletteManyCards = "More than one card on this board holds it";
 
     /// <summary>A ready entry's status.</summary>
     internal const string Ready = "ready";

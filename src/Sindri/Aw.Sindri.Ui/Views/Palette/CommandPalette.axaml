@@ -102,8 +102,26 @@
         <TextBlock x:Name="PaletteUnread" DockPanel.Dock="Bottom" Classes="caption subtle" Margin="16,8" TextWrapping="Wrap" Text="{Binding Unread}"
                    IsVisible="{Binding HasUnread}" AutomationProperties.Name="{Binding Unread}" />
         <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="16,8">
-          <TextBlock x:Name="PaletteKeys" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding KeyHints}" AutomationProperties.Name="{Binding KeyHints}" />
+          <ItemsControl x:Name="PaletteKeys" ItemsSource="{Binding Keys}" AutomationProperties.Name="{Binding KeyHints}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="palette:PaletteKeyHint">
+                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                  <Border Classes="kbd" VerticalAlignment="Center">
+                    <TextBlock Classes="kbd" Text="{Binding Cap}" />
+                  </Border>
+                  <TextBlock Classes="caption subtle" Text="{Binding Does}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </Border>
+        <TextBlock x:Name="PaletteNotice" DockPanel.Dock="Bottom" Classes="caption subtle" Margin="16,8" TextWrapping="Wrap" Text="{Binding Notice}"
+                   IsVisible="{Binding HasNotice}" AutomationProperties.Name="{Binding Notice}" />
         <ScrollViewer x:Name="PaletteScroll" MaxHeight="440" Padding="0,0,0,8">
           <ItemsControl x:Name="PaletteSections" ItemsSource="{Binding Sections}" AutomationProperties.Name="{Binding Title}">
             <ItemsControl.ItemTemplate>
@@ -132,7 +150,8 @@
                               </Grid>
                               <TextBlock Grid.Column="1" Classes="caption entry-status" Classes.error="{Binding IsFailed}" Text="{Binding Status}"
                                          IsVisible="{Binding HasStatus}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="300" />
-                              <TextBlock Grid.Column="1" Classes="caption entry-status" Text="{Binding Tag}" IsVisible="{Binding HasTag}" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="1" Classes="caption entry-status" Text="{Binding Tag}" IsVisible="{Binding HasTag}" VerticalAlignment="Center"
+                                         MaxWidth="140" TextTrimming="CharacterEllipsis" />
                               <Border Grid.Column="2" Classes="kbd" IsVisible="{Binding HasKey}" VerticalAlignment="Center">
                                 <TextBlock Classes="kbd" Text="{Binding Key}" />
                               </Border>

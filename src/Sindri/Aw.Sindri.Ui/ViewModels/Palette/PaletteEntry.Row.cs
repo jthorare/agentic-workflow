@@ -47,7 +47,8 @@ internal sealed partial class PaletteEntry
     private static string Line(string? where, string state) => string.IsNullOrWhiteSpace(where) ? state : where + Between + state;
 
     private static (PaletteDot Dot, string Word) StateOf(BoardCardViewModel card) =>
-        card.IsFailed ? (PaletteDot.Failed, Labels.PaletteStateFailed)
+        card.IsStarting ? (PaletteDot.Running, Labels.BoardStartingAgent)   // first, as the card's own line does
+        : card.IsFailed ? (PaletteDot.Failed, Labels.PaletteStateFailed)
         : card.IsWaiting ? (PaletteDot.Waiting, Labels.PaletteStateWaiting)
         : card.IsActive ? (PaletteDot.Running, Labels.PaletteStateRunning)
         : (PaletteDot.Quiet, BoardText.Clean(card.Column));

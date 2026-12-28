@@ -109,6 +109,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
             field?.IsSelected = false;
             Set(ref field, value);
             field?.IsSelected = true;
+            Notice = string.Empty;
         }
     }
 

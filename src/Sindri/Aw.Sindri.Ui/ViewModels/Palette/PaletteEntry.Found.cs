@@ -17,28 +17,34 @@ internal sealed partial class PaletteEntry
     {
         var number = pull.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var page = pull.Url is { } url ? BoardText.HttpsLink(url) : BoardText.GitHubLink(pull.Repo + "#" + number, "pull");
-        return new("pull:" + pull.Repo + "#" + number, "#" + number + " " + pull.Title, key: string.Empty, enabled: true, control: null, page: null)
+        var title = BoardText.Clean(pull.Title);
+        return new("pull:" + pull.Repo + "#" + number, "#" + number + " " + title, key: string.Empty, enabled: true, control: null, page: null)
         {
             Link = DeepLink.ForReview(pull.Repo, pull.Number),
-            Title = pull.Title,
+            Title = title,
             Tag = "#" + number,
-            Detail = Line(pull.Repo, Labels.PalettePullOpen),
-            HeldBy = card => page is not null && card.Link == page,
+            Detail = Line(BoardText.Clean(pull.Repo), Labels.PalettePullOpen),
+            HeldBy = card => page is not null && card.Link is { } link && SamePage(link, page),
         };
     }
 
     /// <summary>An issue's entry, with its state under it; Enter opens its sheet.</summary>
     /// <param name="issue">The issue.</param>
     /// <returns>The entry.</returns>
-    internal static PaletteEntry ForIssue(SearchIssue issue) =>
-        new("issue:" + issue.Key, issue.Key + " " + issue.Title, key: string.Empty, enabled: true, control: null, page: null)
+    internal static PaletteEntry ForIssue(SearchIssue issue)
+    {
+        var title = BoardText.Clean(issue.Title);
+        return new("issue:" + issue.Key, issue.Key + " " + title, key: string.Empty, enabled: true, control: null, page: null)
         {
             Link = new DeepLink(DeepLinkKind.Issue, issue.Key),
-            Title = issue.Title,
+            Title = title,
             Tag = issue.Key,
-            Detail = issue.State,
+            Detail = BoardText.Clean(issue.State),
             HeldBy = card => card.HasIssue && string.Equals(card.IssueKey, issue.Key, StringComparison.OrdinalIgnoreCase),
         };
+    }
+
+    private static bool SamePage(Uri one, Uri other) => string.Equals(one.AbsoluteUri.TrimEnd('/'), other.AbsoluteUri.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The offer of a card with the typed title on a board.</summary>
     /// <param name="board">The board's name.</param>

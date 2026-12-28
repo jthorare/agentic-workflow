@@ -114,11 +114,11 @@ internal sealed partial class PaletteEntry : ObservableObject
     /// <param name="row">The session.</param>
     /// <returns>The entry.</returns>
     internal static PaletteEntry ForAgent(SessionRowView row) =>
-        new("agent:" + row.Ref, SessionPresentation.Title(row), key: string.Empty, enabled: true, control: null, page: null)
+        new("agent:" + row.Ref, BoardText.Clean(SessionPresentation.Title(row)), key: string.Empty, enabled: true, control: null, page: null)
         {
             Link = new DeepLink(DeepLinkKind.Session, row.Ref),
-            Tag = row.ProviderLabel,
-            Detail = Line(row.Repo, SessionChips.Word(row.State)),
+            Tag = BoardText.Clean(row.ProviderLabel),
+            Detail = Line(BoardText.Clean(row.Repo), BoardText.Clean(SessionChips.Word(row.State))),
             Dot = SessionChips.For(row.State).Tone switch { "working" => PaletteDot.Running, "waiting" => PaletteDot.Waiting, _ => PaletteDot.Quiet },
             HeldBy = card => card.HasSession(row.Ref),
         };

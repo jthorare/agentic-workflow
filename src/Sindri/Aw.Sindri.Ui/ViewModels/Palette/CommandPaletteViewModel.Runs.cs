@@ -139,15 +139,7 @@ internal sealed partial class CommandPaletteViewModel
             return;
         }
 
-        var text = entry == Selected ? Describe() : entry.Name;
-        if (string.Equals(Announcement, text, StringComparison.Ordinal))
-        {
-            IsAnnouncing = false;
-            Announcement = Labels.Palette;
-            IsAnnouncing = true;
-        }
-
-        Announcement = text;
+        Say(entry == Selected ? Describe() : entry.Name);
     }
 
     // The entries the palette runs itself, with no send: each closes it. They have no page, so the page case can't take them.
