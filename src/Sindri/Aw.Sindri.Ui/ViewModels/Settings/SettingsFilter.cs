@@ -7,7 +7,7 @@ internal static class SettingsFilter
     private static readonly string[][] _words =
     [
         ["setup", "checklist", "step", "profile", "folder", "repo", "repository", "onboard"],
-        ["model", "label", "product surface", "surface", "choice", "pick", "agent"],
+        ["models", "label", "product surface", "surface", "choice", "pick", "agent"],
         ["sandbox", "network", "isolation", "files", "egress", "access"],
         ["library", "vault", "docs", "reading", "roots", "folder"],
         ["connections", "linear", "obsidian", "todo", "note", "token", "api key"],

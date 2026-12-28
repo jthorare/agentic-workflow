@@ -45,6 +45,7 @@ public sealed class LibraryRootsViewTests
     private Window ShowSettings(LibraryRootsViewModel card)
     {
         using var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { Library = card };
+        settings.Open(SettingsSection.Library);
         var window = new Window { Width = 900, Height = 900, Content = new SettingsView { DataContext = settings } };
         _windows.Add(window);
         window.Show();

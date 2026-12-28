@@ -202,11 +202,11 @@ under it (today the ToggleSwitch knob); another stock control with its own trans
 
 ### The Settings filter (#3362)
 
-A filter box sits under the Settings title, up to 480 px wide and on the left. Typing keeps the sections whose text holds every word typed, and hides the others.
+A filter box sits under the Settings title, 360 px wide and on the left. Below it a list of the sections stands on the left and the chosen section on the right. Typing shows every section whose text holds every word typed, lists only those, and names them on a "Found in:" line. Down from the box reaches the list, and Enter there or in the box opens the section with the keyboard in it. Esc clears the search, and without one goes from a section back to the list.
 It matches whole sections, not single rows: "reset" keeps the section that has a Reset button.
 
 The sections are the setup checklist, the model, label and product-surface
-choices, Sandbox, Library, Connections, and This app. A section matches on the text it shows: headings, row labels, buttons and descriptions. The view reads that text from the page when the
+choices, Sandbox, Library, Connections, Remote access, and This app. A section matches on the text it shows: headings, row labels, buttons and descriptions. The view reads that text from the page when the
 filter changes. A few synonyms (zoom, font and animation for This app) match too.
 
 `ViewModels/Settings/SettingsFilter` holds the rule and `SettingsViewModel.Filter` the text.
