@@ -852,6 +852,24 @@ Aw.Sindri.Core.Launches.IWorkFolders
 Aw.Sindri.Core.Launches.IWorkFolders.Same(string! left, string! right) -> bool
 const Aw.Sindri.Core.Launch.LaunchFiles.WrapLogSuffix = ".wrap.log" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.WrapLogName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Lease.LeasePause
+Aw.Sindri.Core.Lease.LeasePause.LeasePause(Aw.Sindri.Core.Lease.LeaseGrant! expired, System.DateTimeOffset from, System.DateTimeOffset? until) -> void
+Aw.Sindri.Core.Lease.LeasePause.Expired.get -> Aw.Sindri.Core.Lease.LeaseGrant!
+Aw.Sindri.Core.Lease.LeasePause.From.get -> System.DateTimeOffset
+Aw.Sindri.Core.Lease.LeasePause.Until.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Lease.HeldLease.Pause.get -> Aw.Sindri.Core.Lease.LeasePause?
+Aw.Sindri.Core.Lease.HeldLease.IsPaused.get -> bool
+Aw.Sindri.Core.Lease.HeldLease.PauseWrites(Aw.Sindri.Core.Lease.LeaseGrant! expired, System.DateTimeOffset at) -> bool
+Aw.Sindri.Core.Lease.HeldLease.ResumeWrites(Aw.Sindri.Core.Lease.LeaseGrant! next, System.DateTimeOffset at) -> bool
+Aw.Sindri.Core.Ledger.PausedAppend
+static Aw.Sindri.Core.Ledger.PausedAppend.Append(Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Lease.HeldLease! held, Aw.Sindri.Core.Ledger.LedgerEntry! entry, int busyTries, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Ledger.LedgerAppend!>!>
+Aw.Sindri.Core.Lease.HeldLease.Owned.get -> Aw.Sindri.Core.Lease.LeaseGrant?
+Aw.Sindri.Core.Lease.HeldLease.WhenResumed(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Aw.Sindri.Core.Lease.ILease.Reclaim(Aw.Sindri.Core.Lease.LeaseGrant! expired, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Lease.LeaseGrant!>!>
+static Aw.Sindri.Core.Lease.LeaseDecision.Reclaim(Aw.Sindri.Core.Lease.LeaseRow? row, Aw.Sindri.Core.Lease.LeaseGrant! expired, System.DateTimeOffset now) -> Aw.Kernel.Result<Aw.Sindri.Core.Lease.LeaseGrant!>!
+static readonly Aw.Sindri.Core.Lease.LeaseTiming.ReclaimEvery -> System.TimeSpan
+static readonly Aw.Sindri.Core.SindriErrors.LeasePaused -> Aw.Kernel.ErrorDefinition!
+static Aw.Sindri.Core.Health.HealthSummary.WithPause(Aw.Sindri.Core.Health.HealthReport! report, Aw.Sindri.Core.Lease.LeasePause? pause, System.DateTimeOffset? now) -> Aw.Sindri.Core.Health.HealthReport!
 Aw.Sindri.Core.Boards.CardAgentSeat.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.CardAgentSeat.BackgroundSince.init -> void
 Aw.Sindri.Core.Launches.ILaunchFiles.OwnWorkSince(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?

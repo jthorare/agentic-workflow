@@ -25,16 +25,10 @@ internal sealed class SqliteToolkitStore(LedgerDatabase database) : IToolkitStor
     public async ValueTask<Result<Unit>> Save(Toolkit toolkit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(toolkit);
-        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
-        if (writable.IsError)
-        {
-            return writable.Error;
-        }
-
-        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
+        var begun = await database.BeginWrite(cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
-            return LedgerDatabase.Translate(begun.Error);
+            return begun.Error;
         }
 
         await using (begun.Value.ConfigureAwait(false))

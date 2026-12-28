@@ -19,7 +19,9 @@
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="Padding" Value="12,8" />
     </Style>
-    <Style Selector="Button.review-board.selected"><Setter Property="Background" Value="{DynamicResource Brush.Status.Neutral.Bg}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
+    <Style Selector="Button.review-board.selected"><Setter Property="Background" Value="{DynamicResource Brush.Status.Neutral.Bg}" /></Style>
+    <!-- On the presenter, where the button theme draws its hover and press border (#7065) -->
+    <Style Selector="Button.review-board.selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
     <Style Selector="Border.repo-heading"><Setter Property="BorderThickness" Value="0,2,0,0" /><Setter Property="BorderBrush" Value="Transparent" /></Style>
     <Style Selector="Border.repo-heading.drop-target"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
     <Style Selector="Button.repo-fold"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="4,4" /></Style>
