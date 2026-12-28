@@ -115,6 +115,19 @@ public sealed class UsageSessionFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_figure_read_after_the_stop_with_no_full_window_says_usage_is_left_and_names_no_reset()
+    {
+        _sindri.On(
+            "GET /sindri/usage-limits",
+            """{"providers":[{"provider":"codex","state":"ok","observedAt":"2026-10-19T21:08:00Z","windows":[{"name":"weekly","usedPct":40,"resetsAt":"2026-10-22T16:00:00Z"},{"name":"5h","usedPct":3,"resetsAt":"2026-10-20T02:08:00Z"}]}]}""");
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+
+        await _tab.Load();
+
+        Assert.Equal("Since 2:05 PM. There is usage left again", Assert.Single(_tab.Stops).Detail);
+    }
+
+    [Fact]
     public async Task A_session_of_another_sign_in_gets_no_figure_of_the_owners()
     {
         CodexLeft("2026-10-19T21:05:00Z");

@@ -110,7 +110,7 @@ public sealed class ListSessionsLimitTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_Claude_session_that_ended_a_turn_after_the_limit_went_on()
+    public async Task A_resumed_Claude_session_stays_listed_until_it_works_again()
     {
         _r.Files.HitLimit(_launch);
         _r.Files.EndTurn(_launch, DateTimeOffset.UnixEpoch.AddMinutes(1));
@@ -119,7 +119,7 @@ public sealed class ListSessionsLimitTests
 
         var list = await List();
 
-        Assert.All(list.Sessions, static s => Assert.Null(s.LimitedSince));
+        Assert.Equal(DateTimeOffset.UnixEpoch, list.Sessions[2].LimitedSince);
     }
 
     private void Note(string agent) => _r.Files.Notes[_launch] = new LaunchSessionNote(agent, "/work/tree", SessionData.T0);
