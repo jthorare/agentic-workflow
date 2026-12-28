@@ -50,6 +50,23 @@ public sealed class LaunchStopEndTests
     }
 
     [Fact]
+    public async Task A_persons_stop_is_recorded_as_stopped_also_while_Sindri_itself_stops()
+    {
+        await _h.Started();
+        await Sync();
+        _h.Liveness.Interrupting(A.FirstLaunchId, interrupting: true);
+        _h.Liveness.Stopping(A.FirstLaunchId, stopping: true);
+
+        await Ender().EndIfLive(A.FirstLaunchId, Token);
+        await Sync();
+
+        var ended = Assert.Single(Ended());
+        Assert.Equal((SessionEndReason.Stopped, null), (ended.Reason, ended.ExitCode));
+        Assert.False((await Row()).Live);
+        Assert.Null(_h.Liveness.EndedBy(A.FirstLaunchId));   // a later session of the launch ends as its own
+    }
+
+    [Fact]
     public async Task Stop_after_end_records_nothing_more()
     {
         await _h.Started();

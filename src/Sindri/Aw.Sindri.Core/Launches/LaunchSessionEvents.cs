@@ -234,9 +234,9 @@ public sealed partial class LaunchSessionEvents(ILaunchFiles files, LaunchLivene
 
     private async ValueTask<Result<Unit>> AppendInTurn(SessionEnded ended, CancellationToken cancellationToken)
     {
-        if (ended.Reason == SessionEndReason.Exit && liveness.IsInterrupting(ended.Launch))
+        if (ended.Reason == SessionEndReason.Exit && liveness.EndedBy(ended.Launch) is { } stop)
         {
-            ended = ended with { Reason = SessionEndReason.Interrupted, ExitCode = null };   // the wrapper's own report of the kill says exit too: whichever comes first records the stop
+            ended = ended with { Reason = stop, ExitCode = null };   // the wrapper's own report of the kill says exit too: whichever comes first records the stop
         }
 
         var recorded = await Record(ended, still: null, cancellationToken).ConfigureAwait(false);

@@ -878,3 +878,18 @@ Aw.Sindri.Core.Sessions.OwnWorkWords
 static Aw.Sindri.Core.Sessions.OwnWorkWords.After(System.DateTimeOffset? since) -> string!
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void
+Aw.Sindri.Core.Events.SessionEndReason.Stopped = 5 -> Aw.Sindri.Core.Events.SessionEndReason
+Aw.Sindri.Core.Launch.IAgentProcesses
+Aw.Sindri.Core.Launch.IAgentProcesses.AskToEnd(int pid, long startTicks, System.Threading.CancellationToken cancellationToken) -> void
+Aw.Sindri.Core.Launch.IAgentProcesses.Commands(int pid, long startTicks, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Launch.IAgentProcesses.Runs(int pid, long startTicks, System.Threading.CancellationToken cancellationToken) -> bool
+Aw.Sindri.Core.Launches.LaunchLiveness.EndedBy(Aw.Sindri.Core.Launch.LaunchId launch) -> Aw.Sindri.Core.Events.SessionEndReason?
+Aw.Sindri.Core.Launches.LaunchLiveness.Stopping(Aw.Sindri.Core.Launch.LaunchId launch, bool stopping) -> void
+Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd.Stopped = 8 -> Aw.Sindri.Core.Workflow.Engine.Runtime.AgentSessionEnd
+static readonly Aw.Sindri.Core.SindriErrors.SessionNotStopped -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Boards.BoardCardView.AgentStopped.get -> bool
+Aw.Sindri.Core.Boards.BoardCardView.AgentStopped.init -> void
+Aw.Sindri.Core.Boards.CardFacts.StoppedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.CardFacts.StoppedAt.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.StoppedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.BoardCardView.StoppedAt.init -> void

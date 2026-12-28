@@ -46,6 +46,17 @@ public sealed class CardStatusRulesTests
         Assert.Equal(told, Told(_quiet with { Run = Run("succeeded") with { Outcome = new RunOutcome(kind, "Stopped at Review the plan.", "person") } }));
 
     [Fact, Trait("Lane", "unit")]
+    public void An_agent_a_person_stopped_says_so_unless_a_later_run_or_work_says_more()
+    {
+        var stopped = _quiet with { StoppedAt = _ended.AddMinutes(1) };
+
+        Assert.Equal("Stopped|Quiet|Stopped by you|False", Told(stopped));
+        Assert.Equal("Stopped|Quiet|Stopped by you|False", Told(stopped with { Run = Run("failed") }));
+        Assert.DoesNotContain("by you", Told(stopped with { StoppedAt = _started, Run = Run("failed") }), StringComparison.Ordinal);
+        Assert.StartsWith("Running", Told(stopped with { AtWork = true }), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_hands_off_card_is_the_persons_work_whatever_else_is_true() =>
         Assert.Equal("HandsOff|Quiet|Hands-off · you do this one|False", Told(_quiet with { HandsOff = true, Asking = true, AtWork = true, Run = Run("running"), Finished = true }));
 

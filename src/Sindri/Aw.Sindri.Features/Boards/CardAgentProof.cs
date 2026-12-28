@@ -18,7 +18,7 @@ internal sealed class CardAgentProof(
     TimeProvider clock, ISessionSnapshot? snapshot = null, ITranscripts? transcripts = null, IAgentCatalog? catalog = null,
     ILaunchFiles? files = null, IViewReader? views = null)
 {
-    private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted];
+    private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted, SessionEndReason.Stopped];
 
     // why: a pass that could not read tmux, its socket or the processes lists too few sessions, so a missing one is not proven gone (#6261)
     private static readonly string[] _sources = ["tmux", "processes", "unix-sockets", "open-files", "environment", "claude-records"];

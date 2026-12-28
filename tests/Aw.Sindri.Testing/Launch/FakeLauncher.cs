@@ -24,6 +24,9 @@ public sealed class FakeLauncher : ILauncher
     /// <summary>When set, every Stop answers this and the session stays.</summary>
     public Error? StopError { get; set; }
 
+    /// <summary>Runs in each Stop that is not refused.</summary>
+    public Action<LaunchId>? OnStop { get; set; }
+
     /// <summary>The distinct launches started and not stopped.</summary>
     public int SessionCount => _live.Count;
 
@@ -119,6 +122,7 @@ public sealed class FakeLauncher : ILauncher
         }
 
         _ = _live.Remove(launch);
+        OnStop?.Invoke(launch);
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 

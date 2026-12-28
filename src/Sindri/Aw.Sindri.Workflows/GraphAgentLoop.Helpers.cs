@@ -18,6 +18,7 @@ internal sealed partial class GraphAgentLoop
         {
             AgentSessionEnd.Lost => "lost: the session stopped heartbeating",
             AgentSessionEnd.Interrupted => "interrupted: Sindri stopped while the session was working",
+            AgentSessionEnd.Stopped => "stopped: a person stopped the agent",
             AgentSessionEnd.Idle => "idle: the agent sat idle at its prompt with no report",
             AgentSessionEnd.UsageLimit => "usage limit: the agent stopped on its usage limit with no report",
             AgentSessionEnd.SwitchRequested => "switch: the session was closed for a switch with no report",

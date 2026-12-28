@@ -25,4 +25,8 @@ public enum SessionEndReason
     /// <summary>Sindri ended the session because it was stopping. The session didn't fail; its branch and result file are kept.</summary>
     [JsonStringEnumMemberName("interrupted")]
     Interrupted,
+
+    /// <summary>A person stopped this one agent. Its conversation is kept and can go on.</summary>
+    [JsonStringEnumMemberName("stopped")]
+    Stopped,
 }

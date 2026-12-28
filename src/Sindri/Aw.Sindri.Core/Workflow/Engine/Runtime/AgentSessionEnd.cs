@@ -23,4 +23,7 @@ public enum AgentSessionEnd
 
     /// <summary>A person or an agent asked for a 'run_agent' or 'run_skill' node to continue on another agent. The session is still open.</summary>
     SwitchRequested = 7,
+
+    /// <summary>A person stopped the agent.</summary>
+    Stopped = 8,
 }

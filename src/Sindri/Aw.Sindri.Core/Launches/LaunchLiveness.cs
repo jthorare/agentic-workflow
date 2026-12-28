@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Launches;
@@ -12,6 +13,7 @@ public sealed class LaunchLiveness
     private readonly Dictionary<LaunchId, DateTimeOffset> _last = [];
     private readonly HashSet<LaunchId> _reported = [];
     private readonly HashSet<LaunchId> _interrupting = [];
+    private readonly HashSet<LaunchId> _stopping = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _returned = [];
     private DateTimeOffset? _sweptAt;
 
@@ -83,6 +85,28 @@ public sealed class LaunchLiveness
         }
     }
 
+    /// <summary>Says whether a person is stopping the launch's agent, so its exit is recorded as stopped.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="stopping">False takes the mark back: the agent couldn't be stopped.</param>
+    public void Stopping(LaunchId launch, bool stopping)
+    {
+        lock (_gate)
+        {
+            _ = stopping ? _stopping.Add(launch) : _stopping.Remove(launch);
+        }
+    }
+
+    /// <summary>Who ends the launch's session now, when the agent doesn't end by itself: a person's stop says more than Sindri's own.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>Stopped, interrupted, or null when nobody ends it.</returns>
+    public SessionEndReason? EndedBy(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _stopping.Contains(launch) ? SessionEndReason.Stopped : _interrupting.Contains(launch) ? SessionEndReason.Interrupted : null;
+        }
+    }
+
     /// <summary>Forgets the launch: its session ended.</summary>
     /// <param name="launch">The launch.</param>
     public void End(LaunchId launch)
@@ -92,6 +116,7 @@ public sealed class LaunchLiveness
             _ = _last.Remove(launch);
             _ = _reported.Remove(launch);
             _ = _interrupting.Remove(launch);
+            _ = _stopping.Remove(launch);
         }
     }
 

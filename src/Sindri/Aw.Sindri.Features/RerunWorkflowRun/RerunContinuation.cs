@@ -20,7 +20,7 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
 {
     private const string Waiting = "waiting:";
 
-    private static readonly string[] _continuable = ["interrupted:", "lost:", "idle:"];
+    private static readonly string[] _continuable = ["interrupted:", "lost:", "idle:", "stopped:"];
 
     // why: the continuation puts a new agent in the old worktree, so it starts only when the step stopped without finishing, its session is provably gone and no other continuation of it runs
     // why: a question may ask for a person's yes, so only the owner's answer carries a step that stopped on one (issue 6374)

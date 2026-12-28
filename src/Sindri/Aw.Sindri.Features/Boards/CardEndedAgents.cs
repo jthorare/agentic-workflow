@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
@@ -13,12 +14,12 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, SilentLaunches silent, ICardWakes wakes)
 {
-    public async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardSeatRefusal?>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardEndedAgent>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
     {
         var linked = cards.Where(c => !c.HandsOff && !c.Archived && launched.Links.ContainsKey(c.Id)).ToList();
         if (linked.Count == 0)
         {
-            return FrozenDictionary<BoardCardId, CardSeatRefusal?>.Empty;
+            return FrozenDictionary<BoardCardId, CardEndedAgent>.Empty;
         }
 
         var listed = await runs.Read(views, cancellationToken).ConfigureAwait(false);
@@ -27,7 +28,7 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
             return listed.Error;
         }
 
-        var ended = new List<BoardCardId>();
+        var ended = new List<(BoardCardId Card, DateTimeOffset? StoppedAt)>();
         foreach (var card in linked)
         {
             // why: an open run may start its next step at any moment
@@ -35,7 +36,7 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
                 && Resumes(launched.Launches, launched.Links[card.Id]) is { } gone
                 && !await silent.Is(gone, proof, cancellationToken).ConfigureAwait(false))   // why: an agent that wrote no conversation has nothing to resume
             {
-                ended.Add(card.Id);
+                ended.Add((card.Id, gone.Ended is { Reason: SessionEndReason.Stopped } end ? end.At : null));
             }
         }
 
@@ -43,20 +44,20 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
     }
 
     // why: one read for all cards; without it nothing says whether a Resume would be refused, so none of them reads as ended
-    private async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardSeatRefusal?>>> WithRefusals(List<BoardCardId> ended, CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardEndedAgent>>> WithRefusals(List<(BoardCardId Card, DateTimeOffset? StoppedAt)> ended, CancellationToken cancellationToken)
     {
         if (ended.Count == 0)
         {
-            return FrozenDictionary<BoardCardId, CardSeatRefusal?>.Empty;
+            return FrozenDictionary<BoardCardId, CardEndedAgent>.Empty;
         }
 
         var uncertain = await wakes.Uncertain(cancellationToken).ConfigureAwait(false);
         if (uncertain.IsError)
         {
-            return FrozenDictionary<BoardCardId, CardSeatRefusal?>.Empty;
+            return FrozenDictionary<BoardCardId, CardEndedAgent>.Empty;
         }
 
-        return ended.ToDictionary(static card => card, card => CardWakeSentences.Held(card, [.. uncertain.Value.Where(w => w.Card == card)]));
+        return ended.ToDictionary(static e => e.Card, e => new CardEndedAgent(e.StoppedAt, CardWakeSentences.Held(e.Card, [.. uncertain.Value.Where(w => w.Card == e.Card)])));
     }
 
     // the ended launch whose conversation the card's seat would offer to resume, or null

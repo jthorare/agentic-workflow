@@ -45,6 +45,21 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(w.Launcher.Stops);
     }
 
+    [Theory]
+    [InlineData(SessionEndReason.Exit, 1)]
+    [InlineData(SessionEndReason.Stopped, 0)]
+    public async Task A_message_that_waited_for_an_agent_brings_it_back_unless_a_person_stopped_it(SessionEndReason reason, int starts)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await w.Wakes.Add(new NewCardWake(_card, First, "h", Line, "owner") { Launch = _launch.Value }, Token);
+        var end = new LaunchEnd(reason, ExitCode: null, w.Slice.Clock.GetUtcNow().AddMinutes(1));
+
+        Assert.True((await Delivery(w, new Launches(Ended(reason) with { Ended = end })).Pass(Token)).IsSuccess);
+
+        Assert.Equal(starts, (await Requests(w)).Count);
+    }
+
     [Fact]
     public async Task Two_wakes_of_an_ended_agent_start_one_session()
     {

@@ -23,7 +23,7 @@ internal sealed class CardStatuses(ISessionSnapshot collector, TimeProvider cloc
         var asking = BoardWorkingSessions.Asking(collector.Current, now);
         DateTimeOffset? Left(IReadOnlyList<string> sessions) => BoardOwnWork.Since(sessions, collector.Current, files, now);
 
-        var cards = board.Cards.Select(c => c with { Status = CardStatusRules.Of(Facts(c, asking, now, Finished(c.Card.Column)) with { BackgroundSince = Left(c.Sessions) }) }).ToList();
+        var cards = board.Cards.Select(c => c with { Status = CardStatusRules.Of(Facts(c, asking, now, Finished(c.Card.Column)) with { BackgroundSince = Left(c.Sessions), StoppedAt = c.StoppedAt }) }).ToList();
         var prOnly = board.PrOnly.Select(p => p with { Status = CardStatusRules.Of(Facts(p, asking, now) with { BackgroundSince = Left(p.Sessions) }) }).ToList();
         return board with { Cards = cards, PrOnly = prOnly };
     }

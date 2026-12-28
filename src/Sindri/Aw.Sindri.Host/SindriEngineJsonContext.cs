@@ -20,6 +20,7 @@ using Aw.Sindri.Features.PauseWorkflow;
 using Aw.Sindri.Features.ReplaceWorkflow;
 using Aw.Sindri.Features.RunWorkflow;
 using Aw.Sindri.Features.SearchWorkflowDocs;
+using Aw.Sindri.Features.StopSession;
 using Aw.Sindri.Features.ValidateWorkflow;
 using Aw.Sindri.Host.Endpoints;
 
@@ -31,6 +32,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(CreateWorkflowBody)), JsonSerializable(typeof(ApplyWorkflowOpsBody)), JsonSerializable(typeof(ReplaceWorkflowBody)), JsonSerializable(typeof(ValidateWorkflowBody)), JsonSerializable(typeof(ActivateWorkflowBody))]   // #2258 PR 8b: the workflow write bodies
 [JsonSerializable(typeof(CreateWorkflowResponse)), JsonSerializable(typeof(ApplyWorkflowOpsResponse)), JsonSerializable(typeof(ReplaceWorkflowResponse)), JsonSerializable(typeof(ValidateWorkflowResponse)), JsonSerializable(typeof(ActivateWorkflowResponse)), JsonSerializable(typeof(PauseWorkflowResponse)), JsonSerializable(typeof(DeleteWorkflowResponse))]
 [JsonSerializable(typeof(ListWorkflowsResponse)), JsonSerializable(typeof(GetWorkflowResponse)), JsonSerializable(typeof(ListWorkflowRunsResponse)), JsonSerializable(typeof(GetWorkflowRunResponse)), JsonSerializable(typeof(GetStepMessageResponse))]   // #2258 PR 8a: the workflow reads; GraphSpec and the node positions come with GetWorkflowResponse
+[JsonSerializable(typeof(StopSessionRequest)), JsonSerializable(typeof(StopSessionResponse)), JsonSerializable(typeof(GetSessionCommandsResponse))]   // issue 7150: stop one agent
 [JsonSerializable(typeof(GetEndedSessionMessageResponse))]   // issue 7009: GET /sindri/sessions/{provider}/{id}/last-message
 [JsonSerializable(typeof(ArmWorkflowTimerBody)), JsonSerializable(typeof(ArmWorkflowTimerRequest)), JsonSerializable(typeof(ArmWorkflowTimerResponse))]
 [JsonSerializable(typeof(WorkflowNotifyPayload)), JsonSerializable(typeof(WorkflowNotesClearedPayload)), JsonSerializable(typeof(WorkflowNotesClearedPublic)), JsonSerializable(typeof(RunWorkflowBody)), JsonSerializable(typeof(RerunWorkflowRunBody)), JsonSerializable(typeof(Features.RerunWorkflowRun.RerunWorkflowRunResponse)), JsonSerializable(typeof(RunWorkflowResponse)), JsonSerializable(typeof(CancelWorkflowRunResponse)), JsonSerializable(typeof(Features.MarkWorkflowRunSeen.ClearNoticesRequest)), JsonSerializable(typeof(Features.MarkWorkflowRunSeen.ClearNoticesResponse)), JsonSerializable(typeof(Features.MarkWorkflowRunSeen.MarkWorkflowRunSeenResponse)), JsonSerializable(typeof(AgentNodeBody)), JsonSerializable(typeof(AgentNodeControlled))]

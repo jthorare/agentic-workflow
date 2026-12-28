@@ -45,6 +45,14 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AgentEnded { get; init; }
 
+    /// <summary>True beside <see cref="AgentEnded"/> when a person stopped that agent; left out when not.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AgentStopped { get; init; }
+
+    /// <summary>When a person stopped the agent; the card's status counts from it.</summary>
+    [JsonIgnore]
+    public DateTimeOffset? StoppedAt { get; init; }
+
     /// <summary>Why Resume would be refused for the ended agent, as the card's own read says it; left out when nothing refuses it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardSeatRefusal? ResumeRefusal { get; init; }

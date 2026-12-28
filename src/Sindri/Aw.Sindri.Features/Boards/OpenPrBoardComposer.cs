@@ -232,7 +232,7 @@ internal sealed class OpenPrBoardComposer(
         }
 
         var ended = await agents.Of(views, read.Rows, read.Launched, cancellationToken).ConfigureAwait(false);
-        return ended.IsError ? ended.Error : cards.Select(c => ended.Value.TryGetValue(c.Card.Id, out var refusal) ? c with { AgentEnded = true, ResumeRefusal = refusal } : c).ToList();
+        return ended.IsError ? ended.Error : cards.Select(c => ended.Value.TryGetValue(c.Card.Id, out var agent) ? c with { AgentEnded = true, ResumeRefusal = agent.Refusal, AgentStopped = agent.StoppedAt is not null, StoppedAt = agent.StoppedAt } : c).ToList();
     }
 
     // open PRs no card is bound to, newest first: a draft parks in Drafts, the rest wait In Review

@@ -165,6 +165,7 @@ internal sealed partial class GraphAgentLoop
     {
         AgentSessionEnd.Lost => "lost: the session stopped heartbeating before the skill wrote a finished result",
         AgentSessionEnd.Interrupted => "interrupted: Sindri stopped before the skill wrote a finished result",
+        AgentSessionEnd.Stopped => "stopped: a person stopped the agent before the skill wrote a finished result",
         AgentSessionEnd.Idle => "idle: the agent sat idle at its prompt with no finished result",
         AgentSessionEnd.UsageLimit => "usage limit: the agent stopped on its usage limit before the skill wrote a finished result",
         AgentSessionEnd.SwitchRequested => "switch: the session was closed for a switch before the skill wrote a finished result",

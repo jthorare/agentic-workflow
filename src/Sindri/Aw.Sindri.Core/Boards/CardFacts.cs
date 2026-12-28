@@ -14,4 +14,7 @@ public sealed record CardFacts(bool HandsOff, bool Asking, bool AtWork, BoardCar
 {
     /// <summary>Since when an agent of the card ended its turn with background work of its own still running; null when none did, or no hook said so.</summary>
     public DateTimeOffset? BackgroundSince { get; init; }
+
+    /// <summary>When a person stopped the card's last agent; null when it ended in another way or runs.</summary>
+    public DateTimeOffset? StoppedAt { get; init; }
 }

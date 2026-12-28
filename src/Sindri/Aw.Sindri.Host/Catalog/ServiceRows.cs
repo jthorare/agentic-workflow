@@ -8,6 +8,7 @@ using Aw.Sindri.Features.ResumeService;
 using Aw.Sindri.Features.ReviveSession;
 using Aw.Sindri.Features.RunService;
 using Aw.Sindri.Features.StartSession;
+using Aw.Sindri.Features.StopSession;
 
 namespace Aw.Sindri.Host.Catalog;
 
@@ -29,6 +30,9 @@ internal static class ServiceRows
         new(ActionId.From("ReviveSession"), typeof(ReviveSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/launches/{launchId}/revive", ShellRows.Form("sindri agents revive <launch>"), "ready"),
+        new(ActionId.From("StopSession"), typeof(StopSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/sessions/{provider}/{id}/stop", ShellRows.Form("sindri agents stop <provider>/<id>"), "ready"),   // issue 7150: a person only
         new(ActionId.From("StartSession"), typeof(StartSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/sessions", ShellRows.Form("sindri agents start --repo <r> --agent <a> [--prompt <text>] [--worktree] [--act-id <id>]"), "ready"),   // agents spec §15.8: a person or an agent session

@@ -79,6 +79,7 @@ public static class CardStatusRules
     private static CardStatus Resting(CardFacts facts) => facts switch
     {
         { Finished: true } => Finished(facts),
+        { StoppedAt: { } at } when EndedInIdle(facts.Run) || facts.Run?.EndedAt < at => New(CardStatusWord.Stopped, CardStatusTone.Quiet, "Stopped by you", at),
         { BackgroundSince: { } since } when EndedInIdle(facts.Run) => New(CardStatusWord.Running, CardStatusTone.Quiet, "Running · work runs in the background", since),
         _ => AfterLastRun(facts.Run),
     };

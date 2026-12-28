@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -83,9 +84,27 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
             return requested.IsError ? requested.Error : Results.Success<int?>(requested.Value ? null : 0);
         }
 
+        var stopped = await StoppedSince(wake, meant, cancellationToken).ConfigureAwait(false);
+        if (stopped.IsError || stopped.Value)
+        {
+            return stopped.IsError ? stopped.Error : Results.Success<int?>(value: null);
+        }
+
+        return await DueAfter(wake, meant, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<int?>> DueAfter(CardWake wake, string meant, CancellationToken cancellationToken)
+    {
         var over = await Over(wake, meant, cancellationToken).ConfigureAwait(false);
         var spent = over.IsError ? over.Error : await starts.Spent(meant, wake.At ?? DateTimeOffset.MinValue, cancellationToken).ConfigureAwait(false);
         return spent.IsError ? spent.Error : Results.Success<int?>(over.Value || (spent.Value.Stalled && !CardColumnLines.Is(wake)) ? spent.Value.Starts : null);
+    }
+
+    // why: a person who stops an agent must not see it come back for a message that waited before; Resume brings both back (issue 7150)
+    private async ValueTask<Result<bool>> StoppedSince(CardWake wake, string launch, CancellationToken cancellationToken)
+    {
+        var row = await starts.Row(launch, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : row.Value is { Ended: { Reason: SessionEndReason.Stopped } end } && !(wake.At > end.At);
     }
 
     // why: a column's line is not asked again after a failed start, so a launch that was refused is not over for it
