@@ -94,6 +94,9 @@ public sealed class AnotherInstallFlowTests
         var failure = await ChangedAfterPassword();
         await failure.Buttons.Single(static b => b.Button.Action == FailureAction.UseNewInstall).Tap.Run();
         await _rig.On<NewInstallViewModel>().Use.Run();
+
+        // why: a send kept for the old install must not reach an agent of the new one
+        _ = Assert.Single(_rig.Store.ForgottenCards);
         await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
         await StaysAndNames(await ToRemove(), FakeComputer.FirstInstall.Value);
     });

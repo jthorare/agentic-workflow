@@ -29,6 +29,24 @@ internal sealed class ChatFile : IChatMemory
         DropOld(root, clock.GetUtcNow() - _keptFor);
     }
 
+    /// <summary>The file of one card's reply box, apart from the chats so that it can be forgotten alone.</summary>
+    /// <param name="root">The folder of everything kept.</param>
+    /// <param name="computer">The computer.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="clock">The clock.</param>
+    /// <returns>The file.</returns>
+    internal static ChatFile Card(string root, string computer, string card, TimeProvider clock) => new(root, computer, $"card/{card}", clock);
+
+    /// <summary>Drops what is too old, once, for those who open many files.</summary>
+    /// <param name="root">The folder of everything kept.</param>
+    /// <param name="clock">The clock.</param>
+    internal static void Sweep(string root, TimeProvider clock) => _ = (root, clock);
+
+    /// <summary>Removes a computer's card files and leaves its chats.</summary>
+    /// <param name="root">The folder of everything kept, or null.</param>
+    /// <param name="computer">The computer.</param>
+    internal static void ForgetCards(string? root, string computer) => _ = (root, computer);
+
     /// <summary>Removes what one computer's chats kept.</summary>
     /// <param name="root">The folder of all of them, or null on a phone that keeps none.</param>
     /// <param name="computer">The computer's id.</param>

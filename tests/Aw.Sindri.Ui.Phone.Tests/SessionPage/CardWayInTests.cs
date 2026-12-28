@@ -1,9 +1,11 @@
+using System.Net;
 using Avalonia.Headless;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.SessionPage;
 using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -161,6 +163,68 @@ public sealed class CardWayInTests : IDisposable
         await Again();
         Assert.Equal(new WallTarget("claude-code", "def"), card.Session);
     });
+
+    [Fact]
+    public Task A_card_s_typed_reply_is_there_at_the_next_start_and_goes_with_the_computer() => OnUi(async () =>
+    {
+        Lists(Session("claude-code", "abc", "L1"));
+        (await Open(Run("L1"))).Talk!.Draft = "Ship it";
+
+        Assert.Equal("Ship it", (await Open(Run("L1"))).Talk!.Draft);
+        ChatFile.Forget(_folder.Path, "studio");
+        Assert.Empty(Kept());
+    });
+
+    // why: the computer was removed while a send was out: its answer must not write the file back
+    [Fact]
+    public Task A_refusal_that_ends_after_the_tabs_were_dropped_writes_nothing() => OnUi(async () =>
+    {
+        var card = await Typed("Ship it");
+        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-WAKE-006", kept: false), HttpStatusCode.Conflict);
+        var hold = _sindri.Hold(SeatJson.Reply);
+        var sending = card.Talk!.Send.Run();
+
+        Drop(_tab!);
+        ChatFile.Forget(_folder.Path, "studio");
+        hold.SetResult();
+        await sending;
+
+        Assert.Empty(Kept());
+    });
+
+    // why: after A, B, A the old tab's answer would delete what the new tab keeps
+    [Fact]
+    public Task An_old_tab_s_answer_leaves_the_new_tab_s_text_alone() => OnUi(async () =>
+    {
+        var old = await Typed("Ship it");
+        _sindri.On(SeatJson.Reply, """{"replyId":"x","outcome":"delivered"}""");
+        var hold = _sindri.Hold(SeatJson.Reply);
+        var sending = old.Talk!.Send.Run();
+        Drop(_tab!);
+        (await Typed("Next")).Talk!.Draft = "Next";
+
+        hold.SetResult();
+        await sending;
+
+        Assert.Equal("Next", (await Open(Run("L1"))).Talk!.Draft);
+    });
+
+    private async Task<PhoneBoardCard> Typed(string text)
+    {
+        _sindri.On(Detail, """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"terminal","target":"t1"}}""");
+        var card = await Open(Run("L1"));
+        await card.Talk!.Read();
+        card.Talk.Draft = text;
+        return card;
+    }
+
+    private static void Drop(BoardsViewModel tab) => new HomeViewModel(
+        new Computer(ComputerId.Create("studio").Value, "studio", "studio.local", "dev"),
+        static () => Task.CompletedTask,
+        static () => { },
+        _ => [new PhonePage("Boards", tab, static () => new object())]).Drop();
+
+    private string[] Kept() => Directory.GetFiles(_folder.Path, "*", SearchOption.AllDirectories);
 
     private static string Run(string launch) => $$""" "latestRun":{"runId":"b@1:1","workflow":"b","status":"running","launchSession":"claude-code/snd-{{launch}}"}""";
 

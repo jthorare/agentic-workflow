@@ -70,7 +70,7 @@ public sealed class CardReplyKeptTests : IDisposable
         await Type(first, "Ship it");
         await first.Send.Run();
         var again = Start();
-        Assert.Equal(("Ship it", CardLabels.NoAnswer), (again.Draft, again.Note));
+        Assert.Equal(("Ship it", CardLabels.NoAnswer, true), (again.Draft, again.Note, again.ShowsBox));
         _sindri.On(SeatJson.Reply, """{"replyId":"x","outcome":"delivered"}""");
 
         await again.Read();
@@ -125,6 +125,26 @@ public sealed class CardReplyKeptTests : IDisposable
         Assert.Equal((2, _sindri.Sent[0]), (_sindri.Sent.Count, _sindri.Sent[1]));
     }
 
+    [Fact]
+    public async Task Old_files_go_with_one_sweep_and_not_with_every_card_and_cards_are_forgotten_without_the_chats()
+    {
+        await Type(Start(), "Ship it");
+        var old = Assert.Single(Files());
+        File.SetLastWriteTimeUtc(old, KnownInstants.Epoch.UtcDateTime.AddDays(-31));
+
+        _ = ChatFile.Card(_folder.Path, "studio", "card_2", _clock);
+        Assert.True(File.Exists(old));
+        ChatFile.Sweep(_folder.Path, _clock);
+        Assert.False(File.Exists(old));
+
+        await Type(Start(), "Ship it");
+        new ChatFile(_folder.Path, "studio", "claude-code/s1", _clock).Save(new KeptChat("half", TypedFor: null, "a", []));
+        ChatFile.ForgetCards(_folder.Path, "studio");
+
+        Assert.Equal("half", new ChatFile(_folder.Path, "studio", "claude-code/s1", _clock).Load()!.Draft);
+        _ = Assert.Single(Files());
+    }
+
     private CardTalk Start()
     {
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
@@ -135,7 +155,7 @@ public sealed class CardReplyKeptTests : IDisposable
             static () => RemoteSindri.Address(5000),
             "card_1",
             _clock,
-            new CardChatMemory(new ChatFile(_folder.Path, "studio", "card/card_1", _clock)));
+            new CardChatMemory(ChatFile.Card(_folder.Path, "studio", "card_1", _clock)));
     }
 
     private static async Task Type(CardTalk talk, string text)
