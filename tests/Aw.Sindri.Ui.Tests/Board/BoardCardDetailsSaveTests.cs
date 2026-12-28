@@ -128,6 +128,25 @@ public sealed class BoardCardDetailsSaveTests
         Assert.Equal("A better title", Assert.Single(_server.DetailSaves).Title);
     }
 
+    // Enter, then Escape before Sindri answers: the old title must not be sent after the new one
+    [Fact]
+    public async Task Putting_the_title_back_while_it_is_being_saved_keeps_the_one_being_sent()
+    {
+        var (hub, card) = await Opened();
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall($"details {card.Id}", answer.Task);
+        card.TitleText = "A better title";
+        var saving = hub.SaveDetails(card, Token);
+
+        card.RestoreTitle();
+        answer.SetResult();
+        await saving;
+        await hub.SaveDetails(card, Token);
+
+        Assert.Equal("A better title", card.TitleText);
+        Assert.Equal("A better title", Assert.Single(_server.DetailSaves).Title);
+    }
+
     private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card)> Opened()
     {
         _server.SeedBoards(BoardSamples.Typical);
