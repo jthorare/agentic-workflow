@@ -54,8 +54,8 @@ public sealed class WorktreesPageViewTests : FrameHost
         var frames = Frames(window);
 
         Assert.Equal(4, frames.Count);
-        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, /wt/boards/ui", Heard.Name(frames[0]));
-        Assert.Equal("scratch, aw, Untracked · .claude/worktrees, /repos/aw/.claude/worktrees/scratch", Heard.Name(frames[3]));
+        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, /wt/boards/ui, 1 of 4", Heard.Name(frames[0]));
+        Assert.Equal("scratch, aw, Untracked · .claude/worktrees, /repos/aw/.claude/worktrees/scratch, 4 of 4", Heard.Name(frames[3]));
         Assert.All(frames, frame =>
         {
             Assert.Equal(AutomationControlType.ListItem, ControlAutomationPeer.CreatePeerForElement(frame).GetAutomationControlType());
