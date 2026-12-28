@@ -649,7 +649,7 @@ public sealed partial class CardReplyServiceTests
             w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
             Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
             var resumed = (await Requests(w))[^1];
-            card.Views.Launches.Add(Running(resumed));
+            card.Views.Launches.Add(Running(resumed) with { Resumes = resumed.Resumes, Sequence = 2 });
             _ = w.Files.Reporting.Add(resumed.Launch);
             launch = resumed.Launch;
         }
