@@ -1,0 +1,262 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Start;
+using Aw.Sindri.Ui.Phone.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Start;
+
+/// <summary>The form that starts an agent: what it shows for each answer, and that one tap is never two agents.</summary>
+[Lane(TestLane.Unit)]
+public sealed class StartFormTests
+{
+    private readonly List<StartAgentRequest> _sent = [];
+    private readonly List<(string Session, bool OnScreen)> _started = [];
+    private readonly KeptPrompt _kept = KeptPrompt.InMemory();
+    private int _ids;
+    private Result<AgentLastStartView> _read = Choices();
+    private TaskCompletionSource<Result<AgentStartedView>> _answer = new();
+
+    private static AgentLastStartView Choices(string? repo = "web", string? agent = "codex") => new(
+        repo,
+        agent,
+        [new("api", Onboarded: true), new("web", Onboarded: false)],
+        [
+            new("claude-code", "Claude Code", Installed: true, SignedIn: true),
+            new("codex", "Codex", Installed: true, SignedIn: true, "codex login"),
+            new("antigravity", "Antigravity", Installed: false, SignedIn: false),
+        ]);
+
+    private StartViewModel Form()
+    {
+        var form = new StartViewModel(new StartPorts(
+            _ => Task.FromResult(_read),
+            request =>
+            {
+                _sent.Add(request);
+                return _answer.Task;
+            },
+            () => "actid000" + (++_ids).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            _kept,
+            (session, onScreen) => _started.Add((session, onScreen))));
+        _ = form.Opened();
+        form.Reload.Execute(parameter: null);
+        return form;
+    }
+
+    private static Result<AgentStartedView> Ok(string actId) => new AgentStartedView("sindri-" + actId, actId, "starting");
+
+    private static Error No(string code) => new ErrorDefinition(code, ErrorKind.Unavailable, "no").With("the reason");
+
+    private static string On(IReadOnlyList<StartChoice> choices) => Assert.Single(choices, static c => c.IsOn).Label;
+
+    [Fact]
+    public void The_last_starts_repo_and_agent_are_picked()
+    {
+        var form = Form();
+
+        Assert.Equal(("web", "Codex"), (On(form.Repos), On(form.Agents)));
+        Assert.True(form.CanStart);
+        Assert.Equal("Start", form.ButtonLabel);
+    }
+
+    [Fact]
+    public void A_tap_on_a_row_opens_its_list_alone_and_a_pick_closes_it()
+    {
+        var form = Form();
+
+        form.Rows[0].Toggle.Execute(parameter: null);
+        form.Rows[1].Toggle.Execute(parameter: null);
+        Assert.Equal([false, true], form.Rows.Select(static r => r.IsOpen));
+        form.Agents[0].Open.Execute(parameter: null);
+
+        Assert.Equal([false, false], form.Rows.Select(static r => r.IsOpen));
+        Assert.Equal(["web", "Claude Code"], form.Rows.Select(static r => r.Value), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void A_start_sends_what_is_on_the_form_and_an_empty_prompt_as_none()
+    {
+        var form = Form();
+        form.Repos[0].Open.Execute(parameter: null);
+        (form.Prompt, form.Worktree) = ("  ", true);
+
+        form.Go.Execute(parameter: null);
+
+        Assert.Equal(new StartAgentRequest("api", "codex", Prompt: null, Worktree: true, "actid0001"), Assert.Single(_sent));
+    }
+
+    [Fact]
+    public void A_second_tap_before_the_answer_starts_nothing()
+    {
+        var form = Form();
+
+        form.Go.Execute(parameter: null);
+        form.Go.Execute(parameter: null);
+
+        _ = Assert.Single(_sent);
+        Assert.False(form.CanStart);
+        Assert.False(form.CanEdit);
+        Assert.Equal("Starting...", form.Status);
+    }
+
+    [Fact]
+    public void A_start_with_a_worktree_says_that_it_makes_one()
+    {
+        var form = Form();
+        form.Worktree = true;
+
+        form.Go.Execute(parameter: null);
+
+        Assert.Equal("Making the worktree...", form.Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_started_agent_is_told_by_its_session_name_and_the_prompt_is_forgotten(bool stays)
+    {
+        var form = Form();
+        form.Prompt = "fix it";
+        form.Go.Execute(parameter: null);
+        if (!stays)
+        {
+            form.Dispose();   // Back
+        }
+
+        _answer.SetResult(Ok("actid0001"));
+
+        Assert.Equal(("sindri-actid0001", stays), Assert.Single(_started));
+        Assert.Equal((string.Empty, string.Empty), (form.Prompt, _kept.Read()));
+        Assert.Null(form.Status);
+        _answer = new();
+        form.Go.Execute(parameter: null);
+        Assert.Equal("actid0002", _sent[1].ActId);
+    }
+
+    [Fact]
+    public void An_answer_that_never_came_locks_the_form_and_check_again_sends_the_same_start()
+    {
+        var form = Form();
+        form.Prompt = "fix it";
+        form.Go.Execute(parameter: null);
+        _answer.SetResult(No("SND-UI-002"));
+
+        Assert.Equal(("Not sure it started.", "Check again"), (form.Status, form.ButtonLabel));
+        Assert.False(form.CanEdit);
+        Assert.True(form.CanStart);
+        form.Repos[0].Open.Execute(parameter: null);
+        _read = Choices("api", "claude-code");
+        form.Reload.Execute(parameter: null);
+        _answer = new();
+        form.Go.Execute(parameter: null);
+
+        Assert.Equal(_sent[0], _sent[1]);
+        _answer.SetResult(Ok("actid0001"));
+        Assert.True(form.CanEdit);
+        Assert.Equal("Start", form.ButtonLabel);
+    }
+
+    [Theory]
+    [InlineData("SND-AGENT-012", "The computer no longer has that repo. Pick another one.")]
+    [InlineData("SND-AGENT-013", "Codex isn't ready on the computer. Sign in there, then start again.")]
+    [InlineData("SND-AGENT-014", "The computer couldn't start it. Check tmux and the repo there, then try again.")]
+    [InlineData("SND-AGENT-017", "The prompt is longer than 8,000 characters. Shorten it.")]
+    [InlineData("SND-AUTH-002", "Sindri on the computer doesn't let this phone start agents.")]
+    [InlineData("SND-SINDRI-001", "The computer didn't start it: the reason")]
+    public void A_refusal_says_why_in_plain_words_and_keeps_the_text(string code, string words)
+    {
+        var form = Form();
+        form.Prompt = "fix it";
+        form.Go.Execute(parameter: null);
+
+        _answer.SetResult(No(code));
+
+        Assert.Equal(words, form.Status);
+        Assert.Equal("fix it", form.Prompt);
+        Assert.True(form.CanEdit);
+        Assert.Empty(_started);
+    }
+
+    [Fact]
+    public void An_older_Sindri_is_named_and_nothing_can_be_started()
+    {
+        _read = new AgentLastStartView("api", "codex");
+
+        var form = Form();
+
+        Assert.Equal("Update Sindri on the computer to start agents from here.", form.NoForm);
+        Assert.False(form.HasStart);
+        Assert.False(form.CanStart);
+    }
+
+    [Fact]
+    public void A_computer_with_no_repo_says_to_add_one()
+    {
+        _read = Choices() with { Repos = [] };
+
+        var form = Form();
+
+        Assert.Equal("Sindri knows no repo yet. Add one on the computer.", form.NoForm);
+        Assert.False(form.HasStart);
+    }
+
+    [Fact]
+    public void A_repo_that_is_not_onboarded_has_a_note_and_still_starts()
+    {
+        var form = Form();
+
+        Assert.Equal("Sindri hasn't finished setting up this repo. You can still start.", form.RepoNote);
+        Assert.True(form.CanStart);
+    }
+
+    [Fact]
+    public void An_agent_that_is_not_ready_says_so_before_a_tap_with_the_command_to_run()
+    {
+        _read = Choices() with { Agents = [new("claude-code", "Claude Code", Installed: true, SignedIn: true), new("codex", "Codex", Installed: true, SignedIn: false, "codex login")] };
+
+        var form = Form();
+
+        Assert.Equal("Codex", On(form.Agents));
+        Assert.Equal("Not signed in on the computer", form.Agents[1].Reason);
+        Assert.Equal(("Codex isn't signed in on the computer.", "codex login"), (form.AgentNote, form.Command));
+        Assert.False(form.CanStart);
+        form.Agents[0].Open.Execute(parameter: null);
+        Assert.Null(form.AgentNote);
+        Assert.True(form.CanStart);
+    }
+
+    [Fact]
+    public void An_agent_that_is_not_installed_says_so()
+    {
+        var form = Form();
+
+        form.Agents[2].Open.Execute(parameter: null);
+
+        Assert.Equal("Antigravity isn't installed on the computer.", form.AgentNote);
+        Assert.False(form.CanStart);
+    }
+
+    [Fact]
+    public void A_read_that_fails_says_so_and_can_be_tried_again()
+    {
+        _read = No("SND-UI-002");
+        var form = Form();
+        Assert.Equal("Couldn't read what the computer can start: the reason", form.NoForm);
+        Assert.True(form.Unread);
+
+        _read = Choices();
+        form.Reload.Execute(parameter: null);
+
+        Assert.Null(form.NoForm);
+        Assert.False(form.Unread);
+    }
+
+    [Fact]
+    public void The_typed_prompt_is_kept_and_comes_back()
+    {
+        Form().Prompt = "half typed";
+
+        Assert.Equal("half typed", Form().Prompt);
+    }
+}
