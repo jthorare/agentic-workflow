@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Lease;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -34,6 +35,68 @@ public sealed class GraphPauseTests
         Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
         Assert.Equal(NodeRunStatus.Succeeded, (await rig.NodeStatuses(started.RunId))["after"]);
         await skip.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+    }
+
+    [Fact]
+    public async Task A_stop_ends_a_waiting_record_at_once_and_the_run_goes_on_after_the_next_start()
+    {
+        var arrivals = new ActivityArrivals();
+        await using var rig = await GraphRig.StartAsync(arrivals.Watch);
+        var workflow = await rig.Define(GraphRig.Spec("queue",
+            [GraphRig.Node("start", "manual"), GraphRig.Node("busy", "hold"), GraphRig.Node("after", "echo")],
+            [GraphRig.Edge("start", "busy"), GraphRig.Edge("busy", "after")]));
+        var started = await rig.Trigger(workflow, 1, GraphConcurrency.Queue);
+        await rig.Blocks.Entered.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+        var old = Pause(rig);
+        var waits = arrivals.Next("GraphRecordNode", static () => { });
+        rig.Blocks.Release();
+        await waits.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+
+        var stopped = await StopsInPause(rig, old);
+        Assert.True(stopped, "the worker had not stopped after 5 seconds");
+        var run = await rig.Final(started.RunId);
+
+        Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
+    }
+
+    [Fact]
+    public async Task A_step_that_a_stop_met_before_it_started_runs_once_after_the_next_start()
+    {
+        var arrivals = new ActivityArrivals();
+        await using var rig = await GraphRig.StartAsync(arrivals.Watch);
+        var workflow = await rig.Define(GraphRig.Spec("queue",
+            [GraphRig.Node("start", "manual"), GraphRig.Node("busy", "hold"), GraphRig.Node("after", "echo")],
+            [GraphRig.Edge("start", "busy"), GraphRig.Edge("busy", "after")]));
+        var started = await rig.Trigger(workflow, 1, GraphConcurrency.Queue);
+        await rig.Blocks.Entered.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+        LeaseGrant? old = null;
+        var waits = arrivals.Next("GraphRunBlock", () => old = Pause(rig));
+        rig.Blocks.Release();
+        await waits.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+
+        var stopped = await StopsInPause(rig, old!);
+        Assert.True(stopped, "the worker had not stopped after 5 seconds");
+        var run = await rig.Final(started.RunId);
+
+        Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
+        _ = Assert.Single(rig.Blocks.Log, line => line.EndsWith("/after", StringComparison.Ordinal));
+    }
+
+    private static LeaseGrant Pause(GraphRig rig)
+    {
+        var old = rig.Held.Current ?? throw new InvalidOperationException("the rig holds a lease");
+        Assert.True(rig.Held.PauseWrites(old, KnownInstants.Epoch));
+        return old;
+    }
+
+    /// <summary>Restarts the worker in the pause and then opens the writes; true when the old worker stopped while they were still paused.</summary>
+    private static async Task<bool> StopsInPause(GraphRig rig, LeaseGrant old)
+    {
+        var restart = rig.RestartWorker();
+        var stopped = await Task.WhenAny(restart, Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, Token)) == restart;
+        _ = rig.Held.ResumeWrites((await rig.Reclaim(old, Token)).Value, KnownInstants.Epoch.AddMinutes(5));
+        await restart;
+        return stopped;
     }
 
     /// <summary>The run's status once it ended, or after <paramref name="patience"/> of real time.</summary>
