@@ -6,6 +6,9 @@ namespace Aw.Sindri.Ui.ViewModels.Palette;
 /// <summary>The entries of what a search found (<see cref="PaletteEntry"/>, continued; issue 6088).</summary>
 internal sealed partial class PaletteEntry
 {
+    /// <summary>True for a pull request or issue a search found.</summary>
+    internal bool IsFound => Id.StartsWith("pull:", StringComparison.Ordinal) || Id.StartsWith("issue:", StringComparison.Ordinal);
+
     /// <summary>A pull request's entry, with its repository where a page shows its key; Enter opens its review page.</summary>
     /// <param name="pull">The pull request.</param>
     /// <returns>The entry.</returns>

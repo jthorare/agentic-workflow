@@ -117,7 +117,10 @@ internal sealed partial class ShellViewModel
     {
         if (column.IsAddingCard)
         {
-            column.AddProblem = Labels.PaletteCardNotAdded(sent.NewCardTitle, sent.AddProblem.Length > 0 ? sent.AddProblem : Board.FailedText);
+            // why: a stored card whose notes failed is on the board: only its notes are missing
+            column.AddProblem = sent.Unfinished is { } stored
+                ? Labels.PaletteCardAddedWithoutNotes(stored.Title, sent.AddProblem)
+                : Labels.PaletteCardNotAdded(sent.NewCardTitle, sent.AddProblem.Length > 0 ? sent.AddProblem : Board.FailedText);
             return;
         }
 
