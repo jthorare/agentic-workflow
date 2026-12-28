@@ -335,7 +335,7 @@ question and the reply line stay. `choose`'s options are a `<brief>` block under
 emptying the fact blocks is not enough. A prompt whose blocks can't make room (ask-check, rule-check, wake-gate,
 brief-scope and ui-element-repair fence nothing) loses its middle: the start and the last 2,000 characters (half the cap
 when that is less) stay. turn-progress also caps its problem at `UntrustedText.BriefCap` for every provider.
-turn-progress and resolution-check shorten fields while they build the prompt, so they build it from a redacted copy of
+turn-progress, resolution-check and choose shorten fields while they build the prompt, so they build it from a redacted copy of
 the input (claude and codex get that copy's text too); the stored input digest is still of the input as sent.
 
 The answer object is read the same way for all three: a string `decision` among the outputs; a `confidence` 0–1 when
