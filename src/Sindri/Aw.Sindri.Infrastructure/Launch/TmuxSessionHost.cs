@@ -141,7 +141,7 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
     {
         ArgumentNullException.ThrowIfNull(host);
         using var keyboard = await Keyboard(host, cancellationToken).ConfigureAwait(false);
-        var sent = await TypeThenEnter(host, text, _always, cancellationToken).ConfigureAwait(false);
+        var sent = await TypeThenEnter(host, text, _always, textMustShow: false, cancellationToken).ConfigureAwait(false);
         if (sent == CardReplySend.Unknown)
         {
             cancellationToken.ThrowIfCancellationRequested();

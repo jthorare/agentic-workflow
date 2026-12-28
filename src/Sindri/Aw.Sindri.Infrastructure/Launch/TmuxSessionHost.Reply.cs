@@ -60,8 +60,9 @@ internal sealed partial class TmuxSessionHost
         public void Dispose() => pane.Release();
     }
 
-    // mayType is asked right before the text and again before Enter: a session's name alone doesn't say which agent runs in it by then
-    internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken, Func<ValueTask<bool>>? mayType = null)
+    // mayType is asked right before the text and again before Enter: a session's name alone doesn't say which agent runs in it by then.
+    // textMustShow: Enter only when the input box still holds the text right before it.
+    internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken, Func<ValueTask<bool>>? mayType = null, bool textMustShow = false)
     {
         using var keyboard = await Keyboard(host, cancellationToken).ConfigureAwait(false);
         if (await Input(host, cancellationToken).ConfigureAwait(false) != TerminalInput.Ready)
@@ -69,7 +70,7 @@ internal sealed partial class TmuxSessionHost
             return CardReplySend.Refused;
         }
 
-        var sent = await TypeThenEnter(host, line, mayType ?? _always, cancellationToken).ConfigureAwait(false);
+        var sent = await TypeThenEnter(host, line, mayType ?? _always, textMustShow, cancellationToken).ConfigureAwait(false);
         return sent == CardReplySend.Sent ? await ReadBack(host, line, cancellationToken).ConfigureAwait(false) : sent;
     }
 
@@ -79,8 +80,8 @@ internal sealed partial class TmuxSessionHost
         try
         {
             await Task.Delay(_submitPause, _clock, cancellationToken).ConfigureAwait(false);
-            var shown = await Run(["capture-pane", "-p", "-t", OptionTarget(host)], cancellationToken, _callBudget).ConfigureAwait(false);
-            return (shown.ExitCode == 0 ? AgentInputBox.Holds(shown.Output, line) : null) switch
+            var shown = await Screen(host, cancellationToken).ConfigureAwait(false);
+            return (shown is null ? null : AgentInputBox.Holds(shown, line)) switch
             {
                 true => CardReplySend.Unknown,
                 false => CardReplySend.Sent,
@@ -97,32 +98,41 @@ internal sealed partial class TmuxSessionHost
         }
     }
 
-    // a screen that can't be read doesn't stop the typing
-    private async ValueTask<bool> AsksToPick(HostRef host, CancellationToken cancellationToken)
+    // The screen now, or null when tmux can't show it.
+    private async ValueTask<string?> Screen(HostRef host, CancellationToken cancellationToken)
     {
         try
         {
             var shown = await Run(["capture-pane", "-p", "-t", OptionTarget(host)], cancellationToken, _callBudget).ConfigureAwait(false);
-            return shown.ExitCode == 0 && AgentInputBox.AsksToPick(shown.Output);
+            return shown.ExitCode == 0 ? shown.Output : null;
         }
         catch (Win32Exception)
         {
-            return false;
+            return null;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return false;
+            return null;
         }
     }
 
+    // why: an Enter on a pick list answers it, so a screen nobody can read counts as one
+    private async ValueTask<bool> MayAsk(HostRef host, CancellationToken cancellationToken) =>
+        await Screen(host, cancellationToken).ConfigureAwait(false) is not { } screen || AgentInputBox.AsksToPick(screen);
+
+    // why: a question can appear during the pause, so the screen is read again directly before Enter; only the milliseconds between are left
+    private async ValueTask<bool> MayEnter(HostRef host, string line, bool textMustShow, CancellationToken cancellationToken) =>
+        await Screen(host, cancellationToken).ConfigureAwait(false) is { } screen && !AgentInputBox.AsksToPick(screen)
+        && (!textMustShow || AgentInputBox.Holds(screen, line) == true);
+
     // Why nothing may be typed now, or null.
     private async ValueTask<CardReplySend?> Hindrance(HostRef host, Func<ValueTask<bool>> mayType, CancellationToken cancellationToken) =>
-        await AsksToPick(host, cancellationToken).ConfigureAwait(false) ? CardReplySend.Asking
+        await MayAsk(host, cancellationToken).ConfigureAwait(false) ? CardReplySend.Asking
         : await mayType().ConfigureAwait(false) ? null
         : CardReplySend.Refused;
 
     // Refused and Asking: nothing was typed. Unknown: the text may be in the input box and was maybe not submitted.
-    private async ValueTask<CardReplySend> TypeThenEnter(HostRef host, string line, Func<ValueTask<bool>> mayType, CancellationToken cancellationToken)
+    private async ValueTask<CardReplySend> TypeThenEnter(HostRef host, string line, Func<ValueTask<bool>> mayType, bool textMustShow, CancellationToken cancellationToken)
     {
         // why: tmux reads a trailing ';' as its own command separator
         var literal = line.EndsWith(';') ? line[..^1] + "\\;" : line;
@@ -142,7 +152,7 @@ internal sealed partial class TmuxSessionHost
 
             textTyped = true;
             await Task.Delay(_submitPause, _clock, cancellationToken).ConfigureAwait(false);
-            if (!await mayType().ConfigureAwait(false))
+            if (!await mayType().ConfigureAwait(false) || !await MayEnter(host, line, textMustShow, cancellationToken).ConfigureAwait(false))
             {
                 return CardReplySend.Unknown;
             }
