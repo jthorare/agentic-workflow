@@ -22,6 +22,7 @@ public sealed partial class LargestTextScrollTests
         var chips = view.GetVisualDescendants().OfType<Border>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("chip")).ToList();
 
         Assert.Contains(chips, static c => (c.Child as TextBlock)?.Text?.StartsWith("Overdue", StringComparison.Ordinal) == true);
+        Assert.Contains(chips, static c => string.Equals((c.Child as TextBlock)?.Text, "Hands-off", StringComparison.Ordinal));
         foreach (var chip in chips)
         {
             var words = (TextBlock)chip.Child!;

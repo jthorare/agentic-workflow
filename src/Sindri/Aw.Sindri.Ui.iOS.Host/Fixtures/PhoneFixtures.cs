@@ -251,7 +251,7 @@ internal static partial class PhoneFixtures
         // the first card's issue has subtasks and is one itself
         public bool Family { get; init; }
 
-        // the first card has a priority, a due date that has passed and more labels than show
+        // the first card is hands-off and has a priority, a due date that has passed and more labels than show
         public bool Details { get; init; }
 
         private string Answer(string path) => (empty, path) switch
