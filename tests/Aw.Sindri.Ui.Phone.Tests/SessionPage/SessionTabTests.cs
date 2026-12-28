@@ -167,6 +167,46 @@ public sealed class SessionTabTests
         Assert.Equal(_computer.Sent[0].Id, _computer.Sent[1].Id);
     });
 
+    // why: the refusal says that this try typed nothing, and nothing about the first one
+    [Theory]
+    [InlineData("SND-CHAT-005")]
+    [InlineData("SND-REMOTE-009")]
+    [InlineData("SND-REMOTE-001")]
+    [InlineData("SND-AUTH-002")]
+    public Task A_refused_retry_of_an_unclear_one_keeps_its_id_also_after_a_restart(string code) => OnUi(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        var first = Page();
+        await Say(first, "go on");
+        _computer.Answer = _ => new Error(code, ErrorKind.Conflict, "refused this time");
+
+        await first.Chat.Lines.OfType<ChatBubble>().Last().Retry.Run();
+
+        Assert.Equal(string.Empty, first.Chat.Draft);
+        Assert.Contains("refused this time", first.Chat.Note, StringComparison.Ordinal);
+        first.Dispose();
+        var page = Page();
+        await Pass(5);
+        var bubble = page.Chat.Lines.OfType<ChatBubble>().Last();
+        Assert.Contains("May have arrived", bubble.Caption, StringComparison.Ordinal);
+        await bubble.Retry.Run();
+        Assert.Equal([_computer.Sent[0].Id, _computer.Sent[0].Id, _computer.Sent[0].Id], _computer.Sent.Select(static b => b.Id), StringComparer.Ordinal);
+    });
+
+    [Theory]
+    [InlineData("SND-CHAT-008", "A draft stands in the agent's input box.")]
+    [InlineData("SND-CHAT-009", "The agent's prompt reads letters as commands.")]
+    public Task A_prompt_that_cannot_take_the_text_gives_it_back(string code, string why) => OnUi(async () =>
+    {
+        _computer.Answer = _ => new Error(code, ErrorKind.Conflict, why);
+        var page = Page();
+
+        await Say(page, "go on");
+
+        Assert.Equal("go on", page.Chat.Draft);
+        Assert.Contains(why, page.Chat.Note, StringComparison.Ordinal);
+    });
+
     [Fact]
     public Task Typed_text_is_there_again_after_the_app_ended() => OnUi(async () =>
     {

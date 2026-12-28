@@ -133,6 +133,29 @@ public sealed class MateChatTests
         _chat.Shown(on: false);
     });
 
+    // why: the refusal says that this try typed nothing, and nothing about the first one
+    [Theory]
+    [InlineData("SND-CHAT-005")]
+    [InlineData("SND-REMOTE-009")]
+    [InlineData("SND-REMOTE-001")]
+    [InlineData("SND-AUTH-002")]
+    public void A_refused_retry_of_a_lost_text_keeps_its_id(string code) => UiPump.Run(async () =>
+    {
+        await Open();
+        _answer = static _ => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped"));
+        await Say("push it");
+        _answer = _ => Task.FromResult<Result<MateMessageResult>>(new Error(code, ErrorKind.Conflict, "refused this time"));
+
+        await Bubble().Retry.Run();
+
+        Assert.Equal((string.Empty, true), (_chat.Draft, Bubble().CanRetry));
+        Assert.EndsWith(MateChatWords.Lost, Bubble().Caption, StringComparison.Ordinal);
+        Assert.Contains("refused this time", _chat.Note, StringComparison.Ordinal);
+        await Bubble().Retry.Run();
+        Assert.Equal([_sent[0].Id, _sent[0].Id, _sent[0].Id], _sent.Select(static b => b.Id), StringComparer.Ordinal);
+        _chat.Shown(on: false);
+    });
+
     [Fact]
     public void A_refused_text_doesnt_replace_what_was_typed_since() => UiPump.Run(async () =>
     {
