@@ -6,6 +6,8 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// <summary>
 /// Times one terminal's keys for the key-to-paint probe (<see cref="TerminalLatency"/>): from a key leaving to the next picture, which the pane
 /// then times to its paint. One key waits at a time. It is never given what was typed or what a picture holds. Off while the probe is off.
+/// The next picture of any kind answers the key, also one that other output made, so only a quiet pane gives true times. The paint's time ends
+/// when the pane's Render has recorded its draw commands, which is before the compositor puts them on the glass.
 /// </summary>
 /// <param name="latency">Times the paint.</param>
 /// <param name="clock">Times the picture; the same clock as the probe's.</param>
