@@ -112,7 +112,7 @@ internal sealed class WorkshopLeftovers(WorkshopRunParts parts)
                 return;
             }
 
-            _runs[record.Id] = _runs[record.Id] with { State = WorkshopRunState.Ready, Detail = null, EndedAt = parts.Clock.GetUtcNow() };
+            _runs[record.Id] = _runs[record.Id] with { State = WorkshopRunState.Crashed, Detail = Crashed, EndedAt = parts.Clock.GetUtcNow() };
         }
 
         parts.Records.Forget(record.Id);

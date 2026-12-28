@@ -14,7 +14,7 @@ internal static class WorkshopFamily
     internal static IReadOnlyList<WorkshopProcess> Of(IReadOnlyList<WorkshopProcess> all, IEnumerable<WorkshopRunProcess> recorded, int self)
     {
         var byId = all.ToDictionary(static p => p.Pid);
-        var leaders = recorded.Where(r => byId.ContainsKey(r.Pid)).Select(static r => r.Pid).ToHashSet();
+        var leaders = recorded.Where(r => byId.TryGetValue(r.Pid, out var now) && now.Started == r.Started).Select(static r => r.Pid).ToHashSet();
         var never = Ancestors(byId, self);
         var children = all.ToLookup(static p => p.Parent);
         var open = new Stack<WorkshopProcess>(all.Where(p => p.Marked || leaders.Contains(p.Pid) || leaders.Contains(p.Group)));
