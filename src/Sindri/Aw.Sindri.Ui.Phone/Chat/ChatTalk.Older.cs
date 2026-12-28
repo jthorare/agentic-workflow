@@ -80,6 +80,13 @@ internal sealed partial class ChatTalk
     {
         AllowOlder();
         var came = await LoadOlder().ConfigureAwait(true);
+        // why: live messages can fill the chat while the button stands; nothing is read then, and a press must not stay silent
+        if (came is null && HasMore && _lines.IsFull)
+        {
+            TellStart();
+            came = 0;
+        }
+
         // why: without a number the button is back with its words; a chat that left the screen has neither
         var words = came switch
         {
