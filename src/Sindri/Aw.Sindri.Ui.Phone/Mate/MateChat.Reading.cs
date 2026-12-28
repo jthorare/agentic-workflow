@@ -53,10 +53,13 @@ internal sealed partial class MateChat
             LeftBefore(view);
         }
 
-        _after = _lines.Take(view.Messages ?? [], _after);
+        _after = Added(view);
         TellStart();
         Status = Lines.Count == 0 && !HasMore ? MateChatWords.Nothing : null;
     }
+
+    // The place to read on from. A chat that began without a message still has one, so no hole opens when many messages come at once.
+    private long? Added(MateMessagesView view) => _lines.Take(view.Messages ?? [], _after) ?? (_began ? view.Before : null);
 
     // Older messages are above the first ones, where they can be read; between two reads they are only left out.
     private void LeftBefore(MateMessagesView view)

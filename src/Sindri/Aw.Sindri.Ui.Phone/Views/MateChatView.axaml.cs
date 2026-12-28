@@ -41,7 +41,8 @@ internal sealed partial class MateChatView : UserControl
         Scroll.ScrollChanged += OnScroll;
         Message.TextChanged += (_, _) => Flatten();
         Message.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
-        Scroll.AddHandler(PointerPressedEvent, OnTouch, RoutingStrategies.Tunnel);
+        Scroll.AddHandler(PointerPressedEvent, (_, _) => Again(), RoutingStrategies.Tunnel);
+        Scroll.AddHandler(PointerWheelChangedEvent, (_, _) => Again(), RoutingStrategies.Tunnel);
     }
 
     private bool IsAtEnd => Scroll.Offset.Y >= Scroll.Extent.Height - Scroll.Viewport.Height - 24;
@@ -57,9 +58,11 @@ internal sealed partial class MateChatView : UserControl
     private void Watch(MateChat? chat)
     {
         _chat?.Lines.CollectionChanged -= OnLines;
+        _chat?.OlderFound -= OnOlderFound;
         _chat = chat;
         Build(chat);
         _chat?.Lines.CollectionChanged += OnLines;
+        _chat?.OlderFound += OnOlderFound;
     }
 
     private void OnLines(object? sender, NotifyCollectionChangedEventArgs e)

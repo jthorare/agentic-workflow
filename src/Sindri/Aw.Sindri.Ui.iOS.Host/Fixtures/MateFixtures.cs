@@ -64,10 +64,11 @@ internal static class MateFixtures
         ["9r-mate-checking"] = () => Tapped(home("checking"), static tab => tab.Mate.Act),
         ["9s-mate-500-messages"] = () => home("history"),
         ["9t-mate-older-fails"] = () => home("older-fails"),
+        ["9u-mate-empty-first-answer"] = () => home("empty-first"),
     };
 
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long', 'older', 'history' or 'older-fails'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long', 'older', 'history', 'older-fails' or 'empty-first'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {
@@ -80,10 +81,11 @@ internal static class MateFixtures
             "older" => [talk with { Messages = _talk[2..], Earlier = true }],   // why: few enough that the line above them shows
             "history" => [talk with { Messages = _history[^50..], Earlier = true }],
             "older-fails" => [talk with { Messages = _talk[2..], Earlier = true }],   // why: they don't fill the screen, so it asks at once
+            "empty-first" => [talk with { Messages = [], Earlier = true, Before = 501 }, talk with { Messages = [] }],   // why: an idle Mate over a huge tool result
             _ => [talk],
         });
-        // why: the loading line of 'history' waits on the clock
-        var clock = Is(sample, "history") ? TimeProvider.System : new StillClock(Is(sample, "none") ? TimeSpan.FromSeconds(30) : default);
+        // why: the loading line of older pages waits on the clock
+        var clock = Is(sample, "history") || Is(sample, "empty-first") ? TimeProvider.System : new StillClock(Is(sample, "none") ? TimeSpan.FromSeconds(30) : default);
         var mate = Mate(sample);
         try
         {
@@ -106,7 +108,7 @@ internal static class MateFixtures
     // What reads older messages: after a wait that is long enough to say so, or never. Without it they are left to the computer.
     private static Func<long, string, CancellationToken, Task<Result<MateMessagesView>>>? Older(string sample) => sample switch
     {
-        "history" => History,
+        "history" or "empty-first" => History,
         "older-fails" => static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(SindriUiErrors.Unreachable.With("the link dropped")),
         _ => null,
     };

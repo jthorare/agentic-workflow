@@ -1,4 +1,3 @@
-using Avalonia.Input;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Mate;
 
@@ -55,6 +54,9 @@ internal sealed partial class MateChatView
             tail.Older(Step);
             UpdateLayout();
             Stay();
+
+            // why: a few short rows may not fill the screen, and nothing else would ask again
+            Want();
         }
         else
         {
@@ -62,10 +64,12 @@ internal sealed partial class MateChatView
         }
     }
 
-    // why: at the very top a drag moves nothing and raises no scroll, so the finger that comes down asks for one more try
-    private void OnTouch(object? sender, PointerPressedEventArgs e)
+    // why: at the very top a drag or a wheel moves nothing and raises no scroll, so the finger or the wheel itself asks for one more try
+    private void Again()
     {
         _chat?.AllowOlder();
         Want();
     }
+
+    private void OnOlderFound(object? sender, EventArgs e) => Want();
 }

@@ -22,6 +22,9 @@ internal sealed partial class MateChat
     private bool _loading;
     private bool _waits;
 
+    /// <summary>Raised when an answer without a message says where older ones are: no row comes that would make the view ask.</summary>
+    internal event EventHandler? OlderFound;
+
     /// <summary>Gets what reads the messages before a place; null leaves older messages to the computer.</summary>
     internal Func<long, string, CancellationToken, Task<Result<MateMessagesView>>>? ReadOlder { get; init; }
 
@@ -39,8 +42,8 @@ internal sealed partial class MateChat
         }
     }
 
-    /// <summary>Gets a value indicating whether the note says that a read failed.</summary>
-    public bool HasOlderFailed => Is(OlderNote, MateChatWords.OlderFailed);
+    /// <summary>Gets a value indicating whether the note waits for the next scroll, after a failed read or many empty pages.</summary>
+    public bool HasOlderFailed => Is(OlderNote, MateChatWords.OlderFailed) || Is(OlderNote, MateChatWords.OlderPaused);
 
     private bool HasMore => _earlier || _lines.LetGo;
 
@@ -120,7 +123,7 @@ internal sealed partial class MateChat
         }
 
         _waits = true;
-        OlderNote = MateChatWords.OlderFailed;
+        OlderNote = MateChatWords.OlderPaused;
     }
 
     // True when the page brought messages.
@@ -157,6 +160,10 @@ internal sealed partial class MateChat
         _earlier = true;
         _place = view.Messages is [var first, ..] ? first.Seq : view.Before;
         _began = _place is not null;
+        if (_began && view.Messages is not { Count: > 0 })
+        {
+            OlderFound?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     // why: the lines of the conversation before stand above the new one's, so nothing older can go on top
