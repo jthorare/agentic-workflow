@@ -19,7 +19,6 @@ internal static class BoardOwnWork
         return scan.Sessions.Where(s => linked.Overlaps(BoardWorkingSessions.Names(s))).Min(s => Began(s, files));
     }
 
-    // why: a prompt takes the turn-end mark away and a tool call takes the time away, so both say that the agent goes on
     private static DateTimeOffset? Began(ObservedSession session, ILaunchFiles files) =>
-        session.LaunchId is { } launch && files.BackgroundRunning(launch) && files.TurnEndedAt(launch) is not null ? files.BackgroundSince(launch) : null;
+        session.LaunchId is { } launch ? files.OwnWorkSince(launch) : null;
 }
