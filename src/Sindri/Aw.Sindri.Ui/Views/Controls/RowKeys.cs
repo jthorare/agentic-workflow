@@ -211,7 +211,7 @@ internal static partial class RowKeys
         return otherwise;
     }
 
-    private static bool IsRow(ItemsControl list, int index) => list is not IRowKeyTarget target || target.IsRowIndex(index);
+    private static bool IsRow(ItemsControl list, int index) => list is not IRowKeyTarget target || target.IsStop(index);
 
     // Space, Enter and Esc on a RowList. A button in a row keeps its own Space and Enter.
     private static void OnListKey(ItemsControl list, int current, KeyEventArgs e)

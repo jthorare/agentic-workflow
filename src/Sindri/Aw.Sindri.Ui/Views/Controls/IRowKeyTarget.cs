@@ -8,6 +8,11 @@ internal interface IRowKeyTarget
     /// <returns>True for a row, false for a header.</returns>
     public bool IsRowIndex(int index);
 
+    /// <summary>True when J, K, the arrows, Home and End stop at <paramref name="index"/>.</summary>
+    /// <param name="index">The index in the list's items.</param>
+    /// <returns>True for a row, and for a header the list lets the cursor stop at.</returns>
+    public bool IsStop(int index) => IsRowIndex(index);
+
     /// <summary>Scrolls the row at <paramref name="index"/> into view, clear of any sticky header the list draws over its top edge.</summary>
     /// <param name="index">The index in the list's items.</param>
     public void RevealRow(int index);

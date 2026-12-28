@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using Avalonia.Controls;
+using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Views.Controls.Rows;
 
@@ -10,6 +11,7 @@ internal sealed partial class RowList
     private void Rebuild()
     {
         var cursor = BeginCursor(fallback: -1, lookupIndex: true);
+        var (place, head) = LeavingHead();
         _outer?.CollectionChanged -= OnGroupsChanged;
         _outer = ItemsSource as INotifyCollectionChanged;
         if (_attached)
@@ -23,6 +25,10 @@ internal sealed partial class RowList
         }
 
         EndEdit(cursor);
+        if (place >= 0)
+        {
+            Dispatcher.UIThread.Post(() => FocusPlace(place, head), DispatcherPriority.Loaded);
+        }
     }
 
     private void OnGroupsChanged(object? sender, NotifyCollectionChangedEventArgs e) => Rebuild();
