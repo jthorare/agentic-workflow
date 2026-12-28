@@ -26,7 +26,7 @@ public sealed class RemoveSessionWorktreeTests : IDisposable
 
     private async Task<StartedSession> Started(bool worktree = true, bool ended = true)
     {
-        var started = (await _r.Service().Handle(new StartSessionRequest(RepoName.From("demo"), AgentId.From("claude-code"), "hi", worktree, ActId.From(Act)), Token)).Value;
+        var started = (await _r.Service().Handle(new StartSessionRequest(RepoName.From("demo"), "hi", worktree, ActId.From(Act), AgentId.From("claude-code")), Token)).Value;
         if (ended)
         {
             _r.Host.End("sindri-" + Act);   // why: a worktree is removed only once its session has Ended (#3466)

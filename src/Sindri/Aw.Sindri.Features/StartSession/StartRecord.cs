@@ -20,15 +20,15 @@ internal sealed class StartRecord(IStartChoices choices, ILedgerStore ledger, He
     /// <summary>The lease grant a ledger write needs, or null when this process does not hold the lease.</summary>
     internal LeaseGrant? Grant() => held.Current;
 
-    internal async ValueTask Write(StartSessionRequest request, string actId, StartedEntry started, LeaseGrant grant)
+    internal async ValueTask Write(StartSessionRequest request, AgentId agent, string actId, StartedEntry started, LeaseGrant grant)
     {
-        await Append(request, actId, started, grant).ConfigureAwait(false);
-        await choices.Remember(request.Repo.Value, request.Agent.Value, CancellationToken.None).ConfigureAwait(false);
+        await Append(request, agent, actId, started, grant).ConfigureAwait(false);
+        await choices.Remember(request.Repo.Value, agent.Value, CancellationToken.None).ConfigureAwait(false);
     }
 
-    private async ValueTask Append(StartSessionRequest request, string actId, StartedEntry started, LeaseGrant grant)
+    private async ValueTask Append(StartSessionRequest request, AgentId agent, string actId, StartedEntry started, LeaseGrant grant)
     {
-        var body = $"{request.Repo.Value}|{request.Agent.Value}|{request.Prompt}|{request.Worktree}";
+        var body = $"{request.Repo.Value}|{agent.Value}|{request.Prompt}|{request.Worktree}";
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
         using var hold = await gate.Enter(CancellationToken.None).ConfigureAwait(false);
         if (hold is null)

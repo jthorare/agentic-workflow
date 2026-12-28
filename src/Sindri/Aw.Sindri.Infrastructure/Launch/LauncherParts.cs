@@ -23,6 +23,9 @@ internal sealed record LauncherParts(IAgentCatalog Catalog, Func<bool, ISessionH
     /// <summary>The approved profile's <c lang="text">agents:</c> block, read per Step launch.</summary>
     public Func<CancellationToken, ValueTask<AgentSettings?>> Approved { get; init; } = static _ => ValueTask.FromResult<AgentSettings?>(null);
 
+    /// <summary>Why this computer may not start an agent (the profile's <c lang="text">workflow.agent.use</c>), or null; read per launch.</summary>
+    public Func<AgentId, CancellationToken, ValueTask<Error?>> NotUsable { get; init; } = static (_, _) => ValueTask.FromResult<Error?>(null);
+
     /// <summary>The variables the live and the approved profile's 'review.credential: env:NAME' read (none for a 'command:' pointer or no credential), emptied in a Step's environment beside the fixed credential variables.</summary>
     public Func<CancellationToken, ValueTask<IReadOnlyList<string>>> ReviewCredentialVariables { get; init; } = static _ => ValueTask.FromResult<IReadOnlyList<string>>([]);
 

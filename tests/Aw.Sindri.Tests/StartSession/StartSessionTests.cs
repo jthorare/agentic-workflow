@@ -3,6 +3,8 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.StartSession;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.StartSession;
 
@@ -23,7 +25,7 @@ public sealed class StartSessionTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static StartSessionRequest Request(string? prompt = "fix the flaky test", bool worktree = true, string actId = Act, AgentId? agent = null) => new(_repo, agent ?? _claude, prompt, worktree, ActId.From(actId));
+    private static StartSessionRequest Request(string? prompt = "fix the flaky test", bool worktree = true, string actId = Act, AgentId? agent = null) => new(_repo, prompt, worktree, ActId.From(actId), agent ?? _claude);
 
     [Fact, Trait("Lane", "unit")]
     public async Task Start_answers_starting_with_the_tmux_session_named_after_the_actId()
@@ -34,6 +36,32 @@ public sealed class StartSessionTests : IDisposable
         Assert.Equal(("sindri-" + Act, Act, "starting"), (started.Value.Id.Value, started.Value.ActId.Value, started.Value.State));
         Assert.Equal(("sindri-launch", "sindri-" + Act), (started.Value.Host.Socket, started.Value.Host.Session));
         Assert.Matches("^%[0-9]+$", started.Value.Host.Pane);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(null, "agy")]
+    [InlineData("claude-code", "claude")]
+    public async Task A_start_that_names_no_agent_takes_the_first_of_the_order(string? use, string bin)
+    {
+        _r.Catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
+        _r.Use(use);
+
+        var started = await _r.Service().Handle(new StartSessionRequest(_repo, Prompt: null, Worktree: false, ActId.From(Act)), Token);
+
+        Assert.True(started.IsSuccess, started.IsError ? started.Error.ToString() : null);
+        Assert.Equal(bin, Assert.Single(_r.Host.Started).Argv[0]);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_agent_outside_the_key_is_refused_by_name_of_the_key()
+    {
+        _r.Use("claude-code");
+
+        var refused = await _r.Service().Handle(Request(agent: _codex), Token);
+
+        Assert.Equal("SND-AGENT-013", refused.Error.Code);
+        Assert.Contains("workflow.agent.use", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_r.Host.Started);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -136,7 +164,7 @@ public sealed class StartSessionTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task Start_with_a_repo_not_in_the_profile_is_SND_AGENT_012()
     {
-        var refused = await _r.Service().Handle(new StartSessionRequest(RepoName.From("nope"), _claude, "hi", Worktree: false, ActId.From(Act)), Token);
+        var refused = await _r.Service().Handle(new StartSessionRequest(RepoName.From("nope"), "hi", Worktree: false, ActId.From(Act), _claude), Token);
 
         Assert.True(refused.IsError);
         Assert.Equal(SindriErrors.AgentRepoUnusable.Code, refused.Error.Code);

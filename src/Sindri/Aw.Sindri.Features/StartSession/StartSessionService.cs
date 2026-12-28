@@ -70,7 +70,7 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
         }
 
         book.Keep(request.ActId, launched.Value);
-        await record.Write(request, actId, launched.Value, grant).ConfigureAwait(false);
+        await record.Write(request, plan.Value.Agent.Id, actId, launched.Value, grant).ConfigureAwait(false);
         return Answer(actId, launched.Value.Pane);
     }
 

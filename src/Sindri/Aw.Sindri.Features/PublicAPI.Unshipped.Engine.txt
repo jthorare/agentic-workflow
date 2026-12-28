@@ -142,3 +142,5 @@ Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Repo.get -> string?
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Repo.init -> void
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Session.get -> string?
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Session.init -> void
+Aw.Sindri.Features.GetLastStart.LastStartView.Agents.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.GetLastStart.LastStartView.Agents.init -> void

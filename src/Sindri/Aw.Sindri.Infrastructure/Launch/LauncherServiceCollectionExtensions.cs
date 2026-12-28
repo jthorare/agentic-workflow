@@ -29,7 +29,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton(static sp => new TmuxSessionHost(sp.GetRequiredService<TmuxHostOptions>(), warn: SessionEndWarnings(sp.GetService<ILoggerFactory>())))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
             .AddSingleton<ISessionPanes>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the one-off start asks it for the pane (agents spec §15.8)
-            .AddSingleton<IWorkFolders, WorkFolders>().AddSingleton<IStartChecks>(_ => new StartChecks(environment))
+            .AddSingleton<IWorkFolders, WorkFolders>().AddSingleton<IStartChecks>(_ => new StartChecks(environment)).AddSingleton<AgentPicker>()
             .AddSingleton<IStartedSessions>(static sp => new StartedSessions(sp.GetRequiredService<ILedgerStore>(), sp.GetRequiredService<EventFactory>()))   // the start and the worktree remove share it (A7)
             .AddSingleton<IStartChoices>(static sp => new StartChoicesFile(sp.GetRequiredService<ISindriHome>()))
             .AddSingleton<Core.Worktrees.IOneOffWorktrees>(sp => new Worktrees.OneOffWorktrees(sp.GetRequiredService<Core.Worktrees.IWorktrees>(), environment))

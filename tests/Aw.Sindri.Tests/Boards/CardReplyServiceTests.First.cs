@@ -752,6 +752,9 @@ public sealed partial class CardReplyServiceTests
 
         public FakeStartChecks Checks { get; } = new();
 
+        /// <summary>What the order sees. Antigravity is not installed there, so a plain start takes Claude Code, the agent most of these tests are about.</summary>
+        public FakeStartChecks Order { get; } = new() { NotInstalled = { "antigravity" } };
+
         /// <summary>The outputs the card's skills reported.</summary>
         public Dictionary<string, string> Outputs { get; } = new(StringComparer.Ordinal);
 
@@ -851,10 +854,11 @@ public sealed partial class CardReplyServiceTests
             var targets = new CardReplyTargets(Views, WorkflowRuns, World.LedgerReader, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
             var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
+            var picker = new AgentPicker(catalog, Order, slice.Profiles);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
-                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards)),
+                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), picker),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes, World.OldWith(proof));
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
@@ -867,7 +871,7 @@ public sealed partial class CardReplyServiceTests
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets)), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
-            Seats = new CardSeatChoices(new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look), catalog, Checks);
+            Seats = new CardSeatChoices(new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look), catalog, Checks, picker);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), starts);
             Live = live;
             Proof = proof;

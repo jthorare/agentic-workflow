@@ -3,7 +3,9 @@ using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
@@ -40,6 +42,27 @@ public sealed class LauncherTests : IDisposable
         }
 
         return await task.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task An_agent_this_computer_may_not_use_is_never_started_or_resumed(bool attended, bool resumed)
+    {
+        var launcher = new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => _host, _viewer, Options, _clock)
+        {
+            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
+            NotUsable = static (agent, _) => ValueTask.FromResult(AgentUse.Refusal(UseKey.Profile("codex").Profile, agent)),
+        });
+        var asked = A.LaunchRequest().InDirectory(_home);
+        var request = (attended ? asked : asked.Unattended(Step())).Build();
+
+        var result = await launcher.Launch(resumed ? request with { Mode = LaunchMode.Resume, Resume = SessionId.From("5b7c1c1e-0000-4000-8000-000000000001") } : request, CancellationToken.None);
+
+        var failed = Assert.IsType<FailedLaunch>(result);
+        Assert.Contains("workflow.agent.use", failed.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_host.Started);
     }
 
     [Fact]

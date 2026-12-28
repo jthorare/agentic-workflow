@@ -2,11 +2,12 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What a card's first agent needs before it starts (issue 6086): the agent on this computer, and the instructions it starts with.</summary>
-internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks checks, ICardMateBrief brief)
+internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks checks, ICardMateBrief brief, AgentPicker picker)
 {
     /// <summary>The agent and its instructions, or SND-WAKE-009.</summary>
     /// <param name="card">The card.</param>
@@ -14,6 +15,7 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
     /// <param name="cancellationToken">Cancels the checks.</param>
     internal async ValueTask<Result<(string Agent, string Brief)>> Instructions(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
+        _ = picker;
         var chosen = message.Agent ?? CardAgents.Of(card.Card);
         var agent = catalog.Resolve(AgentId.From(chosen));
         var ready = agent is null ? null : await checks.Agent(agent, cancellationToken).ConfigureAwait(false);

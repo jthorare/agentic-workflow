@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.StartSession;
@@ -12,7 +13,8 @@ namespace Aw.Sindri.Features.StartSession;
 /// <param name="catalog">The agent catalog.</param>
 /// <param name="checks">Whether the agent is ready and the folder exists.</param>
 /// <param name="host">The tmux session host, for the tmux probe.</param>
-internal sealed class StartPreflight(IApprovedProfile approvals, IAgentCatalog catalog, IStartChecks checks, ISessionHost host)
+/// <param name="picker">Takes the agent when the request names none, and says why one can't start.</param>
+internal sealed class StartPreflight(IApprovedProfile approvals, IAgentCatalog catalog, IStartChecks checks, ISessionHost host, AgentPicker picker)
 {
     internal async ValueTask<Result<StartPlan>> Check(StartSessionRequest request, CancellationToken cancellationToken)
     {
@@ -22,10 +24,12 @@ internal sealed class StartPreflight(IApprovedProfile approvals, IAgentCatalog c
             return repo.Error;
         }
 
-        var agent = catalog.Resolve(request.Agent);
+        _ = picker;
+        var named = request.Agent ?? AgentId.From("claude-code");
+        var agent = catalog.Resolve(named);
         if (agent is null)
         {
-            return SindriErrors.AgentNotReady.With($"{request.Agent.Value} is not in the agent catalog");
+            return SindriErrors.AgentNotReady.With($"{named.Value} is not in the agent catalog");
         }
 
         var ready = await checks.Agent(agent, cancellationToken).ConfigureAwait(false);

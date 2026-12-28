@@ -89,7 +89,7 @@ internal static class AgentTools
         }
 
         return ActId.TryFrom(actId.Value, out var act)
-            ? new StartSessionRequest(repoName, agentId, prompt.Value, worktree.Value == true, act)
+            ? new StartSessionRequest(repoName, prompt.Value, worktree.Value == true, act, agentId)
             : Core.SindriErrors.InvalidInput.With("actId is 8 to 32 characters of a-z and 0-9");
     }
 

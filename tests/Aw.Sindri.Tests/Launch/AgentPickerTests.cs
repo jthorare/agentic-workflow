@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
@@ -24,10 +23,7 @@ public sealed class AgentPickerTests
 
     private ValueTask<Result<AgentPick>> First() => new AgentPicker(_catalog, _checks, _slice.Profiles).First(Token);
 
-    private async Task Use(string use) => _ = await _slice.Profiles.Save(Loaded(use), Token);
-
-    private static LoadedProfile Loaded(string use) =>
-        new(new SindriProfile(1, "thor", Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings { Use = use })), ProfileHash.From(new string('a', 64)), "/home/profile.yaml");
+    private async Task Use(string use) => _ = await _slice.Profiles.Save(UseKey.Profile(use), Token);
 
     [Fact]
     public async Task With_all_three_ready_and_no_key_Antigravity_is_taken()
@@ -90,7 +86,7 @@ public sealed class AgentPickerTests
     [InlineData("antigravity,codex", "codex", true)]
     public void The_key_says_which_agents_this_computer_may_use(string? use, string agent, bool allowed)
     {
-        var profile = use is null ? null : Loaded(use).Profile;
+        var profile = use is null ? null : UseKey.Profile(use).Profile;
 
         Assert.Equal(allowed, AgentUse.Allows(profile, AgentId.From(agent)));
         Assert.Equal(allowed, AgentUse.Refusal(profile, AgentId.From(agent)) is null);

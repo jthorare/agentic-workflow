@@ -1,9 +1,11 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.StartSession;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Launch;
 using Aw.Sindri.Tests.Sessions;
 
 namespace Aw.Sindri.Tests.StartSession;
@@ -47,6 +49,15 @@ internal sealed class StartRig : IDisposable
 
     public FakeShutdown Shutdown { get; } = new();
 
+    /// <summary>Sets 'workflow.agent.use' of the profile; null leaves the key out.</summary>
+    public void Use(string? use)
+    {
+        if (use is not null)
+        {
+            Base.Profiles.Live = UseKey.On(Base.Profiles.Live.Value.Profile, use);
+        }
+    }
+
     public IAgentCatalog Catalog { get; set; } = new AgentCatalog(SessionData.Agents);
 
     public StartedSessions Book => field ??= new(Base.Store, Base.Events);
@@ -58,7 +69,7 @@ internal sealed class StartRig : IDisposable
 
     private StartSessionService Service(IStartedSessions book) =>
         new(
-            new StartPreflight(Base.Profiles, Catalog, Checks, Host),
+            new StartPreflight(Base.Profiles, Catalog, Checks, Host, new AgentPicker(Catalog, Checks, Base.Profiles)),
             new DetachedStart(new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock), book, Host, Shutdown, Base.Clock),
             new StartRecord(Choices, Base.Store, Base.Held, Base.Events, Gate),
             Host, book, Base.Callers);

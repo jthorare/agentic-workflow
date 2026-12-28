@@ -41,7 +41,7 @@ public sealed class StartSessionAntigravityTests : IDisposable
 
     private async Task<HostSession> Start(string? prompt, bool worktree)
     {
-        var request = new StartSessionRequest(RepoName.From("demo"), AgentEntries.Antigravity.Id, prompt, worktree, ActId.From("k3j9x0a1"));
+        var request = new StartSessionRequest(RepoName.From("demo"), prompt, worktree, ActId.From("k3j9x0a1"), AgentEntries.Antigravity.Id);
         var started = await _r.Service().Handle(request, TestContext.Current.CancellationToken);
         Assert.True(started.IsSuccess, started.IsError ? started.Error.ToString() : null);
         return Assert.Single(_r.Host.Started);

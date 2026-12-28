@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -13,8 +14,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The boards.</param>
 /// <param name="catalog">The agents Sindri knows.</param>
 /// <param name="checks">Whether an agent can start on this computer.</param>
+/// <param name="picker">The agent a plain Start takes, and the agents this computer may use.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class ListBoardAgentsService(IViewReader views, IAgentCatalog catalog, IStartChecks checks, ICallerContextAccessor callers)
+internal sealed class ListBoardAgentsService(IViewReader views, IAgentCatalog catalog, IStartChecks checks, AgentPicker picker, ICallerContextAccessor callers)
     : IService<ListBoardAgentsRequest, ListBoardAgentsResponse>
 {
     public async ValueTask<Result<ListBoardAgentsResponse>> Handle(ListBoardAgentsRequest request, CancellationToken cancellationToken)
@@ -36,6 +38,6 @@ internal sealed class ListBoardAgentsService(IViewReader views, IAgentCatalog ca
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {id.Value} (sindri board list shows them)");
         }
 
-        return new ListBoardAgentsResponse(await CardSeatChoices.Offered(CardAgents.Claude, catalog, checks, cancellationToken).ConfigureAwait(false));
+        return new ListBoardAgentsResponse(await CardSeatChoices.Offered(CardAgents.Claude, catalog, checks, picker, cancellationToken).ConfigureAwait(false));
     }
 }

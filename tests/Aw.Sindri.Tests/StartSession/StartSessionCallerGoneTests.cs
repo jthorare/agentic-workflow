@@ -24,7 +24,7 @@ public sealed class StartSessionCallerGoneTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static StartSessionRequest Request() => new(RepoName.From("demo"), AgentId.From("claude-code"), "fix the flaky test", Worktree: true, ActId.From(Act));
+    private static StartSessionRequest Request() => new(RepoName.From("demo"), "fix the flaky test", Worktree: true, ActId.From(Act), AgentId.From("claude-code"));
 
     private int Recorded() => _r.Base.Store.Events.Count(e => string.Equals(e.Envelope.Type, EventTypes.AgentOp, StringComparison.Ordinal));
 

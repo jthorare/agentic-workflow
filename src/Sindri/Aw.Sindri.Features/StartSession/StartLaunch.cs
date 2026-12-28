@@ -23,19 +23,19 @@ internal sealed class StartLaunch(IOneOffWorktrees worktrees, ISessionHost host,
 
     internal async ValueTask<Result<StartedEntry>> Run(StartSessionRequest request, StartPlan plan, string actId, CancellationToken cancellationToken)
     {
-        var made = await Worktree(request, plan.RepoPath, cancellationToken).ConfigureAwait(false);
+        var made = await Worktree(request, plan, cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
             return made.Error;
         }
 
         var folder = made.Value?.Path ?? plan.RepoPath;
-        var session = new HostSession("sindri-" + actId, folder, AgentEnvironment.Argv(plan.Agent, request.Prompt, folder), AgentEnvironment.Of(environment, request.Agent))
+        var session = new HostSession("sindri-" + actId, folder, AgentEnvironment.Argv(plan.Agent, request.Prompt, folder), AgentEnvironment.Of(environment, plan.Agent.Id))
         {
             Size = _size,
             RemainOnExit = true,
             CleanEnvironment = true,
-            Agent = request.Agent,
+            Agent = plan.Agent.Id,
             RepoPath = plan.RepoPath,
         };
         var started = await host.Start(session, _startDeadline, cancellationToken).ConfigureAwait(false);
@@ -55,7 +55,7 @@ internal sealed class StartLaunch(IOneOffWorktrees worktrees, ISessionHost host,
         return new StartedEntry(pane, made.Value?.Path);
     }
 
-    private async ValueTask<Result<OneOffWorktree?>> Worktree(StartSessionRequest request, string repoPath, CancellationToken cancellationToken)
+    private async ValueTask<Result<OneOffWorktree?>> Worktree(StartSessionRequest request, StartPlan plan, CancellationToken cancellationToken)
     {
         if (!request.Worktree)
         {
@@ -66,7 +66,7 @@ internal sealed class StartLaunch(IOneOffWorktrees worktrees, ISessionHost host,
         deadline.CancelAfter(_worktreeDeadline);
         try
         {
-            var made = await worktrees.Make(repoPath, OneOffName.Of(clock.GetLocalNow(), request.Prompt, request.Agent), deadline.Token).ConfigureAwait(false);
+            var made = await worktrees.Make(plan.RepoPath, OneOffName.Of(clock.GetLocalNow(), request.Prompt, plan.Agent.Id), deadline.Token).ConfigureAwait(false);
             return made.IsError
                 ? SindriErrors.AgentStartFailed.With("the worktree could not be made: " + made.Error.Message)
                 : made.Value;

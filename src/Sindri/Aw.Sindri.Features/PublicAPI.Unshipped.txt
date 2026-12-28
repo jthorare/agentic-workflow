@@ -5629,12 +5629,12 @@ Aw.Sindri.Features.GetNeedsYou.GetNeedsYouResponse.Tag.get -> string?
 Aw.Sindri.Features.GetNeedsYou.GetNeedsYouResponse.Tag.init -> void
 Aw.Sindri.Features.StartSession.StartSessionRequest
 Aw.Sindri.Features.StartSession.StartSessionRequest.<Clone>$() -> Aw.Sindri.Features.StartSession.StartSessionRequest!
-Aw.Sindri.Features.StartSession.StartSessionRequest.StartSessionRequest(Aw.Sindri.Core.Ids.RepoName Repo, Aw.Sindri.Core.Launch.AgentId Agent, string? Prompt, bool Worktree, Aw.Sindri.Core.Ids.ActId ActId) -> void
-Aw.Sindri.Features.StartSession.StartSessionRequest.Deconstruct(out Aw.Sindri.Core.Ids.RepoName Repo, out Aw.Sindri.Core.Launch.AgentId Agent, out string? Prompt, out bool Worktree, out Aw.Sindri.Core.Ids.ActId ActId) -> void
+Aw.Sindri.Features.StartSession.StartSessionRequest.StartSessionRequest(Aw.Sindri.Core.Ids.RepoName Repo, string? Prompt, bool Worktree, Aw.Sindri.Core.Ids.ActId ActId, Aw.Sindri.Core.Launch.AgentId? Agent = null) -> void
+Aw.Sindri.Features.StartSession.StartSessionRequest.Deconstruct(out Aw.Sindri.Core.Ids.RepoName Repo, out string? Prompt, out bool Worktree, out Aw.Sindri.Core.Ids.ActId ActId, out Aw.Sindri.Core.Launch.AgentId? Agent) -> void
 Aw.Sindri.Features.StartSession.StartSessionRequest.Equals(Aw.Sindri.Features.StartSession.StartSessionRequest? other) -> bool
 Aw.Sindri.Features.StartSession.StartSessionRequest.Repo.get -> Aw.Sindri.Core.Ids.RepoName
 Aw.Sindri.Features.StartSession.StartSessionRequest.Repo.init -> void
-Aw.Sindri.Features.StartSession.StartSessionRequest.Agent.get -> Aw.Sindri.Core.Launch.AgentId
+Aw.Sindri.Features.StartSession.StartSessionRequest.Agent.get -> Aw.Sindri.Core.Launch.AgentId?
 Aw.Sindri.Features.StartSession.StartSessionRequest.Agent.init -> void
 Aw.Sindri.Features.StartSession.StartSessionRequest.Prompt.get -> string?
 Aw.Sindri.Features.StartSession.StartSessionRequest.Prompt.init -> void
