@@ -168,11 +168,12 @@ public sealed class CardWakeVerbsTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task Together_says_when_no_agent_comes_back()
     {
-        var api = new RoutedApi().OnRaw("/sindri/agents/ended-together", HttpStatusCode.OK, """{"ended":0,"terminalsClosed":false,"cards":[]}""");
+        var api = new RoutedApi().OnRaw("/sindri/agents/ended-together", HttpStatusCode.OK, """{"ended":0,"at":null,"terminalsClosed":false,"cards":[]}""");
 
         var code = await Run(api, "card", "wake", "--together");
 
-        Assert.Equal((0, "no agents to bring back\n", string.Empty, 1), (code, Out, Err, api.Calls.Count));
+        Assert.Equal((0, "no agents to bring back\n", string.Empty), (code, Out, Err));
+        Assert.All(api.Calls, static c => Assert.Equal("GET", c.Method));
     }
 
     [Fact, Trait("Lane", "unit")]

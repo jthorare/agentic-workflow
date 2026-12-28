@@ -27,7 +27,7 @@ internal static class BoardWriteScenarios
     internal static readonly BoardCardId _card = BoardCardId.From("crd-golden");
     internal static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('0', 31) + "7");
 
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Read, "agent"), (Cancel, "cancelled"), (Ended, "ended"), (Back, "coming-back")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Read, "agent"), (Cancel, "cancelled"), (Ended, "ended"), (Ended, "none"), (Back, "coming-back")];
 
     public static Task<GoldenHost> Start(string slug, CancellationToken ct)
     {
@@ -43,7 +43,7 @@ internal static class BoardWriteScenarios
         var body = await Replying(host, human, ct);
         if (IsTogether(slug))
         {
-            return await Together(host, slug, human, ct);
+            return await Together(host, slug, scenario, human, ct);
         }
 
         // why: a waiting message carries the database's own time, which no golden can pin
@@ -84,11 +84,11 @@ internal static class BoardWriteScenarios
     private static bool IsTogether(string slug) => string.Equals(slug, Ended, StringComparison.Ordinal) || string.Equals(slug, Back, StringComparison.Ordinal);
 
     // the card's agent and one without a card, whose terminals close at the same moment
-    private static async Task<string> Together(GoldenHost host, string slug, (string Name, string Value)[] human, CancellationToken ct)
+    private static async Task<string> Together(GoldenHost host, string slug, string scenario, (string Name, string Value)[] human, CancellationToken ct)
     {
         var other = LaunchId.From("LCH-" + new string('0', 31) + "8");
         await LaunchScenarios.Started(host, other, await ItemScenarios.Create(host, "Another agent", "demo"), ViewerOutcomeKind.Skipped, ct, session: "0a1b2c3d-0000-4000-8000-000000000002");
-        foreach (var launch in new[] { _launch, other })
+        foreach (var launch in string.Equals(scenario, "none", StringComparison.Ordinal) ? [] : new[] { _launch, other })
         {
             await ViewScenarios.Append(host, EventTypes.SessionEnded, new SessionEnded(launch, SessionEndReason.Exit, ExitCode: 0) { TerminalClosed = true }, "session.ended:" + launch.Value, ct);
         }

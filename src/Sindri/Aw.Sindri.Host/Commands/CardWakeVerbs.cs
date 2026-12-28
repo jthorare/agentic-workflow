@@ -111,7 +111,13 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
             return await output.Error(read.Error).ConfigureAwait(false);
         }
 
-        var at = read.Value.Value.At ?? DateTimeOffset.MinValue;   // why: a time no group has, so the answer names no card
+        if (read.Value.Value.At is not { } at)
+        {
+            return parsed.Has("--json")
+                ? await output.Raw("""{"cards":[]}"""u8.ToArray(), 0).ConfigureAwait(false)
+                : await output.Text("no agents to bring back\n", 0).ConfigureAwait(false);
+        }
+
         var back = await client.Post<BringAgentsBackRequest, BringAgentsBackResponse>("/sindri/agents/bring-back", new BringAgentsBackRequest(at), ct).ConfigureAwait(false);
         if (back.IsError)
         {
@@ -120,8 +126,10 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
 
         return parsed.Has("--json")
             ? await output.Raw(back.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{back.Value.Value.Cards.Count} agents come back, a few at a time\n"), 0).ConfigureAwait(false);
+            : await output.Text(Back(back.Value.Value.Cards.Count), 0).ConfigureAwait(false);
     }
+
+    private static string Back(int agents) => agents == 1 ? "1 agent comes back\n" : string.Create(CultureInfo.InvariantCulture, $"{agents} agents come back, a few at a time\n");
 
     private async Task<int> Cancel(string requestId, BoardCardArgs parsed, CancellationToken ct)
     {
