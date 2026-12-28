@@ -117,6 +117,17 @@ public sealed class BoardCardDetailsSaveTests
         Assert.Equal(was, card.TitleText);
     }
 
+    [Fact]
+    public async Task Quitting_with_the_card_open_sends_a_new_title()
+    {
+        var (hub, card) = await Opened();
+        card.TitleText = "A better title";
+
+        await hub.SaveOpenCard();
+
+        Assert.Equal("A better title", Assert.Single(_server.DetailSaves).Title);
+    }
+
     private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card)> Opened()
     {
         _server.SeedBoards(BoardSamples.Typical);

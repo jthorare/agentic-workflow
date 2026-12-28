@@ -56,6 +56,35 @@ public sealed class BoardCardRenameTests
         Assert.Equal("Plan the route", (await h.Cards().Get(card, Token)).Value!.Card.Title);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_resend_of_the_card_keeps_the_title_a_rename_gave_it()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var sent = new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Plan the route", LocalKey: "route");
+        var card = await Added(h, sent);
+        _ = await h.Cards().SetDetails(new BoardCardDetailing(card, Title: "Plan the long route"), Token);
+        await h.Boards.CatchUp();
+
+        _ = await Added(h, sent);
+        _ = await Added(h, sent with { Title = "Plan another route" });
+
+        Assert.Equal("Plan the long route", (await h.Cards().Get(card, Token)).Value!.Card.Title);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_resend_retitles_a_card_nobody_renamed()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var sent = new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Plan the route", LocalKey: "route");
+        var card = await Added(h, sent);
+
+        _ = await Added(h, sent with { Title = "Plan another route" });
+
+        Assert.Equal("Plan another route", (await h.Cards().Get(card, Token)).Value!.Card.Title);
+    }
+
     private static async Task<BoardCardId> Added(BoardCardsHarness h, UpsertBoardCardRequest request)
     {
         var added = await new UpsertBoardCardService(h.Cards(), h.Boards.Slice.Callers).Handle(request, Token);
