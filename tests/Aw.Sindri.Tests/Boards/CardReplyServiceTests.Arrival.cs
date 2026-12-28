@@ -282,10 +282,8 @@ public sealed partial class CardReplyServiceTests
     public async Task After_a_restart_a_message_that_arrived_is_delivered_and_an_idle_agents_missing_one_stays_uncertain()
     {
         var (w, talk) = await Talking();
-        _ = await w.Wakes.Take(_card, ownerOnly: false, Token);
-        _ = await w.Wakes.Aim(First, _launch.Value, Token);
-        w.EndTurn();
-        Assert.True((await w.Delivery.Start(Token)).IsSuccess);
+        await Lose(w);
+        w = await Restarted(w, talk);
 
         await Pass(w, seconds: 60);
         Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w));
@@ -293,7 +291,41 @@ public sealed partial class CardReplyServiceTests
         Says(w, talk, Line);
         await Pass(w, seconds: 60);
         Assert.Equal((CardWakeState.Delivered, 0), await Fate(w));
-        Assert.Empty(w.Terminal.Sent);
+        Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task After_a_restart_an_equal_earlier_message_does_not_prove_a_lost_one()
+    {
+        var (w, talk) = await TwoEqual();
+        Says(w, talk, Line);   // the first one, later than the second was kept
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+        await LoseSecond(w);
+
+        w = await Restarted(w, talk);
+        await Pass(w, seconds: 60);
+        await Pass(w, seconds: 600);
+
+        Assert.Equal((CardWakeState.Delivered, 0), await Fate(w));
+        Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w, Second));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_line_of_the_conversation_proves_only_one_message(bool restart)
+    {
+        var (w, talk) = await TwoEqual();
+        await LoseSecond(w);
+        w = restart ? await Restarted(w, talk) : w;
+
+        Says(w, talk, Line);   // the first one, written late
+        await Pass(w, seconds: 60);
+        Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w, Second));
+
+        Says(w, talk, Line);
+        await Pass(w, seconds: 600);
+        Assert.Equal((CardWakeState.Delivered, 0), await Fate(w, Second));
     }
 
     [Fact]
@@ -317,12 +349,47 @@ public sealed partial class CardReplyServiceTests
         w.Views.Mode = LaunchMode.Resume;
         var talk = new FakeMateTranscript();
         talk.Lines[Talk] = [];
+        _ = w.Files.Reporting.Add(_launch);
+        _ = await w.Wakes.Add(new NewCardWake(_card, First, "hash", line, "owner") { Actor = "human:cli" }, Token);
+        return (Listening(w, talk), talk);
+    }
+
+    // a delivery that remembers nothing yet
+    private static World Listening(World w, FakeMateTranscript talk)
+    {
         var turns = new CardWakeTurns(w.Slice.Clock);
         var history = new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held);
         var ports = new CardWakePorts(w.Wakes, history, w.Cards, w.Files, new CardTerminal(w.Terminal, w.Targets));
-        _ = w.Files.Reporting.Add(_launch);
-        _ = await w.Wakes.Add(new NewCardWake(_card, First, "hash", line, "owner") { Actor = "human:cli" }, Token);
-        return (w with { Delivery = new CardWakeDelivery(ports, w.Targets, turns, w.Slice.Clock, arrival: new CardWakeArrival(ports, w.Targets, turns, talk)), Turns = turns }, talk);
+        return w with { Delivery = new CardWakeDelivery(ports, w.Targets, turns, w.Slice.Clock, arrival: new CardWakeArrival(ports, w.Targets, turns, talk)), Turns = turns };
+    }
+
+    private static async Task<World> Restarted(World w, FakeMateTranscript talk)
+    {
+        var fresh = Listening(w, talk);
+        Assert.True((await fresh.Delivery.Start(Token)).IsSuccess);
+        return fresh;
+    }
+
+    // two messages with the same words were kept at one time, and the first was typed and proven a second later
+    private async Task<(World World, FakeMateTranscript Talk)> TwoEqual()
+    {
+        var (w, talk) = await Talking();
+        await w.Keep(Second);
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+        w.EndTurn();
+        await Pass(w);
+        Assert.Equal((CardWakeState.Delivered, 0), await Fate(w));
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+        return (w, talk);
+    }
+
+    private static async Task LoseSecond(World w)
+    {
+        w.Terminal.Next = CardReplySend.Unchecked;
+        w.EndTurn();
+        await Pass(w);
+        Assert.Equal((CardWakeState.Uncertain, 0), await Fate(w, Second));
+        Assert.Equal([Line, Line], w.Terminal.Sent);
     }
 
     private async Task<IReadOnlyList<string>> SentAfterALoss(string text)
@@ -367,9 +434,9 @@ public sealed partial class CardReplyServiceTests
         Assert.True(done.IsSuccess, done.IsError ? done.Error.Message : null);
     }
 
-    private static async Task<(CardWakeState State, int Tries)> Fate(World w)
+    private static async Task<(CardWakeState State, int Tries)> Fate(World w, string request = First)
     {
-        var wake = (await w.Wakes.Find(First, Token)).Value!;
+        var wake = (await w.Wakes.Find(request, Token)).Value!;
         return (wake.State, wake.Tries);
     }
 
