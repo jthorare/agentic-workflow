@@ -14,6 +14,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     private string _head = string.Empty;
     private CancellationTokenSource? _work;
     private ReviewRunResult? _result;
+    private IReadOnlyList<ReviewFindingViewModel> _findings = [];   // of _result, made once: a redraw keeps the same ones, with a comment being edited or posted
     private string _resultRun = string.Empty;
     private string _repo = string.Empty;
     private int _number;
@@ -115,10 +116,10 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     {
         var current = !result.Moved && string.Equals(result.Head, _head, StringComparison.OrdinalIgnoreCase);
         Drawing?.Invoke(this, EventArgs.Empty);
-        var unplaced = diff.ShowFindings(current ? result.Findings : []);
-        Above = current ? unplaced : result.Findings;
-        Place(result, current, Above);
-        Status = result.Words(current);
+        var unplaced = diff.ShowFindings(current ? _findings : []);
+        Above = current ? unplaced : _findings;
+        Place(current, Above);
+        Status = Words(result, current);
     }
 
     private void Apply(WorkflowRunView run)
@@ -128,16 +129,14 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
             DropFindings();
         }
 
-        if (IsGoing(run.Status))
+        if (ReviewRunResult.IsGoing(run.Status))
         {
             Status = Labels.ReviewRunRunning;
             return;
         }
 
-        // why: an ended run doesn't change, so a second read of it keeps the findings, with a comment being edited or posted
-        if (string.Equals(run.Status, "succeeded", StringComparison.Ordinal) && (_result is not null && string.Equals(run.Id, _resultRun, StringComparison.Ordinal) ? _result : ReviewRunResult.Read(run)) is { } result)
+        if (string.Equals(run.Status, "succeeded", StringComparison.Ordinal) && ResultOf(run) is { } result)
         {
-            (_result, _resultRun) = (result, run.Id);
             Draw(result);
             return;
         }
@@ -145,5 +144,42 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
         Status = Labels.ReviewRunEnded(run.Status, run.Error);
     }
 
-    private static bool IsGoing(string status) => string.Equals(status, "running", StringComparison.Ordinal) || string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal);
+    // why: an ended run doesn't change, so a second read of it keeps the findings, with a comment being edited or posted
+    private ReviewRunResult? ResultOf(WorkflowRunView run)
+    {
+        if (_result is not null && string.Equals(run.Id, _resultRun, StringComparison.Ordinal))
+        {
+            return _result;
+        }
+
+        if (ReviewRunResult.Read(run) is not { } read)
+        {
+            return null;
+        }
+
+        (_result, _resultRun) = (read, run.Id);
+        _findings = [.. read.Findings.Select(static f => new ReviewFindingViewModel(f.Path, f.Line, f.Severity, f.Reason, f.NamedPath, f.NamedLine, f.Comment))];
+        return read;
+    }
+
+    // The verdict, the number of findings, and what was not read.
+    private static string Words(ReviewRunResult result, bool current)
+    {
+        var parts = new List<string>
+        {
+            current ? Labels.ReviewVerdict(result.Verdict, result.Reason) : Labels.ReviewMadeFor(result.Head),
+            Labels.ReviewCount(result.Findings.Count, partly: result.More > 0 || result.Unread.Count > 0),
+        };
+        if (result.More > 0)
+        {
+            parts.Add(Labels.ReviewMore(result.More));
+        }
+
+        if (result.Unread.Count > 0)
+        {
+            parts.Add(Labels.ReviewUnread(result.Unread));
+        }
+
+        return string.Join(' ', parts);
+    }
 }
