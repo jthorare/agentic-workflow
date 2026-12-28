@@ -149,7 +149,7 @@
           <Button x:Name="OlderAgain" Classes="phone small" HorizontalAlignment="Center" Focusable="False" Click="OnOlderAgain" IsVisible="{Binding HasOlderFailed}"
                   AutomationProperties.Name="{Binding OlderNote}" AutomationProperties.LiveSetting="Polite">
             <Button.GestureRecognizers>
-              <ScrollGestureRecognizer CanVerticallyScroll="True" IsScrollInertiaEnabled="True" />
+              <ScrollGestureRecognizer CanVerticallyScroll="True" IsScrollInertiaEnabled="False" />
             </Button.GestureRecognizers>
             <TextBlock Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" />
           </Button>
