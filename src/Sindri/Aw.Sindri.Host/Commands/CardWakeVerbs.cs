@@ -115,6 +115,6 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         var seat = answer.Value.Value;
         return parsed.Has("--json")
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{seat.Occupant} {seat.State}  route {seat.Route}  seat {seat.Generation}  waiting {seat.Queued}\n"), 0).ConfigureAwait(false);
+            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{seat.Occupant} {seat.State}{AgentsText.OwnWork(seat.BackgroundSince)}  route {seat.Route}  seat {seat.Generation}  waiting {seat.Queued}\n"), 0).ConfigureAwait(false);
     }
 }

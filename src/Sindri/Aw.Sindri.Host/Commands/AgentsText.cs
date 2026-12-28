@@ -117,7 +117,12 @@ internal static class AgentsText
     private static string State(SessionRow row) =>
         row.State == SessionState.Asking && row.Asking is { } asking
             ? "ASKING · " + asking.Reason.ToString().ToLowerInvariant() + (asking.Tool is { } tool ? " · " + tool : string.Empty)
-            : row.State.ToString().ToUpperInvariant();
+            : row.State.ToString().ToUpperInvariant() + OwnWork(row.BackgroundSince);
+
+    /// <summary>What follows the word 'idle' of an agent whose own background work runs; empty when none runs.</summary>
+    /// <param name="since">Since when it runs.</param>
+    /// <returns>The words.</returns>
+    internal static string OwnWork(DateTimeOffset? since) => since is { } at ? " · work runs in the background since " + Time(at) : string.Empty;
 
     private static void Field(StringBuilder text, string name, string? value)
     {

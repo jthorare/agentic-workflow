@@ -33,7 +33,7 @@ internal static partial class BoardTools
     private static Tool AgentGetTool { get; } = new()
     {
         Name = AgentGet,
-        Description = "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get. 'lastFailure' says why the last start failed; a wake still works.",
+        Description = "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get. 'lastFailure' says why the last start failed; a wake still works. 'backgroundSince' says since when an idle agent's own background work runs: it goes on by itself, so the card is not free.",
         InputSchema = ContextTools.Schema(new JsonObject { ["card"] = CardIdProp }, required: ["card"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
@@ -66,6 +66,6 @@ internal static partial class BoardTools
         }
 
         var read = await services.GetRequiredService<IService<GetCardAgentRequest, CardAgentSeat>>().Handle(new GetCardAgentRequest(card.Value), ct).ConfigureAwait(false);
-        return McpResults.From(services, read, static r => $"{r.Occupant} {r.State}, route {r.Route}", FencePlan.BoardCard);
+        return McpResults.From(services, read, static r => $"{r.Occupant} {r.State}{Commands.AgentsText.OwnWork(r.BackgroundSince)}, route {r.Route}", FencePlan.BoardCard);
     }
 }
