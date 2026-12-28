@@ -14,13 +14,22 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     private const double BodySize = 17;
 
     private readonly List<NSObject> _watches = [];
+    private readonly PhoneNotices _notices = new();
     private PhoneApp? _app;
     private SwitcherCover? _cover;
+
+    /// <summary>iOS answers the registration with this phone's address.</summary>
+    [Export("application:didRegisterForRemoteNotificationsWithDeviceToken:")]
+    public void Registered(UIApplication application, NSData deviceToken) => _notices.Registered(deviceToken);
+
+    /// <summary>iOS could not get an address. Its reason is not kept.</summary>
+    [Export("application:didFailToRegisterForRemoteNotificationsWithError:")]
+    public void NotRegistered(UIApplication application, NSError error) => _notices.Registered(token: null);
 
     /// <inheritdoc />
     protected override AppBuilder CreateAppBuilder()
     {
-        var app = new PhoneApp(Composition.Ports());
+        var app = new PhoneApp(Composition.Ports(_notices));
         _app = app;
         _cover = new SwitcherCover(new CoverViews(() => (app.CanvasOf(ThemeVariant.Light), app.CanvasOf(ThemeVariant.Dark))), app.Drawn);
         Watch();

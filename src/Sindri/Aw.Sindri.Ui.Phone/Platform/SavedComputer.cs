@@ -31,4 +31,13 @@ public sealed record SavedComputer(Computer Computer, bool HasKey = false, DateT
 
     /// <summary>Gets the start of an agent sent there and not settled, or null.</summary>
     internal SentStart? StartSent { get; init; }
+
+    /// <summary>Gets a value indicating whether the person turned this computer's notifications on. A new one is off.</summary>
+    public bool WantsNotices { get; init; }
+
+    /// <summary>Gets a value indicating whether the computer may hold this phone's address for notifications. The address itself is never saved.</summary>
+    public bool MayHoldAddress { get; init; }
+
+    /// <summary>Gets a value indicating whether the computer said, at the last call, that it has the address.</summary>
+    public bool AddressConfirmed { get; init; }
 }
