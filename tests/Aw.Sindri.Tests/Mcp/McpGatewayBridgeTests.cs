@@ -53,7 +53,7 @@ public sealed class McpGatewayBridgeTests
     public async Task A_down_Sindri_is_retried_and_the_client_hears_list_changed_once_it_is_back()
     {
         var calls = 0;
-        var server = new FakeSindri { Reply = _ => Interlocked.Increment(ref calls) <= 3 ? throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") : Json("""{"jsonrpc":"2.0","id":9,"result":{"content":[]}}""") };
+        var server = new FakeSindri { Delay = TimeSpan.FromMilliseconds(200), Reply = _ => Interlocked.Increment(ref calls) <= 3 ? throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") : Json("""{"jsonrpc":"2.0","id":9,"result":{"content":[]}}""") };
         var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{}}""");
 
         var lines = Lines(output);
