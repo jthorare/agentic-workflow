@@ -1003,3 +1003,22 @@ override Aw.Sindri.Core.Events.BoardLayoutUpdated.GetHashCode() -> int
 override Aw.Sindri.Core.Events.BoardLayoutUpdated.ToString() -> string!
 static Aw.Sindri.Core.Events.BoardLayoutUpdated.operator !=(Aw.Sindri.Core.Events.BoardLayoutUpdated? left, Aw.Sindri.Core.Events.BoardLayoutUpdated? right) -> bool
 static Aw.Sindri.Core.Events.BoardLayoutUpdated.operator ==(Aw.Sindri.Core.Events.BoardLayoutUpdated? left, Aw.Sindri.Core.Events.BoardLayoutUpdated? right) -> bool
+Aw.Sindri.Core.Events.BoardColumnRename
+Aw.Sindri.Core.Events.BoardColumnRename.<Clone>$() -> Aw.Sindri.Core.Events.BoardColumnRename!
+Aw.Sindri.Core.Events.BoardColumnRename.Apply(string? column) -> string?
+Aw.Sindri.Core.Events.BoardColumnRename.BoardColumnRename(string! From, string! To) -> void
+Aw.Sindri.Core.Events.BoardColumnRename.Deconstruct(out string! From, out string! To) -> void
+Aw.Sindri.Core.Events.BoardColumnRename.Equals(Aw.Sindri.Core.Events.BoardColumnRename? other) -> bool
+Aw.Sindri.Core.Events.BoardColumnRename.From.get -> string!
+Aw.Sindri.Core.Events.BoardColumnRename.From.init -> void
+Aw.Sindri.Core.Events.BoardColumnRename.To.get -> string!
+Aw.Sindri.Core.Events.BoardColumnRename.To.init -> void
+override Aw.Sindri.Core.Events.BoardColumnRename.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Events.BoardColumnRename.GetHashCode() -> int
+override Aw.Sindri.Core.Events.BoardColumnRename.ToString() -> string!
+static Aw.Sindri.Core.Events.BoardColumnRename.operator !=(Aw.Sindri.Core.Events.BoardColumnRename? left, Aw.Sindri.Core.Events.BoardColumnRename? right) -> bool
+static Aw.Sindri.Core.Events.BoardColumnRename.operator ==(Aw.Sindri.Core.Events.BoardColumnRename? left, Aw.Sindri.Core.Events.BoardColumnRename? right) -> bool
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Column.get -> Aw.Sindri.Core.Events.BoardColumnRename?
+Aw.Sindri.Core.Events.BoardLayoutUpdated.Column.init -> void
+Aw.Sindri.Core.Boards.BoardRow.ColumnsRevision.get -> int
+Aw.Sindri.Core.Boards.BoardRow.ColumnsRevision.init -> void

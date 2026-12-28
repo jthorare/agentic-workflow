@@ -35,7 +35,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
             EventTypes.BoardAssigneeSet => Edit<BoardAssigneeSet, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Assignee = p.Assignee }, cancellationToken),
             EventTypes.BoardAssigneeSynced => Edit<BoardAssigneeSynced, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), (b, p) => b with { Members = p.Members, Snapshot = p.Snapshot, SyncedAt = at }, cancellationToken),
             EventTypes.BoardSettingsUpdated => Edit<BoardSettingsUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { AutoMove = p.AutoMove }, cancellationToken),
-            EventTypes.BoardLayoutUpdated => Edit<BoardLayoutUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Name = p.Name ?? b.Name, Icon = p.SetIcon ? p.Icon : b.Icon }, cancellationToken),
+            EventTypes.BoardLayoutUpdated => Layout(recorded, rows, cancellationToken),
             EventTypes.BoardArchived => Edit<BoardArchived, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Archived = p.Archived }, cancellationToken),
             EventTypes.BoardBindingSaved or EventTypes.BoardColumnRuleSaved => SavedBinding(recorded, rows, at, cancellationToken),
             EventTypes.BoardBindingStateSet => Edit<BoardBindingStateSet, BoardBindingRow>(recorded, rows, static p => (ViewNames.BoardBindings, p.Id.Value), (b, p) => b with { Paused = p.Paused, Disabled = p.Disabled, Revision = Math.Max(b.Revision, p.Revision), UpdatedAt = at }, cancellationToken),
@@ -50,6 +50,43 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
             EventTypes.BoardPrClosed => Closed(recorded, rows, cancellationToken),
             _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
         };
+    }
+
+    // why: rules name their column, so a renamed one takes them with it; their revision stays, so a run in flight still moves its card
+    private async ValueTask<Result<Unit>> Layout(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+    {
+        var edited = await Edit<BoardLayoutUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => WithLayout(b, p), cancellationToken).ConfigureAwait(false);
+        var payload = events.Payload<BoardLayoutUpdated>(recorded);
+        if (edited.IsError || payload.IsError || payload.Value.Column is not { } rename)
+        {
+            return edited;
+        }
+
+        var held = await rows.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, payload.Value.Board.Value, cancellationToken).ConfigureAwait(false);
+        if (held.IsError)
+        {
+            return held.Error;
+        }
+
+        foreach (var rule in held.Value)
+        {
+            var renamed = rule with { Column = rename.Apply(rule.Column)!, OutcomeDestination = rename.Apply(rule.OutcomeDestination) };
+            var put = await rows.Put(ViewNames.BoardBindings, rule.Id.Value, renamed, cancellationToken).ConfigureAwait(false);
+            if (put.IsError)
+            {
+                return put.Error;
+            }
+        }
+
+        return Unit.Value;
+    }
+
+    private static BoardRow WithLayout(BoardRow board, BoardLayoutUpdated written)
+    {
+        var after = board with { Name = written.Name ?? board.Name, Icon = written.SetIcon ? written.Icon : board.Icon };
+        return written.Column is not { } rename
+            ? after
+            : after with { Columns = [.. board.Columns.Select(c => rename.Apply(c)!)], ColumnsRevision = board.ColumnsRevision + 1 };
     }
 
     private static (string View, string Key) Worktree(WorktreeId worktree) => (ViewNames.Worktrees, worktree.Value);

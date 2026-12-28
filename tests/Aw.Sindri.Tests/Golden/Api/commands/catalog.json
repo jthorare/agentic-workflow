@@ -3187,7 +3187,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/layout",
-      "cli": "sindri board layout <board> [--name <name>] [--icon <icon>] [--clear-icon]",
+      "cli": "sindri board layout <board> [--name <name>] [--icon <icon>] [--clear-icon] [--rename-column <column> --to <name>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

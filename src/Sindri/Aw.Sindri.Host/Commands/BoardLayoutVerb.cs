@@ -1,19 +1,20 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
-/// <summary>'sindri board layout &lt;board&gt; [--name N] [--icon I | --clear-icon] [--json] [--no-start]' (issue 6105).</summary>
+/// <summary>'sindri board layout &lt;board&gt; [--name N] [--icon I | --clear-icon] [--rename-column C --to N] [--json] [--no-start]' (issue 6105).</summary>
 internal sealed class BoardLayoutVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    internal const string Usage = "board layout <board> [--name <name>] [--icon <icon> | --clear-icon] [--json] [--no-start]";
+    internal const string Usage = "board layout <board> [--name <name>] [--icon <icon> | --clear-icon] [--rename-column <column> --to <name>] [--json] [--no-start]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
-        if (Parse(args) is not { Board: { } board } command || (command.Name is null && command.Icon is null))
+        if (Parse(args) is not { Board: { } board } command || (command.Name is null && command.Icon is null && command.From is null) || (command.From is null) != (command.To is null))
         {
             return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + Usage)).ConfigureAwait(false);
         }
@@ -23,7 +24,7 @@ internal sealed class BoardLayoutVerb(ControlPlaneClient client, Output output, 
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var body = new BoardEndpoints.SetBoardLayoutBody(command.Icon, command.Icon is not null, command.Name);
+        var body = new BoardEndpoints.SetBoardLayoutBody(command.Icon, command.Icon is not null, command.Name, command.From is { } from && command.To is { } to ? new BoardColumnRename(from, to) : null);
         var answer = await client.Post<BoardEndpoints.SetBoardLayoutBody, BoardSettingsResponse>($"/sindri/boards/{Uri.EscapeDataString(board)}/layout", body, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
@@ -42,7 +43,7 @@ internal sealed class BoardLayoutVerb(ControlPlaneClient client, Output output, 
         for (var i = 0; i < args.Length && parsed is not null; i++)
         {
             var word = args[i];
-            parsed = word is "--name" or "--icon" ? Valued(parsed, word, args, ref i) : Alone(parsed, word);
+            parsed = word is "--name" or "--icon" or "--rename-column" or "--to" ? Valued(parsed, word, args, ref i) : Alone(parsed, word);
         }
 
         return parsed;
@@ -70,7 +71,12 @@ internal sealed class BoardLayoutVerb(ControlPlaneClient client, Output output, 
             return parsed.Name is null ? parsed with { Name = value } : null;
         }
 
-        return parsed.Icon is null ? parsed with { Icon = value } : null;
+        return flag switch
+        {
+            "--rename-column" => parsed.From is null ? parsed with { From = value } : null,
+            "--to" => parsed.To is null ? parsed with { To = value } : null,
+            _ => parsed.Icon is null ? parsed with { Icon = value } : null,
+        };
     }
 
     private sealed record Parsed
@@ -80,6 +86,10 @@ internal sealed class BoardLayoutVerb(ControlPlaneClient client, Output output, 
         public string? Name { get; init; }
 
         public string? Icon { get; init; }
+
+        public string? From { get; init; }
+
+        public string? To { get; init; }
 
         public bool Json { get; init; }
 
