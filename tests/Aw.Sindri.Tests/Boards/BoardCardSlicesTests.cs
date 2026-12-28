@@ -212,6 +212,7 @@ public sealed class BoardCardSlicesTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("#5230 some title", "GH-5230")]
     [InlineData("https://github.com/acme/api/issues/41 login times out", "GH-41")]
+    [InlineData("https://github.com/acme/api/issues/41#issuecomment-345 login times out", "GH-41")]
     [InlineData("Fix the #2 crash", null)]
     public async Task A_typed_title_that_names_an_issue_gives_the_card_its_key(string title, string? key)
     {

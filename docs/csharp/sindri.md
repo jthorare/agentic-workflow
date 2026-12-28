@@ -1021,13 +1021,13 @@ A card made by hand from an issue key (the add box, `sindri session bind --issue
 
 ### Adding an issue from the add box
 
-A title that is only an issue key or an issue link makes the card of that issue, with the issue's title and key: `AW-12` or a Linear issue link, and `#34`, `GH-34` or a GitHub issue link of the board's repository. Any other text is a plain title. So is a GitHub link to another repository, and any GitHub link on a board that names no repository.
+A title that is only an issue key or an issue link makes the card of that issue, with the issue's title and key: `AW-12` or a Linear issue link, and `#34`, `GH-34` or a GitHub issue link of the board's repository. A link may end in a query or a comment anchor, such as `#issuecomment-345`. Any other text is a plain title. So is a GitHub link to another repository, and any GitHub link on a board that names no repository.
 
 1. The board has a card of that issue: that card stays as it is.
 2. The card was removed, or cleanup archived it: it comes back in the column you typed in.
 3. The board has no card: Sindri adds one. When no tracker gives a title within 3 seconds, the card keeps the text you pasted.
 
-In the app's add box you can write on after an issue link, on the same line or below it. The link makes the issue's card, and your text goes into its notes. A link further on in the text changes nothing.
+In the app's add box you can write on after an issue link, on the same line or below it. The link makes the issue's card, and your text goes into its notes. A link with a query or a comment anchor goes into the notes too, because it names the comment. A link further on in the text changes nothing.
 
 A new or returning card of a closed issue goes hands-off, as after a restore, so cleanup leaves it on the board.
 
