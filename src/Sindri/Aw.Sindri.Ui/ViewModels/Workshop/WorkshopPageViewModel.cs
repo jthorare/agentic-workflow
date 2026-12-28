@@ -23,14 +23,15 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     private Uri? _address;
     private string _shownWords = string.Empty;
     private volatile int _remotePort;
+    private int _asked;
     private bool _isShown;
     private bool _isEnding;
 
     /// <summary>Raised when the Workshop shows again.</summary>
     internal event EventHandler? Shown;
 
-    /// <summary>Raised before an address opens: the time to say which ports are Sindri's own.</summary>
-    internal event EventHandler? Opening;
+    /// <summary>Reads which ports are Sindri's own before an address opens; false while nobody can know. Null when no Sindri belongs to this page.</summary>
+    internal Func<Task<bool>>? ReadOwnPorts { get; set; }
 
     /// <summary>The address as typed; it follows the page, unless a person is changing it.</summary>
     public string AddressText { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
@@ -102,7 +103,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         else
         {
             AddressText = _shownWords = LocalAddress.Words(address);
-            Go(address);
+            _ = Go(address);
         }
     }
 
@@ -111,7 +112,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     {
         if (IsFailed && _address is { } address)
         {
-            Go(address);
+            _ = Go(address);
         }
         else
         {
@@ -137,12 +138,13 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         _isShown = shown;
         if (!shown)
         {
+            _asked++;
             TakeOut();
             ShowAll();
         }
         else if (_address is { } address && !IsMissing)
         {
-            Go(address);
+            _ = Go(address);
         }
         else
         {
@@ -173,29 +175,49 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     internal Task Close()
     {
         _isEnding = true;
+        _asked++;
         TakeOut();
         ShowAll();
         return _closing;
     }
 
-    private void Go(Uri address)
+    // Only the newest address opens, and none once the Workshop is left.
+    private async Task Go(Uri address)
     {
         if (_engine is null)
         {
             return;
         }
 
-        Opening?.Invoke(this, EventArgs.Empty);
-        if (IsOwn(address))
+        var asked = ++_asked;
+        var known = ReadOwnPorts?.Invoke() ?? Task.FromResult(true);
+        if (!known.IsCompleted)
         {
-            ShowAll();
-            Say(Labels.WorkshopOwn);
+            Line = Labels.WorkshopOpening(LocalAddress.Words(address));
+            OnChanged(nameof(HasLine));
+        }
+
+        var isKnown = await known.ConfigureAwait(true);
+        if (asked != _asked)
+        {
             return;
         }
 
+        if (!isKnown || IsOwn(address))
+        {
+            ShowAll();
+            Say(isKnown ? Labels.WorkshopOwn : Labels.WorkshopConnecting);
+            return;
+        }
+
+        Load(_engine, address);
+    }
+
+    private void Load(IWebEngine from, Uri address)
+    {
         _address = address;
         (FailedTitle, FailedReason) = (string.Empty, string.Empty);
-        Page ??= OpenPage(_engine);
+        Page ??= OpenPage(from);
         Loading(address);
         ShowAll();
         Page.Go(address);

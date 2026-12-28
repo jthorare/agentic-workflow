@@ -54,6 +54,9 @@ internal static partial class Labels
     /// <summary>The address of the running Sindri, typed or wanted by a page.</summary>
     internal const string WorkshopOwn = "That address is Sindri itself. The Workshop shows other apps.";
 
+    /// <summary>An address asked for before the app is connected to Sindri.</summary>
+    internal const string WorkshopConnecting = "Sindri is still connecting. Open the address again in a moment.";
+
     /// <summary>A page that wants to go to an address that is none.</summary>
     internal const string WorkshopUnreadable = "The page wanted to open an address that Sindri can't read.";
 

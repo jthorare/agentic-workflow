@@ -1087,7 +1087,7 @@ The palette and System's Workshop link open the page. You type an address, and t
 
 - **Addresses.** `LocalAddress` allows `http` and `https` on `localhost`, `127.0.0.1` and `[::1]`. A port alone means `localhost`. The page
   asks it before every navigation: a link, a redirect, a frame and a new window. It cancels any other address and names the site in one line.
-  Both ports of the running Sindri are refused too.
+  Sindri's own address does not open in the Workshop.
 - **Ports.** `IWebEngine` says what to install and opens an `IWebPage`. The tests use `FakeWebEngine`. The desktop head has `SystemWebEngine`,
   the only code that uses `Avalonia.Controls.WebView`. What the page's scripts send is never read.
 - **Offscreen.** On Linux the engine draws into a picture, so sheets and the palette lie over the page. `aw-ui-driver screenshot` shows that
