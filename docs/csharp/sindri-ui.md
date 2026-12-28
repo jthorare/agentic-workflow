@@ -991,7 +991,9 @@ The rows page (`Views/Home/HomeRowsPage`) shows while Settings' "Home as rows" i
 
 A Sindri that serves no `sources` and no `decision` gets the page as it was: no quiet line, no next action.
 
-**Keys.** `/` focuses the first filter. J or K focuses the first row; in the list, the list's own keys walk it. Esc clears the filters, as the last Esc layer, after an open sheet. Focus stays on the same row when a refresh reorders the list. The panels' row keys (A, X, Y, Enter) do nothing while the rows show, so they never act on a hidden row.
+**Keys.** `/` focuses the first filter. J or K focuses the first row; in the list, the list's own keys walk it. Esc clears the filters, as the last Esc layer, after an open sheet. Focus stays on the same row when a refresh reorders the list.
+
+**A read changes only what differs.** The same tabs, group heads and rows stay, so the focus, the scroll offset and a folded group stay too. A group that empties and fills again keeps its fold until the app closes. J and K go to the first row of a group that is not folded. A focused head whose group left hands the focus to the head or row now at its place. A focused Minion tab that left hands it to All. A screen reader hears nothing for a row whose words did not change. The panels' row keys (A, X, Y, Enter) do nothing while the rows show, so they never act on a hidden row.
 
 ## PR 18a: the Connections and Memory pages
 

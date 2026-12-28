@@ -42,6 +42,37 @@ internal sealed partial class RowList
 
     private IRowItem? FocusedRow() => (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual)?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext as IRowItem;
 
+    // The run index of the focused head when its group is about to leave; -1 otherwise.
+    private int LeavingHead()
+    {
+        if ((TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual)?.FindAncestorOfType<RowGroupHeader>(includeSelf: true)?.Group is not { } group
+            || ItemsSource?.OfType<IRowGroup>().Contains(group) == true)
+        {
+            return -1;
+        }
+
+        var state = _run.States.FirstOrDefault(s => ReferenceEquals(s.Group, group));
+        return state is null ? -1 : _run.HeaderIndex(state);
+    }
+
+    // A focused head left with its group: focus goes to the head or row now at its place, or to the last one.
+    private void FocusPlace(int index)
+    {
+        if (!_attached)
+        {
+            return;
+        }
+
+        if (ItemCount > 0)
+        {
+            RowKeys.FocusRow(this, Math.Min(index, ItemCount - 1));
+        }
+        else
+        {
+            _ = Focus(NavigationMethod.Directional);
+        }
+    }
+
     // Focus stays on its row; when that row left, it goes to the row now at its place, or the one before it.
     private void RestoreCursor()
     {
