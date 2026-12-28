@@ -47,6 +47,30 @@ public sealed class PhoneStorageTests
     }
 
     [Fact]
+    public void The_removed_installs_come_back_and_an_older_file_has_none()
+    {
+        var data = PhoneData.New with { Removed = [FakeComputer.OtherInstall.Value] };
+
+        Assert.Equal(data.Removed, PhoneStorage.ReadPhone(PhoneStorage.Write(data)).Data!.Removed);
+        Assert.Empty(PhoneStorage.ReadPhone("{\"computers\":[],\"lockOn\":false,\"lockAfterSeconds\":0,\"version\":1}"u8).Data!.Removed);
+    }
+
+    [Fact]
+    public void The_last_8_removed_installs_are_kept()
+    {
+        var store = new InMemoryPhoneStore();
+        var book = new PhoneBook(store);
+        var installs = Enumerable.Range(1, 9).Select(static n => InstallId.Create(new string((char)('0' + n), 32)).Value).ToArray();
+
+        foreach (var install in installs)
+        {
+            book.Remove(PhoneRig.Studio.Id, install);
+        }
+
+        Assert.Equal(installs.Skip(1).Select(static i => i.Value), store.Data.Removed);
+    }
+
+    [Fact]
     public void Each_computers_switch_and_what_it_holds_are_kept()
     {
         var data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { WantsNotices = true, MayHoldAddress = true, AddressConfirmed = true }] };

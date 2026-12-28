@@ -84,6 +84,7 @@ internal sealed partial class PhoneScreens
     internal void ShowComputers()
     {
         _session.Password.Clear();
+        (_toNeedsYou, _computers.TapLine) = (null, string.Empty);
         Fill();
         Open(_computers);
     }
@@ -100,6 +101,7 @@ internal sealed partial class PhoneScreens
     /// <returns>Ends when the sign-in stopped.</returns>
     internal async Task Leave()
     {
+        _toNeedsYou = null;   // a tap counts for the visit it was made in
         _link.Away(away: true);
         _session.Password.Clear();
         if (_session is { IsSigningInWithPassword: true, Current: { } computer })
@@ -151,6 +153,7 @@ internal sealed partial class PhoneScreens
 
     private Task Start(Computer computer, Func<Task> call)
     {
+        _computers.TapLine = string.Empty;
         _session.Pick(computer);
         return Go(call);
     }
@@ -172,6 +175,7 @@ internal sealed partial class PhoneScreens
     private void Follow()
     {
         _link.Follow();
+        ShowTapped();
         Listener?.Invoke();
     }
 

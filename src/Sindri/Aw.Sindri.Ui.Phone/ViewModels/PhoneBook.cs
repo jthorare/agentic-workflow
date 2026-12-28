@@ -9,6 +9,8 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// </summary>
 internal sealed class PhoneBook(IPhoneStore store)
 {
+    private const int RemovedKept = 8;
+
     private readonly Lock _lock = new();
     private PhoneData _data = store.Load();
 
@@ -114,11 +116,14 @@ internal sealed class PhoneBook(IPhoneStore store)
 
     /// <summary>Takes a computer off the list.</summary>
     /// <param name="id">Which computer.</param>
-    internal void Remove(ComputerId id)
+    /// <param name="install">The install it was paired with, kept so that a late notification of it can be named; null when unknown.</param>
+    internal void Remove(ComputerId id, InstallId? install = null)
     {
         lock (_lock)
         {
-            Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)] });
+            // The last few installs that were removed: a notification of theirs can still arrive, and the phone says whose it is not.
+            IReadOnlyList<string> removed = install is { } gone ? [.. _data.Removed.Where(r => !string.Equals(r, gone.Value, StringComparison.Ordinal)).TakeLast(RemovedKept - 1), gone.Value] : _data.Removed;
+            Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)], Removed = removed });
             store.ForgetChats(id.Value);
         }
     }

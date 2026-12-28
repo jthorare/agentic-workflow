@@ -116,8 +116,11 @@ public sealed partial class ComputerLink
         return _box.Current;
     }
 
-    // For a test: whether a dial that no person asked for is asked and not over. It is set in the call that asks.
-    internal bool IsDialPending
+    /// <summary>
+    /// Gets a value indicating whether a dial that no person asked for is asked and not over. It is set in the call that asks, so it covers the time before the
+    /// state says that a dial runs; a <see cref="Connect"/> in that time can be refused as busy.
+    /// </summary>
+    public bool IsDialPending
     {
         get
         {

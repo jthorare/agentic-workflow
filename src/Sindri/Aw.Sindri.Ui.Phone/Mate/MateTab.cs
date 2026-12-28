@@ -43,6 +43,8 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
     /// <inheritdoc />
     public PhoneCommand Reload => Mate.Reload;
 
+    bool IPhoneTab.HoldsText => Chat.Draft.Length > 0;
+
     /// <summary>Gets what opens the terminal.</summary>
     public PhoneCommand OpenTerminal { get; }
 

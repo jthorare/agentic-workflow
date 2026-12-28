@@ -17,6 +17,7 @@ public sealed class PhoneApp : Application
 {
     private readonly PhonePorts? _ports;
     private PhoneViewModel? _phone;
+    private string? _tapped;
 
     /// <summary>The theme only: for the XAML loader and the headless tests.</summary>
     public PhoneApp()
@@ -46,6 +47,7 @@ public sealed class PhoneApp : Application
             AvaloniaSynchronizationContext.InstallIfNeeded();
             _phone = new PhoneViewModel(_ports, PhoneTabs.All);
             lifetime.MainView = new PhoneView { DataContext = _phone };
+            _ = _phone.Tapped(_tapped);   // a tap that started the app
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -58,6 +60,25 @@ public sealed class PhoneApp : Application
     /// <summary>The app is on the screen again.</summary>
     /// <returns>Ends when the link was told.</returns>
     public Task Return() => _phone?.Return() ?? Task.CompletedTask;
+
+    /// <summary>The person tapped a notification.</summary>
+    /// <param name="note">The word the notification carries.</param>
+    /// <returns>Ends when the tap was followed, or is kept for later.</returns>
+    public Task Tapped(string? note)
+    {
+        if (_phone is { } phone)
+        {
+            return phone.Tapped(note);
+        }
+
+        _tapped = note;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Whether a notification needs no banner, because the person looks at what it is about.</summary>
+    /// <param name="note">The word the notification carries.</param>
+    /// <returns>True when it needs none.</returns>
+    public Task<bool> Covers(string? note) => _phone?.Covers(note) ?? Task.FromResult(false);
 
     /// <summary>The colour behind every screen in one look, for what a head draws itself.</summary>
     /// <param name="look">Light or dark.</param>

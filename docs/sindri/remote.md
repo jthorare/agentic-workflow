@@ -235,7 +235,7 @@ When a question has waited 20 seconds, Sindri sends one notification to each pai
 - A phone unused for 30 days, or revoked, gets none. Nothing is sent after `sindri remote off`, and sends that are still on their way end.
 - A newer count ends the older send to the same phone first.
 - When Apple says an address is gone, Sindri forgets it, unless the phone gave it after Apple's time.
-- A tap does not open anything in particular yet. The notification already carries the computer's install id, which `GET /app/ready` answers, so the app can learn to use it.
+- A tap opens Needs You on the computer the notification came from, after the app's lock. The app finds the computer by the install id the notification carries. An id it does not know does nothing. If the computer was removed from the phone or does not answer, the list of computers says so. One case differs: when the app was already dialling that computer by itself, after a return or an unlock, and that dial fails, the person sees the failure card of that computer. A tap does not move away from a form being filled in, or from text typed for another computer that is not sent yet. While the app shows that computer's Needs You, no banner is shown.
 
 A computer that should send them needs two files in the `apns` folder of the Sindri home:
 

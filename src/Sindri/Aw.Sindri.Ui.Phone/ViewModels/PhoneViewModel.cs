@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The phone app: which screen shows. The screens follow the link; the person's taps only start calls and pick where to be. The lock stands before all of them.</summary>
-internal sealed class PhoneViewModel : ObservableObject
+internal sealed partial class PhoneViewModel : ObservableObject
 {
     private readonly PhonePorts _ports;
     private readonly PhoneBook _book;
@@ -65,6 +65,7 @@ internal sealed class PhoneViewModel : ObservableObject
     /// <returns>Ends when nothing secret is held any more.</returns>
     internal Task Leave()
     {
+        _tap = null;   // a tap counts for the visit it was made in
         _gate.Leave(_ports.Clock.GetUtcNow());
         Changed();
         Session.Suspend();
@@ -100,6 +101,7 @@ internal sealed class PhoneViewModel : ObservableObject
         if (OnScreenAndOpen)
         {
             Session.Resume();
+            await FollowTap().ConfigureAwait(true);
         }
     }
 
@@ -130,6 +132,7 @@ internal sealed class PhoneViewModel : ObservableObject
                 Changed();
                 _screens.Returned();
                 Session.Resume();
+                await FollowTap().ConfigureAwait(true);
             }
         }
     }

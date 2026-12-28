@@ -35,4 +35,17 @@ internal static partial class PhoneLabels
         return $"{computer.Name} didn't say that it forgot this phone's address for notifications, so it stays in the list, with its notifications off. "
             + "If you remove it from this phone only, the address may stay on it until you run 'sindri remote revoke' there.";
     }
+
+    /// <summary>A tapped notification came from a computer that was removed.</summary>
+    internal const string TapFromRemoved = "That notification is from a computer you removed from this phone.";
+
+    /// <summary>A tapped notification's computer didn't answer.</summary>
+    internal static string TapNotReached(Computer computer) => $"Can't reach {computer.Name}. Tap it to try again.";
+
+    /// <summary>A tapped notification's computer has no key from this phone that works.</summary>
+    internal static string TapNoKey(Computer computer) => $"{computer.Name} has no key from this phone. Tap it to sign in.";
+
+    /// <summary>Opening a tapped notification's computer would drop what is typed for another one.</summary>
+    internal static string TapWouldLoseText(Computer computer, Computer typing) =>
+        $"A question waits on {computer.Name}. Opening it drops the text you haven't sent on {typing.Name}.";
 }

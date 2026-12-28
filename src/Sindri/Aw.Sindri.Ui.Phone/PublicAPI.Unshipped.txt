@@ -158,3 +158,7 @@ Aw.Sindri.Ui.Phone.Platform.SavedComputer.MayHoldAddress.get -> bool
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.MayHoldAddress.init -> void
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.WantsNotices.get -> bool
 Aw.Sindri.Ui.Phone.Platform.SavedComputer.WantsNotices.init -> void
+Aw.Sindri.Ui.Phone.Platform.PhoneData.Removed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Ui.Phone.Platform.PhoneData.Removed.init -> void
+Aw.Sindri.Ui.Phone.Views.PhoneApp.Covers(string? note) -> System.Threading.Tasks.Task<bool>!
+Aw.Sindri.Ui.Phone.Views.PhoneApp.Tapped(string? note) -> System.Threading.Tasks.Task!

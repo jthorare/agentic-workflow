@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The frame of a connected computer: its tabs, and the banner that dims them whenever the link isn't up. Old content is never shown as live.</summary>
-internal sealed class HomeViewModel : ObservableObject
+internal sealed partial class HomeViewModel : ObservableObject
 {
     private readonly LiveReads? _live;
     private readonly AwayBanner _banner;

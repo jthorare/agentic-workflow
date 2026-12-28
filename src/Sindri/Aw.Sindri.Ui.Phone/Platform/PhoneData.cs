@@ -14,4 +14,7 @@ public sealed record PhoneData(IReadOnlyList<SavedComputer> Computers, bool Lock
     /// because this phone's key may still be on those computers.
     /// </summary>
     public string? SetAside { get; init; }
+
+    /// <summary>Gets the install ids of the computers removed last, newest at the end.</summary>
+    public IReadOnlyList<string> Removed { get; init; } = [];
 }

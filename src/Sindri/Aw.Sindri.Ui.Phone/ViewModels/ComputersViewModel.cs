@@ -66,6 +66,20 @@ internal sealed class ComputersViewModel : ObservableObject
         private set => Set(ref field, value);
     } = string.Empty;
 
+    /// <summary>Gets why a tapped notification ended on the list, else empty.</summary>
+    public string TapLine
+    {
+        get;
+        internal set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasTapLine));
+        }
+    } = string.Empty;
+
+    /// <summary>Gets a value indicating whether there is such a line.</summary>
+    public bool HasTapLine => TapLine.Length > 0;
+
     /// <summary>Gets what is said when saved computers couldn't be read, else empty.</summary>
     public string SetAsideLine
     {

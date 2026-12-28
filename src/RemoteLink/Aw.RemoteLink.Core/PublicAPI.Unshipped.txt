@@ -591,3 +591,4 @@ Aw.RemoteLink.Core.ComputerLink.HadCredential.get -> bool
 Aw.RemoteLink.Core.ComputerLinks.DisconnectAll() -> System.Threading.Tasks.Task!
 Aw.RemoteLink.Core.ComputerLinks.Resume(Aw.RemoteLink.Core.ComputerId? dial) -> void
 Aw.RemoteLink.Core.ComputerLinks.Suspend() -> void
+Aw.RemoteLink.Core.ComputerLink.IsDialPending.get -> bool
