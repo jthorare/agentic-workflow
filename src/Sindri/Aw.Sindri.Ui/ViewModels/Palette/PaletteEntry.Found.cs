@@ -1,5 +1,6 @@
 using Aw.Sindri.Ui.Api.Search;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.ViewModels.Palette;
 
@@ -9,20 +10,41 @@ internal sealed partial class PaletteEntry
     /// <summary>True for a pull request or issue a search found.</summary>
     internal bool IsFound => Id.StartsWith("pull:", StringComparison.Ordinal) || Id.StartsWith("issue:", StringComparison.Ordinal);
 
-    /// <summary>A pull request's entry, with its repository where a page shows its key; Enter opens its review page.</summary>
+    /// <summary>A pull request's entry, with its repository under it; Enter opens its review page. Sindri keeps only open ones for a search.</summary>
     /// <param name="pull">The pull request.</param>
     /// <returns>The entry.</returns>
     internal static PaletteEntry ForPull(SearchPull pull)
     {
         var number = pull.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        return new("pull:" + pull.Repo + "#" + number, "#" + number + " " + pull.Title, pull.Repo, enabled: true, control: null, page: null) { Link = DeepLink.ForReview(pull.Repo, pull.Number) };
+        var page = pull.Url is { } url ? BoardText.HttpsLink(url) : BoardText.GitHubLink(pull.Repo + "#" + number, "pull");
+        var title = BoardText.Clean(pull.Title);
+        return new("pull:" + pull.Repo + "#" + number, "#" + number + " " + title, key: string.Empty, enabled: true, control: null, page: null)
+        {
+            Link = DeepLink.ForReview(pull.Repo, pull.Number),
+            Title = title,
+            Tag = "#" + number,
+            Detail = Line(BoardText.Clean(pull.Repo), Labels.PalettePullOpen),
+            HeldBy = card => page is not null && card.Link is { } link && SamePage(link, page),
+        };
     }
 
-    /// <summary>An issue's entry, with its state where a page shows its key; Enter opens its sheet.</summary>
+    /// <summary>An issue's entry, with its state under it; Enter opens its sheet.</summary>
     /// <param name="issue">The issue.</param>
     /// <returns>The entry.</returns>
-    internal static PaletteEntry ForIssue(SearchIssue issue) =>
-        new("issue:" + issue.Key, issue.Key + " " + issue.Title, issue.State, enabled: true, control: null, page: null) { Link = new DeepLink(DeepLinkKind.Issue, issue.Key) };
+    internal static PaletteEntry ForIssue(SearchIssue issue)
+    {
+        var title = BoardText.Clean(issue.Title);
+        return new("issue:" + issue.Key, issue.Key + " " + title, key: string.Empty, enabled: true, control: null, page: null)
+        {
+            Link = new DeepLink(DeepLinkKind.Issue, issue.Key),
+            Title = title,
+            Tag = issue.Key,
+            Detail = BoardText.Clean(issue.State),
+            HeldBy = card => card.HasIssue && string.Equals(card.IssueKey, issue.Key, StringComparison.OrdinalIgnoreCase),
+        };
+    }
+
+    private static bool SamePage(Uri one, Uri other) => string.Equals(one.AbsoluteUri.TrimEnd('/'), other.AbsoluteUri.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The offer of a card with the typed title on a board.</summary>
     /// <param name="board">The board's name.</param>

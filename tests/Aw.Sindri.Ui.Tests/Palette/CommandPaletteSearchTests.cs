@@ -1,6 +1,7 @@
 using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Search;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
@@ -14,7 +15,7 @@ namespace Aw.Sindri.Ui.Tests.Palette;
 
 /// <summary>The palette finds pull requests and issues (issue 6088), names what it could not read, and offers a card when nothing is found.</summary>
 [Lane(TestLane.Unit)]
-public sealed class CommandPaletteSearchTests
+public sealed partial class CommandPaletteSearchTests
 {
     private static readonly SearchAnswer _retry = new(
         [new SearchPull("acme/app", 12, "Retry the upload", "https://github.com/acme/app/pull/12")],
@@ -37,9 +38,9 @@ public sealed class CommandPaletteSearchTests
         await Task.Delay(5, Token);
     }
 
-    private async Task<ShellViewModel> Shell()
+    private async Task<ShellViewModel> Shell(params BoardCardView[] more)
     {
-        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_9", "In Progress", "Rate limit the export", issue: "GH-4469")], [], leftBehind: 0, BoardSamples.Github));
+        _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_9", "In Progress", "Rate limit the export", issue: "GH-4469"), .. more], [], leftBehind: 0, BoardSamples.Github));
         _records.Write(A.Record());
         var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_store), new FakeClipboard());
         await shell.Restore(Token);
@@ -68,7 +69,7 @@ public sealed class CommandPaletteSearchTests
 
         Assert.Equal(["Pull requests", "Issues"], shell.Palette.Sections.Select(s => s.Heading), StringComparer.Ordinal);
         Assert.Equal(["#12 Retry the upload", "ENG-12 Retry budget"], Shown(shell), StringComparer.Ordinal);
-        Assert.Equal(["acme/app", "In Progress"], shell.Palette.Entries.Select(e => e.Key), StringComparer.Ordinal);
+        Assert.Equal(["#12", "ENG-12"], shell.Palette.Entries.Select(e => e.Tag), StringComparer.Ordinal);
     }, Token);
 
     [Fact]

@@ -130,16 +130,20 @@ internal sealed partial class CommandPaletteViewModel
             yield break;
         }
 
-        if (found.PullRequests.Count > 0)
-        {
-            yield return new PaletteSection(Labels.PalettePulls, [.. found.PullRequests.Select(PaletteEntry.ForPull)]);
-        }
+        PaletteSection pulls = new(Labels.PalettePulls, [.. found.PullRequests.Select(PaletteEntry.ForPull)]);
+        PaletteSection issues = new(Labels.PaletteIssues, [.. found.Issues.Select(PaletteEntry.ForIssue)]);
 
-        if (found.Issues.Count > 0)
+        // why: the issue with exactly the typed or pasted key stands above a pull request that only names it
+        PaletteSection[] ordered = found.Issues.Any(issue => NamesIssue(query, issue.Key)) ? [issues, pulls] : [pulls, issues];
+        foreach (var section in ordered.Where(static s => s.Entries.Count > 0))
         {
-            yield return new PaletteSection(Labels.PaletteIssues, [.. found.Issues.Select(PaletteEntry.ForIssue)]);
+            yield return section;
         }
     }
+
+    private static bool NamesIssue(string query, string key) =>
+        query.Equals(key, StringComparison.OrdinalIgnoreCase)
+        || (IsLink(query) && (query.Split('?', '#')[0].TrimEnd('/') + "/").Contains("/issue/" + key + "/", StringComparison.OrdinalIgnoreCase));
 
     // only once Sindri has answered and read everything: offered earlier, the card would hold the selection when the results land
     private IEnumerable<PaletteSection> NewCardSection(string query)
