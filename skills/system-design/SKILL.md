@@ -23,7 +23,7 @@ One run turns a project into a status doc (the source of truth), one page per pe
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
 source "$SHARED_DIR/repo-slug.sh"          # sets REPO_SLUG, AW_DIR
 S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/system-design"
-bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/build_prs.py scripts/build_share.py scripts/write_packet.py scripts/draw_diagrams.mjs scripts/tokens_to_css.py scripts/apply_doc_style.py scripts/build_page.py scripts/verify_page.mjs scripts/legibility.mjs || exit 3
+bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/build_prs.py scripts/build_share.py scripts/write_packet.py scripts/packet_cards.py scripts/draw_diagrams.mjs scripts/tokens_to_css.py scripts/apply_doc_style.py scripts/build_page.py scripts/verify_page.mjs scripts/legibility.mjs || exit 3
 SD="$AW_DIR/system-design/<slug>"          # one folder per design = the packet (layout below)
 mkdir -p "$SD"/{prs,diagrams,mockups,shots,share}
 ```
@@ -117,6 +117,7 @@ The map opens and closes the same way on every run:
 11. **Verify.** Render every page, `tdd.html` and the deck included. Each needs 0 broken images, no horizontal scroll at 390px and clean legibility checks. No deck slide may overflow its 16:9 frame. A subagent runs `verify_page.mjs` and reads every screenshot ([Delegation](#delegation)); read its review and open slides of each kind yourself. Fix a legibility finding in the page: split the paragraph, move the spec into a deep-ref or a PR card, add a diagram. Pass `--warn-only` only for a page with no screen and no flow to draw, such as a text appendix, and say so in `status.md`. The script gives metrics; the metrics are not the review.
 12. **Packet.** `python3 -I "$S/scripts/write_packet.py" "$SD" --slug <slug> --title "<title>" [--repo "$(gh repo view --json nameWithOwner -q .nameWithOwner)"]` after the last page and diagram change (omit `--repo` when that `gh` call fails); open `packet.json` and check every path exists. It also writes `doc.md`, the design-doc convention (`docs/conventions/design-docs.md`): generated from `packet.json`, so hand edits are lost on the next run and show as `SND-LIB-017`. EARS criteria are read from `tdd.html` (a list item or table cell that starts with When, While, Where, If or The and holds "shall"), test rows from each card's `## Tests` list or table. Its id is `<slug>-tdd`. Its phases end with the performance sweep and the bug sweep. A warning that the first section is not `<section id="roi">` means the ROI plan is missing or out of place: fix the TDD and rerun. Then run "The check" from `_shared/design-doc-front-matter.md` with `OUT="$SD/doc.md"`; an error there is fixed in the packet (or the card), then rerun this step.
 13. **Tracker last.** Create issues only after the owner approves scope and pages, in whatever state the project's tracker uses for "not started".
+14. **Cards, only when the person or the card's notes ask for them.** Read your own board card (`mcp: sindri/board_card_get`) for its board id (when you know no card of yours, ask the person for the board id), run `python3 -I "$S/scripts/packet_cards.py" "$SD" --board <board id>`, and report the printed lines. New cards go to the board's first column; start none of them: a person starts each wave.
 
 ## Revision mode
 

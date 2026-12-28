@@ -106,7 +106,8 @@ public sealed class McpGatewayBridgeTests
 
         input.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""");
         await Eventually(() => Lines(output.ToString()).Length >= 1);
-        await Task.Delay(150, Token);   // a few polls with an unchanged list
+        // The polls run one after the other: at the third, the bridge holds the first list and has compared it once.
+        await Eventually(() => server.Requests.Where(static r => r.Method == "tools/list").Skip(2).Any());
         Assert.DoesNotContain("list_changed", output.ToString(), StringComparison.Ordinal);
         tools = """[{"name":"toolkit_new"}]""";
         await Eventually(() => output.ToString().Contains("notifications/tools/list_changed", StringComparison.Ordinal));

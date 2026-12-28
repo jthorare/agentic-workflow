@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Aw.Sindri.Ui.ViewModels.Controls"
+             x:Class="Aw.Sindri.Ui.Views.Controls.LastMessageView"
+             x:DataType="ctl:StepMessageViewModel">
+  <!-- What an ended agent said last, as plain text in a popup: the open card (issue 6762) and an ended row of the Agents page (issue 7009) show it. -->
+  <StackPanel Spacing="8" Width="420" AutomationProperties.Name="{Binding HeadingText}">
+    <TextBlock Classes="body-strong" Text="{Binding TitleText}" IsVisible="{Binding HasTitle}" TextWrapping="Wrap" />
+    <TextBlock Classes="caption subtle" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+    <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasText}">
+      <SelectableTextBlock x:Name="LastMessageText" Classes="body" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,0,12,0" />
+    </ScrollViewer>
+    <Button HorizontalAlignment="Left" Content="{Binding LoadText}" Click="OnLoad" IsVisible="{Binding CanLoad}" AutomationProperties.Name="{Binding LoadText}" />
+  </StackPanel>
+</UserControl>

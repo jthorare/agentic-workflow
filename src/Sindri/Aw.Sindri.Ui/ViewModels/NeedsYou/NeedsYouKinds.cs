@@ -28,6 +28,9 @@ internal static class NeedsYouKinds
     /// <summary>A workflow's question: a row's kind. A click opens the row itself, never its served route (issue 5368).</summary>
     internal const string Question = "question";
 
+    /// <summary>A card's agent that waits for an answer: a row's kind. Its chip says ASKS.</summary>
+    internal const string AgentAsks = "agent-asks";
+
     /// <summary>The kinds of row a server from before the recipe engine went still sends (a desk task, a parked run, a skill wait, a changed recipe): the app does not show them.</summary>
     internal static readonly string[] Retired = ["desk", "park", "skillWaiting", "recipe"];
 

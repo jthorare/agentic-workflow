@@ -76,7 +76,7 @@
       <Setter Property="CornerRadius" Value="{StaticResource Radius.LG}" />
       <Setter Property="Padding" Value="{StaticResource Space.LG.Thickness}" />
     </Style>
-    <Style Selector="TextBlock.muted">
+    <Style Selector="TextBlock.muted, SelectableTextBlock.muted">
       <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
     </Style>
     <Style Selector="TextBlock.subtle, SelectableTextBlock.subtle">

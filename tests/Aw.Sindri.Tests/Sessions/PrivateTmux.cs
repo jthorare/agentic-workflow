@@ -42,7 +42,7 @@ internal sealed class PrivateTmux : IDisposable
             return new PrivateTmux(name, socket, pane);
         }
 
-        _ = Run(name, "kill-server");
+        KillServer(socket);
         RemoveSocket(socket);
         return null;
     }
@@ -60,7 +60,7 @@ internal sealed class PrivateTmux : IDisposable
 
     public void Dispose()
     {
-        _ = Run(_name, "kill-server");   // this -L socket only
+        KillServer(Socket);
         RemoveSocket(Socket);
     }
 
@@ -84,9 +84,25 @@ internal sealed class PrivateTmux : IDisposable
         }
     }
 
-    private static string? Run(string name, params string[] arguments)
+    // By the path the server itself gave, never by its name (#7062); without a path the server ends with its one 'sleep 300'.
+    private static void KillServer(string? socket)
     {
-        var start = new ProcessStartInfo("tmux", ["-L", name, .. arguments]) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        if (socket is { Length: > 0 } && Path.IsPathRooted(socket))
+        {
+            _ = Tmux(["-S", socket, "kill-server"]);
+        }
+    }
+
+    private static string? Run(string name, params string[] arguments) => Tmux(["-L", name, .. arguments]);
+
+    private static string? Tmux(string[] arguments)
+    {
+        var start = new ProcessStartInfo("tmux", arguments)   // tmux-isolation: ok (its two callers give -L with a name of this process, or -S)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
         _ = start.Environment.Remove("TMUX");
         _ = start.Environment.Remove("TMUX_PANE");
         try

@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Lease;
 namespace Aw.Sindri.Tests.Server;
 
 /// <summary>
-/// A lease whose renewals answer with <see cref="RenewError"/> when it is set, and counts them. <see cref="BeforeRenew"/>
+/// A lease whose renewals and reclaims answer with <see cref="RenewError"/> when it is set, and counts them. <see cref="BeforeRenew"/>
 /// runs first, so a test can put a stop in the middle of a renewal; <see cref="BeforeRelease"/> runs before a release.
 /// </summary>
 internal sealed class ScriptedLease(ILease inner) : ILease
@@ -16,6 +16,11 @@ internal sealed class ScriptedLease(ILease inner) : ILease
     public int Renewals => Volatile.Read(ref _renewals);
 
     public Func<LeaseGrant, Task>? BeforeRenew { get; set; }
+
+    /// <summary>Runs while a reclaim is in flight.</summary>
+    public Action? BeforeReclaim { get; set; }
+
+    public Error? ReleaseError { get; set; }
 
     public Action? BeforeRelease { get; set; }
 
@@ -35,11 +40,17 @@ internal sealed class ScriptedLease(ILease inner) : ILease
         return RenewError is { } error ? error : await inner.Renew(grant, cancellationToken).ConfigureAwait(false);
     }
 
+    public async ValueTask<Result<LeaseGrant>> Reclaim(LeaseGrant expired, CancellationToken cancellationToken)
+    {
+        BeforeReclaim?.Invoke();
+        return RenewError is { } error ? error : await inner.Reclaim(expired, cancellationToken).ConfigureAwait(false);
+    }
+
     public ValueTask<Result<Unit>> Release(LeaseGrant grant, CancellationToken cancellationToken)
     {
         BeforeRelease?.Invoke();
         ReleasedWith = cancellationToken;
-        return inner.Release(grant, cancellationToken);
+        return ReleaseError is { } error ? ValueTask.FromResult<Result<Unit>>(error) : inner.Release(grant, cancellationToken);
     }
 
     public ValueTask<Result<LeaseRow?>> Read(CancellationToken cancellationToken) => inner.Read(cancellationToken);

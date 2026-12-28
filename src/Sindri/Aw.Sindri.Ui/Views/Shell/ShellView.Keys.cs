@@ -31,7 +31,7 @@ internal sealed partial class ShellView
             return false;
         }
 
-        // Shift+A marks every Needs-you row seen, from any page.
+        // Shift+A takes the word "new" off the Needs-you rows, from any page.
         if (e is { Key: Key.A, KeyModifiers: KeyModifiers.Shift })
         {
             shell.MarkAllSeen();
@@ -58,7 +58,7 @@ internal sealed partial class ShellView
     }
 
     private static bool KeysBlocked(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e) =>
-        shell is not { IsChromeVisible: true, IsNavigationEnabled: true } || e.Source is TextBox
+        shell is not { IsChromeVisible: true, IsNavigationEnabled: true } || IsTyping(e)
         || AnyLayerOpen(shell)
         || (e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None;
 

@@ -14,16 +14,10 @@ internal static class RecipeSessions
     /// <summary>Runs <paramref name="write"/> in one write transaction and commits it when it succeeds.</summary>
     internal static async ValueTask<Result<T>> Write<T>(LedgerDatabase database, Func<SqliteUnitOfWork, CancellationToken, ValueTask<Result<T>>> write, CancellationToken cancellationToken)
     {
-        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
-        if (writable.IsError)
-        {
-            return writable.Error;
-        }
-
-        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
+        var begun = await database.BeginWrite(cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
-            return LedgerDatabase.Translate(begun.Error);
+            return begun.Error;
         }
 
         await using (begun.Value.ConfigureAwait(false))
