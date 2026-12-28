@@ -8,9 +8,9 @@ CHECK="$ROOT/scripts/check-cs-limits.sh"
 TMP="$(mktemp -d)"
 trap 'rm -r "$TMP"' EXIT
 
-fails=0
 ok() { echo "PASS: $1"; }
-bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
+# a file, not a variable: `... | check` runs in a subshell, which would lose the count
+bad() { echo "FAIL: $1"; : > "$TMP/failed"; }
 
 R="$TMP/repo"
 mkdir -p "$R/src" "$R/tests"
@@ -212,4 +212,4 @@ for args in "--changed --base nope $R" "--base base $R" "--what" "$TMP/missing" 
   [ "$rc" = 2 ] && ok "usage exit 2: ${args//$TMP/TMP}" || bad "rc=$rc for $args"
 done
 
-exit $((fails > 0))
+[ ! -e "$TMP/failed" ]
