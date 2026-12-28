@@ -17,18 +17,13 @@ internal sealed class RemoveComputerViewModel : ObservableObject
     internal RemoveComputerViewModel(Computer computer, bool hasKey, Func<bool, Task<string?>> remove, Func<Task<string?>> hereOnly, Func<Task> cancel)
     {
         (Name, HasKey, KeyPlace, _alsoKey) = (computer.Name, hasKey, PhoneLabels.KeyPlace(computer), hasKey);
-        Remove = new PhoneCommand(async () =>
-        {
-            Problem = null;
-            Problem = await remove(AlsoKey).ConfigureAwait(true);
-        });
-        RemoveHereOnly = new PhoneCommand(async () =>
-        {
-            Problem = null;
-            Problem = await hereOnly().ConfigureAwait(true);
-        });
+        Remove = new PhoneCommand(() => Try(() => remove(AlsoKey)));
+        RemoveHereOnly = new PhoneCommand(() => Try(hereOnly));
         Cancel = new PhoneCommand(cancel);
     }
+
+    /// <summary>Gets what speaks the problem of a press: the same words again change nothing on the screen.</summary>
+    internal Action<string> Say { get; init; } = static _ => { };
 
     /// <summary>Gets the computer's name.</summary>
     public string Name { get; }
@@ -78,4 +73,14 @@ internal sealed class RemoveComputerViewModel : ObservableObject
 
     /// <summary>Gets what Cancel does.</summary>
     public PhoneCommand Cancel { get; }
+
+    private async Task Try(Func<Task<string?>> removal)
+    {
+        Problem = null;
+        Problem = await removal().ConfigureAwait(true);
+        if (Problem is { } why)
+        {
+            Say(why);
+        }
+    }
 }

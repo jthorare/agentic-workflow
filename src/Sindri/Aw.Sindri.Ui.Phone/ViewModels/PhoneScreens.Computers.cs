@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -14,11 +15,25 @@ internal sealed partial class PhoneScreens
     private void ShowForm(FormMode mode, Computer computer)
     {
         _session.Password.Clear();
-        Open(new ComputerFormViewModel(mode, computer, _session.Password, new FormActions(
+        ComputerFormViewModel? form = null;
+        form = new ComputerFormViewModel(mode, computer, _session.Password, new FormActions(
             mode == FormMode.Edit ? Keep : SignIn,
             UseKey,
             () => ShowRemove(computer),
-            ShowComputers)));
+            ShowComputers))
+        {
+            Say = why => SayRefused(form, why),
+        };
+        Open(form);
+    }
+
+    // why: a removal can end after its page was left, or under the lock, and its problem names the computer
+    private void SayRefused(ObservableObject? page, string why)
+    {
+        if (InFront() && ReferenceEquals(_opened, page))
+        {
+            Voice.Say(why, urgent: true);
+        }
     }
 
     private async Task Keep(Computer computer)
@@ -56,7 +71,9 @@ internal sealed partial class PhoneScreens
         }
 
         var line = AuthorizedKeyLine.Render(signer, computer.Id.Value).Value;
-        Open(new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers));
+        KeyLineViewModel? page = null;
+        page = new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers) { Say = why => SayRefused(page, why) };
+        Open(page);
     }
 
     private void ShowRemove(Computer computer)
@@ -81,6 +98,7 @@ internal sealed partial class PhoneScreens
                 return _session.StopRemoval();
             })
         {
+            Say = why => SayRefused(screen, why),
             AddressNote = _book.Find(computer.Id)?.MayHoldAddress == true && _session.StateOf(computer.Id).Phase != LinkPhase.Connected ? PhoneLabels.MayStillHold(computer) : null,
         };
         Open(screen);

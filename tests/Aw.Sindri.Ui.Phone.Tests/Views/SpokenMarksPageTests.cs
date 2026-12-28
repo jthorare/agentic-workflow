@@ -90,6 +90,48 @@ public sealed class SpokenMarksPageTests
         Assert.Equal([(Changed, true)], shown.Said);
     });
 
+    // why: every changed question has the same words, and each card's is news of its own
+    [Fact]
+    public Task A_second_card_whose_question_changes_is_spoken_too() => OnUi(shown =>
+    {
+        var one = Note(Card("a"), words: null);
+        var two = Note(Card("b"), words: null);
+        shown.Rows.Children.Add(one);
+        shown.Rows.Children.Add(two);
+        shown.Open();
+        var changed = Note(Card("a"), Changed);
+        shown.Rows.Children.Remove(one);
+        shown.Rows.Children.Add(changed);
+        shown.Look();
+        shown.Clock.Advance(TimeSpan.FromSeconds(10));
+
+        shown.Rows.Children.Remove(two);
+        shown.Rows.Children.Add(Note(Card("b"), Changed));
+        shown.Look();
+
+        Assert.Equal([(Changed, true), (Changed, true)], shown.Said);
+    });
+
+    // why: the reason of a row that has gone moves to the line at the bottom; it was heard on the card
+    [Fact]
+    public Task Words_that_move_from_a_card_to_a_line_are_not_spoken_again() => OnUi(shown =>
+    {
+        var card = Note(Card("a"), words: null);
+        shown.Rows.Children.Add(card);
+        shown.Open();
+        card.Text = "Refused";
+        shown.Look();
+        shown.Clock.Advance(TimeSpan.FromSeconds(10));
+
+        var line = SpokenPage.Marked(AutomationLiveSetting.Assertive);
+        line.Text = "Refused";
+        shown.Rows.Children.Remove(card);
+        shown.Rows.Children.Add(line);
+        shown.Look();
+
+        Assert.Equal([("Refused", true)], shown.Said);
+    });
+
     private static NeedsYouCard Card(string id) => new("Title", "Line", "Question?", []) { Id = id, Key = id };
 
     private static TextBlock Note(NeedsYouCard card, string? words)

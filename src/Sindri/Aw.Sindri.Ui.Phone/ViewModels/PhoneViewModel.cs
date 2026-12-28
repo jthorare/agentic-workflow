@@ -23,7 +23,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
         Voice = new PhoneVoice(ports.System.Announce, ports.Clock);
-        _screens = new PhoneScreens(ports, _book, Session, OpenLock, tabs) { Listener = Changed, Voice = Voice };
+        _screens = new PhoneScreens(ports, _book, Session, OpenLock, tabs) { Listener = Changed, Voice = Voice, InFront = () => OnScreenAndOpen };
         ports.System.NetworkChanged += (_, _) =>
         {
             Session.NetworkChanged();
