@@ -154,6 +154,11 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
         // nobody sees an ended session's last screen any more, and Show must not open a terminal for it
         _ = _sessions.RemoveAll(static s => string.Equals(s.State, Ended, StringComparison.Ordinal));
+        if (_sessions.Count == 0 && Message.Length == 0)
+        {
+            Message = Loading;   // no pane is left, and the next read has not answered
+        }
+
         if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
         {
             _selected = _sessions.Count > 0 ? _sessions[0].Ref : null;

@@ -26,7 +26,10 @@
       </ItemsControl>
     </ScrollViewer>
     <StackPanel DockPanel.Dock="Top" Margin="16,8" Spacing="8" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-      <TextBlock TextWrapping="Wrap" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
+      <!-- A long sentence scrolls, or "Try again" would be pushed off the closed phone at the largest text. -->
+      <ScrollViewer MaxHeight="160">
+        <TextBlock FontSize="{DynamicResource Phone.Size.Notice}" TextWrapping="Wrap" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
+      </ScrollViewer>
       <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding CanRetry}" />
     </StackPanel>
     <!-- One key row for the panes: the typed one's. It lies outside the panes, so a swipe on it changes no session. -->
@@ -51,8 +54,8 @@
                 </l:NameAndTools>
                 <!-- One line for the wait, always there, so that a question changes no rows of the computer's window. The space holds its height. -->
                 <Panel DockPanel.Dock="Top" Classes="asks-row" Margin="12,0,8,0">
-                  <TextBlock Text=" " FontSize="{DynamicResource Phone.Size.Caption}" AutomationProperties.AccessibilityView="Raw" />
-                  <TextBlock Classes="asks" FontSize="{DynamicResource Phone.Size.Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Ask.Text}"
+                  <TextBlock Text=" " FontSize="{DynamicResource Phone.Size.Banner}" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Classes="asks" FontSize="{DynamicResource Phone.Size.Banner}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Ask.Text}"
                              AutomationProperties.Name="{Binding Ask.Spoken}" IsVisible="{Binding Ask.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </Panel>
                 <ContentControl Classes="screen" Content="{Binding View}" Margin="12,0,8,0" />
