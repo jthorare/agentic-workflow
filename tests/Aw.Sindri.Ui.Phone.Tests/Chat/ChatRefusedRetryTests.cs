@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
@@ -51,7 +52,7 @@ public sealed class ChatRefusedRetryTests : IDisposable
         // why: a route without an answer drops the connection, so nobody knows whether this one arrived
         await chat.Send.Run();
         var bubble = chat.Lines.OfType<ChatBubble>().Last();
-        _sindri.On(route, $$"""{"title":"{{code}}","status":{{(int)status}},"detail":"refused this time"}""", status);
+        _sindri.On(route, $$"""{"title":"{{code}}","status":{{((int)status).ToString(CultureInfo.InvariantCulture)}},"detail":"refused this time"}""", status);
 
         await bubble.Retry.Run();
 
