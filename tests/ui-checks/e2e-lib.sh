@@ -75,7 +75,8 @@ e2e_stub_clis() {
 }
 e2e_cli_calls_ok() {
   local got
-  got="$(sed 's/ *$//' "$OUT/cli-calls.txt" 2> /dev/null | LC_ALL=C sort -u)"
+  # The fixture puts its own stubs ahead of these for serve (#5650), so what serve asked is in the fixture's record.
+  got="$(cat "$OUT/cli-calls.txt" "${AW_SINDRI_HOME:-$OUT}/ui-fixture-agents/calls.txt" 2> /dev/null | sed 's/ *$//' | LC_ALL=C sort -u)"
   [ "$got" != "$E2E_KNOWN_CLI_CALLS" ] || return 0
   LC_ALL=C comm -13 <(printf '%s\n' "$E2E_KNOWN_CLI_CALLS") <(printf '%s\n' "$got") | sed '/^$/d; s/^/unexpected: /'
   LC_ALL=C comm -23 <(printf '%s\n' "$E2E_KNOWN_CLI_CALLS") <(printf '%s\n' "$got") | sed 's/^/never reached the stub: /'
