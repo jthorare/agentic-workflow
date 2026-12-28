@@ -1,6 +1,6 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 
@@ -103,6 +103,6 @@ public sealed class BoardCardsBatchTests
     private static BoardCards Failing(BoardCardsHarness h, int succeed) =>
         new(h.Boards.Views.Views, new AppendFailingLedger(h.Boards.Slice.Store, succeed), h.Boards.Slice.Held, h.Boards.Slice.Events, h.Progress(), new PassThroughScrubber(), h.Gate());
 
-    private static ValueTask<Aw.Kernel.Result<(long Sequence, IReadOnlyList<AddedBoardCard> Cards)>> Add(BoardCards writer, params NewBoardCard[] cards) =>
+    private static ValueTask<Result<(long Sequence, IReadOnlyList<AddedBoardCard> Cards)>> Add(BoardCards writer, params NewBoardCard[] cards) =>
         writer.AddMany(BoardCardsHarness.Work, new AddBoardCardsRequest(BoardCardsHarness.Work.Value, "plan-1", cards), Token);
 }
