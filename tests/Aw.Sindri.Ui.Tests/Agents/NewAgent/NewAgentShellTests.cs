@@ -45,6 +45,17 @@ public sealed class NewAgentShellTests
     }, Token);
 
     [Fact]
+    public Task The_form_offers_what_Sindri_says_this_computer_may_use() => UiThread.Run(async () =>
+    {
+        _server.LastStartAnswer = new(Repo: null, Agent: null) { Agents = ["claude-code"] };
+        var shell = await OnAgents();
+
+        await shell.OpenNewAgent(Token);
+
+        Assert.Equal(["claude-code"], shell.NewAgent.Agents.Select(static a => a.Id), StringComparer.Ordinal);
+    }, Token);
+
+    [Fact]
     public Task A_failed_setup_read_on_a_later_open_keeps_the_repos_that_loaded_before_3888() => UiThread.Run(async () =>
     {
         var shell = await OnAgents();

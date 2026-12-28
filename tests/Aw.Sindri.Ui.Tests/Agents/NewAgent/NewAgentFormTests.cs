@@ -67,6 +67,28 @@ public sealed class NewAgentFormTests
     }
 
     [Fact]
+    public void Only_the_agents_this_computer_may_use_are_offered_and_the_first_is_the_default()
+    {
+        var form = Form();
+
+        form.SetRepos(form.Repos, new NewAgentDefaults(Repo: null, Agent: null) { Agents = ["antigravity", "codex"] });
+
+        Assert.Equal(["Antigravity", "Codex"], form.Agents.Select(static a => a.Label), StringComparer.Ordinal);
+        Assert.Equal("antigravity", form.Agent.Id);
+    }
+
+    [Fact]
+    public void An_agent_that_is_no_longer_allowed_gives_way_also_when_the_person_had_picked_it()
+    {
+        var form = Form();
+        form.Agent = AgentChoice.Codex;
+
+        form.SetRepos(form.Repos, new NewAgentDefaults(Repo: null, Agent: "codex") { Agents = ["claude-code"] });
+
+        Assert.Equal(("claude-code", 1), (form.Agent.Id, form.Agents.Count));
+    }
+
+    [Fact]
     public async Task Esc_closes_the_form_and_n_brings_back_the_same_prompt_repo_agent_and_switch()
     {
         var form = Form();
