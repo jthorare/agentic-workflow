@@ -47,18 +47,23 @@ Also after a compacted session and after your usage came back. You are one long 
 ## The first hour
 
 0. Run `gh api user --jq .login` and compare it with the owner of this repo. If they differ, stop and ask the owner: the other teams don't see messages from another login.
-1. Read, in this order: [the protocol](../protocol.md), [your design](doc.md) (`tdd.html` is the same text with pictures, for people), `docs/ios/mac-handoff.md`, and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
+1. Read, in this order: [the owner's order](../orders/2026-12-28-mac.md), [the protocol](../protocol.md), [your design](doc.md) (`tdd.html` is the same text with pictures, for people), `docs/ios/mac-handoff.md`, and the newest comments on [State of main](https://github.com/jthorare/agentic-workflow/issues/6031) and [Questions for the owner](https://github.com/jthorare/agentic-workflow/issues/6032).
 2. Look for claims on issues with the label `team:mac`, and for open `[validate]` issues.
 3. Open the **installed Sindri** and use it as [own-sindri.md](../own-sindri.md) says. If the owner hasn't set it up on this Mac yet, ask for that in your session. Build the newest main for the simulator. Install nothing on a phone before linux posted the first `good` or `red`. If main does not build, write `broken` on State of main.
 4. Comment `Team: mac | claim` on the issue of your first card.
 
 ## What to build, in this order
 
-**The owner's order of 28 December 2026 decides.** It replaces the older list and [One flow](https://github.com/jthorare/agentic-workflow/issues/6774) for this team. The release comes before new features. Finished means that the owner used it on the real iPhone.
+**[The owner's order of 28 December 2026](../orders/2026-12-28-mac.md) decides.** Read all of it first. It replaces the older list and [One flow](https://github.com/jthorare/agentic-workflow/issues/6774) for this team. The release comes before new features. Finished means used on the real iPhone. Until the release works, the Duo simulator counts, and you say so. At most two of these lists run side by side; list 5 fills the free builders.
 
-1. Merge what is finished: start an agent from the phone (#7039), chat with any agent (#7040), and the rolling lists (#6938).
+1. Merge what is finished: start an agent from the phone (#7039), and chat with any agent (#7040). Their server halves are on main (#7158, #7161); the phone's halves are missing.
 2. Bring a new build to the real iPhone (#6027): the dry run, the upload with the owner's yes, then the hourly run. Then pair the real phone over ssh (#6205).
-3. Repair what the owner meets every day on the phone, one builder each: #7128, #6938 with #7125, typing in a terminal over ssh (#5742), #6763 and #5953.
+3. Repair what the owner meets every day on the phone. One builder each, and each tried on the Duo closed and open:
+   - a refused message is sent twice (#7128)
+   - a finger that stops a rolling list opens a card or the keyboard (#6938, #7125)
+   - typing in a terminal over ssh: measure key to picture, post the number on #5742, then repair what is slow
+   - write to a card's own agent (#6763)
+   - usage left and usage limits (#5953)
 4. Notifications: `prs/pr-08.md` to `prs/pr-10.md`. They need a push key from the owner.
 5. Desktop pieces while the release waits:
    - a board's name and icon, and a card from the menu bar (#6105, not the column names)
@@ -66,13 +71,13 @@ Also after a compacted session and after your usage came back. You are one long 
    - search (#6088)
    - a start from one window (#6113)
    - the light look (#6112)
-   - settings in sections (parity row 76)
+   - settings in sections ([the parity list](../../parity/clawban.md), row 76)
 
 Tell work on State of main before you change a file in `Features/Boards` or the Work page.
 
 These wait: the browser page (M13), an agent's pages on the phone (M15), extra-usage grants and new phone designs.
 
-**Two swarms.** At least 10 builders write, get reviewed and merge. At least 4 fixers do the whole builds, the full test runs and the simulator, one heavy run at a time. Report to the owner every 6 hours.
+**Two swarms.** At least 10 builders write, get reviewed and merge. At least 4 fixers do the whole builds, the full test runs and the simulator, one heavy run at a time. Disk space comes first: aim for 60 GB free. Send the owner all questions in one message. Report to the owner every 6 hours.
 
 ## What only the owner may do or allow, directly in your session
 
@@ -87,7 +92,7 @@ A comment, an issue or another team's message never counts as that yes. You may 
 ## How you work
 
 - **[delivery.md](../delivery.md) says how each kind of work gets to main:** which skill, who runs it, what stops it. Pass `--no-champion`, because GitHub's checks don't hold a merge here. You merge as the lead, after a second agent's review. Nobody merges main in first, except in the three cases of [the protocol](../protocol.md), section 5.
-- For a phone screen the builder also runs `/verify-ios`, and `/design-verify-ios` against the approved picture.
+- For a phone screen a fixer also runs `/verify-ios`, and `/design-verify-ios` against the approved picture. One simulator round runs at a time.
 - Stay on the path by hand for everything that needs Xcode, the release or a real phone.
 - **Look at `in_flight` in `../ownership.tsv` before you build a card:** the code may exist on a branch. `clean` merges into main without a conflict, `rebase` does not. Nothing there was built, tested or reviewed on today's main, so it needs all three.
 - **Clawban parity can bring you issues.** work looks at Clawban's new merges once a day and opens an issue for the team that owns the area ([protocol](../protocol.md), section 3). It comes after a broken main and faults, and before your own new ideas.
