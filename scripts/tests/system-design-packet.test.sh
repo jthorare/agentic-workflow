@@ -245,6 +245,69 @@ assert r["empty"] == "empty mermaid source", r["empty"]
   echo "PASS: test_storyboard_layout"
 }
 
+test_write_packet_waves() {
+  cp -R "$P" "$TMP/waves"
+  printf -- '---\nneeds: 2\n---\n# PR 10: Switch readers\n\n## Summary\nReaders use the ledger. Rollback: flip the flag back.\n' >"$TMP/waves/prs/pr-10.md"
+  python3 -I -B "$SD/write_packet.py" "$TMP/waves" --slug demo --title "Demo" >/dev/null 2>&1 || fail "write_packet waves failed"
+  python3 -I -B - "$TMP/waves/packet.json" <<'PY' || fail "packet.json cards wrong"
+import json, sys
+m = json.load(open(sys.argv[1]))
+got = [(c["number"], c["wave"], c["needs"]) for c in m["cards"]]
+assert got == [(2, 1, []), (10, 2, [2])], got
+PY
+  local rc=0 out=""
+  printf -- '---\nneeds: 99\n---\n# PR 10: Switch readers\n' >"$TMP/waves/prs/pr-10.md"
+  out="$(python3 -I -B "$SD/write_packet.py" "$TMP/waves" --slug demo --title "Demo" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || fail "missing card in needs should fail"
+  has -F -e '99' <<<"$out" || fail "error should name 99: $out"
+  printf -- '---\nneeds: 10\n---\n# PR 2: Add the ledger\n' >"$TMP/waves/prs/pr-2.md"
+  printf -- '---\nneeds: 2\n---\n# PR 10: Switch readers\n' >"$TMP/waves/prs/pr-10.md"
+  rc=0
+  python3 -I -B "$SD/write_packet.py" "$TMP/waves" --slug demo --title "Demo" >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || fail "cycle in needs should fail"
+
+  # empty needs above another key: exit 0, needs [] and wave 1
+  rm -rf "$TMP/waves_empty" && cp -R "$P" "$TMP/waves_empty"
+  printf -- '---\nneeds:\nrollback: flip\n---\n# PR 10: Switch readers\n\n## Summary\nFixes issue #5 in the reader.\n' >"$TMP/waves_empty/prs/pr-10.md"
+  python3 -I -B "$SD/write_packet.py" "$TMP/waves_empty" --slug demo --title "Demo" >/dev/null 2>&1 || fail "empty needs failed"
+  python3 -I -B - "$TMP/waves_empty/packet.json" <<'PY' || fail "empty needs / #5 summary wrong"
+import json, sys
+m = json.load(open(sys.argv[1]))
+c10 = [c for c in m["cards"] if c["number"] == 10][0]
+assert c10["needs"] == [] and c10["wave"] == 1, c10
+assert c10["change"] == "Fixes issue #5 in the reader.", c10
+PY
+
+  # needs: #2 in pr-10.md: needs [2] and wave 2
+  rm -rf "$TMP/waves_hash" && cp -R "$P" "$TMP/waves_hash"
+  printf -- '---\nneeds: #2\n---\n# PR 10: Switch readers\n' >"$TMP/waves_hash/prs/pr-10.md"
+  python3 -I -B "$SD/write_packet.py" "$TMP/waves_hash" --slug demo --title "Demo" >/dev/null 2>&1 || fail "needs #2 failed"
+  python3 -I -B - "$TMP/waves_hash/packet.json" <<'PY' || fail "needs #2 packet.json wrong"
+import json, sys
+m = json.load(open(sys.argv[1]))
+c10 = [c for c in m["cards"] if c["number"] == 10][0]
+assert c10["needs"] == [2] and c10["wave"] == 2, c10
+PY
+
+  # needs: PR 2 -> exit not 0, message holds pr-10.md, no Traceback
+  rm -rf "$TMP/waves_bad" && cp -R "$P" "$TMP/waves_bad"
+  printf -- '---\nneeds: PR 2\n---\n# PR 10: Switch readers\n' >"$TMP/waves_bad/prs/pr-10.md"
+  rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$TMP/waves_bad" --slug demo --title "Demo" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || fail "needs: PR 2 should fail"
+  has -F -e 'pr-10.md' <<<"$out" || fail "error should name pr-10.md: $out"
+  ! has -F -e 'Traceback' <<<"$out" || fail "error should not have Traceback: $out"
+
+  # needs: with YAML list -> exit not 0, message holds pr-10.md, no Traceback
+  rm -rf "$TMP/waves_list" && cp -R "$P" "$TMP/waves_list"
+  printf -- '---\nneeds:\n  - 2\n---\n# PR 10: Switch readers\n' >"$TMP/waves_list/prs/pr-10.md"
+  rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$TMP/waves_list" --slug demo --title "Demo" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || fail "needs YAML list should fail"
+  has -F -e 'pr-10.md' <<<"$out" || fail "error should name pr-10.md: $out"
+  ! has -F -e 'Traceback' <<<"$out" || fail "error should not have Traceback: $out"
+
+  echo "PASS: test_write_packet_waves"
+}
+
 test_build_prs_cards_and_idempotent
 test_build_prs_refusals
 test_write_packet_manifest
@@ -253,3 +316,4 @@ test_write_packet_doc_md
 test_write_packet_sweeps_without_cards
 test_write_packet_doc_md_schema
 test_storyboard_layout
+test_write_packet_waves

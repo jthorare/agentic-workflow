@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.GestureRecognizers;
 using Avalonia.Layout;
-using Avalonia.Threading;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
@@ -179,7 +178,8 @@ internal sealed class TerminalHistory
         if (!_told && _fullScreen is { } full && e.Delta.Y < 0 && Math.Abs(e.Delta.Y) > Math.Abs(e.Delta.X) && _scroll.Offset.Y <= 0)
         {
             _told = true;
-            _hush = _clock.CreateTimer(_ => Dispatcher.UIThread.Post(Hush), state: null, _saidFor, Timeout.InfiniteTimeSpan);
+            // why: the timer fires on another thread, maybe after this screen's UI thread ended. Asking for "the" UI thread there finds the next one, or makes one (#7069)
+            _hush = _clock.CreateTimer(_ => _scroll.Dispatcher.Post(Hush), state: null, _saidFor, Timeout.InfiniteTimeSpan);
             _say(full ? "This program fills the screen. Scroll it on the computer." : "No older lines here.");
         }
     }

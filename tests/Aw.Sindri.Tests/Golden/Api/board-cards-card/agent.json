@@ -20,5 +20,6 @@
   "recovery": null,
   "session": "claude-code/snd-LCH-00000000000000000000000000000007",
   "lastFailure": null,
+  "backgroundSince": null,
   "choices": null
 }

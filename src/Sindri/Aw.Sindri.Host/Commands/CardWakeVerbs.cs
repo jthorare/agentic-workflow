@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.WakeCardAgent;
 
 namespace Aw.Sindri.Host.Commands;
@@ -115,6 +116,6 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         var seat = answer.Value.Value;
         return parsed.Has("--json")
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{seat.Occupant} {seat.State}  route {seat.Route}  seat {seat.Generation}  waiting {seat.Queued}\n"), 0).ConfigureAwait(false);
+            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{seat.Occupant} {seat.State}{OwnWorkWords.After(seat.BackgroundSince)}  route {seat.Route}  seat {seat.Generation}  waiting {seat.Queued}\n"), 0).ConfigureAwait(false);
     }
 }

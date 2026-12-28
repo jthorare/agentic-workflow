@@ -23,8 +23,8 @@ chat that asks every second. It knows Claude Code and Codex. Any other session, 
 - One message is one transcript line with text. Lines are never joined into a turn, so a message never grows.
 - `Seq` is the byte position of the line in the file. It stays the same while the file grows.
 - `after` null gives the newest messages. `Earlier` says that older ones are left out. `More` says that newer ones follow.
-- The adapter `FileSessionMessages` keeps the last session's file and reads only the added bytes. It holds 4 to 16 MB of
-  the file's end. A position from before that part gives the newest messages with `Earlier` true.
+- The adapter `FileSessionMessages` keeps the files of the 8 sessions read last and reads only the added bytes. For each it
+  holds 4 to 16 MB of the file's end. A position from before that part gives the newest messages with `Earlier` true.
 - When that part holds no message, `Read` searches backwards for the newest ones, in at most 16 windows of 4 MB. It keeps
   what it found, so the next call doesn't search again. When it finds none, `Before` is the place to go on from.
 - `ReadBefore(agentSession, before, most)` gives the newest messages before a place. It reads backwards from the place, at

@@ -426,7 +426,7 @@
                                            Text="{Binding StatusLine}" IsVisible="{Binding ShowsStatusText}" TextTrimming="CharacterEllipsis" />
 
                                 <!-- Why Auto-move left the card here (issue 5567) -->
-                                <TextBlock x:Name="AutoMoveNote" Classes="board-card-status waiting" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}"
+                                <TextBlock x:Name="AutoMoveNote" Classes="board-card-status" Classes.waiting="{Binding AutoMoveWaits}" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}"
                                            TextWrapping="Wrap" />
 
                                 <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
