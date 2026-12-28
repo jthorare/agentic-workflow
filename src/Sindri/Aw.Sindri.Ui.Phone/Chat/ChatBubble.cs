@@ -16,6 +16,8 @@ internal sealed class ChatBubble : ObservableObject
 
     private DateTimeOffset _at;
     private string? _mark;
+    private bool _givenUp;
+    private bool _shut;
 
     // why: a kept message is matched against history, where the same words may stand from long before
     private DateTimeOffset _since = DateTimeOffset.MinValue;
@@ -74,7 +76,7 @@ internal sealed class ChatBubble : ObservableObject
     /// <summary>Gets what sends it again.</summary>
     public PhoneCommand Retry { get; private init; }
 
-    /// <summary>Gets a value indicating whether a tap takes it away.</summary>
+    /// <summary>Gets a value indicating whether a tap takes it away: it may be there, and it can't or won't be sent again from here.</summary>
     public bool CanDismiss { get; private set => Set(ref field, value); }
 
     /// <summary>Gets what takes it away.</summary>
@@ -138,7 +140,8 @@ internal sealed class ChatBubble : ObservableObject
         var mark = kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal) ? subject.Lost : kept.Mark;
         bubble.Say(mark, kept.CanRetry || kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal), kept.Id is not null);
         // why: only an id that is too old leaves a kept message with an id, this mark and no retry
-        bubble.CanDismiss = subject.IdTooOld is not null && !bubble.CanRetry && string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
+        bubble._givenUp = subject.IdTooOld is not null && !bubble.CanRetry && string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
+        bubble.Offer();
         return bubble;
     }
 
@@ -180,9 +183,9 @@ internal sealed class ChatBubble : ObservableObject
     internal void Say(string? mark, bool canRetry = false, bool doubtful = false)
     {
         (_mark, Caption, CanRetry) = (mark, Told(mark), canRetry);
-        IsDoubtful = doubtful;
+        (IsDoubtful, _givenUp) = (doubtful, false);
         IsRefused = mark?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
-        CanDismiss = false;
+        Offer();
         if (string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal))
         {
             LastTried = _clock.GetUtcNow();
@@ -195,8 +198,19 @@ internal sealed class ChatBubble : ObservableObject
     internal void GiveUp(string mark)
     {
         Say(mark, doubtful: true);
-        CanDismiss = true;
+        _givenUp = true;
+        Offer();
     }
+
+    /// <summary>Says whether nothing can be sent from here now.</summary>
+    /// <param name="shut">True while it can't.</param>
+    internal void Shut(bool shut)
+    {
+        _shut = shut;
+        Offer();
+    }
+
+    private void Offer() => CanDismiss = IsDoubtful && (_givenUp || _shut);
 
     /// <summary>The transcript holds it.</summary>
     /// <param name="at">When it was said.</param>

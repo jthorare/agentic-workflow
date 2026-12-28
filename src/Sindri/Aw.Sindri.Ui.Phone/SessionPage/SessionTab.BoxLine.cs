@@ -39,14 +39,20 @@ internal sealed partial class SessionTab
 
     private string? Fate()
     {
-        if (Chat.Failed > 0 || Chat.IsRefused)
+        if (Chat.Failed > 0)
         {
-            return SessionWords.Failed(Math.Max(1, Chat.Failed));
+            return SessionWords.Failed(Chat.Failed);
         }
 
+        // why: before the refusal of the last try, which says nothing of the one before it
         if (Chat.Unsure > 0)
         {
             return SessionWords.Unsure(Chat.Unsure);
+        }
+
+        if (Chat.IsRefused)
+        {
+            return SessionWords.Failed(1);
         }
 
         var waits = Chat.Queued > 0 ? SessionWords.Waits(Chat.Queued) : null;

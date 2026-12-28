@@ -12,6 +12,10 @@ internal sealed partial class ChatTalk
             if (field != value)
             {
                 Tell(ref field, value);
+                foreach (var bubble in _lines.Open)
+                {
+                    bubble.Shut(!value);
+                }
             }
         }
     } = true;
@@ -46,7 +50,7 @@ internal sealed partial class ChatTalk
         _memory = memory;
     }
 
-    // takes a message away that can't be sent again; what was typed stays in the transcript if it arrived
+    // takes a message away that can't be sent again from here; what was typed stays in the transcript if it arrived
     private void Forget(ChatBubble bubble)
     {
         if (bubble.CanDismiss)

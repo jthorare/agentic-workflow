@@ -21,5 +21,8 @@ internal static class MateChatWords
         TapAgain: TapAgain,
         Lost: Lost,
         LookThere: LookThere,
-        PlaceRefused: "SND-MATE-014");
+        PlaceRefused: "SND-MATE-014")
+    {
+        IdTooOld = "SND-MATE-012",
+    };
 }
