@@ -28,7 +28,7 @@ public static partial class SindriErrors
     /// <summary>SND-MATE-008: Rex or tmux did not say in time whether the Mate runs, so a start that may not replace one does nothing.</summary>
     public static readonly ErrorDefinition MateStandingUnknown = new("SND-MATE-008", ErrorKind.Unavailable, "Sindri can't tell whether the Mate is running");
 
-    /// <summary>SND-MATE-009: no chat with the Mate can be shown or written to: it isn't running, Sindri hasn't seen its session yet, or its agent has none (issue 5668).</summary>
+    /// <summary>SND-MATE-009: no chat with the Mate can be shown or written to: it isn't running, Sindri hasn't seen its session yet, its agent has none, or it has not reported its start yet (issue 5668).</summary>
     public static readonly ErrorDefinition MateChatUnavailable = new("SND-MATE-009", ErrorKind.Unavailable, "The Mate has no chat right now");
 
     /// <summary>SND-MATE-010: the message was written for another conversation than the one the Mate has now, so nothing was typed (issue 5668).</summary>

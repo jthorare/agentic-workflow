@@ -17,4 +17,7 @@ public enum MateSend
 
     /// <summary>Some of it may have arrived.</summary>
     Uncertain,
+
+    /// <summary>Nothing was typed: the Mate has not reported its start yet.</summary>
+    Starting,
 }

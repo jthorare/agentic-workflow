@@ -56,11 +56,28 @@ public static class ArgvBuilder
     private static Result<IReadOnlyList<string>> Unattended(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, ArgvInputs inputs, bool resume)
     {
         // why: an unattended resume (issue 5555) keeps the step's policy and model, and gets its one line as the last argument, before the forms, when the resume template takes no '{seed}'
-        var needsLine = resume && !entry.Resume!.Any(static a => a.Contains("{seed}", StringComparison.Ordinal));
-        var formed = needsLine && entry.PolicyForm == PolicyForm.Antigravity
-            ? AntigravityResume(argv, entry, step, inputs)
+        var needsLine = resume && !inputs.ByPerson && !entry.Resume!.Any(static a => a.Contains("{seed}", StringComparison.Ordinal));
+        var formed = inputs.ByPerson ? ForPerson(argv, entry, step, inputs)
+            : needsLine && entry.PolicyForm == PolicyForm.Antigravity ? AntigravityResume(argv, entry, step, inputs)
             : WithForms(needsLine ? [.. argv, inputs.Seed] : argv, entry, step, inputs.PolicyFilePath, inputs.RepoPath);
         return formed.IsError ? formed.Error : Results.Success(BypassFlags.Apply(formed.Value, entry, step));
+    }
+
+    // why: a person types at the session, so it takes the step's settings on the interactive form: agy's go before its resume arguments, and cursor's lose the print mode
+    private static Result<IReadOnlyList<string>> ForPerson(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, ArgvInputs inputs)
+    {
+        var forms = StepForms.Arguments(entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+        if (forms.IsError)
+        {
+            return forms.Error;
+        }
+
+        return entry.PolicyForm switch
+        {
+            PolicyForm.Antigravity => Results.Success<IReadOnlyList<string>>([argv[0], .. forms.Value, .. argv.Skip(1)]),
+            PolicyForm.CursorConfig => Results.Success<IReadOnlyList<string>>([.. argv, .. forms.Value.Where(static a => !string.Equals(a, "-p", StringComparison.Ordinal))]),
+            PolicyForm.ClaudeSettingsFile or PolicyForm.CodexOverrides or PolicyForm.None or _ => Results.Success<IReadOnlyList<string>>([.. argv, .. forms.Value]),
+        };
     }
 
     // why: agy takes a prompt only behind its prompt flag, and WithForms knows only the open template

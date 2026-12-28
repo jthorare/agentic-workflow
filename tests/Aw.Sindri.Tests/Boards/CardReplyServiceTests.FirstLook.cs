@@ -9,7 +9,7 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class CardReplyServiceTests
 {
     [Theory]
-    [InlineData("succeeded", true, true)]
+    [InlineData("succeeded", true, false)]   // gone for good: still no other agent in its place
     [InlineData("failed", false, false)]   // its conversation can still be brought back
     [InlineData("running", true, false)]
     [InlineData("waiting", true, false)]
@@ -25,7 +25,7 @@ public sealed partial class CardReplyServiceTests
     [InlineData(SessionEndReason.Lost, false)]   // no scan proves it gone
     public async Task A_newer_agent_that_cannot_be_resumed_is_replaced_only_once_it_has_really_ended(SessionEndReason end, bool starts)
     {
-        var own = Ended(end) with { Target = AgentId.From("codex"), Sequence = 2 };
+        var own = Ended(end) with { Target = AgentId.From("codex"), SessionId = null, Sequence = 2 };
         var card = (await new OneCard().Get(_card, Token)).Value!;
 
         var found = await Look(card, lost: false, Run(StepRun, "succeeded"), Step(_runLaunch, sequence: 1), own);
@@ -33,15 +33,15 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(starts, found is not null);
     }
 
-    // why: only Claude Code's conversations can be resumed, so another agent's step would hold the seat for ever
+    // why: a new agent would not have the step's settings, so a step's agent keeps the seat although nothing brings it back
     [Fact]
-    public async Task A_steps_agent_that_can_never_be_resumed_gives_up_the_seat()
+    public async Task A_steps_agent_that_can_never_be_resumed_keeps_the_seat()
     {
         var other = Step(_runLaunch, sequence: 1) with { Target = AgentId.From("codex") };
 
         var found = await Look(await StepCard(), lost: false, Run(StepRun, "succeeded"), other);
 
-        Assert.NotNull(found);
+        Assert.Null(found);
     }
 
     private async Task<FirstStart?> Look(BoardCardDetail card, bool lost, params object[] rows)

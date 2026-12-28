@@ -24,6 +24,10 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }
 
+    /// <summary>True when the launch is not a person's own press of Resume: an ended agent takes a waiting message, or an agent session asks. A step's time limit then holds.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ForMessage { get; init; }
+
     /// <summary>What the new session is told first, after the item seed (the first agent of a card, issue 6086), or null. Redacted.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Say { get; init; }
