@@ -7,13 +7,21 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 internal static partial class TicketRefs
 {
     [GeneratedRegex(
-        @"https://github\.com/(?<repo>[\w.-]+/[\w.-]+)/(?:issues|pull)/(?<number>\d{1,9})(?!\w)"
-        + @"|(?<![\w/.-])(?<repo>[\w.-]+/[\w.-]+)#(?<number>\d{1,9})(?!\w)"
-        + @"|(?<![\w/#&.-])(?:#|GH-)(?<number>\d{1,9})(?!\w)"
-        + @"|(?<![\w-])(?<key>[A-Z][A-Z0-9]{1,9}-\d{1,9})(?![\w-])",
+        @"https://github\.com/(?<repo>[\w.-]+/[\w.-]+)/(?:issues|pull)/(?<number>[0-9]{1,9})(?!\w)"
+        + @"|(?<![\w/.-])(?<repo>[\w.-]+/[\w.-]+)#(?<number>[0-9]{1,9})(?!\w)"
+        + @"|(?<![\w/#&.-])(?:#|GH-)(?<number>[0-9]{1,9})(?!\w)"
+        + @"|(?<![\w-])(?!GH-)(?<key>[A-Z][A-Z0-9]{1,9}-[0-9]{1,9})(?![\w-])",
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex Reference { get; }
+
+    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9]{1,9}-[0-9]{1,9}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Key { get; }
+
+    /// <summary>True when the whole text is one tracker key, in any case.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>True for a key.</returns>
+    internal static bool IsKey(string text) => Key.IsMatch(text);
 
     /// <summary>The references in <paramref name="text"/>, each once, in order.</summary>
     /// <param name="text">The text.</param>

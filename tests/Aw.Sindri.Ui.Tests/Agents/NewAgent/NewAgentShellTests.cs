@@ -123,6 +123,7 @@ public sealed class NewAgentShellTests
 
         await shell.OpenNewAgent(Token);
         shell.NewAgent.Prompt = "take ABC-7";
+        await ShellWait.Until(shell, () => shell.NewAgent.Similar.HasRows, Token);
         shell.NewAgent.GoToSession(Assert.Single(shell.NewAgent.Similar.Rows).Ref);
 
         Assert.Equal((false, new DeepLink(DeepLinkKind.Session, running.Ref)), (shell.NewAgent.IsOpen, shell.SheetLink));

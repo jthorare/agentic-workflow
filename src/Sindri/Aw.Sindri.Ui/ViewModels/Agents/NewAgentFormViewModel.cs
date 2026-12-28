@@ -1,5 +1,4 @@
 using Aw.Sindri.Ui.Api.Sessions;
-using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
@@ -49,12 +48,6 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
 
     /// <summary>Raised when focus should move to a field.</summary>
     internal event EventHandler<NewAgentFocusEventArgs>? FocusRequested;
-
-    /// <summary>The warning about sessions already on the same work.</summary>
-    public SimilarSessionsViewModel Similar { get; } = new();
-
-    /// <summary>Raised when the person asks to go to one of them.</summary>
-    internal event EventHandler<SessionOpenRequestedEventArgs>? SessionRequested;
 
     /// <summary>True while the sheet is shown.</summary>
     public bool IsOpen { get; private set => Set(ref field, value); }
@@ -228,6 +221,7 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
         IsOpen = true;   // an error of a finished start stays until the person changes a field or starts again
         Focus(NewAgentField.Prompt);
         Changed();
+        ForgetSimilar();
     }
 
     /// <summary>Closes the sheet and keeps what was typed.</summary>
@@ -240,19 +234,6 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
 
         IsOpen = false;
         Changed();
-    }
-
-    /// <summary>Closes the form, keeping what was typed, and asks for a session the warning names.</summary>
-    /// <param name="reference">The session's address, provider/id.</param>
-    internal void GoToSession(string reference)
-    {
-        if (IsStarting)
-        {
-            return;
-        }
-
-        Close();
-        SessionRequested?.Invoke(this, new SessionOpenRequestedEventArgs(new DeepLink(DeepLinkKind.Session, reference)));
     }
 
     /// <summary>Moves focus to the next field (or the previous), wrapping.</summary>

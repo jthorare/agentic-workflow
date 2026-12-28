@@ -1,5 +1,3 @@
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
@@ -27,7 +25,7 @@ internal sealed partial class ShellViewModel
             Agents.SelectStarted(e.Started.Id);
             AgentPaneRequested?.Invoke(this, e);
         };
-        form.SessionRequested += (_, e) => Navigate(e.Link);
+        WireSimilar(form);
         return form;
     }
 
@@ -50,23 +48,6 @@ internal sealed partial class ShellViewModel
 
             var repos = setup.Value.Steps.Where(s => string.Equals(s.Id, "repo", StringComparison.Ordinal)).SelectMany(s => s.Items ?? []).Select(i => new RepoChoice(i.Repo, string.Equals(i.State, "done", StringComparison.Ordinal))).ToList();
             NewAgent.SetRepos(repos, last.IsSuccess ? new NewAgentDefaults(last.Value.Repo, last.Value.Agent) : new NewAgentDefaults(Repo: null, Agent: null));
-            await ReadSimilar(url, cancellationToken).ConfigureAwait(true);
         }
-    }
-
-    // What the warning is made of: the live sessions and every board's cards. A read that fails only costs that part of the warning.
-    private async Task ReadSimilar(Uri url, CancellationToken cancellationToken)
-    {
-        var sessions = await _api.Sessions(url, new SessionQuery(), cancellationToken).ConfigureAwait(true);
-        if (!sessions.IsSuccess || sessions.Value.Sessions.Count == 0)
-        {
-            NewAgent.Similar.Take([], []);
-            return;
-        }
-
-        var list = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
-        var reads = list.IsSuccess ? (list.Value.Boards ?? []).Select(b => _api.GetBoard(url, b.Id, cancellationToken)).ToList() : [];
-        var boards = await Task.WhenAll(reads).ConfigureAwait(true);
-        NewAgent.Similar.Take([.. boards.Where(b => b.IsSuccess).Select(b => b.Value.Board).OfType<ComposedBoardView>()], sessions.Value.Sessions);
     }
 }

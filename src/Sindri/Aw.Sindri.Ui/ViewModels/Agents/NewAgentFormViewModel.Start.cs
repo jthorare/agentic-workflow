@@ -23,8 +23,11 @@ internal sealed partial class NewAgentFormViewModel
         }
     }
 
-    // a bare number is the repo's issue or pull request
-    private static string TicketWords(string ticket) => ticket.All(char.IsAsciiDigit) ? "#" + ticket : ticket;
+    // a bare number is the repo's issue or pull request; a key typed in small letters is still the key
+    private static string TicketWords(string ticket) =>
+        ticket.All(char.IsAsciiDigit) ? "#" + ticket
+        : TicketRefs.IsKey(ticket) ? ticket.ToUpperInvariant()
+        : ticket;
 
     /// <summary>Sends the start.</summary>
     /// <param name="background">True to keep the form open with the prompt cleared.</param>

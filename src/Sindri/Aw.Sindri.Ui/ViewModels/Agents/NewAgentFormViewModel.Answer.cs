@@ -18,6 +18,7 @@ internal sealed partial class NewAgentFormViewModel
         {
             FootLine = Labels.NewAgentStarted(Agent.Short, repo.Name);
             Focus(NewAgentField.Prompt);   // the next Ctrl+Enter starts the next one from here
+            ForgetSimilar();
             return;
         }
 
