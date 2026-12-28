@@ -115,7 +115,7 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return new BoardWoken(BoardWakeBranch.Skip, card.Id, busy.Reason) { AskAgain = busy.AskAgain };
         }
 
-        var waits = ask.Conflict ? Results.Success(value: false) : await mainRed.Say(ask, card.Id, there, cancellationToken).ConfigureAwait(false);
+        var waits = ask.Conflict ? Results.Success(value: false) : await mainRed.Say(ask, card, there, cancellationToken).ConfigureAwait(false);
         if (waits.IsError || waits.Value)
         {
             return waits.IsError ? waits.Error : await WaitForBase(ask, card.Id, cancellationToken).ConfigureAwait(false);

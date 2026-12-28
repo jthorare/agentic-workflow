@@ -54,7 +54,7 @@ public sealed partial class CardReplyServiceTests
         var views = new Launches();
         views.Rows.AddRange([first, again]);
 
-        var told = await new CardResumeGate(views, slice.Profiles, runs, workflows).Blocks(again, Token);
+        var told = await new CardResumeGate(views, slice.Profiles, runs, workflows, new FakeRepoCheckouts()).Blocks(again, Token);
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal(held, told.Value is not null);
@@ -121,7 +121,7 @@ public sealed partial class CardReplyServiceTests
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var first = await Never.Start(w);
-        var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex") };
+        var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), SessionId = null };
         first.Views.Launches.Add(own);
         _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(own.Id)), Token);
 
@@ -129,6 +129,24 @@ public sealed partial class CardReplyServiceTests
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal(LaunchMode.Open, Assert.Single(await Requests(w)).Mode);
+    }
+
+    [Fact]
+    public async Task A_message_to_a_cards_ended_codex_agent_with_a_saved_conversation_is_kept_and_says_how_to_go_on()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex") };
+        first.Views.Launches.Add(own);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(own.Id)), Token);
+
+        var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Contains("when you press Resume", told.Value.Note, StringComparison.Ordinal);
+        Assert.Empty(await Requests(w));
+        Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Second, Token)).Value!.State);
     }
 
     // why: a resume in a run's folder whose opening is not known may be a step's agent; only a person can say what it may do
@@ -142,7 +160,7 @@ public sealed partial class CardReplyServiceTests
         var views = new Launches();
         views.Rows.Add(row);
 
-        var told = await new CardResumeGate(views, slice.Profiles, new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock)).Blocks(row, Token);
+        var told = await new CardResumeGate(views, slice.Profiles, new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock), new FakeRepoCheckouts()).Blocks(row, Token);
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal(held, told.Value?.Note.Contains("can't tell what settings", StringComparison.Ordinal) == true);
