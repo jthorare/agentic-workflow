@@ -1505,7 +1505,7 @@ The owner reads and writes a session with `GET` and `POST /sindri/sessions/{prov
 - **Which transcripts:** Claude Code and Codex, for a live session or one that ended in the last 10 minutes. `conversation` is null for other agents, and while the transcript isn't there.
 - **`canSend`:** true only for a live session on Sindri's own tmux server whose process is in the pane. It is false for Rex, for your own tmux, for an agent that another one started in the same terminal, and for the Mate.
 - **Send:** `{id, text, conversation}` answers `{id, outcome}`. A repeat of an id answers the same and never types. The receipts are in `<home>/sessions/messages.json`.
-- **Never a blind Enter:** Sindri types nothing when the screen shows a question (`SND-CHAT-003`), a draft (`SND-CHAT-008`) or no input box it can read (`SND-CHAT-007`). It sends Enter only when the box shows the text. A box without a frame must show exactly that text, over the footer it had before. In every other case it sends no Enter and answers `uncertain`, and the text can stay in the box.
+- **Never a blind Enter:** Sindri types nothing when the screen shows a question (`SND-CHAT-003`), a draft (`SND-CHAT-008`) or no input box it can read (`SND-CHAT-007`). It sends Enter only when the box shows the text. A box without a frame must show exactly that text, over the status row (the first footer row) it had before. In every other case it sends no Enter and answers `uncertain`, and the text can stay in the box.
 
 ### Watching for events (issue 5730)
 
