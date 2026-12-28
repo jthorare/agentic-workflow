@@ -26,8 +26,8 @@ public sealed class SessionCheckoutPathTests
         _ = _r.Locator.Link(written, real);
         _ = _r.Publish([SessionsRig.Claude() with { Cwd = cwd }]);
         using var human = _r.Human();
-        var list = new ListSessionsService(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()), new ListSessionsBoardScope(new ViewsHarness().Views));
-        var one = new GetSessionService(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()));
+        var list = new ListSessionsService(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files), new ListSessionsBoardScope(new ViewsHarness().Views));
+        var one = new GetSessionService(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files));
 
         var listed = (await list.Handle(new ListSessionsRequest(), SessionsRig.Token)).Value;
         var read = (await one.Handle(new GetSessionRequest(new SessionRef(AgentId.From("claude-code"), SessionId.From(SessionsRig.ClaudeId))), SessionsRig.Token)).Value;

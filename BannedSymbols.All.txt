@@ -22,3 +22,4 @@ M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable.ConfiguredTaskAwaiter.
 M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1.ConfiguredTaskAwaiter.GetResult;Await the task instead of blocking a thread on it (engineering.csharp.no-sync-sleep-or-blocking-wait)
 M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter.GetResult;Await the task instead of blocking a thread on it (engineering.csharp.no-sync-sleep-or-blocking-wait)
 M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1.ConfiguredValueTaskAwaiter.GetResult;Await the task instead of blocking a thread on it (engineering.csharp.no-sync-sleep-or-blocking-wait)
+P:Avalonia.Input.KeyEventArgs.KeySymbol;It is empty for many typed characters on X11 (Shift with a digit, umlauts): type through TerminalTyping, or read TextInput (issue 7054)

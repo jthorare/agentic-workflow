@@ -128,6 +128,19 @@ public sealed class WithMoreChecksTests
         Assert.Equal(2, report.ExitCode);
     }
 
+    [Fact]
+    public async Task Every_added_row_says_how_long_its_class_took_and_a_core_row_keeps_its_own_time()
+    {
+        var doctor = new WithMoreChecks(new Core([_ok with { ElapsedMs = 7 }], exitCode: 0),
+            [new More(new DoctorCheck("untimed", CheckState.Ok, "ok", Fix: null)), new Throws()]);
+
+        var rows = (await doctor.Handle(new RunDoctorRequest(), TestContext.Current.CancellationToken)).Value.Checks;
+
+        Assert.Equal(7, rows[0].ElapsedMs);
+        _ = Assert.NotNull(rows[1].ElapsedMs);
+        _ = Assert.NotNull(rows[2].ElapsedMs);   // why: a class that threw took time too
+    }
+
     private sealed class Waits(string name) : IDoctorChecks
     {
         private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
