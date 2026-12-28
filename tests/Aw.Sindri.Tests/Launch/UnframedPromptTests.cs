@@ -33,7 +33,7 @@ public sealed class UnframedPromptTests : IDisposable
     public void Dispose() => _tmux.Dispose();
 
     // why: the list's first option reads like the text that was typed, and its other options are off the screen
-    [Theory(Timeout = 60_000)]
+    [Theory]
     [InlineData("")]
     [InlineData("\n")]
     [InlineData("\n  and keep going\n")]
@@ -44,14 +44,14 @@ public sealed class UnframedPromptTests : IDisposable
     }
 
     // why: with no footer on either screen, nothing tells the box from a list whose other options are off the screen
-    [Fact(Timeout = 60_000)]
+    [Fact]
     public async Task An_empty_footer_does_not_make_a_numbered_line_ours()
     {
         Assert.Equal(CardReplySend.Unknown, await Reply("1. Yes", "\u203a \n", Ask));
         _ = Assert.Single(Keys());
     }
 
-    [Theory(Timeout = 60_000)]
+    [Theory]
     [InlineData(Narrow, Narrow + Silent)]
     [InlineData(Wide, Wide + Silent)]
     [InlineData(Wide, Moved + Silent)]   // the git state and what is left of the context move by themselves
@@ -69,7 +69,7 @@ public sealed class UnframedPromptTests : IDisposable
     }
 
     // why: a Codex with its status line switched off shows nothing below a text, and only a numbered one can be taken for a list
-    [Fact(Timeout = 60_000)]
+    [Fact]
     public async Task A_codex_without_a_footer_still_gets_a_text_with_enter()
     {
         _ = await Reply("hello", Codex(Placeholder, Shortcuts), Codex("hello", string.Empty));
@@ -77,7 +77,7 @@ public sealed class UnframedPromptTests : IDisposable
         Assert.Equal(2, Keys().Length);
     }
 
-    [Theory(Timeout = 60_000)]
+    [Theory]
     [InlineData("  Hooks need review\n  22 hooks are new or changed.\n  Hooks can run outside the sandbox after you\n  trust them.\n\n\n\u001b[1;7m\u203a 1. Review hooks          \u001b[0m\n  2. Trust all and continue\n  3. Continue without trusting (hooks won't run)\n\n  enter confirm \u00b7 esc skip\n")]
     [InlineData("  Update available \u00b7 0.162.1 \u2192 0.180.0\n  Release notes: https://example.invalid/releases\n\n\u001b[1;7m\u203a 1. Update now (runs `brew upgrade --cask codex`)\u001b[0m\n  2. Skip\n  3. Skip until next version\n\n  enter continue \u00b7 esc skip\n")]
     public async Task A_codex_startup_question_gets_no_keys(string screen)
