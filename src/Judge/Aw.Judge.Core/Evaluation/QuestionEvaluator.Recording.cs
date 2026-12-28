@@ -137,8 +137,9 @@ public sealed partial class QuestionEvaluator
         _ = await log.RecordFailure(new FailureRecord(clock.GetUtcNow(), question, provider, reasonCode), cancellationToken).ConfigureAwait(false);
 
     // What the providers see of the question: for one that shortens its fields, a second prompt from a redacted copy of the input.
-    // run.Input is the same record as JSON; the copy reads back as one, since redaction only replaces text inside strings.
-    private QuestionRef Reference<TInput>(QuestionDefinition<TInput> question, TInput input, EvaluationRun run)
+    // run.Input is the same record as JSON. Null when the redacted copy doesn't read back as one: a redactor that replaced a
+    // value which isn't a text.
+    private QuestionRef? Reference<TInput>(QuestionDefinition<TInput> question, TInput input, EvaluationRun run)
         where TInput : class
     {
         var reference = question.ToRef(input);
@@ -147,7 +148,13 @@ public sealed partial class QuestionEvaluator
             return reference;
         }
 
-        var safe = question.ToRef(AwJson.Deserialize<TInput>(Encoding.UTF8.GetBytes(InputJson.Write(redactor.Redact(run.Input), json)), json).Value);
+        var copy = AwJson.Deserialize<TInput>(Encoding.UTF8.GetBytes(InputJson.Write(redactor.Redact(run.Input), json)), json);
+        if (copy.IsError)
+        {
+            return null;
+        }
+
+        var safe = question.ToRef(copy.Value);
         return reference with { RedactedPrompt = safe.Prompt, PromptWithoutInput = safe.PromptWithoutInput };
     }
 }

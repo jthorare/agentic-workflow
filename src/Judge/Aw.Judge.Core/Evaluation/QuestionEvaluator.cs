@@ -53,7 +53,7 @@ public sealed partial class QuestionEvaluator(IDecisionLog log, IInputRedactor r
         if (input is null)
         {
             return escalation == EvaluationReasons.RuleTimeout
-                ? await RuleTimedOut(question, run, cancellationToken).ConfigureAwait(false)
+                ? await Unprompted(question, run, EvaluationReasons.RuleTimeout, cancellationToken).ConfigureAwait(false)
                 : await Escalate(question, run, EvaluationReasons.InvalidInput, DecisionOutcome.Escalated, cancellationToken).ConfigureAwait(false);
         }
 
@@ -90,7 +90,7 @@ public sealed partial class QuestionEvaluator(IDecisionLog log, IInputRedactor r
     {
         if (TimedOut(() => question.PreRules?.Invoke(input), out var preRule))
         {
-            return await RuleTimedOut(question, run, cancellationToken).ConfigureAwait(false);
+            return await Unprompted(question, run, EvaluationReasons.RuleTimeout, cancellationToken).ConfigureAwait(false);
         }
 
         if (preRule is not null)
@@ -172,12 +172,13 @@ public sealed partial class QuestionEvaluator(IDecisionLog log, IInputRedactor r
         }
     }
 
-    // A rule that couldn't run leaves nothing safe to decide: a failure row, and the call escalates as failed.
-    private async ValueTask<EvaluationOutcome> RuleTimedOut<TInput>(QuestionDefinition<TInput> question, EvaluationRun run, CancellationToken cancellationToken)
+    // With no prompt that is safe to send there is nothing to decide: a failure row, and the call escalates as failed.
+    private async ValueTask<EvaluationOutcome> Unprompted<TInput>(
+        QuestionDefinition<TInput> question, EvaluationRun run, string reasonCode, CancellationToken cancellationToken)
         where TInput : class
     {
-        await Fail(question.Name, ProviderName.Rules, EvaluationReasons.RuleTimeout, cancellationToken).ConfigureAwait(false);
-        return await Escalate(question, run, EvaluationReasons.RuleTimeout, DecisionOutcome.Failed, cancellationToken).ConfigureAwait(false);
+        await Fail(question.Name, ProviderName.Rules, reasonCode, cancellationToken).ConfigureAwait(false);
+        return await Escalate(question, run, reasonCode, DecisionOutcome.Failed, cancellationToken).ConfigureAwait(false);
     }
 
     // Fallback rules are advisory: one that times out has no opinion (and leaves a failure row).
@@ -202,9 +203,11 @@ public sealed partial class QuestionEvaluator(IDecisionLog log, IInputRedactor r
         QuestionDefinition<TInput> question, TInput input, Lineup lineup, EvaluationRun run, CancellationToken cancellationToken)
         where TInput : class
     {
-        if (TimedOut(() => Reference(question, input, run), out var reference))
+        var timedOut = TimedOut(() => Reference(question, input, run), out var reference);
+        if (reference is null)
         {
-            return await RuleTimedOut(question, run, cancellationToken).ConfigureAwait(false);
+            var why = timedOut ? EvaluationReasons.RuleTimeout : EvaluationReasons.RedactedCopyUnreadable;
+            return await Unprompted(question, run, why, cancellationToken).ConfigureAwait(false);
         }
 
         if (lineup.Images.Images.Count > 0)

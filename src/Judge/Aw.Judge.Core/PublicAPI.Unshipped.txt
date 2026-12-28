@@ -962,6 +962,7 @@ Aw.Judge.Core.Processes.ProcessRequest.Unset.init -> void
 Aw.Judge.Core.Config.QuestionConfig.Deconstruct(out bool Enabled, out double? Threshold) -> void
 Aw.Judge.Core.Config.QuestionConfig.QuestionConfig(bool Enabled, double? Threshold = null) -> void
 Aw.Judge.Core.Config.QuestionConfig.Threshold.get -> double?
+const Aw.Judge.Core.Evaluation.EvaluationReasons.RedactedCopyUnreadable = "redacted-copy-unreadable" -> string!
 const Aw.Judge.Core.Evaluation.EvaluationReasons.RuleTimeout = "rule-timeout" -> string!
 static Aw.Judge.Core.Providers.ProviderNames.ParseList(string! raw) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Judge.Core.Providers.ProviderName>!>!
 static Aw.Judge.Core.Evaluation.EvaluationReasons.BeforeChain.get -> System.Collections.Generic.IReadOnlyList<string!>!

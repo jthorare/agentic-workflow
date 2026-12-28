@@ -23,6 +23,9 @@ internal sealed class QuestionRun
     /// <summary>Reads the images a question names; by default an empty in-memory one (the integration tests use the real reader).</summary>
     public IImageReader ImageReader { get; init; } = new FakeImageReader();
 
+    /// <summary>What the evaluator redacts with; by default the fake.</summary>
+    public IInputRedactor InputRedactor { get; init; } = new FakeInputRedactor();
+
     /// <summary>An in-memory reader that has these files (tiny PNGs) under the directory.</summary>
     public static FakeImageReader ReaderWith(string directory, params string[] names) =>
         new(names.ToDictionary(name => directory + "/" + name, _ => ImageBytes.Png(1, 1), StringComparer.Ordinal));
@@ -34,7 +37,7 @@ internal sealed class QuestionRun
     public ValueTask<EvaluationOutcome> Ask<TInput>(QuestionDefinition<TInput> question, string input, params IModelProvider[] providers)
         where TInput : class
     {
-        var evaluator = new QuestionEvaluator(Log, new FakeInputRedactor(), new SequentialIdGenerator(), new FakeTimeProvider(KnownInstants.Epoch), Json);
+        var evaluator = new QuestionEvaluator(Log, InputRedactor, new SequentialIdGenerator(), new FakeTimeProvider(KnownInstants.Epoch), Json);
         return evaluator.Evaluate(question, input, new EvaluationContext { Providers = providers, ImageReader = ImageReader, ImageWorkspaces = new ImageWorkspaces() }, CancellationToken.None);
     }
 
@@ -52,7 +55,7 @@ internal sealed class QuestionRun
 
     private ValueTask<EvaluationOutcome> AskByName(string name, string input, ChainSpec chain, QuestionOverride? entry, IModelProvider[] providers)
     {
-        var evaluator = new QuestionEvaluator(Log, new FakeInputRedactor(), new SequentialIdGenerator(), new FakeTimeProvider(KnownInstants.Epoch), Json);
+        var evaluator = new QuestionEvaluator(Log, InputRedactor, new SequentialIdGenerator(), new FakeTimeProvider(KnownInstants.Epoch), Json);
         return evaluator.Ask(name, input, new EvaluationContext { Providers = providers, Chain = chain, Override = entry, ImageReader = ImageReader, ImageWorkspaces = new ImageWorkspaces() }, CancellationToken.None);
     }
 
