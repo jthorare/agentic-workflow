@@ -11,7 +11,7 @@ internal sealed class HomeRowGroup(string heading) : ObservableObject, IRowGroup
     private string? _folded;
 
     /// <inheritdoc />
-    public string Heading => NamesItsRows ? _folded! : heading;
+    public string Heading => IsCollapsed && _folded is { } said ? said : heading;
 
     /// <inheritdoc />
     public int? Total { get; private set; }

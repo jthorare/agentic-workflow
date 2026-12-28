@@ -39,7 +39,11 @@ internal sealed partial class HomeRowsViewModel
         }
 
         List<HomeRowItem> shown = [.. lines.Where((row, at) => at < MovingCap || ReferenceEquals(row, Held))];
-        shown.Add(ShowAll(lines.Count));
+        if (shown.Count < lines.Count)
+        {
+            shown.Add(ShowAll(lines.Count));
+        }
+
         return shown;
     }
 
