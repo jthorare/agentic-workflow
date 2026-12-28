@@ -76,9 +76,23 @@ public sealed class MateTerminalTmuxTests : IDisposable
         _ = Assert.Single(Keys());
     }
 
+    // why: every other chat types through the same code, into the session it was asked for (issue 7040)
+    [Fact]
+    public async Task Another_session_in_the_pane_gets_the_text_and_enter_in_its_own_terminal()
+    {
+        var typing = new SessionTyping(Host("7"), _processes);
+
+        Assert.Equal(MateSend.Delivered, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
+        Assert.Equal(2, Keys().Count(static k => k.Contains("sindri-acme", StringComparison.Ordinal)));
+        Assert.False(await typing.IsThere("sindri-acme", 7, 101, TestContext.Current.CancellationToken));
+    }
+
     private string[] Keys() => File.Exists(Log) ? [.. File.ReadAllLines(Log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))] : [];
 
-    private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0", FakeMateStart? start = null)
+    private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0", FakeMateStart? start = null) =>
+        new(Host(pane, afterText, dead), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System, start ?? new FakeMateStart());
+
+    private TmuxSessionHost Host(string pane, string? afterText = null, string dead = "0")
     {
         File.WriteAllText(Pane, pane);
         var script = Path.Combine(_tmux.Scratch, "fake-tmux");
@@ -96,6 +110,6 @@ public sealed class MateTerminalTmuxTests : IDisposable
             "",
         ];
         _ = ExecutableScript.Write(script, string.Join('\n', lines));
-        return new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch")), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System, start ?? new FakeMateStart());
+        return new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch"));
     }
 }
