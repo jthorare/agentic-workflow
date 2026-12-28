@@ -70,9 +70,9 @@ internal static class CardSaved
     private static PhoneChip DueOf(string due, DateOnly today, bool done)
     {
         var says = due.Contains("overdue", StringComparison.OrdinalIgnoreCase);
-        var past = DateOnly.TryParseExact(due, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day < today;
-        var late = !done && (says || past || due.Contains("yesterday", StringComparison.OrdinalIgnoreCase));
         var bare = WithoutDue(due);
+        var past = DateOnly.TryParseExact(bare, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day < today;
+        var late = !done && (says || past || due.Contains("yesterday", StringComparison.OrdinalIgnoreCase));
         var words = says ? due : late ? "Overdue: " + bare : bare.Length < due.Length ? due : "Due " + due;
         return new(Short(words), late ? PhoneTone.Error : PhoneTone.Neutral) { InRow = late };
     }
