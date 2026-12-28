@@ -1,4 +1,3 @@
-using Aw.Forge.Core;
 using Aw.Forge.Core.Pulls;
 using Aw.Forge.Core.Refs;
 using Aw.Kernel;
@@ -45,9 +44,6 @@ internal partial class WorldForge
 
     public ValueTask<Result<MergeOutcome>> Merge(MergeRequest request, CancellationToken cancellationToken) =>
         Done(Guard(request.Pull.Host) ?? Write(request.Pull, (_, p) => MergePull(p, request)));
-
-    public ValueTask<Result<Unit>> SetThreadResolved(ForgeRef pull, string thread, bool resolved, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<Unit>>(ForgeErrors.Refused.With("Resolving a thread isn't built yet."));
 
     public ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken) =>
         Done(Guard(pull.Host) ?? Write(pull, (_, p) =>

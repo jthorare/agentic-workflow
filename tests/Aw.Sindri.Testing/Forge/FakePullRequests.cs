@@ -269,13 +269,6 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         return Done(Locate(link).Map(_ => 0));
     }
 
-    /// <inheritdoc />
-    public ValueTask<Result<Unit>> SetThreadResolved(string link, string thread, bool resolved, CancellationToken cancellationToken)
-    {
-        Calls.Add("SetThreadResolved");
-        return ValueTask.FromResult<Result<Unit>>(SindriErrors.ForgeRefused.With("Resolving a thread isn't built yet."));
-    }
-
     /// <summary>Plays the reviewer: adds an inline thread to the pull request at a link.</summary>
     /// <param name="link">The pull request's link.</param>
     /// <param name="body">The thread's text.</param>

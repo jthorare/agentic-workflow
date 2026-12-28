@@ -27,8 +27,6 @@ internal sealed class NoForgePullRequests : IPullRequests
 
     public ValueTask<Result<PullDelivery>> Reply(PullReply request, CancellationToken cancellationToken) => None<PullDelivery>();
 
-    public ValueTask<Result<Unit>> SetThreadResolved(string link, string thread, bool resolved, CancellationToken cancellationToken) => None<Unit>();
-
     public ValueTask<Result<PullDelivery>> React(PullReaction request, CancellationToken cancellationToken) => None<PullDelivery>();
 
     public ValueTask<Result<PullPushOutcome>> PushBranch(PullBranchPush push, CancellationToken cancellationToken) => None<PullPushOutcome>();

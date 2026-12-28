@@ -226,8 +226,6 @@ public sealed class WorkflowPushApprovalTests
 
         public ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public ValueTask<Result<Unit>> SetThreadResolved(string link, string thread, bool resolved, CancellationToken cancellationToken) => throw new NotSupportedException();
-
         public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => throw new NotSupportedException();
