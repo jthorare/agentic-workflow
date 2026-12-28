@@ -31,6 +31,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="ReviewsSeenHeads">Per PR ("owner/name#N"), the head commit the viewer last opened (#5525 R2): a PR whose head differs is flagged updated. At most <see cref="MaxSeenHeads"/>, the newest last. Null reads as none.</param>
 /// <param name="ReviewsFindings">Per pull request link, the review findings the viewer dismissed or posted (#6742). Null reads as none.</param>
 /// <param name="TourDone">True once the first-run tour was completed or skipped (#6111).</param>
+/// <param name="Theme">The colour theme: <see cref="ThemeDark"/>, <see cref="ThemeLight"/> or <see cref="ThemeSystem"/> (#6112).</param>
 internal sealed partial record UiPreferences(
     int Version,
     WindowBounds? Window,
@@ -57,6 +58,7 @@ internal sealed partial record UiPreferences(
     IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
     ReviewChatPrefs? ReviewsChat = null,
     bool TourDone = false,
+    string Theme = UiPreferences.ThemeDark,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsFindings = null)
 {
     /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
@@ -181,6 +183,7 @@ internal sealed partial record UiPreferences(
         ClampSeenHeads(ReviewsSeenHeads),
         (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
         TourDone,
+        ClampTheme(Theme),
         ClampViewed(ReviewsFindings));
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
@@ -258,7 +261,7 @@ internal sealed partial record UiPreferences(
         && WallViewEnabled == other.WallViewEnabled && string.Equals(WallDisplayMode, other.WallDisplayMode, StringComparison.Ordinal)
         && SameReviews(other);
 
-    private bool SameReviews(UiPreferences other) => SameQueue(other) && SameViewing(other);
+    private bool SameReviews(UiPreferences other) => string.Equals(Theme, other.Theme, StringComparison.Ordinal) && SameQueue(other) && SameViewing(other);
 
     private bool SameQueue(UiPreferences other) =>
         string.Equals(ReviewsBoard, other.ReviewsBoard, StringComparison.Ordinal)
