@@ -128,7 +128,7 @@
     <DockPanel IsVisible="{Binding HasSheet}" IsEnabled="{Binding IsLive}" Classes="content">
       <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
         <!-- A terminal's buttons take the row's end: the name grows less there, and "Back" may show its arrow. -->
-        <l:BackAndName Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <l:BackAndName Margin="{DynamicResource Phone.Head.Inset}" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Button Classes="phone small" Command="{Binding CloseSheet}" AutomationProperties.Name="{Binding Sheet.Leave}">
             <l:BackFace Closes="{Binding Sheet.Closes}" />
           </Button>

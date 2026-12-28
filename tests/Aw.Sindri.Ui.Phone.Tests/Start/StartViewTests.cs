@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Start;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -46,6 +47,13 @@ public sealed class StartViewTests
             Dispatcher.UIThread.RunJobs();
 
             var button = StartButton(view);
+            if (text < Largest)
+            {
+                Assert.Null(button.FindAncestorOfType<ScrollViewer>());   // docked: no scroll away at these sizes
+            }
+
+            button.BringIntoView();   // at the largest text it may stand at the end of the page
+            Dispatcher.UIThread.RunJobs();
             var top = button.TranslatePoint(default, window)!.Value.Y;
             Assert.True(button.Bounds.Height >= 44);
             Assert.True(top >= 0 && top + button.Bounds.Height <= height * 0.6, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Start is at {top} to {top + button.Bounds.Height}"));
@@ -107,6 +115,72 @@ public sealed class StartViewTests
             PhoneTextScale.Apply(resources, 1);
         }
     });
+
+    [Theory]
+    [InlineData(381, 678)]
+    [InlineData(669, 866)]
+    public Task With_the_largest_text_and_the_keyboard_the_page_keeps_two_lines_and_Start_is_reached(double width, double height) => OnUi(() =>
+    {
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, Largest);
+        try
+        {
+            var (window, view, _) = Open("9-start", width, height);
+            var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible);
+            Assert.True(box.Focus());
+            view.Fit(default, height * 0.4);
+            Dispatcher.UIThread.RunJobs();
+            var page = view.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.GetVisualParent() is DockPanel && s.FindAncestorOfType<StartView>() is not null);
+            var root = (Control)page.GetVisualParent()!;
+            Assert.True(
+                page.Viewport.Height >= 2 * 1.2 * box.FontSize,
+                string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the page is {page.Viewport.Height} of {root.Bounds.Height}, the text {box.FontSize}"));
+            Save(window, "typing", width);
+
+            var button = StartButton(view);
+            button.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            var top = button.TranslatePoint(default, window)!.Value.Y;
+            Assert.True(top >= 0 && top + button.Bounds.Height <= height * 0.6, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Start is at {top} to {top + button.Bounds.Height}"));
+            Save(window, "typing-at-start", width);
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
+    [Theory]
+    [InlineData(381, 678)]
+    [InlineData(669, 866)]
+    public Task The_cross_starts_with_the_cards_and_the_switch_ends_with_the_arrows(double width, double height) => OnUi(() =>
+    {
+        var (window, view, _) = Open("9-start", width, height);
+        var card = view.GetVisualDescendants().OfType<Border>().First(static b => b.IsEffectivelyVisible && b.Classes.Contains("phone-card"));
+        var cross = view.GetVisualDescendants().OfType<BackFace>().Single(static f => f.IsEffectivelyVisible).FindAncestorOfType<Button>()!;
+        Assert.Equal(card.TranslatePoint(default, window)!.Value.X, cross.TranslatePoint(default, window)!.Value.X, 1.0);
+
+        var arrow = card.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().First(static p => p.Classes.Contains("chevron"));
+        var track = card.GetVisualDescendants().OfType<Border>().Single(static b => string.Equals(b.Name, "OuterBorder", StringComparison.Ordinal) && b.FindAncestorOfType<ToggleSwitch>() is not null);
+        Assert.Equal(Right(arrow, window), Right(track, window), 1.5);
+        window.Close();
+    });
+
+    private static double Right(Control control, Window window) => control.TranslatePoint(new Point(control.Bounds.Width, 0), window)!.Value.X;
+
+    // only a run that draws (AW_UI_FRAMES=1) has pixels to save
+    private static void Save(Window window, string name, double width)
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("AW_UI_FRAMES"), "1", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var folder = Directory.CreateDirectory(System.IO.Path.Combine(AppContext.BaseDirectory, "frames")).FullName;
+        using var frame = window.CaptureRenderedFrame()!;
+        frame.Save(System.IO.Path.Combine(folder, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"phone-largest-{name}-9-start-{width}.png")));
+    }
 
     private static Button StartButton(PhoneView view) => view.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "StartButton", StringComparison.Ordinal));
 
