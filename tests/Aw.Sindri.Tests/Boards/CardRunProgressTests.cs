@@ -47,6 +47,8 @@ public sealed class CardRunProgressTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private CardStepSeats Seats => field ??= new CardStepSeats(_h.Slice.Clock);
+
     private GetBoardsService Service() => new(
         _h.Views,
         new BoardReading(
@@ -54,7 +56,7 @@ public sealed class CardRunProgressTests
             new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)),
             new CardStatuses(_snapshot, _h.Slice.Clock),
             _launchFiles,
-            new CardRunProgressReader(_liveness, _runStore, _workflowStore, _h.Slice.Clock, new QuestionAsks(_h.Views, _h.Slice.Store, _h.Slice.Events))),
+            new CardRunProgressReader(_liveness, _runStore, _workflowStore, _h.Slice.Clock, new QuestionAsks(_h.Views, _h.Slice.Store, _h.Slice.Events), seats: Seats)),
         new DefaultBoards(new BoardRepos(_h.Slice.Profiles, new FakeRepoScanTree(), _h.Slice.Clock, new DefaultBoardsSeen()), new BoardWriter(_h.Slice.Store, _h.Slice.Held, _h.Slice.Events), _h.Progress, new DefaultBoardsSeen()),
         _h.Progress,
         new FixedCallerContextAccessor(A.Caller().Human().Build()));
@@ -223,6 +225,20 @@ public sealed class CardRunProgressTests
 
         _h.Slice.Clock.Advance(TimeSpan.FromMinutes(1));   // nobody rewrote the file: the waiter is gone
         Assert.Null((await Card()).LockWait);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_running_card_says_what_its_step_waits_for_until_the_step_takes_over()
+    {
+        var runId = await SeedRunningRun("crd-seat-1", 7);
+        var since = _h.Slice.Clock.GetUtcNow();
+
+        Seats.Waits(A.FirstLaunchId, runId, CardWaits.Turn);
+        var waiting = await OnlyCardRun();
+        Seats.Passed(A.FirstLaunchId);
+
+        Assert.Equal(("running", new BoardCardSeatWait(CardWaits.Turn, since)), (waiting.Status, waiting.SeatWait));
+        Assert.Null((await OnlyCardRun()).SeatWait);
     }
 
     private async Task Append<TPayload>(string type, TPayload payload, string key)

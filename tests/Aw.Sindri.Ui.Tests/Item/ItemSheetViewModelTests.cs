@@ -546,7 +546,7 @@ public sealed class ItemSheetViewModelTests
     }
 
     [Fact]
-    public async Task Shows_the_served_empty_sentences_for_the_item()
+    public async Task Shows_plain_empty_sentences_for_the_item()
     {
         _server.DecisionsByItem[DecisionItem] = RouteAnswer.Api("decisions", "empty");
         _server.Items[DecisionItem] = _server.Items[A.NewItem];
@@ -556,7 +556,7 @@ public sealed class ItemSheetViewModelTests
 
         Assert.Empty(sheet.Needs.Decisions);
         Assert.Empty(sheet.Needs.Requests);
-        Assert.Equal((GoldenFiles.Node("decisions", "empty")["empty"]!.ToString(), GoldenFiles.Node("requests", "list-empty")["empty"]!.ToString()), (sheet.Needs.DecisionsEmpty, sheet.Needs.RequestsEmpty));
+        Assert.Equal(("No decisions yet.", "No requests yet."), (sheet.Needs.DecisionsEmpty, sheet.Needs.RequestsEmpty));
     }
 
     [Fact]

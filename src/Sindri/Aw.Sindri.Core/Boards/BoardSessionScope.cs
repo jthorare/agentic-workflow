@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Core.Boards;
@@ -33,6 +34,7 @@ public static class BoardSessionScope
     /// <summary>Whether <paramref name="session"/> is on <paramref name="board"/>, given the sessions <see cref="LinkedSessions"/> found. <paramref name="clones"/> are the profile repos cloned from the board's repo, whatever their folders are called.</summary>
     public static bool Matches(ObservedSession session, BoardRow board, IReadOnlySet<string> linked, IReadOnlySet<string>? clones = null) =>
         linked.Contains(session.Ref.Id.Value)
+        || (session.LaunchId is { } launch && linked.Contains(LaunchSessionName.For(launch)))
         || (IsDefaultRepoBoard(board) && (board.Repo is null || MatchesRepo(session.Repo?.Value, board.Repo, clones)));
 
     /// <summary>Whether a session's repo name is the board's repo ('owner/name'); a bare name matches the 'name' part, and case never matters.</summary>

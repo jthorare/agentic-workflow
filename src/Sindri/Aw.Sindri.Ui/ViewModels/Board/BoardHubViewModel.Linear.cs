@@ -7,8 +7,6 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>Linear project-backed boards (<see cref="BoardHubViewModel"/>, continued; issue 5524): "+ Add board" project picker, header project badge, and "Sync Linear" action.</summary>
 internal sealed partial class BoardHubViewModel
 {
-    private const string LinearProjectPrefix = "linear:project/";
-
     private readonly Dictionary<string, string> _projectNames = new(StringComparer.OrdinalIgnoreCase);
     private bool _projectsLoaded;
 
@@ -288,7 +286,7 @@ internal sealed partial class BoardHubViewModel
 
     private static string ShortProjectKey(string key)
     {
-        var raw = key.StartsWith(LinearProjectPrefix, StringComparison.Ordinal) ? key[LinearProjectPrefix.Length..] : key;
+        var raw = key.StartsWith(ProjectCardView.LinearProjectPrefix, StringComparison.Ordinal) ? key[ProjectCardView.LinearProjectPrefix.Length..] : key;
         return raw.Length > 12 ? raw[..8] + "…" : raw;
     }
 }

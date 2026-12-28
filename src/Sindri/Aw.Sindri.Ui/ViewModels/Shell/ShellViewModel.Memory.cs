@@ -23,6 +23,7 @@ internal sealed partial class ShellViewModel
     private void InitMemory()
     {
         MemoryPage = new MemoryPageViewModel(_api, _clock);
+        WireRestart(MemoryPage.Restart);
         Health.Follow(MemoryPage.Refresh);
         PropertyChanged += (_, e) =>
         {

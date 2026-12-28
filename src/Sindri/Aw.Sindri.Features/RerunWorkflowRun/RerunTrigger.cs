@@ -59,6 +59,15 @@ internal static class RerunTrigger
     internal static bool Continues(WorkflowRun run, WorkflowRunId origin, string node) =>
         Parse(run.Trigger) is { } parsed && string.Equals(parsed["continue"]?["origin"]?.ToString(), origin.Value, StringComparison.Ordinal) && string.Equals(parsed["fromNode"]?.ToString(), node, StringComparison.Ordinal);
 
+    /// <summary>Whether <paramref name="run"/> is a re-run of <paramref name="source"/> from <paramref name="node"/>.</summary>
+    /// <param name="run">A run.</param>
+    /// <param name="source">The run it may be a re-run of.</param>
+    /// <param name="node">The step.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool IsRerun(WorkflowRun run, WorkflowRunId source, string node) =>
+        Parse(run.Trigger) is { } parsed && string.Equals(parsed["kind"]?.ToString(), Kind, StringComparison.Ordinal)
+        && string.Equals(parsed["of"]?.ToString(), source.Value, StringComparison.Ordinal) && string.Equals(parsed["fromNode"]?.ToString(), node, StringComparison.Ordinal);
+
     // why: a re-run's trigger already holds the first run's trigger as 'original'; carrying the whole re-run trigger would nest one level deeper on every re-run of a re-run
     private static JsonObject? First(JsonObject? source) =>
         source is not null && string.Equals(source["kind"]?.ToString(), Kind, StringComparison.Ordinal) && source["original"] is JsonObject first ? first : source;

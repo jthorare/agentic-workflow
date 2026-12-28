@@ -36,8 +36,10 @@ internal sealed class SindriStarter(IProcessStarter starter, Func<string, bool> 
         }
 
         var beside = Path.Combine(AppDirectory, "sindri");
+        var bundleSibling = BundleSibling(AppDirectory);
         var executable = installedBinary is { Length: > 0 } && FileExists(installedBinary) ? installedBinary
             : FileExists(beside) ? beside
+            : bundleSibling is not null && FileExists(bundleSibling) ? bundleSibling
             : null;
         if (executable is null)
         {
@@ -52,5 +54,25 @@ internal sealed class SindriStarter(IProcessStarter starter, Func<string, bool> 
 
         _started = true;
         return StartOutcome.Started;
+    }
+
+    // When running from <build>/Sindri.app/Contents/MacOS/sindri-ui, the sibling 'sindri' sits three levels up beside Sindri.app.
+    private static string? BundleSibling(string appDirectory)
+    {
+        var trimmed = Path.TrimEndingDirectorySeparator(appDirectory);
+        if (!string.Equals(Path.GetFileName(trimmed), "MacOS", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var contents = Path.GetDirectoryName(trimmed);
+        if (contents is null || !string.Equals(Path.GetFileName(contents), "Contents", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var bundle = Path.GetDirectoryName(contents);
+        var parent = bundle is not null && bundle.EndsWith(".app", StringComparison.Ordinal) ? Path.GetDirectoryName(bundle) : null;
+        return parent is { Length: > 0 } ? Path.Combine(parent, "sindri") : null;
     }
 }

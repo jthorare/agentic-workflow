@@ -37,17 +37,6 @@ public sealed partial class GraphWorkflowParkingTests
         return await rig.Client.GetWorkflowHandle(run.Value).GetResultAsync<GraphWorkflowResult>(rpcOptions: new RpcOptions { CancellationToken = limit.Token });
     }
 
-    // why: the server did not skip time on its own while GetResultAsync waited (both timer tests hung), so the test skips it; again until the run ends, because the timer may start after the first skip
-    private static async Task SkipUntilEnded(GraphRig rig, WorkflowRunId run, TimeSpan step)
-    {
-        using var limit = Limit();
-        while ((await rig.Runs.Get(run, limit.Token)).Value.Status is not (WorkflowRunStatus.Succeeded or WorkflowRunStatus.Failed or WorkflowRunStatus.Cancelled))
-        {
-            await rig.Environment.DelayAsync(step);
-            await Task.Delay(TimeSpan.FromMilliseconds(100), limit.Token);
-        }
-    }
-
     private static CancellationTokenSource Limit()
     {
         var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);

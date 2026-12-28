@@ -54,6 +54,9 @@ internal static partial class Labels
     /// <summary>Badge on an idle live-session card.</summary>
     internal const string BoardSessionIdle = "Idle";
 
+    /// <summary>The word of a card whose agent ended.</summary>
+    internal const string BoardSessionEnded = "Ended";
+
     /// <summary>The tag on a card the owner took out of automation.</summary>
     internal const string BoardHandsOffTag = "Hands-off";
 
@@ -107,6 +110,7 @@ internal static partial class Labels
 
     /// <summary>The line of a card while its Start is in flight.</summary>
     internal const string BoardStartingAgent = "Starting agent…";
+    internal const string BoardTerminalNotConnected = "Not connected yet. Type when the agent's prompt shows.";
 
     /// <summary>The word of a card while its Start is in flight.</summary>
     internal const string BoardStarting = "Starting";
@@ -188,16 +192,23 @@ internal static partial class Labels
         _ => review,
     };
 
+    /// <summary>A cancelled check in words: "Bash tests didn't run" (#6883).</summary>
+    /// <param name="notRun">The check, cleaned by the caller; null or empty when the server didn't name it.</param>
+    /// <returns>The words.</returns>
+    internal static string CheckNotRun(string? notRun) => notRun is { Length: > 0 } ? $"{notRun} didn't run" : "A check didn't run";
+
     /// <summary>A PR's CI state in words.</summary>
-    /// <param name="ci">none, pass, fail or running, as served; null when unknown.</param>
+    /// <param name="ci">none, pass, fail, running or cancelled, as served; null when unknown.</param>
+    /// <param name="notRun">The cancelled check, cleaned by the caller.</param>
     /// <returns>The words; a word this build doesn't know shows as itself.</returns>
-    internal static string BoardCi(string? ci) => ci switch
+    internal static string BoardCi(string? ci, string? notRun = null) => ci switch
     {
         null or "" => "CI unknown",
         "none" => "No CI",
         "pass" => "CI passing",
         "fail" => "CI failing",
         "running" => "CI running",
+        "cancelled" => CheckNotRun(notRun),
         _ => ci,
     };
 

@@ -21,6 +21,7 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
 {
     private readonly ISessionProcesses _processes = processes ?? new OsSessionProcesses();
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _versionBudget = TimeSpan.FromSeconds(15);   // a start waits on 'tmux -V': a slow answer must not read as "not installed"
     private static readonly (int Major, int Minor) _minimum = (3, 2);
 
     /// <inheritdoc/>
@@ -41,8 +42,8 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
         }
 
         var name = new HostRef(HostKind.Tmux, session.Name);
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(timeout);   // one deadline over the whole start: the version check and new-session share it
+        using var limit = new CancellationTokenSource(timeout, clock ?? TimeProvider.System);   // one deadline over the whole start: the version check and new-session share it
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         try
         {
             return await HostProblem(deadline.Token).ConfigureAwait(false) is { } problem
@@ -61,7 +62,7 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
         }
         catch (Win32Exception)
         {
-            return SindriErrors.LaunchTimedOut.With("tmux is not installed");
+            return SindriErrors.LaunchTimedOut.With(TmuxProblem.Of(TmuxProblem.NotInstalled, OperatingSystem.IsMacOS()).Text);
         }
     }
 
@@ -161,28 +162,28 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
     {
         try
         {
-            var banner = await Exec(["-V"], socket: false, _callBudget, cancellationToken).ConfigureAwait(false);
+            var banner = await Exec(["-V"], socket: false, _versionBudget, cancellationToken).ConfigureAwait(false);
             var match = VersionPattern.Match(banner.Output);
             if (banner.ExitCode != 0 || !match.Success)
             {
                 return banner.ExitCode == 0 && banner.Output.Contains("tmux", StringComparison.Ordinal)
                     ? new HostFacts(HostKind.Tmux, Present: true, banner.Output.Replace("tmux", "", StringComparison.Ordinal).Trim(), Problem: null)   // a development build ('master')
-                    : new HostFacts(HostKind.Tmux, Present: false, Version: null, "not-installed");
+                    : new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.Broken);
             }
 
             var (major, minor) = (int.Parse(match.Groups["major"].Value, CultureInfo.InvariantCulture), int.Parse(match.Groups["minor"].Value, CultureInfo.InvariantCulture));
             var version = string.Create(CultureInfo.InvariantCulture, $"{major}.{minor}");
             return (major, minor).CompareTo(_minimum) >= 0
                 ? new HostFacts(HostKind.Tmux, Present: true, version, Problem: null)
-                : new HostFacts(HostKind.Tmux, Present: false, version, "too-old");
+                : new HostFacts(HostKind.Tmux, Present: false, version, TmuxProblem.TooOld);
         }
         catch (Win32Exception)
         {
-            return new HostFacts(HostKind.Tmux, Present: false, Version: null, "not-installed");
+            return new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.NotInstalled);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new HostFacts(HostKind.Tmux, Present: false, Version: null, "not-installed");
+            return new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.NoAnswer);
         }
     }
 
@@ -191,7 +192,7 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
         var facts = await Probe(cancellationToken).ConfigureAwait(false);
         return facts.Present
             ? null
-            : SindriErrors.LaunchTimedOut.With($"The session host is not usable here: tmux {facts.Problem}" + (facts.Version is null ? "" : $" ({facts.Version}; 3.2 or newer is needed)"));
+            : SindriErrors.LaunchTimedOut.With(TmuxProblem.Of(facts.Problem, OperatingSystem.IsMacOS()).Text);
     }
 
     [GeneratedRegex(@"(?<major>\d+)\.(?<minor>\d+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]

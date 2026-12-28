@@ -17,8 +17,8 @@ internal static class LaunchFolds
         v.Fold(EventTypes.ItemCreated, new ItemCreated(v.Slice.Ids.New<CommandId>(), item ?? A.FirstItemId, "Ship it", repo, Link: null, Body: null, Owner: null), item ?? A.FirstItemId);
 
     /// <summary>Folds an 'item.open-requested'.</summary>
-    public static Task Request(this ViewsHarness v, LaunchId? launch = null, AgentId? target = null, LaunchMode mode = LaunchMode.Open, string chosenBy = "click", ItemId? item = null) =>
-        v.Fold(EventTypes.ItemOpenRequested, new ItemOpenRequested(launch ?? A.FirstLaunchId, item ?? A.FirstItemId, mode, target ?? ClaudeCode, chosenBy), item ?? A.FirstItemId);
+    public static Task Request(this ViewsHarness v, LaunchId? launch = null, AgentId? target = null, LaunchMode mode = LaunchMode.Open, string chosenBy = "click", ItemId? item = null, LaunchId? resumes = null) =>
+        v.Fold(EventTypes.ItemOpenRequested, new ItemOpenRequested(launch ?? A.FirstLaunchId, item ?? A.FirstItemId, mode, target ?? ClaudeCode, chosenBy) { Resumes = resumes }, item ?? A.FirstItemId);
 
     /// <summary>Folds a 'launch.started' whose viewer did <paramref name="outcome"/>.</summary>
     public static Task Start(this ViewsHarness v, LaunchId? launch = null, ViewerOutcomeKind outcome = ViewerOutcomeKind.Opened, SessionId? session = null, AgentId? target = null, LaunchMode mode = LaunchMode.Open, string? viewerDetail = null,

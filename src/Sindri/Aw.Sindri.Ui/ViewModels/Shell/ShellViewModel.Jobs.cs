@@ -37,6 +37,7 @@ internal sealed partial class ShellViewModel
             }
         };
         Jobs.OpenRequested += (_, e) => OpenSheet(e.Link);
+        WireRestart(Jobs.Restart);
         Health.JobRequested += (_, e) => Navigate(e.Link);
         Jobs.ServicesRequested += (_, _) =>
         {

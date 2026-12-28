@@ -56,7 +56,7 @@ check "the refusal killed only the marker session, never the server" "$(grep -c 
 : > "$W/fake-calls"
 
 # 4. A preset socket name is kept; 'default' and odd names are refused.
-OUT="$(AW_TEST_TMUX=t1 bash -c '. "'"$HELPER"'" || exit 2; echo "name=$AW_TEST_TMUX"; ttmux display-message -p -t awtest-guard "x" > /dev/null 2>&1; echo "path=$(ttmux new-session -d -s q \; display-message -p "#{socket_path}")"' 2>&1)"
+OUT="$(AW_TEST_TMUX=t1 bash -c '. "'"$HELPER"'" || exit 2; echo "name=$AW_TEST_TMUX"; ttmux display-message -p -t awtest-guard "x" > /dev/null 2>&1; echo "path=$(ttmux new-session -d -s q "sleep 30" \; display-message -p "#{socket_path}")"' 2>&1)"
 check "a preset name (the team under test) is kept" "$(grep -c '^name=t1$' <<< "$OUT"):$(grep -cE '^path=.*/tmp\..*/tmux/tmux-[0-9]+/t1$' <<< "$OUT")" "1:1"
 OUT="$(AW_TEST_TMUX=default bash -c '. "'"$HELPER"'"; echo "rc=$?"' 2>&1)"; check "the name 'default' is refused" "$(grep -c '^rc=2$' <<< "$OUT")" "1"
 OUT="$(AW_TEST_TMUX='A b' bash -c '. "'"$HELPER"'"; echo "rc=$?"' 2>&1)"; check "an odd name is refused" "$(grep -c '^rc=2$' <<< "$OUT")" "1"

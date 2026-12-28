@@ -88,7 +88,27 @@ public sealed partial class ComputerLink
         var stored = await _ports.Secrets.Load(Computer.Id, cancellationToken).ConfigureAwait(false);
         var signer = await _ports.Keys.KeyFor(Computer.Id, cancellationToken).ConfigureAwait(false);
         var plan = new DialPlan(SshSignIn.WithKey(signer), MayPair: mayPair, ForcePair: pairAgain, AfterInstall: afterInstall);
-        return Finish(await _dialer.Dial(plan, stored, cancellationToken).ConfigureAwait(false));
+        var outcome = await _dialer.Dial(plan, stored, cancellationToken).ConfigureAwait(false);
+        return Finish(await ThroughStart(outcome, plan, stored, cancellationToken).ConfigureAwait(false));
+    }
+
+    // Right after a start Sindri's remote port is still opening. The call stays, so there is one try at a time and a disconnect ends it: it waits and dials
+    // again until the port is open, something else stops it, or the tries run out. Off the screen it only waits.
+    private async ValueTask<DialOutcome> ThroughStart(DialOutcome outcome, DialPlan plan, StoredLink stored, CancellationToken cancellationToken)
+    {
+        for (var tries = 1; outcome.Failure == LinkFailure.SindriStarting && tries < _environment.ReconnectTries; tries++)
+        {
+            _box.Set(LinkState.WaitingForSindri);
+            do
+            {
+                await Task.Delay(LinkRules.StartingRetry, _environment.Clock, cancellationToken).ConfigureAwait(false);
+            }
+            while (_box.Suspended);
+
+            outcome = await _dialer.Dial(plan, stored, cancellationToken).ConfigureAwait(false);
+        }
+
+        return outcome;
     }
 
     // A live link starts its keeper; a host key question stays pending for the trust call; anything else is a resting failure.

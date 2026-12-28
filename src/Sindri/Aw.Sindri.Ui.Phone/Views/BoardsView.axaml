@@ -43,13 +43,20 @@
       <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
+    <!-- While a reply is typed at large text, its Send button needs the room that the open phone's pills take. -->
+    <Style Selector="v|PhoneView.cramped Panel#SplitPills">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
   </UserControl.Styles>
   <!-- The note stands under the list. When it leaves the list no room, it leads the page, which then scrolls. -->
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">
   <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
   <v:TapNoteView DataContext="{Binding Refused}" />
-  <Grid ColumnDefinitions="2*,3*" RowDefinitions="Auto,*">
-  <ContentControl Grid.ColumnSpan="2" Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+  <!-- The gap keeps the list's scroll bar off the card beside it. -->
+  <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8" RowDefinitions="Auto,*">
+  <Panel x:Name="SplitPills" Grid.ColumnSpan="2">
+    <ContentControl Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+  </Panel>
   <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
     <StackPanel Margin="16,0,16,16" Spacing="12">
       <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->

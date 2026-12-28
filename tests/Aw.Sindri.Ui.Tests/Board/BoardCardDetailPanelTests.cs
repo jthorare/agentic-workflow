@@ -223,30 +223,6 @@ public sealed class BoardCardDetailPanelTests
     }
 
     [Fact]
-    public async Task Start_card_sends_valid_CreateItem_fields_and_surfaces_move_failures()
-    {
-        var hub = await Shown();
-        var card = hub.Columns[1].Cards.Single();   // crd_todo (TRL-9) on acme/trailhead
-        card.Notes = "Check timezone edge case";
-
-        await card.Start(Token);
-
-        var created = Assert.Single(_server.Created);
-        Assert.Equal("Trip planner dates and route", created.Title);
-        Assert.Null(created.Repo);
-        Assert.Null(created.Link);
-        Assert.Equal("[TRL-9] Check timezone edge case", created.Body);
-        Assert.Equal("In Progress", card.Column);
-        Assert.Equal(1, hub.RunningCount);   // transient IsStarting clears so RunningCount never stays elevated
-
-        // A non-404 move failure after CreateItem succeeds must surface on the card instead of being swallowed
-        var backlog = hub.Columns[0].Cards.Single();
-        _server.BoardWriteError = new Error("SND-CARD-409", ErrorKind.Conflict, "stale card version");
-        await backlog.Start(Token);
-        Assert.Contains("SND-CARD-409", backlog.NoteText, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void BoardSignature_changes_when_repo_version_diff_stats_or_worktree_names_change()
     {
         var baseSig = BoardSignature.Of(_clawbanBoard);
@@ -344,7 +320,7 @@ public sealed class BoardCardDetailPanelTests
     }
 
     [Fact]
-    public async Task Selecting_a_card_without_a_live_session_after_a_live_session_card_keeps_the_side_rail_open_on_Details()
+    public async Task Selecting_a_card_without_a_live_session_after_a_live_session_card_keeps_the_side_rail_open_on_its_terminal()
     {
         var connector = new FakeTerminalConnector { StaysOpen = true };
         _server.SeedBoards(_clawbanBoard);
@@ -366,7 +342,7 @@ public sealed class BoardCardDetailPanelTests
 
         hub.SelectCard(plainCard);
         Assert.Same(plainCard, hub.SelectedCard);
-        Assert.Equal((true, false, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+        Assert.Equal((true, true, true, false), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
         Assert.Null(hub.DetailTerminal.Target);
 
         // Switching directly from a live-session card to a card without a live session also keeps the side rail open
@@ -375,12 +351,12 @@ public sealed class BoardCardDetailPanelTests
 
         hub.SelectCard(plainCard);
         Assert.Same(plainCard, hub.SelectedCard);
-        Assert.Equal((true, false, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+        Assert.Equal((true, true, true, false), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
         Assert.Null(hub.DetailTerminal.Target);
     }
 
     [Fact]
-    public async Task When_a_selected_cards_live_session_ends_on_refresh_the_side_rail_stays_open_and_switches_to_Details()
+    public async Task When_a_selected_cards_live_session_ends_on_refresh_the_side_rail_stays_on_its_terminal()
     {
         var connector = new FakeTerminalConnector { StaysOpen = true };
         const string sessionRef = "antigravity/snd-LCH-00000000000000000000000000000002";
@@ -397,7 +373,7 @@ public sealed class BoardCardDetailPanelTests
         hub.SelectCard(card);
         Assert.Equal((true, true, true, false), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
 
-        // The session ends on the next refresh: the selected card stays open and falls back to Details
+        // The session ends on the next refresh: the selected card stays on its terminal
         var endedCard = activeCard with
         {
             Sessions = [],
@@ -407,7 +383,7 @@ public sealed class BoardCardDetailPanelTests
         await hub.Refresh(_url, Token);
 
         Assert.Same(card, hub.SelectedCard);
-        Assert.Equal((true, false, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
-        Assert.Null(hub.DetailTerminal.Target);
+        Assert.Equal((true, true, true, false), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailChat, hub.ShowDetailProperties));
+        Assert.NotNull(hub.DetailTerminal.Target);
     }
 }

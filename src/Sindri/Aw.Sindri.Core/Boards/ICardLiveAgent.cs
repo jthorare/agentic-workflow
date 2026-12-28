@@ -3,7 +3,7 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Boards;
 
-/// <summary>The agent that runs for a card, as the wake call reaches it (issue 6030; docs/teams/linux/seams.md section 1). It never starts an agent.</summary>
+/// <summary>The agent that runs for a card, as the wake call reaches it (issue 6030; docs/teams/linux/seams.md section 1). It starts one only for a card that never had one (issue 6086), and continues an ended conversation.</summary>
 public interface ICardLiveAgent
 {
     /// <summary>
@@ -22,10 +22,28 @@ public interface ICardLiveAgent
     /// <returns>The message with its launch.</returns>
     public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken);
 
+    /// <summary>Whether the card never had an agent and none starts, so a caller may start one on a card that is not its own.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>True when it did not.</returns>
+    public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken);
+
     /// <summary>Whether a launch belongs to the card: the card links its session, or a run of the card started it.</summary>
     /// <param name="card">The card.</param>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>True when it is the card's.</returns>
     public ValueTask<Result<bool>> Has(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken);
+
+    /// <summary>Whether the start a waiting message asked for failed or was never asked, so the same call may start the next one.</summary>
+    /// <param name="wake">The message.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>True when it reached nobody.</returns>
+    public ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken);
+
+    /// <summary>Whether a waiting message is in the first message of a launch that has not failed, so its agent gets it.</summary>
+    /// <param name="wake">The message.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>True when it is too late to take it back.</returns>
+    public ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken);
 }

@@ -34,7 +34,16 @@ export AW_META_CLAUDE="$WORK/claude" AW_META_BIN="$WORK/aw-meta"
 jq -n --arg r "$REPO" --arg p "$WORK/prompts" '{team:"t1", repo:$r, prompts:$p, metaLane:"meta", lanes:["api","ui"]}' > "$AW_STATE_DIR/meta/team.json"
 LCFG="$WORK/launcher.json"; export AW_LAUNCHER_CONFIG="$LCFG"
 printf '#!/bin/sh\n[ "$1" = -s ] && echo Linux || echo Linux\n' > "$WORK/fakes/uname"
-for o in rec xdg-terminal-exec; do printf '#!/bin/sh\n{ printf "%%s|" "$@"; echo; } >> "%s/%s.calls"\n' "$WORK" "$o" > "$WORK/fakes/$o"; done
+# The launcher starts the windows side by side: each record is written on its own, then appended in one write.
+for o in rec xdg-terminal-exec; do
+  printf '#!/bin/sh\n{ printf "%%s|" "$@"; echo; } > "%s/%s.$$.rec"\ncat "%s/%s.$$.rec" >> "%s/%s.calls"\nrm -f "%s/%s.$$.rec"\n' \
+    "$WORK" "$o" "$WORK" "$o" "$WORK" "$o" "$WORK" "$o" > "$WORK/fakes/$o"
+done
+# wait_calls <opener>: the launcher does not wait for a window, so wait up to 10 s for one record per lane.
+wait_calls() {
+  local i
+  for i in $(seq 1 100); do [ "$(grep -c . "$WORK/$1.calls" 2> /dev/null)" -ge 3 ] 2> /dev/null && return 0; sleep 0.1; done
+}
 chmod +x "$WORK/fakes"/*
 P="$WORK/fakes:$AW_TEST_TMUX_DIR/bin:$PATH"
 
@@ -94,10 +103,10 @@ launch "$WARP" --dry-run
 check "warp adapter: each pane runs the layout's shell line, in order" "$(sed -n 's/^ *- exec: //p' <<< "$OUT")" "$(jq -r '.lanes[].shell' <<< "$LAYOUT" 2> /dev/null)"
 
 launch '{"schema":1,"viewer":{"kind":"exec-template","name":"rec","argv":["rec","{title}","--","{cmd...}"]}}'
-sleep 0.5
+wait_calls rec
 check "exec-template adapter: the title and the layout's attach argv per lane" "$(sort "$WORK/rec.calls" 2> /dev/null)" "$(jq -r '.lanes[] | [.session, "--"] + .attach | join("|") + "|"' <<< "$LAYOUT" 2> /dev/null | sort)"
 
 launch '{"schema":1,"viewer":{"kind":"default-terminal"}}'
-sleep 0.5
+wait_calls xdg-terminal-exec
 check "default-terminal adapter (Linux): the layout's join argv per lane" "$(sort "$WORK/xdg-terminal-exec.calls" 2> /dev/null)" "$(jq -r '.lanes[] | .join | join("|") + "|"' <<< "$LAYOUT" 2> /dev/null | sort)"
 exit $fail

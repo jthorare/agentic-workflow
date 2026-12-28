@@ -9,7 +9,8 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="files">The per-launch files: the turn markers, the tool-running marker and the nudged marker.</param>
 /// <param name="snapshot">The collector's latest pass.</param>
 /// <param name="timers">The workflow timers, when wired.</param>
-internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot, IWorkflowTimers? timers = null)
+/// <param name="messages">The messages typed into a session or kept for it, when wired.</param>
+internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot, IWorkflowTimers? timers = null, ISessionMessages? messages = null)
 {
     private static readonly TimeSpan _freshSnapshot = TimeSpan.FromMinutes(1);
 
@@ -18,7 +19,7 @@ internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot, I
     /// <param name="now">The time now.</param>
     /// <returns>The inputs of <see cref="IdleRules.Decide"/>.</returns>
     public IdleInputs Read(LaunchId launch, DateTimeOffset now) =>
-        new(now, files.TurnEndedAt(launch), files.TurnFailedAt(launch), SnapshotIdleSince(launch, now), files.ToolRunning(launch), Sent(launch), files.BackgroundRunning(launch));
+        new(now, files.TurnEndedAt(launch), files.TurnFailedAt(launch), SnapshotIdleSince(launch, now), files.ToolRunning(launch), Sent(launch), files.BackgroundRunning(launch)) { Delivered = messages?.DeliveredAt(launch) };
 
     /// <summary>Whether the launch's session waits on an armed timer of its own.</summary>
     /// <param name="launch">The launch.</param>
@@ -26,6 +27,13 @@ internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot, I
     /// <returns>False when there is no timer store or it can't be read.</returns>
     public async ValueTask<bool> TimerArmed(LaunchId launch, CancellationToken cancellationToken) =>
         timers is not null && await timers.IsArmedFor(launch, cancellationToken).ConfigureAwait(false) is { IsError: false, Value: true };
+
+    /// <summary>Whether a kept message waits for the launch's session or is being sent to it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True when one does, and when that can't be read; false when no message store is wired.</returns>
+    public async ValueTask<bool> MessageWaits(LaunchId launch, CancellationToken cancellationToken) =>
+        messages is not null && await messages.Waiting(launch, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Records that the launch's session was sent its re-prompt or reminder.</summary>
     /// <param name="launch">The launch.</param>

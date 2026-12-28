@@ -150,5 +150,6 @@
     <Project Path="tests/Aw.Transcripts.Testing/Aw.Transcripts.Testing.csproj" />
     <Project Path="tests/Aw.RemoteLink.Tests/Aw.RemoteLink.Tests.csproj" />
     <Project Path="tests/Aw.RemoteLink.Testing/Aw.RemoteLink.Testing.csproj" />
+    <Project Path="tests/ui-checks/phone-host/PhoneHost.Testing.csproj" />
   </Folder>
 </Solution>

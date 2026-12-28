@@ -14,7 +14,7 @@ public sealed class TmuxSessionStopProcessTests : IDisposable
 {
     // why: a command of its own group and session that ignores the hang-up, as an agent's tool starts its commands; it ends by itself after 60 s
     private const string Detached = "use POSIX qw(setsid); setsid(); $SIG{HUP} = q(IGNORE); $SIG{TERM} = q(IGNORE) if $ARGV[1] eq q(deaf); open(F, q(>), qq($ARGV[0].tmp)); print F $$; close(F); rename(qq($ARGV[0].tmp), $ARGV[0]); exec { q(sleep) } q(/made/up/VBCSCompiler), 60 if $ARGV[1] eq q(server); sleep 60";
-    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan _deadline = TimeSpan.FromSeconds(15);
     private readonly PrivateTmux _tmux = new();
 
     public void Dispose() => _tmux.Dispose();

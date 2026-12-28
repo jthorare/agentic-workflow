@@ -16,13 +16,18 @@ internal sealed partial class BoardCardViewModel
     public bool HasServedStatus => _status is not null;
 
     /// <summary>The word of the card: in the sidebar and on top of the panel.</summary>
-    public string StatusWord => _status is not { } served ? DerivedWord : IsStarting ? Labels.BoardStarting : BoardText.Clean(served.Word);
+    public string StatusWord => SaysEnded ? Labels.BoardSessionEnded : _status is not { } served ? DerivedWord : IsStarting ? Labels.BoardStarting : BoardText.Clean(served.Word);
 
     /// <summary>The one line, with how long it has been so while something runs or waits.</summary>
     public string CardLine
     {
         get
         {
+            if (SaysEnded && _status is not null)
+            {
+                return Labels.BoardSessionEnded;
+            }
+
             if (_status is not { } served)
             {
                 return string.Empty;
@@ -44,12 +49,18 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
+    /// <summary>What the live list and the panel's pill say.</summary>
+    public string AgentStatusText => SaysBackgroundWork ? CardLine : StatusWord;
+
+    // the server's one quiet "Running" is work left in the background, and the word alone would hide that
+    internal bool SaysBackgroundWork => !IsStarting && _status is { } served && Says(served.Word, "Running") && Says(served.Tone, "quiet");
+
     /// <summary>True when the line counts minutes, so the clock changes it.</summary>
     public bool LineCounts => Since is not null;
 
     // when the line's count began: only the server says it, and only for something that runs or waits
     private DateTimeOffset? Since =>
-        !IsStarting && _status is { } served && (Says(served.Tone, "active") || Says(served.Tone, "waiting") || Says(served.Word, "Waiting")) ? served.Since : null;
+        !IsStarting && _status is { } served && (Says(served.Tone, "active") || Says(served.Tone, "waiting") || Says(served.Word, "Waiting") || SaysBackgroundWork) ? served.Since : null;
 
     /// <summary>The line's colour is that of a card with nothing to do.</summary>
     public bool IsLineQuiet => ToneIs("quiet") is true;
@@ -123,6 +134,10 @@ internal sealed partial class BoardCardViewModel
         {
             _tickedLine = line;
             OnChanged(nameof(CardLine));
+            if (SaysBackgroundWork)
+            {
+                OnChanged(nameof(DetailAgentStatus));
+            }
         }
     }
 

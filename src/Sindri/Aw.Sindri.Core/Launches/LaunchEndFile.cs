@@ -8,6 +8,9 @@ public static class LaunchEndFile
     /// <summary>The end of a session whose lease ran out: no heartbeat was answered for <see cref="LaunchRules.Lease"/>.</summary>
     public const string Unsupervised = "unsupervised";
 
+    /// <summary>The agent ended by itself while no Sindri answered, and its wrap waits to report the exit to the next start (issue 6675). Nothing is typed into its session any more.</summary>
+    public const string Exited = "exited";
+
     /// <summary>The end file of a launch, in the launch folder of a home.</summary>
     /// <param name="sindriHome">Sindri's home.</param>
     /// <param name="launch">The launch.</param>

@@ -59,7 +59,8 @@
               ],
               "commentCount": 3,
               "decision": "changes",
-              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "notRun": null
             }
           ]
         },
@@ -90,7 +91,8 @@
               ],
               "commentCount": 0,
               "decision": null,
-              "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "notRun": null
             }
           ]
         }
@@ -125,7 +127,8 @@
               "labels": [],
               "commentCount": 1,
               "decision": "approved",
-              "headSha": "cccccccccccccccccccccccccccccccccccccccc"
+              "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+              "notRun": null
             }
           ]
         },
@@ -156,7 +159,8 @@
               ],
               "commentCount": null,
               "decision": null,
-              "headSha": null
+              "headSha": null,
+              "notRun": null
             }
           ]
         }

@@ -20,4 +20,9 @@ public sealed record BoardBindingSettled(
     string Reason,
     string? Column = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowRunId? Run = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardBindingId? Binding = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BoardBindingId? Binding = null)
+{
+    /// <summary>What the reason's words name: why a column's skill was not sent, or the commit of the base branch that fails the same checks.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Detail { get; init; }
+}

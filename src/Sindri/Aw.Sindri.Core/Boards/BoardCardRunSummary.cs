@@ -47,6 +47,10 @@ public sealed record BoardCardRunSummary(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardCardLockWait? LockWait { get; init; }
 
+    /// <summary>What a step of the run waits for while the card's agent is in its way, or null when none waits.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardCardSeatWait? SeatWait { get; init; }
+
     /// <summary>The live workflow launch session ref ('&lt;agent&gt;/snd-&lt;launchId&gt;') when a launch runs in tmux, or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LaunchSession { get; init; }

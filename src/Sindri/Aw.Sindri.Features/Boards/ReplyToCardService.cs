@@ -74,7 +74,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         {
             CardWakeState.Delivered => new ReplyToCardResponse(reply.Reply, "delivered"),
             CardWakeState.Uncertain => new ReplyToCardResponse(reply.Reply, "uncertain"),
-            CardWakeState.Released => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
+            CardWakeState.Released => SindriErrors.ReplyNeedsNewId.With("This reply was released without proof of delivery; send it again with a new id."),
             CardWakeState.Cancelled => new ReplyToCardResponse(reply.Reply, "cancelled"),
             // Without 'accepts' too: the message stays queued, and a refusal would read as "never left" (#6386).
             CardWakeState.Waiting or CardWakeState.Dispatched => new ReplyToCardResponse(reply.Reply, "queued", CardWakeSentences.Waiting),
@@ -202,7 +202,9 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         }
 
         var (sent, why) = await sender.Send(target, text, intent.Caller).ConfigureAwait(false);
-        return await Record(attempt, intent.ReplyId, text, (sent, why), grant).ConfigureAwait(false);
+        var recorded = await Record(attempt, intent.ReplyId, text, (sent, why), grant).ConfigureAwait(false);
+        // why: only a send typed now names its agent; "uncertain" may have reached nobody
+        return recorded.IsError || string.Equals(recorded.Value.Outcome, "uncertain", StringComparison.Ordinal) ? recorded : recorded.Value with { To = target.Agent };
     }
 
     private static async ValueTask<Result<ReplyToCardResponse>> Record(ICardReplyAttempt attempt, BoardReplyId reply, string text, (CardReplySend Sent, Error? Why) send, LeaseGrant grant)

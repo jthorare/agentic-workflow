@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Views;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -13,7 +14,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="replies">The reply history and destination.</param>
 /// <param name="boards">Reads the card's board, so the card's status is the one the board shows.</param>
-internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, CardReplyReader replies, BoardReading boards) : IService<GetBoardCardRequest, GetBoardCardResponse>
+/// <param name="seats">Reads who sits at the card.</param>
+/// <param name="logger">Says when the seat could not be read.</param>
+internal sealed partial class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, CardReplyReader replies, BoardReading boards, ICardSeats seats, ILogger<GetBoardCardService> logger) : IService<GetBoardCardRequest, GetBoardCardResponse>
 {
     public async ValueTask<Result<GetBoardCardResponse>> Handle(GetBoardCardRequest request, CancellationToken cancellationToken)
     {
@@ -50,7 +53,24 @@ internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus st
                 Replies = reply.Value.Page.Rows,
                 NextBeforeSeq = reply.Value.Page.Next,
                 Reply = reply.Value.State,
+                Agent = await Seat(detail, cancellationToken).ConfigureAwait(false),
             };
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The seat of a card could not be read: {Code}")]
+    private static partial void LogSeat(ILogger logger, string code);
+
+    // why: the seat is an extra too; a card whose seat can't be read still reads
+    private async ValueTask<CardAgentSeat?> Seat(BoardCardDetail card, CancellationToken cancellationToken)
+    {
+        var seat = await seats.Read(card, cancellationToken).ConfigureAwait(false);
+        if (seat.IsError)
+        {
+            LogSeat(logger, seat.Error.Code);
+            return null;
+        }
+
+        return seat.Value;
     }
 
     // why: the status is an extra; a board that can't be read must not take the card and its reply box away, and says no status rather than a wrong one

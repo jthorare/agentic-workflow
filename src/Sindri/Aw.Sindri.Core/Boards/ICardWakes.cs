@@ -42,7 +42,7 @@ public interface ICardWakes
     /// <returns>The message, or null when it may not go.</returns>
     public ValueTask<Result<CardWake?>> Next(BoardCardId card, string request, CancellationToken cancellationToken);
 
-    /// <summary>Notes the launch a message being sent goes to.</summary>
+    /// <summary>Notes the launch a message that waits or is being sent goes to.</summary>
     /// <param name="request">The message's request id.</param>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
@@ -76,6 +76,12 @@ public interface ICardWakes
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The rows.</returns>
     public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken);
+
+    /// <summary>The messages on their way to a launch's session, oldest first: the ones that wait for it, and the ones being sent to it or to a session not written down yet.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The rows. A waiting message that names no launch is not among them.</returns>
+    public ValueTask<Result<IReadOnlyList<CardWake>>> OpenFor(string launch, CancellationToken cancellationToken);
 
     /// <summary>Takes a waiting message back. A message taken back already answers the same. Else SND-WAKE-013 or SND-WAKE-014.</summary>
     /// <param name="request">The message's request id.</param>

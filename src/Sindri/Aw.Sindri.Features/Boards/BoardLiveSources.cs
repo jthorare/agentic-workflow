@@ -7,4 +7,6 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Fleet">The fleet hook's state files.</param>
 /// <param name="Sessions">The collected sessions.</param>
 /// <param name="Origins">Where each profile repo was cloned from; null matches repos by name only.</param>
-internal sealed record BoardLiveSources(IFleetStates Fleet, ISessionSnapshot Sessions, IRepoOrigins? Origins = null);
+/// <param name="Ended">Says which cards' agents ended and can be resumed; null marks none.</param>
+/// <param name="Forge">The effective forge configuration; null names no skipped repo.</param>
+internal sealed record BoardLiveSources(IFleetStates Fleet, ISessionSnapshot Sessions, IRepoOrigins? Origins = null, CardEndedAgents? Ended = null, EffectiveForge? Forge = null);

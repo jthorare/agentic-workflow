@@ -3,6 +3,9 @@ namespace Aw.Sindri.Ui.ViewModels.NeedsYou;
 /// <summary>The failed first read of the list (<see cref="NeedsYouViewModel"/>, continued).</summary>
 internal sealed partial class NeedsYouViewModel
 {
+    /// <summary>True while the served feed is stalled.</summary>
+    internal bool IsStalled => _feed.Stalled;
+
     /// <summary>True until the first list is read, or its read fails: Home shows skeleton rows instead of an empty line.</summary>
     internal bool IsLoading => !_loaded && ReadError.Length == 0;
 

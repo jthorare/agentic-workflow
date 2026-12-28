@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -52,6 +53,29 @@ public sealed class CardStatusRulesTests
     public void An_open_question_needs_you_before_the_agent_that_still_works() =>
         Assert.Equal("NeedsYou|Waiting|Needs you · step 3 of 4|True", Told(_quiet with { Asking = true, AtWork = true, Run = Run("running") }));
 
+    private static BoardCardRunSummary SeatWaiting() =>
+        Run("running") with { SeatWait = new BoardCardSeatWait(CardWaits.Turn, _stepStarted) };
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_step_that_waits_while_nobody_works_is_the_line() =>
+        Assert.Equal($"Waiting|Quiet|{CardWaits.Turn}|False", Told(_quiet with { Run = SeatWaiting() }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_step_that_waits_while_the_cards_agent_works_leaves_the_line_to_the_agent() =>
+        Assert.Equal("Running|Active|Running|False", Told(_quiet with { AtWork = true, Run = SeatWaiting() }));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("Build")]
+    [InlineData(null)]
+    public void A_step_that_waits_for_a_step_of_its_own_run_leaves_the_card_the_step_at_work(string? other) =>
+        Assert.Equal(
+            "Running|Active|Build · step 3 of 4|False",
+            Told(_quiet with { AtWork = true, Run = Run("running") with { SeatWait = new BoardCardSeatWait(CardWaits.OtherStep(other), _stepStarted) } }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_agent_that_asks_wins_over_the_step_that_waits() =>
+        Assert.Equal("NeedsYou|Waiting|Needs you · step 3 of 4|True", Told(_quiet with { Asking = true, AtWork = true, Run = SeatWaiting() }));
+
     [Fact, Trait("Lane", "unit")]
     public void A_question_without_a_step_is_the_line() =>
         Assert.Equal("NeedsYou|Waiting|Needs you · Which database?|True", Told(_quiet with { Run = Run("waiting", current: null) with { WaitingQuestion = "Which database?", Steps = null } }));
@@ -101,7 +125,7 @@ public sealed class CardStatusRulesTests
     {
         var status = CardStatusRules.Of(_quiet with { Run = Run("queued", current: null) });
 
-        Assert.Equal((CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting"), (status.Word, status.Tone, status.Line));
+        Assert.Equal((CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting for its turn: the workflow is working on another card"), (status.Word, status.Tone, status.Line));
         Assert.Null(status.Since);
     }
 
@@ -162,4 +186,51 @@ public sealed class CardStatusRulesTests
         Assert.Equal((CardStatusWord.Idle, "Idle"), (status.Word, status.Line));
         Assert.Null(status.Since);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_card_whose_agents_background_work_runs_says_so_and_since_when_without_looking_busy()
+    {
+        var status = CardStatusRules.Of(_quiet with { BackgroundSince = _stepStarted });
+
+        Assert.Equal(
+            (CardStatusWord.Running, CardStatusTone.Quiet, "Running · work runs in the background", (DateTimeOffset?)_stepStarted, false),
+            (status.Word, status.Tone, status.Line, status.Since, status.NeedsYou));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_question_or_an_agent_at_work_goes_before_the_background_work() =>
+        Assert.Equal(
+            (CardStatusWord.NeedsYou, CardStatusWord.Running),
+            (CardStatusRules.Of(_quiet with { Asking = true, BackgroundSince = _stepStarted }).Word, CardStatusRules.Of(_quiet with { AtWork = true, BackgroundSince = _stepStarted }).Word));
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_agent_that_works_keeps_the_busy_colour() =>
+        Assert.Equal(CardStatusTone.Active, CardStatusRules.Of(_quiet with { AtWork = true, BackgroundSince = _stepStarted }).Tone);
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_step_that_waits_for_the_background_work_is_the_only_line_of_its_card() =>
+        Assert.Equal(
+            "Waiting|Quiet|Waiting for the card's agent to finish its background work.|False",
+            Told(_quiet with { BackgroundSince = _stepStarted, Run = Run("running") with { SeatWait = new BoardCardSeatWait(CardWaits.Background, _stepStarted) } }));
+
+    // a server that is left running says nothing about how the card's work ended
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("failed", null, false, false, false, "Stopped|Failed|Stopped · Build failed|False")]
+    [InlineData("succeeded", "stopped", false, false, false, "Stopped|Quiet|Stopped · No plan.|False")]
+    [InlineData("succeeded", "nothing", false, false, false, "Idle|Quiet|Nothing to do · No plan.|False")]
+    [InlineData("succeeded", "later", false, false, false, "Idle|Quiet|Ended · No plan.|False")]
+    [InlineData("succeeded", null, true, false, false, "Done|Quiet|Done|False")]
+    [InlineData("succeeded", null, true, true, false, "Merged|Quiet|Merged · not shipped yet|False")]
+    [InlineData("succeeded", null, true, true, true, "Shipped|Ok|Shipped|False")]
+    [InlineData("succeeded", null, false, false, false, "Running|Quiet|Running · work runs in the background|False")]
+    [InlineData("cancelled", null, false, false, false, "Running|Quiet|Running · work runs in the background|False")]
+    public void Background_work_takes_the_place_of_idle_only(string run, string? outcome, bool finished, bool merged, bool shipped, string told) =>
+        Assert.Equal(told, Told(_quiet with
+        {
+            BackgroundSince = _stepStarted,
+            Run = Run(run) with { Outcome = outcome is null ? null : new RunOutcome(outcome, "No plan.", "person") },
+            Finished = finished,
+            Merged = merged,
+            Shipped = shipped,
+        }));
 }

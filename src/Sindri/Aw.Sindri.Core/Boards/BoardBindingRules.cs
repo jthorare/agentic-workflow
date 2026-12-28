@@ -47,7 +47,7 @@ public static class BoardBindingRules
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(draft);
         var normalizedEvent = draft.Event?.Trim().ToLowerInvariant() ?? string.Empty;
-        if (ValidateEvent(normalizedEvent, draft) is { } badEvent)
+        if ((draft.HasSkills ? ValidateSkillsDraft(normalizedEvent, draft) : ValidateEvent(normalizedEvent, draft)) is { } badEvent)
         {
             return badEvent;
         }
@@ -87,7 +87,7 @@ public static class BoardBindingRules
             return blocked;
         }
 
-        if (GuardPinned(binding, board, workflowState) is { } stale)
+        if (binding.Skills is null && GuardPinned(binding, board, workflowState) is { } stale)
         {
             return stale;
         }
@@ -154,6 +154,12 @@ public static class BoardBindingRules
 
         return rendered;
     }
+
+    // why: a column's skills go when a card enters and start no run, so there is nothing to pin, to name or to move afterwards
+    private static Error? ValidateSkillsDraft(string normalizedEvent, BoardBindingDraft draft) =>
+        !string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal) || !string.IsNullOrWhiteSpace(draft.ActionName) || !string.IsNullOrWhiteSpace(draft.OutcomeDestination)
+            ? SindriErrors.InvalidInput.With("a column's skills are sent when a card enters it: use the event 'enter' with no actionName and no outcomeDestination")
+            : null;
 
     private static Error? ValidateEvent(string normalizedEvent, BoardBindingDraft draft)
     {
@@ -230,7 +236,7 @@ public static class BoardBindingRules
     {
         if (state.ActiveRevision != binding.WorkflowRevision || !string.Equals(state.ActiveSpecHash, binding.SpecHash, StringComparison.Ordinal))
         {
-            return new(ShouldDispatch: false, SindriErrors.BoardBindingStale.Code, string.Create(CultureInfo.InvariantCulture, $"Pinned revision {binding.Workflow.Value}@{binding.WorkflowRevision} ({binding.SpecHash}) is no longer active; re-approve the binding."));
+            return new(ShouldDispatch: false, SindriErrors.BoardBindingStale.Code, string.Create(CultureInfo.InvariantCulture, $"Pinned revision {binding.Workflow?.Value}@{binding.WorkflowRevision} ({binding.SpecHash}) is no longer active; re-approve the binding."));
         }
 
         return binding.Repo is not null && !string.Equals(binding.Repo, board.Repo, StringComparison.OrdinalIgnoreCase)
