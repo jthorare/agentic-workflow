@@ -44,6 +44,13 @@ public interface IContextIssues
     /// <returns>The sub-issues with their parents' identifiers; SND-CONTEXT-001/004.</returns>
     public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken);
 
+    /// <summary>Reads the newest stored issues' keys, titles and states only, removed ones left out.</summary>
+    /// <param name="limit">The most issues, 1 to 1,000.</param>
+    /// <param name="scope">The profile's settings and repos, and the caller: the audience rule applies.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Newest first; SND-CONTEXT-001/004.</returns>
+    public ValueTask<Result<IReadOnlyList<LinearIssueTitle>>> IssueTitles(int limit, ContextScope scope, CancellationToken cancellationToken);
+
     /// <summary>Reads an issue's stored comments (the newest 50), newest first.</summary>
     /// <param name="key">The record key.</param>
     /// <param name="scope">The profile's settings and repos, and the caller.</param>

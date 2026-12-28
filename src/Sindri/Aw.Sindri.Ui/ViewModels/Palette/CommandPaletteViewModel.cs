@@ -81,6 +81,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
         {
             Set(ref field, value ?? string.Empty);
             Filter();
+            _ = AskSearch();   // the actions show at once; what Sindri keeps follows
         }
     } = string.Empty;
 
@@ -97,7 +98,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     public bool IsAnnouncing { get; private set => Set(ref field, value); } = true;
 
     /// <summary>True when nothing matches the query.</summary>
-    public bool IsEmpty => Entries.Count == 0;
+    public bool IsEmpty => Entries.Count == 0 && !Waiting(Squeezed());
 
     /// <summary>The selected entry (Enter runs it), or null when nothing that runs matches.</summary>
     public PaletteEntry? Selected
@@ -115,7 +116,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     internal void Open()
     {
         _all ??= Build();
-        _agents = [];   // those of the last open may be gone
+        (_agents, _agentsFailed, _found, _answered) = ([], false, null, string.Empty);   // those of the last open may be gone
         Query = string.Empty;
         IsOpen = true;
         _ = ReadAgents();   // the actions show at once; the agents follow
@@ -257,7 +258,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     private string Describe()
     {
         var runs = Counted();
-        return Entries.Count == 0 ? Labels.NoMatches
+        return IsEmpty ? Labels.NoMatches
             : Selected is { } selected ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{selected.Name}, {runs.IndexOf(selected) + 1} of {runs.Count}")
             : Labels.Palette;
     }

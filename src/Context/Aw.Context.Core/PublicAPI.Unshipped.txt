@@ -13047,3 +13047,25 @@ static Aw.Context.Core.Linear.LinearTeamProjects.operator !=(Aw.Context.Core.Lin
 static Aw.Context.Core.Linear.LinearTeamProjects.operator ==(Aw.Context.Core.Linear.LinearTeamProjects? left, Aw.Context.Core.Linear.LinearTeamProjects? right) -> bool
 Aw.Context.Core.Facade.IContextLinearProjectWrites.TeamProjects(string! team, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearTeamProjects!>!>
 Aw.Context.Core.Linear.ILinearProjectLiveReads.TeamProjects(Aw.Context.Core.Linear.LinearSettings! settings, string! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearTeamProjects?>!>
+Aw.Context.Core.Linear.LinearIssueTitle
+Aw.Context.Core.Linear.LinearIssueTitle.<Clone>$() -> Aw.Context.Core.Linear.LinearIssueTitle!
+Aw.Context.Core.Linear.LinearIssueTitle.Deconstruct(out string! Identifier, out string! Title, out string? StateType, out string? StateRaw, out string? Url) -> void
+Aw.Context.Core.Linear.LinearIssueTitle.Equals(Aw.Context.Core.Linear.LinearIssueTitle? other) -> bool
+Aw.Context.Core.Linear.LinearIssueTitle.LinearIssueTitle(string! Identifier, string! Title, string? StateType, string? StateRaw, string? Url) -> void
+Aw.Context.Core.Linear.LinearIssueTitle.Identifier.get -> string!
+Aw.Context.Core.Linear.LinearIssueTitle.Identifier.init -> void
+Aw.Context.Core.Linear.LinearIssueTitle.Title.get -> string!
+Aw.Context.Core.Linear.LinearIssueTitle.Title.init -> void
+Aw.Context.Core.Linear.LinearIssueTitle.StateType.get -> string?
+Aw.Context.Core.Linear.LinearIssueTitle.StateType.init -> void
+Aw.Context.Core.Linear.LinearIssueTitle.StateRaw.get -> string?
+Aw.Context.Core.Linear.LinearIssueTitle.StateRaw.init -> void
+Aw.Context.Core.Linear.LinearIssueTitle.Url.get -> string?
+Aw.Context.Core.Linear.LinearIssueTitle.Url.init -> void
+override Aw.Context.Core.Linear.LinearIssueTitle.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearIssueTitle.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearIssueTitle.ToString() -> string!
+static Aw.Context.Core.Linear.LinearIssueTitle.operator !=(Aw.Context.Core.Linear.LinearIssueTitle? left, Aw.Context.Core.Linear.LinearIssueTitle? right) -> bool
+static Aw.Context.Core.Linear.LinearIssueTitle.operator ==(Aw.Context.Core.Linear.LinearIssueTitle? left, Aw.Context.Core.Linear.LinearIssueTitle? right) -> bool
+Aw.Context.Core.Facade.IContextIssues.IssueTitles(int limit, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearIssueTitle!>!>!>
+Aw.Context.Core.Records.ILinearIssueStore.Titles(int limit, Aw.Context.Core.Records.RecordAudience! audience, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearIssueTitle!>!>!>

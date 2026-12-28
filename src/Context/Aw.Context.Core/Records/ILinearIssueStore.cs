@@ -17,6 +17,13 @@ public interface ILinearIssueStore
     /// <returns>One page.</returns>
     public ValueTask<Result<LinearIssuePage>> List(LinearIssueFilter filter, LinearIssueCursor? after, RecordAudience audience, CancellationToken cancellationToken);
 
+    /// <summary>Reads the newest issues' keys, titles and states only.</summary>
+    /// <param name="limit">The most issues, 1 to 1,000.</param>
+    /// <param name="audience">What the caller may see.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Newest first.</returns>
+    public ValueTask<Result<IReadOnlyList<LinearIssueTitle>>> Titles(int limit, RecordAudience audience, CancellationToken cancellationToken);
+
     /// <summary>Reads one issue.</summary>
     /// <param name="key">The record key.</param>
     /// <param name="audience">What the caller may see.</param>
