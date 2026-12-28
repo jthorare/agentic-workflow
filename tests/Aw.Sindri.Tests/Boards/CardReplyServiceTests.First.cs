@@ -535,6 +535,58 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(first.Cards.Linked);
     }
 
+    [Fact]
+    public async Task The_seat_of_a_card_without_an_agent_lists_the_agents_to_choose_from()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        first.Cards.Card = first.Cards.Card with { Agent = "codex" };
+
+        _ = first.Waker();
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.Equal(
+            [new CardSeatChoice(AgentId.From("claude-code"), "Claude Code", Picked: false), new CardSeatChoice(AgentId.From("codex"), "Codex", Picked: true), new CardSeatChoice(AgentId.From("antigravity"), "Antigravity", Picked: false)],
+            seat.Choices);
+    }
+
+    // why: the mark in the list and a start with nothing chosen read one rule, CardAgents.Of
+    [Theory]
+    [InlineData(null)]
+    [InlineData("codex")]
+    public async Task A_start_with_nothing_chosen_takes_the_marked_agent(string? cards)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        first.Cards.Card = first.Cards.Card with { Agent = cards };
+        var waker = first.Waker();
+        var marked = (await first.Seat()).Value.Choices!.Single(static c => c.Picked).Id;
+
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+
+        Assert.Equal(marked, Assert.Single(await Requests(w)).Target);
+    }
+
+    [Theory]
+    [InlineData(false, true, "not installed")]
+    [InlineData(true, false, "not signed in")]
+    public async Task An_agent_that_is_not_ready_is_listed_with_the_reason(bool installed, bool signedIn, string missing)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        (first.Checks.Installed, first.Checks.SignedIn) = (installed, signedIn);
+
+        _ = first.Waker();
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.All(seat.Choices!, choice => Assert.Equal(missing, choice.Missing));
+    }
+
     [Theory]
     [InlineData(SessionEndReason.Exit)]
     [InlineData(SessionEndReason.Limit)]
@@ -707,7 +759,7 @@ public sealed partial class CardReplyServiceTests
 
         public CardWakeDelivery Delivery { get; private set; } = null!;
 
-        public CardSeats Seats { get; private set; } = null!;
+        public CardSeatChoices Seats { get; private set; } = null!;
 
         public FakeTranscripts Transcripts { get; } = new();
 
@@ -817,7 +869,7 @@ public sealed partial class CardReplyServiceTests
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets)), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
-            Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look);
+            Seats = new CardSeatChoices(new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look), catalog, Checks);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), starts);
             Live = live;
             Proof = proof;

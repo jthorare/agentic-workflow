@@ -70,7 +70,7 @@ public sealed partial class SindriApp : Application, IDisposable
 #pragma warning restore CA2000
         var folders = new AvaloniaFolderPicker(Top);
         var files = new AvaloniaFilePicker(Top);
-        app = new(new ShellViewModel(platform.Records, api, clock, preferences, clipboard, platform.Motion, new WindowPorts(launcher, files, folders, new WebSocketTerminalConnector(platform.Token), stopper) { EvolutionReport = platform.EvolutionReport, Starter = platform.Starter, Log = platform.Log }), preferences, platform, clock);
+        app = new(new ShellViewModel(platform.Records, api, clock, preferences, clipboard, platform.Motion, new WindowPorts(launcher, files, folders, new WebSocketTerminalConnector(platform.Token), stopper) { EvolutionReport = platform.EvolutionReport, Starter = platform.Starter, Log = platform.Log, Web = platform.Web }), preferences, platform, clock);
         return app;
     }
 

@@ -199,7 +199,7 @@ internal static class ServeCommand
         await runtime.WaitForWorker(CancellationToken.None).ConfigureAwait(false);   // bounded, and a worker fault is the worker's to log
         await EndLaunchedSessions(app).ConfigureAwait(false);   // the sessions a stop ends (issue 6025) end, each recorded, before the record and the lease go; a stop request has ended them already
 
-        if (app.Services.GetRequiredService<HeldLease>().Current is not null)
+        if (app.Services.GetRequiredService<HeldLease>().Owned is not null)
         {
             _ = await Call<StopProcessRequest, StopProcessResponse>(app, new StopProcessRequest(StopReason.Signal)).ConfigureAwait(false);
         }

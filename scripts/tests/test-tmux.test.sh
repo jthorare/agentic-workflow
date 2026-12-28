@@ -52,8 +52,16 @@ EOF
 chmod +x "$W/fake/tmux"
 OUT="$(PATH="$W/fake:$PATH" bash -c '. "'"$HELPER"'"; echo "sourced rc=$?"' 2>&1)"
 check "a socket outside the temp dir: refused with rc 2" "$(grep -c 'does not resolve inside' <<< "$OUT"):$(grep -c 'sourced rc=2' <<< "$OUT")" "1:1"
-check "the refusal killed only the marker session, never the server" "$(grep -c 'kill-session -t awtest-guard' "$W/fake-calls"):$(grep -c 'kill-server' "$W/fake-calls" | tr -d '\n')" "1:0"
+check "the refusal killed only the marker session, never the server" "$(grep -c 'kill-session -t awtest-guard' "$W/fake-calls"):$(grep -c 'kill-server' "$W/fake-calls" | tr -d '\n')" "1:0"  # tmux-isolation: ok (counts the word in a log)
 : > "$W/fake-calls"
+
+# 3b. Every call reaches the real tmux with -S and the full socket path, never with a name (#7062).
+mkdir -p "$W/log"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> %q\nexec %q "$@"\n' "$W/log-calls" "$(type -P tmux)" > "$W/log/tmux"; chmod +x "$W/log/tmux"
+OUT="$(PATH="$W/log:$PATH" bash -c '. "'"$HELPER"'" || exit 2; ttmux new-session -d -s a "sleep 30"; tmux -f /dev/null -L other new-session -d -s b "sleep 30"
+  echo "a=$(tmux list-sessions -F "#S")"; echo "b=$(tmux -L other list-sessions -F "#S")"; tmux -L other kill-server' 2>&1)"  # tmux-isolation: ok (the helper's shim gives the full path)
+check "a name after -f still picks its own private server" "$(tr '\n' ' ' <<< "$OUT")" "a=a b=b "
+check "no call names a server by -L" "$(grep -cE '(^| )-L ' "$W/log-calls" | tr -d '\n'):$(grep -vcE '(^| )-S /[^ ]*/tmux/tmux-[0-9]+/[a-z0-9-]+ ' "$W/log-calls" | tr -d '\n')" "0:0"
 
 # 4. A preset socket name is kept; 'default' and odd names are refused.
 OUT="$(AW_TEST_TMUX=t1 bash -c '. "'"$HELPER"'" || exit 2; echo "name=$AW_TEST_TMUX"; ttmux display-message -p -t awtest-guard "x" > /dev/null 2>&1; echo "path=$(ttmux new-session -d -s q "sleep 30" \; display-message -p "#{socket_path}")"' 2>&1)"
@@ -72,7 +80,7 @@ mkdir -p "$W/slow"
 cat > "$W/slow/tmux" <<EOF
 #!/usr/bin/env bash
 case "\$*" in
-  *"kill-session -t awtest-guard"*) "$(type -P tmux)" -L "\$2" display-message -p '#{pid}' > "$W/guard-pid"; (sleep 0.5; exec "$(type -P tmux)" "\$@") > /dev/null 2>&1 & exit 0 ;;
+  *"kill-session -t awtest-guard"*) "$(type -P tmux)" -S "\$2" display-message -p '#{pid}' > "$W/guard-pid"; (sleep 0.5; exec "$(type -P tmux)" "\$@") > /dev/null 2>&1 & exit 0 ;;
 esac
 exec "$(type -P tmux)" "\$@"
 EOF

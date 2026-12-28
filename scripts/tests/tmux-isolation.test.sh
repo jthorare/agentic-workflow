@@ -63,6 +63,44 @@ check "C# CommandRequest tmux without -L is a violation" "$(scan ATests.cs 'new 
 check "C# CommandRequest tmux with -L is allowed" "$(scan ATests.cs 'new CommandRequest(["tmux", "-L", "t1", "ls"], t)')" "0:0"
 check "C# strings that only mention tmux are fine" "$(scan ATests.cs 'Assert.Equal("tmux send-keys -t x", line);')" "0:0"
 check "the C# waiver is allowed" "$(scan ATests.cs 'Process.Start("tmux", "-V"); // tmux-isolation: ok (version only)')" "0:0"
+# kill-server names its server by a full socket path (#7062): with -L, a TMUX_TMPDIR that is missing sends it to /tmp, where the agents' own server is.
+# at <path> <body>: a one-file fixture tree with the file at <path>; prints "<exit>:<number of violation lines>".
+at() {
+  local k out rc
+  k="$(mktemp -d "$W/k.XXXXXX")"; mkdir -p "$k/$(dirname "$1")"; printf '%s\n' "$2" > "$k/$1"
+  out="$(bash "$CHECK" --root "$k" 2> /dev/null)"; rc=$?
+  echo "$rc:$(grep -c "^[^:]*:[0-9]*: " <<< "$out")"
+}
+check "kill-server with -L is a violation in a test" "$(at scripts/tests/a.test.sh 'tmux -L t1 kill-server')" "1:1"
+check "kill-server with -L is a violation in a script" "$(at scripts/a.sh 'TMUX_TMPDIR="$d" tmux -L t1 kill-server')" "1:1"
+check "kill-server without a socket is a violation in a script" "$(at scripts/a.sh 'tmux kill-server')" "1:1"
+check "kill-server through a variable is a violation" "$(at tests/perf/a.sh '"${T[@]}" kill-server')" "1:1"
+check "kill-server with -L is a violation in a skill's text" "$(at skills/x/SKILL.md 'Then run `tmux -L t1 kill-server`.')" "1:1"
+check "kill-server with -L is a violation in Python" "$(at tests/fixtures/a.py 'subprocess.run(["tmux", "-L", name, "kill-server"])')" "1:1"
+check "a C# call that kills a server by its name is a violation" "$(at tests/Aw.X.Tests/ATests.cs '_ = Run(name, "kill-server");')" "1:1"
+check "a relative socket path is a violation" "$(at scripts/a.sh 'tmux -S t.sock kill-server')" "1:1"
+check "the path of the agents' own server is a violation" "$(at scripts/a.sh 'tmux -S "/tmp/tmux-1000/sindri-launch" kill-server')" "1:1"
+check "the shared path without quotes is a violation" "$(at scripts/a.sh 'tmux -S /tmp/tmux-1000/sindri-launch kill-server')" "1:1"
+check "the shared path in single quotes is a violation" "$(at scripts/a.sh "tmux -S '/tmp/tmux-1000/sindri-launch' kill-server")" "1:1"
+check "the shared path with a command in it is a violation" "$(at scripts/a.sh 'tmux -S "/tmp/tmux-$(id -u)/sindri-launch" kill-server')" "1:1"
+check "the shared path with a quoted folder is a violation" "$(at scripts/a.sh 'tmux -S "$d"/sindri-launch -f /dev/null kill-server')" "1:1"
+check "the shared path is a violation in Python" "$(at tests/fixtures/a.py 'run(["tmux", "-S", os.path.join(d, "sindri-launch"), "kill-server"])')" "1:1"
+check "the shared path is a violation in C#" "$(at tests/Aw.X.Tests/ATests.cs '_ = Exec(["-S", "/tmp/tmux-1000/sindri-launch", "kill-server"]);')" "1:1"
+check "another home's server name with its hash is allowed by its path" "$(at scripts/a.sh 'tmux -S "$d/sindri-launch-1a2b3c4d" kill-server')" "0:0"
+check "the kill-server of adb is not tmux's" "$(at scripts/a.sh '"$ANDROID_HOME/platform-tools/adb" kill-server; adb kill-server; $ADB kill-server')" "0:0"
+check "-S on another command of the line does not count" "$(at scripts/a.sh 'tmux -S "$d/t.sock" ls; tmux -L t1 kill-server')" "1:1"
+check "kill-server with a socket path in a variable is allowed" "$(at scripts/a.sh 'tmux -S "$d/t.sock" kill-server')" "0:0"
+check "kill-server with an absolute socket path is allowed" "$(at scripts/a.sh 'env -u TMUX tmux -S /tmp/x/t.sock -f /dev/null kill-server')" "0:0"
+check "kill-server with -S is allowed in Python" "$(at tests/fixtures/a.py 'subprocess.run(["tmux", "-S", sock, "kill-server"])')" "0:0"
+check "kill-server with -S is allowed in C#" "$(at tests/Aw.X.Tests/ATests.cs '_ = Exec(["-S", SocketPath, "kill-server"]);')" "0:0"
+check "C# data that only names the verb is not a call" "$(at tests/Aw.X.Tests/ATests.cs '    [InlineData("kill-server")]')" "0:0"
+check "the helper's shim gives a full path, so a file that sources it may end its server" "$(at scripts/tests/a.test.sh '. "$DIR/test-tmux.sh" || exit 2
+tmux kill-server; ttmux kill-server')" "0:0"
+check "a kill-server waiver needs its reason" "$(at scripts/a.sh 'tmux_ kill-server  # tmux-isolation: ok')" "1:1"
+check "a kill-server waiver with a reason is allowed" "$(at scripts/a.sh 'tmux_ kill-server  # tmux-isolation: ok (tmux_ gives -S "$SOCK")')" "0:0"
+check "a comment behind a command that names kill-server is skipped" "$(at scripts/a.sh 'tmux -L t1 ls   # never kill-server here')" "0:0"
+check "a line that both rules hit is reported once" "$(at scripts/tests/a.test.sh 'tmux kill-server')" "1:1"
+check "a comment that names kill-server is skipped" "$(at scripts/a.sh '# never tmux kill-server here')" "0:0"
 # an ignored nested directory is not scanned inside a git checkout; outside one, .claude/worktrees is skipped
 G="$(mktemp -d)"; N="$(mktemp -d)"; trap 'rm -rf "$W" "$G" "$N"' EXIT
 git -C "$G" init -q 2> /dev/null && mkdir -p "$G/scripts/tests" "$G/other/scripts/tests" && printf 'other/\n' > "$G/.gitignore" \
