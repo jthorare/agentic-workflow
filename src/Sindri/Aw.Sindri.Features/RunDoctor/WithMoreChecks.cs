@@ -60,6 +60,14 @@ internal sealed partial class WithMoreChecks(IService<RunDoctorRequest, RunDocto
     private static async Task<IReadOnlyList<DoctorCheck>> RunOne(string name, Func<CancellationToken, ValueTask<IReadOnlyList<DoctorCheck>>> run, ILogger logger, CancellationToken cancellationToken)
     {
         var timer = Stopwatch.StartNew();
+        var rows = await Rows(name, run, cancellationToken).ConfigureAwait(false);
+        var elapsedMs = timer.ElapsedMilliseconds;
+        LogCheck(logger, name, elapsedMs);
+        return [.. rows.Select(row => row with { ElapsedMs = elapsedMs })];
+    }
+
+    private static async Task<IReadOnlyList<DoctorCheck>> Rows(string name, Func<CancellationToken, ValueTask<IReadOnlyList<DoctorCheck>>> run, CancellationToken cancellationToken)
+    {
         try
         {
             return await Task.Run(async () => await run(cancellationToken).ConfigureAwait(false), CancellationToken.None).ConfigureAwait(false);
@@ -67,10 +75,6 @@ internal sealed partial class WithMoreChecks(IService<RunDoctorRequest, RunDocto
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)   // boundary: one broken class must not end the pass while the others still run against the scope (#3390)
         {
             return [new DoctorCheck(name, CheckState.Fail, $"the check threw {ex.GetType().Name}: {ex.Message}", "AW_LOG_LEVEL=debug sindri doctor")];
-        }
-        finally
-        {
-            LogCheck(logger, name, timer.ElapsedMilliseconds);
         }
     }
 

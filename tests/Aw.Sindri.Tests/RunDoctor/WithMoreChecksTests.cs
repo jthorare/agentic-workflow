@@ -129,17 +129,16 @@ public sealed class WithMoreChecksTests
     }
 
     [Fact]
-    public async Task Every_added_row_says_how_long_its_class_took_and_a_time_that_a_row_has_stays()
+    public async Task Every_added_row_says_how_long_its_class_took_and_a_core_row_keeps_its_own_time()
     {
         var doctor = new WithMoreChecks(new Core([_ok with { ElapsedMs = 7 }], exitCode: 0),
-            [new More(new DoctorCheck("untimed", CheckState.Ok, "ok", Fix: null)), new More(new DoctorCheck("timed", CheckState.Ok, "ok", Fix: null) { ElapsedMs = 123_456 }), new Throws()]);
+            [new More(new DoctorCheck("untimed", CheckState.Ok, "ok", Fix: null)), new Throws()]);
 
         var rows = (await doctor.Handle(new RunDoctorRequest(), TestContext.Current.CancellationToken)).Value.Checks;
 
         Assert.Equal(7, rows[0].ElapsedMs);
         _ = Assert.NotNull(rows[1].ElapsedMs);
-        Assert.Equal(123_456, rows[2].ElapsedMs);
-        _ = Assert.NotNull(rows[3].ElapsedMs);   // why: a class that threw took time too
+        _ = Assert.NotNull(rows[2].ElapsedMs);   // why: a class that threw took time too
     }
 
     private sealed class Waits(string name) : IDoctorChecks

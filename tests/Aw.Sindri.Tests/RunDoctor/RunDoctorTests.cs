@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Context.Testing.Engine;
 using Aw.Kernel;
 using Aw.Sindri.Core.Control;
@@ -52,7 +53,7 @@ public sealed class RunDoctorTests
 
         var report = (await Service(new SlowApi(_api, () => _h.Clock.Advance(TimeSpan.FromMilliseconds(1_200)))).Handle(new RunDoctorRequest { OnRow = handedOn.Add }, Token)).Value;
 
-        Assert.Equal(["lease 0", "ledger 0", "views 0", "profile 0", "api 1200", "temporal 0"], report.Checks.Take(6).Select(c => FormattableString.Invariant($"{c.Name} {c.ElapsedMs}")), StringComparer.Ordinal);
+        Assert.Equal(["lease 0", "ledger 0", "views 0", "profile 0", "api 1200", "temporal 0"], report.Checks.Take(6).Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Name} {c.ElapsedMs}")), StringComparer.Ordinal);
         Assert.All(report.Checks, c => Assert.NotNull(c.ElapsedMs));
         Assert.Equal(report.Checks, handedOn);
     }
