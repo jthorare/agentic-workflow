@@ -51,6 +51,6 @@ internal sealed class GetLastStartService(IStartChoices choices, IAgentCatalog c
         }
 
         var ready = await checks.Agent(entry, cancellationToken).ConfigureAwait(false);
-        return new LastStartAgent(id, entry.Label, ready.Installed, ready.SignedIn, ready.SignInCommand);
+        return new LastStartAgent(id, entry.Label, ready.Installed, ready.SignedIn, Path.GetFileName(ready.SignInCommand));   // why: a launcher entry may name its executable by path
     }
 }

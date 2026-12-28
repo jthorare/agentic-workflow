@@ -50,11 +50,11 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
         }
 
         var started = await Start(request, actId, cancellationToken).ConfigureAwait(false);
-        return started.IsError ? ForCaller(started.Error, request.Repo) : started;
+        return started.IsError ? ForCaller(started.Error, request) : started;
     }
 
-    // why: the folder-gone message and git's and tmux's lines say folders of this computer; a paired device gets the code and plain words
-    private Error ForCaller(Error error, RepoName repo)
+    // why: the folder-gone message, an agent's fix command and git's and tmux's lines say folders of this computer; a paired device gets the code and plain words
+    private Error ForCaller(Error error, StartSessionRequest request)
     {
         if (callers.Current is not { Class: CallerClass.RemoteHuman } || !error.Message.Contains('/', StringComparison.Ordinal))
         {
@@ -63,7 +63,12 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
 
         if (error.Code == SindriErrors.AgentRepoUnusable.Code)
         {
-            return SindriErrors.AgentRepoUnusable.With($"{repo.Value} can't be used; check it on the computer");
+            return SindriErrors.AgentRepoUnusable.With($"{request.Repo.Value} can't be used; check it on the computer");
+        }
+
+        if (error.Code == SindriErrors.AgentNotReady.Code)
+        {
+            return SindriErrors.AgentNotReady.With($"{request.Agent.Value} is not ready on the computer; fix it there");
         }
 
         return error.Code == SindriErrors.AgentStartFailed.Code ? SindriErrors.AgentStartFailed.With("the session could not be started; see Sindri on the computer") : error;
