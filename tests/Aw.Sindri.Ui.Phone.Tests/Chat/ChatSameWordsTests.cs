@@ -17,6 +17,7 @@ public sealed class ChatSameWordsTests : IChatMemory
     private readonly Queue<Func<ChatTalk, Result<MateMessageResult>>> _answers = new();
     private MateMessagesView _view = new("a", "idle", [new(1, "mate", KnownInstants.Epoch, "Ready.")]);
     private KeptChat? _kept;
+    private bool _unreadable;
     private TaskCompletionSource<Result<MateMessageResult>>? _held;
 
     public KeptChat? Load() => _kept;
@@ -193,6 +194,61 @@ public sealed class ChatSameWordsTests : IChatMemory
         after.Shown(on: false);
     });
 
+    // why: let go before the line is read, the lost one would be the only one left for it
+    [Fact]
+    public void A_day_later_the_line_still_goes_to_the_delivered_one_and_not_the_lost_one() => UiPump.Run(async () =>
+    {
+        var before = Open();
+        await Say(before, Delivered);
+        await Say(before, Lost);
+        before.Shown(on: false);
+        _clock.Advance(TimeSpan.FromHours(25));
+        Arrives(2);
+
+        var after = Open();
+
+        var open = Assert.Single(_kept!.Messages);
+        Assert.True(open.CanRetry);
+        Assert.Equal(2, Yours(after).Count);
+        _ = Assert.Single(Yours(after), static b => b.IsDoubtful);
+        after.Shown(on: false);
+    });
+
+    [Fact]
+    public void A_day_old_delivered_one_stays_until_a_read_answers() => UiPump.Run(async () =>
+    {
+        var before = Open();
+        await Say(before, Delivered);
+        before.Shown(on: false);
+        _clock.Advance(TimeSpan.FromHours(25));
+        _unreadable = true;
+
+        var after = Open();
+        _ = Assert.Single(Yours(after));
+
+        _unreadable = false;
+        ReadAgain(after);
+
+        Assert.Empty(Yours(after));
+        after.Shown(on: false);
+    });
+
+    [Fact]
+    public void A_send_that_throws_leaves_a_doubted_message_and_reading_goes_on() => UiPump.Run(async () =>
+    {
+        var chat = Open();
+        await Say(chat, static _ => throw new InvalidOperationException("broke"));
+
+        var mine = Assert.Single(Yours(chat));
+        Assert.True(mine is { IsDoubtful: true, CanRetry: true });
+
+        Arrives(2);
+        await Pass(5);
+
+        Assert.False(Assert.Single(Yours(chat)).IsDoubtful);
+        chat.Shown(on: false);
+    });
+
     private static Result<MateMessageResult> Delivered(ChatTalk chat) => new MateMessageResult("x", "delivered");
 
     private static Result<MateMessageResult> Lost(ChatTalk chat) => SindriUiErrors.Unreachable.With("the link dropped");
@@ -234,7 +290,8 @@ public sealed class ChatSameWordsTests : IChatMemory
     {
         ChatTalk? chat = null;
         chat = new ChatTalk(
-            (after, _, _) => Task.FromResult<Result<MateMessagesView>>(_view with { Messages = [.. _view.Messages.Where(m => after is null || m.Seq > after)] }),
+            (after, _, _) => Task.FromResult<Result<MateMessagesView>>(
+                _unreadable ? SindriUiErrors.Unreachable.With("the link dropped") : _view with { Messages = [.. _view.Messages.Where(m => after is null || m.Seq > after)] }),
             (_, _) => _held?.Task ?? Task.FromResult(_answers.Dequeue()(chat!)),
             _clock,
             MateChatWords.Subject);
