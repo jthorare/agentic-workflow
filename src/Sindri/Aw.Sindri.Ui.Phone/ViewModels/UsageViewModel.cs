@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.Api.Sessions;
@@ -19,9 +20,11 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
     private readonly Func<bool> _twentyFour;
+    private readonly ObservableCollection<UsageProvider> _providers = [];
+    private readonly ObservableCollection<UsageStopCard> _stops = [];
     private bool _read;
     private UsageLimitsView? _limits;
-    private IReadOnlyList<UsageStop> _sessions = [];
+    private IReadOnlyList<UsageStopCard> _sessions = [];
 
     internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock, Func<bool>? twentyFour = null)
     {
@@ -33,13 +36,16 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     internal TimeProvider Clock { get; }
 
     /// <summary>Gets how much of each provider is left.</summary>
-    public IReadOnlyList<UsageCard> Providers { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<UsageProvider> Providers => _providers;
 
     /// <summary>Gets a value indicating whether the cards say anything the line about an unseen computer doesn't.</summary>
     public bool ShowsProviders { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets the cards of who is out of usage.</summary>
+    public IReadOnlyList<UsageStopCard> StopCards => _stops;
+
     /// <summary>Gets who is out of usage.</summary>
-    public IReadOnlyList<UsageStop> Stops { get; private set => Set(ref field, value); } = [];
+    internal IReadOnlyList<UsageStop> Stops => [.. _stops.Select(static c => c.Stop)];
 
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
     public bool IsLoading { get; private set => Set(ref field, value); }
@@ -72,7 +78,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         IsLoading = !_read;
         var limitsProblem = await ReadLimits().ConfigureAwait(true);
         var sessionsProblem = await ReadSessions().ConfigureAwait(true);
-        var stops = new List<UsageStop>();
+        var stops = new List<UsageStopCard>();
         HomeSourceHealthView? lanes = null;
         string? after = null;
         for (var page = 0; page < MaxPages && (page == 0 || after is not null); page++)
@@ -87,15 +93,13 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
             stops.AddRange(home.Value.NeedsYou.Concat(home.Value.Moving)
                 .Where(static r => string.Equals(r.Kind, Kind, StringComparison.Ordinal))
-                .Select(r => new UsageStop(r.Title) { Detail = r.ResetsAt is { } at ? Time().Resets(at) : null }));
+                .Select(r => new UsageStopCard(r.Id, new(r.Title) { Detail = r.ResetsAt is { } at ? Time().Resets(at) : null })));
             lanes = home.Value.Sources?.FirstOrDefault(static s => string.Equals(s.Name, Source, StringComparison.Ordinal));
             after = home.Value.Cursor;
         }
 
         _read = true;
-        Show(stops, lanes, partial: after is not null);
-        Problem = limitsProblem ?? sessionsProblem;
-        IsEmpty = IsEmpty && sessionsProblem is null;
+        Show(stops, lanes, partial: after is not null, limitsProblem ?? sessionsProblem, sessionsRead: sessionsProblem is null);
         ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null);
     }
 
@@ -107,13 +111,23 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         var read = await _api.UsageLimits(_address(), CancellationToken.None).ConfigureAwait(true);
         if (read.IsError && !read.Error.IsNotFound())
         {
-            Providers = _limits is null ? [] : UsageCards.From(_limits, Time());
+            Draw(_limits is null ? [] : UsageCards.From(_limits, Time()));
             return read.Error.Message;
         }
 
         _limits = read.IsError ? new([]) : read.Value;
-        Providers = UsageCards.From(_limits, Time());
+        Draw(UsageCards.From(_limits, Time()));
         return null;
+    }
+
+    // why: a new card would take VoiceOver's place and a finger's touch with it, so a card lives as long as its provider and only its words change
+    private void Draw(IReadOnlyList<UsageCard> cards)
+    {
+        _providers.Follow([.. cards.Select(static c => new UsageProvider(c.Name))], static p => p.Name);
+        foreach (var (provider, card) in _providers.Zip(cards))
+        {
+            provider.Say(card);
+        }
     }
 
     // why: as for the figures, what was read stays through a failed read, and a Sindri with no such list is no error
@@ -130,9 +144,16 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     }
 
     // why: the lanes' rows come from one source; only a current read of it can say that nobody is out
-    private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes, bool partial)
+    private void Show(List<UsageStopCard> stops, HomeSourceHealthView? lanes, bool partial, string? problem, bool sessionsRead)
     {
-        Stops = [.. _sessions, .. stops];
+        List<UsageStopCard> now = [.. _sessions, .. stops];
+        var said = now.ConvertAll(static c => c.Stop);   // before Follow: a card that stays takes the new words
+        _stops.Follow(now, static c => c.Key);
+        foreach (var (card, stop) in _stops.Zip(said))
+        {
+            card.Stop = stop;
+        }
+
         // why: Sindri keeps rows that it hasn't read anew, and no headline may say "none" or "can't see" over them
         var current = Is(lanes, "ok") || Is(lanes, "stale");
         var kept = !current && stops.Count > 0;
@@ -141,7 +162,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         var listed = kept || (Is(lanes, "not-set-up") && _sessions.Count > 0);
         (Unseen, UnseenNext) = listed ? (null, null) : Unseeable(lanes);
         Partial = partial ? "Only the first five pages of Home were checked. More lanes may be out of usage." : null;
-        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && Stops.Count == 0, null);
+        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && sessionsRead && _stops.Count == 0, problem);
     }
 
     private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);

@@ -20,18 +20,18 @@
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
       <ItemsControl ItemsSource="{Binding Providers}" IsVisible="{Binding ShowsProviders}">
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:UsageCard">
+          <DataTemplate x:DataType="vm:UsageProvider">
             <Border Classes="phone-card" Classes.old="{Binding IsOld}" Padding="12" Margin="0,0,0,12">
               <StackPanel Spacing="8">
                 <TextBlock Classes="phone-strong" Text="{Binding Name}" />
                 <TextBlock Classes="phone-text" Text="{Binding Unknown}" TextWrapping="Wrap" IsVisible="{Binding Unknown, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <ItemsControl ItemsSource="{Binding Bars}">
+                <ItemsControl ItemsSource="{Binding Gauges}">
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:UsageBar">
+                    <DataTemplate x:DataType="vm:UsageGauge">
                       <StackPanel Spacing="4" Margin="0,0,0,8">
-                        <TextBlock Classes="phone-caption" Text="{Binding Label}" />
-                        <ProgressBar Minimum="0" Maximum="100" MinWidth="0" Value="{Binding Used, TargetNullValue=0}" IsVisible="{Binding Used, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <TextBlock Classes="phone-text" Text="{Binding Text}" TextWrapping="Wrap" />
+                        <TextBlock Classes="phone-caption" Text="{Binding Bar.Label}" />
+                        <ProgressBar Minimum="0" Maximum="100" MinWidth="0" Value="{Binding Bar.Used, TargetNullValue=0}" IsVisible="{Binding Bar.Used, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <TextBlock Classes="phone-text" Text="{Binding Bar.Text}" TextWrapping="Wrap" />
                       </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
@@ -47,13 +47,13 @@
       <TextBlock Classes="phone-text" Text="{Binding UnseenNext}" TextWrapping="Wrap" IsVisible="{Binding UnseenNext, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <TextBlock Classes="phone-text" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <TextBlock Classes="phone-text" Text="{Binding Partial}" TextWrapping="Wrap" IsVisible="{Binding Partial, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <ItemsControl ItemsSource="{Binding Stops}">
+      <ItemsControl ItemsSource="{Binding StopCards}">
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:UsageStop">
+          <DataTemplate x:DataType="vm:UsageStopCard">
             <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
               <StackPanel Spacing="4">
-                <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
-                <TextBlock Classes="phone-caption" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="phone-strong" Text="{Binding Stop.Title}" TextWrapping="Wrap" />
+                <TextBlock Classes="phone-caption" Text="{Binding Stop.Detail}" TextWrapping="Wrap" IsVisible="{Binding Stop.Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
           </DataTemplate>
