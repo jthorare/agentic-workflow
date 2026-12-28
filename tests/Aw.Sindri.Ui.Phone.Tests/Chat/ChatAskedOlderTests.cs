@@ -18,11 +18,12 @@ public sealed class ChatAskedOlderTests
     private readonly Queue<Result<MateMessagesView>> _pages = [];
     private readonly List<string> _said = [];
     private readonly ChatTalk _chat;
+    private int _newest = 150;
 
     public ChatAskedOlderTests()
     {
         _chat = new ChatTalk(
-            static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", [.. Numbered(101, 150)], Earlier: true, Before: 101)),
+            (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", [.. Numbered(101, _newest)], Earlier: true, Before: 101)),
             static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
             _clock, MateChatWords.Subject)
         {
@@ -110,6 +111,23 @@ public sealed class ChatAskedOlderTests
         await _chat.LoadAsked();
 
         Assert.Equal([ChatWords.OlderPaused], _said);
+        _chat.Shown(on: false);
+    });
+
+    // why: live messages can fill the chat while the button of a failed read still stands
+    [Fact]
+    public void A_press_in_a_chat_that_has_filled_up_says_where_the_rest_is() => UiPump.Run(async () =>
+    {
+        await Failed();
+        _newest = 600;
+        _chat.Shown(on: false);
+        _chat.Shown(on: true);
+        await Task.Yield();
+
+        await _chat.LoadAsked();
+
+        Assert.Equal(500, _chat.Lines.Count);
+        Assert.Equal([ChatWords.Older], _said);
         _chat.Shown(on: false);
     });
 
