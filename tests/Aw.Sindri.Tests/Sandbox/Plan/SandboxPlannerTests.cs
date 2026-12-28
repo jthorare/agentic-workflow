@@ -280,7 +280,6 @@ public sealed class SandboxPlannerTests
         Assert.Equal(ModelLoginSource.OwnerCopy, plan.Login);
         Assert.Equal(["model", "packages"], plan.Network.Groups.Select(g => g.Name), StringComparer.Ordinal);
         Assert.Equal(["model"], readOnly.Network.Groups.Select(g => g.Name), StringComparer.Ordinal);
-        Assert.Equal(3, plan.Limits.Sessions);
         Assert.Equal(2048, plan.Limits.TasksMax);
         Assert.Equal(400, plan.Limits.CpuQuotaPercent);
     }

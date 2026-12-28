@@ -16,9 +16,36 @@
 - `code-index-main-move` (built-in, every 1 minute) starts the `BuildCodeIndex` job (key `index:<repo>`, **no heavy slot**: the build takes the repo's index lock only, `IRepoIndexLock`, so two builds of one repo never overlap; owner 2026-10-24) when a repo's trunk moved. A build of a moved main waits (`BuildPace`, #6417): for 5 quiet minutes and for 30 minutes after the last published build, and never longer than 60 minutes. A first build, a rebuild under new structure rules and `sindri services run code-index-main-move` do not wait, and a repo that is behind for under 75 minutes is no health problem. A repo with no index whose checkout is off its default branch gets its first build at the default branch's tip (the first of `origin/HEAD`, `main`, `origin/main`, `master`, `origin/master` that exists locally, the list `DefaultBranchRefs` that the context map hold uses too; the checkout isn't touched), and later builds follow main too: the service builds at the default branch's tip whenever the tip differs from the stored index, on or off the default branch, so a checkout on a feature branch never stops the rebuild (#5614). A checkout off its default branch with no such ref is never rebuilt, and `sindri status` says so and names the fix (switch the checkout to its default branch). A failed or timed-out git read of those refs counts as an unread head, not as "no main or origin/main", and a build that is running reads as building (#3928). One costly job runs at a time (`RebuildGate`), so a build can wait for its turn behind another repo's build. When the turn comes the job reads the default branch's tip again and indexes that commit, not the one its start named; the merges that landed during the wait share this one build, and the job says `main moved while this build waited` in its progress. A tip git can't read leaves the build at the commit its start named (#5896).
 - `code-index-embed` (built-in, every 1 minute) starts the `EmbedCodeIndex` job (key `embed:<repo>`, **no heavy slot**) for each repo whose embeddings layer is `pending`, and again after each job until the layer is `ok`, so a repo is fully embedded without a HEAD move. The job's result and detail line (`sindri jobs show`) say how many vectors the run **made** and how many it **carried** over from the previous index (`embedded 312, carried 41,228 of 41,540`), so a full re-embed after a main move is visible; `of` counts only symbols that can have a vector (a stored text or a vector), so a symbol whose file could not be read does not keep the layer pending; a symbol the model refused even alone (`SND-CODEIDX-017`) is stored as a marker and does not keep it pending either, and an edit to its file embeds it again. `EmbedDecision` (`Aw.Sindri.Core/Scheduling`) decides per repo: a running job, then a layer that is not pending, then the wait after the newest ended job (failures in a row: 5, 10, 20, 40, 60 minutes; a busy or unbuilt index, `SND-CODEIDX-016` or `013`: 2 minutes, not a failure; a pending layer with no more vectors than the job before: 10 minutes). The run publishes after each batch of 4,096 symbols, so a stop keeps every finished batch and a build of the repo can run between two batches. Each batch copies the live index with the file system's own copy. On APFS, Btrfs and XFS that copy shares the unchanged blocks. On other file systems it writes the whole file again. The build then reads the copy once from start to end, because a shared copy is not in the page cache.
 
+## Turning the code index off
+
+The profile key `index.code.enabled: false` turns the code index off on the machine (#6561). The default is `true`. Set it with `sindri profile set index.code.enabled false`. It applies on save.
+
+These are all the things that start a build or an embedding, and what each one does while the key is off:
+
+| Starter | While off |
+|---|---|
+| `code-index-main-move`, on its tick (a moved trunk, a new or onboarded repo, a layer that became buildable, new structure rules, a build that a restart interrupted) | Starts nothing. The run says `off` |
+| `code-index-embed`, on its tick | Starts nothing and deletes no old file. The run says `off` |
+| `sindri services run code-index-main-move` or `code-index-embed` | Refused with `SND-CODEIDX-018`, which names the key |
+| A `BuildCodeIndex` or `EmbedCodeIndex` job whose turn comes (`sindri jobs resume`, a job that waited in the queue) | Refused with `SND-CODEIDX-018` |
+
+Setup and `sindri repo onboard` start no build themselves: they rely on `code-index-main-move`.
+
+A build or an embedding that runs when you save the key goes on to its end. No new one starts. A restart of Sindri stops the running one, and it does not start again while the key is off.
+
+Sindri deletes no index because of this key. You can delete the files under `$AW_STATE_DIR/code-index` by hand: Sindri does not fail, and it does not build them again. Reads (`symbols`, `callers`, `callees`, the duplicate check, the context map) still use an index that is there. That index gets older with every merge. With no index they answer as for a repo that was never built.
+
+What says `off`:
+
+- `sindri doctor` shows one `code-index` row, `ok`, that says `off`.
+- `sindri code-index status` and the app's Code index card say `off`. The command exits 0.
+- `sindri status` has no code index health row.
+
+Nothing waits for an index. The first context map starts without one, the map publish gate holds no draft for one, and the setup list reads no index job.
+
 ## Errors
 
-Area `SND-CODEIDX` (`CodeIndexErrors` in `Aw.CodeIndex.Core`); 017 to 029 are reserved. Layer codes (006 to 009) are carried in a layer row and the build report and fail only the call that depends on the layer.
+Area `SND-CODEIDX` (`CodeIndexErrors` in `Aw.CodeIndex.Core`); 019 to 029 are reserved. Layer codes (006 to 009) are carried in a layer row and the build report and fail only the call that depends on the layer.
 
 | Code | Kind | Meaning |
 |---|---|---|
@@ -36,6 +63,7 @@ Area `SND-CODEIDX` (`CodeIndexErrors` in `Aw.CodeIndex.Core`); 017 to 029 are re
 | `SND-CODEIDX-012` | Invalid | a query is empty, too broad, or over a limit |
 | `SND-CODEIDX-013` | NotFound | no index for this repo yet (also a repo outside the caller's scope); as a health row, a first build still queued 30 min after serve first read it queued (#3440) |
 | `SND-CODEIDX-017` | Unavailable | the embedding server refused a text even alone (a 400, 413 or 422, such as a text past the model's context). Each text is cut at 2,500 characters first. The refused symbol gets a marker row (an empty vector): no later run asks for it again, it is not in `embedded`, and it counts in `of`. The layer is then `ok` with this code and the detail `N of M embedded, K refused`; doctor shows a warning with the fix (#3128) |
+| `SND-CODEIDX-018` | Invalid | the profile turns the code index off (`index.code.enabled: false`), so a build or an embedding is refused |
 
 ## Contracts (CI-1)
 
