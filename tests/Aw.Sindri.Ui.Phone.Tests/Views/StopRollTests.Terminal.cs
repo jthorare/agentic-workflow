@@ -30,7 +30,8 @@ public sealed partial class StopRollTests
         var window = phone.Window;
         using var clock = new Frozen();
         Flick(phone.Window, touched);
-        var spot = new Point(100, 200);
+        // why: away from where the flick began: a tap there at once is the second of a double tap, which raises no keyboard, stop or no stop
+        var spot = new Point(250, 260);
 
         Tap(window, spot);
 
