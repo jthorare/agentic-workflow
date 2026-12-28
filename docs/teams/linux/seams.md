@@ -252,6 +252,7 @@ Promises:
 | `generation` | integer, 0 when the card never had an agent |
 | `occupant` | `step`, `mate` or `none` |
 | `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended`. During a switch: `starting` |
+| `backgroundSince` | since when an `idle` agent's own background work runs (a build, a subagent), or null. The agent goes on by itself when that work ends, so the card is not free; `route` stays `wake`. Only an agent with Sindri's Stop hook has it |
 | `route` | `reply`, `wake` or `none`: where typed text goes now |
 | `refusal` | `{code, detail, fix}` when `route` is `none` |
 | `lastFailure` | `{code, detail, fix, session}` or null; `session` (optional) is the failed launch's: an app ties the failure to the start it waits for by it, and without it (an older server) waits for a later seat read. Why the card's last start or resume failed, while nothing runs and `route` is `wake`. A press is not refused. It goes with the next start that works |

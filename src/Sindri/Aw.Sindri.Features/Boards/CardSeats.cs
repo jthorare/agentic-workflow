@@ -132,7 +132,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         var idle = files.ReportsTurnEnds(launch) && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is not null;
-        return Running(idle ? "idle" : "working", launch, row.Value);
+        return Running(idle ? "idle" : "working", launch, row.Value) with { BackgroundSince = files.OwnWorkSince(launch) };
     }
 
     private static CardAgentSeat Running(string state, LaunchId launch, LaunchRow? row) =>
