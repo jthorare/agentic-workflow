@@ -3,9 +3,11 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.RunDoctor;
 using Aw.Sindri.Features.ValidateProfile;
+using Aw.Sindri.Tests.StartSession;
 
 namespace Aw.Sindri.Tests.ValidateProfile;
 
@@ -65,7 +67,7 @@ public sealed class AgentTargetWarningTests
     [Fact, Trait("Lane", "unit")]
     public async Task The_doctor_adds_an_agent_target_warn_row_with_a_fix()
     {
-        var checks = await new AgentTargetDoctor(new Approved(Loaded("cursor")), _catalog).Run(Token);
+        var checks = await Doctor(Loaded("cursor")).Run(Token);
 
         var row = Assert.Single(checks);
         Assert.Equal("agent:target", row.Name);
@@ -77,12 +79,40 @@ public sealed class AgentTargetWarningTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("claude-code")]
     [InlineData("aider")]
-    public async Task The_doctor_adds_no_row_for_a_good_or_unknown_target(string target) =>
-        Assert.Empty(await new AgentTargetDoctor(new Approved(Loaded(target)), _catalog).Run(Token));
+    public async Task The_doctor_says_that_a_target_no_longer_picks_the_agent_of_a_workflow_step(string target)
+    {
+        var row = Assert.Single(await Doctor(Loaded(target)).Run(Token));
+
+        Assert.Equal(("agent:target", CheckState.Ok), (row.Name, row.State));
+        Assert.Contains("no longer picks the agent of a workflow step", row.Detail, StringComparison.Ordinal);
+        Assert.Contains(AgentUse.Key, row.Detail, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(null, 1)]
+    [InlineData("claude-code", 0)]
+    public async Task The_doctor_names_the_key_when_more_than_one_agent_can_start_and_it_is_not_set(string? use, int rows)
+    {
+        _checks.Installed = true;
+        var profile = new SindriProfile(1, "thor", Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings { Use = use }));
+
+        var found = await Doctor(new LoadedProfile(profile, ProfileHash.From(new string('a', 64)), "/home/profile.yaml")).Run(Token);
+
+        Assert.Equal(rows, found.Count);
+        Assert.All(found, static row => Assert.Equal(("agent:use", CheckState.Ok, "Claude Code, Codex can start here, and a start that names no agent takes Claude Code. workflow.agent.use limits them."), (row.Name, row.State, row.Detail)));
+    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task The_doctor_adds_no_row_when_nothing_is_approved() =>
-        Assert.Empty(await new AgentTargetDoctor(new Approved(profile: null), _catalog).Run(Token));
+        Assert.Empty(await Doctor(profile: null).Run(Token));
+
+    private readonly FakeStartChecks _checks = new() { Installed = false };
+
+    private AgentTargetDoctor Doctor(LoadedProfile? profile)
+    {
+        var approved = new Approved(profile);
+        return new AgentTargetDoctor(approved, _catalog, new AgentPicker(new Catalog(_claude, Entry("codex", PolicyForm.CodexOverrides)), _checks, approved));
+    }
 
     private static AgentEntry Entry(string id, PolicyForm policy) => new(AgentId.From(id), id, id, ProcessName: null, Transcripts: null, Resume: null) { PolicyForm = policy };
 

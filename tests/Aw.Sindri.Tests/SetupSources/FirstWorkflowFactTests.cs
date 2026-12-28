@@ -2,7 +2,10 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Templates;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.SetupSources;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.SetupSources;
@@ -24,7 +27,7 @@ public sealed class FirstWorkflowFactTests : IAsyncDisposable
         _workflows = new InMemoryWorkflowStore(_rig.Clock);
         _runs = new InMemoryWorkflowRunStore(_rig.Clock);
         _rig.Profiles.Live = SetupFactsRig.ProfileWithRepos();
-        _reader = new ProfileSetupReader(_rig.Profiles, new Core.Setup.RepoGitCache(_rig.Inspector, _rig.Clock), new SetupFactsRig.NoProfileFile(), _workflows, _runs);
+        _reader = new ProfileSetupReader(_rig.Profiles, new Core.Setup.RepoGitCache(_rig.Inspector, _rig.Clock), new SetupFactsRig.NoProfileFile(), _workflows, _runs, new AgentPicker(new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]), _rig.StartChecks, _rig.Profiles));
     }
 
     public ValueTask DisposeAsync() => _rig.DisposeAsync();

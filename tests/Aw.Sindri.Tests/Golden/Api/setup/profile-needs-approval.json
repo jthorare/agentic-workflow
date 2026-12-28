@@ -58,7 +58,7 @@
       "id": "agent",
       "title": "Agent for workflows",
       "state": "todo",
-      "why": "Sindri picks the first agent it finds.",
+      "why": "Install Antigravity, Claude Code or Codex and sign in to it.",
       "detail": null,
       "error": null,
       "action": null,

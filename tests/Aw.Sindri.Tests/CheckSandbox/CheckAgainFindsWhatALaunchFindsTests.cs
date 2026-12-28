@@ -4,6 +4,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
@@ -14,6 +15,7 @@ using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Testing.Sandbox;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
+using Aw.Sindri.Tests.StartSession;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.CheckSandbox;
@@ -88,6 +90,19 @@ public sealed class CheckAgainFindsWhatALaunchFindsTests : IDisposable
 
         var blocker = Assert.Single(blockers, b => string.Equals(b.Code.Error.Code, "SND-LAUNCH-015", StringComparison.Ordinal) && string.Equals(b.Reason, SandboxReasons.FormNone, StringComparison.Ordinal));
         Assert.Contains("cursor", SandboxBlockerLine.From(blocker).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Without_a_target_the_form_check_looks_at_the_first_agent_of_the_order()
+    {
+        var claude = _claude with { PolicyForm = PolicyForm.None };
+        var approved = Approved(target: null);
+        var services = Composition(approved, claude).AddSingleton(RealTime.Clock).AddSingleton<ISandbox, PassThroughSandbox>()
+            .AddSingleton(new AgentPicker(new Catalog([claude]), new FakeStartChecks(), approved));
+
+        var blockers = await Build(services).CreateScope().ServiceProvider.GetRequiredService<ISandboxFormCheck>().Check(Token);
+
+        Assert.Contains("claude-code", SandboxBlockerLine.From(Assert.Single(blockers)).Text, StringComparison.Ordinal);
     }
 
     [Fact]

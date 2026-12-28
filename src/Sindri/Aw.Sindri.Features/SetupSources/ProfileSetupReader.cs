@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 
@@ -16,9 +17,11 @@ namespace Aw.Sindri.Features.SetupSources;
 /// <param name="git">The repos' git facts, kept 30 seconds, so reading the list runs no git per request.</param>
 /// <param name="profileFile">Says whether the profile file is on disk, to tell a new home from a file it can't read</param>
 /// <param name="workflows">The workflows, to find hello-sindri.</param>
+/// <param name="picker">Which agent a workflow step takes.</param>
 /// <param name="runs">The workflow runs, to find hello-sindri's succeeded one.</param>
-internal sealed class ProfileSetupReader(IProfileSource live, RepoGitCache git, IProfileFile profileFile, IWorkflowStore workflows, IWorkflowRunStore runs)
+internal sealed class ProfileSetupReader(IProfileSource live, RepoGitCache git, IProfileFile profileFile, IWorkflowStore workflows, IWorkflowRunStore runs, AgentPicker picker)
 {
+    private readonly AgentPicker _picker = picker;
     private const int RunsLooked = 50;
     private static readonly WorkflowSlug _hello = WorkflowSlug.From("hello-sindri");
 

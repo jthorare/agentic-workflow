@@ -256,15 +256,16 @@ public sealed class SetupStepsTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Agent_waits_for_a_repo_then_picks_on_its_own_and_is_done_once_a_target_is_set()
+    public void Agent_waits_for_a_repo_then_for_an_agent_and_is_done_once_one_can_start()
     {
         var noRepo = SetupSteps.Agent(new AgentFact(Target: null), new RepoFact(0));
         var picking = SetupSteps.Agent(new AgentFact(Target: null), Repos("demo"));
-        var done = SetupSteps.Agent(new AgentFact("claude-code"), Repos("demo"));
+        var done = SetupSteps.Agent(new AgentFact("Claude Code"), Repos("demo"));
 
         Assert.Equal((SetupState.Todo, "Waits for your first repo.", null), (noRepo.State, noRepo.Why, noRepo.Action));
-        Assert.Equal((SetupState.Todo, null), (picking.State, picking.Action));   // no action: the setup service sets the target
-        Assert.Equal((SetupState.Done, "Workflows run on claude-code."), (done.State, done.Detail));
+        Assert.Equal((SetupState.Todo, null), (picking.State, picking.Action));   // no action: a person installs the agent and signs in
+        Assert.Equal("Install Antigravity, Claude Code or Codex and sign in to it.", picking.Why);
+        Assert.Equal((SetupState.Done, "Workflows run on Claude Code."), (done.State, done.Detail));
     }
 
     [Fact, Trait("Lane", "unit")]

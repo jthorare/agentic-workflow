@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
@@ -12,10 +13,13 @@ namespace Aw.Sindri.Features.CheckSandbox;
 /// </summary>
 /// <param name="setup">The catalog and what is installed.</param>
 /// <param name="catalog">The entries' policy forms.</param>
+/// <param name="picker">The first agent of the agreed order, when the profile has no target.</param>
 /// <param name="approved">The approved profile.</param>
 /// <param name="sources">The credential sources.</param>
-internal sealed class SandboxLoginCheck(ILaunchSetup setup, IAgentCatalog catalog, IApprovedProfile approved, ModelCredentialSources sources) : ISandboxLoginCheck
+internal sealed class SandboxLoginCheck(ILaunchSetup setup, IAgentCatalog catalog, IApprovedProfile approved, ModelCredentialSources sources, AgentPicker? picker = null) : ISandboxLoginCheck
 {
+    private readonly AgentPicker? _picker = picker;
+
     private static readonly TimeSpan _needed = SandboxLoginTarget.Needed;
 
     public async ValueTask<IReadOnlyList<SandboxBlocker>> Check(CancellationToken cancellationToken)

@@ -231,66 +231,6 @@ public sealed class FirstRunSetupTests : IDisposable
         Assert.Empty(_rig.Recorded(EventTypes.SetupFirstWorkflowCreated));
     }
 
-    [Fact]
-    public async Task The_agent_target_is_set_from_the_first_agent_the_launcher_finds()
-    {
-        _ = await _rig.Harness.HoldLease();
-        Profile(repos: "demo");
-        _agents = Report(("claude-code", null), ("codex", "/usr/bin/codex"), ("cursor", "/usr/bin/cursor-agent"));
-
-        await Setup().Run(Token);
-
-        Assert.Equal(["plan workflow.agent.target=codex", "save"], _keys.Calls);
-    }
-
-    // #3496 item 1: the launcher resolve is a login-shell call per agent binary. With no agent found, three ticks ask it once (it is asked again after a few more ticks, or when the PATH changes).
-    [Fact]
-    public async Task No_agent_found_is_remembered_so_the_launcher_is_asked_once_in_three_ticks()
-    {
-        _ = await _rig.Harness.HoldLease();
-        Profile(repos: "demo");
-        _agents = Report(("claude-code", null));
-        var setup = Setup();
-
-        await setup.Run(Token);
-        await setup.Run(Token);
-        await setup.Run(Token);
-
-        Assert.Equal(1, _launch.ShowCalls);
-    }
-
-    [Fact]
-    public async Task A_PATH_change_resets_the_no_agent_cache()
-    {
-        _ = await _rig.Harness.HoldLease();
-        Profile(repos: "demo");
-        _agents = Report(("claude-code", null));
-        var setup = Setup();
-
-        await setup.Run(Token);
-        await setup.Run(Token);
-        _environment.Path = "/home/thor/.local/bin:/usr/bin";
-        await setup.Run(Token);
-
-        Assert.Equal(2, _launch.ShowCalls);
-    }
-
-    [Fact]
-    public async Task A_no_agent_search_is_repeated_after_the_retry_interval()
-    {
-        _ = await _rig.Harness.HoldLease();
-        Profile(repos: "demo");
-        _agents = Report(("claude-code", null));
-        var setup = Setup();
-
-        for (var tick = 0; tick <= AgentTargetSearch.RetryEvery; tick++)
-        {
-            await setup.Run(Token);
-        }
-
-        Assert.Equal(2, _launch.ShowCalls);
-    }
-
     // #3496 item 3: a store that can't answer is "can't tell", not "not ours": the run is tried on the next tick.
     [Fact]
     public async Task A_workflow_list_that_fails_once_does_not_stop_hello_sindri_from_running_on_the_next_tick()
@@ -305,20 +245,6 @@ public sealed class FirstRunSetupTests : IDisposable
         await setup.Run(Token);
 
         Assert.Equal(["hello-sindri"], _runner.Started);
-    }
-
-    [Fact]
-    public async Task A_target_that_is_set_stays_and_no_agent_found_sets_nothing()
-    {
-        _ = await _rig.Harness.HoldLease();
-        Profile(target: "codex", repos: "demo");
-        await Setup().Run(Token);
-        Profile(repos: "demo");
-        _agents = Report(("claude-code", null));
-
-        await Setup().Run(Token);
-
-        Assert.Empty(_keys.Calls);
     }
 
     private sealed class FakePath : IEnvironmentReader

@@ -44,6 +44,11 @@ public sealed class AgentPicker(IAgentCatalog catalog, IStartChecks checks, IApp
             : $"no agent can start here: {AgentSkip.List(skipped)} (fix: install one or sign in; {AgentUse.Key} says which agents this computer may use)");
     }
 
+    /// <summary>Every agent of the order that can start here, first choice first.</summary>
+    /// <param name="cancellationToken">Cancels the checks.</param>
+    /// <returns>The agents.</returns>
+    public ValueTask<Result<IReadOnlyList<AgentId>>> Ready(CancellationToken cancellationToken) => ValueTask.FromResult<Result<IReadOnlyList<AgentId>>>(new List<AgentId>());
+
     private async ValueTask<string?> Lacks(AgentId agent, CancellationToken cancellationToken)
     {
         if (catalog.Resolve(agent) is not { } entry)

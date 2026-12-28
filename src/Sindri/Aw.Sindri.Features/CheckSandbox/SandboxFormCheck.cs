@@ -1,5 +1,6 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 
@@ -12,9 +13,12 @@ namespace Aw.Sindri.Features.CheckSandbox;
 /// </summary>
 /// <param name="setup">The catalog and what is installed.</param>
 /// <param name="catalog">The entries' policy forms.</param>
+/// <param name="picker">The first agent of the agreed order, when the profile has no target.</param>
 /// <param name="approved">The approved profile, which names the agent Steps run.</param>
-internal sealed class SandboxFormCheck(ILaunchSetup setup, IAgentCatalog catalog, IApprovedProfile approved) : ISandboxFormCheck
+internal sealed class SandboxFormCheck(ILaunchSetup setup, IAgentCatalog catalog, IApprovedProfile approved, AgentPicker? picker = null) : ISandboxFormCheck
 {
+    private readonly AgentPicker? _picker = picker;
+
     private static readonly SandboxCode _unconfinable = SandboxCodes.All.First(static c => ReferenceEquals(c.Error, SindriErrors.LaunchUnconfinable));
 
     public async ValueTask<IReadOnlyList<SandboxBlocker>> Check(CancellationToken cancellationToken)

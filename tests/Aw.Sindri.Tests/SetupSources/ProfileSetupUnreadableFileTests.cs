@@ -1,11 +1,15 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.SetupSources;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Profile;
+using Aw.Sindri.Tests.StartSession;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.SetupSources;
@@ -22,7 +26,7 @@ public sealed class ProfileSetupUnreadableFileTests : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private ProfileSetupReader Reader() =>
-        new(_files.Source, new RepoGitCache(new FakeRepoInspector(), _clock), new SettingsProfileFile(_files.Settings), new InMemoryWorkflowStore(_clock), new InMemoryWorkflowRunStore(_clock));
+        new(_files.Source, new RepoGitCache(new FakeRepoInspector(), _clock), new SettingsProfileFile(_files.Settings), new InMemoryWorkflowStore(_clock), new InMemoryWorkflowRunStore(_clock), new AgentPicker(new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]), new FakeStartChecks(), new InMemoryProfiles()));
 
     [Fact]
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]

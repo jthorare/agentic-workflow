@@ -6,12 +6,16 @@ using Aw.Context.Testing.Engine;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.SetupSources;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
+using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.StartSession;
 
 namespace Aw.Sindri.Tests.SetupSources;
 
@@ -30,12 +34,15 @@ internal sealed class SetupFactsRig : IAsyncDisposable
         Host = host ?? new FakeProviderHost().WithoutProvider(Core.Mcp.ProviderFile.Codex).WithoutProvider(Core.Mcp.ProviderFile.Cursor);
         Engine = MapEngineProxy.Create();
         Facts = new SetupFacts(
-            new ProfileSetupReader(Profiles, new Core.Setup.RepoGitCache(Inspector, Clock), new NoProfileFile(), new Testing.Workflow.InMemoryWorkflowStore(Clock), new Testing.Workflow.InMemoryWorkflowRunStore(Clock)),
+            new ProfileSetupReader(Profiles, new Core.Setup.RepoGitCache(Inspector, Clock), new NoProfileFile(), new Testing.Workflow.InMemoryWorkflowStore(Clock), new Testing.Workflow.InMemoryWorkflowRunStore(Clock), new AgentPicker(new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]), StartChecks, Profiles)),
             Sources(new PointerSecrets(name => Env.GetValueOrDefault(name), new FakeToolRunner(ToolRun.Missing))),
             new McpSetupReader(Profiles, Host, Jobs, Queue),
             new MapSetupReader(Profiles, Engine.Proxy, Jobs, Pauses, Clock),
             Builds);
     }
+
+    /// <summary>Which agents are installed and signed in; none until a test says so.</summary>
+    internal FakeStartChecks StartChecks { get; } = new() { Installed = false };
 
     /// <summary>The running and installed builds the serve step compares; a dev run (no stamps) until a test sets them.</summary>
     internal FixedBuildStamps Builds { get; } = new();

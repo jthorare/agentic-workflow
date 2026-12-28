@@ -1,10 +1,14 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.SetupSources;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.StartSession;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.SetupSources;
@@ -19,7 +23,7 @@ public sealed class ProfileSetupUnreadableTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private ProfileSetupReader Reader(IProfileFile file) => new(_profiles, new RepoGitCache(_inspector, _clock), file, new InMemoryWorkflowStore(_clock), new InMemoryWorkflowRunStore(_clock));
+    private ProfileSetupReader Reader(IProfileFile file) => new(_profiles, new RepoGitCache(_inspector, _clock), file, new InMemoryWorkflowStore(_clock), new InMemoryWorkflowRunStore(_clock), new AgentPicker(new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]), new FakeStartChecks(), _profiles));
 
     [Fact]
     public async Task An_unreadable_file_is_the_presence_steps_failure_not_missing()

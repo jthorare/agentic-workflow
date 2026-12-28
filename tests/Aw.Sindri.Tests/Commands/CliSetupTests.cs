@@ -72,7 +72,7 @@ public sealed class CliSetupTests : IAsyncDisposable
 
         var lines = _out.ToString().ReplaceLineEndings("\n").Split('\n');
         Assert.Equal(1, code);   // serve is still to start
-        string[] decided = ["done      Add your repo: demo", "done      Save the profile: Your profile is saved and live.", "todo      Agent for workflows: Sindri picks the first agent it finds."];
+        string[] decided = ["done      Add your repo: demo", "done      Save the profile: Your profile is saved and live.", "todo      Agent for workflows: Install Antigravity, Claude Code or Codex and sign in to it."];
         Assert.Equal(decided, lines[2..5]);
         Assert.Equal("2 of 8 steps done.", lines[^2]);
     }
