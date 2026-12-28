@@ -55,6 +55,43 @@ public sealed class TapAtTheEndTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_tap_that_waited_past_a_whole_disconnect_is_dropped()
+    {
+        var f = new LinkFixture();
+        await f.Known();
+        f.Machine.Reachable = false;
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Link.AfterTheWait = () =>
+        {
+            _ = held.TrySetResult();
+            return closing.Task;
+        };
+        var tap = Tap(f, LinkPhase.Failed, () =>
+        {
+            f.Machine.Reachable = true;
+            return f.Link.Connect(LinkFixture.Ct).AsTask();
+        });
+
+        _ = await f.Connect();
+        var waiting = await tap;
+        await held.Task;   // the tap has passed its wait: from here it can only take the link
+        f.Link.AfterTheWait = null;
+        _ = LinkFixture.Unwrap(await f.Link.Disconnect());
+        var opened = f.Transport.SessionsOpened;
+        closing.SetResult();
+        var second = await waiting;
+
+        Assert.True(second.IsError, "the dropped tap connected");
+        Assert.Equal(RemoteLinkErrors.Busy.Code, second.Error.Code);
+        Assert.Equal((LinkPhase.Idle, opened), (f.Link.State.Phase, f.Transport.SessionsOpened));
+
+        // a tap made after the disconnect is a new one
+        Assert.Equal(LinkPhase.Connected, (await f.Connect()).Phase);
+        _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_disconnect_after_such_a_tap_wins_and_opens_nothing_more()
     {
         var f = new LinkFixture();
