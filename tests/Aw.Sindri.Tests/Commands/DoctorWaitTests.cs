@@ -13,12 +13,14 @@ namespace Aw.Sindri.Tests.Commands;
 
 /// <summary>A person who waits for 'sindri doctor' reads which checks are still going; a pipe and --json get no such line (issue 6585).</summary>
 [Lane(TestLane.Unit)]
-public sealed class DoctorWaitTests
+public sealed class DoctorWaitTests : IDisposable
 {
     private const string MapRow = "ok    context:map       ok\n";
 
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly StringWriter _out = new();
+
+    public void Dispose() => _out.Dispose();
 
     [Fact]
     public async Task A_person_reads_which_check_is_still_going_and_for_how_long()
@@ -58,7 +60,7 @@ public sealed class DoctorWaitTests
     {
         var running = new RunningChecks(_clock);
         using var check = running.Begin("sandbox");
-        using (var screen = new DoctorScreen(_out, running, _clock))
+        using (var screen = new DoctorScreen(To(_out), running, _clock))
         {
             _clock.Advance(TimeSpan.FromSeconds(4));
             screen.Row(new DoctorCheck("context:map", CheckState.Ok, "ok", Fix: null));
@@ -75,7 +77,7 @@ public sealed class DoctorWaitTests
     [Fact]
     public void Nothing_is_said_while_no_check_runs()
     {
-        using var screen = new DoctorScreen(_out, new RunningChecks(_clock), _clock);
+        using var screen = new DoctorScreen(To(_out), new RunningChecks(_clock), _clock);
 
         _clock.Advance(TimeSpan.FromMinutes(1));
 
@@ -88,12 +90,14 @@ public sealed class DoctorWaitTests
         var running = new RunningChecks(_clock);
         using var check = running.Begin("sandbox");
         using var gone = new GoneTerminal();
-        using var screen = new DoctorScreen(gone, running, _clock);
+        using var screen = new DoctorScreen(To(gone), running, _clock);
 
         _clock.Advance(TimeSpan.FromMinutes(1));
 
         Assert.Equal(1, gone.Tries);
     }
+
+    private static Output To(TextWriter terminal) => new(terminal, TextWriter.Null, SliceHarness.Json);
 
     private async Task Doctor(bool json, bool terminal, params TimeSpan[] waits)
     {
@@ -104,7 +108,7 @@ public sealed class DoctorWaitTests
         var probe = new FakeControlPlaneProbe();
         using var client = new ControlPlaneClient(probe, SliceHarness.Json);
 
-        var code = await new Verbs(client, probe, new Output(_out, TextWriter.Null, SliceHarness.Json), services, stdoutIsTerminal: () => terminal).Doctor(json, TestContext.Current.CancellationToken);
+        var code = await new Verbs(client, probe, To(_out), services, stdoutIsTerminal: () => terminal).Doctor(json, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, code);
     }

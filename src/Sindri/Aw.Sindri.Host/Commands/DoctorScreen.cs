@@ -13,18 +13,18 @@ internal sealed class DoctorScreen : IDisposable
     internal static readonly TimeSpan Again = TimeSpan.FromSeconds(10);
 
     private readonly Lock _gate = new();
-    private readonly TextWriter _out;
+    private readonly Output _output;
     private readonly RunningChecks _running;
     private readonly ITimer _timer;
     private bool _ended;
 
     /// <summary>Initializes a new instance of the <see cref="DoctorScreen"/> class, and starts to count the wait.</summary>
-    /// <param name="stdout">The terminal.</param>
+    /// <param name="output">Writes to the terminal.</param>
     /// <param name="running">The checks that run.</param>
     /// <param name="clock">Times the wait.</param>
-    internal DoctorScreen(TextWriter stdout, RunningChecks running, TimeProvider clock)
+    internal DoctorScreen(Output output, RunningChecks running, TimeProvider clock)
     {
-        _out = stdout;
+        _output = output;
         _running = running;
         _timer = clock.CreateTimer(_ => StillGoing(), state: null, Quiet, Again);
     }
@@ -35,8 +35,8 @@ internal sealed class DoctorScreen : IDisposable
     {
         lock (_gate)
         {
-            _out.Write(DoctorText.Line(check));
-            _out.Flush();
+            _output.Out.Write(DoctorText.Line(check));
+            _output.Out.Flush();
             _ = _timer.Change(Quiet, Again);
         }
     }
@@ -58,15 +58,15 @@ internal sealed class DoctorScreen : IDisposable
         lock (_gate)
         {
             var checks = _running.Now();
-            if (_ended || checks.Count >= 0)   // red
+            if (_ended || checks.Count == 0)
             {
                 return;
             }
 
             try
             {
-                _out.Write(DoctorText.StillGoing(checks));
-                _out.Flush();
+                _output.Out.Write(DoctorText.StillGoing(checks));
+                _output.Out.Flush();
             }
             catch (IOException)
             {

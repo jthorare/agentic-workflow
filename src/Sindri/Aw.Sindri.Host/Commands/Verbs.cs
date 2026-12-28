@@ -128,7 +128,7 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
     {
         var clock = scope.GetRequiredService<TimeProvider>();
         var running = new RunningChecks(clock);
-        using var screen = !json && (stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected) ? new DoctorScreen(output.Out, running, clock) : null;   // only a person at a terminal reads what is still going (issue 6585)
+        using var screen = !json && (stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected) ? new DoctorScreen(output, running, clock) : null;   // only a person at a terminal reads what is still going (issue 6585)
         var request = new RunDoctorRequest
         {
             OnRow = json ? null : screen is null ? Print : screen.Row,   // text: each row prints as its check finishes (#3390)
