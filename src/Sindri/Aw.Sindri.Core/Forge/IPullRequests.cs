@@ -73,6 +73,14 @@ public interface IPullRequests
     /// <returns>Whether it was posted now or before, or the error.</returns>
     public ValueTask<Result<PullDelivery>> Reply(PullReply request, CancellationToken cancellationToken);
 
+    /// <summary>Resolves or unresolves a review thread. Asking for what the thread already is succeeds.</summary>
+    /// <param name="link">The pull request's link.</param>
+    /// <param name="thread">The thread's key, as <see cref="Threads"/> gives it.</param>
+    /// <param name="resolved">True to resolve, false to open it again.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Success, or the error.</returns>
+    public ValueTask<Result<Unit>> SetThreadResolved(string link, string thread, bool resolved, CancellationToken cancellationToken);
+
     /// <summary>Reacts to a thread, once per marker.</summary>
     /// <param name="request">The reaction.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

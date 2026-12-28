@@ -1046,3 +1046,4 @@ static Aw.Forge.Core.Pulls.CommitChecks.operator !=(Aw.Forge.Core.Pulls.CommitCh
 static Aw.Forge.Core.Pulls.CommitChecks.operator ==(Aw.Forge.Core.Pulls.CommitChecks? left, Aw.Forge.Core.Pulls.CommitChecks? right) -> bool
 static Aw.Forge.Core.Pulls.SeedHistoryRequest.operator !=(Aw.Forge.Core.Pulls.SeedHistoryRequest? left, Aw.Forge.Core.Pulls.SeedHistoryRequest? right) -> bool
 static Aw.Forge.Core.Pulls.SeedHistoryRequest.operator ==(Aw.Forge.Core.Pulls.SeedHistoryRequest? left, Aw.Forge.Core.Pulls.SeedHistoryRequest? right) -> bool
+Aw.Forge.Core.Ports.IForge.SetThreadResolved(Aw.Forge.Core.Refs.ForgeRef! pull, string! thread, bool resolved, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>

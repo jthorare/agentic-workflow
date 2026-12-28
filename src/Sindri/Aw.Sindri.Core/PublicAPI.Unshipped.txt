@@ -34107,3 +34107,4 @@ Aw.Sindri.Core.Sessions.ChatAgents
 static Aw.Sindri.Core.Sessions.ChatAgents.HasChat(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Sessions.IProcessTable! processes) -> bool
 static Aw.Sindri.Core.Sessions.ChatAgents.Doing(Aw.Sindri.Core.Sessions.SessionState state) -> string!
 static Aw.Sindri.Core.Sessions.ChatAgents.OpensHelp(Aw.Sindri.Core.Sessions.SessionRef session, string! text) -> bool
+Aw.Sindri.Core.Forge.IPullRequests.SetThreadResolved(string! link, string! thread, bool resolved, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
