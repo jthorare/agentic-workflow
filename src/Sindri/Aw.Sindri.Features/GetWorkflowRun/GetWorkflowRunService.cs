@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Failures;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Rerun;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launches;
 
@@ -97,7 +98,7 @@ internal sealed class GetWorkflowRunService(IWorkflowRunStore runs, IWorkflowSto
     private static NodeRunView Asking(NodeRunView view, StepQuestion? question) =>
         question is null ? view : view with { Status = RunText.Of(NodeRunStatus.Waiting), Question = question };
 
-    private static NodeRunView View(NodeRun n, AgentRows agentNodes, Dictionary<NodeId, string> titles, HashSet<NodeId> restored) =>
+    private static NodeRunView View(NodeRun n, AgentRows agentNodes, Dictionary<NodeId, string> titles, IReadOnlySet<NodeId> restored) =>
         new(n.NodeId, n.ItemIndex, RunText.Of(n.Status), RunText.Json(n.Input), RunText.Json(n.Output), n.Truncated, n.Error, agentNodes.Of(n), n.Raw, Failure(n, titles))
         {
             Seconds = n.StartedAt is { } begun && n.EndedAt is { } end ? (end - begun).TotalSeconds : null,
