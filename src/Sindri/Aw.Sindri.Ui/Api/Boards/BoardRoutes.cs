@@ -37,6 +37,9 @@ internal static class BoardRoutes
 
     internal static string CardDetail(string card) => $"{Cards}/{Uri.EscapeDataString(card)}";
 
+    /// <summary>POST /sindri/attachments: keeps a file for an agent.</summary>
+    internal const string Attachments = "/sindri/attachments";
+
     internal const string Wake = "/sindri/agents/wake";
 
     internal const string WakeCancel = "/sindri/agents/wake/cancel";
