@@ -78,7 +78,6 @@ public sealed partial class FakeContextLinearProjectWrites : IContextLinearProje
         }
     }
 
-    /// <inheritdoc />
     /// <summary>Adds a project to a team's live list.</summary>
     /// <param name="team">The team's key.</param>
     /// <param name="project">The project.</param>
@@ -112,6 +111,7 @@ public sealed partial class FakeContextLinearProjectWrites : IContextLinearProje
         }
     }
 
+    /// <inheritdoc />
     public ValueTask<Result<LinearProjectView>> LiveProject(ExternalId projectId, ContextScope scope, CancellationToken cancellationToken)
     {
         if (Refuse(scope) is { } refused)

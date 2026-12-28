@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Aw.Context.Core.Linear;
 using Aw.Context.Infrastructure.Linear;
 using Microsoft.Extensions.Time.Testing;
@@ -14,9 +15,12 @@ public sealed class LinearTeamProjectsReadTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static (LinearProjectLiveReads Reads, FakeLinearProjects Fake) ReadsOf(int projects)
+    private static (LinearProjectLiveReads Reads, FakeLinearProjects Fake) ReadsOf(int projects) =>
+        ReadsOf([.. Enumerable.Range(0, projects).Select(static i => FakeLinearProjects.Node("p" + i.ToString("D3", CultureInfo.InvariantCulture), _at.AddMinutes(-i)))]);
+
+    private static (LinearProjectLiveReads Reads, FakeLinearProjects Fake) ReadsOf(IReadOnlyList<JsonObject> nodes)
     {
-        var fake = new FakeLinearProjects([.. Enumerable.Range(0, projects).Select(static i => FakeLinearProjects.Node("p" + i.ToString("D3", CultureInfo.InvariantCulture), _at.AddMinutes(-i)))]);
+        var fake = new FakeLinearProjects(nodes);
         var parts = new LinearSourceParts(new HttpClient(fake), static _ => "fixture-key", new FakeTimeProvider(_at), new CapturingLogger<LinearClient>());
         return (new LinearProjectLiveReads(new LinearSources(parts)), fake);
     }
@@ -31,6 +35,18 @@ public sealed class LinearTeamProjectsReadTests
         var project = Assert.Single(listed.Projects);
         Assert.Equal(("p000", "Project p000", "started", "https://linear.app/x/project/p000", false), (project.Id.Value, project.Name, project.State, project.Url, listed.More));
         Assert.Equal("SPL", (string?)Assert.Single(fake.Variables)["filter"]?["accessibleTeams"]?["some"]?["key"]?["in"]?[0]);
+    }
+
+    [Fact]
+    public async Task The_lead_comes_by_name_and_a_repeated_project_is_listed_once()
+    {
+        var node = FakeLinearProjects.Node("p1", _at);
+        node["lead"] = new JsonObject { ["id"] = "u1", ["name"] = "Ada Fixture" };
+        var (reads, _) = ReadsOf([node, (JsonObject)node.DeepClone()]);
+
+        var listed = (await reads.TeamProjects(_settings, "SPL", Ct)).Value!;
+
+        Assert.Equal("Ada Fixture", Assert.Single(listed.Projects).LeadName);
     }
 
     [Theory]
