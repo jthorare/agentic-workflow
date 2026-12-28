@@ -411,6 +411,18 @@ internal sealed partial class FakeSindriApi
         return Wake?.Invoke(body) ?? Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
     }
 
+    /// <summary>The pictures kept for a card, in order.</summary>
+    internal List<(string Card, byte[] Png)> KeptPictures { get; } = [];
+
+    /// <summary>When set, <see cref="KeepCardPicture"/> answers this refusal.</summary>
+    public Error? PictureError { get; set; }
+
+    public Task<Result<CardPictureKeptView>> KeepCardPicture(Uri api, string card, byte[] png, CancellationToken cancellationToken)
+    {
+        KeptPictures.Add((card, png));
+        return Task.FromResult<Result<CardPictureKeptView>>(PictureError is { } refused ? refused : new CardPictureKeptView($"/kept/{card}/page.png"));
+    }
+
     internal List<string> TakenBack { get; } = [];
 
     public string? TakenBackText { get; set; }

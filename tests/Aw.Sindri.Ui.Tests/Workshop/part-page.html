@@ -1,0 +1,32 @@
+<!doctype html>
+<title>Checkout</title>
+<style>
+  body { margin: 0; font: 16px sans-serif; } button, a, input { display: inline-block; margin: 4px; }
+  #scroller { height: 80px; width: 300px; overflow: auto; } #scroller div { height: 60px; } .off { pointer-events: none; }
+  #menu { opacity: 0; pointer-events: none; position: absolute; top: 0; left: 0; width: 600px; height: 40px; }
+</style>
+<main id="checkout">
+  <button id="pay" data-testid="pay-now"><svg width="20" height="20"><circle id="dot" cx="10" cy="10" r="9"/></svg> Pay <b>now</b></button>
+  <a id="away" href="/elsewhere">Terms</a>
+  <button id="disabled" disabled>Refund</button>
+  <button id="through" class="off" disabled>Send again</button>
+  <div id="menu"><button>Hidden menu</button></div>
+</main>
+<ul id="list"><li>Apples</li><li>Pears</li><li><span id="third">Plums</span></li></ul>
+<div id="scroller"><div>One</div><div>Two</div><div>Three</div><div><button id="deep">Deep one</button></div></div>
+<label for="pw">Password</label><input id="pw" type="password">
+<label>Card number <input id="card" type="text"></label>
+<textarea id="note" aria-label="Note"></textarea>
+<div id="rich" contenteditable="true">typed-rich</div>
+<p id="two">sk-ant-<b>api03</b>-abcdefghijklmnopqrstuvwxyz</p>
+<x-box id="host"></x-box>
+<iframe id="frame" title="Inner" style="border:3px solid; width:300px; height:60px" srcdoc="<button id='inner' style='margin:10px'>In the frame</button>"></iframe>
+<script>
+  window.seen = [];
+  for (const type of ['pointerdown', 'pointerup', 'pointermove', 'pointerover', 'mousedown', 'mouseup', 'mousemove', 'mouseover', 'click', 'focusin', 'keydown']) {
+    window.addEventListener(type, () => window.seen.push(type), true);
+  }
+  new MutationObserver(() => window.seen.push('changed')).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<button id="shadowed">In the shadow</button>';
+  setTimeout(() => window.seen.length = 0, 0);
+</script>
