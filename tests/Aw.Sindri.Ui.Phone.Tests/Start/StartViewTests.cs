@@ -24,14 +24,22 @@ public sealed class StartViewTests
     [InlineData(381, 678, Largest)]
     [InlineData(866, 669, 1)]
     [InlineData(866, 669, Largest)]
-    public Task Start_stays_above_the_keyboard(double width, double height, double text) => OnUi(() =>
+    public Task Start_stays_above_the_keyboard(double width, double height, double text) => AboveKeyboard("9-start", width, height, text);
+
+    [Theory]
+    [InlineData(381, 678, Largest)]
+    [InlineData(866, 669, Largest)]
+    public Task Start_stays_above_the_keyboard_under_a_status_line(double width, double height, double text) =>
+        AboveKeyboard("9g-start-not-sure", width, height, text);
+
+    private static Task AboveKeyboard(string screen, double width, double height, double text) => OnUi(() =>
     {
         // why: the session's app is PhoneApp, set by TestAppBuilder
         var resources = Application.Current!.Resources;
         PhoneTextScale.Apply(resources, text);
         try
         {
-            var (window, view, _) = Open(width, height);
+            var (window, view, _) = Open(screen, width, height);
             var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible);
             Assert.True(box.Focus());
             view.Fit(default, height * 0.4);
@@ -52,7 +60,7 @@ public sealed class StartViewTests
     [Fact]
     public Task While_the_computer_is_away_Start_is_off_and_the_text_stays() => OnUi(() =>
     {
-        var (window, view, home) = Open(381, 678);
+        var (window, view, home) = Open("9-start", 381, 678);
         var form = Assert.IsType<StartViewModel>(home.Sheet!.Model);
         var typed = form.Prompt;
         Assert.True(StartButton(view).IsEffectivelyEnabled);
@@ -61,15 +69,21 @@ public sealed class StartViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(StartButton(view).IsEffectivelyEnabled);
-        Assert.Equal(typed, form.Prompt);
+        home.Follow(LinkState.Connected);
+        Dispatcher.UIThread.RunJobs();
+
+        // why: the banner and the greying are the frame's; the form's part is that it is still the same one, with the text in its box
+        Assert.Same(form, home.Sheet!.Model);
+        Assert.Equal(typed, view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible).Text);
+        Assert.True(StartButton(view).IsEffectivelyEnabled);
         window.Close();
     });
 
     private static Button StartButton(PhoneView view) => view.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "StartButton", StringComparison.Ordinal));
 
-    private static (Window Window, PhoneView View, HomeViewModel Home) Open(double width, double height)
+    private static (Window Window, PhoneView View, HomeViewModel Home) Open(string screen, double width, double height)
     {
-        var home = Assert.IsType<HomeViewModel>(PhoneFixtures.Make("9-start"));
+        var home = Assert.IsType<HomeViewModel>(PhoneFixtures.Make(screen));
         var view = new PhoneView();
         view.Slot.Content = home;
         var window = new Window { Width = width, Height = height, Content = view };

@@ -7,6 +7,7 @@ using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Start;
+using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -86,6 +87,11 @@ public sealed class StartFlowTests
         held.SetResult();
         await start;
         Assert.Equal(string.Empty, form.Prompt);
+
+        // why: Back was tapped, so the wall does not jump to the new agent
+        _rig.Sindri.On("GET /sindri/sessions", Sessions("sindri-" + ActId(_rig.Sindri.Sent[^1])));
+        await wall.Reload.Run();
+        Assert.Equal("other", _opened[^1].Id);
     });
 
     [Fact]
@@ -114,6 +120,20 @@ public sealed class StartFlowTests
 
         await _rig.Until(() => form.NoForm is not null);
         Assert.Equal("Update Sindri on the computer to start agents from here.", form.NoForm);
+    });
+
+    [Fact]
+    public void A_start_under_way_when_the_app_was_ended_is_checked_with_the_same_start() => _rig.Run(async () =>
+    {
+        var (_, _, form) = await Opened();
+        _ = _rig.Sindri.Hold(Post);
+        form.Prompt = "fix it";
+        _ = form.Go.Run();
+        await _rig.Until(() => _rig.Store.Data.Computers[0].StartSent is not null);
+
+        var (saved, _) = PhoneStorage.ReadPhone(PhoneStorage.Write(_rig.Store.Data));
+
+        Assert.Equal(_rig.Store.Data.Computers[0].StartSent, saved!.Computers[0].StartSent);
     });
 
     [Fact]

@@ -16,6 +16,7 @@ public sealed class StartFormTests
     private int _ids;
     private Result<AgentLastStartView> _read = Choices();
     private TaskCompletionSource<Result<AgentStartedView>> _answer = new();
+    private TaskCompletionSource _slow = new();
 
     private static AgentLastStartView Choices(string? repo = "web", string? agent = "codex") => new(
         repo,
@@ -39,6 +40,7 @@ public sealed class StartFormTests
             },
             () => "actid000" + (++_ids).ToString(System.Globalization.CultureInfo.InvariantCulture),
             _kept,
+            () => _slow.Task,
             (session, onScreen) => _started.Add((session, onScreen))));
         _ = form.Opened();
         form.Reload.Execute(parameter: null);
@@ -252,6 +254,127 @@ public sealed class StartFormTests
 
         Assert.Null(form.NoForm);
         Assert.False(form.Unread);
+    }
+
+    [Fact]
+    public void A_new_form_over_a_start_without_an_answer_checks_that_start_again()
+    {
+        var old = Form();
+        (old.Prompt, old.Worktree) = ("fix it", true);
+        old.Go.Execute(parameter: null);
+        var first = _answer;
+        _answer = new();
+
+        var form = Form();   // another computer and back, or the app was ended
+
+        Assert.Equal(("Not sure it started.", "Check again", "fix it"), (form.Status, form.ButtonLabel, form.Prompt));
+        Assert.False(form.CanEdit);
+        form.Go.Execute(parameter: null);
+        Assert.Equal(_sent[0], _sent[1]);
+
+        _answer.SetResult(Ok("actid0001"));
+        form.Prompt = "the next one";
+        first.SetResult(Ok("actid0001"));
+        Assert.Equal("the next one", _kept.Read());
+        Assert.Null(_kept.Sent());
+    }
+
+    [Theory]
+    [InlineData("PHONE-KEY-UNREAD")]
+    [InlineData("SND-AUTH-002")]
+    public void A_check_whose_refusal_says_nothing_about_the_first_start_stays_locked(string code)
+    {
+        var form = Form();
+        form.Prompt = "fix it";
+        form.Go.Execute(parameter: null);
+        _answer.SetResult(No("SND-UI-002"));
+        _answer = new();
+        form.Go.Execute(parameter: null);
+
+        _answer.SetResult(No(code));
+
+        Assert.StartsWith("Not sure it started.", form.Status, StringComparison.Ordinal);
+        Assert.False(form.CanEdit);
+        _answer = new();
+        form.Go.Execute(parameter: null);
+        Assert.Equal(_sent[0], _sent[2]);
+    }
+
+    [Fact]
+    public void A_check_that_the_start_itself_refuses_unlocks_the_form()
+    {
+        var form = Form();
+        form.Go.Execute(parameter: null);
+        _answer.SetResult(No("SND-UI-002"));
+        _answer = new();
+        form.Go.Execute(parameter: null);
+
+        _answer.SetResult(No("SND-AGENT-014"));
+
+        Assert.True(form.CanEdit);
+        Assert.Null(_kept.Sent());
+    }
+
+    [Fact]
+    public void A_start_without_an_answer_after_a_while_may_still_be_starting_and_can_be_checked()
+    {
+        var form = Form();
+        form.Go.Execute(parameter: null);
+        var first = _answer;
+
+        _slow.SetResult();
+
+        Assert.Equal(("It may still be starting.", "Check again"), (form.Status, form.ButtonLabel));
+        Assert.True(form.CanStart);
+        Assert.False(form.CanEdit);
+        (_slow, _answer) = (new(), new());
+        form.Go.Execute(parameter: null);
+        Assert.Equal(_sent[0], _sent[1]);
+        first.SetResult(Ok("actid0001"));
+        Assert.True(form.CanEdit);
+        _answer.SetResult(Ok("actid0001"));
+        _ = Assert.Single(_started);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_picked_repo_that_is_gone_stays_unpicked(bool byHand)
+    {
+        var form = Form();
+        if (byHand)
+        {
+            form.Repos[1].Open.Execute(parameter: null);
+        }
+
+        _read = Choices() with { Repos = [new("api", Onboarded: true)] };
+        form.Reload.Execute(parameter: null);
+        form.Reload.Execute(parameter: null);
+
+        Assert.DoesNotContain(form.Repos, static r => r.IsOn);
+        Assert.Equal("The repo web is gone from the computer. Pick another one.", form.RepoNote);
+        Assert.False(form.CanStart);
+        form.Repos[0].Open.Execute(parameter: null);
+        Assert.True(form.CanStart);
+    }
+
+    [Fact]
+    public void The_first_read_shows_its_line_and_Start_off()
+    {
+        var form = new StartViewModel(new StartPorts(
+            "studio-mac",
+            static _ => new TaskCompletionSource<Result<AgentLastStartView>>().Task,
+            _ => _answer.Task,
+            static () => "actid0001",
+            _kept,
+            () => _slow.Task,
+            static (_, _) => { }));
+
+        form.Reload.Execute(parameter: null);
+
+        Assert.Equal("Reading what the computer can start...", form.NoForm);
+        Assert.True(form.HasStart);
+        Assert.False(form.CanStart);
     }
 
     [Fact]
