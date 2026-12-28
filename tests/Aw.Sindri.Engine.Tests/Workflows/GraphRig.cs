@@ -14,6 +14,8 @@ using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Temporalio.Api.Enums.V1;
+using Temporalio.Api.History.V1;
 using Temporalio.Client;
 using Temporalio.Testing;
 using Temporalio.Worker;
@@ -38,6 +40,9 @@ internal sealed partial class GraphRig : IAsyncDisposable
     private readonly GraphRunStarter _starter;
     private readonly InMemorySindriStore _ledger;
     private readonly SindriTimeSkippingServer _server;
+
+    /// <summary>What 'run_workflow' calls through: a test answers a wait itself to stand for a long one.</summary>
+    public RigCalls Calls { get; }
 
     private GraphRig(SindriTimeSkippingServer server, RigLog log, IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null, Action<TemporalWorkerOptions>? moreActivities = null)
     {
@@ -66,7 +71,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         // why: the real wait polls on a clock; the fake one never moves while a node waits, so the caller gets the system clock
         var caller = new GraphWorkflowCaller(Workflows, Runs, starter, new InMemoryProfiles(), TimeProvider.System);
         Seen = new GraphTestBlocks.MemorySeen();
-        var registry = Registry(caller, clock, forEachLimits, moreBlocks);
+        var registry = Registry(Calls = new RigCalls(caller), clock, forEachLimits, moreBlocks);
         var options = new TemporalWorkerOptions(_taskQueue) { LoggerFactory = _log }
             .AddWorkflow<GraphWorkflow>()
             .AddWorkflow<GraphIterationWorkflow>()
@@ -83,7 +88,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
     }
 
     // why: a rig given its own blocks brings its own 'prompt'; the bare rig runs one over Model so the budget tests can count tokens (#3805)
-    private GraphBlockRegistry Registry(GraphWorkflowCaller caller, FakeTimeProvider clock, ForEachLimits? forEachLimits, IReadOnlyList<IGraphBlock>? moreBlocks) =>
+    private GraphBlockRegistry Registry(IGraphCallPort caller, FakeTimeProvider clock, ForEachLimits? forEachLimits, IReadOnlyList<IGraphBlock>? moreBlocks) =>
         new([new ManualBlock(), new ConditionBlock(), new ForEachBlock(forEachLimits is { } limits ? new FixedForEachLimits(limits) : new DefaultForEachLimits()), new CollectBlock(), new OnlyNewBlock(GraphFence.Seen(Seen)), new RunWorkflowBlock(caller), new WorkflowCallTrigger(), new WaitBlock(clock), new ScheduleOnceBlock(clock), new AskOwnerBlock(GraphFence.Question(Questions), clock), new NotifyBlock(GraphFence.Notify(Ports)), new CreateItemBlock(GraphFence.CreateItem(Ports)), .. Blocks.All(), .. moreBlocks ?? [new PromptBlock(Model)]]);
 
     public InMemoryWorkflowRunStore Runs { get; }
@@ -251,7 +256,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
     /// <param name="id">The run.</param>
     /// <param name="whenParked">
     /// True (the default) sends the cancel only once the run is parked: its history ends at a completed workflow task or a started timer (check patience, else it throws).
-    /// False sends it at once, for a test that cancels a held or retried activity on purpose.
+    /// False sends it at once; a test that cancels a held activity uses <see cref="CancelHolding"/>.
     /// why: a cancel that lands while a short activity returns makes the time-skipping server refuse the workflow's answer (ACTIVITY_UNKNOWN) and never retry it, so the run hangs (issue 2877); a held activity never parks, so those tests opt out
     /// </param>
     /// <returns>The final run row.</returns>
@@ -273,6 +278,71 @@ internal sealed partial class GraphRig : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// <see cref="Cancel"/> for a run that waits in held activities: sends the cancel only once no workflow task is open and the open activities are exactly <paramref name="held"/>.
+    /// why: an activity that returns while the workflow answers the cancel makes the time-skipping server refuse that answer and never retry it (issue 7008); the real server doesn't
+    /// </summary>
+    /// <param name="id">The run.</param>
+    /// <param name="held">The activity types that can't end by themselves.</param>
+    /// <returns>The final run row.</returns>
+    public async Task<WorkflowRun> CancelHolding(WorkflowRunId id, params string[] held)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(_patience);
+        var open = new SortedDictionary<long, string>();
+        var expected = held.Order(StringComparer.Ordinal).ToList();
+        try
+        {
+            while (true)
+            {
+                var history = await Client.GetWorkflowHandle(id.Value).FetchHistoryAsync(new WorkflowHistoryEventFetchOptions { Rpc = new RpcOptions { CancellationToken = limit.Token } });
+                if (Holds(history.Events, open, expected))
+                {
+                    break;
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(25), limit.Token);
+            }
+        }
+        catch (OperationCanceledException e) when (limit.IsCancellationRequested && !Token.IsCancellationRequested)
+        {
+            throw new InvalidOperationException($"Run {id.Value} never held just {string.Join(", ", expected)} within {_patience} (open: {string.Join(", ", open.Values)}).", e);
+        }
+
+        return await Cancel(id, whenParked: false);
+    }
+
+    private static bool Holds(IEnumerable<HistoryEvent> events, SortedDictionary<long, string> open, List<string> expected)
+    {
+        open.Clear();
+        var deciding = false;
+        foreach (var e in events)
+        {
+            if (e.EventType is EventType.WorkflowTaskScheduled or EventType.WorkflowTaskCompleted)
+            {
+                deciding = e.EventType == EventType.WorkflowTaskScheduled;
+            }
+
+            Track(e, open);
+        }
+
+        return !deciding && open.Values.Order(StringComparer.Ordinal).SequenceEqual(expected, StringComparer.Ordinal);
+    }
+
+    private static void Track(HistoryEvent e, SortedDictionary<long, string> open)
+    {
+        if (e.ActivityTaskScheduledEventAttributes is { } scheduled)
+        {
+            open[e.EventId] = scheduled.ActivityType.Name;
+        }
+
+        _ = open.Remove(e.ActivityTaskCompletedEventAttributes?.ScheduledEventId
+            ?? e.ActivityTaskFailedEventAttributes?.ScheduledEventId
+            ?? e.ActivityTaskTimedOutEventAttributes?.ScheduledEventId
+            ?? e.ActivityTaskCanceledEventAttributes?.ScheduledEventId
+            ?? 0);
+    }
+
     // why: see Cancel's whenParked; the run is parked when nothing runs after its last completed workflow task: the history ends there or at a timer the workflow started
     private async Task Parked(WorkflowRunId id)
     {
@@ -284,7 +354,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
             while (true)
             {
                 var history = await Client.GetWorkflowHandle(id.Value).FetchHistoryAsync(new WorkflowHistoryEventFetchOptions { Rpc = new RpcOptions { CancellationToken = limit.Token } });
-                if (history.Events.LastOrDefault()?.EventType is Temporalio.Api.Enums.V1.EventType.WorkflowTaskCompleted or Temporalio.Api.Enums.V1.EventType.TimerStarted)
+                if (history.Events.LastOrDefault()?.EventType is EventType.WorkflowTaskCompleted or EventType.TimerStarted)
                 {
                     return;
                 }
@@ -295,7 +365,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         }
         catch (OperationCanceledException e) when (limit.IsCancellationRequested && !Token.IsCancellationRequested)
         {
-            throw new InvalidOperationException($"Run {id.Value} never parked within {_patience} (history ends at: {string.Join(", ", last)}); pass whenParked: false to cancel a held activity on purpose.", e);
+            throw new InvalidOperationException($"Run {id.Value} never parked within {_patience} (history ends at: {string.Join(", ", last)}); use CancelHolding for a held activity.", e);
         }
     }
 

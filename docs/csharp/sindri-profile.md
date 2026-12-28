@@ -274,8 +274,17 @@ Globs follow the `index.denyPaths` rules (relative, `/` separators, no `..`). A 
 | `pages` | list of mappings | no | none | Pages you name for the context map, with their actions and the concepts each relates to, below. A repo's own are added to the profile's |
 | `embeddings` | mapping | no | none | The code index's embeddings layer, below |
 | `graph` | mapping | no | none | The code index's graph layer, below |
+| `code` | mapping | no | none | The code index as a whole, for the machine, below |
 
 A repo's `index:` replaces each scalar key it names (and each `embeddings` and `graph` key it names) and adds its list keys to the profile's. Unknown keys fail validation, in `embeddings` and `graph` too; a bad value is refused with its key path (`index.graph.maxMB: must be 1 to 4096`).
+
+#### `index.code`
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `enabled` | true or false | no | `true` | `false` turns the code index off: no build and no embedding starts. [Turning the code index off](code-index.md#turning-the-code-index-off) says what else changes |
+
+This key is for the whole machine, because the reason for it is the machine's disk. A repo's `index:` that has `code` is refused (`repos.web-app.index.code: is machine-wide`). Set it with `sindri profile set index.code.enabled false`.
 
 #### `index.ignore` and `index.demote`
 
@@ -417,7 +426,7 @@ In the spec's terms tightening needs no re-approval and loosening (a longer limi
 | `memory` | `auto` or a size (`12GiB`) | `auto` | Per-session memory: 20% of RAM, at most 12 GiB |
 | `cpu` | percent, `1%` to `100%` | `50%` | Per-session CPU share of all cores |
 | `tasks` | integer, at least 1 | `2048` | Processes per session |
-| `sessions` | integer, at least 1 | `3` | Concurrent sandboxed sessions |
+| `sessions` | integer | none | Retired: accepted with any number, and it does nothing. Sindri doesn't count agents; a new start waits only for memory (`workflow.agent.minFreeMemory`) or disk. `sindri profile validate` and `sindri doctor` (row `profile:retired`) say so in one line |
 | `total` | percent or a size | `60%` | The parent slice's memory cap, of RAM |
 | `wallGrace` | duration (`m`, `h`, `d`) | `10m` | Added to the Step's `timeout` for the wall limit |
 | `homeTmpfs` | size | `256MiB` | The size of the `$HOME` tmpfs (counts against the scope's memory) |

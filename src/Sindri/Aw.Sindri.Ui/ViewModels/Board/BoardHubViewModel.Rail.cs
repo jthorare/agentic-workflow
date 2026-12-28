@@ -71,7 +71,7 @@ internal sealed partial class BoardHubViewModel
         {
             if (Refused is not null)
             {
-                return $"{RefusedText} {BoardText.Clean(Refused.Fix)}".TrimEnd();
+                return BoardText.Refusal(Refused);
             }
 
             if (RailStuck)
@@ -262,6 +262,7 @@ internal sealed partial class BoardHubViewModel
             card.AgentEnded = known == true;
         }
 
+        TellRefusal(card);
         if (endedChanged || !string.Equals(seated, card.SeatSession, StringComparison.Ordinal))
         {
             ListAgentsAgain();

@@ -7,7 +7,7 @@ Starts another workflow's active revision, with a payload. The callee must decla
 | `workflow` | text | The callee's slug. |
 | `payload` | object, optional | What the callee's trigger hands on as `payload`. |
 | `wait` | true or false, optional | `true` waits until the called run ends (polling, up to `waitSeconds`); the node fails when that run fails or is cancelled. Default: go on at once. A callee that was skipped (it runs one at a time and was busy) is not waited for. |
-| `waitSeconds` | number, optional | The longest to wait, 1 to 3500; default 600. When it runs out the node fails and the called run keeps going. |
+| `waitSeconds` | number, optional | The longest to wait, 1 to 43200 (12 hours); default 600. A wait over 600 goes on in passes of 10 minutes, so it is rounded up to the next 10 minutes. A computer that sleeps costs at most the pass it slept in, and the called run is read before the step gives up. When the passes run out the node fails and the called run keeps going. |
 
 | Output | Type | Meaning |
 |---|---|---|

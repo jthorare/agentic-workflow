@@ -28,9 +28,7 @@ internal static class BoardCardQuickActionResolver
         // why: an agent that ended is brought back before the work moves anywhere (issue 6774)
         if (card.AgentEnded)
         {
-            return card.ConversationLost
-                ? new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailStart, Labels.RailLostBody)
-                : new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailResume, Labels.RailResumeBody);
+            return ResolveEnded(card);
         }
 
         var boundSlug = ActiveEnterWorkflow(card.Column, context.Bindings);
@@ -55,6 +53,19 @@ internal static class BoardCardQuickActionResolver
         return OffersStart(card, primary)
             ? new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailStart, Labels.RailStartBody)
             : primary;
+    }
+
+    // why: a button the opened card would refuse is not offered; the card says what to do instead (issue 6887)
+    private static BoardCardQuickAction? ResolveEnded(BoardCardViewModel card)
+    {
+        if (card.ResumeRefusal is not null)
+        {
+            return null;
+        }
+
+        return card.ConversationLost
+            ? new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailStart, Labels.RailLostBody)
+            : new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailResume, Labels.RailResumeBody);
     }
 
     // why: a card with no agent is started before anybody moves it; a button that only moves never says Start (issue 6086)
