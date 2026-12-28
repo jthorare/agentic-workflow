@@ -1321,6 +1321,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-CHAT-004` | The message id was used for another message, or is too old (409; send with a new id) |
 | `SND-CHAT-005` | `sessions/messages.json` can't be read or saved, so nothing was typed (503) |
 | `SND-CHAT-006` | The place in `before` is not one in the transcript, or the transcript can't be read (409; ask again without `before`) |
+| `SND-CHAT-007` | Sindri can't read the agent's screen right now; nothing was sent (try again) |
 | `SND-SESSION-002` | The session collector can't run here; the `detail` is `unsupported-platform`, `proc-unreadable` or `disabled`, and only these replace the list (collector CO-2a; the routes `GET /sessions` and `GET /sessions/{provider}/{id}` answer it, CO-3) |
 | `SND-SESSION-003` | A test override (`AW_SESSIONS_PROC_ROOT`, `AW_SESSIONS_CLAUDE_DIR`) is set in this run: informational, one problem row beside a normal list; pruning of hook files is off and focus answers `copy` (collector CO-2a) |
 | `SND-SESSION-404` | No live session has that ref or it has ended (the same answer for both; collector CA-5, CO-3) |
@@ -1472,7 +1473,7 @@ The owner reads and writes a session with `GET` and `POST /sindri/sessions/{prov
 - **Which transcripts:** Claude Code and Codex, for a live session or one that ended in the last 10 minutes. `conversation` is null for other agents, and while the transcript isn't there.
 - **`canSend`:** true only for a live session on Sindri's own tmux server whose process is in the pane. It is false for Rex, for your own tmux, for an agent that another one started in the same terminal, and for the Mate.
 - **Send:** `{id, text, conversation}` answers `{id, outcome}`. A repeat of an id answers the same and never types. The receipts are in `<home>/sessions/messages.json`.
-- **Never an answer:** Sindri types nothing when the screen shows a question or can't be read (`SND-CHAT-003`). It reads the screen again after the pause, right before Enter. When a question is there, or the input box no longer shows the text, it sends no Enter and answers `uncertain`; the text can stay in the box. A question that appears in the milliseconds after that last read can still get the Enter.
+- **Never an answer:** Sindri types nothing when the screen shows a question (`SND-CHAT-003`) or can't be read (`SND-CHAT-007`). It reads the screen again after the pause, right before Enter. When a question is there, or the input box no longer shows the text, it sends no Enter and answers `uncertain`; the text can stay in the box. A question that appears in the milliseconds after that last read can still get the Enter. Card replies, the Mate and nudges stop for a question too, but keep typing into a screen that can't be read, as before.
 
 ### Watching for events (issue 5730)
 

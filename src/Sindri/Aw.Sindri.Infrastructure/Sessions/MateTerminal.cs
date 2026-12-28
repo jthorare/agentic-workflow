@@ -6,8 +6,8 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// Types into the Mate's terminal (issue 5668): its tmux session the way a card reply is typed, or its Rex block with `rex send` and `rex send-key`.
-/// It asks right before the text and before Enter whether the meant process is still there. It types nothing when the screen shows that Enter would pick an option or can't be
-/// read; tmux reads it again right before Enter. It calls a message delivered only when the input box shows without it.
+/// It asks right before the text and before Enter whether the meant process is still there. It types nothing when the screen shows that Enter would pick an option; a screen it
+/// can't read stops the typing in Rex, not in tmux. tmux reads the screen again right before Enter. It calls a message delivered only when the input box shows without it.
 /// </summary>
 /// <param name="tmux">The tmux host.</param>
 /// <param name="rexCli">Runs `rex`.</param>
@@ -43,7 +43,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
 
         return target.Rex is { } block
             ? await ToRex(target, block, line, cancellationToken).ConfigureAwait(false)
-            : await _own.Type(MateSession.Name, target.Pid, target.StartTicks, line, textMustShow: false, cancellationToken).ConfigureAwait(false);
+            : await _own.Type(MateSession.Name, target.Pid, target.StartTicks, line, careful: null, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<MateSend> ToRex(MateTarget target, MateRexBlock block, string line, CancellationToken cancellationToken)

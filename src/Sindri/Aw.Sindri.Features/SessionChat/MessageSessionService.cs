@@ -110,8 +110,18 @@ internal sealed class MessageSessionService(SessionSeats seats, ISessionTyping t
             return new MessageSessionResponse(known.Fresh.Message, ChatOnce.Word(typed.Value));
         }
 
-        return typed.Value == MateSend.Asking
-            ? SindriErrors.SessionAsking.With("nothing was typed (fix: answer in its terminal)")
+        return NothingTyped(typed.Value);
+    }
+
+    private static Error NothingTyped(MateSend send)
+    {
+        if (send == MateSend.Asking)
+        {
+            return SindriErrors.SessionAsking.With("nothing was typed (fix: answer in its terminal)");
+        }
+
+        return send == MateSend.Unreadable
+            ? SindriErrors.SessionScreenUnreadable.With("Nothing was sent. Try again.")
             : SindriErrors.SessionCannotSend.With("its terminal takes no input, or the agent was just replaced; nothing was typed (fix: try again)");
     }
 }

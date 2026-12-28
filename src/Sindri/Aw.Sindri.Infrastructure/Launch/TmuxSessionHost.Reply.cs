@@ -61,8 +61,8 @@ internal sealed partial class TmuxSessionHost
     }
 
     // mayType is asked right before the text and again before Enter: a session's name alone doesn't say which agent runs in it by then.
-    // textMustShow: Enter only when the input box still holds the text right before it.
-    internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken, Func<ValueTask<bool>>? mayType = null, bool textMustShow = false)
+    // careful: nothing is typed into a screen that can't be read, and Enter only goes into a box that still holds the text. Without it an unreadable screen stops nothing.
+    internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken, Func<ValueTask<bool>>? mayType = null, CarefulTyping? careful = null)
     {
         using var keyboard = await Keyboard(host, cancellationToken).ConfigureAwait(false);
         if (await Input(host, cancellationToken).ConfigureAwait(false) != TerminalInput.Ready)
@@ -70,7 +70,7 @@ internal sealed partial class TmuxSessionHost
             return CardReplySend.Refused;
         }
 
-        var sent = await TypeThenEnter(host, line, mayType ?? _always, textMustShow, cancellationToken).ConfigureAwait(false);
+        var sent = await TypeThenEnter(host, line, mayType ?? _always, careful, cancellationToken).ConfigureAwait(false);
         return sent == CardReplySend.Sent ? await ReadBack(host, line, cancellationToken).ConfigureAwait(false) : sent;
     }
 
@@ -116,30 +116,36 @@ internal sealed partial class TmuxSessionHost
         }
     }
 
-    // why: an Enter on a pick list answers it, so a screen nobody can read counts as one
-    private async ValueTask<bool> MayAsk(HostRef host, CancellationToken cancellationToken) =>
-        await Screen(host, cancellationToken).ConfigureAwait(false) is not { } screen || AgentInputBox.AsksToPick(screen);
-
     // why: a question can appear during the pause, so the screen is read again directly before Enter; only the milliseconds between are left
-    private async ValueTask<bool> MayEnter(HostRef host, string line, bool textMustShow, CancellationToken cancellationToken) =>
-        await Screen(host, cancellationToken).ConfigureAwait(false) is { } screen && !AgentInputBox.AsksToPick(screen)
-        && (!textMustShow || AgentInputBox.Holds(screen, line) == true);
+    private async ValueTask<bool> MayEnter(HostRef host, string line, CarefulTyping? careful, CancellationToken cancellationToken) =>
+        await Screen(host, cancellationToken).ConfigureAwait(false) is { } screen
+            ? !AgentInputBox.AsksToPick(screen) && (careful is null || AgentInputBox.Holds(screen, line) == true)
+            : careful is null;
 
     // Why nothing may be typed now, or null.
-    private async ValueTask<CardReplySend?> Hindrance(HostRef host, Func<ValueTask<bool>> mayType, CancellationToken cancellationToken) =>
-        await MayAsk(host, cancellationToken).ConfigureAwait(false) ? CardReplySend.Asking
-        : await mayType().ConfigureAwait(false) ? null
-        : CardReplySend.Refused;
+    private async ValueTask<CardReplySend?> Hindrance(HostRef host, Func<ValueTask<bool>> mayType, CarefulTyping? careful, CancellationToken cancellationToken)
+    {
+        var screen = await Screen(host, cancellationToken).ConfigureAwait(false);
+        if (screen is null && careful is not null)
+        {
+            careful.Unreadable = true;
+            return CardReplySend.Refused;
+        }
+
+        return screen is not null && AgentInputBox.AsksToPick(screen) ? CardReplySend.Asking
+            : await mayType().ConfigureAwait(false) ? null
+            : CardReplySend.Refused;
+    }
 
     // Refused and Asking: nothing was typed. Unknown: the text may be in the input box and was maybe not submitted.
-    private async ValueTask<CardReplySend> TypeThenEnter(HostRef host, string line, Func<ValueTask<bool>> mayType, bool textMustShow, CancellationToken cancellationToken)
+    private async ValueTask<CardReplySend> TypeThenEnter(HostRef host, string line, Func<ValueTask<bool>> mayType, CarefulTyping? careful, CancellationToken cancellationToken)
     {
         // why: tmux reads a trailing ';' as its own command separator
         var literal = line.EndsWith(';') ? line[..^1] + "\\;" : line;
         var textTyped = false;
         try
         {
-            if (await Hindrance(host, mayType, cancellationToken).ConfigureAwait(false) is { } hindrance)
+            if (await Hindrance(host, mayType, careful, cancellationToken).ConfigureAwait(false) is { } hindrance)
             {
                 return hindrance;
             }
@@ -152,7 +158,7 @@ internal sealed partial class TmuxSessionHost
 
             textTyped = true;
             await Task.Delay(_submitPause, _clock, cancellationToken).ConfigureAwait(false);
-            if (!await mayType().ConfigureAwait(false) || !await MayEnter(host, line, textMustShow, cancellationToken).ConfigureAwait(false))
+            if (!await mayType().ConfigureAwait(false) || !await MayEnter(host, line, careful, cancellationToken).ConfigureAwait(false))
             {
                 return CardReplySend.Unknown;
             }
