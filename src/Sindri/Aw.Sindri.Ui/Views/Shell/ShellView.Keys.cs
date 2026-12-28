@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Views.Agents;
@@ -60,8 +61,11 @@ internal sealed partial class ShellView
 
     private static bool KeysBlocked(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e) =>
         shell is not { IsChromeVisible: true, IsNavigationEnabled: true } || IsTyping(e)
-        || AnyLayerOpen(shell)
+        || AnyLayerOpen(shell) || (shell.IsHomeRowsShown && InOpenDropDown(e))
         || (e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None;
+
+    // A key in an open drop-down is the drop-down's: it must not switch the split behind it.
+    private static bool InOpenDropDown(KeyEventArgs e) => (e.Source as ILogical)?.FindLogicalAncestorOfType<ComboBox>(includeSelf: true) is { IsDropDownOpen: true };
 
     // §11.2: with the sheet beside the page and open on the selected row's item (the row drawn on this page), Enter again moves into its first action
     // (its heading when it has none). Covering the page, focus is already in the sheet.

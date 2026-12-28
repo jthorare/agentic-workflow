@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -41,6 +42,7 @@ internal sealed partial class HomeRowsPage : UserControl
             old.RowsFocusRequested -= OnRowsFocus;
             old.FiltersHiding -= OnFiltersHiding;
             old.MinionTabLeaving -= OnMinionTabLeaving;
+            old.PropertyChanged -= OnHomeChanged;
         }
 
         _followed = DataContext as HomeRowsViewModel;
@@ -50,6 +52,7 @@ internal sealed partial class HomeRowsPage : UserControl
             home.RowsFocusRequested += OnRowsFocus;
             home.FiltersHiding += OnFiltersHiding;
             home.MinionTabLeaving += OnMinionTabLeaving;
+            home.PropertyChanged += OnHomeChanged;
         }
     }
 
@@ -134,8 +137,16 @@ internal sealed partial class HomeRowsPage : UserControl
         if (_followed is { } home && e is { Key: Key.Left or Key.Right, KeyModifiers: KeyModifiers.None })
         {
             home.Step(e.Key == Key.Right ? 1 : -1);
-            _ = TabOf(home.Split)?.Focus(NavigationMethod.Directional);
             e.Handled = true;
+        }
+    }
+
+    // The focus on the strip goes with the split, whichever key picked it.
+    private void OnHomeChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (HomeTabs.IsKeyboardFocusWithin && string.Equals(e.PropertyName, nameof(HomeRowsViewModel.Split), StringComparison.Ordinal))
+        {
+            _ = TabOf(_followed!.Split)?.Focus(NavigationMethod.Directional);
         }
     }
 
