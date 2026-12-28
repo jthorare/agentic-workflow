@@ -13,6 +13,9 @@ internal sealed record WindowPorts(ILauncher Launcher, IFilePicker Files, IFolde
     /// <summary>Starts the installed 'sindri' when the app finds it down; none when the head has no way.</summary>
     internal ISindriStarter? Starter { get; init; }
 
+    /// <summary>Shows a local web page in the Workshop; none when the head has no web engine.</summary>
+    internal IWebEngine? Web { get; init; }
+
     /// <summary>The local Evolution report the desktop can open.</summary>
     internal string? EvolutionReport { get; init; }
 
