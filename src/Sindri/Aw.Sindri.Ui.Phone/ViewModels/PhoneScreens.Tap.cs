@@ -4,13 +4,13 @@ using Aw.Sindri.Ui.Phone.Platform;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
-/// <summary>A tap on a notification: the computer it came from, then its Needs You. It never costs the person text they typed.</summary>
+/// <summary>A tap on a notification: the computer it came from, then its Needs You. It never costs the person text they typed, and where it opens nothing it says so.</summary>
 internal sealed partial class PhoneScreens
 {
     private int _taps;
     private ComputerId? _toNeedsYou;
 
-    /// <summary>Opens Needs You on the computer a notification came from. An install id the phone doesn't know does nothing.</summary>
+    /// <summary>Opens Needs You on the computer a notification came from, or says why not.</summary>
     /// <param name="install">The install id the notification carries.</param>
     /// <returns>Ends when the computer is on the screen, or the list says why not.</returns>
     internal async Task Tapped(InstallId install)
@@ -18,24 +18,44 @@ internal sealed partial class PhoneScreens
         var tap = ++_taps;
         var saved = await ComputerOf(install).ConfigureAwait(true);
 
-        // A later tap wins. A form that is being filled in, a removal and a sign-in that runs are left as they are.
-        if (tap != _taps || _opened is ComputerFormViewModel or RemoveComputerViewModel || _session.IsSigningInWithPassword)
+        // A later tap wins. A sign-in that runs is left as it is.
+        if (tap != _taps || _session.IsSigningInWithPassword || LeftOpen(saved, install))
         {
             return;
         }
 
         if (saved is null)
         {
-            if (_book.Data.Removed.Contains(install.Value, StringComparer.Ordinal))
-            {
-                Say(PhoneLabels.TapFromRemoved);
-            }
-
+            Say(NotHere(install));
             return;
         }
 
         await Reach(saved, tap).ConfigureAwait(true);
     }
+
+    // A form that is being filled in and a removal stay up, with the line on them.
+    private bool LeftOpen(SavedComputer? saved, InstallId install)
+    {
+        if (_opened is not (ComputerFormViewModel or RemoveComputerViewModel))
+        {
+            return false;
+        }
+
+        var line = saved is null ? NotHere(install) : PhoneLabels.TapOverPage(saved.Computer);
+        if (_opened is ComputerFormViewModel form)
+        {
+            form.TapLine = line;
+        }
+        else if (_opened is RemoveComputerViewModel removal)
+        {
+            removal.TapLine = line;
+        }
+
+        return true;
+    }
+
+    private string NotHere(InstallId install) =>
+        _book.Data.Removed.Contains(install.Value, StringComparer.Ordinal) ? PhoneLabels.TapFromRemoved : PhoneLabels.TapFromUnknown;
 
     /// <summary>Whether the person already looks at what a notification is about, so that it needs no banner.</summary>
     /// <param name="install">The install id the notification carries.</param>
