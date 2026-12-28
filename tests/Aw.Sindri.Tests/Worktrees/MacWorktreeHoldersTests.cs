@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Sessions;
@@ -106,9 +107,59 @@ public sealed class MacWorktreeHoldersTests : IDisposable
         var tree = Folder("feat");
         var elsewhere = Process101(Real(_root));
 
-        Assert.Equal(WorktreeHolders.Unknown, await Look(elsewhere + unreadable, tree));
-        Assert.Equal(WorktreeHolders.Unknown, await Look(unreadable + elsewhere, tree));
+        var named = WorktreeHolders.Unknown + " (it can't read the folder of process 102 (x))";
+
+        Assert.Equal(named, await Look(elsewhere + unreadable, tree));
+        Assert.Equal(named, await Look(unreadable + elsewhere, tree));
         Assert.Equal("process 101 (node)", await Look(unreadable + Process101(Real(tree)), tree));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_tree_that_is_no_folder_any_more_has_nobody_in_it()
+    {
+        var file = Path.Combine(_root, "file");
+        await File.WriteAllTextAsync(file, "x", Token);
+
+        Assert.Null(await Look(Process101(Real(_root)), file + "/tree"));   // ENOTDIR
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_tree_that_cannot_be_looked_at_is_not_a_tree_with_nobody_in_it()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "a folder's mode stops the look only for an ordinary Unix user");
+        var closed = Folder("closed");
+        var tree = Folder("closed/feat");
+        var look = Process101(Real(_root));
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(closed, UnixFileMode.None);
+        }
+
+        try
+        {
+            Assert.Equal(WorktreeHolders.Unknown, await Look(look, tree));
+        }
+        finally
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(closed, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void An_agent_whose_folder_cannot_be_compared_keeps_the_tree()
+    {
+        var tree = Real(Folder("feat"));
+        var elsewhere = Real(Folder("other"));
+        var sessions = new InMemorySessionSnapshot();
+        var session = new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("s-1")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Cwd = elsewhere };
+        sessions.Publish(new SessionSnapshot([session], [], [], KnownInstants.Epoch));
+
+        var reason = new WorktreeAgents(sessions, new CannotCompare(new FileRepoScanTree(_root)), new FakeTimeProvider(KnownInstants.Epoch)).In(tree);
+
+        Assert.Contains("can't compare", reason, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -193,6 +244,24 @@ public sealed class MacWorktreeHoldersTests : IDisposable
             child.Kill();
             await child.WaitForExitAsync(Token);
         }
+    }
+
+    // the real tree on a system whose C library has no 'stat' to compare two folders with
+    private sealed class CannotCompare(IRepoScanTree inner) : IRepoScanTree
+    {
+        public string Home => inner.Home;
+
+        public string? Real(string path) => inner.Real(path);
+
+        public bool? Same(string first, string second) => null;
+
+        public IReadOnlyList<string> Folders(string folder) => inner.Folders(folder);
+
+        public GitMarker Marker(string folder) => inner.Marker(folder);
+
+        public ValueTask<string?> Origin(string checkout, CancellationToken cancellationToken) => inner.Origin(checkout, cancellationToken);
+
+        public int Worktrees(string checkout) => inner.Worktrees(checkout);
     }
 
     // lsof answering the recorded looks in turn, the last one from then on; null is a missing, hung or failed lsof
