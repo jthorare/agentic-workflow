@@ -108,6 +108,20 @@ public sealed class WorkshopApprovalTests
     }
 
     [Fact]
+    public async Task The_same_name_for_another_folder_asks_again()
+    {
+        using var rig = await WorkshopRig.Create();
+        WorkshopRig.Write(rig.Other.Path, WorkshopRig.File);
+        var hash = (await rig.Get()).Value.Hash;
+        _ = (await rig.Approve(hash)).Value;
+
+        rig.Move(rig.Other.Path);
+        var moved = (await rig.Get()).Value;
+
+        Assert.Equal(("demo", hash, false), (moved.Repo, moved.Hash, moved.Approved));
+    }
+
+    [Fact]
     public async Task A_folder_that_is_no_worktree_of_the_repo_is_refused()
     {
         using var rig = await WorkshopRig.Create();

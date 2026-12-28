@@ -9,6 +9,10 @@ internal static partial class WorkshopStepRules
     private const int MaxWords = 100;
     private const int MaxLength = 4000;
 
+    // letters and marks that are drawn as nothing, or as a space, in the categories that Seen lets through
+    private static readonly (int First, int Last)[] _blank =
+        [(0x034F, 0x034F), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x2800, 0x2800), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFFA0, 0xFFA0), (0xE0100, 0xE01EF)];
+
     /// <summary>The first rule the step breaks, as the end of a sentence that starts with its name.</summary>
     /// <param name="step">The step.</param>
     /// <param name="servers">The names of the servers before it.</param>
@@ -69,8 +73,8 @@ internal static partial class WorkshopStepRules
         return null;
     }
 
-    private static bool Seen(string text) => text.Length <= MaxLength && text.EnumerateRunes().All(static r => System.Text.Rune.GetUnicodeCategory(r) is not (UnicodeCategory.Control
-        or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.PrivateUse or UnicodeCategory.Surrogate or UnicodeCategory.OtherNotAssigned));
+    private static bool Seen(string text) => text.Length <= MaxLength && text.EnumerateRunes().All(static r => r.Value == ' ' || (!_blank.Any(b => r.Value >= b.First && r.Value <= b.Last) && System.Text.Rune.GetUnicodeCategory(r) is not (UnicodeCategory.Control or UnicodeCategory.SpaceSeparator
+        or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.PrivateUse or UnicodeCategory.Surrogate or UnicodeCategory.OtherNotAssigned)));
 
     [GeneratedRegex("^[a-z][a-z0-9-]{0,39}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Name { get; }

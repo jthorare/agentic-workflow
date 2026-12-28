@@ -41,7 +41,13 @@ public sealed class WorkshopWorktrees(WorktreeAccess access, IWorktreeInspector 
             repos = await access.Repos(cancellationToken).ConfigureAwait(false);
         }
 
-        return string.IsNullOrWhiteSpace(worktree) ? new WorkshopTarget(repos[0].Name, files.Normal(repos[0].Root)) : await Holding(repos, worktree, cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(worktree))
+        {
+            return await Holding(repos, worktree, cancellationToken).ConfigureAwait(false);
+        }
+
+        var main = files.Normal(repos[0].Root);
+        return new WorkshopTarget(repos[0].Name, main, main);
     }
 
     private async ValueTask<Result<WorkshopTarget>> Holding(IReadOnlyList<(string Name, string Root)> repos, string folder, CancellationToken cancellationToken)
@@ -60,7 +66,7 @@ public sealed class WorkshopWorktrees(WorktreeAccess access, IWorktreeInspector 
                 // why: the longest one wins, because a worktree can lie inside the main checkout
                 if (Holds(tree, path) && tree.Length > (best?.Worktree.Length ?? 0) && inspector.HasGit(tree))
                 {
-                    best = new WorkshopTarget(name, tree);
+                    best = new WorkshopTarget(name, files.Normal(root), tree);
                 }
             }
         }

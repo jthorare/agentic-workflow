@@ -65,7 +65,10 @@ public sealed class WorkshopPlan
         _ => SindriErrors.WorkshopFileInvalid.With("exactly one server has \"open\": true, the one whose page opens"),
     };
 
-    private static string HashOf(IReadOnlyList<WorkshopStep> steps)
+    /// <summary>The hash of the steps.</summary>
+    /// <param name="steps">The steps.</param>
+    /// <returns>SHA-256 in lower-case hex.</returns>
+    internal static string HashOf(IReadOnlyList<WorkshopStep> steps)
     {
         var text = new StringBuilder("workshop-1\n");
         foreach (var step in steps)

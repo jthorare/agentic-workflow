@@ -59,6 +59,10 @@ internal sealed class WorkshopRig : IDisposable
         System.IO.File.WriteAllText(Path.Combine(checkout, WorkshopPlan.RelativePath), text);
     }
 
+    /// <summary>Points the profile's 'demo' at another folder.</summary>
+    internal void Move(string folder) =>
+        _profiles.Live = new LoadedProfile(new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", folder)]), ProfileHash.From(new string('b', 64)), "/home/profile.yaml");
+
     internal static CallerContext Human() => new CallerContextBuilder().Human().InRepo("demo").Build();
 
     /// <summary>Adds a git worktree of 'demo' beside it, with the same workshop file.</summary>

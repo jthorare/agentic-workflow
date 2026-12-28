@@ -51,6 +51,8 @@ public sealed class WorkshopFileTests
         WorkshopStep[] changed =
         [
             step with { Name = "app" },
+            step with { Kind = WorkshopStepKind.Command },
+            step with { Open = false },
             step with { Run = ["serve", "a", "b"] },
             step with { Run = ["serve", "a c"] },
             step with { Dir = null },
@@ -58,9 +60,62 @@ public sealed class WorkshopFileTests
             step with { Settings = ".env.local" },
         ];
 
-        var hashes = changed.Prepend(step).Select(static s => WorkshopPlan.Create([s]).Value.Hash).ToList();
+        var hashes = changed.Prepend(step).Select(static s => WorkshopPlan.HashOf([s])).ToList();
 
         Assert.Equal(hashes.Count, hashes.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void Another_page_that_opens_changes_the_hash()
+    {
+        var api = new WorkshopStep("api", WorkshopStepKind.Server, ["serve"], Ready: "/");
+        var web = api with { Name = "web" };
+
+        Assert.NotEqual(WorkshopPlan.Create([api with { Open = true }, web]).Value.Hash, WorkshopPlan.Create([api, web with { Open = true }]).Value.Hash, StringComparer.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(20, 1, 1, true)]
+    [InlineData(21, 1, 1, false)]
+    [InlineData(1, 100, 1, true)]
+    [InlineData(1, 101, 1, false)]
+    [InlineData(1, 1, 4000, true)]
+    [InlineData(1, 1, 4001, false)]
+    public void Steps_words_and_letters_have_a_limit(int steps, int words, int letters, bool fits)
+    {
+        var word = new string('a', letters);
+        var plan = WorkshopPlan.Create([.. Enumerable.Range(1, steps).Select(at => new WorkshopStep(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"s{at}"), WorkshopStepKind.Server, [.. Enumerable.Repeat(word, words)], Ready: "/", Open: at == 1))]);
+
+        Assert.Equal(fits, !plan.IsError);
+    }
+
+    [Theory]
+    [InlineData(64 * 1024, true)]
+    [InlineData((64 * 1024) + 1, false)]
+    public async Task The_file_has_a_limit_of_64_KB(int bytes, bool fits)
+    {
+        var file = $$"""{ "version": 1, "steps": [ {{Api}} ] }""";
+
+        Assert.Equal(fits, !(await Read(file.PadRight(bytes))).IsError);
+    }
+
+    [Theory]
+    [InlineData(0x00A0)]
+    [InlineData(0x034F)]
+    [InlineData(0x115F)]
+    [InlineData(0x2003)]
+    [InlineData(0x2800)]
+    [InlineData(0x3164)]
+    [InlineData(0xFE0F)]
+    [InlineData(0xFFA0)]
+    public void A_character_that_is_not_seen_is_refused(int letter)
+    {
+        var word = "a" + char.ConvertFromUtf32(letter);
+        var step = new WorkshopStep("api", WorkshopStepKind.Server, ["serve"], Ready: "/");
+
+        Assert.True(WorkshopPlan.Create([step with { Run = ["serve", word] }]).IsError);
+        Assert.True(WorkshopPlan.Create([step with { Dir = word }]).IsError);
+        Assert.True(WorkshopPlan.Create([step with { Settings = word }]).IsError);
     }
 
     [Fact]

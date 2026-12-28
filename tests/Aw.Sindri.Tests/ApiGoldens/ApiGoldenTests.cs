@@ -130,6 +130,7 @@ public sealed class ApiGoldenTests
         "remote-pair-codes",   // why: these sessions don't send this start's token, so they can't be told from a sandboxed one: SND-AUTH-002 (issue 5561)
         "remote",   // why: the same for reading who may connect
         "workflow-runs-run-last-message",   // why: a session reads the steps of its own repo only, and these sessions name none (issue 6762)
+        "workshop-approve",   // why: a person approves the steps that start an app; the golden workshop-approve/session holds the refusal (issue 7047)
     };
 
     private static bool IsStillOwnerOnly(string slug) =>

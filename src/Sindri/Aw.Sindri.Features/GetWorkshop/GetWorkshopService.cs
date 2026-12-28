@@ -19,14 +19,14 @@ internal sealed class GetWorkshopService(WorkshopWorktrees worktrees, IWorkshopF
             return found.Error;
         }
 
-        var (repo, worktree) = found.Value;
+        var (repo, root, worktree) = found.Value;
         var plan = await files.Read(worktree, cancellationToken).ConfigureAwait(false);
         if (plan.IsError)
         {
             return plan.Error;
         }
 
-        var approval = await approvals.Find(repo, plan.Value.Hash, cancellationToken).ConfigureAwait(false);
+        var approval = await approvals.Find(repo, root, plan.Value.Hash, cancellationToken).ConfigureAwait(false);
         return approval.IsError ? approval.Error : new GetWorkshopResponse(repo, worktree, plan.Value.Hash, approval.Value is not null, approval.Value, plan.Value.Steps);
     }
 }
