@@ -400,10 +400,21 @@ internal sealed partial class FakeSindriApi
     /// <summary>The uncertain sends that were freed.</summary>
     internal List<string> ReleasedReplies { get; } = [];
 
-    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken)
+    /// <summary>Refuses a release when set.</summary>
+    internal Error? ReleaseError { get; set; }
+
+    /// <summary>When set, a release waits for it.</summary>
+    internal TaskCompletionSource? ReleaseGate { get; set; }
+
+    public async Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken)
     {
         ReleasedReplies.Add(body.ReplyId);
-        return Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
+        if (ReleaseGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return ReleaseError is { } refused ? refused : new CardReplyResult(body.ReplyId, "released");
     }
 
     internal List<CardWakeBody> Woken { get; } = [];

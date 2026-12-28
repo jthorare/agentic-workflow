@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -144,13 +145,66 @@ public sealed class BoardCardTerminalOnlyTests
             Assert.Equal((live, !live, !live), (Named<Grid>(panel, "DetailReleaseRow").IsEffectivelyVisible,
                 Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible, Named<TextBox>(panel, "DetailReplyBox").IsEffectivelyVisible));
 
+            _server.CardReplies = live ? Reply("terminal") : reply;   // what the server answers after a release
             Named<Button>(panel, live ? "DetailReleaseOnly" : "DetailReplyRelease").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Settle(window);
 
             Assert.Equal(["req_1"], _server.ReleasedReplies, StringComparer.Ordinal);
+            Assert.Empty(_server.SentReplies);   // a release frees the send and sends nothing
+            if (live)
+            {
+                // the box is closed here, so the row says that it was done and offers no second press
+                Assert.Contains(RowTexts(panel), static t => t.StartsWith("Released.", StringComparison.Ordinal));
+                Assert.False(Named<Button>(panel, "DetailReleaseOnly").IsEffectivelyVisible);
+            }
+
             return Task.CompletedTask;
         });
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_refused_release_says_why_under_a_live_terminal(bool gone)
+    {
+        const string why = "Sindri did not answer";
+        var reply = Reply("terminal") with
+        {
+            Reply = new CardReplyStateView("uncertain", PendingReplyId: "req_1", Reason: "A message may not have arrived."),
+        };
+        _server.ReleaseError = new Error("SND-UI-002", ErrorKind.Unavailable, why);
+
+        return OnPanel(Live, reply, "card-reply-release-refused", (window, panel, _) =>
+        {
+            // Sindri gone: the read after the release fails too
+            _server.CardRepliesError = gone ? _server.ReleaseError : null;
+            Named<Button>(panel, "DetailReleaseOnly").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+
+            Assert.Contains(RowTexts(panel), t => t.Contains(why, StringComparison.Ordinal));
+            Assert.False(Named<TextBox>(panel, "DetailReplyBox").IsEffectivelyVisible);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task A_send_that_gets_stuck_while_the_card_is_open_shows_the_row_with_the_next_board_read() =>
+        OnPanel(Live, Reply("terminal"), "card-reply-stuck-while-open", async (window, panel, _) =>
+        {
+            var hub = Assert.IsType<BoardHubViewModel>(panel.DataContext);
+            _server.CardReplies = Reply("terminal") with
+            {
+                Reply = new CardReplyStateView("uncertain", PendingReplyId: "req_1", Reason: "A message may not have arrived."),
+            };
+
+            await hub.Refresh(_url, Token);   // the board itself is as it was
+            Settle(window);
+
+            Assert.True(Named<Grid>(panel, "DetailReleaseRow").IsEffectivelyVisible);
+        });
+
+    private static IEnumerable<string> RowTexts(Control panel) =>
+        Named<Grid>(panel, "DetailReleaseRow").GetVisualDescendants().OfType<TextBlock>().Select(static t => t.Text ?? string.Empty);
 
     private static BoardCardView Live => BoardSamples.Card("crd_live", "In Progress", "Trip planner dates", sessions: 1);
 

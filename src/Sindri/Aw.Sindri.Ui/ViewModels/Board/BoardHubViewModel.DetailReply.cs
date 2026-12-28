@@ -233,19 +233,12 @@ internal sealed partial class BoardHubViewModel
         }
 
         await LoadReplies(cancellationToken).ConfigureAwait(true);
-        NoteRelease(released);
-        ReplyChanged();
-    }
-
-    private void NoteRelease(Result<CardReplyResult> released)
-    {
-        if (released.IsError)
+        if (string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
-            (ReplyNote, _noteAbout) = (BoardText.Clean(released.Error.Message), null);
-            return;
+            NoteRelease(pending, released);
         }
 
-        (ReplyNote, _noteAbout) = ("Released. Check the history before sending again.", (_replyDetail?.Reply?.Target, SelectedCard?.LatestRunId));
+        ReplyChanged();
     }
 
     private const string WaitsNote = "Your message waits until the agent ends its turn. You can take it back.";
