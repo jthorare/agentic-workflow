@@ -48,7 +48,7 @@ internal sealed partial class MateChatView
             return;
         }
 
-        CatchUp();
+        CatchUp(Top());
 
         if (!IsNearTop)
         {
@@ -71,11 +71,11 @@ internal sealed partial class MateChatView
     }
 
     // why: rows that a fold left in their old layout get the new one before they are seen, and the place stays as when older rows come
-    private void CatchUp()
+    private void CatchUp(Place? read)
     {
         if (Talk.ItemsPanelRoot is ChatRows { HasLate: true } rows)
         {
-            var (follows, place) = (_follows, Top());
+            var (follows, place) = (_follows, read ?? Top());
             rows.InvalidateMeasure();
             UpdateLayout();
 

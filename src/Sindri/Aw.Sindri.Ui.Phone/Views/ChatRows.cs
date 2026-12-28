@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -14,11 +15,14 @@ internal sealed class ChatRows : Panel
     /// <summary>Defines <see cref="RowWidth"/>.</summary>
     public static readonly StyledProperty<double> RowWidthProperty = AvaloniaProperty.Register<ChatRows, double>(nameof(RowWidth), double.PositiveInfinity);
 
-    private static readonly AttachedProperty<Widths> MeasuredForProperty = AvaloniaProperty.RegisterAttached<ChatRows, Control, Widths>("MeasuredFor");
+    private static readonly AttachedProperty<Widths> _measuredFor = AvaloniaProperty.RegisterAttached<ChatRows, Control, Widths>("MeasuredFor");
 
     private Widths _now;
 
-    static ChatRows() => AffectsMeasure<ChatRows>(RowWidthProperty);
+    static ChatRows()
+    {
+        AffectsMeasure<ChatRows>(RowWidthProperty);
+    }
 
     /// <summary>Gets or sets how wide a message is at most. It is set here, not by a style: a style would lay out every message again at once.</summary>
     public double RowWidth
@@ -50,7 +54,7 @@ internal sealed class ChatRows : Panel
             }
 
             row.ClipToBounds = IsLate(row);   // why: its old layout may be taller than its place
-            height += Height(row);
+            height += PlaceHeight(row);
         }
 
         return new Size(availableSize.Width, height);
@@ -63,8 +67,8 @@ internal sealed class ChatRows : Panel
         foreach (var row in Children)
         {
             // why: at its old width, or its texts would be laid out again
-            var width = IsLate(row) ? row.GetValue(MeasuredForProperty).Room : finalSize.Width;
-            var height = Height(row);
+            var width = IsLate(row) ? row.GetValue(_measuredFor).Room : finalSize.Width;
+            var height = PlaceHeight(row);
             row.Arrange(new Rect(0, y, width, height));
             y += height;
         }
@@ -72,10 +76,10 @@ internal sealed class ChatRows : Panel
         return finalSize;
     }
 
-    private bool IsLate(Control row) => row.GetValue(MeasuredForProperty) is var was && was != default && was != _now;
+    private bool IsLate(Control row) => row.GetValue(_measuredFor) is var was && was != default && was != _now;
 
-    private double Height(Control row) => IsLate(row) && _now.Message > 0
-        ? Math.Round(row.DesiredSize.Height * row.GetValue(MeasuredForProperty).Message / _now.Message)
+    private double PlaceHeight(Control row) => IsLate(row) && _now.Message > 0
+        ? Math.Round(row.DesiredSize.Height * row.GetValue(_measuredFor).Message / _now.Message, MidpointRounding.ToEven)
         : row.DesiredSize.Height;
 
     private void Measure(Control row)
@@ -87,7 +91,7 @@ internal sealed class ChatRows : Panel
         }
 
         row.Measure(new Size(_now.Room, double.PositiveInfinity));
-        row.SetValue(MeasuredForProperty, _now);
+        _ = row.SetValue(_measuredFor, _now);
     }
 
     // The row being read, or the last one, with a screen above and below. At the end two screens above.
@@ -102,18 +106,20 @@ internal sealed class ChatRows : Panel
         var reading = this.FindAncestorOfType<IReader>()?.ReadingRow;
         var at = reading is null ? Children.Count - 1 : Children.IndexOf(reading);
         yield return Children[at];
-        var below = 0.0;
-        for (var i = at + 1; i < Children.Count && below < 2 * screen; i++)
+        foreach (var row in From(at, 1, 2 * screen).Concat(From(at, -1, (reading is null ? 2 : 1) * screen)))
         {
-            yield return Children[i];
-            below += Height(Children[i]);
+            yield return row;
         }
+    }
 
-        var above = 0.0;
-        for (var i = at - 1; i >= 0 && above < (reading is null ? 2 : 1) * screen; i--)
+    // The rows from one on, down or up, until they fill the room.
+    private IEnumerable<Control> From(int at, int step, double room)
+    {
+        var filled = 0.0;
+        for (var i = at + step; i >= 0 && i < Children.Count && filled < room; i += step)
         {
             yield return Children[i];
-            above += Height(Children[i]);
+            filled += PlaceHeight(Children[i]);
         }
     }
 
@@ -121,9 +127,10 @@ internal sealed class ChatRows : Panel
     internal interface IReader
     {
         /// <summary>Gets the row that is being read; null at the end.</summary>
-        Control? ReadingRow { get; }
+        public Control? ReadingRow { get; }
     }
 
     // The room's width and a message's widest, as a row was last measured for.
+    [StructLayout(LayoutKind.Auto)]
     private readonly record struct Widths(double Room, double Message);
 }

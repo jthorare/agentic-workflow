@@ -45,14 +45,26 @@ internal sealed partial class MateChatView : UserControl, ChatRows.IReader
         Scroll.AddHandler(PointerWheelChangedEvent, (_, _) => Again(), RoutingStrategies.Tunnel);
     }
 
+    /// <inheritdoc />
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // why: before the rows are measured. Set afterwards, the rows far from the end would keep the first width
+        if (double.IsFinite(availableSize.Width))
+        {
+            var width = Math.Min(Widest, Math.Floor(availableSize.Width * Share));
+            if (!this.TryFindResource("Mate.BubbleWidth", out var now) || now is not double was || Math.Abs(was - width) > Near)
+            {
+                Resources["Mate.BubbleWidth"] = width;
+            }
+        }
+
+        return base.MeasureOverride(availableSize);
+    }
+
     private bool IsAtEnd => Scroll.Offset.Y >= Scroll.Extent.Height - Scroll.Viewport.Height - 24;
 
     // why: under a keyboard little height is left, and the box takes at most half of it, so that the reason for a refusal shows too
-    private void Fit(Size room)
-    {
-        Resources["Mate.BubbleWidth"] = Math.Min(Widest, Math.Floor(room.Width * Share));
-        Message.MaxHeight = Math.Clamp(room.Height / 2, LowestBox, TallestBox);
-    }
+    private void Fit(Size room) => Message.MaxHeight = Math.Clamp(room.Height / 2, LowestBox, TallestBox);
 
     // why: the chat outlives this view, so the view lets go of it when it leaves the screen
     private void Watch(MateChat? chat)
@@ -98,7 +110,7 @@ internal sealed partial class MateChatView : UserControl, ChatRows.IReader
             _chat?.HasNew = false;
         }
 
-        CatchUp();
+        CatchUp(_reading);
         Want();
     }
 

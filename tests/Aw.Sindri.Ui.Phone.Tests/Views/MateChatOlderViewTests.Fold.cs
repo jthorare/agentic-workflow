@@ -4,6 +4,8 @@ using Avalonia.Interactivity;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -105,7 +107,7 @@ public sealed partial class MateChatOlderViewTests
 
         Assert.True(AtEnd(Scroll(window)));
         AssertTrue(window, truth);
-        chat.Lines.Add(new MateBubble(new Aw.Sindri.Ui.Api.Boards.MateMessageView(151, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
+        chat.Lines.Add(new MateBubble(new MateMessageView(151, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
         Dispatcher.UIThread.RunJobs();
         Assert.True(AtEnd(Scroll(window)));
         window.Close();
@@ -151,10 +153,10 @@ public sealed partial class MateChatOlderViewTests
         var (window, chat) = Built(fromOpen, 150);
         ScrollTo(window, Scroll(window).Extent.Height / 6);
         Fold(window, !fromOpen);
-        chat.Lines.Add(new MateBubble(new Aw.Sindri.Ui.Api.Boards.MateMessageView(151, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
+        chat.Lines.Add(new MateBubble(new MateMessageView(151, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
         Dispatcher.UIThread.RunJobs();
 
-        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.Content is "New messages");
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Content as string, "New messages", StringComparison.Ordinal));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Frame(window);
 
