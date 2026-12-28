@@ -22,15 +22,20 @@ public sealed partial class RecordedHistoryNamesTests
         Assert.Empty(named);
     }
 
-    // made-up names: a container's starts with a digit, and a computer may be called 'testbox'
+    // made-up names, in each place a recording holds the computer: an identity, a sticky task queue's name, and either of them inside a base64 payload
     [Theory]
-    [InlineData("7@4f2a9c", 1)]
-    [InlineData("7@testbox", 1)]
-    [InlineData("7@test-runner.local", 1)]
-    [InlineData("7@buildbox", 1)]
-    [InlineData("1@test", 0)]
-    [InlineData("\"identity\": \"1@test\",", 0)]
-    public void A_name_counts_unless_it_is_exactly_test(string identity, int names) => Assert.Equal(names, Names(identity));
+    [InlineData("""{"identity": "7@4f2a9c"}""", 1)]
+    [InlineData("""{"identity": "7@testbox"}""", 1)]
+    [InlineData("""{"identity": "7@test-runner.local"}""", 1)]
+    [InlineData("""{"lastWorkerIdentity": "7@buildbox"}""", 1)]
+    [InlineData("""{"identity": "buildbox"}""", 1)]
+    [InlineData("""{"name": "7@4f2a9c-0123456789abcdef0123456789abcdef"}""", 1)]
+    [InlineData("""{"data": "eyJpZGVudGl0eSI6ICI3QDRmMmE5YyJ9"}""", 1)]
+    [InlineData("""{"identity": "1@test", "workerIdentity": "test"}""", 0)]
+    [InlineData("""{"identity": "worker"}""", 0)]
+    [InlineData("""{"name": "1@test-0123456789abcdef0123456789abcdef"}""", 0)]
+    [InlineData("""{"runId": "walk-test-1@1", "name": "walk-test-1@1"}""", 0)]
+    public void A_computer_counts_and_nothing_else(string history, int names) => Assert.Equal(names, Names(history));
 
     private static int Names(string history)
     {
