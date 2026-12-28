@@ -38,7 +38,7 @@ internal sealed class SearchVerb(ControlPlaneClient client, Output output, Func<
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var fence = line.Fence ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
+        var fence = Fenced(line.Fence);
         var path = "/sindri/search" + UrlQuery.Of([("q", line.Words), ("fence", fence ? "1" : null)]);
         var answer = await client.Get<SearchResponse>(path, ct).ConfigureAwait(false);
         if (answer.IsError)
@@ -48,6 +48,9 @@ internal sealed class SearchVerb(ControlPlaneClient client, Output output, Func<
 
         return line.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Text(answer.Value.Value), 0).ConfigureAwait(false);
     }
+
+    // why: text that no terminal shows may be read by an agent
+    private bool Fenced(bool? asked) => asked ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
 
     /// <summary>Parses the words after 'sindri', or null when there is nothing to find or a flag is unknown.</summary>
     internal static (string Words, bool Json, bool? Fence)? Parse(string[] args)
