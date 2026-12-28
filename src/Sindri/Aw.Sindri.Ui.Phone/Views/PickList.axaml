@@ -23,7 +23,7 @@
   <ItemsControl x:Name="RowList">
     <ItemsControl.ItemsPanel>
       <ItemsPanelTemplate>
-        <v:ChatRows BodySize="{DynamicResource Phone.Size.Body}" TextSize="{DynamicResource Phone.Size.Text}" CaptionSize="{DynamicResource Phone.Size.Caption}" />
+        <v:ChatRows />
       </ItemsPanelTemplate>
     </ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate>
