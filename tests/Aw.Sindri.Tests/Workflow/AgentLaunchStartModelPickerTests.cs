@@ -225,6 +225,30 @@ public sealed class AgentLaunchStartModelPickerTests
     }
 
     [Fact]
+    public async Task An_agent_taken_by_the_order_runs_the_newest_model_of_its_family()
+    {
+        _ = _catalog.With(AgentId.From("antigravity"), [.. _agyModels, new("claude-opus-9-high", "Claude Opus", ModelSource.Discovered)]);
+        var (_, picker) = await Create();
+
+        var ordered = await picker.PickForNode(AgentNodeRequest() with { ByOrder = true }, Token);
+
+        Assert.Equal("gemini-4-neon-high", ordered.Model);
+        var picked = (await _slice.Store.ReadAfter(0, 50, Token)).Value.Single(static e => string.Equals(e.Envelope.Type, EventTypes.ModelPicked, StringComparison.Ordinal));
+        Assert.Contains("\"family\"", picked.Envelope.Payload.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_family_that_is_not_listed_and_a_named_agent_run_the_agents_default(bool byOrder)
+    {
+        _ = _catalog.With(AgentId.From("antigravity"), byOrder ? _agyModels[1..] : _agyModels);
+        var (_, picker) = await Create();
+
+        Assert.Null((await picker.PickForNode(AgentNodeRequest() with { ByOrder = byOrder }, Token)).Model);
+    }
+
+    [Fact]
     public async Task PickForNode_is_idempotent_on_retry_and_never_calls_jev_twice()
     {
         _settings.Settings = new ModelPickSettings(PickOn: true);

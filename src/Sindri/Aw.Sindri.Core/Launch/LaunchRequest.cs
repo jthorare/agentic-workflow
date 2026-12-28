@@ -73,6 +73,10 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public bool KeepsStepTime { get; init; }
 
+    /// <summary>True when the agreed order gave the agent of a workflow step that names none (L21): it runs the newest model of its family. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ByOrder { get; init; }
+
     /// <summary>Null, or what a graph node's session is asked to do (PR 7). Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AgentTask? Task { get; init; }

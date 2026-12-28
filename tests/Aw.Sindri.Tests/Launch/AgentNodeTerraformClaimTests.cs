@@ -135,7 +135,7 @@ public sealed class AgentNodeTerraformClaimTests
         var launching = new AgentNodeLaunching(
             new AgentNodeReading(runs, workflows, new GraphModelPortAdapter(new FakeModelPort())),
             new GraphResourceEnsurer(provisioner: null, workflows),
-            new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")),
+            new StepAgents(new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml"))),
             new AgentLaunchStart(
                 new AgentLaunchWaiting(launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder),
                 recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store)),

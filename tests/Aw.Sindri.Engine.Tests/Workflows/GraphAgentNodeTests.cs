@@ -36,6 +36,7 @@ public sealed class GraphAgentNodeTests
         await using var rig = await GraphRig.StartAsync(runtime);
         var run = await AgentNodeRig.Start(rig, """{"drifted":"boolean"}""");
         await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        Assert.True(Assert.Single(runtime.Launches).Ordered);   // why: only a run that began before the agreed order keeps the profile's target
 
         var delivered = await rig.Control.Report(run, new AgentNodeReport(AgentNodeRig.Agent, ItemIndex: 0, """{"drifted":true}""", Human: false), Token);
         var final = await rig.Final(run);

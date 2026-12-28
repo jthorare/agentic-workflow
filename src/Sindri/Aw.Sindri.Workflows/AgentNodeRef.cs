@@ -9,4 +9,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="Pivot">True for the one continuation on another agent.</param>
 /// <param name="From">With <paramref name="Pivot"/>, the agent that ran first.</param>
 /// <param name="After">With <paramref name="Pivot"/>, the launch being continued (it can be a timer follow-up): stopped before the continuation starts.</param>
-internal sealed record AgentNodeRef(WorkflowRunId Run, NodeId Node, int ItemIndex, bool Pivot = false, string? From = null, string? After = null);
+internal sealed record AgentNodeRef(WorkflowRunId Run, NodeId Node, int ItemIndex, bool Pivot = false, string? From = null, string? After = null)
+{
+    /// <summary>Gets a value indicating whether a step without an agent takes the first of the agreed order (L21). False in a run that began before that: it keeps 'workflow.agent.target'.</summary>
+    public bool Ordered { get; init; }
+}

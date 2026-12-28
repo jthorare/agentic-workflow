@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Workflow.Blocks;
 using Aw.Sindri.Core.Workflow.Ids;
@@ -13,9 +14,11 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// </summary>
 /// <param name="approved">The approved profile.</param>
 /// <param name="launchers">The registered launchers; none when the host has no launcher.</param>
-internal sealed class AgentStepSelection(IApprovedProfile approved, IEnumerable<ILauncher> launchers)
+/// <param name="picker">Takes the first agent of the agreed order when the profile has no target; null takes none.</param>
+internal sealed class AgentStepSelection(IApprovedProfile approved, IEnumerable<ILauncher> launchers, AgentPicker? picker = null)
 {
     private static readonly IReadOnlyList<BlockId> _none = [];
+    private readonly AgentPicker? _picker = picker;
 
     private static Result<IReadOnlyList<BlockId>> Wrap(IReadOnlyList<BlockId> ids) => Results.Success(ids);
 

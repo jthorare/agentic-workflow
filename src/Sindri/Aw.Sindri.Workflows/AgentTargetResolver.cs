@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Workflow.Engine;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
@@ -18,8 +19,10 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="approved">The approved profile.</param>
 /// <param name="contents">Reads the stored 'fact:item'.</param>
 /// <param name="repos">The repo an item was created in, for an instance (a child) that has no 'fact:item'.</param>
-internal sealed class AgentTargetResolver(IApprovedProfile approved, IFactContents contents, IItemRepos repos)
+/// <param name="picker">Takes the first agent of the agreed order when the profile has no target; null takes none.</param>
+internal sealed class AgentTargetResolver(IApprovedProfile approved, IFactContents contents, IItemRepos repos, AgentPicker? picker = null)
 {
+    private readonly AgentPicker? _picker = picker;
     private static readonly System.Text.Json.JsonSerializerOptions _options = AwJson.CreateOptions(WorkflowsJsonContext.Default);
 
     /// <summary>The target, or why there is none.</summary>

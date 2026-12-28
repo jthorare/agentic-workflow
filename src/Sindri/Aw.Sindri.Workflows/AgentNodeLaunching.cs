@@ -21,12 +21,12 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// </summary>
 /// <param name="reading">Reads the run, the node's config and its prompt with every reference fenced as untrusted (#2447).</param>
 /// <param name="resources">Makes the workflow's declared resources exist before the session starts.</param>
-/// <param name="approved">The live profile: the repos and the default agent.</param>
+/// <param name="agents">The live profile, and the agent of a step.</param>
 /// <param name="starting">Asks the launcher for the session and records the outcome.</param>
 /// <param name="claims">Names the other worktree that already changes a Terraform root the launch's worktree changes (SND-WT-011); null skips the check.</param>
 /// <param name="launcher">Confirms the first session is stopped before a continuation starts; with none, no continuation starts.</param>
 /// <param name="cards">Puts a started session and its branch on the run's card (issue 6294); null links nothing.</param>
-internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, GraphResourceEnsurer resources, IApprovedProfile approved, AgentLaunchStart starting, ITerraformClaims? claims = null, ILauncher? launcher = null, ICardAgentLinks? cards = null)
+internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, GraphResourceEnsurer resources, StepAgents agents, AgentLaunchStart starting, ITerraformClaims? claims = null, ILauncher? launcher = null, ICardAgentLinks? cards = null)
 {
     /// <summary>The agent that continues a node run another agent started: Codex after Claude Code, else Claude Code.</summary>
     /// <param name="from">The agent that ran first.</param>
@@ -162,7 +162,7 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
     /// <returns>Where the session runs, or why it can't.</returns>
     internal async ValueTask<Result<Placed>> Place(RunAgentConfig config, WorkflowRun row, CancellationToken cancellationToken)
     {
-        var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
+        var latest = await agents.Approved.Latest(cancellationToken).ConfigureAwait(false);
         if (latest.IsError)
         {
             return latest.Error;
