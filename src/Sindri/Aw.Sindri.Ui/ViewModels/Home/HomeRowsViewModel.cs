@@ -129,6 +129,7 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
     internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now, TimeZoneInfo? zone = null, IReadOnlyList<HomeView>? minion = null)
     {
         ArgumentNullException.ThrowIfNull(pages);
+        var waiting = Waiting();
         _open = Kept(pages.Concat(minion ?? []).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now, zone)));
         SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now, zone);
         _lanesPending = pages.Count > 0 && (pages[^1].Sources ?? []).Any(static s => string.Equals(s.Name, "home-lanes", StringComparison.Ordinal) && s.State is not ("ok" or "not-set-up"));
@@ -142,15 +143,23 @@ internal sealed partial class HomeRowsViewModel : ObservableObject
             filter.Offer(_open);
         }
 
+        UnfoldNew(waiting);
         Fill();
     }
 
-    /// <summary>Selects a split: its rows show, the counts and the filters stay.</summary>
+    /// <summary>Selects a split: its rows show, the counts and the filters stay. Another split unfolds the group of its first row.</summary>
     /// <param name="split">The split to show.</param>
     internal void Select(HomeSplit split)
     {
+        if (split == Split)
+        {
+            return;
+        }
+
         Split = split;
+        Open();
         Fill();
+        UnfoldFirstMoving();
     }
 
     /// <summary>Turns every filter off (the Clear filters button, Esc).</summary>

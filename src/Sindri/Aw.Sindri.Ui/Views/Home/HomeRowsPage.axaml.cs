@@ -20,6 +20,7 @@ internal sealed partial class HomeRowsPage : UserControl
     public HomeRowsPage()
     {
         InitializeComponent();
+        HomeRowList.StopsOnFoldedHeads = true;
         HomeRowList.BackRequested += OnBack;
         HomeRowList.AddHandler(GotFocusEvent, (_, e) => _followed?.Held = (e.Source as Visual)?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext as HomeRowItem);
     }

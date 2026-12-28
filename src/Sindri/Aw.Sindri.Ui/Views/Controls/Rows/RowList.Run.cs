@@ -11,7 +11,7 @@ internal sealed partial class RowList
     private void Rebuild()
     {
         var cursor = BeginCursor(fallback: -1, lookupIndex: true);
-        var head = LeavingHead();
+        var (place, head) = LeavingHead();
         _outer?.CollectionChanged -= OnGroupsChanged;
         _outer = ItemsSource as INotifyCollectionChanged;
         if (_attached)
@@ -25,9 +25,9 @@ internal sealed partial class RowList
         }
 
         EndEdit(cursor);
-        if (head >= 0)
+        if (place >= 0)
         {
-            Dispatcher.UIThread.Post(() => FocusPlace(head), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => FocusPlace(place, head), DispatcherPriority.Loaded);
         }
     }
 
