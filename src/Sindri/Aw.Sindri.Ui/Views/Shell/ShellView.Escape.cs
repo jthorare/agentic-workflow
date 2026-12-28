@@ -94,12 +94,12 @@ internal sealed partial class ShellView
         return true;
     }
 
-    // Esc leaves a review page for the Reviews list, or unzooms a zoomed Wall pane.
+    // Esc leaves a review page as its Back button does, or unzooms a zoomed Wall pane.
     private static bool EscapeReviewPage(ShellViewModel shell)
     {
         if (shell.IsReviewPageShown && !shell.IsSheetOpen)
         {
-            shell.CloseReviewPage();   // Esc leaves a review page for the Reviews list
+            shell.LeaveReviewPage();
             return true;
         }
 
