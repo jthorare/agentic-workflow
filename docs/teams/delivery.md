@@ -95,7 +95,7 @@ The skills were written for a repo with working GitHub checks and a person who m
 | Do GitHub's checks hold a PR? | `/specToProvenPR`, `/shipRelease` and `/prChampion` wait until all are green | **Protocol.** They don't. Pass `--no-champion`, and don't run `/prChampion` |
 | Who merges? | A person does. The three skills and `/landAndDeploy` never merge | **Protocol.** The skill stops, and the lead goes on with the end of the path |
 | Do all tests run before the PR? | `/shipRelease` stops at any failing test. `/specToProvenPR` wants the full suite green | **Protocol.** Only the new and changed tests of the projects you touched. The loop on linux runs the rest on main |
-| How does main come into the branch? | `/shipRelease` rebases | **Protocol.** Only when it has to, as a merge, never with a forced push. So use `/shipRelease` only before the first push |
+| How does main come into the branch? | `/shipRelease` merges main when the PR is open, and rebases before that | **Protocol.** Only when it has to, as a merge, never with a forced push. So use `/shipRelease` before the first push, or on an open PR that needs main |
 | How many reviews? | `/specToProvenPR` allows two | **This page.** Until nothing blocks, three at most |
 | May the builder's own review count? | `/specToProvenPR` starts the reviewer itself | **Protocol.** Yes, when that agent wrote no code and names the head sha |
 | Is a review after a merge of main needed? | - | **Protocol.** Yes, for each new head |

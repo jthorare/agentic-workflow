@@ -2,7 +2,7 @@
 name: shipRelease
 description: "Use when a branch is finished and the person wants it out the door: sync it with the base branch, run the tests, check coverage, then publish the branch and create the pull request, and hand off to landAndDeploy (skip with --no-deploy). Not for waiting on a merge or deploying a PR that is already open (landAndDeploy), or watching a live release (canary)."
 argument-hint: "[--base main] [--skip-docs] [--no-deploy] [--no-champion] [--min-coverage <pct>]"
-allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(aw-run *), Bash(ls *), Bash(cat *), Bash(mkdir *), Bash(test *), Bash(SHARED_DIR=*), Bash(source *), Bash(bash *), Read, Write, Glob, Grep, Skill, AskUserQuestion
+allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo *), Bash(go *), Bash(bundle *), Bash(coverage *), Bash(aw-run *), Bash(ls *), Bash(cat *), Bash(mkdir *), Bash(test *), Bash(SHARED_DIR=*), Bash(open_prs=*), Bash(source *), Bash(bash *), Read, Write, Glob, Grep, Skill, AskUserQuestion
 ---
 <!-- MEMORY: SKIP -->
 
@@ -33,10 +33,11 @@ A host with no subagent tool runs them in this session. Test and CI output then 
    If the output is non-empty, **stop** and ask the user to commit or stash their changes before continuing.
 
 2. Parse arguments:
-   - `--base <branch>` — the base branch to rebase onto and target for the PR. Default: `main`.
+   - `--base <branch>` — the base branch to sync with and target for the PR. Default: `main`.
    - `--skip-docs` — if present, skip the `/syncDocs` invocation in the final auto-chain step.
    - `--no-deploy` — if present, skip the `/landAndDeploy` auto-chain (Step 7) and fall through directly to `/syncDocs`. Use for release-branch workflows where merge happens elsewhere or deployment is manual.
    - `--no-champion` — if present, skip the PR champion loop (Step 6.5).
+   - Both `--no-deploy` and `--no-champion`: the run ends after the push and the PR. See [Stop after the PR](#stop-after-the-pr).
    - `--min-coverage <pct>` — optional. If coverage is measurable and below this threshold, **stop** before push and report.
 
 3. Derive the current branch name:
@@ -47,17 +48,25 @@ A host with no subagent tool runs them in this session. Test and CI output then 
 
 ## Step 2: Sync
 
-Fetch the latest from origin and rebase on the base branch:
+Fetch the latest from origin and check for an open PR. With an open PR, merge the base branch. Without one, rebase on it:
 
 ```bash
-git fetch origin
-git rebase origin/{base}
+git fetch origin &&
+open_prs="$(gh pr list --head {branch} --base {base} --state open --json number,url)" &&
+if [ "$open_prs" = "[]" ]; then
+  git rebase origin/{base}
+else
+  git merge --no-edit origin/{base}
+fi
 ```
 
-If the rebase encounters conflicts, **stop** immediately and tell the user:
-> "Rebase conflicts detected. Resolve them manually, then run `/shipRelease` again."
+A PR means the branch is already on origin. A rebase rewrites those commits, and origin then rejects the plain push in Step 5. A merge keeps them, so the push fast-forwards and the review comments keep their commits.
 
-Do **not** attempt to auto-resolve conflicts.
+A non-zero exit **stops** the release:
+
+- **Conflicts:** name the conflicted files (`git diff --name-only --diff-filter=U`) and leave them as they are. Do **not** attempt to auto-resolve conflicts. Tell the user:
+  > "{Merge | Rebase} conflicts detected in {files}. Resolve them manually, then run `/shipRelease` again. To back out: `git {merge | rebase} --abort`."
+- **`git fetch` or `gh` failed:** report the error. Never guess that no PR is open.
 
 ## Steps 3 to 4.5 in one subagent
 
@@ -125,11 +134,11 @@ Push the branch to origin:
 git push origin {branch}
 ```
 
-If the push fails (e.g., rejected due to non-fast-forward), report the error and stop.
+If the push fails (e.g., rejected due to non-fast-forward), report the error and stop. Never force the push: a rejection here means that origin has commits this branch lacks.
 
 ## Step 6: Open PR
 
-**Duplicate check first.** If a PR already exists for this branch, report its URL and skip creation:
+**Duplicate check first.** If a PR already exists for this branch, keep its number and URL for the report, skip creation and leave its draft state as it is:
 ```bash
 gh pr list --head {branch} --base {base} --json number,url
 ```
@@ -163,6 +172,12 @@ Unless the run has `--no-champion`, **Spawn a subagent** (tier: default) whose b
 - Go on to Step 7 only after `merge-ready at <sha>` (or `held as draft`). A blocker or a timeout stops the release here: report the subagent's lines and skip Step 7.
 
 `/landAndDeploy --wait` waits for the human merge, so the two do not fight.
+
+### Stop after the PR
+
+With `--no-champion`, skip all of Step 6.5, the readiness line too. With `--no-deploy` as well, skip Step 7 and write no `.pending-ship.json`. Then only Step 8 and the report are left. The PR keeps its draft state, and nothing watches it.
+
+A caller that runs the next step itself uses this, such as a board with a Ship column and then a Champion column. The caller gets the PR number, URL and tip SHA from the report and starts `/prChampion <pr>` on its own. Such a caller also passes `--skip-docs`. Without it Step 8 runs `/syncDocs`, which moves the checkout to a docs branch and opens a second PR.
 
 ## Step 7: Auto-chain `/landAndDeploy`
 
