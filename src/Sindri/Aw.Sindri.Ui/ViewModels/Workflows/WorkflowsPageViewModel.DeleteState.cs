@@ -15,6 +15,9 @@ internal sealed partial class WorkflowsPageViewModel
     // true once this confirm's own Pause turned the workflow off: a 115 refusal after it says "It is off now." (#4593)
     private bool _deletePausedHere;
 
+    // the workflow whose PauseFromDelete is waiting for the list to catch up
+    private string? _deletePausingSlug;
+
     /// <summary>True while the open workflow's delete is on the way: the red button shows "Deleting…" and is off, and a second press does nothing.</summary>
     public bool IsDeleting => _deleting.Contains(Runs.Slug);
 
@@ -79,12 +82,34 @@ internal sealed partial class WorkflowsPageViewModel
 
         DeleteNoteText = string.Empty;
         var slug = Runs.Slug;
+        _deletePausingSlug = slug;
         var wasActive = OpenRow is { IsActive: true };
         await Pause(cancellationToken).ConfigureAwait(true);
-        if (string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsDeleteActiveForm && OpenRow is { IsActive: false })   // only the form of the workflow that was paused
+        if (string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && (IsDeleteActiveForm || IsDeleteOffForm) && OpenRow is { IsActive: false })   // only the form of the workflow that was paused
         {
             SetDeleteForm(DeleteForm.Off);
             _deletePausedHere = wasActive;   // a row that was off before the press was not paused by it
+        }
+    }
+
+    // why: a read can land after the Pause that asked for it, so the confirm follows the list when the row turns off
+    private void FollowDeleteForm()
+    {
+        if (!IsDeleteActiveForm || !string.Equals(Runs.Slug, _deletePausingSlug, StringComparison.Ordinal) || OpenRow is not { } row)
+        {
+            return;
+        }
+
+        if (row.IsActive)
+        {
+            _deleteSaidActive = false;   // the list has caught up
+            return;
+        }
+
+        if (!_deleteSaidActive)
+        {
+            SetDeleteForm(DeleteForm.Off);
+            _deletePausingSlug = null;
         }
     }
 

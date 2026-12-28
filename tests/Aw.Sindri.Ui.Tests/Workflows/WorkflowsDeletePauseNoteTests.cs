@@ -68,4 +68,33 @@ public sealed class WorkflowsDeletePauseNoteTests
         Assert.Empty(_f.Server.PausedWorkflows);
         Assert.Equal("Another read of the list took this one's place, so nothing was paused. Press Pause again.", page.DeleteNoteText);
     }
+
+    [Fact]
+    public async Task A_list_read_after_Pause_turns_the_confirm_to_Delete()
+    {
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        page.RequestDelete();
+        Assert.True(page.IsDeleteActiveForm);
+
+        var off = Golden("workflows", "list-two");
+        off["workflows"]![0]!["activeRevision"] = null;
+        _f.ServeList(off);
+
+        static TaskCompletionSource Gate() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = Gate();
+        _f.Server.WorkflowsGate = first;
+        var pausing = page.PauseFromDelete(Token);
+
+        var second = Gate();
+        _f.Server.WorkflowsGate = second;
+        var newer = page.Retry(Token);
+
+        first.SetResult();
+        await pausing;
+        second.SetResult();
+        await newer;
+
+        Assert.True(page.IsDeleteOffForm);
+    }
 }
