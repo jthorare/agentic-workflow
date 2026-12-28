@@ -42,6 +42,9 @@ internal enum PageId
     /// <summary>Every tracked worktree and the ones nobody tracks, with a Sweep and a Remove per row (boards PR 4, D13). Not a tab: the palette and System's Worktrees link open it.</summary>
     Worktrees,
 
+    /// <summary>The page of an app that runs on this computer (issue 7046). Not a tab: the palette and System's Workshop link open it.</summary>
+    Workshop,
+
     /// <summary>Local preferences only (⌘,).</summary>
     Settings,
 }

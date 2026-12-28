@@ -27,6 +27,9 @@ public sealed record SindriPlatform(
     /// <summary>Starts the installed 'sindri' when the app finds it down (first-run spec decision 2a); none by default, and the Not running card then only names the command.</summary>
     public ISindriStarter? Starter { get; init; }
 
+    /// <summary>Shows a page of an app on this computer in the Workshop; none by default, and then the page says that this app can't.</summary>
+    public IWebEngine? Web { get; init; }
+
     /// <summary>Writes one line about a freeze of the screen's thread; none by default, and then nothing watches for one.</summary>
     public Action<string>? FreezeLine { get; init; }
 

@@ -28,7 +28,6 @@
     </Style>
     <Style Selector="StackPanel.message">
       <Setter Property="HorizontalAlignment" Value="Left" />
-      <Setter Property="MaxWidth" Value="{DynamicResource Mate.BubbleWidth}" />
       <Setter Property="Margin" Value="0,0,0,12" />
       <Setter Property="Spacing" Value="4" />
     </Style>
@@ -51,6 +50,15 @@
     </Style>
     <Style Selector="Border.asking TextBlock.phone-strong">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    </Style>
+    <!-- Loading stands where the messages will come. A failure stays, so it stands low, where a short chat has nothing and a long one can be scrolled. -->
+    <Style Selector="Border.older">
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+    <Style Selector="Border.older.failed">
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="Margin" Value="0,0,0,60" />
     </Style>
     <!-- The old words are dimmed; their links still open, so they keep their full strength. -->
     <Style Selector="ScrollViewer.off SelectableTextBlock, ScrollViewer.off TextBlock.phone-caption">
@@ -81,7 +89,13 @@
         <ScrollViewer x:Name="Scroll" Margin="0,0,-12,0" Classes.off="{Binding IsOff}" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="0,0,12,0">
             <TextBlock Classes="phone-caption" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
-            <ItemsControl x:Name="Talk" ItemsSource="{Binding Lines}">
+            <TextBlock Classes="phone-caption" Text="{Binding Start}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" IsVisible="{Binding Start, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ItemsControl x:Name="Talk">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <v:ChatRows RowWidth="{DynamicResource Mate.BubbleWidth}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
               <ItemsControl.DataTemplates>
                 <DataTemplate x:DataType="m:MateDivider">
                   <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" />
@@ -113,6 +127,11 @@
             </ItemsControl>
           </StackPanel>
         </ScrollViewer>
+        <!-- Over the chat, so that it moves nothing; a finger goes through it. -->
+        <Border Classes="phone-card older" Classes.failed="{Binding HasOlderFailed}" HorizontalAlignment="Center" Padding="12,8" IsHitTestVisible="False"
+                IsVisible="{Binding OlderNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="phone-caption" Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        </Border>
         <!-- Not filled: Send below may be. -->
         <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
       </Panel>

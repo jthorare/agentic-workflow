@@ -44,6 +44,7 @@ internal sealed partial class ReviewFindingsViewModel
 
     private async Task ReadNewest(Uri url, CancellationToken cancellationToken)
     {
+        await ReadMarks(cancellationToken).ConfigureAwait(true);
         var workflow = await Find(url, cancellationToken).ConfigureAwait(true);
         Notice = TurnsOn(workflow) ? Labels.ReviewTurnsOn : Labels.ReviewCost;
         // why: a run that isn't over wins, however many ended runs are newer; only without one is the newest ended review looked for.
