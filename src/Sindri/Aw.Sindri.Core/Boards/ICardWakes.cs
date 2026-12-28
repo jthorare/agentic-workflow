@@ -112,4 +112,12 @@ public interface ICardWakes
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>How many became uncertain.</returns>
     public ValueTask<Result<int>> Restarted(CancellationToken cancellationToken);
+
+    /// <summary>How many of the card's delivered messages of one kind were written since a time.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="keyPrefix">How the event keys of the kind begin.</param>
+    /// <param name="since">The oldest time that counts.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The count.</returns>
+    public ValueTask<Result<int>> DeliveredSince(BoardCardId card, string keyPrefix, DateTimeOffset since, CancellationToken cancellationToken);
 }

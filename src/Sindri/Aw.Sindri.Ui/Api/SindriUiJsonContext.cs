@@ -104,6 +104,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.SetBoardCardDetailsBody))]
 [JsonSerializable(typeof(Boards.SetBoardCardArchivedBody))]
 [JsonSerializable(typeof(Boards.BoardCardChangedResult))]
+[JsonSerializable(typeof(Boards.KeepCardPictureBody))]   // the picture of a marked fault (issue 7048)
+[JsonSerializable(typeof(Boards.CardPictureKeptView))]
 [JsonSerializable(typeof(Boards.CardReplyDetailView))]
 [JsonSerializable(typeof(Boards.CardReplyBody))]
 [JsonSerializable(typeof(Boards.CardReplyReleaseBody))]

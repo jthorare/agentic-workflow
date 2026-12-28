@@ -31,7 +31,7 @@ internal static partial class BoardCardQuickActionResolver
     private static BoardCardQuickAction? ResolveUnfinished(BoardCardViewModel card, BoardCardQuickActionContext context)
     {
         // why: an agent that ended is brought back before the work moves anywhere (issue 6774)
-        if (card.AgentEnded)
+        if (ResumesFirst(card, context.Columns))
         {
             return ResolveEnded(card);
         }
@@ -60,7 +60,7 @@ internal static partial class BoardCardQuickActionResolver
             return primary?.Kind == BoardCardQuickActionKind.MoveToColumn ? null : primary;
         }
 
-        return OffersStart(card, primary)
+        return OffersStart(card, primary, context.Columns)
             ? new BoardCardQuickAction(BoardCardQuickActionKind.Wake, Labels.RailStart, Labels.RailStartBody)
             : primary;
     }
@@ -79,9 +79,9 @@ internal static partial class BoardCardQuickActionResolver
     }
 
     // why: a card with no agent is started before anybody moves it; a button that only moves never says Start (issue 6086)
-    private static bool OffersStart(BoardCardViewModel card, BoardCardQuickAction? primary) =>
+    private static bool OffersStart(BoardCardViewModel card, BoardCardQuickAction? primary, IReadOnlyList<string> columns) =>
         primary?.Kind is null or BoardCardQuickActionKind.MoveToColumn && !card.HasAgent && !card.IsPrOnly && !card.IsSessionOnly
-        && !card.IsPrMerged && !BoardColumnViewModel.IsDoneName(card.Column);
+        && !card.IsPrMerged && !IsFinished(card, columns);
 
     /// <summary>Resolves the secondary dropdown menu actions for a stored card.</summary>
     /// <param name="card">The board card.</param>

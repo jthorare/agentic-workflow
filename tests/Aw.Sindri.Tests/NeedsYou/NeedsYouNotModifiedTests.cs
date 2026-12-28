@@ -16,6 +16,7 @@ using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.GetNeedsYou;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
@@ -257,7 +258,7 @@ public sealed class NeedsYouNotModifiedTests
         var jobs = new InMemoryJobViews();
         var gate = new McpAutoGate(slice.Profiles, new McpEvents(slice.Held, slice.Store, slice.Events, slice.Callers), _switch, jobs);
         var setup = new SetupNotices(jobs, slice.Profiles, new PassScrubber(), slice.Clock, gate, _sighting);
-        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassScrubber());
+        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassScrubber(), new BoardAskingCards(_views.Views, new InMemorySessionSnapshot()), slice.Clock);
         using var entered = slice.Callers.Enter(A.Caller().Human().Build());
         var result = await new GetNeedsYouService(reader ?? _views.Views, _views.Progress, slice.Callers, live, SliceHarness.Json, lease ?? slice.Held).Handle(request, Token);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);

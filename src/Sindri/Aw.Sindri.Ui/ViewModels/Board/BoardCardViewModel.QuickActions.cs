@@ -22,7 +22,7 @@ internal sealed partial class BoardCardViewModel
         nameof(IsPrimaryQuickActionWorkflow),
         nameof(ShowQuickActionWorkflowGlyph),
         nameof(QuickActionMenuItems),
-        nameof(OffersFinish),
+        nameof(IsRailSecond),
         nameof(IsQuickActionPaused),
     ];
 

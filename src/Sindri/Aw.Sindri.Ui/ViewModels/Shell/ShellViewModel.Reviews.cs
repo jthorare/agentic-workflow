@@ -38,6 +38,7 @@ internal sealed partial class ShellViewModel
             CloseSheet();   // one waiting over Reviews would come back over this PR
         }
 
+        ReviewCameFrom(from: null);
         (_linkedReview, _linkedReviewConnection) = ((repo, number), Health.ConnectionEpoch);   // before GoTo, so coming to the tab reads nothing
         GoTo(PageId.Reviews);
         ReviewPageOpen = true;
@@ -87,6 +88,7 @@ internal sealed partial class ShellViewModel
     internal void CloseReviewPage()
     {
         ReviewPage.Cancel();
+        ReviewCameFrom(from: null);
         ReviewPageOpen = false;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
     }
@@ -150,7 +152,7 @@ internal sealed partial class ShellViewModel
             }
         };
         InitReviewFix();
-        ReviewPage.BackRequested += (_, _) => CloseReviewPage();
+        ReviewPage.BackRequested += (_, _) => LeaveReviewPage();
         Reviews.OpenRequested += (_, e) => Navigate(e.Link);
         Reviews.ConnectRequested += (_, e) => Navigate(e.Link);
         Reviews.ConnectionsRequested += (_, _) => GoTo(PageId.Connections);

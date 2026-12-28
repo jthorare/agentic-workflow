@@ -107,6 +107,15 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             return written.IsError ? written.Error : Unit.Value;
         }, cancellationToken);
 
+    public ValueTask<Result<int>> DeliveredSince(BoardCardId card, string keyPrefix, DateTimeOffset since, CancellationToken cancellationToken) =>
+        RecipeSessions.Read(database, Since, 0, async (session, ct) =>
+        {
+            var rows = await RecipeSessions.List(session, new SqlStatement(
+                Columns + "WHERE card_id=$card AND state='delivered' AND substr(event_key,1,length($prefix))=$prefix AND at>=$since",
+                c => c.Bind("$card", card.Value).Bind("$prefix", keyPrefix).Bind("$since", Stamp(since))), Mapper.Instance, ct).ConfigureAwait(false);
+            return rows.IsError ? rows.Error : Results.Success(rows.Value.Count);
+        }, cancellationToken);
+
     public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) =>
         RecipeSessions.Read(database, Since, default, (session, ct) => ByRequest(session, request, ct), cancellationToken);
 
@@ -180,10 +189,12 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             "INSERT INTO card_wake(card_id,request_id,event_key,request_hash,payload,source,actor,launch,at) VALUES ($card,$request,$key,$hash,$payload,$source,$actor,$launch,$at)",
             c => c.Bind("$card", wake.Card.Value).Bind("$request", wake.Request).Bind("$key", wake.EventKey).Bind("$hash", wake.Hash).Bind("$payload", wake.Payload)
                 .Bind("$source", wake.Source).Bind("$actor", wake.Actor).Bind("$launch", wake.Launch)
-                .Bind("$at", database.Clock.GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture))), ct)
+                .Bind("$at", Stamp(database.Clock.GetUtcNow()))), ct)
             .ConfigureAwait(false);
         return kept.IsError ? kept.Error : new CardWakeAdded(new CardWake(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting) { Actor = wake.Actor, Source = wake.Source, Launch = wake.Launch, EventKey = wake.EventKey }, Known: false);
     }
+
+    private static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     private static async ValueTask<Result<Unit>> Room(ISqliteSession session, NewCardWake wake, CancellationToken ct)
     {

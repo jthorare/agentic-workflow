@@ -847,7 +847,7 @@ Aw.Sindri.Core.Boards.AgentConversation.Folder.init -> void
 Aw.Sindri.Core.Boards.AgentConversation.BeganAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.AgentConversation.BeganAt.init -> void
 Aw.Sindri.Core.Boards.IAgentConversations
-Aw.Sindri.Core.Boards.IAgentConversations.Read(string! agentSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.AgentConversation?>
+Aw.Sindri.Core.Boards.IAgentConversations.Read(string! agentSession, Aw.Sindri.Core.Launch.AgentId? agent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Boards.AgentConversation?>
 Aw.Sindri.Core.Launches.IWorkFolders
 Aw.Sindri.Core.Launches.IWorkFolders.Same(string! left, string! right) -> bool
 const Aw.Sindri.Core.Launch.LaunchFiles.WrapLogSuffix = ".wrap.log" -> string!

@@ -179,7 +179,10 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
             var tab = new MateTab(mate, new MateChat(
                 (after, conversation, cancellationToken) => context.Api.GetMateMessages(context.Address(), after, conversation, cancellationToken),
                 (body, cancellationToken) => context.Api.MessageMate(context.Address(), body, cancellationToken),
-                context.Clock));
+                context.Clock)
+            {
+                ReadOlder = (before, conversation, cancellationToken) => context.Api.GetOlderMateMessages(context.Address(), before, conversation, cancellationToken),
+            });
             mate = null; // why: the tab disposes it from here on
             return tab;
         }
