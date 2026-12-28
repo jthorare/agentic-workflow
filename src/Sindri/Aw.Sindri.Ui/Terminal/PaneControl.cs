@@ -1,5 +1,3 @@
-using Aw.Sindri.Ui.Api;
-
 namespace Aw.Sindri.Ui.Terminal;
 
 /// <summary>What the terminal view's Stop and Interrupt call: Stop goes through the stop route, Interrupt through the open socket as the key C-c (no route).</summary>
@@ -12,7 +10,7 @@ internal sealed class PaneControl(ISessionStopper stopper, Func<Uri?> api, Func<
             : SessionStopAnswer.Failed("Sindri's address is unknown");
 
     /// <inheritdoc />
-    public async Task<SessionCommandsView?> Commands(string sessionRef, CancellationToken cancellationToken) =>
+    public async Task<RunningCommands?> Commands(string sessionRef, CancellationToken cancellationToken) =>
         Named(sessionRef) is var (url, provider, id) ? await stopper.Commands(url, provider, id, cancellationToken).ConfigureAwait(true) : null;
 
     /// <inheritdoc />

@@ -1,4 +1,3 @@
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -28,6 +27,6 @@ internal sealed class FakeSessionStopper : ISessionStopper
         return Task.FromResult(new SessionStopAnswer(Stopped: true));
     }
 
-    public Task<SessionCommandsView?> Commands(Uri api, string provider, string id, CancellationToken cancellationToken) =>
-        Task.FromResult<SessionCommandsView?>(new SessionCommandsView([], More: 0));
+    public Task<RunningCommands?> Commands(Uri api, string provider, string id, CancellationToken cancellationToken) =>
+        Task.FromResult<RunningCommands?>(new RunningCommands([], More: 0));
 }

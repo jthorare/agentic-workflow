@@ -1,5 +1,3 @@
-using Aw.Sindri.Ui.Api;
-
 namespace Aw.Sindri.Ui.Terminal;
 
 /// <summary>Stops one agent that Sindri started (issue 7150), with the human token only.</summary>
@@ -19,5 +17,5 @@ internal interface ISessionStopper
     /// <param name="id">The session's id.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The commands, or null when Sindri didn't say in time.</returns>
-    public Task<SessionCommandsView?> Commands(Uri api, string provider, string id, CancellationToken cancellationToken);
+    public Task<RunningCommands?> Commands(Uri api, string provider, string id, CancellationToken cancellationToken);
 }

@@ -1,5 +1,4 @@
 using System.Globalization;
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.ViewModels;
@@ -70,7 +69,7 @@ internal static partial class Labels
     /// <summary>What a stop ends besides the agent.</summary>
     /// <param name="running">What the agent still runs.</param>
     /// <returns>The line, shown before the second press.</returns>
-    internal static string TerminalStopEnds(SessionCommandsView running) =>
+    internal static string TerminalStopEnds(RunningCommands running) =>
         "It still runs " + string.Join(" and ", running.Commands) + (running.More > 0 ? string.Create(CultureInfo.InvariantCulture, $" and {running.More} more") : string.Empty) + ". A stop ends that too.";
 
     /// <summary>What became of a stop.</summary>

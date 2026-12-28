@@ -1,4 +1,3 @@
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -19,7 +18,7 @@ internal sealed class FakeSessionControl : ISessionControl
     public bool Refuse { get; set; }
 
     /// <summary>What the agents still run; null when Sindri doesn't say.</summary>
-    public SessionCommandsView? Running { get; set; } = new([], More: 0);
+    public RunningCommands? Running { get; set; } = new([], More: 0);
 
     /// <summary>When set, a stop waits for it.</summary>
     public Task? Hold { get; set; }
@@ -43,7 +42,7 @@ internal sealed class FakeSessionControl : ISessionControl
         return new SessionStopAnswer(Stopped: true, Gone);
     }
 
-    public Task<SessionCommandsView?> Commands(string sessionRef, CancellationToken cancellationToken) => Task.FromResult(Running);
+    public Task<RunningCommands?> Commands(string sessionRef, CancellationToken cancellationToken) => Task.FromResult(Running);
 
     public Task<bool> Interrupt(string sessionRef, CancellationToken cancellationToken)
     {

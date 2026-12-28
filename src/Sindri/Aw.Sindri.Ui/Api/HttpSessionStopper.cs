@@ -1,8 +1,8 @@
 using Aw.Kernel.Json;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Terminal;
 
-namespace Aw.Sindri.Ui.Platform;
+namespace Aw.Sindri.Ui.Api;
 
 /// <summary>The real stopper: each call goes out once with the human token, never retried.</summary>
 internal sealed class HttpSessionStopper(HttpClient http, IHumanTokenSource token) : ISessionStopper
@@ -26,14 +26,14 @@ internal sealed class HttpSessionStopper(HttpClient http, IHumanTokenSource toke
     }
 
     /// <inheritdoc />
-    public async Task<SessionCommandsView?> Commands(Uri api, string provider, string id, CancellationToken cancellationToken)
+    public async Task<RunningCommands?> Commands(Uri api, string provider, string id, CancellationToken cancellationToken)
     {
         using var late = new CancellationTokenSource(_commandsWithin, TimeProvider.System);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, late.Token);
         try
         {
             var (status, body) = await Send(HttpMethod.Get, Route(api, provider, id, "commands"), either.Token).ConfigureAwait(false);
-            return status == 200 ? Read<SessionCommandsView>(body) : null;
+            return status == 200 && Read<SessionCommandsView>(body) is { } running ? new RunningCommands(running.Commands, running.More) : null;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

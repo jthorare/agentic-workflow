@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 
