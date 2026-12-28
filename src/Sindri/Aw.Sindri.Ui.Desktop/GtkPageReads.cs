@@ -18,16 +18,16 @@ internal sealed class GtkPageReads(nint page)
     // GTK keeps the addresses of these, so they are never collected.
     private static readonly WebKitGtk.Ready _answered = static (source, result, data) => Take(data, Answer(WebKitGtk.Evaluated(source, result, 0)));
     private static readonly WebKitGtk.Ready _snapped = static (source, result, data) => Take(data, WebKitGtk.Snapped(source, result, 0));
-    private static readonly WebKitGtk.Written _written = static (data, bytes, length) => Write(data, bytes, length);
 
     /// <summary>Runs a script and gives its text.</summary>
     /// <param name="script">One expression.</param>
     /// <returns>The text; null when the script gave none, or the page is gone.</returns>
     internal Task<string?> Run(string script) => Ask<string?>(data => WebKitGtk.Evaluate(page, script, -1, World, 0, 0, _answered, data));
 
-    /// <summary>Takes WebKit's picture of what shows.</summary>
+    /// <summary>Takes WebKit's picture of what shows, with a frame round the marked part.</summary>
+    /// <param name="marked">Where the marked part stands.</param>
     /// <returns>The picture; null when WebKit gives none.</returns>
-    internal async Task<PagePicture?> Picture()
+    internal async Task<PagePicture?> Picture(PartBox marked)
     {
         var picture = await Ask<nint>(data => WebKitGtk.Snapshot(page, VisiblePart, 0, 0, _snapped, data)).ConfigureAwait(false);
         if (picture == 0)
@@ -37,7 +37,7 @@ internal sealed class GtkPageReads(nint page)
 
         try
         {
-            return Read(picture);   // on no particular thread: writing the file would hold up the page
+            return Read(picture, marked);   // on no particular thread: writing the file would hold up the page
         }
         finally
         {
@@ -86,7 +86,7 @@ internal sealed class GtkPageReads(nint page)
         return answer;
     }
 
-    private static PagePicture? Read(nint picture)
+    private static PagePicture? Read(nint picture, PartBox marked)
     {
         var (line, height, stride) = (WebKitGtk.Width(picture) * PixelBytes, WebKitGtk.Height(picture), WebKitGtk.Stride(picture));
         var from = WebKitGtk.Pixels(picture);
@@ -101,28 +101,6 @@ internal sealed class GtkPageReads(nint page)
             Marshal.Copy(from + ((nint)y * stride), pixels, y * line, line);
         }
 
-        return Png(picture) is { } png ? new PagePicture(png, pixels) : null;
-    }
-
-    private static byte[]? Png(nint picture)
-    {
-        using var file = new MemoryStream();
-        var held = GCHandle.Alloc(file);
-        try
-        {
-            return WebKitGtk.WritePng(picture, _written, GCHandle.ToIntPtr(held)) == 0 ? file.ToArray() : null;
-        }
-        finally
-        {
-            held.Free();
-        }
-    }
-
-    private static int Write(nint data, nint bytes, uint length)
-    {
-        var part = new byte[length];
-        Marshal.Copy(bytes, part, 0, part.Length);
-        (GCHandle.FromIntPtr(data).Target as MemoryStream)?.Write(part);
-        return 0;
+        return PagePicture.Of(pixels, line / PixelBytes, marked);
     }
 }

@@ -241,6 +241,10 @@ t("full http: Host, loopback, endpoint, id, route binding test, undeclared node 
   assert.match(read(d, `${host}/LoopbackBinding.cs`), /var app = builder\.Build\(\);\n {8}_ = app\.Services\.GetRequiredService<TelemetryRuntime>\(\);/);
   assert.doesNotMatch(read(d, `${host}/Program.cs`), /TelemetryRuntime/);
   assert.match(read(d, `${host}/LoopbackBinding.cs`), /_ = builder\.Logging\.ClearProviders\(\);/);
+  // the builder watches no folder of the working directory (#7149), and the banned call stands alone inside its suppression
+  assert.match(read(d, `${host}/LoopbackBinding.cs`), /Args = \["--hostBuilder:reloadConfigOnChange=false"\],\n {12}EnvironmentName = Environments\.Production,\n {12}ContentRootPath = AppContext\.BaseDirectory,/);
+  assert.match(read(d, `${host}/LoopbackBinding.cs`), /#pragma warning disable RS0030 \/\/ [^\n]+\n {8}var builder = WebApplication\.CreateSlimBuilder\(options\);\n#pragma warning restore RS0030\n/);
+  assert.match(read(d, "tests/Aw.Demohttp.Tests/LoopbackBindingTests.cs"), /public async Task The_content_root_is_the_build_folder_and_not_the_working_directory\(\)/);
   assert.match(read(d, `${host}/Aw.Demohttp.Host.csproj`), /<ProjectReference Include="\.\.\/\.\.\/Aw\.Kernel\.Telemetry\/Aw\.Kernel\.Telemetry\.csproj" \/>/);
   assert.match(read(d, "deps.yaml"), /- from: Demohttp\n {4}to: KernelTelemetry\n {4}kind: project\n {4}status: current/);
   for (const layer of ["Core", "Features", "Infrastructure"])
