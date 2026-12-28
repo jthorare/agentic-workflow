@@ -91,9 +91,9 @@ internal sealed partial class BoardsViewModel
     {
         var turn = card.NewLook();
         var named = card.Talk?.SeatSession ?? card.Facts.LiveSession;
-        if (CardRefs.Terminal(named) is { } live)
+        if (named is not null && CardRefs.Terminal(named) is { } live)
         {
-            await ShowNamed(card, turn, named!, live).ConfigureAwait(true);
+            await ShowNamed(card, turn, named, live).ConfigureAwait(true);
             return;
         }
 
@@ -115,10 +115,10 @@ internal sealed partial class BoardsViewModel
     // why: a chat knows a session only by the name Sindri lists, which is not the launch's
     private async Task ShowNamed(PhoneBoardCard card, int turn, string named, WallTarget live)
     {
-        // why: another launch's session must not stay on the button while this one is looked up
+        // why: the session of another launch, a linked one too, must not stay on the button while this one is looked up
         if (!string.Equals(card.NamedBy, named, StringComparison.Ordinal))
         {
-            card.ForgetNamed();
+            card.ShowSession(session: null);
         }
 
         if (live.LaunchId is not { } launch || !live.KeepsTalk)

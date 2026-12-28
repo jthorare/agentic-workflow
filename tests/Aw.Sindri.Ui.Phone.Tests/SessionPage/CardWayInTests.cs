@@ -158,6 +158,8 @@ public sealed class CardWayInTests : IDisposable
         await _tab.Reading;
 
         Assert.NotEqual(new WallTarget("claude-code", "abc"), card.Session);
+        await Again();
+        Assert.Equal(new WallTarget("claude-code", "def"), card.Session);
     });
 
     private static string Run(string launch) => $$""" "latestRun":{"runId":"b@1:1","workflow":"b","status":"running","launchSession":"claude-code/snd-{{launch}}"}""";
