@@ -33,7 +33,7 @@ internal sealed partial class SystemWebPage
     }
 
     /// <inheritdoc />
-    public async Task<PagePicture?> Picture(CancellationToken cancellationToken)
+    public async Task<PagePicture?> Picture(PartBox marked, CancellationToken cancellationToken)
     {
         if (!IsReady || _reads is not { } reads)
         {
@@ -42,7 +42,7 @@ internal sealed partial class SystemWebPage
 
         try
         {
-            return await reads.Picture().ConfigureAwait(true);
+            return await reads.Picture(marked).ConfigureAwait(true);
         }
 #pragma warning disable CA1031 // why: a picture that can't be taken is no picture, and the fault goes without one
         catch (Exception)
