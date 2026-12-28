@@ -67,7 +67,7 @@ public sealed class RemoteStartSessionTests : IAsyncLifetime
         Assert.Equal(["actId", "id", "state"], answer.RootElement.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         _ = Assert.Single(_tmux.Started);
         var events = (await _host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(0, 500, Token)).Value;
-        Assert.Equal("remote:" + id, Assert.Single(events, static e => string.Equals(e.Envelope.Type, EventTypes.AgentOp, StringComparison.Ordinal)).Envelope.Actor);
+        Assert.Equal("remote:" + id.Value, Assert.Single(events, static e => string.Equals(e.Envelope.Type, EventTypes.AgentOp, StringComparison.Ordinal)).Envelope.Actor);
     }
 
     [Fact]
