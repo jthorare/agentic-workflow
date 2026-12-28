@@ -70,5 +70,18 @@ public sealed partial class SessionTypingScreenTests
         _ = Assert.Single(Keys());
     }
 
+    // why: while a task runs, text in the box replaces the status row with the hint how to queue it
+    [Theory]
+    [InlineData(Wide, "  tab to queue message                                      " + Warnings + "\n")]
+    [InlineData(Narrow, "  tab to queue                             " + Warnings + "\n")]
+    [InlineData(Wide, "  ctrl + q to queue message \u00b7 Plan mode\n")]
+    public async Task A_working_codex_gets_the_text_and_enter(string status, string hint)
+    {
+        var typing = new SessionTyping(Host(shownAfterText: Codex("hello", hint, string.Empty), shownBefore: Codex(Placeholder, status, Shortcuts)), _processes);
+
+        Assert.Equal(MateSend.Delivered, await Send(typing, "hello"));
+        Assert.Equal(2, Keys().Length);
+    }
+
     private static string Codex(string box, string status, string hints) => Header + "\u001b[1m\u203a\u001b[0m " + box + "\n\n" + status + hints;
 }
