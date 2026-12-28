@@ -48,14 +48,15 @@ internal static class CardSaved
 
     private static PhoneChip PriorityOf(string priority, bool done)
     {
-        var tone = priority.ToUpperInvariant() switch
+        var words = priority.ToLowerInvariant();
+        var level = words.EndsWith(" priority", StringComparison.Ordinal) ? words[..^" priority".Length] : words;
+        var tone = level switch
         {
             _ when done => PhoneTone.Neutral,
-            "URGENT" => PhoneTone.Error,
-            "HIGH" => PhoneTone.Warning,
+            "urgent" => PhoneTone.Error,
+            "high" => PhoneTone.Warning,
             _ => PhoneTone.Neutral,
         };
-        var words = priority.ToLowerInvariant();
         return new(Short(words.Contains("priority", StringComparison.Ordinal) ? words : words + " priority"), tone);
     }
 
@@ -65,10 +66,14 @@ internal static class CardSaved
         var says = due.Contains("overdue", StringComparison.OrdinalIgnoreCase);
         var past = DateOnly.TryParseExact(due, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day < today;
         var late = !done && (says || past || due.Contains("yesterday", StringComparison.OrdinalIgnoreCase));
-        var saysDue = string.Equals(due.Split(' ', ':')[0], "due", StringComparison.OrdinalIgnoreCase);
-        var words = says || (!late && saysDue) ? due : late ? "Overdue: " + due : "Due " + due;
-        return new(Short(words), late ? PhoneTone.Error : PhoneTone.Neutral) { InRow = says || late };
+        var bare = WithoutDue(due);
+        var words = says ? due : late ? "Overdue: " + bare : bare.Length < due.Length ? due : "Due " + due;
+        return new(Short(words), late ? PhoneTone.Error : PhoneTone.Neutral) { InRow = late };
     }
+
+    // "due yesterday" is "yesterday" behind "Overdue: ", so no word comes twice
+    private static string WithoutDue(string due) =>
+        string.Equals(due.Split(' ', ':')[0], "due", StringComparison.OrdinalIgnoreCase) ? due[3..].TrimStart(' ', ':') : due;
 
     private static IEnumerable<PhoneChip> LabelsOf(string? saved)
     {
