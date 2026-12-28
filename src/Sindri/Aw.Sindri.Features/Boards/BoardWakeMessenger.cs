@@ -143,7 +143,7 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
     // why: a red head replaces the one before it, so a line that still waits for an older one is stale
     internal async ValueTask<Result<Unit>> DropOlder(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
     {
-        if (ask.Conflict || ask.Comment || !ask.HeadSeen)
+        if (!ask.HeadSeen || Replaced(ask) is not { } kind)
         {
             return Unit.Value;
         }
@@ -155,7 +155,7 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
         }
 
         foreach (var old in open.Value.Where(w => w.State == CardWakeState.Waiting && w.EventKey is { } key
-            && key.StartsWith("checks:", StringComparison.Ordinal) && !string.Equals(key, ask.EventKey, StringComparison.Ordinal)))
+            && key.StartsWith(kind, StringComparison.Ordinal) && !string.Equals(key, ask.EventKey, StringComparison.Ordinal)))
         {
             var cancelled = await wakes.Cancel(old.Request, cancellationToken).ConfigureAwait(false);
             if (cancelled.IsError)
@@ -166,6 +166,9 @@ internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agent
 
         return Unit.Value;
     }
+
+    // the keys of the lines a newer one replaces; a conflict and a comment replace none
+    private static string? Replaced(BoardWakeAsk ask) => ask.Conflict || ask.Comment ? null : "checks:";
 
     // what a message that was not taken means for the run
     private static Result<BoardWoken?> Refused(Error why, BoardCardId card)

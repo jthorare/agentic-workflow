@@ -35,6 +35,9 @@ internal static class TurnHookCommands
     /// <summary>The session reports its start.</summary>
     internal static string Started => Run(MakeDirectory + "touch " + Prefix + LaunchFiles.StartedSuffix + "\" 2>/dev/null");
 
+    /// <summary>Touches the file at a full path, for a session that has no launch variables. It never fails the hook.</summary>
+    internal static string Touch(string path) => "touch '" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "' 2>/dev/null; exit 0";
+
     /// <summary>A resumed session is ready and waits at its prompt, which is the end of a turn for whoever waits to type. It runs no background work yet.</summary>
     internal static string Resumed => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Background + " " + Since);
 
