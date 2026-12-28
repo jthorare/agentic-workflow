@@ -127,6 +127,17 @@ while IFS= read -r SEG; do
     echo "Suggestion: Use 'git clean -n' (dry run) first to preview what would be deleted." >&2
     exit 2
   fi
+
+  # tmux kill-server without a full socket path (#7062). By name (-L), a TMUX_TMPDIR whose folder is missing makes tmux use /tmp
+  # without a word, and there the same name is the server that holds every agent's terminal. A quoted -S argument is blanked above,
+  # so any quoted or $VAR path counts as a full one. A segment that starts with kill-server follows a tmux `\;`.
+  if grep -qE "(^[[:space:]]*|(^|[[:space:]({\`\"'/])tmux[[:space:]]+(.*[[:space:]])?|^[[:space:]]*(\"|\\$)[^[:space:]]*[[:space:]]+(.*[[:space:]])?)kill-serv(er?)?([^[:alnum:]_-]|\$)" <<<"$SEG" && \
+     { ! grep -qE "[[:space:]]-S[[:space:]]*[\"'/\$~].*kill-serv" <<<"$SEG" || \
+       grep -qE "[[:space:]]-S[[:space:]]*[\"']?[^[:space:]]*/(sindri-launch|default)[\"']?[[:space:]].*kill-serv" <<<"$SEG"; }; then
+    echo "BLOCKED: tmux kill-server without a private socket path can end the server that holds every agent's terminal." >&2
+    echo "Suggestion: name your own server by its full socket path in every call: tmux -S <your scratch folder>/t.sock kill-server" >&2
+    exit 2
+  fi
 done <<EOF
 $(printf '%s\n' "$SANITIZED" | awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }')
 EOF
