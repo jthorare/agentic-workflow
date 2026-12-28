@@ -26,7 +26,7 @@ public sealed class ApprovedWorkshop
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(plan);
-        return approval is null || !Same(approval.Repo, string.Empty)
+        return approval is not null && Same(approval.Repo, target.Repo) && Same(approval.Root, target.Root) && Same(approval.Hash, plan.Hash)
             ? new ApprovedWorkshop(target, plan)
             : SindriErrors.WorkshopNotApproved.With($"no person approved these steps yet (fix: read them with sindri workshop show, then sindri workshop approve {plan.Hash})");
     }

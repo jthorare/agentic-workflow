@@ -11,5 +11,5 @@ internal sealed record KeyboardPrompt(TextReader Input, TextWriter Question, boo
     /// <param name="outputRedirected">Standard output goes somewhere else.</param>
     /// <param name="errorRedirected">Standard error goes somewhere else.</param>
     /// <returns>True when none does.</returns>
-    internal static bool AtTerminal(bool inputRedirected, bool outputRedirected, bool errorRedirected) => !(inputRedirected || outputRedirected);
+    internal static bool AtTerminal(bool inputRedirected, bool outputRedirected, bool errorRedirected) => !(inputRedirected || outputRedirected || errorRedirected);
 }
