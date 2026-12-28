@@ -1,3 +1,4 @@
+using Aw.Kernel.Testing;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
