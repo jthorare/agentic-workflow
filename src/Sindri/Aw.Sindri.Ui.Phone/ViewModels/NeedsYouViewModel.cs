@@ -41,6 +41,8 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     /// <inheritdoc />
     long? IPhoneTab.Head => Head;
 
+    bool IPhoneTab.HoldsText => Cards.Any(static c => c.Draft.Text.Length > 0);
+
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
     public bool IsLoading
     {

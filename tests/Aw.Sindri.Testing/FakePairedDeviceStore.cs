@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Testing;
@@ -12,6 +13,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     private readonly Lock _gate = new();
     private readonly List<Code> _codes = [];
     private readonly Dictionary<string, PairedDevice> _byHash = new(StringComparer.Ordinal);
+    private readonly Dictionary<DeviceId, (PushAddress Address, DateTimeOffset GivenAt)> _addresses = [];
     private RemoteState _state = RemoteState.Default;
     private int _next;
 
@@ -165,6 +167,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             {
                 device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor, Notifications = false };
                 _byHash[hash] = device;
+                _ = _addresses.Remove(id);
             }
 
             return Done(device);
@@ -186,12 +189,38 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     }
 
     /// <inheritdoc/>
-    public ValueTask<Result<bool>> SetPushAddress(DeviceId id, string token, string environment, CancellationToken cancellationToken) => Notifications(id, on: true);
+    public ValueTask<Result<bool>> SetPushAddress(DeviceId id, string token, string environment, CancellationToken cancellationToken) =>
+        Notifications(id, new PushAddress(token, string.Equals(environment, "sandbox", StringComparison.Ordinal) ? PushEnvironment.Sandbox : PushEnvironment.Production));
 
     /// <inheritdoc/>
-    public ValueTask<Result<bool>> ForgetPushAddress(DeviceId id, CancellationToken cancellationToken) => Notifications(id, on: false);
+    public ValueTask<Result<bool>> ForgetPushAddress(DeviceId id, CancellationToken cancellationToken) => Notifications(id, address: null);
 
-    private ValueTask<Result<bool>> Notifications(DeviceId id, bool on)
+    /// <inheritdoc/>
+    public ValueTask<Result<IReadOnlyList<(PairedDevice Device, PushAddress Address)>>> PushTargets(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return Done<IReadOnlyList<(PairedDevice Device, PushAddress Address)>>([.. _addresses
+                .OrderByDescending(static p => p.Value.GivenAt).ThenByDescending(static p => p.Key.Value, StringComparer.Ordinal)
+                .Select(p => (_byHash.Values.Single(d => d.Id == p.Key), p.Value.Address))]);
+        }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<Unit>> ForgetGonePushAddress(string token, DateTimeOffset? goneSince, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            foreach (var id in _addresses.Where(p => p.Value.Address.DeviceToken == token && (goneSince is null || p.Value.GivenAt <= goneSince)).Select(static p => p.Key).ToList())
+            {
+                _ = Notifications(id, address: null);
+            }
+
+            return Done(Unit.Value);
+        }
+    }
+
+    private ValueTask<Result<bool>> Notifications(DeviceId id, PushAddress? address)
     {
         lock (_gate)
         {
@@ -200,7 +229,16 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
                 return Done(false);
             }
 
-            _byHash[hash] = device with { Notifications = on };
+            _byHash[hash] = device with { Notifications = address is not null };
+            if (address is null)
+            {
+                _ = _addresses.Remove(id);
+            }
+            else
+            {
+                _addresses[id] = (address, clock.GetUtcNow());
+            }
+
             return Done(true);
         }
     }

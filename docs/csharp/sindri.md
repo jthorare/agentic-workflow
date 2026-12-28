@@ -756,7 +756,7 @@ wrapper's modes are in the header of `scripts/sindri-prove.sh`, and the API gold
 
 A Needs You row that blocks work (a workflow's question or a decision) and has waited 20 seconds is told once (issue 3026). Serve looks every 5 seconds, so the banner comes 20 to 25 seconds after the row. A card whose agent has asked (a permission or input prompt) for 20 seconds is told the same way; a finished turn is not. Rows and cards that are due at the same look make one banner, and a card with both an asking session and a run's question counts once. A banner for one card says "<title> waits for you.", with no text of the question, and its click opens the board on that card with its terminal (`card/<board>/<card>`). A banner for several names the board, never the question; a row on no board names none, and the banner then says that only some are on the board. Its click opens the list; a single row on no card opens its run or decision. On Linux the click needs a `notify-send` that knows `--action`; it waits until the banner is closed or serve stops. An older one shows the banner with no click.
 
-The rule (`Core/WaitingNotices/WaitingRule.cs`) stands apart from the banner: the banner is one `IWaitingTeller`, and the phone is meant to be the second. What was told is kept in `$AW_SINDRI_HOME/waiting-told.txt`, so a restart tells nothing twice.
+The rule (`Core/WaitingNotices/WaitingRule.cs`) stands apart from the banner: the banner is one `IWaitingTeller`, and the phone is the second (`docs/sindri/remote.md` "Notifications to the phone"). What was told is kept in `$AW_SINDRI_HOME/waiting-told.txt`, so a restart tells nothing twice.
 
 The banner needs `terminal-notifier` on macOS and `notify-send` on Linux; `sindri doctor` says when it is missing. When macOS has notifications off for `terminal-notifier`, no banner shows and serve logs that once. Turn them on in System Settings > Notifications. Turn it off in Settings, or with `sindri profile set notifications.banners false`. The row is told all the same, only no banner shows. On Linux `notify-send` also shows the other desk notices that interrupt, and the switch does not turn those off.
 
@@ -1586,6 +1586,8 @@ The remote port serves these routes of its own. A paired device also reaches the
 | `POST /app/pair` | the pair code | `{deviceId, name, token}`. The client keeps the token and sends it in a header. |
 | `POST /app/ticket` | the device | `{ticket, expiresAt}`: one WebSocket on the named path within 30 seconds. |
 | `GET /app/session` | the device | `{deviceId, name}` of the calling device. |
+| `PUT /app/push` | the device | 204: keeps `{token, environment}`, the calling device's Apple address for notifications. |
+| `DELETE /app/push` | the device | 204: forgets the calling device's address. |
 
 Ledger table `paired_devices` (migration 0033) holds each device's id, name, credential hash and times. A device unused for 30 days has to pair again. `pair_codes` holds each code's hash, its expiry and whether it was used or burned. `remote_state` holds on or off. `remote_install` holds the install id.
 

@@ -37,4 +37,7 @@ internal interface IPhoneTab : INotifyPropertyChanged
 
     /// <summary>Gets how far into Sindri's history the last read reaches, for the one tab that the live reads follow. Null on every other.</summary>
     public long? Head => null;
+
+    /// <summary>Gets a value indicating whether the person typed something here that is not sent and goes when another computer takes over.</summary>
+    public bool HoldsText => false;
 }

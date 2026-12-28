@@ -3,6 +3,7 @@ using Avalonia.iOS;
 using Aw.Sindri.Ui.iOS.Host.Adapters;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
+using UserNotifications;
 
 namespace Aw.Sindri.Ui.iOS.Host;
 
@@ -15,6 +16,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     private readonly List<NSObject> _watches = [];
     private readonly PhoneNotices _notices = new();
     private PhoneApp? _app;
+    private NoticeTaps? _taps;
     private SwitcherCover? _cover;
 
     /// <summary>iOS answers the registration with this phone's address.</summary>
@@ -30,6 +32,10 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     {
         var app = new PhoneApp(Composition.Ports(_notices));
         _app = app;
+
+        // Set before the launch ends, so that a tap that started the app arrives.
+        _taps = new NoticeTaps(app);
+        UNUserNotificationCenter.Current.Delegate = _taps;
         _cover = new SwitcherCover(new CoverViews(() => app.Canvas), app.Drawn);
         Watch();
         return AppBuilder.Configure(() => app).UseiOS();

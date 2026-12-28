@@ -38,6 +38,44 @@ public abstract partial class PairedDeviceStoreContract
     }
 
     [Fact]
+    public async Task The_devices_with_an_address_are_listed_the_address_given_last_first()
+    {
+        var store = Create();
+        var (phone, laptop, tablet) = (await PairOne(store, "1"), await PairOne(store, "2"), await PairOne(store, "3"));
+        _ = await store.SetPushAddress(laptop, "c3d4", "production", Token);
+        Advance(TimeSpan.FromMinutes(1));
+        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", Token);
+        _ = await store.SetPushAddress(tablet, "e5f6", "sandbox", Token);
+        _ = await store.Revoke(tablet, Owner, Token);
+
+        var targets = (await store.PushTargets(Token)).Value;
+
+        Expect.Equal(
+            phone.Value + " a1b2 Sandbox|" + laptop.Value + " c3d4 Production",
+            string.Join('|', targets.Select(static t => $"{t.Device.Id.Value} {t.Address.DeviceToken} {t.Address.Environment}")));
+    }
+
+    [Theory]
+    [InlineData(-1, true)]    // the phone gave the address after Apple found the old one dead
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(null, false)]  // Apple didn't say when
+    public async Task A_dead_address_is_forgotten_unless_it_was_given_after_Apples_time(int? minutes, bool stays)
+    {
+        var store = Create();
+        var (phone, laptop) = (await PairOne(store, "1"), await PairOne(store, "2"));
+        _ = await store.SetPushAddress(laptop, "c3d4", "production", Token);
+        _ = await store.SetPushAddress(phone, "a1b2", "production", Token);
+        var given = (await store.PushTargets(Token)).Value[0].Device.PairedAt;
+
+        var forgot = await store.ForgetGonePushAddress("a1b2", minutes is { } after ? given + TimeSpan.FromMinutes(after) : null, Token);
+
+        Expect.True(forgot.IsSuccess);
+        var left = (await store.PushTargets(Token)).Value.Select(static t => t.Address.DeviceToken).Order(StringComparer.Ordinal);
+        Expect.Equal(stays ? "a1b2 c3d4" : "c3d4", string.Join(' ', left));
+    }
+
+    [Fact]
     public async Task An_unknown_device_stores_no_address()
     {
         var store = Create();

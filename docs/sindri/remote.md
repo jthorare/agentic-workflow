@@ -50,7 +50,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `version` | The build stamp, or `dev`. |
 | `tunnel`, `url` | An ssh tunnel command and the address behind it. |
 | `wrongCodesRefused` | How many wrong pair codes the port turned away past its limit since Sindri started. The field is left out when there are none. |
-| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`, `pairedBy` (who made the code it used). |
+| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`, `pairedBy` (who made the code it used), `notifications` (`true` when the device gave an address for notifications). |
 
 Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. An agent session outside a sandbox may read it. A sandboxed one gets `SND-AUTH-002`.
 
@@ -149,7 +149,7 @@ A revoke stops new starts of an agent only. A start that is already under way st
 
 ## Notification address
 
-A phone that wants notifications gives the computer its Apple address. Nothing sends a notification yet.
+A phone that wants notifications gives the computer its Apple address. See "Notifications to the phone".
 
 The iPhone app has a Notifications switch for each computer, off at first. It asks iOS for permission only when the person turns one on, and sends nothing while iOS refuses. A computer hears of its switch while the phone is connected to it: at each connect it gets the address again, and one that may hold an address while its switch is off is told to forget it. Removing a computer in the app tells it first; one that is away may still hold the address until a revoke. A Sindri without these routes is reported on the phone as too old.
 
@@ -159,6 +159,8 @@ The iPhone app has a Notifications switch for each computer, off at first. It as
 | `DELETE /app/push` | none | 204 |
 
 Both routes change the calling device only. The request names no device. The computer keeps the address with the paired device (`paired_devices.push_token` and `push_environment`). A new address replaces the old one. A revoke forgets it in the same write. `sindri remote status` says `notifications on` or `off` for each device. The address is never printed, logged or written to an event.
+
+**A ledger backup keeps the address.** Before an upgrade, Sindri copies the ledger to `ledger.db.bak-vN`. A copy made after a phone gave its address holds it, also after a revoke. It holds it until the copy is removed.
 
 ## A lost or stolen laptop
 
@@ -225,6 +227,24 @@ A computer that sleeps can't answer a phone. So Sindri keeps this computer from 
 - To turn it off, run `sindri profile set remote.stayAwake false`.
 - `sindri remote status` has a `sleep:` line while the port is open. `--json` has `sleep`: `kept-awake`, `switched-off`, `on-battery`, `no-tool` or `not-held` (the system refused the request, or Sindri has not asked yet).
 - `sindri doctor` has a `remote:sleep` row when the computer may sleep.
+
+## Notifications to the phone
+
+When a question has waited 20 seconds, Sindri sends one notification to each paired phone that gave an address. Questions that become due together make one notification. It holds the count of all that waits, not only of the new ones.
+
+- A phone unused for 30 days, or revoked, gets none. Nothing is sent after `sindri remote off`, and sends that are still on their way end.
+- A newer count ends the older send to the same phone first.
+- When Apple says an address is gone, Sindri forgets it, unless the phone gave it after Apple's time.
+- A tap opens Needs You on the computer the notification came from, after the app's lock. The app finds the computer by the install id the notification carries. An id it does not know does nothing. If the computer was removed from the phone or does not answer, the list of computers says so. One case differs: when the app was already dialling that computer by itself, after a return or an unlock, and that dial fails, the person sees the failure card of that computer. A tap does not move away from a form being filled in, or from text typed for another computer that is not sent yet. While the app shows that computer's Needs You, no banner is shown.
+
+A computer that should send them needs two files in the `apns` folder of the Sindri home:
+
+1. `key.p8`: the key you make in your Apple developer account. Run `chmod 600` on it. Sindri refuses a key that others can use, and a link.
+2. `key.json`: `{"keyId":"...","teamId":"...","topic":"<the app's bundle id>"}`.
+
+The mode keeps other users of the computer out. It does not keep out an agent session that runs outside the sandbox: that session runs as you and can read the key.
+
+Without the two files nothing is sent and nothing is said. A notification says only how many questions wait. It names no repo, card, computer or question. Sindri tries a busy Apple again for 10 minutes. `sindri doctor` has a `remote:push` row: off (no key), on, or why the last notification did not get through.
 
 ## Starting serve over ssh
 

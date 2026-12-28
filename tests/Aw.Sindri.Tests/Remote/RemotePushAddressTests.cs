@@ -69,8 +69,15 @@ public sealed class RemotePushAddressTests(RemoteHost host) : IClassFixture<Remo
 
         var noCredential = await host.Remote.Ask(CallerRequests.Put("/app/push", Ask(Address, "sandbox")));
         var owner = await host.Owner.Ask(CallerRequests.Put("/app/push", Ask(Address, "sandbox"), CallerRequests.Human(host.Token.Value)));
+        var noCredentialDelete = await host.Remote.Ask(CallerRequests.Delete("/app/push"));
+        var ownerDelete = await host.Owner.Ask(CallerRequests.Delete("/app/push", CallerRequests.Human(host.Token.Value)));
+        (string Name, string Value)[] session = [(SindriHeaders.Caller, "session"), (SindriHeaders.Token, host.Token.Value)];
+        var agent = await host.Owner.Ask(CallerRequests.Put("/app/push", Ask(Address, "sandbox"), session));
+        var agentDelete = await host.Owner.Ask(CallerRequests.Delete("/app/push", session));
 
         Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.NotFound), (noCredential.Status, owner.Status));
+        Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.NotFound), (noCredentialDelete.Status, ownerDelete.Status));
+        Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound), (agent.Status, agentDelete.Status));
     }
 
     [Fact]

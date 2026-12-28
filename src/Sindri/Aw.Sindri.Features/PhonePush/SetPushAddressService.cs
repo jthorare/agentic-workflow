@@ -9,7 +9,8 @@ namespace Aw.Sindri.Features.PhonePush;
 /// <summary>Stores the calling device's Apple address. A refusal never repeats the address, and nothing here logs it.</summary>
 /// <param name="store">The paired devices.</param>
 /// <param name="callers">Names the calling device.</param>
-internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerContextAccessor callers) : IService<SetPushAddressRequest, PushAddressResponse>
+/// <param name="sends">Drops what is kept about the address that is no longer the device's.</param>
+internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerContextAccessor callers, PhoneSends sends) : IService<SetPushAddressRequest, PushAddressResponse>
 {
     // why a range: Apple says a device token's length may change
     private const int Shortest = 32;
@@ -29,12 +30,14 @@ internal sealed class SetPushAddressService(IPairedDeviceStore store, ICallerCon
             return SindriErrors.InvalidInput.With("'token' is Apple's device token: 32 to 512 hex digits");
         }
 
-        if (!string.Equals(request.Environment, "sandbox", StringComparison.Ordinal) && !string.Equals(request.Environment, "production", StringComparison.Ordinal))
+        if (request.Environment is not { } environment
+            || (!string.Equals(environment, "sandbox", StringComparison.Ordinal) && !string.Equals(environment, "production", StringComparison.Ordinal)))
         {
             return SindriErrors.InvalidInput.With("'environment' is 'sandbox' or 'production'");
         }
 
-        var written = await store.SetPushAddress(device.Value, token, request.Environment!, cancellationToken).ConfigureAwait(false);
+        var written = await store.SetPushAddress(device.Value, token, environment, cancellationToken).ConfigureAwait(false);
+        await sends.Refresh(CancellationToken.None).ConfigureAwait(false);
         return PushCaller.Stored(written, notifications: true);
     }
 }

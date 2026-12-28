@@ -72,6 +72,7 @@ internal sealed partial class PhoneScreens
         }
 
         await _session.Disconnect(computer.Id).ConfigureAwait(true);
+        var install = await PairedWith(computer.Id).ConfigureAwait(true);   // read before it goes
         try
         {
             await _ports.Link.Secrets.Remove(computer.Id, CancellationToken.None).ConfigureAwait(true);
@@ -81,8 +82,19 @@ internal sealed partial class PhoneScreens
             return PhoneLabels.NotForgotten(computer, refused.Message);
         }
 
-        _book.Remove(computer.Id);
-        ShowComputers();
+        _book.Remove(computer.Id, install);
+
+        // A removal that ends late, after the person went on to another computer, leaves them where they are.
+        if ((_opened is RemoveComputerViewModel shown && string.Equals(shown.Name, computer.Name, StringComparison.Ordinal)) || _session.Current?.Id == computer.Id)
+        {
+            ShowComputers();
+        }
+        else
+        {
+            Fill();
+            Listener?.Invoke();
+        }
+
         return null;
     }
 
