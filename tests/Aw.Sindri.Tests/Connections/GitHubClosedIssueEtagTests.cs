@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Infrastructure.Connections.GitHub;
@@ -36,8 +37,8 @@ public sealed class GitHubClosedIssueEtagTests
         Assert.Empty((await reader.Closed(_issue, Token)).Value);
         Assert.Empty((await reader.Closed(_issue, Token)).Value);
         github.State = "closed";
-        Assert.Equal(["GH-7"], (await reader.Closed(_issue, Token)).Value);
-        Assert.Equal(["GH-7"], (await reader.Closed(_issue, Token)).Value);
+        Assert.Equal("GH-7", Assert.Single((await reader.Closed(_issue, Token)).Value));
+        Assert.Equal("GH-7", Assert.Single((await reader.Closed(_issue, Token)).Value));
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.NotModified, HttpStatusCode.OK, HttpStatusCode.NotModified], github.Answers);
     }
@@ -63,7 +64,7 @@ public sealed class GitHubClosedIssueEtagTests
         using var http = new HttpClient(github);
         var reader = await Reader(http);
 
-        Assert.Equal(["GH-7"], (await reader.Closed(_issue, Token)).Value);
+        Assert.Equal("GH-7", Assert.Single((await reader.Closed(_issue, Token)).Value));
         github.State = null;
 
         Assert.Empty((await reader.Closed(_issue, Token)).Value);
