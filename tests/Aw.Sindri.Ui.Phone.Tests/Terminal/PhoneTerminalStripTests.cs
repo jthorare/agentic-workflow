@@ -79,6 +79,7 @@ public sealed class PhoneTerminalStripTests
         var window = await Told(terminal, link);
         var words = Words(window, Full)!;
 
+        Fingers.Draw(window);
         var hit = (Visual?)window.InputHitTest(words.TranslatePoint(new Point(20, words.Bounds.Height / 2), window)!.Value);
 
         Assert.Same(Screen(window), hit?.GetSelfAndVisualAncestors().OfType<ScrollViewer>().FirstOrDefault());

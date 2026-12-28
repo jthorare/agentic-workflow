@@ -51,8 +51,7 @@ public sealed partial class TitleRowTests
         var pill = Pill(window);
         var area = Area(pill, window);
         // why: a hit is found in what was last drawn, and a busy session may not have drawn this window yet
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+        Fingers.Draw(window);
         foreach (var spot in (Point[])[area.Center, new(area.Left + 24, area.Top + 2), new(area.Right - 24, area.Bottom - 2)])
         {
             var hit = Assert.IsType<Visual>(window.InputHitTest(spot), exactMatch: false);

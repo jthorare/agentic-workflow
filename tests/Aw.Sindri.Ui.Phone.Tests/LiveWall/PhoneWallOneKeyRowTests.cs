@@ -100,9 +100,10 @@ public sealed class PhoneWallOneKeyRowTests
 
     private static void Press(WallScreen wall) => Tap(wall, Assert.Single(wall.Buttons("Up")));
 
-    // no wait for anything before the tap: a key goes where the row says at once
+    // why: no wait for anything before the tap, only the frame it aims at: a key goes where the row says at once
     private static void Tap(WallScreen wall, Control control)
     {
+        Fingers.Draw(wall.Window);
         var at = wall.Area(control).Center;
         wall.Window.TouchEnd(wall.Window.TouchBegin(at), at);
         Dispatcher.UIThread.RunJobs();

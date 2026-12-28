@@ -12,6 +12,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
 
@@ -350,6 +351,7 @@ public sealed class MateStateTests
         IPointer? finger = null;
         window.AddHandler(InputElement.PointerPressedEvent, (_, e) => finger = e.Pointer, RoutingStrategies.Tunnel, handledEventsToo: true);
         var button = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && Equals(b.Content, "Start the Mate"));
+        Fingers.Draw(window);
         window.MouseDown(button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
 
@@ -384,6 +386,7 @@ public sealed class MateStateTests
     private static void Tap(Window window, string words)
     {
         var button = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Equals(b.Content, words));
+        Fingers.Draw(window);
         var spot = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();

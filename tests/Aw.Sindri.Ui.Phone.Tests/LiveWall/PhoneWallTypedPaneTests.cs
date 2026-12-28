@@ -78,6 +78,7 @@ public sealed class PhoneWallTypedPaneTests
 
     private static void Tap(WallScreen wall, Control control)
     {
+        Fingers.Draw(wall.Window);
         var at = wall.Area(control).Center;
         wall.Window.TouchEnd(wall.Window.TouchBegin(at), at);
         Dispatcher.UIThread.RunJobs();

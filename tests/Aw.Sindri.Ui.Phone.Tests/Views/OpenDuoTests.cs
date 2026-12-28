@@ -140,6 +140,7 @@ public sealed class OpenDuoTests : IDisposable
     {
         var (window, tab) = await NeedsYou(Open, Asked(1), Asked(2));
         var row = RowButtons(window)[1];
+        Fingers.Draw(window);
         var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
 
         var finger = window.TouchBegin(at);

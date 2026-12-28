@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -39,8 +38,7 @@ public sealed partial class TitleRowTests
         var back = open ? "Hide terminal" : "Chat";
         for (var i = 0; i < 500; i++)
         {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Fingers.Draw(window);
             var under = Assert.IsType<Visual>(window.InputHitTest(spot), exactMatch: false).GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault();
             // why: "Chat" is narrower than "Terminal", so on the closed phone there may be nothing under the finger
             Assert.True(under is null ? !open : string.Equals(under.Content as string, back, StringComparison.Ordinal), $"under the finger: {under?.Content ?? under?.Name}");
