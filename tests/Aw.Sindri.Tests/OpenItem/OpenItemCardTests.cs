@@ -15,6 +15,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Boards;
+using Aw.Sindri.Tests.StartSession;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.OpenItem;
@@ -173,8 +174,9 @@ public sealed class OpenItemCardTests : IDisposable
         var h = rig.H.Boards.Views;
         var launches = new LaunchViews(h.Views);
         _requests = new OpenRequests(h.Slice.Clock);
+        var agents = new AgentCatalog([AgentEntries.ClaudeCode]);
         var service = new OpenItemService(new OpenChecks(new ViewItemResolver(h.Views), launches, _requests, h.Slice.Clock, new LaunchCards(_launches, rig.Runs, h.Views)),
-            new OpenTarget(h.Slice.Profiles, launches, new AgentCatalog([AgentEntries.ClaudeCode]), new FixedLaunchSpend()),
+            new OpenTarget(h.Slice.Profiles, new AgentPicker(agents, new FakeStartChecks(), h.Slice.Profiles), agents, new FixedLaunchSpend()),
             h.Slice.Held, h.Slice.Store, h.Slice.Events, h.Slice.Ids, h.Slice.Callers);
         using var human = h.Slice.Callers.Enter(A.Caller().Human().Build());
 

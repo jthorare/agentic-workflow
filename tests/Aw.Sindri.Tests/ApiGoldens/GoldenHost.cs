@@ -200,6 +200,8 @@ public sealed class GoldenHost : IAsyncDisposable
             _ = services.Replace(ServiceDescriptor.Singleton<Host.Remote.ISleepGuard>(new NoSleepTool()));
             // why: the real one stats this computer's ~/.claude/projects, so a fixture's agent would have a conversation on one machine and none on another
             _ = services.Replace(ServiceDescriptor.Singleton<Core.Sessions.ITranscripts>(new FakeTranscripts()));
+            // why: the real one looks for this computer's agents and their logins, so the default agent of an item would depend on the machine
+            _ = services.Replace(ServiceDescriptor.Singleton<Core.Launch.IStartChecks>(new StartSession.FakeStartChecks { NotInstalled = { "antigravity" } }));
             _extra?.Invoke(services);
             _ = services.Replace(ServiceDescriptor.Singleton<IIdGenerator>(_ids));
             _ = services.Replace(ServiceDescriptor.Singleton<IProcessProbe>(new FakeProcessProbe(Pid)));

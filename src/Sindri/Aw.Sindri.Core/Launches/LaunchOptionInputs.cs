@@ -19,8 +19,8 @@ public sealed record LaunchOptionInputs
     /// <summary>The approved profile's launch settings, or null.</summary>
     public LaunchSettings? Settings { get; init; }
 
-    /// <summary>The newest started launch in the item's repo, or null (any item).</summary>
-    public AgentId? LastUsedInRepo { get; init; }
+    /// <summary>The first agent of the agreed order that can start here (<see cref="AgentPicker"/>), or null when none can.</summary>
+    public AgentId? First { get; init; }
 
     /// <summary>The item's repo path from the approved profile, or null.</summary>
     public string? RepoPath { get; init; }

@@ -6638,7 +6638,7 @@ static Aw.Sindri.Core.Launches.LaunchSessionEvents.FinalTokensBudget.get -> Syst
 static Aw.Sindri.Core.Launches.LaunchRules.InFlight(Aw.Sindri.Core.Launches.LaunchRow! row, System.DateTimeOffset now) -> bool
 Aw.Sindri.Core.Launches.LaunchBudgets
 Aw.Sindri.Core.Launches.LaunchRow.ArgvHash.get -> string?
-static Aw.Sindri.Core.Launches.LaunchTargetChoice.Choose(Aw.Sindri.Core.Launch.IAgentCatalog! catalog, Aw.Sindri.Core.Profile.LaunchSettings? launch, Aw.Sindri.Core.Ids.RepoName? repo, Aw.Sindri.Core.Launch.AgentId? lastUsed) -> Aw.Sindri.Core.Launch.AgentId?
+static Aw.Sindri.Core.Launches.LaunchTargetChoice.Choose(Aw.Sindri.Core.Launch.IAgentCatalog! catalog, Aw.Sindri.Core.Profile.LaunchSettings? launch, Aw.Sindri.Core.Ids.RepoName? repo) -> Aw.Sindri.Core.Launch.AgentId?
 static Aw.Sindri.Core.Launches.LaunchTargetChoice.Fallback.get -> Aw.Sindri.Core.Launch.AgentId
 Aw.Sindri.Core.Launches.ILaunchViews
 Aw.Sindri.Core.Launches.LaunchRow.ReportedSessionId.get -> Aw.Sindri.Core.Ids.SessionId?
@@ -7175,8 +7175,8 @@ Aw.Sindri.Core.Launches.LaunchOptionInputs.InCatalog.get -> System.Func<Aw.Sindr
 Aw.Sindri.Core.Launches.LaunchOptionInputs.InCatalog.init -> void
 Aw.Sindri.Core.Launches.LaunchOptionInputs.Item.get -> Aw.Sindri.Core.Views.ItemRow!
 Aw.Sindri.Core.Launches.LaunchOptionInputs.Item.init -> void
-Aw.Sindri.Core.Launches.LaunchOptionInputs.LastUsedInRepo.get -> Aw.Sindri.Core.Launch.AgentId?
-Aw.Sindri.Core.Launches.LaunchOptionInputs.LastUsedInRepo.init -> void
+Aw.Sindri.Core.Launches.LaunchOptionInputs.First.get -> Aw.Sindri.Core.Launch.AgentId?
+Aw.Sindri.Core.Launches.LaunchOptionInputs.First.init -> void
 Aw.Sindri.Core.Launches.LaunchOptionInputs.LaunchOptionInputs() -> void
 Aw.Sindri.Core.Launches.LaunchOptionInputs.Launches.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launches.LaunchRow!>!
 Aw.Sindri.Core.Launches.LaunchOptionInputs.Launches.init -> void

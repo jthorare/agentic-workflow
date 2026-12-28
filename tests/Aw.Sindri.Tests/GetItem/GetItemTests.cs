@@ -15,6 +15,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Items;
 using Aw.Sindri.Tests.Sessions;
+using Aw.Sindri.Tests.StartSession;
 
 namespace Aw.Sindri.Tests.GetItem;
 
@@ -154,7 +155,8 @@ public sealed class GetItemTests
         await _q.Item('1', "Ship it", repo: "web");
         using var entered = _q.Human();
         var slice = _q.Views.Slice;
-        var real = new ItemLaunchSource(new LaunchViews(_q.Views.Views), new LaunchTargetsReader(slice.Store, slice.Events, slice.Profiles, new FixedLaunchSpend(), _q.Views.Progress), slice.Profiles, new AgentCatalog(SessionData.Agents), slice.Clock);
+        var agents = new AgentCatalog(SessionData.Agents);
+        var real = new ItemLaunchSource(new LaunchViews(_q.Views.Views), new LaunchTargetsReader(slice.Store, slice.Events, slice.Profiles, new FixedLaunchSpend(), _q.Views.Progress), slice.Profiles, agents, new AgentPicker(agents, new FakeStartChecks(), slice.Profiles), slice.Clock);
         var service = new GetItemService(new ViewItemResolver(_q.Views.Views), _q.Views.Progress, slice.Callers, real, _q.Views.Views);
         slice.Profiles.Live = SindriErrors.ProfileInvalid.With("/home/thor/profile.yaml: line 3: unknown key 'tennant'");
 

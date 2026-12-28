@@ -32,7 +32,7 @@ internal sealed class MateOwnerChoices(IProfileSource? profile, IStandingInstruc
         }
 
         var workflow = loaded.Value.Profile.Workflow;
-        return (MapTarget(workflow?.Agent?.Target), workflow?.Poll?.ObserveBoardPrs == true);
+        return (Allowed(loaded.Value.Profile, MapTarget(workflow?.Agent?.Target)), workflow?.Poll?.ObserveBoardPrs == true);
     }
 
     /// <summary>Sindri's own words with the owner's general text after them.</summary>
@@ -49,6 +49,10 @@ internal sealed class MateOwnerChoices(IProfileSource? profile, IStandingInstruc
         var texts = await standing.Read(board: null, cancellationToken).ConfigureAwait(false);
         return texts.IsError ? texts.Error : texts.Value.Appended(prompt);
     }
+
+    // why: the Mate has no other agent to wait for, so one the key leaves out gives way to the first of the order
+    private static AgentId Allowed(SindriProfile profile, AgentId target) =>
+        AgentUse.Allows(profile, target) ? target : AgentOrder.Agents.Where(a => AgentUse.Allows(profile, a)).Append(target).First();
 
     private static AgentId MapTarget(AgentId? target) => target?.Value switch
     {

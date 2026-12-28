@@ -16,6 +16,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.StartSession;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.OpenItem;
@@ -44,11 +45,14 @@ public sealed class OpenItemTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private readonly FakeStartChecks _checks = new() { NotInstalled = { "antigravity" } };
+
     private OpenItemService Service(params AgentEntry[] catalog)
     {
+        var agents = new AgentCatalog(catalog.Length == 0 ? [AgentEntries.ClaudeCode, AgentEntries.Codex] : catalog);
         var launches = new LaunchViews(_h.Views);
         return new(new OpenChecks(new ViewItemResolver(_h.Views), launches, _requests, _h.Slice.Clock, new LaunchCards(new FakeGraphLaunchRuns(), new InMemoryWorkflowRunStore(_h.Slice.Clock), _h.Views)),
-            new OpenTarget(_h.Slice.Profiles, launches, new AgentCatalog(catalog.Length == 0 ? [AgentEntries.ClaudeCode, AgentEntries.Codex] : catalog), _gatedSpend ?? _spend),
+            new OpenTarget(_h.Slice.Profiles, new AgentPicker(agents, _checks, _h.Slice.Profiles), agents, _gatedSpend ?? _spend),
             _h.Slice.Held, _h.Slice.Store, _h.Slice.Events, _h.Slice.Ids, _h.Slice.Callers);
     }
 
@@ -179,6 +183,18 @@ public sealed class OpenItemTests : IDisposable
         var result = await Service().Handle(A.OpenItemRequest().Build(), Token);
 
         Expect.Equal(_claude, result.Value.Target);
+    }
+
+    [Fact]
+    public async Task Without_a_default_the_first_agent_of_the_order_opens_the_item()
+    {
+        await Seed();
+        _checks.NotInstalled.Clear();
+        using var entered = Human();
+
+        var result = await Service(AgentEntries.Codex, AgentEntries.ClaudeCode, AgentEntries.Antigravity).Handle(A.OpenItemRequest().Build(), Token);
+
+        Expect.Equal(("antigravity", "default"), (result.Value.Target.Value, result.Value.ChosenBy));
     }
 
     [Fact]

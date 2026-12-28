@@ -27,7 +27,7 @@
       "resume"
     ],
     "defaultTarget": "claude-code",
-    "chosenBy": "lastUsed",
+    "chosenBy": "builtIn",
     "attach": {
       "target": "claude-code",
       "tabTitle": "sindri ITM-00000000000000000000000000000006",

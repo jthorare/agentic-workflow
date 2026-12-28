@@ -73,15 +73,8 @@ public static class LaunchOptions
 
     private static LaunchRow? ResumableFor(LaunchOptionInputs inputs) => LaunchRules.ResumeCandidate(inputs.Launches);
 
-    private static (AgentId Target, string ChosenBy) Choose(LaunchOptionInputs inputs)
-    {
-        if (inputs.LastUsedInRepo is { } last && inputs.InCatalog(last))
-        {
-            return (last, "lastUsed");
-        }
-
-        return ProfileDefault(inputs) is { } named ? (named, "profile") : (LaunchTargetChoice.Fallback, "builtIn");
-    }
+    private static (AgentId Target, string ChosenBy) Choose(LaunchOptionInputs inputs) =>
+        ProfileDefault(inputs) is { } named ? (named, "profile") : (inputs.First ?? LaunchTargetChoice.Fallback, "builtIn");
 
     private static AgentId? ProfileDefault(LaunchOptionInputs inputs)
     {

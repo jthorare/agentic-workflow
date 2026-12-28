@@ -1,5 +1,4 @@
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -9,14 +8,14 @@ namespace Aw.Sindri.Features.OpenItem;
 
 /// <summary>
 /// Which agent an open runs and whether its daily budget allows it (UI spec E-1, X15, screens spec E-28). The agent is the click, else the addressed
-/// session's, else the first of the repo's last used, the repo's default, the profile's default and Claude Code that this box's catalog has. The click
+/// session's, else the repo's default or the profile's default that this box's catalog has, else the first agent of the agreed order that can start here. The click
 /// is not checked against the catalog: the launcher answers SND-LAUNCH-003 for it. An attach starts no process, so the budget doesn't gate it.
 /// </summary>
 /// <param name="approvals">The approved profile: launch defaults and budgets.</param>
-/// <param name="launches">The 'launches' view, for the repo's last used agent.</param>
+/// <param name="picker">The agent when nobody chose one.</param>
 /// <param name="catalog">This box's agent catalog.</param>
 /// <param name="spend">What each agent has spent today.</param>
-internal sealed class OpenTarget(IApprovedProfile approvals, ILaunchViews launches, IAgentCatalog catalog, ILaunchSpend spend)
+internal sealed class OpenTarget(IApprovedProfile approvals, AgentPicker picker, IAgentCatalog catalog, ILaunchSpend spend)
 {
     private const string BudgetSoft = "budget-soft";
 
@@ -62,26 +61,13 @@ internal sealed class OpenTarget(IApprovedProfile approvals, ILaunchViews launch
             return (session.Target, "default");
         }
 
-        var lastUsed = await LastUsed(repo, cancellationToken).ConfigureAwait(false);
-        if (lastUsed.IsError)
+        if (LaunchTargetChoice.Choose(catalog, launch, repo) is { } chosen)
         {
-            return lastUsed.Error;
+            return (chosen, "default");
         }
 
-        return LaunchTargetChoice.Choose(catalog, launch, repo, lastUsed.Value) is { } chosen
-            ? (chosen, "default")
-            : SindriErrors.LaunchAgentMissing.With("no agent of the default rules is in the catalog (fix: run `sindri launch show`, or pick one with --agent)");
-    }
-
-    private async ValueTask<Result<AgentId?>> LastUsed(RepoName? repo, CancellationToken cancellationToken)
-    {
-        if (repo is not { } named)
-        {
-            return (AgentId?)null;
-        }
-
-        var recent = await launches.ForRepo(named, cancellationToken).ConfigureAwait(false);
-        return recent.IsError ? recent.Error : recent.Value.FirstOrDefault(static row => row.State == LaunchState.Started)?.Target;
+        var first = await picker.First(cancellationToken).ConfigureAwait(false);
+        return first.IsError ? first.Error : (first.Value.Agent, "default");
     }
 
     private async ValueTask<Result<LaunchBudgetState>> Budget(AgentId target, AgentSettings? agents, CancellationToken cancellationToken)

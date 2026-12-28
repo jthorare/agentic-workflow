@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -129,13 +130,15 @@ public sealed class LaunchOptionsTests
     }
 
     [Fact]
-    public void Default_target_follows_last_used_then_profile_then_builtin()
+    public void Default_target_is_the_profiles_then_the_first_of_the_order()
     {
         var builtIn = For(Item());
-        var lastUsed = LaunchOptions.For(new LaunchOptionInputs { Item = Item(), Launches = [], InCatalog = static _ => true, Now = _now, LastUsedInRepo = AgentId.From("codex") });
+        var first = LaunchOptions.For(new LaunchOptionInputs { Item = Item(), Launches = [], InCatalog = static _ => true, Now = _now, First = AgentId.From("codex") });
+        var profile = LaunchOptions.For(new LaunchOptionInputs { Item = Item(), Launches = [], InCatalog = static _ => true, Now = _now, First = AgentId.From("codex"), Settings = new LaunchSettings(Default: AgentId.From("antigravity")) });
 
         Assert.Equal(("claude-code", "builtIn"), (builtIn.DefaultTarget.Value, builtIn.ChosenBy));
-        Assert.Equal(("codex", "lastUsed"), (lastUsed.DefaultTarget.Value, lastUsed.ChosenBy));
+        Assert.Equal(("codex", "builtIn"), (first.DefaultTarget.Value, first.ChosenBy));
+        Assert.Equal(("antigravity", "profile"), (profile.DefaultTarget.Value, profile.ChosenBy));
     }
 
     [Fact]
