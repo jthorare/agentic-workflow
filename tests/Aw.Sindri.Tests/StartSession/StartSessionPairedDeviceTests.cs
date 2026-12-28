@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
@@ -59,5 +60,32 @@ public sealed class StartSessionPairedDeviceTests : IDisposable
         Assert.True(refused.IsError);
         Assert.Equal(SindriErrors.AuthRefused.Code, refused.Error.Code);
         Assert.Empty(_r.Host.Started);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_paired_device_is_told_of_a_gone_folder_without_its_path()
+    {
+        _r.Checks.Folders.Clear();
+        using var phone = AsPhone();
+
+        var refused = await _r.Service().Handle(Request(), Token);
+
+        Assert.True(refused.IsError);
+        Assert.Equal(SindriErrors.AgentRepoUnusable.Code, refused.Error.Code);
+        Assert.Contains("demo", refused.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(StartRig.RepoPath, refused.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_paired_device_is_told_of_a_failed_worktree_without_gits_line()
+    {
+        _r.Worktrees.MakeFails = KernelErrors.Unavailable.With("fatal: '/work/demo/.wt' is already checked out");
+        using var phone = AsPhone();
+
+        var failed = await _r.Service().Handle(Request() with { Worktree = true }, Token);
+
+        Assert.True(failed.IsError);
+        Assert.Equal(SindriErrors.AgentStartFailed.Code, failed.Error.Code);
+        Assert.DoesNotContain("/work/", failed.Error.Message, StringComparison.Ordinal);
     }
 }
