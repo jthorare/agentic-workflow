@@ -69,8 +69,8 @@ public sealed class UntrustedTextPromptTests
 
         var capped = UntrustedText.CappedPrompt(prompt, 4_000);
 
-        Assert.InRange(capped.Length, 4_000, 4_050);
-        Assert.EndsWith(prompt[^2_000..], capped, StringComparison.Ordinal);
+        Assert.EndsWith("\n</diff>\nReply.", capped, StringComparison.Ordinal);
+        Assert.DoesNotContain("dddd", capped, StringComparison.Ordinal);
     }
 
     [Fact]
