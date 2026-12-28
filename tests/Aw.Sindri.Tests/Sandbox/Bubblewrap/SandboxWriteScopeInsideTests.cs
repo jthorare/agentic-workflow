@@ -43,6 +43,26 @@ public sealed class SandboxWriteScopeInsideTests
     }
 
     [Fact]
+    public async Task A_step_reads_its_own_cards_file_and_not_another_cards()
+    {
+        using var box = NewBox();
+        var home = box.WriteScope().Host.SindriHome;
+        var (own, other) = (Path.Combine(home, "attachments", "crd-a"), Path.Combine(home, "attachments", "crd-b"));
+        foreach (var folder in new[] { own, other })
+        {
+            _ = Directory.CreateDirectory(folder);
+            await File.WriteAllTextAsync(Path.Combine(folder, "att.txt"), "seen-" + Path.GetFileName(folder), TestContext.Current.CancellationToken);
+        }
+
+        var ran = await RunInside(box, $"cat {Quote(own + "/att.txt")}; echo; cat {Quote(other + "/att.txt")}; echo \"other=$?\"; echo x > {Quote(own + "/new")}; echo \"write=$?\"", attachments: own);
+
+        Assert.Contains("seen-crd-a", ran.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("seen-crd-b", ran.Output, StringComparison.Ordinal);
+        Assert.Matches("other=[1-9]", ran.Output);
+        Assert.Matches("write=[1-9]", ran.Output);
+    }
+
+    [Fact]
     public async Task Another_ref_can_not_be_written_from_inside()
     {
         using var box = NewBox();
@@ -156,12 +176,12 @@ public sealed class SandboxWriteScopeInsideTests
 
     // Plans the box's write-scope request, starts the launch's egress forwarders and runs 'sh -c script' wrapped, on a private tmux server. Output and exit code come back through files.
     // 'reshape' turns the planned launch into what runs, such as 'sandbox exec''s reproduction of it.
-    private static async Task<Ran> RunInside(SandboxBox box, string script, Func<SandboxPlan, SandboxPlan>? reshape = null)
+    private static async Task<Ran> RunInside(SandboxBox box, string script, Func<SandboxPlan, SandboxPlan>? reshape = null, string? attachments = null)
     {
         using var tmux = new PrivateTmux();
         var ct = TestContext.Current.CancellationToken;
         var sandbox = BubblewrapBox.Create();
-        var plan = sandbox.Plan(box.WriteScope());
+        var plan = sandbox.Plan(box.WriteScope() with { Attachments = attachments });
         Assert.True(plan.IsSuccess, plan.IsError ? plan.Error.ToString() : null);
 
         var running = reshape is null ? plan.Value : reshape(plan.Value);

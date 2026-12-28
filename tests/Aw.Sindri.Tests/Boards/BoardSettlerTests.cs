@@ -73,6 +73,98 @@ public sealed class BoardSettlerTests
     }
 
     [Fact]
+    public async Task A_tracked_tree_with_an_agent_in_a_folder_of_it_stays_and_the_card_names_the_agent()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        rig.Sessions = rig.Seen(Path.Combine(tree.Path, "src"));
+
+        var settled = await rig.Settle(run, card);
+
+        await SettledButKept(rig, card, settled, tree.Path);
+        var note = Assert.Single((await rig.Cards.H.Detail(card)).History, l => string.Equals(l.Target, "evidence:" + tree.Path, StringComparison.Ordinal));
+        Assert.Contains("claude-code/s-1", note.From, StringComparison.Ordinal);
+    }
+
+    // why a link: the agent's folder is named through one (macOS names every temp folder so), and a folder that is gone or can't be read has no real path of its own
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_tracked_tree_stays_when_the_agents_folder_in_it_is_named_through_a_link_and_is_gone_or_cant_be_read(bool made)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the folder's mode is a Unix one");
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        var link = tree.Path + "-link";
+        var folder = Path.Combine(tree.Path, "work");
+        _ = Directory.CreateSymbolicLink(link, tree.Path);
+        if (made && !OperatingSystem.IsWindows())
+        {
+            _ = Directory.CreateDirectory(folder);
+            File.SetUnixFileMode(folder, UnixFileMode.None);
+        }
+
+        rig.Sessions = rig.Seen(Path.Combine(link, "work"));
+
+        try
+        {
+            var settled = await rig.Settle(run, card);
+
+            await SettledButKept(rig, card, settled, tree.Path);
+            Assert.Contains("claude-code/s-1", Assert.Single(settled.Value.Kept), StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(folder) && !OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
+            File.Delete(link);   // why not Directory.Delete: it throws for a link whose folder is gone, and hides the assertion
+        }
+    }
+
+    [Fact]
+    public async Task A_clean_tracked_tree_that_a_process_works_in_stays_and_the_answer_says_so()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        using var holder = Process.Start(new ProcessStartInfo("sleep", ["60"]) { WorkingDirectory = tree.Path, UseShellExecute = false })!;   // why: Start returns a process for a command it found
+
+        try
+        {
+            var settled = await rig.Settle(run, card);
+
+            await SettledButKept(rig, card, settled, tree.Path);
+            Assert.Contains("still works in", Assert.Single(settled.Value.Kept), StringComparison.Ordinal);
+        }
+        finally
+        {
+            holder.Kill();
+            await holder.WaitForExitAsync(Token);
+        }
+    }
+
+    [Fact]
+    public async Task A_file_that_appears_after_the_settle_looked_still_keeps_a_tracked_tree()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (card, run) = await Ready(rig);
+        var tree = await rig.Tree();
+        await rig.Ignore(".env");
+        rig.Trees.LateFile = ".env";
+
+        var settled = await rig.Settle(run, card);
+
+        await SettledButKept(rig, card, settled, tree.Path);
+        Assert.True(File.Exists(Path.Combine(tree.Path, ".env")));
+    }
+
+    [Fact]
     public async Task A_tracked_tree_whose_only_ignored_files_are_build_output_is_removed()
     {
         using var rig = await BoardSettleRig.Start();

@@ -19,4 +19,11 @@ public interface ICardRuns
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, also when the run ended meanwhile; or why the cancel was not delivered.</returns>
     public ValueTask<Result<Unit>> Cancel(WorkflowRunId run, string by, CancellationToken cancellationToken);
+
+    /// <summary>Cancels a run only while it still waits for its turn; a run that started is left running.</summary>
+    /// <param name="run">The run.</param>
+    /// <param name="by">Who asks.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Success when the run is cancelled, has started or has ended.</returns>
+    public ValueTask<Result<Unit>> CancelQueued(WorkflowRunId run, string by, CancellationToken cancellationToken);
 }

@@ -16,11 +16,12 @@ public sealed class FakeFleetStates : IFleetStates
     /// <summary>How many times either <see cref="Read(CancellationToken)"/> overload was called.</summary>
     public int ReadCalls { get; private set; }
 
-    /// <summary>Adds a state file.</summary>
+    /// <summary>Writes a state file; as on disk, a session has one, so it takes the place of the session's file before it.</summary>
     /// <param name="file">The file.</param>
     /// <returns>These states.</returns>
     public FakeFleetStates With(FleetStateFile file)
     {
+        _ = _files.RemoveAll(f => f.Provider.Equals(file.Provider) && f.Session.Equals(file.Session));
         _files.Add(file);
         return this;
     }

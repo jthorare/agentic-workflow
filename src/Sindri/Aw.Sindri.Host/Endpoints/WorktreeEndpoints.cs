@@ -9,14 +9,14 @@ namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
 /// The worktree manager's routes (D13): GET /sindri/worktrees[?repo=&amp;stale=true] lists tracked worktrees and untracked ones, POST /sindri/worktrees '{branch, repo?, issue?, base?}' makes one (base: a commit, a branch or 'origin/&lt;branch&gt;'; SND-WT-008 when unknown), DELETE /sindri/worktrees/{worktreeId}
-/// removes one (never forced; SND-WT-004 for changes) and POST /sindri/worktrees/sweep '{repo?, apply}' lists or removes the clean merged ones (a person or an agent session). A session works on its own repo and its own worktrees.
+/// removes one (never forced; SND-WT-004 for changes) and POST /sindri/worktrees/sweep '{repo?, apply}' lists or removes the clean merged ones (a person or an agent session; a session: only the ones it made). A session works on its own repo and its own worktrees.
 /// </summary>
 internal static class WorktreeEndpoints
 {
     internal static RouteGroupBuilder MapWorktreeReads(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/worktrees", static async (string? repo, bool? stale, IService<ListWorktreesRequest, ListWorktreesResponse> service, CancellationToken ct)
-            => (await service.Handle(new ListWorktreesRequest(repo, stale == true), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapGet("/worktrees", static async (string? repo, bool? stale, bool? cached, IService<ListWorktreesRequest, ListWorktreesResponse> service, CancellationToken ct)
+            => (await service.Handle(new ListWorktreesRequest(repo, stale == true, cached == true), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 

@@ -1,6 +1,5 @@
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Facade;
-using Aw.CodeIndex.Core.Model;
 using Aw.Sindri.Core;
 using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Host.Text;
@@ -39,7 +38,7 @@ internal sealed class CodeIndexVerbs(ControlPlaneClient client, Output output)
     {
         var status = await client.Get<CodeIndexStatusView>("/sindri/code-index/status" + Query(("repo", o.Repo)), ct).ConfigureAwait(false);
         return status.IsError ? await Failed(status.Error).ConfigureAwait(false)
-            : await Answer(status.Value.Body, CodeIndexText.Status(status.Value.Value), o.Json, status.Value.Value.Repos.All(static r => r.State == IndexState.Ok) ? 0 : 1).ConfigureAwait(false);
+            : await Answer(status.Value.Body, CodeIndexText.Status(status.Value.Value), o.Json, status.Value.Value.Repos.All(r => CodeIndexText.Fine(status.Value.Value, r)) ? 0 : 1).ConfigureAwait(false);
     }
 
     private async Task<int> Symbols(Options o, CancellationToken ct)

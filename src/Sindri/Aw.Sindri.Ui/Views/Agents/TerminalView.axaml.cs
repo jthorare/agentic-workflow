@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Agents;
 
@@ -124,7 +125,21 @@ internal sealed partial class TerminalView : UserControl
         {
             _ = PasteClipboard(vm);
         }
+        else if (TerminalKeyNames.IsPictureKey(name))
+        {
+            _ = AttachOrKey(vm, name, symbol);
+        }
         else
+        {
+            PaneKeyPressed?.Invoke(this, new TerminalKeyEventArgs(name, symbol));
+        }
+    }
+
+    // Ctrl+V is the agent's own key: only a picture or a file on the clipboard takes it, any other clipboard sends the key on as before.
+    private async Task AttachOrKey(TerminalViewViewModel vm, string name, string? symbol)
+    {
+        var version = vm.TargetVersion;
+        if (!await TerminalFiles.TryAttach(vm, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && IsSamePasteTarget(vm, version))
         {
             PaneKeyPressed?.Invoke(this, new TerminalKeyEventArgs(name, symbol));
         }
@@ -137,6 +152,11 @@ internal sealed partial class TerminalView : UserControl
     {
         var target = vm.Target?.Key;
         var version = vm.TargetVersion;
+        if (await TerminalFiles.TryAttach(vm, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true))
+        {
+            return;
+        }
+
         string? text;
         try
         {

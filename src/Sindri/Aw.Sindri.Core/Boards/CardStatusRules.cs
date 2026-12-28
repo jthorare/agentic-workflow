@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Core.Boards;
@@ -33,7 +34,8 @@ public static class CardStatusRules
 
         if (facts.AtWork || Works(live))
         {
-            return Running(facts, live);
+            // why: the line is the agent's, so it names the run's step only when that agent is one of the run's own
+            return Running(facts, live?.SeatWait is { } wait && !CardWaits.IsOtherStep(wait.Reason) ? null : live);
         }
 
         return live is null ? Resting(facts) : Waiting(live);
@@ -42,7 +44,7 @@ public static class CardStatusRules
     private static BoardCardRunSummary? Live(BoardCardRunSummary? run) => run is not null && RunWords.IsActive(run.Status) ? run : null;
 
     // running, at a step that does something; a queued run has not started
-    private static bool Works([NotNullWhen(true)] BoardCardRunSummary? live) => live is { Parked: false } && Is(live, WorkflowRunStatus.Running);
+    private static bool Works([NotNullWhen(true)] BoardCardRunSummary? live) => live is { Parked: false, SeatWait: null } && Is(live, WorkflowRunStatus.Running);
 
     private static DateTimeOffset? Began(BoardCardRunSummary live) =>
         live.CurrentStepStartedAt ?? (live.StartedAt == default ? null : live.StartedAt);
@@ -57,12 +59,36 @@ public static class CardStatusRules
 
     private static CardStatus Waiting(BoardCardRunSummary live)
     {
-        var at = At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting", live, Is(live, WorkflowRunStatus.Queued) ? null : Began(live));
+        if (Is(live, WorkflowRunStatus.Queued))
+        {
+            return At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting for its turn: the workflow is working on another card", live, since: null);
+        }
+
+        var at = At(CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting", live, Began(live));
+        if (live.SeatWait is { } wait)
+        {
+            return at with { Line = Line(wait.Reason), Since = wait.Since };
+        }
+
         return at.Stage is { } stage ? at with { Line = Line($"Waiting · {stage}") } : at;
     }
 
     // rows 8 to 11: nothing runs and nothing waits
-    private static CardStatus Resting(CardFacts facts) => facts.Finished ? Finished(facts) : AfterLastRun(facts.Run);
+    // why: work left in the background is said only where the card would else say Idle, so a failed or finished card keeps its word.
+    // Its colour is quiet; a dev server never ends, and the card must not look busy for ever
+    private static CardStatus Resting(CardFacts facts) => facts switch
+    {
+        { Finished: true } => Finished(facts),
+        { BackgroundSince: { } since } when EndedInIdle(facts.Run) => New(CardStatusWord.Running, CardStatusTone.Quiet, "Running · work runs in the background", since),
+        _ => AfterLastRun(facts.Run),
+    };
+
+    // no run, one that was cancelled, or one that did its work
+    private static bool EndedInIdle(BoardCardRunSummary? run) => run is null || (!Is(run, WorkflowRunStatus.Failed) && NotDoneOutcome(run) is null);
+
+    // what a run that succeeded said, when that was not that the work is done
+    private static RunOutcome? NotDoneOutcome(BoardCardRunSummary run) =>
+        Is(run, WorkflowRunStatus.Succeeded) && run.Outcome is { } said && !said.SaysDone() ? said : null;
 
     private static CardStatus Finished(CardFacts facts) => facts switch
     {
@@ -83,7 +109,7 @@ public static class CardStatusRules
             return New(CardStatusWord.Stopped, CardStatusTone.Failed, $"Stopped · {run.CurrentStepTitle ?? run.Workflow} failed", run.EndedAt);
         }
 
-        return Is(run, WorkflowRunStatus.Succeeded) && run.Outcome is { } said && !said.SaysDone()
+        return NotDoneOutcome(run) is { } said
             ? NotDone(said, run.EndedAt)
             : New(CardStatusWord.Idle, CardStatusTone.Quiet, $"Idle · last: {LastStep(run)}, {Ended(run)}", run.EndedAt);
     }

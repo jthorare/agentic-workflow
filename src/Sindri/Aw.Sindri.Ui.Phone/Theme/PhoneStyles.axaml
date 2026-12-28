@@ -29,6 +29,10 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- Beside a page's buttons a name stops growing early: at the largest text it would show a letter or none. -->
+  <Style Selector="TextBlock.phone-title.beside">
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Beside}" />
+  </Style>
   <Style Selector="TextBlock.phone-strong">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
     <Setter Property="FontWeight" Value="Medium" />
@@ -223,11 +227,8 @@
   </Style>
   <Style Selector="Border.banner.error"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
   <Style Selector="Border.banner.error TextBlock.banner-words"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
-  <!-- The terminal's sentence and its buttons stop growing where the banner's do: over them is the terminal. -->
+  <!-- The terminal's sentences stop growing where the banner's do, as its buttons do (PhoneButtons.axaml). -->
   <Style Selector="DockPanel.terminal l|BesideOrUnder > TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
-  </Style>
-  <Style Selector="DockPanel.terminal l|BesideOrUnder :is(Button)">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
   </Style>
   <Style Selector="DockPanel.content:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
@@ -243,12 +244,18 @@
   </Style>
 
   <Style Selector="TextBox.phone">
+    <Setter Property="v:CaretInView.OnFold" Value="True" />
     <Setter Property="MinHeight" Value="48" />
     <Setter Property="Padding" Value="12,0" />
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+  </Style>
+  <!-- The scroll bar lies over the box's right edge, so the words of a box that wraps keep clear of its 16 points. The room is always kept: a
+       bar that took its place only when needed would wrap the words anew after the cursor had been put in view. A one-line box has no such bar. -->
+  <Style Selector="TextBox.phone[TextWrapping=Wrap] /template/ ScrollViewer#PART_ScrollViewer">
+    <Setter Property="Padding" Value="0,0,16,0" />
   </Style>
   <StyleInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneButtons.axaml" />
 </Styles>

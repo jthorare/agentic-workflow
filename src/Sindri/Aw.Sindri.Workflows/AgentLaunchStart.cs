@@ -116,7 +116,7 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
 
     private async Task<(LaunchRequest Request, AgentLaunched? Failure)> PickModel(LaunchRequest request, CancellationToken cancellationToken)
     {
-        if (picker is null || request.Node is null || request.Step is not { Model: null } step)
+        if (picker is null || request.Node is null || request.Mode == LaunchMode.Resume || request.Step is not { Model: null } step)
         {
             return (request, null);
         }

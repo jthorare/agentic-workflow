@@ -22,6 +22,9 @@ internal sealed class Draft : ObservableObject
     /// <summary>Gets a value indicating whether the question changed since it was typed.</summary>
     public bool Changed { get; private set; }
 
+    /// <summary>Gets or sets what is told when <see cref="Changed"/> turns.</summary>
+    internal Action? Turned { get; set; }
+
     /// <summary>Gets the line that says so, or null.</summary>
     public string? Note => Changed ? PhoneLabels.QuestionChanged : null;
 
@@ -41,9 +44,14 @@ internal sealed class Draft : ObservableObject
     /// <param name="changed">Whether the question changed since.</param>
     internal void Flag(bool changed)
     {
+        var turned = Changed != changed;
         Changed = changed;
         OnChanged(nameof(Changed));
         OnChanged(nameof(Note));
         OnChanged(nameof(CanSend));
+        if (turned)
+        {
+            Turned?.Invoke();
+        }
     }
 }

@@ -24,6 +24,8 @@
   <ItemGroup>
     <!-- JetBrains Mono (OFL 1.1, Theme/Fonts/OFL.txt), embedded for Theme/Tokens.axaml's Font.Mono. -->
     <AvaloniaResource Include="Theme/Fonts/*.ttf" />
+    <!-- Desktop window icon (Alt-Tab, taskbar, X11/Wayland titlebars). -->
+    <AvaloniaResource Include="Assets/sindri-icon.png" />
   </ItemGroup>
 
   <ItemGroup>

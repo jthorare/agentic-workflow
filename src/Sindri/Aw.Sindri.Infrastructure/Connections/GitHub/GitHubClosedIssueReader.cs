@@ -51,7 +51,10 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
         {
             if (await IsClosedAsync(IssueUri(target.Owner, target.Repo, target.Number), token, ct).ConfigureAwait(false))
             {
-                closed[target.Key] = 0;
+                foreach (var key in target.Keys)
+                {
+                    closed[key] = 0;
+                }
             }
         }).ConfigureAwait(false);
 
@@ -231,35 +234,31 @@ internal sealed class GitHubClosedIssueReader(IConnectionStore store, HttpClient
         return null;
     }
 
-    private static List<(string Key, string Owner, string Repo, int Number)> ParseTargets(IReadOnlyList<BoardIssueRef> issues)
+    private static List<(string[] Keys, string Owner, string Repo, int Number)> ParseTargets(IReadOnlyList<BoardIssueRef> issues)
     {
-        var list = new List<(string Key, string Owner, string Repo, int Number)>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var parsed = new List<(string Key, string Owner, string Repo, int Number)>();
         foreach (var issue in issues)
         {
-            if (TryParse(issue, out var owner, out var repo, out var number) && seen.Add(string.Create(CultureInfo.InvariantCulture, $"{owner}/{repo}#{number}")))
+            if (TryParse(issue, out var owner, out var repo, out var number))
             {
-                list.Add((issue.Key, owner, repo, number));
+                parsed.Add((issue.Key, owner, repo, number));
             }
         }
 
-        return list;
+        return [.. parsed
+            .GroupBy(static t => string.Create(CultureInfo.InvariantCulture, $"{t.Owner}/{t.Repo}#{t.Number}"), StringComparer.OrdinalIgnoreCase)
+            .Select(static g => (g.Select(static t => t.Key).ToArray(), g.First().Owner, g.First().Repo, g.First().Number))];
     }
 
     private static bool TryParse(BoardIssueRef issue, out string owner, out string repo, out int number)
     {
-        (owner, repo, number) = (string.Empty, string.Empty, 0);
-        if (string.IsNullOrWhiteSpace(issue.Repo) || !issue.Key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase))
+        (owner, repo) = (string.Empty, string.Empty);
+        if (!issue.TryGitHub(out var slug, out number) || string.IsNullOrWhiteSpace(slug))
         {
             return false;
         }
 
-        if (!int.TryParse(issue.Key[3..], NumberStyles.None, CultureInfo.InvariantCulture, out number) || number <= 0)
-        {
-            return false;
-        }
-
-        var parts = issue.Repo.Trim().Split('/');
+        var parts = slug.Split('/');
         if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0]) || string.IsNullOrWhiteSpace(parts[1]))
         {
             return false;

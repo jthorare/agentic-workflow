@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Attachments;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -8,6 +9,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.RerunWorkflowRun;
 using Aw.Sindri.Features.RunWorkflow;
+using Aw.Sindri.Features.TestWorkflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.RunWorkflow;
@@ -97,6 +99,21 @@ public sealed class CardGateSessionTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_run_a_runs_session_starts_on_its_card_names_that_run()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        _ = await rig.Callable(Child, 2);
+        var parent = (await rig.Fire(card, 1)).Value.RunId;
+        _launches.Record(A.FirstLaunchId, parent);
+        using var session = Session(rig);
+
+        var trigger = await Trigger(rig, (await Run(rig)).Value.Run);
+
+        Assert.Equal(parent.Value, (string?)JsonNode.Parse(trigger)!.AsObject()["launchRun"]);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_run_the_owner_starts_carries_no_card_and_asks_for_no_launch()
     {
         var rig = await CardGateRig.Start();
@@ -153,7 +170,10 @@ public sealed class CardGateSessionTests
 
         var again = await Rerun(rig, source);
 
-        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, again.Value.Run)));
+        var trigger = await Trigger(rig, again.Value.Run);
+        Assert.Equal(card, CardBoundRun.CardOf(trigger));
+        var caller = (await _launches.RunOf(A.FirstLaunchId, Token)).Value;
+        Assert.Equal(caller!.Value.Value, CardBoundRun.StartedBy(trigger));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -194,6 +214,169 @@ public sealed class CardGateSessionTests
         Assert.Equal(SindriErrors.GraphRunNotFound.Code, again.Error.Code);
         Assert.Empty((await rig.Runs.InFlight(CardGateRig.Workflow, Token)).Value);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_run_a_cards_own_agent_starts_is_bound_to_its_card()
+    {
+        var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card);
+        using var session = Session(rig);
+
+        var run = await Run(rig);
+
+        Assert.True(run.IsSuccess, run.IsError ? run.Error.Message : null);
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, run.Value.Run)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cards_own_agent_cannot_start_a_run_for_another_card()
+    {
+        var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
+        var own = await rig.Card("a");
+        var other = await rig.Card("b");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, own);
+        using var session = Session(rig);
+
+        var run = await Run(rig, $"{{\"cardId\":\"{other.Value}\"}}");
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, run.Error.Code);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_hands_off_or_removed_card_refuses_the_run_its_own_agent_starts(bool handsOff)
+    {
+        var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card);
+        var cards = rig.H.Cards(rig.Gate);
+        _ = handsOff
+            ? (await cards.SetHandsOff(new BoardCardFlagging(card, HandsOff: true), Token)).Value
+            : (await cards.SetRemoved(new BoardCardArchiving(card, Archived: true), Token)).Value;
+        using var session = Session(rig);
+
+        var run = await Run(rig);
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, run.Error.Code);
+        Assert.Empty((await rig.Runs.InFlight(CardGateRig.Workflow, Token)).Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cards_own_agent_cannot_re_run_another_cards_run()
+    {
+        var rig = await CardGateRig.Start();
+        var own = await rig.Card("a");
+        var other = await rig.Card("b");
+        var source = await Ended(rig, other, 1);
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, own);
+        using var session = Session(rig);
+
+        var again = await Rerun(rig, source);
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, again.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_re_run_by_a_cards_own_agent_takes_its_card()
+    {
+        var rig = await CardGateRig.Start();
+        var card = await rig.Card("a");
+        var source = await Ended(rig, card: null, 1);
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card);
+        using var session = Session(rig);
+
+        var again = await Rerun(rig, source);
+
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, again.Value.Run)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_cards_own_agent_cannot_test_with_another_cards_payload()
+    {
+        var rig = await CardGateRig.Start();
+        await Testable(rig);
+        var own = await rig.Card("a");
+        var other = await rig.Card("b");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, own);
+        using var session = Session(rig);
+
+        var tested = await Test(rig, $"{{\"cardId\":\"{other.Value}\"}}");
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, tested.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_test_run_by_a_cards_own_agent_takes_its_card()
+    {
+        var rig = await CardGateRig.Start();
+        await Testable(rig);
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card);
+        using var session = Session(rig);
+
+        var tested = await Test(rig, payload: null);
+
+        Assert.True(tested.IsSuccess, tested.IsError ? tested.Error.Message : null);
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, tested.Value.Run)));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_run_by_a_cards_own_agent_sees_its_files_only_when_Sindri_knows_the_card(bool known)
+    {
+        var rig = await CardGateRig.Start();
+        await Testable(rig);
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card, known);
+        using var session = Session(rig);
+
+        var tested = await Test(rig, $$"""{"cardId":"{{card.Value}}"}""");
+
+        Assert.True(tested.IsSuccess, tested.IsError ? tested.Error.Message : null);
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, tested.Value.Run)));   // hands-off finds it either way
+        Assert.Equal(known ? card : null, AttachmentCard.Of(await Trigger(rig, tested.Value.Run), beganTrigger: null));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_workflow_a_cards_own_agent_runs_sees_its_files_only_when_Sindri_knows_the_card(bool known)
+    {
+        var rig = await CardGateRig.Start();
+        _ = await rig.Callable(Child, 2);
+        var card = await rig.Card("a");
+        _launches.Record(A.FirstLaunchId, run: null);
+        _launches.Tie(A.FirstLaunchId, card, known);
+        using var session = Session(rig);
+
+        var ran = await Run(rig);
+
+        Assert.True(ran.IsSuccess, ran.IsError ? ran.Error.Message : null);
+        Assert.Equal(card, CardBoundRun.CardOf(await Trigger(rig, ran.Value.Run)));
+        Assert.Equal(known ? card : null, AttachmentCard.Of(await Trigger(rig, ran.Value.Run), beganTrigger: null));
+    }
+
+    // a workflow the test's checker accepts: the other tests' workflows hold block types it does not know
+    private static async Task Testable(CardGateRig rig) =>
+        _ = (await rig.Workflows.Create(WorkflowId.From("WF-" + new string('0', 31) + "7"), WorkflowSlug.From(Child), WorkflowWrites.WorkflowWriteRig.SampleGraph(), "owner", Token)).Value;
+
+    private ValueTask<Result<TestWorkflowResponse>> Test(CardGateRig rig, string? payload) =>
+        new TestWorkflowService(rig.Workflows, rig.Runs, rig.Starter, new FixtureChecker(), rig.H.Boards.Slice.Clock, rig.H.Boards.Slice.Callers, _launches)
+            .Handle(new TestWorkflowRequest(WorkflowSlug.From(Child), Revision: null, payload, TriggerEvent: null, Pins: null, WithModel: false, WithAgents: false, "session:s1"), Token);
 
     private static IDisposable Session(CardGateRig rig) => rig.H.Boards.Slice.Callers.Enter(A.Caller().Launched().Build());
 

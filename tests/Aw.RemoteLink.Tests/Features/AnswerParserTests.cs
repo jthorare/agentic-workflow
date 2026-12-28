@@ -25,6 +25,16 @@ public sealed class AnswerParserTests
         Assert.Equal("port in use", parsed.Value.ClosedReason);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(",\"closedCode\":\"SND-REMOTE-024\"", "SND-REMOTE-024")]
+    [InlineData("", null)]
+    public void A_status_gives_the_closed_code_and_an_older_sindri_gives_none(string field, string? code)
+    {
+        var parsed = _parser.ReadStatus("{\"enabled\":true,\"running\":true,\"listening\":false,\"closedReason\":null" + field + ",\"remotePort\":7411}");
+
+        Assert.Equal(code, parsed.Value.ClosedCode);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void A_status_with_a_malformed_install_id_reads_as_no_install_id()
     {

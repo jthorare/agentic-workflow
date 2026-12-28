@@ -43,7 +43,7 @@ public static class BoardRadarRules
         {
             (false, _, _) when idle >= Idle => BoardRadar.ConflictsIdle,
             (_, ReviewCi.Fail, _) when idle >= Idle => BoardRadar.CiFailingIdle,
-            (not false, not (ReviewCi.Fail or ReviewCi.Running), BoardReview.Approved) => BoardRadar.ReadyMerge,
+            (not false, not (ReviewCi.Fail or ReviewCi.Running or ReviewCi.Cancelled), BoardReview.Approved) => BoardRadar.ReadyMerge,
             (_, _, BoardReview.Waiting) when idle >= Idle => BoardRadar.ReviewWaiting,
             _ when idle >= stale => BoardRadar.StaleIdle,
             _ => null,

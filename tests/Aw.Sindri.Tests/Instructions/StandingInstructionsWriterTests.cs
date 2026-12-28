@@ -19,7 +19,7 @@ public sealed class StandingInstructionsWriterTests
         var callers = new FixedCallerContextAccessor(who switch
         {
             "session" => A.Caller().Session().Build(),
-            "mate" => A.Caller().Build() with { IsMate = true, HoldsHomeToken = true },
+            "mate" => A.Caller().Mate().Build(),
             _ => A.Caller().Build() with { Class = CallerClass.RemoteHuman },
         });
         var store = new FakeStandingInstructions();

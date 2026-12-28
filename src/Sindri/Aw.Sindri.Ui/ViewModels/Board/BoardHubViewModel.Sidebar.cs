@@ -188,10 +188,22 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
+    // why: LIVE AGENTS lists a card for its seat too, and a board read that changed nothing redraws nothing
+    private void ListAgentsAgain() => RebuildSidebarAgents([.. Columns.SelectMany(static c => c.All)]);
+
+    private void Unseat(BoardCardViewModel leaving)
+    {
+        if (leaving.SeatSession is not null)
+        {
+            leaving.SeatSession = null;
+            ListAgentsAgain();
+        }
+    }
+
     private void RebuildSidebarAgents(IReadOnlyList<BoardCardViewModel> cards)
     {
         var entries = new List<BoardAgentEntry>();
-        foreach (var card in cards.Where(static c => c.SessionCount > 0 || c.CanOpenInRex))
+        foreach (var card in cards.Where(static c => !c.AgentEnded && (c.SessionCount > 0 || c.CanOpenInRex)))
         {
             var entry = SidebarAgents.FirstOrDefault(a => string.Equals(a.CardId, card.Id, StringComparison.Ordinal)) ?? new BoardAgentEntry(card.Id);
             entry.Headline = card.DisplayHeading;
@@ -199,12 +211,24 @@ internal sealed partial class BoardHubViewModel
             entry.IsWaiting = card.IsWaiting;
             entry.IsFailed = card.IsFailed;
             entry.IsRunning = card.IsToneActive;
-            entry.StatusText = card.StatusWord;
+            entry.StatusText = card.AgentStatusText;
+            entry.IsSelected = IsOpenCard(card.Id);
             entries.Add(entry);
         }
 
         Patch.To(SidebarAgents, entries);
         Changed(nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents));
+    }
+
+    private bool IsOpenCard(string cardId) => string.Equals(cardId, SelectedCard?.Id, StringComparison.Ordinal);
+
+    // the frame under LIVE AGENTS follows the panel, also between two board reads
+    private void MarkSelectedAgent()
+    {
+        foreach (var entry in SidebarAgents)
+        {
+            entry.IsSelected = IsOpenCard(entry.CardId);
+        }
     }
 
     private void SyncSidebarBoardSelection(int cardCount, int needsYouCount)

@@ -32,6 +32,7 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.ParkingBlocks(new BlockFakes.RecordingQuestionPort(), new FakeTimeProvider()),
             .. GraphBlockRegistry.ResultBlocks(new FlowFakes.ScriptedResultPort()),
             .. GraphBlockRegistry.PrWaitBlocks(new FakePullRequests(["github.com"])),
+            .. GraphBlockRegistry.PrReviewBlocks(null!, new FakePullRequests(["github.com"]), null!),
             .. GraphBlockRegistry.MemoryBlocks(new BlockFakes.RecordingMemoryPort()),
             new BoardCardBlock(views: null!, ledger: null!, progress: null!),
             .. GraphBlockRegistry.BoardWriteBlocks(new FakeBoardWritePort()),
@@ -40,6 +41,7 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), new FakeTimeProvider()),
             .. GraphBlockRegistry.BoardSettleBlocks(new FakeBoardSettlePort()),
             .. GraphBlockRegistry.BoardWakeBlocks(new FakeBoardWakePort()),
+            .. GraphBlockRegistry.DraftPullBlocks(new NoDraftPulls()),
             .. GraphBlockRegistry.TriageBlocks(new NoTriagePort()),
             .. GraphBlockRegistry.SkillBlocks(new FakeSkillCatalog([])),
             .. GraphBlockRegistry.LinearStateBlocks(new FakeLinearStatePort()),
@@ -55,6 +57,13 @@ public sealed class WorkflowDocsTests
 
         public ValueTask<Result<string>> Call(string connection, string tool, string argumentsJson, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Results.Failure<string>(SindriErrors.ConnectionNotFound.With($"no connection '{connection}'")));
+    }
+
+    // why: the docs only need 'open_draft_pr' registered; no example pushes anything
+    private sealed class NoDraftPulls : IDraftPullPort
+    {
+        public ValueTask<Result<DraftPullMade>> Publish(DraftPullAsk ask, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Results.Failure<DraftPullMade>(SindriErrors.GraphBlockFailed.With("the docs test publishes nothing")));
     }
 
     private static GraphValidator Validator() => new(new GraphValidationContext(

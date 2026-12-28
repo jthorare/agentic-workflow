@@ -1,0 +1,12 @@
+using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>Until a skill can report an output, a card has none.</summary>
+internal sealed class NoSkillOutputs : ICardSkillOutputs
+{
+    public ValueTask<Result<string?>> Find(BoardCardId card, string output, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success<string?>(value: null));
+}

@@ -51,9 +51,11 @@ public sealed class StandingInstructionsRouteTests
         await using var host = await JobHost.Start(ct);   // keeps the views current: a write waits for them
 
         var missing = await host.Http.Ask(Post(Route, """{"text":"x","board":"brd-none"}""", Human(host.Token.Value)));
+        var missingRead = await host.Http.Ask(Get(Route + "?board=brd-none", Human(host.Token.Value)));
         var tooLong = await host.Http.Ask(Post(Route, $$"""{"text":"{{new string('a', 4001)}}"}""", Human(host.Token.Value)));
 
         Assert.Equal(HttpStatusCode.NotFound, missing.Status);
+        Assert.Equal(HttpStatusCode.NotFound, missingRead.Status);
         Assert.Contains("SND-CLI-003", tooLong.Body, StringComparison.Ordinal);
     }
 }

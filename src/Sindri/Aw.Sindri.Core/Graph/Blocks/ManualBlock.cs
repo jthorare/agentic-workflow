@@ -21,13 +21,20 @@ public sealed class ManualBlock : IGraphBlock
     public bool IsTrigger => true;
 
     /// <inheritdoc />
-    public BlockSchema Config { get; } = new([]);
+    public BlockSchema Config { get; } = new([new(WorkflowInputs.Field, BlockFieldType.Map, Required: false, Caption: "Inputs a call must give", Advanced: true)]);
 
     /// <inheritdoc />
     public string Example => "{}";
 
     /// <inheritdoc />
     public BlockOutputs OutputsFor(JsonObject config) => _outputs;
+
+    /// <inheritdoc />
+    public IReadOnlyList<(string Field, string Problem)> CheckConfig(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return config[WorkflowInputs.Field] is JsonObject declared ? [.. WorkflowInputs.DeclarationProblems(declared).Select(static p => (WorkflowInputs.Field, p))] : [];
+    }
 
     /// <inheritdoc />
     public ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)

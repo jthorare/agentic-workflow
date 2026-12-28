@@ -102,38 +102,6 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
         return new AgentNodeLaunched(launched, input.Text, run.Timeout, InputCut: input.Cut) { Branch = continued?.Origin.WorkBranch };
     }
 
-    /// <summary>Starts an ended node's agent again with its saved context (issue 5555): the same worktree, policy and model as its launch, under the follow-up launch id.</summary>
-    /// <param name="node">The node run.</param>
-    /// <param name="launch">The follow-up launch id.</param>
-    /// <param name="session">The ended session to resume.</param>
-    /// <param name="line">What the agent is told.</param>
-    /// <param name="cancellationToken">Cancels the launch.</param>
-    /// <returns>The launch's outcome, and what its card is to link. The caller links it: it may hold the card's lock here.</returns>
-    public async Task<AgentResumed> Resume(AgentNodeRef node, LaunchId launch, SessionId session, string line, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(node);
-        var read = await reading.Read(node, cancellationToken).ConfigureAwait(false);
-        var parsed = RunAgentConfig.Parse(read.Config);
-        var run = parsed.IsError || !node.Pivot ? parsed : parsed.Value with { Agent = PivotAgent(node.From) };   // why: a timer resume of the continuation resumes the continuation's agent
-        var placed = run.IsError ? run.Error : await Place(run.Value, read.Run, cancellationToken).ConfigureAwait(false);
-        if (placed.IsError)
-        {
-            return new AgentResumed(new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.StepFailed, placed.Error.Code, placed.Error.Message)), OnCard: null);
-        }
-
-        var request = BuildRequest(read, node, NodeRunAddress.Of(node.Run, node.Node, node.ItemIndex), run.Value, placed.Value);
-        request = request with
-        {
-            Launch = launch,
-            Mode = LaunchMode.Resume,
-            Resume = session,
-            Step = request.Step is { } step ? step with { Brief = line } : null,
-            Task = request.Task is { } task ? task with { Brief = line } : null,
-        };
-        var resumed = await starting.Start(request, ct => resources.Ensure(read.Run.WorkflowId, read.Spec, ct), cancellationToken).ConfigureAwait(false);
-        return new AgentResumed(resumed, OnCard(resumed, request, placed.Value, node, read.Run));
-    }
-
     // why: one agent per step. The close already stopped the earlier session, but it only logs a failed stop; this asks again and starts nothing unless every host confirms it.
     internal async ValueTask<Error?> StopFirst(LaunchId first, CancellationToken cancellationToken)
     {

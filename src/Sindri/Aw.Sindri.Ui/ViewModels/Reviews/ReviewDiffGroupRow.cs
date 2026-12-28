@@ -8,4 +8,7 @@ internal sealed class ReviewDiffGroupRow(ReviewDiffGroupViewModel group) : Revie
 
     /// <summary>The group.</summary>
     public ReviewDiffGroupViewModel Group { get; } = group;
+
+    /// <inheritdoc />
+    internal override object Content => Group;
 }

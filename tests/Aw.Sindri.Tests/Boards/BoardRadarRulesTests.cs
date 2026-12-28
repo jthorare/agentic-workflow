@@ -18,6 +18,7 @@ public sealed class BoardRadarRulesTests
         Assert.Equal(BoardRadar.ReadyMerge, BoardRadarRules.Bucket(pull, ReviewCi.Pass, _stale, _at));
         Assert.Equal(BoardRadar.ReadyMerge, BoardRadarRules.Bucket(pull, ci: null, _stale, _at));   // CI unknown doesn't hold it back
         Assert.Null(BoardRadarRules.Bucket(pull, ReviewCi.Running, _stale, _at));
+        Assert.Null(BoardRadarRules.Bucket(pull, ReviewCi.Cancelled, _stale, _at));   // #6883: a check that didn't run is not a pass
     }
 
     [Fact, Trait("Lane", "unit")]

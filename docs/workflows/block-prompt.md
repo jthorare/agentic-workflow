@@ -10,6 +10,7 @@ Use it for a question the model can answer from what the run already holds. For 
 |---|---|---|---|
 | `prompt` | text | yes | What to ask. It may hold references. |
 | `output` | object | yes | The shape of the answer: a JSON schema with `type`, `required` and `properties`. |
+| `noTools` | boolean | no | `true` asks only a model that has no tools, for a prompt that holds a stranger's text. Only `claude` can run so. Codex and Cursor can read files, so they are never asked, and the step fails when the route has no `claude-code`. Write `true` or `false`, not a reference. |
 
 ## Hands on
 

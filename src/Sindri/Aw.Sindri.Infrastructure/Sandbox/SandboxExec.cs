@@ -12,16 +12,15 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 
 /// <summary>
 /// 'sindri sandbox exec' (sandbox spec §3.6): runs a command in a fresh sandbox built from an ended launch's stored plan (<see cref="SandboxPlan.ForExec"/>: read-only worktree, ref directories and run
-/// directory, fresh scratch, no launch secret, no GitHub token), under its own throw-away egress, inside the Steps' slice and counted against the session cap.
+/// directory, fresh scratch, no launch secret, no GitHub token), under its own throw-away egress, inside the Steps' slice.
 /// </summary>
 /// <param name="sandbox">The sandbox that wraps the command.</param>
-/// <param name="cap">The concurrent-session cap.</param>
 /// <param name="egress">Starts the exec's own listeners.</param>
-/// <param name="profile">The approved profile: the cap and the limits.</param>
+/// <param name="profile">The approved profile: the limits.</param>
 /// <param name="box">The box's RAM and cores.</param>
 /// <param name="platform">The platform's scope for the command and its cleanup.</param>
 /// <param name="launchDirectory">The launcher's directory, read when a launch's plan is looked up.</param>
-internal sealed class SandboxExec(ISandbox sandbox, ISessionCap cap, EgressService egress, IApprovedProfile profile, BoxFacts box, ExecPlatform platform, Func<string> launchDirectory) : ISandboxExec
+internal sealed class SandboxExec(ISandbox sandbox, EgressService egress, IApprovedProfile profile, BoxFacts box, ExecPlatform platform, Func<string> launchDirectory) : ISandboxExec
 {
     private static readonly TimeSpan _unusedLongMax = TimeSpan.FromHours(2);   // the exec is attended: it has no wall, so no longMax applies
 
@@ -58,7 +57,7 @@ internal sealed class SandboxExec(ISandbox sandbox, ISessionCap cap, EgressServi
         RunningEgress? running = null;
         try
         {
-            var started = await cap.Start(settings?.Limits?.Sessions ?? SandboxDefaults.Sessions, ct => Start(plan, command, limits, ct), cancellationToken).ConfigureAwait(false);
+            var started = await Start(plan, command, limits, cancellationToken).ConfigureAwait(false);
             if (started.IsError)
             {
                 return started.Error;

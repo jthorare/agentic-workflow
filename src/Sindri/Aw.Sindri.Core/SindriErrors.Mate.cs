@@ -28,7 +28,7 @@ public static partial class SindriErrors
     /// <summary>SND-MATE-008: Rex or tmux did not say in time whether the Mate runs, so a start that may not replace one does nothing.</summary>
     public static readonly ErrorDefinition MateStandingUnknown = new("SND-MATE-008", ErrorKind.Unavailable, "Sindri can't tell whether the Mate is running");
 
-    /// <summary>SND-MATE-009: no chat with the Mate can be shown or written to: it isn't running, Sindri hasn't seen its session yet, or its agent has none (issue 5668).</summary>
+    /// <summary>SND-MATE-009: no chat with the Mate can be shown or written to: it isn't running, Sindri hasn't seen its session yet, its agent has none, or it has not reported its start yet (issue 5668).</summary>
     public static readonly ErrorDefinition MateChatUnavailable = new("SND-MATE-009", ErrorKind.Unavailable, "The Mate has no chat right now");
 
     /// <summary>SND-MATE-010: the message was written for another conversation than the one the Mate has now, so nothing was typed (issue 5668).</summary>
@@ -43,6 +43,9 @@ public static partial class SindriErrors
     /// <summary>SND-MATE-013: the receipts of the messages to the Mate can't be read or saved, so nothing was typed; they are never reset (issue 5668).</summary>
     public static readonly ErrorDefinition MateReceiptsInvalid = new("SND-MATE-013", ErrorKind.Unavailable, "The Mate's message receipts can't be used");
 
+    /// <summary>SND-MATE-014: the place to read older messages before is not one in the Mate's transcript, or the transcript can't be read (issue 6039; fix: ask without 'before').</summary>
+    public static readonly ErrorDefinition MatePlaceRefused = new("SND-MATE-014", ErrorKind.Conflict, "This place in the conversation can't be used");
+
     private static ErrorDefinition[] EveryMate() => [MateNotRunning, MateStartFailed, MateForwarderDown, MateScanFailed, MateWatchBusy, MateCursorRefused, MateProgressInvalid, MateStandingUnknown,
-        MateChatUnavailable, MateConversationChanged, MateAsking, MateMessageRefused, MateReceiptsInvalid];
+        MateChatUnavailable, MateConversationChanged, MateAsking, MateMessageRefused, MateReceiptsInvalid, MatePlaceRefused];
 }

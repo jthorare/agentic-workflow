@@ -66,6 +66,7 @@ internal sealed partial class BoardHubViewModel
                 _answered = asked;
                 _boardCache[composed.Board.Id] = composed;
                 Show(composed);
+                TakeLinked();
                 LoadQuestions(url);
                 FollowDecision();
             }
@@ -115,6 +116,7 @@ internal sealed partial class BoardHubViewModel
         (_drawn, _shown) = (null, null);
         _boardColumns = [];
         RepoPillText = string.Empty;
+        PullsSkipped = string.Empty;
         ClearActiveProjectKey();
         CloseDetail();
         ClosePeek();
@@ -149,6 +151,7 @@ internal sealed partial class BoardHubViewModel
         if (HasBoard && string.Equals(signature, _shown, StringComparison.Ordinal))
         {
             ShowSource(composed);   // the last sync isn't in the signature, and it ends the reading line
+            _ = ReadSeatAgain();   // a launch changes the seat and nothing on the board
             return;
         }
 

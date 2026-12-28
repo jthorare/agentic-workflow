@@ -18,9 +18,12 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">Moves and archives the cards.</param>
 /// <param name="gate">The per-card lock.</param>
 /// <param name="resting">Which finished cards can go.</param>
-internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex issues, IBoardCards cards, ICardAutomationGate gate, BoardRestingCards resting)
+/// <param name="merged">Which cards' pull requests merged (issue 6811).</param>
+internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex issues, IBoardCards cards, ICardAutomationGate gate, BoardRestingCards resting, MergedCards? merged = null)
 {
-    public async ValueTask<Result<int>> Run(CancellationToken cancellationToken)
+    public ValueTask<Result<int>> Run(CancellationToken cancellationToken) => Run(new(StringComparer.OrdinalIgnoreCase), cancellationToken);
+
+    public async ValueTask<Result<int>> Run(Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
     {
         var local = await LocalWork.Read(views, cancellationToken).ConfigureAwait(false);
         if (local.IsError)
@@ -40,28 +43,39 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
             return candidates.Error;
         }
 
-        var closed = await ClosedKeys(candidates.Value, cancellationToken).ConfigureAwait(false);
+        var closed = await ClosedCards(candidates.Value, cancellationToken).ConfigureAwait(false);
         if (closed.IsError)
         {
             return closed.Error;
         }
 
-        var finished = candidates.Value.Where(c => IsFinished(c, closed.Value)).Select(static c => c.Card).ToList();
+        var judged = merged is null
+            ? Results.Success(new MergedVerdict(new HashSet<BoardCardId>(), new HashSet<BoardCardId>(), Failed: null))
+            : await merged.Judge([.. candidates.Value.Select(static c => (c.Card, c.Board))], closed.Value, local.Value, read, cancellationToken).ConfigureAwait(false);
+        if (judged.IsError)
+        {
+            return judged.Error;
+        }
+
+        HashSet<BoardCardId> over = [.. closed.Value.Except(judged.Value.Held), .. judged.Value.Done];
+        var finished = candidates.Value.Where(c => IsFinished(c, over)).Select(static c => c.Card).ToList();
         var rested = await resting.Find(finished, local.Value, ran.Value, cancellationToken).ConfigureAwait(false);
-        return rested.IsError ? rested.Error : await Clear(candidates.Value, closed.Value, rested.Value, cancellationToken).ConfigureAwait(false);
+        var cleared = rested.IsError ? rested.Error : await Clear(candidates.Value, over, rested.Value, cancellationToken).ConfigureAwait(false);
+        // why after the writes: one card's pull request that can't be read is reported, and the other cards still moved
+        return cleared.IsSuccess && judged.Value.Failed is { } failed ? failed : cleared;
     }
 
     private static string? Key(BoardCardRow card) => string.IsNullOrWhiteSpace(card.IssueKey) ? null : card.IssueKey.Trim();
 
-    private static bool IsClosed(BoardCardRow card, IReadOnlySet<string> closed) => Key(card) is { } key && closed.Contains(key);
+    private static bool IsClosed(BoardCardRow card, IReadOnlySet<BoardCardId> closed) => closed.Contains(card.Id);
 
     // why: a board's last column may have any name, so there only a closed issue says the card is finished
-    private static bool IsFinished(Candidate candidate, IReadOnlySet<string> closed) =>
+    private static bool IsFinished(Candidate candidate, IReadOnlySet<BoardCardId> closed) =>
         BoardDoneColumn.Is(candidate.Card.Column)
         || (IsClosed(candidate.Card, closed) && string.Equals(candidate.Card.Column, BoardDoneColumn.Of(candidate.Board.Columns), StringComparison.OrdinalIgnoreCase));
 
     // where a card goes now and whether it is archived there; null when it stays as it is
-    private static (string Column, bool Archive)? Next(Candidate candidate, IReadOnlySet<string> closed, IReadOnlySet<BoardCardId> rested)
+    private static (string Column, bool Archive)? Next(Candidate candidate, IReadOnlySet<BoardCardId> closed, IReadOnlySet<BoardCardId> rested)
     {
         var (card, board) = candidate;
         var done = BoardDoneColumn.Of(board.Columns);
@@ -89,29 +103,45 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
             .ToList();
     }
 
-    private async ValueTask<Result<IReadOnlySet<string>>> ClosedKeys(List<Candidate> candidates, CancellationToken cancellationToken)
+    // the cards whose issue is closed. Asked one repo at a time: '#5' of one repo says nothing about '#5' of another
+    private async ValueTask<Result<IReadOnlySet<BoardCardId>>> ClosedCards(List<Candidate> candidates, CancellationToken cancellationToken)
     {
+        var found = new HashSet<BoardCardId>();
         // why: a card in Done is finished whatever its issue says, so the tracker is asked only about the others
-        List<BoardIssueRef> refs =
-        [
-            .. candidates
-                .Where(static c => !BoardDoneColumn.Is(c.Card.Column))
-                .Select(static c => Key(c.Card) is { } key ? new BoardIssueRef(key, c.Board.Repo) : null)
-                .OfType<BoardIssueRef>()
-                .Distinct(),
-        ];
-        return refs.Count == 0
-            ? Results.Success<IReadOnlySet<string>>(new HashSet<string>(StringComparer.Ordinal))
-            : await issues.Closed(refs, cancellationToken).ConfigureAwait(false);
+        foreach (var repo in candidates.Where(static c => !BoardDoneColumn.Is(c.Card.Column) && Key(c.Card) is not null).GroupBy(static c => c.Board.Repo, StringComparer.OrdinalIgnoreCase))
+        {
+            // why: the group holds only cards that have a key
+            var closed = await issues.Closed([.. repo.Select(static c => new BoardIssueRef(Key(c.Card)!, c.Board.Repo)).Distinct()], cancellationToken).ConfigureAwait(false);
+            if (closed.IsError)
+            {
+                return closed.Error;
+            }
+
+            // why: the same cards, so each still has its key
+            found.UnionWith(repo.Where(c => closed.Value.Contains(Key(c.Card)!)).Select(static c => c.Card.Id));
+        }
+
+        return found;
     }
 
-    private async ValueTask<Result<int>> Clear(List<Candidate> candidates, IReadOnlySet<string> closed, IReadOnlySet<BoardCardId> rested, CancellationToken cancellationToken)
+    private async ValueTask<Result<int>> Clear(List<Candidate> candidates, IReadOnlySet<BoardCardId> closed, IReadOnlySet<BoardCardId> rested, CancellationToken cancellationToken)
     {
         var cleared = 0;
         foreach (var candidate in candidates)
         {
             if (Next(candidate, closed, rested) is not { } next)
             {
+                continue;
+            }
+
+            var held = await TakenOut(candidate, next.Archive, cancellationToken).ConfigureAwait(false);
+            if (held.IsError || held.Value)
+            {
+                if (held.IsError)
+                {
+                    return held.Error;
+                }
+
                 continue;
             }
 
@@ -125,6 +155,18 @@ internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex
         }
 
         return cleared;
+    }
+
+    // whether a card about to go to Done was taken out of it before; the history is read only for those
+    private async ValueTask<Result<bool>> TakenOut(Candidate candidate, bool archive, CancellationToken cancellationToken)
+    {
+        if (archive)
+        {
+            return false;
+        }
+
+        var history = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, candidate.Card.Id.Value, cancellationToken).ConfigureAwait(false);
+        return history.IsError ? history.Error : SentToDone.AndTakenOut(history.Value, candidate.Board.Columns);
     }
 
     // why: the decision is about the card as it was read. A details edit keeps the version, so the time counts too; the next tick decides again

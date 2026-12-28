@@ -8,4 +8,7 @@ internal sealed class ReviewDiffFileRow(ReviewDiffFileViewModel file, bool isLas
 
     /// <summary>The file.</summary>
     public ReviewDiffFileViewModel File { get; } = file;
+
+    /// <inheritdoc />
+    internal override object Content => File;
 }

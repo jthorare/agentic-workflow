@@ -27,6 +27,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Actions = new ReviewActionsViewModel(api, preferences);
         Login = new ReviewLoginViewModel(api);
         Diff = new ReviewDiffViewModel();
+        Findings = new ReviewFindingsViewModel(api, Diff, Clock);
         Diff.ViewedChanged += (_, _) => RememberViewed();
         ShowLoading();
     }
@@ -217,6 +218,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
 
     private void Fail(Kernel.Error error)
     {
+        Findings.Stop();   // the page is taken away, and the watch with it
         Strip.Clear();
         Panels.Clear();
         ClearGuide();
@@ -254,6 +256,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Patch(Panels, [.. _defaultOrder.Select(id => new ReviewPanelViewModel(id, ReviewPanelState.Loading, Labels.ReviewPanelReading, string.Empty, collapsed: false))]);
         ClearGuide();
         Diff.ShowLoading();
+        Findings.Clear();
     }
 
     private static readonly string[] _defaultOrder = ["requiredChecks", "docMap", "testPlan", "ci", "evidence", "risk", "conversation"];
@@ -284,8 +287,8 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         ReviewUrl = pr.Url + "/files";
         ShowPanels(page);
         ShowGuide(page.Guide);
-        BindSide(pr);
         ShowDiff(page, viewed);
+        BindSide(pr);   // after the diff: a new diff has no finding rows yet
         if (page.Offline is null)
         {
             Opened?.Invoke(this, new ReviewOpenedEventArgs(pr.Repo, pr.Number, pr.Head.Sha));

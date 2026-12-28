@@ -1,13 +1,15 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Instructions;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Instructions;
 
 /// <summary>Reads the texts. Any caller may: they are what Sindri sends every agent anyway.</summary>
-internal sealed class GetStandingInstructionsService(IStandingInstructions store) : IService<GetStandingInstructionsRequest, GetStandingInstructionsResponse>
+internal sealed class GetStandingInstructionsService(IViewReader views, IStandingInstructions store) : IService<GetStandingInstructionsRequest, GetStandingInstructionsResponse>
 {
     public async ValueTask<Result<GetStandingInstructionsResponse>> Handle(GetStandingInstructionsRequest request, CancellationToken cancellationToken)
     {
@@ -18,6 +20,17 @@ internal sealed class GetStandingInstructionsService(IStandingInstructions store
             if (!BoardId.TryFrom(named, out var id))
             {
                 return SindriErrors.InvalidInput.With($"'{named}' is not a board id");
+            }
+
+            var found = await views.Get<BoardRow>(ViewNames.Boards, id.Value, cancellationToken).ConfigureAwait(false);
+            if (found.IsError)
+            {
+                return found.Error;
+            }
+
+            if (found.Value is null)
+            {
+                return SindriErrors.BoardNotFound.With($"No board {named} (sindri board list shows them)");
             }
 
             board = id;

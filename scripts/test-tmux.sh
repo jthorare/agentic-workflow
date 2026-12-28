@@ -57,7 +57,9 @@ ttmux_cleanup() {
 
 # The check: where does this socket live? It must be inside our temp dir, never the default socket.
 _tt_expected="$AW_TEST_TMUX_DIR/tmux/tmux-$(id -u)/$AW_TEST_TMUX"
-_tt_path="$(ttmux new-session -d -s awtest-guard \; display-message -p '#{socket_path}' 2> /dev/null)"
+# The guard runs a command: with none, tmux starts the user's shell, and an interactive login zsh (macOS) leaves ~/.zsh_history
+# in the test's HOME when the session ends.
+_tt_path="$(ttmux new-session -d -s awtest-guard 'sleep 30' \; display-message -p '#{socket_path}' 2> /dev/null)"
 case "$_tt_path" in
   "$AW_TEST_TMUX_DIR"/*) [ "$_tt_path" = "$_tt_expected" ] || _tt_path="" ;;
   *) _tt_path="" ;;

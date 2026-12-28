@@ -102,7 +102,7 @@ internal sealed partial class QueueViewModel
     }
 
     // A row hidden by the filter is not gone: it is checked against the unfiltered view.
-    private void Keep(List<(string Id, string Group)> before, bool byPill)
+    private void Keep(List<(string Id, string Group)> before, string selectedTitle, bool byPill)
     {
         if (SelectedId is not { } id)
         {
@@ -120,11 +120,11 @@ internal sealed partial class QueueViewModel
         }
 
         // On a page without rows the departure is no one's to hear or follow: it settles like the pill's press.
-        Clear(id, before, byPill || !_onPage);
+        Clear(id, selectedTitle, before, byPill || !_onPage);
     }
 
     // The selected row left the page: the selection passes to the next row (see Keep).
-    private void Clear(string id, List<(string Id, string Group)> before, bool byPill)
+    private void Clear(string id, string title, List<(string Id, string Group)> before, bool byPill)
     {
         var next = Successor(id, before);
         if (byPill)
@@ -134,7 +134,8 @@ internal sealed partial class QueueViewModel
             return;
         }
 
-        _spoken = _spoken is { } held ? Labels.NewAndCleared(held, id) : Labels.Cleared(id);
+        var label = title.Length > 0 ? title : id;
+        _spoken = _spoken is { } held ? Labels.NewAndCleared(held, label) : Labels.Cleared(label);
         SelectedId = next?.Id;
         _movedAt = clock.GetUtcNow();
         Mark();

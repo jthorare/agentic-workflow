@@ -15,6 +15,9 @@ internal static partial class Labels
     /// <summary>Sidebar empty live agents message.</summary>
     internal const string BoardNoLiveAgents = "No live sessions on this board.";
 
+    /// <summary>What a screen reader hears after the row of the card the panel shows.</summary>
+    internal const string BoardAgentOpen = "open";
+
     /// <summary>Sidebar button to add a new board.</summary>
     internal const string BoardAddBoard = "+ Add board";
 
@@ -159,17 +162,17 @@ internal static partial class Labels
     /// <summary>Quick-add card title placeholder.</summary>
     internal const string BoardAddCardPrompt = "Title, issue key or link…";
 
+    /// <summary>The button that adds a card and starts its agent.</summary>
+    internal const string BoardAddAndStart = "Add and start";
+
+    /// <summary>Why a long message adds no card.</summary>
+    internal const string BoardAddCardTooLong = "That message is over 8,000 characters. Shorten it, then add it.";
+
     /// <summary>Column collapse button tooltip.</summary>
     internal const string BoardCollapseColumn = "Collapse column";
 
     /// <summary>Column expand button tooltip.</summary>
     internal const string BoardExpandColumn = "Expand column";
-
-    /// <summary>Card Start action button label.</summary>
-    internal const string BoardStartCard = "▶ Start";
-
-    /// <summary>Card Start action accessible name.</summary>
-    internal const string BoardStartCardName = "Start";
 
     /// <summary>Card Review button label for one PR.</summary>
     internal const string BoardReviewPr = "Review";
@@ -188,6 +191,7 @@ internal static partial class Labels
 
     /// <summary>Card quick action chevron menu accessible name.</summary>
     internal const string BoardQuickActionMenuName = "More quick actions";
+    internal const string BoardQuickActionMore = "More";
 
     /// <summary>Card quick action chevron menu tooltip.</summary>
     internal const string BoardQuickActionMenuTip = "Quick actions for this card";
@@ -258,6 +262,9 @@ internal static partial class Labels
     /// <summary>Inline Peek header close button.</summary>
     internal const string BoardPeekClose = "Close";
 
+    /// <summary>A banner's card was removed, or its board was archived, before the click.</summary>
+    internal const string BoardCardGone = "That card is no longer on a board.";
+
     /// <summary>Stats strip PR count: "6 PRs open · 1 failing" or "2 PRs open".</summary>
     internal static string BoardPrSummary(int open, int failing) =>
         failing > 0
@@ -270,6 +277,12 @@ internal static partial class Labels
 
     /// <summary>Detail panel pull requests heading: "Pull requests (1)".</summary>
     internal static string BoardPullRequestsHead(int count) => string.Create(CultureInfo.InvariantCulture, $"Pull requests ({count})");
+
+    internal const string BoardNothingStarted = "Nothing was started.";
+
+    internal const string BoardNotesFull = "With this text the card's notes would be over 8,000 characters. Nothing was written.";
+
+    internal const string BoardNotesAdded = "The owner added to the card's notes. Read the card and go on.";
 
     /// <summary>Board mutation failure note.</summary>
     internal static string BoardActionFailed(string action, Error error) => $"Couldn't {action}. " + InstanceRefused(error);

@@ -13,11 +13,12 @@ internal sealed partial class TerminalSocketSession
 {
     private static readonly TimeSpan _turnWithin = TimeSpan.FromSeconds(5);   // the call budget of the pane sources
 
-    private async Task Hear(ITerminalChannel channel, HeardMessages heard, SemaphoreSlim pong, TerminalTyping typing, CancellationToken stop)
+    private async Task Hear(ITerminalChannel channel, HeardMessages heard, SemaphoreSlim pong, TerminalTyping typing)
     {
-        // why: a cancelled receive aborts a WebSocket. After a close by Sindri it gets a moment to take the peer's answer
+        // why: the read lasts as long as typing may: what a peer that left had sent is still read and typed (issue 6976). A cancelled receive
+        // aborts a WebSocket, so after a close by Sindri it gets a moment to take the peer's answer
         using var listening = new CancellationTokenSource();
-        var after = stop.Register(() => listening.CancelAfter(_closeWithin));
+        var after = typing.Token.Register(() => listening.CancelAfter(_closeWithin));
         await using var unregistered = after.ConfigureAwait(false);
         try
         {
@@ -80,6 +81,7 @@ internal sealed partial class TerminalSocketSession
                     held = true;
                 }
 
+                Note(message);
                 if (!await Apply(pane, channel, message, cancellationToken).ConfigureAwait(false))
                 {
                     return;
@@ -112,6 +114,15 @@ internal sealed partial class TerminalSocketSession
         using var within = new CancellationTokenSource(_turnWithin, time);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, within.Token);
         await turn.WaitAsync(either.Token).ConfigureAwait(false);
+    }
+
+    // why: a step must not end an agent in whose input line a person's text stands (issue 6086)
+    private void Note(string message)
+    {
+        if (input is not null && _session is { } session && Types(message))
+        {
+            input.Typed(session);
+        }
     }
 
     private static bool Types(string message)

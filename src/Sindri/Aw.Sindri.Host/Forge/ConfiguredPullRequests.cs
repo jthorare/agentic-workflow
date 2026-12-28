@@ -24,11 +24,14 @@ internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<stri
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken)
         => Call(pulls => pulls.Get(link, cancellationToken), cancellationToken);
 
-    public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken)
+    public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken)
         => Call(pulls => pulls.CheckLog(link, check, cancellationToken), cancellationToken);
 
     public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken)
         => Call(pulls => pulls.Push(push, cancellationToken), cancellationToken);
+
+    public ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken)
+        => Call(pulls => pulls.RecentChecks(link, branch, cancellationToken), cancellationToken);
 
     public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
         => Call(pulls => pulls.RerunChecks(link, sha, cancellationToken), cancellationToken);
@@ -53,6 +56,12 @@ internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<stri
 
     public ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken)
         => Call(pulls => pulls.Find(query, cancellationToken), cancellationToken);
+
+    public ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken)
+        => Call(pulls => pulls.Ending(link, cancellationToken), cancellationToken);
+
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken)
+        => Call(pulls => pulls.OpenHeads(repo, cancellationToken), cancellationToken);
 
     public ValueTask<Result<OpenedPull>> Open(OpenPull request, CancellationToken cancellationToken)
         => Call(pulls => pulls.Open(request, cancellationToken), cancellationToken);
