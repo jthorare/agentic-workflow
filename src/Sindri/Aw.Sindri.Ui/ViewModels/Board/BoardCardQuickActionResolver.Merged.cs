@@ -15,12 +15,15 @@ internal static partial class BoardCardQuickActionResolver
     // A workflow on that button may still have a step that runs an agent
     private static bool ResumesFirst(BoardCardViewModel card, IReadOnlyList<string> columns) => card.AgentEnded && !IsFinished(card, columns);
 
-    /// <summary>True when the card's work is finished: it stands in a column that is named so, or in the board's last one with no open pull request.</summary>
+    /// <summary>
+    /// True when the card's work is finished: it stands in a column that is named so, or in the last one with its pull request merged or closed. The last column alone says nothing: it can be
+    /// one for work, or one that only a card names, which the board draws at the end.
+    /// </summary>
     /// <param name="card">The board card.</param>
     /// <param name="columns">The board's columns, in order.</param>
     /// <returns>True for finished work.</returns>
     internal static bool IsFinished(BoardCardViewModel card, IReadOnlyList<string> columns) =>
-        card.IsDoneColumn || (!card.HasPr && columns.Count > 0 && string.Equals(card.Column, columns[^1], StringComparison.OrdinalIgnoreCase));
+        card.IsDoneColumn || ((card.IsPrMerged || card.IsPrClosed) && columns.Count > 0 && string.Equals(card.Column, columns[^1], StringComparison.OrdinalIgnoreCase));
 
     // the column the menu's move goes to; a merged card that stands in a finished column has none
     private static string? MenuColumn(BoardCardViewModel card, IReadOnlyList<string> columns) =>

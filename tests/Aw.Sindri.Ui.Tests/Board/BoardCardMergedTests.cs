@@ -43,6 +43,13 @@ public sealed class BoardCardMergedTests
         return card with { Card = card.Card with { PrimaryPr = "acme/app#42" }, PrMerged = true };
     }
 
+    // a card with no agent whose pull request merged (true) or closed without a merge (false), or that has none (null)
+    private static BoardCardView Ending(string column, bool? merged)
+    {
+        var card = BoardSamples.Card("crd_1", column, "Rate limit the export", sessions: 0, working: 0);
+        return merged is null ? card : card with { Card = card.Card with { PrimaryPr = "acme/app#42" }, PrMerged = merged };
+    }
+
     private static BoardCardView OpenPull(string column) =>
         BoardSamples.Card("crd_1", column, "Rate limit the export", BoardSamples.Pr(42), sessions: 0, working: 0) with { AgentEnded = true };
 
@@ -139,13 +146,14 @@ public sealed class BoardCardMergedTests
     }
 
     [Theory]
-    [InlineData("Done", false)]
-    [InlineData("Shipped", false)]
-    [InlineData("Released", false)]
-    [InlineData("Released", true)]
-    public async Task A_finished_card_brings_its_agent_back_from_the_menu_alone(string finished, bool lost)
+    [InlineData("Done", null, false)]
+    [InlineData("Shipped", null, false)]
+    [InlineData("Released", true, false)]
+    [InlineData("Released", true, true)]
+    [InlineData("Released", false, false)]
+    public async Task A_finished_card_brings_its_agent_back_from_the_menu_alone(string finished, bool? merged, bool lost)
     {
-        var card = Card(BoardSamples.Card("crd_1", finished, "Rate limit the export", sessions: 0, working: 0) with { AgentEnded = true }, ["To Do", finished]);
+        var card = Card(Ending(finished, merged) with { AgentEnded = true }, ["To Do", finished]);
         card.ConversationLost = lost;
 
         Assert.NotEqual(BoardCardQuickActionKind.Wake, card.PrimaryQuickAction?.Kind);
@@ -198,12 +206,30 @@ public sealed class BoardCardMergedTests
         Assert.DoesNotContain(card.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.Wake);
     }
 
-    [Fact]
-    public void A_finished_card_that_never_had_an_agent_offers_no_start()
+    [Theory]
+    [InlineData("Done", null)]
+    [InlineData("Released", true)]
+    [InlineData("Released", false)]
+    public void A_finished_card_that_never_had_an_agent_offers_no_start(string finished, bool? merged)
     {
-        var card = Card(BoardSamples.Card("crd_1", "Released", "Rate limit the export", sessions: 0, working: 0), ["To Do", "Released"]);
+        var card = Card(Ending(finished, merged), ["To Do", finished]);
 
-        Assert.False(card.HasPrimaryQuickAction);
+        Assert.NotEqual(BoardCardQuickActionKind.Wake, card.PrimaryQuickAction?.Kind);
+    }
+
+    // a board may end with a column for work, and a column that only a card names is drawn last
+    [Theory]
+    [InlineData("In Progress", false)]
+    [InlineData("In Progress", true)]
+    [InlineData("To Do", false)]
+    [InlineData("Released", false)]
+    [InlineData("Released", true)]
+    public void The_last_column_alone_does_not_finish_a_card(string last, bool ended)
+    {
+        var card = Card(Ending(last, merged: null) with { AgentEnded = ended }, ["Backlog", last]);
+
+        Assert.Equal(ended ? Labels.RailResume : Labels.RailStart, card.PrimaryQuickActionLabel);
+        Assert.False(card.IsRailSecond);
     }
 
     [Fact]
