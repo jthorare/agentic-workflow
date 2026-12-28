@@ -22,5 +22,5 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment))));
 
     private static IWorkshopProcesses Processes() =>
-        OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read()) : new ProcWorkshopProcesses();
+        OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read(), WorkshopAnswers.Open) : new ProcWorkshopProcesses();
 }

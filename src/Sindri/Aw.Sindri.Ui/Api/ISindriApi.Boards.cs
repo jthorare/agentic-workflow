@@ -143,6 +143,12 @@ internal partial interface ISindriApi
     /// <returns>The outcome or an error.</returns>
     public Task<Result<CardWakeResult>> WakeCardAgent(Uri api, CardWakeBody body, CancellationToken cancellationToken);
 
+    /// <summary>What a press on a card's Merge would merge now.</summary>
+    public Task<Result<CardMergeView>> GetCardMerge(Uri api, string card, CancellationToken cancellationToken);
+
+    /// <summary>The owner's press on Merge.</summary>
+    public Task<Result<CardMergeResult>> MergeBoardCard(Uri api, CardMergeBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/attachments: keeps a picture where the agent of a card can read it.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="card">The card's id.</param>
@@ -189,6 +195,13 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The board's settings and bindings or an error.</returns>
     public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/boards/{board}/agents: the agents a new card of the board can start with.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The agents or an error.</returns>
+    public Task<Result<BoardAgentsView>> ListBoardAgents(Uri api, string board, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/boards/{board}/bindings: saves or updates a column-to-workflow binding.</summary>
     /// <param name="api">The base URL.</param>

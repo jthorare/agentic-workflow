@@ -5,7 +5,7 @@ namespace Aw.Sindri.Core.Workshop;
 /// <param name="Repo">The repo's name.</param>
 /// <param name="Worktree">The checkout it runs in.</param>
 /// <param name="State">Where it is.</param>
-/// <param name="Detail">Why it ended, or null.</param>
+/// <param name="Detail">Why it ended, isn't ready or is still running, or null.</param>
 /// <param name="Url">The page that opens, once the run is ready; null before and after.</param>
 /// <param name="StartedAt">When it started.</param>
 /// <param name="EndedAt">When everything it started had ended, or null.</param>

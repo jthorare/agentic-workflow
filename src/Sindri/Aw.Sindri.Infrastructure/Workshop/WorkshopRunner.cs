@@ -18,7 +18,7 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
     {
         ArgumentNullException.ThrowIfNull(approved);
         var worktree = approved.Target.Worktree;
-        var left = _left.List().FirstOrDefault(r => r.EndedAt is null && string.Equals(r.Worktree, worktree, StringComparison.Ordinal))?.Id.Value;
+        _ = _left.List();   // looks which left runs are gone by now, before the gate because it reads the processes
         lock (_gate)
         {
             if (_stopping)
@@ -27,16 +27,21 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
             }
 
             var before = _runs.GetValueOrDefault(worktree);
-            if ((before is { Ended.IsCompleted: false } ? before.Id : left) is { } open)
+            if (before is { Ended.IsCompleted: false })
             {
-                return SindriErrors.WorkshopAlreadyRuns.With($"the app of this worktree already runs (fix: sindri workshop stop {open})");
+                return SindriErrors.WorkshopAlreadyRuns.With($"the app of this worktree already runs (fix: sindri workshop stop {before.Id})");
+            }
+
+            if (_left.In(worktree) is { } left)
+            {
+                return SindriErrors.WorkshopAlreadyRuns.With($"an earlier run of this worktree is still running, because {WorkshopLeftovers.Still} (fix: sindri workshop stop {left.Id.Value})");
             }
 
             return Begin(approved, before);
         }
     }
 
-    public IReadOnlyList<WorkshopRun> List() => [.. All().Select(static r => r.Show()).Concat(_left.List()).OrderBy(static r => r.StartedAt)];
+    public IReadOnlyList<WorkshopRun> List() => [.. All().Select(static r => r.Show()).Concat(_left.List()).DistinctBy(static r => r.Id).OrderBy(static r => r.StartedAt)];
 
     public async ValueTask<Result<WorkshopRun>> Stop(WorkshopRunId id, CancellationToken cancellationToken)
     {
@@ -47,7 +52,7 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
 
         run.Stop();
         await run.Ended.WaitAsync(cancellationToken).ConfigureAwait(false);
-        return run.Show();
+        return _left.Find(run.Id) ?? run.Show();
     }
 
     public async ValueTask StopAll(CancellationToken cancellationToken)
@@ -70,9 +75,12 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
 
     public void Dispose()
     {
-        foreach (var run in All())
+        lock (_gate)
         {
-            run.Dispose();
+            foreach (var run in _runs.Values)
+            {
+                run.Dispose();
+            }
         }
     }
 
@@ -80,7 +88,7 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
     {
         try
         {
-            var run = new WorkshopLiveRun(parts, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), approved);
+            var run = new WorkshopLiveRun(parts, _left, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), approved);
             _runs[approved.Target.Worktree] = run;
             _left.Forget(approved.Target.Worktree);
             before?.Dispose();
@@ -93,11 +101,12 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
         }
     }
 
+    // without the runs whose end was given up: those are left ones by then
     private IReadOnlyList<WorkshopLiveRun> All()
     {
         lock (_gate)
         {
-            return [.. _runs.Values];
+            return [.. _runs.Values.Where(static r => !r.GivenUp)];
         }
     }
 }

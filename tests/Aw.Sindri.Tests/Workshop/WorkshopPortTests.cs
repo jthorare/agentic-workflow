@@ -61,7 +61,8 @@ public sealed class WorkshopPortTests
 
         Assert.True(other.Answered > 0);
         Assert.Equal((WorkshopRunState.Failed, WorkshopStepState.Failed), (over.State, over.Steps[0].State));
-        Assert.Contains("the port belongs to another user's program, such as a container's", over.Detail, StringComparison.Ordinal);
+        Assert.Contains("didn't answer", over.Detail, StringComparison.Ordinal);
+        Assert.EndsWith(WorkshopPortView.Unknown, over.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -79,6 +80,41 @@ public sealed class WorkshopPortTests
 
         Assert.Equal((WorkshopRunState.Crashed, WorkshopStepState.Failed, 3), (over.State, over.Steps[0].State, over.Steps[0].ExitCode));
         Assert.Null(over.Url);
+    }
+
+    [Fact]
+    public async Task Each_look_at_a_ready_run_checks_who_owns_the_port()
+    {
+        Assert.SkipUnless(Socket.OSSupportsIPv6, "needs ::1");
+        await using var rig = new RunnerRig();
+        var runner = rig.Runner();
+        var run = rig.Start(runner, RunnerRig.Server());
+        var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+        var port = ready.Steps[0].Port ?? 0;
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}/"), ready.Url);
+
+        using (var other = new TcpListener(IPAddress.IPv6Loopback, port))
+        {
+            other.Start();
+            var shared = Assert.Single(runner.List());
+            Assert.Equal((WorkshopRunState.Starting, WorkshopStepState.Running, null), (shared.State, shared.Steps[0].State, shared.Url));
+            Assert.EndsWith(_me, shared.Detail, StringComparison.Ordinal);
+        }
+
+        Assert.Equal((WorkshopRunState.Ready, ready.Url, null), (Assert.Single(runner.List()).State, Assert.Single(runner.List()).Url, Assert.Single(runner.List()).Detail));
+    }
+
+    [Fact]
+    public async Task The_address_is_the_one_the_server_listens_on()
+    {
+        Assert.SkipUnless(Socket.OSSupportsIPv6, "needs ::1");
+        await using var rig = new RunnerRig();
+        var runner = rig.Runner();
+        var run = rig.Start(runner, RunnerRig.Server(first: "import socket\nhttp.server.HTTPServer.address_family = socket.AF_INET6", address: "::1"));
+
+        var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"http://[::1]:{ready.Steps[0].Port}/"), ready.Url);
     }
 
     private static async Task<int> Started(WorkshopRunner runner, WorkshopRun run) =>

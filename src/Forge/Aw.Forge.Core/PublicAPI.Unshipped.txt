@@ -1007,6 +1007,10 @@ Aw.Forge.Core.Pulls.PullEnd.Status.init -> void
 Aw.Forge.Core.Pulls.PullEnd.<Clone>$() -> Aw.Forge.Core.Pulls.PullEnd!
 Aw.Forge.Core.Pulls.PullEnd.Deconstruct(out Aw.Forge.Core.Pulls.PullStatus Status, out System.DateTimeOffset? At) -> void
 Aw.Forge.Core.Ports.IForge.GetPullEnd(Aw.Forge.Core.Refs.ForgeRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.PullEnd!>!>
+Aw.Forge.Core.Pulls.ObservedReview.CanWrite.get -> bool
+Aw.Forge.Core.Pulls.ObservedReview.CanWrite.init -> void
+Aw.Forge.Core.Pulls.ObservedCheck.Replaced.get -> bool
+Aw.Forge.Core.Pulls.ObservedCheck.Replaced.init -> void
 Aw.Forge.Core.Ports.IForge.RecentChecks(Aw.Forge.Core.Refs.ForgeRepo! repo, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.CommitChecks!>!>!>
 Aw.Forge.Core.Ports.IForgeSeed.SeedHistory(Aw.Forge.Core.Pulls.SeedHistoryRequest! request) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
 Aw.Forge.Core.Pulls.CommitChecks

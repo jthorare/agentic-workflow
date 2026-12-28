@@ -63,10 +63,10 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
     {
         if (!string.Equals(workshop.Hash, hash, StringComparison.Ordinal))
         {
-            return await output.Error(SindriErrors.WorkshopChanged.With("this isn't the hash of the steps in the file (fix: sindri workshop show)")).ConfigureAwait(false);
+            return await output.Error(SindriErrors.WorkshopChanged.With("this isn't the hash of the steps and settings files as they are now (fix: sindri workshop show)")).ConfigureAwait(false);
         }
 
-        await prompt.Question.WriteAsync((Steps(workshop) + "Approve exactly these steps? Type yes: ").AsMemory(), ct).ConfigureAwait(false);
+        await prompt.Question.WriteAsync((Steps(workshop) + "Your yes covers these steps and settings files as they are now, not the scripts they start.\nApprove them? Type yes: ").AsMemory(), ct).ConfigureAwait(false);
         await prompt.Question.FlushAsync(ct).ConfigureAwait(false);
         var answer = await prompt.Input.ReadLineAsync(ct).ConfigureAwait(false);
         if (!string.Equals(answer?.Trim(), "yes", StringComparison.Ordinal))
@@ -87,7 +87,7 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
 
     private static string Text(GetWorkshopResponse workshop) => Steps(workshop) + (workshop.Approval is { } yes
         ? string.Create(CultureInfo.InvariantCulture, $"approved by {yes.By} at {yes.At.UtcDateTime:yyyy-MM-dd HH:mm} UTC\n")
-        : $"not approved. A person approves exactly these steps with: sindri workshop approve {workshop.Hash}\n");
+        : $"not approved. A person approves exactly these steps and settings files with: sindri workshop approve {workshop.Hash}\n");
 
     private static string Steps(GetWorkshopResponse workshop)
     {
@@ -101,12 +101,20 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"  {at + 1}. {step.Name}  {(step.Kind == WorkshopStepKind.Server ? "server" : "command")}\n")
                 .Append(Field("run", string.Join(' ', step.Run.Select(Word))))
-                .Append(Field("dir", Quoted(step.Dir))).Append(Field("settings", Quoted(step.Settings))).Append(Field("ready", Quoted(step.Ready)))
+                .Append(Field("dir", Quoted(step.Dir))).Append(Field("settings", Quoted(step.Settings))).Append(Field("sets", Sets(workshop, step))).Append(Field("ready", Quoted(step.Ready)))
                 .Append(step.Open ? "       opens\n" : string.Empty);
         }
 
         return text.ToString();
     }
+
+    private static string? Sets(GetWorkshopResponse workshop, WorkshopStep step) => workshop.SettingsFiles.FirstOrDefault(f => string.Equals(f.Path, step.Settings, StringComparison.Ordinal)) switch
+    {
+        null => null,
+        { Found: false } => "nothing yet, the file isn't there",
+        { Names.Count: 0 } => "nothing",
+        var file => string.Join(", ", file.Names),
+    };
 
     // one line for each field, so no value reads like another field
     private static string Field(string name, string? value) => value is null ? string.Empty : $"       {name,-8}  {value}\n";

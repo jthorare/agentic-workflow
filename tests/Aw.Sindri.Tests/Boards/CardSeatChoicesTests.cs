@@ -34,7 +34,7 @@ public sealed class CardSeatChoicesTests
     {
         var seat = await Read(Seat(state));
 
-        Assert.Equal(["Claude Code", "Codex", "Antigravity"], seat.Choices!.Select(static c => c.Name), StringComparer.Ordinal);
+        Assert.Equal(["Antigravity", "Claude Code", "Codex"], seat.Choices!.Select(static c => c.Name), StringComparer.Ordinal);
         Assert.Equal("claude-code", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
         Assert.All(seat.Choices!, static c => Assert.Null(c.Missing));
     }
@@ -53,7 +53,7 @@ public sealed class CardSeatChoicesTests
     {
         var seat = await Read(Seat("none"), agent: "cursor");
 
-        Assert.Equal(["Claude Code", "Codex", "Antigravity", "Cursor"], seat.Choices!.Select(static c => c.Name), StringComparer.Ordinal);
+        Assert.Equal(["Antigravity", "Claude Code", "Codex", "Cursor"], seat.Choices!.Select(static c => c.Name), StringComparer.Ordinal);
         Assert.Equal("cursor", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
     }
 

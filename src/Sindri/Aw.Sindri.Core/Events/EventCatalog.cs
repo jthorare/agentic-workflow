@@ -180,6 +180,8 @@ public static class EventCatalog
         new(EventTypes.BoardCardUpdated, Public: true, typeof(BoardEventPublic), "board.card.updated:<card>:<textHash>:<afterSeq>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardLinked, Public: true, typeof(BoardEventPublic), "board.card.linked:<card>:<kind>:<refHash>[:<pickedAfter>]") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardLinkConflicted, Public: true, typeof(BoardEventPublic), "board.card.link.conflicted:<card>:<kind>:<refHash>:<heldBy>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardMergeUnanswered, Public: true, typeof(BoardEventPublic), "board.card.merge.unanswered:<card>:<prHash>:<head>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardMerged, Public: true, typeof(BoardEventPublic), "board.card.merged:<card>:<prHash>:<head>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardReopened, Public: true, typeof(BoardEventPublic), "board.card.reopened:<card>:<revertHash> | board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardPrClosed, Public: true, typeof(BoardEventPublic), "board.pr.closed:<owner/name#number>:<slot>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.SessionLinked, Public: true, typeof(BoardEventPublic), "session.linked:<session>:<ulid>") { Invalidates = [ApiViews.Boards] },
@@ -202,6 +204,8 @@ public static class EventCatalog
         new(EventTypes.BoardBindingSettled, Public: false, PublicPayload: null, "board.binding.settled:<run id>"),
         new(EventTypes.BoardPrObserved, Public: false, PublicPayload: null, "board.pr.observed:<kind>:<owner/name>#<number>:<delivery>"),
         new(EventTypes.ReviewCiChanged, Public: true, typeof(ReviewCiChanged), "review.ci.changed:<atTicks>"),
+        new(EventTypes.CanvasPublished, Public: true, typeof(BoardEventPublic), "canvas.published:<canvas>:v<version>"),
+        new(EventTypes.CanvasRemoved, Public: true, typeof(BoardEventPublic), "canvas.removed:<canvas>"),
         new(EventTypes.GatewayTokenMinted, Public: false, PublicPayload: null, "gateway.token.minted:<commandId>"),
     ];
 }

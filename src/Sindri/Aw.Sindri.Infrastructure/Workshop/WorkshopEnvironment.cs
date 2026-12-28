@@ -16,23 +16,20 @@ internal static class WorkshopEnvironment
     internal static IReadOnlyDictionary<string, string> Read(Func<string, string?> environment) =>
         _passed.Concat(["LC_ALL", "LC_CTYPE"]).Select(name => KeyValuePair.Create(name, environment(name) ?? string.Empty)).Where(static p => p.Value.Length > 0).ToDictionary(StringComparer.Ordinal);
 
-    /// <summary>Whether a settings file may set a variable. PATH, the loader's and perl's decide which program runs, and the person approved the program.</summary>
-    /// <param name="name">The variable.</param>
-    /// <returns>True when it may.</returns>
-    internal static bool MaySet(string name) =>
-        name is not ("PATH" or Mark) && !name.StartsWith("LD_", StringComparison.Ordinal) && !name.StartsWith("DYLD_", StringComparison.Ordinal) && !name.StartsWith("PERL", StringComparison.Ordinal);
-
     /// <summary>The variables of a step.</summary>
     /// <param name="parent">Sindri's own.</param>
-    /// <param name="settings">The step's settings.</param>
+    /// <param name="settings">The step's settings, or null.</param>
     /// <param name="port">The server's port, or null for a command.</param>
     /// <param name="run">The run's id.</param>
     /// <returns>All its variables.</returns>
-    internal static IReadOnlyDictionary<string, string> Of(IReadOnlyDictionary<string, string> parent, IReadOnlyDictionary<string, string> settings, int? port, string run)
+    internal static IReadOnlyDictionary<string, string> Of(IReadOnlyDictionary<string, string> parent, IReadOnlyDictionary<string, string>? settings, int? port, string run)
     {
         var all = parent.Where(static p => _passed.Contains(p.Key) || p.Key.StartsWith("LC_", StringComparison.Ordinal)).ToDictionary(StringComparer.Ordinal);
         all["HOST"] = "127.0.0.1";   // many dev servers read it; the check of the port is what holds
-        foreach (var (name, value) in settings)
+
+        // why: dotnet's build servers outlive the step and serve other worktrees too, so a stop would end them in the middle of another build
+        (all["MSBUILDDISABLENODEREUSE"], all["UseSharedCompilation"], all["DOTNET_CLI_USE_MSBUILD_SERVER"]) = ("1", "false", "0");
+        foreach (var (name, value) in settings ?? new Dictionary<string, string>(StringComparer.Ordinal))
         {
             all[name] = value;
         }

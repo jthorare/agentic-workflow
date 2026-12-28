@@ -1,12 +1,12 @@
 {
   "repo": "demo",
   "worktree": "/work/demo",
-  "hash": "4a7bcbae0d4ee892b224facfa437be4d7e723de66adf7f923bd78e2a09a5fca5",
+  "hash": "04613e3821550063c833f1cc3d78e140db584669549c8ff4129c26606306a68d",
   "approved": true,
   "approval": {
     "repo": "demo",
     "root": "/work/demo",
-    "hash": "4a7bcbae0d4ee892b224facfa437be4d7e723de66adf7f923bd78e2a09a5fca5",
+    "hash": "04613e3821550063c833f1cc3d78e140db584669549c8ff4129c26606306a68d",
     "at": "2026-01-01T00:00:00.0000000Z",
     "by": "human:cli"
   },
@@ -51,6 +51,16 @@
       "ready": "/",
       "settings": null,
       "open": true
+    }
+  ],
+  "settingsFiles": [
+    {
+      "path": ".env",
+      "found": true,
+      "names": [
+        "API_KEY",
+        "MODE"
+      ]
     }
   ]
 }

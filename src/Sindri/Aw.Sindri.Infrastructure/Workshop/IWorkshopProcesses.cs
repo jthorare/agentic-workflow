@@ -18,11 +18,12 @@ internal interface IWorkshopProcesses
 
     /// <summary>The programs that listen on a port now.</summary>
     /// <param name="port">The port.</param>
-    /// <returns>The programs.</returns>
+    /// <returns>The programs, also those Sindri can't name.</returns>
     public IReadOnlyList<WorkshopListener> Listeners(int port);
 
     /// <summary>Sends a signal, when the process is still the one that was read.</summary>
     /// <param name="process">The process.</param>
     /// <param name="signal">The signal's number.</param>
-    public void Signal(WorkshopProcess process, int signal);
+    /// <returns>False when it is gone or can't be looked at now, so nothing was sent.</returns>
+    public bool Signal(WorkshopProcess process, int signal);
 }

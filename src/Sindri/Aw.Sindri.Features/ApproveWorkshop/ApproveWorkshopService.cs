@@ -37,7 +37,7 @@ internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, Wor
 
         if (!string.Equals(plan.Value.Hash, request.Hash, StringComparison.Ordinal))
         {
-            return SindriErrors.WorkshopChanged.With("the steps in the file are no longer the ones you read (fix: sindri workshop show)");
+            return SindriErrors.WorkshopChanged.With("the steps or a settings file are no longer the ones you read (fix: sindri workshop show)");
         }
 
         var yes = new WorkshopApproval(found.Value.Repo, found.Value.Root, plan.Value.Hash, clock.GetUtcNow(), callers.Current?.Actor ?? "human");

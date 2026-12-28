@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
@@ -111,13 +112,13 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return known && whole ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
         }
 
-        return await Written(step.Step, cancellationToken).ConfigureAwait(false) is { } config
-            ? await Lacking(config, cancellationToken).ConfigureAwait(false)
+        return await Written(step.Step, cancellationToken).ConfigureAwait(false) is { } written
+            ? await Lacking(await Filled(written, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
             : Hold(Unknown);
     }
 
     // why: a repo the step needs can be put back, so nothing is asked until then and the card says which
-    private async ValueTask<Result<CardResumeHold?>> Lacking(JsonObject written, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardResumeHold?>> Lacking(JsonObject settings, CancellationToken cancellationToken)
     {
         var approved = await profiles.Latest(cancellationToken).ConfigureAwait(false);
         if (approved.IsError)
@@ -125,24 +126,52 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return approved.Error;
         }
 
-        var config = RunAgentConfig.Parse(written);
+        var config = RunAgentConfig.Parse(settings);
         if (config.IsError || approved.Value?.Profile.Repos is not { } repos)
         {
             return Results.Success<CardResumeHold?>(value: null);
         }
 
-        var missing = config.Value.ReadOnlyRepos.Prepend(config.Value.Repo)
-            .FirstOrDefault(name => !name.Contains("${", StringComparison.Ordinal) && !repos.Any(r => string.Equals(r.Name, name, StringComparison.Ordinal)));
-        if (missing is not null)
+        // why: a name Sindri could not fill in is left to the launch, which reads it again and says what is wrong
+        var names = config.Value.ReadOnlyRepos.Prepend(config.Value.Repo).Where(static name => !IsReference(name)).ToList();
+        if (names.Find(name => !repos.Any(r => string.Equals(r.Name, name, StringComparison.Ordinal))) is { } missing)
         {
             return Absent(missing);
         }
 
-        var unusable = config.Value.ReadOnlyRepos.Prepend(config.Value.Repo)
-            .Select(name => repos.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal)) is { } named ? At(named.Path) : null)
+        var unusable = names
+            .Select(name => At(repos.First(r => string.Equals(r.Name, name, StringComparison.Ordinal)).Path))
             .FirstOrDefault(static hold => hold is not null);
         return Results.Success(unusable);
     }
+
+    // why: a repo written as '{{route.result.repo}}' is no name; the step's own row holds the settings the run filled in (issue 7132)
+    private async ValueTask<JsonObject> Filled(JsonObject written, LaunchStep step, CancellationToken cancellationToken)
+    {
+        if (RunAgentConfig.Parse(written) is not { IsSuccess: true, Value: var config } || !config.ReadOnlyRepos.Prepend(config.Repo).Any(IsReference))
+        {
+            return written;
+        }
+
+        var rows = await runs.NodeRuns(WorkflowRunId.From(step.Run!), cancellationToken).ConfigureAwait(false);   // why: 'Written' has read this run
+        var input = rows.IsError ? null : rows.Value.FirstOrDefault(r => string.Equals(r.NodeId.Value, step.Node, StringComparison.Ordinal) && r.ItemIndex == step.LoopItem)?.Input;
+        return Settings(input) ?? written;
+    }
+
+    // null for an input that was cut at 64 KB or blocked by the redactor: it holds no settings
+    private static JsonObject? Settings(string? input)
+    {
+        try
+        {
+            return input is not null && JsonNode.Parse(input) is JsonObject filled && filled.ContainsKey("repo") ? filled : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsReference(string name) => name.Contains("{{", StringComparison.Ordinal);
 
     // what the run's own revision still says the step's run_agent node was, or null: a resume takes its settings from it
     private async ValueTask<JsonObject?> Written(LaunchStep step, CancellationToken cancellationToken)

@@ -46,4 +46,8 @@ public enum SubjectKind
     /// <summary>A graph run, named by its run id.</summary>
     [JsonStringEnumMemberName("workflow-run")]
     WorkflowRun,
+
+    /// <summary>A board card, named by its id.</summary>
+    [JsonStringEnumMemberName("card")]
+    Card,
 }

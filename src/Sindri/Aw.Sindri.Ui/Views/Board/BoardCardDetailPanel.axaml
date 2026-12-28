@@ -165,6 +165,15 @@
 
         <StackPanel Spacing="2" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
           <boardViews:BoardAdvanceQuestion x:Name="DetailAdvanceQuestion" Margin="0,0,0,4" />
+          <Button x:Name="DetailMergeButton" Classes="plain" HorizontalAlignment="Left" Margin="0" Content="Merge" Click="OnMergeAsk" IsVisible="{Binding ShowMergeButton}" AutomationProperties.Name="Merge the pull request" />
+          <TextBlock x:Name="DetailMergeUnread" Classes="caption" Text="{Binding MergeUnreadNote}" IsVisible="{Binding HasMergeUnreadNote}" TextWrapping="Wrap" />
+          <StackPanel Spacing="{StaticResource Space.XSM}" IsVisible="{Binding IsAskingMerge}">
+            <TextBlock x:Name="DetailMergeQuestion" Classes="caption" Text="{Binding MergeQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <WrapPanel ItemSpacing="{StaticResource Space.XSM}" LineSpacing="{StaticResource Space.XSM}">
+              <Button x:Name="DetailMergeConfirm" Classes="main" Margin="0" Content="Merge" Click="OnMergeConfirm" IsEnabled="{Binding CanConfirmMerge}" AutomationProperties.Name="Merge now" />
+              <Button x:Name="DetailMergeKeep" Classes="plain" Margin="0" Content="Keep" Click="OnMergeKeep" AutomationProperties.Name="Do not merge" />
+            </WrapPanel>
+          </StackPanel>
           <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
           <TextBlock x:Name="DetailStartLine" Classes="caption subtle" Text="{Binding StartLine}" IsVisible="{Binding HasStartLine}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
           <TextBlock Classes="caption" Classes.error="{Binding IsNoteError}" Classes.subtle="{Binding !IsNoteError}" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
@@ -198,19 +207,7 @@
                           AutomationProperties.Name="Repository" />
               </StackPanel>
               <StackPanel Spacing="4" IsVisible="{Binding ShowRailAgent}">
-                <ComboBox x:Name="DetailRailAgent" HorizontalAlignment="Center" MinWidth="200" ItemsSource="{Binding RailAgents}" SelectedItem="{Binding RailAgent, Mode=TwoWay}"
-                          AutomationProperties.Name="Agent">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="board:RailAgentChoice">
-                      <TextBlock Text="{Binding Label}" Classes.subtle="{Binding !Enabled}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                  <ComboBox.ItemContainerTheme>
-                    <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}" x:DataType="board:RailAgentChoice">
-                      <Setter Property="IsEnabled" Value="{Binding Enabled}" />
-                    </ControlTheme>
-                  </ComboBox.ItemContainerTheme>
-                </ComboBox>
+                <boardViews:AgentList x:Name="DetailRailAgent" HorizontalAlignment="Center" MinWidth="200" ItemsSource="{Binding RailAgents}" SelectedItem="{Binding RailAgent, Mode=TwoWay}" />
                 <TextBlock x:Name="DetailRailAgentNote" Classes="caption subtle" Text="{Binding RailAgentNote}" IsVisible="{Binding ShowRailAgentNote}" TextWrapping="Wrap" TextAlignment="Center" />
               </StackPanel>
               <Button x:Name="DetailRailButton" Classes="board-btn-primary" Classes.second="{Binding SelectedCard.IsRailSecond}" HorizontalAlignment="Center" Content="{Binding RailButtonText}" Click="OnRail"

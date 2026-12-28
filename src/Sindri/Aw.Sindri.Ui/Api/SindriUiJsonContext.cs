@@ -111,6 +111,9 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.CardReplyReleaseBody))]
 [JsonSerializable(typeof(Boards.CardWakeCancelBody))]
 [JsonSerializable(typeof(Boards.CardWakeBody))]
+[JsonSerializable(typeof(Boards.CardMergeView))]
+[JsonSerializable(typeof(Boards.CardMergeBody))]
+[JsonSerializable(typeof(Boards.CardMergeResult))]
 [JsonSerializable(typeof(Boards.CardWakeResult))]
 [JsonSerializable(typeof(Boards.CardWakeCancelResult))]
 [JsonSerializable(typeof(Boards.CardReplyResult))]
@@ -279,5 +282,6 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Sandbox.AllowView))]
 [JsonSerializable(typeof(Boards.SyncRexWallBody)), JsonSerializable(typeof(Boards.SyncRexWallResult)), JsonSerializable(typeof(Boards.RestoreRexWallResult))]
 [JsonSerializable(typeof(RemoteStatusView)), JsonSerializable(typeof(RemoteRevokedView)), JsonSerializable(typeof(BannersView))]
+[JsonSerializable(typeof(Boards.BoardAgentsView))]
 [JsonSerializable(typeof(Boards.BoardBindingFilterView)), JsonSerializable(typeof(Boards.BoardBindingRowView)), JsonSerializable(typeof(Boards.BoardBindingsListView)), JsonSerializable(typeof(Boards.SaveBoardBindingBody)), JsonSerializable(typeof(Boards.SetBoardBindingStateBody)), JsonSerializable(typeof(Boards.SetBoardSettingsBody)), JsonSerializable(typeof(Boards.BoardBindingResult)), JsonSerializable(typeof(Boards.BoardSettingsResult)), JsonSerializable(typeof(Boards.ArchiveBoardBody)), JsonSerializable(typeof(Boards.ArchiveBoardResult))]
 internal sealed partial class SindriUiJsonContext : JsonSerializerContext;

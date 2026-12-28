@@ -26,28 +26,32 @@ The steps start in this order.
 | `run` | The program and its arguments. No shell reads them. |
 | `dir` | The folder the step runs in, relative to the worktree. |
 | `ready` | The path of a server that answers when it is ready. A command has none. |
-| `settings` | A file with settings, relative to the worktree. Sindri shows the name of the file and never its values. |
+| `settings` | A file with settings, relative to the worktree. Sindri shows the name of the file and the names it sets, never a value. It refuses names that belong to other programs, such as `PATH`, and says which one. |
 | `open` | The server whose page opens. A file with one server doesn't need it. |
 
 `{port}` in `run` is the server's own port. `{port:api}` is the port of the earlier server `api`.
+
+A step that needs a variable with a port in it sets it in `run`: `["/usr/bin/env", "API_URL=http://127.0.0.1:{port:api}", "npm", "run", "dev"]`.
+
+Sindri reads every settings file once, when the run starts. An earlier step can't create a settings file for a later one: that step fails, and the next start needs a new approval.
 
 Sindri refuses a field it doesn't know and a character that a reader can't see. A path that leads out of the repo is refused. The file has at most 64 KB. The schema is `schemas/repo-config/workshop.schema.json`.
 
 ## The approval
 
-1. Run `sindri workshop show` in the worktree. It prints the steps and their hash.
-2. Read the steps.
-3. Run `sindri workshop approve <hash>` in a terminal. You see the steps before you approve them.
+1. Run `sindri workshop show` in the worktree. It prints the steps, what their settings files set, and one hash.
+2. Read them.
+3. Run `sindri workshop approve <hash>` in a terminal. You see the steps and the settings file before you approve them.
 4. Type `yes`.
 
-- The hash covers every field of every step. A changed step needs a new approval. A change of the file's layout doesn't.
+- The hash covers every field of every step and the settings files. A changed step or settings file needs a new approval, and so does a worktree whose settings file differs. A run uses the settings that were approved. A change of the file's layout doesn't.
 - An approval counts for one repo in one folder, in all its worktrees that hold the repo's own commits.
 - Sindri asks again when the commits of a worktree may come from a fork. That yes counts for this worktree and its current commit only.
 - A commit is the repo's own when a branch of the repo's own remote has it, or when it was made on this computer. The author's name counts for nothing. In doubt Sindri asks.
 - The repo's own remote is the only one, or the one with the name `origin`.
 - When the file changed after `show`, `approve` is refused with `SND-WORKSHOP-003`.
 - A person approves at the keyboard. An agent session can read the steps.
-- The approval covers the steps, not the files they run. A script that a step names can change without a new approval.
+- The approval covers the steps and settings files, not the files they run. A script that a step names can change without a new approval.
 
 Sindri keeps the approvals in `$AW_SINDRI_HOME/workshop/approvals.json`, readable by the owner alone. It never writes them into the repo.
 

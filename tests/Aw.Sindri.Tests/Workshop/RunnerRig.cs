@@ -38,10 +38,10 @@ internal sealed class RunnerRig : IAsyncDisposable
     internal static WorkshopStep Command(string name, params string[] run) => new(name, WorkshopStepKind.Command, run);
 
     /// <summary>A runner over the same home, as each start of Sindri makes one.</summary>
-    internal WorkshopRunner Runner(IReadOnlyDictionary<string, string>? environment = null, IWorkshopProcesses? processes = null, TimeSpan? ready = null)
+    internal WorkshopRunner Runner(IReadOnlyDictionary<string, string>? environment = null, IWorkshopProcesses? processes = null, TimeSpan? ready = null, TimeSpan? giveUp = null)
     {
         var parent = environment ?? new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin" };
-        var limits = new WorkshopLimits(TimeSpan.FromSeconds(30), ready ?? TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10));
+        var limits = new WorkshopLimits(TimeSpan.FromSeconds(30), ready ?? TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1), giveUp ?? TimeSpan.FromSeconds(10));
         var runner = new WorkshopRunner(new WorkshopRunParts(new WorkshopRunRecords(_home.Path), processes ?? Processes, new WorkshopPortPool(), new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, parent));
         _runners.Add(runner);
         return runner;
@@ -52,7 +52,7 @@ internal sealed class RunnerRig : IAsyncDisposable
     /// <summary>The steps with a person's approval of them.</summary>
     internal ApprovedWorkshop Approved(params WorkshopStep[] steps)
     {
-        var plan = WorkshopPlan.Create(steps).Value;
+        var plan = WorkshopPlan.Create(steps, [.. steps.Select(static s => s.Settings).OfType<string>().Distinct(StringComparer.Ordinal).Select(path => WorkshopSettings.Read(Worktree, path).Value)]).Value;
         return ApprovedWorkshop.Of(new WorkshopTarget("demo", Worktree, Worktree), plan, new WorkshopOrigin(Commit: null, Doubt: null), new WorkshopApproval("demo", Worktree, plan.Hash, DateTimeOffset.UnixEpoch, "human:cli")).Value;
     }
 

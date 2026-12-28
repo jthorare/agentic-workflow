@@ -142,6 +142,28 @@ public sealed class AgentStepRebuildTests
         Assert.Contains("nowhere", again.Error.Message, StringComparison.Ordinal);
     }
 
+    // why: "run_agent needs a 'repo'" sent a person to a step that was written right; the step before it gave nothing (issue 7132)
+    [Theory]
+    [InlineData("{{start.repo}}", "The step 'Pick the card' gave no repo")]
+    [InlineData("{{trigger.payload.repo}}", "What started this run gave no repo")]
+    public async Task A_step_that_was_given_no_repo_says_who_gave_none(string written, string says)
+    {
+        var config = Config();
+        config["repo"] = written;
+        var (launching, node) = await Setup("run_agent", """{"kind":"manual"}""", config);
+
+        var launched = await launching.Launch(node, Token);
+        var again = await launching.Rebuild(Row(_next, "claude-code"), _next, _session, Token);
+
+        Assert.Empty(_launcher.Requests);
+        Assert.True(again.IsError);
+        Assert.All([launched.Launched.Failure!.Message, again.Error.Message], message =>
+        {
+            Assert.Contains(says, message, StringComparison.Ordinal);
+            Assert.DoesNotContain("{{", message, StringComparison.Ordinal);
+        });
+    }
+
     [Theory]
     [InlineData("run_skill", "claude-code")]
     public async Task What_cant_be_brought_back_says_to_run_the_step_again(string type, string target)
@@ -202,7 +224,7 @@ public sealed class AgentStepRebuildTests
         var workflows = new InMemoryWorkflowStore(slice.Clock);
         var runs = new InMemoryWorkflowRunStore(slice.Clock);
         var agent = new GraphNode(_agent, type, Title: null, config ?? Config(), OnFailure: null);
-        var spec = new GraphSpec(Version: 1, "Timer test", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), agent], [new GraphEdge(NodeId.From("start"), Output: null, _agent)]);
+        var spec = new GraphSpec(Version: 1, "Timer test", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("start"), "manual", Title: "Pick the card", [], OnFailure: null), agent], [new GraphEdge(NodeId.From("start"), Output: null, _agent)]);
         _ = (await workflows.Create(_workflow, WorkflowSlug.From("timer-test"), spec, "owner", Token)).Value;
         _ = (await runs.Insert(new WorkflowRun(RunId(), _workflow, Revision: 1, trigger, WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, slice.Clock.GetUtcNow(), EndedAt: null), Token)).Value;
         var approved = new SandboxSettings(Repos: new Dictionary<string, SandboxRepoSettings>(StringComparer.Ordinal) { ["web"] = new(AllowPush: true) });   // the owner's half of a push; the node's own is the other

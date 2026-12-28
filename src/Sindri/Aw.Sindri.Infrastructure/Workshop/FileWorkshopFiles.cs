@@ -34,7 +34,29 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
 
         var read = AwJson.Deserialize<WorkshopFile>(bytes.Value, _json);
         var plan = read.IsError ? SindriErrors.WorkshopFileInvalid.With(read.Error.Message) : Checked(read.Value);
-        return plan.IsError ? plan : Leaving(root, plan.Value) ?? plan;
+        if (plan.IsError)
+        {
+            return plan;
+        }
+
+        if (Leaving(root, plan.Value) is { } leaving)
+        {
+            return leaving;
+        }
+
+        var settings = new List<WorkshopSettingsFile>();
+        foreach (var named in plan.Value.SettingsFiles)
+        {
+            var one = WorkshopSettings.Read(root, named.Path);
+            if (one.IsError)
+            {
+                return one.Error;
+            }
+
+            settings.Add(one.Value);
+        }
+
+        return WorkshopPlan.Create(plan.Value.Steps, settings);
     }
 
     private static Error? Leaving(string root, WorkshopPlan plan)

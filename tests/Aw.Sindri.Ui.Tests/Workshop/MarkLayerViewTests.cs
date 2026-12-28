@@ -30,7 +30,7 @@ public sealed class MarkLayerViewTests
     {
         Click(window, new Point(100, 100));
         Assert.Equal(1, _pressed);
-        Press(window, "FaultMarkButton");
+        Start(window, marking);
 
         Click(window, new Point(100, 200));
 
@@ -47,7 +47,7 @@ public sealed class MarkLayerViewTests
     [Fact]
     public Task The_form_shows_the_text_and_the_picture_and_leaves_the_picture_out_on_a_press() => OnPage((window, marking) =>
     {
-        Press(window, "FaultMarkButton");
+        Start(window, marking);
         Click(window, new Point(100, 200));
         Assert.Equal(marking.Details, Find<TextBox>(window, "FaultDetails").Text);
         Assert.NotNull(Find<Image>(window, "FaultPicture").Source);
@@ -62,7 +62,7 @@ public sealed class MarkLayerViewTests
     [Fact]
     public Task Esc_leaves_marking_and_the_page_takes_presses_again() => OnPage((window, marking) =>
     {
-        Press(window, "FaultMarkButton");
+        Start(window, marking);
         Key(window, PhysicalKey.Escape);
         Assert.False(marking.IsMarking);
 
@@ -74,7 +74,7 @@ public sealed class MarkLayerViewTests
     [Fact]
     public Task After_the_mark_the_sentence_is_typed_at_once_and_Enter_sends_it() => OnPage((window, marking) =>
     {
-        Press(window, "FaultMarkButton");
+        Start(window, marking);
         Click(window, new Point(100, 200));
         window.KeyTextInput("Does nothing");
         Settle(window);
@@ -90,12 +90,51 @@ public sealed class MarkLayerViewTests
     [Fact]
     public Task Esc_in_the_sentence_leaves_marking_too() => OnPage((window, marking) =>
     {
-        Press(window, "FaultMarkButton");
+        Start(window, marking);
         Click(window, new Point(100, 200));
         Key(window, PhysicalKey.Escape);
 
         Assert.False(marking.IsMarking);
     });
+
+    [Fact]
+    public Task A_press_on_the_picture_shows_it_large_over_the_page_and_a_press_closes_it() => OnPage((window, marking) =>
+    {
+        Start(window, marking);
+        Click(window, new Point(100, 200));
+        Press(window, "FaultLarge");
+        Assert.NotNull(Find<Image>(window, "MarkPicture").Source);
+        Assert.True(Find<Image>(window, "MarkPicture").IsEffectivelyVisible);
+        var asked = _page.Asked.Count;
+
+        Click(window, new Point(100, 200));
+
+        Assert.Equal((false, asked, 0), (marking.ShowsLarge, _page.Asked.Count, _pressed));
+        Assert.False(Find<Image>(window, "MarkPicture").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task Words_typed_into_the_text_stay_and_can_be_taken_back() => OnPage((window, marking) =>
+    {
+        Start(window, marking);
+        Click(window, new Point(100, 200));
+        var made = marking.Details;
+        Find<TextBox>(window, "FaultDetails").Text = "My own words";
+        Settle(window);
+
+        Click(window, new Point(300, 300));
+        Assert.Equal("My own words", marking.Details);
+        Press(window, "FaultUndo");
+
+        Assert.Equal(made, Find<TextBox>(window, "FaultDetails").Text);
+        Assert.False(Find<Button>(window, "FaultUndo").IsEffectivelyVisible);
+    });
+
+    private static void Start(Window window, FaultMarkViewModel marking)
+    {
+        _ = marking.Start(Token);
+        Settle(window);
+    }
 
     private static T Find<T>(Window window, string name)
         where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => string.Equals(c.Name, name, StringComparison.Ordinal));
@@ -132,7 +171,7 @@ public sealed class MarkLayerViewTests
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MarkLayerViewTests).Assembly).Dispatch(() =>
         {
             _server.SeedBoards(BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github));
-            var marking = new FaultMarkViewModel(_server, static () => new Uri("http://127.0.0.1:7410/"), _page, TimeProvider.System);
+            var marking = new FaultMarkViewModel(_server, static () => new Uri("http://127.0.0.1:7410/"), () => _page, TimeProvider.System);
             var app = new Button { Content = "The running app", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
             app.Click += (_, _) => _pressed++;
             var form = new FaultForm { DataContext = marking, Margin = new Thickness(12) };

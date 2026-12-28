@@ -43,14 +43,17 @@ internal sealed class WorkshopPortPool
         }
     }
 
-    /// <summary>Gives a port back.</summary>
-    /// <param name="port">The port.</param>
-    internal void Return(int port)
+    /// <summary>Gives ports back.</summary>
+    /// <param name="ports">The ports.</param>
+    internal void Return(IEnumerable<int> ports)
     {
         lock (_gate)
         {
-            _ = _taken.Remove(port, out var listener);
-            listener?.Dispose();
+            foreach (var port in ports)
+            {
+                _ = _taken.Remove(port, out var listener);
+                listener?.Dispose();
+            }
         }
     }
 }
