@@ -5,6 +5,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Tone">Its colour.</param>
 internal sealed record PhoneChip(string Text, PhoneTone Tone)
 {
+    /// <summary>Gets a value indicating whether the card's row in the list says it too, and not only its page.</summary>
+    public bool InRow { get; init; } = true;
+
     /// <summary>Gets a value indicating whether it is green.</summary>
     public bool IsOk => Tone == PhoneTone.Ok;
 
