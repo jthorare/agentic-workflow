@@ -30,7 +30,7 @@ internal static class Wcag
     }
 
     // A translucent #aarrggbb (a hairline: white at 6 %) is drawn over the background it sits on; the ratio is of the blended colour.
-    private static string Over(string a, string b)
+    internal static string Over(string a, string b)
     {
         var f = a.TrimStart('#');
         if (f.Length != 8)
