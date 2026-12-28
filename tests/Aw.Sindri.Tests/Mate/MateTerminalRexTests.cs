@@ -146,9 +146,31 @@ public sealed class MateTerminalRexTests : IDisposable
         Assert.Contains("send-key", Verbs, StringComparer.Ordinal);
     }
 
+    // why: a Codex box without a rule shows a numbered answer like a list to pick from
+    [Fact]
+    public async Task A_numbered_answer_in_an_unframed_box_gets_enter()
+    {
+        Assert.Equal(MateSend.Sent, await Type("1. yes 2. no", Unframed(string.Empty), Unframed("1. yes 2. no"), Unframed(string.Empty)));
+        Assert.Contains("send-key", Verbs, StringComparer.Ordinal);
+    }
+
+    // why: the list's first option reads like the text that was typed
+    [Fact]
+    public async Task A_question_over_a_numbered_answer_gets_no_enter()
+    {
+        const string asked = "  Do you want to proceed?\n\u203a 1. Yes\n\n  Runs the command\n  2. No\n";
+
+        Assert.Equal(MateSend.Uncertain, await Type("1. Yes", Unframed(string.Empty), asked));
+        Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
+    }
+
+    private static string Unframed(string text) => "\u203a " + text + "\n\n  model \u00b7 dir\n";
+
     private static Dictionary<string, string> InBlock(string block) => new(StringComparer.Ordinal) { ["REX_BLOCK"] = block };
 
-    private async Task<MateSend> Send(params string?[] screens)
+    private Task<MateSend> Send(params string?[] screens) => Type("hello Mate", screens);
+
+    private async Task<MateSend> Type(string line, params string?[] screens)
     {
         foreach (var screen in screens)
         {
@@ -156,6 +178,6 @@ public sealed class MateTerminalRexTests : IDisposable
         }
 
         var terminal = new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(Executable: Path.Combine(_bin, "no-tmux"))), new RexCli(_rex, name => string.Equals(name, "PATH", StringComparison.Ordinal) ? _bin : null, []), _processes, TimeProvider.System, new FakeMateStart());
-        return await terminal.Send(new MateTarget(new MateRexBlock("sess-1", "blk_1"), 7, 100), "hello Mate", TestContext.Current.CancellationToken);
+        return await terminal.Send(new MateTarget(new MateRexBlock("sess-1", "blk_1"), 7, 100), line, TestContext.Current.CancellationToken);
     }
 }

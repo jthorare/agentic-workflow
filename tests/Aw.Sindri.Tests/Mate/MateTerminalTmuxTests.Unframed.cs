@@ -1,0 +1,87 @@
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Sessions;
+using HostKind = Aw.Sindri.Core.Launch.HostKind;
+
+namespace Aw.Sindri.Tests.Mate;
+
+/// <summary>Codex sometimes draws its input box without a rule, where a numbered answer looks like a list to pick from (issue 7040).</summary>
+public sealed partial class MateTerminalTmuxTests
+{
+    private const string Ask = "  Do you want to proceed?\n\u203a 1. Yes";
+    private const string Long = "1. yes, and please also run the integration lane for the shop before you merge it";
+
+    // why: it is how an agent's numbered questions are answered
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_numbered_answer_in_an_unframed_box_is_submitted(bool chat)
+    {
+        var host = Host("7", shownAfterText: Unframed("1. yes 2. no"), shownBefore: Unframed(string.Empty));
+
+        await TypeInto(host, chat, "1. yes 2. no");
+
+        Assert.Equal(2, Keys().Length);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_long_numbered_answer_that_wraps_is_still_ours(bool chat)
+    {
+        var wrapped = Unframed("1. yes, and please also run the integration\n  lane for the shop before you merge it");
+        var host = Host("7", shownAfterText: wrapped, shownBefore: Unframed(string.Empty));
+
+        await TypeInto(host, chat, Long);
+
+        Assert.Equal(2, Keys().Length);
+    }
+
+    // why: each list's first option reads like the text that was typed
+    [Theory]
+    [InlineData(false, "\n  2. No\n")]
+    [InlineData(true, "\n  2. No\n")]
+    [InlineData(false, "\n  and keep going\n  2. No\n")]   // option 1 wraps
+    [InlineData(true, "\n  and keep going\n  2. No\n")]
+    [InlineData(false, "\n\n  Runs the command\n  2. No\n")]   // a description follows
+    [InlineData(true, "\n\n  Runs the command\n  2. No\n")]
+    [InlineData(false, "\n  2. N")]   // option 2 is cut off at the bottom
+    [InlineData(true, "\n  2. N")]
+    [InlineData(false, "")]   // option 2 is off the screen
+    [InlineData(true, "")]
+    public async Task A_question_over_a_numbered_answer_gets_no_enter(bool chat, string rest)
+    {
+        var host = Host("7", shownAfterText: Ask + rest, shownBefore: Unframed(string.Empty));
+
+        await TypeInto(host, chat, "1. Yes");
+
+        _ = Assert.Single(Keys());
+    }
+
+    // why: what was already said is drawn with the same mark as the input box
+    [Theory]
+    [InlineData("\u203a hello\n\n\u2022 Done.\n  Nothing else.\n")]
+    [InlineData("\u203a hello\n\n  one\n  two\n  three\n  four\n")]
+    public async Task An_old_message_is_not_taken_for_the_input_box(string screen)
+    {
+        var typing = new SessionTyping(Host("7", shownBefore: screen), _processes);
+
+        Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
+        Assert.Empty(Keys());
+    }
+
+    private static string Unframed(string text) => "\u203a " + text + "\n\n  model \u00b7 dir\n";
+
+    // why: a card reply types without the chat's extra care
+    private async Task TypeInto(TmuxSessionHost host, bool chat, string line)
+    {
+        if (chat)
+        {
+            _ = await new SessionTyping(host, _processes).Send("sindri-acme", 7, 100, line, TestContext.Current.CancellationToken);
+            return;
+        }
+
+        _ = await host.SendReply(new HostRef(HostKind.Tmux, "snd-card"), line, TestContext.Current.CancellationToken);
+    }
+}
