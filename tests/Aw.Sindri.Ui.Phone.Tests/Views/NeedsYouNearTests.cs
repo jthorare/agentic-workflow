@@ -106,6 +106,46 @@ public sealed class NeedsYouNearTests : IDisposable
         window.Close();
     });
 
+    // why: every card is as high as the next, so one added or taken above changes nothing about the list's height
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_read_that_adds_or_takes_one_question_above_keeps_the_top_card(bool adds) => OnUi(async () =>
+    {
+        var (window, view) = await Show();
+        ScrollTo(view, 500);
+        var top = Top(view);
+
+        if (adds)
+        {
+            _asked.Insert(0, Asked(100, "Newer"));
+        }
+        else
+        {
+            _asked.RemoveAt(0);
+        }
+
+        await Read();
+
+        Assert.Same(top, Top(view));
+        window.Close();
+    });
+
+    // why: four cards are one step, so the list has built all there was and none of its heights changes when a fifth arrives
+    [Fact]
+    public Task A_question_that_arrives_at_the_end_of_four_is_built_without_a_scroll() => OnUi(async () =>
+    {
+        _asked.RemoveRange(4, Questions - 4);
+        var (window, view) = await Show();
+        ScrollTo(view, Scroll(view).Extent.Height);
+
+        _asked.Add(Asked(4, "Question 4"));
+        await Read();
+
+        Assert.Equal(5, Built(view).Count);
+        window.Close();
+    });
+
     [Fact]
     public Task A_question_answered_elsewhere_goes() => OnUi(async () =>
     {
