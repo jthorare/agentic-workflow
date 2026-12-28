@@ -70,6 +70,17 @@ public sealed partial class MateChatOlderViewTests
             _held.Clear();
         }
 
+        // the held reads fail
+        public void Drop()
+        {
+            foreach (var (answer, _) in _held)
+            {
+                answer.SetResult(SindriUiErrors.Unreachable.With("the link dropped"));
+            }
+
+            _held.Clear();
+        }
+
         private MateMessagesView Part(int before)
         {
             var from = Math.Max(1, before - Size);
