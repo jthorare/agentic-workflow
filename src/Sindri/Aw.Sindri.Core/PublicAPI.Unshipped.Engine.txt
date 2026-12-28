@@ -886,3 +886,6 @@ Aw.Sindri.Core.Sessions.OwnWorkWords
 static Aw.Sindri.Core.Sessions.OwnWorkWords.After(System.DateTimeOffset? since) -> string!
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void
+Aw.Sindri.Core.Boards.CardWake.Dropped.get -> string?
+Aw.Sindri.Core.Boards.CardWake.Dropped.init -> void
+Aw.Sindri.Core.Boards.ICardWakes.Drop(string! request, string! why, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake!>!>

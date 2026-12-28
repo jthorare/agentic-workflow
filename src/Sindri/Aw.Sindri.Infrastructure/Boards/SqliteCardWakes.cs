@@ -138,6 +138,8 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             }
         }, cancellationToken);
 
+    public ValueTask<Result<CardWake>> Drop(string request, string why, CancellationToken cancellationToken) => Cancel(request, cancellationToken);
+
     public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<bool>> (session, ct) =>
         {

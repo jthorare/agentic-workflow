@@ -138,6 +138,58 @@ public sealed class BringAgentsBackTests
     }
 
     [Fact]
+    public async Task An_agent_whose_message_Sindri_gave_up_did_not_come_back_and_the_line_says_why()
+    {
+        var (dropped, _) = await PressedForTwo();
+        Became(dropped, CardWakeState.Cancelled, "The agent ended three times before it took the message.");
+
+        var line = await Read();
+
+        Assert.EndsWith("did not come back. The agent ended three times before it took the message.", Assert.Single(line.Failed), StringComparison.Ordinal);
+        Assert.Empty(line.Staying);
+    }
+
+    [Fact]
+    public async Task The_line_stays_for_an_agent_that_did_not_come_back_also_when_nothing_else_is_left_and_a_day_is_over()
+    {
+        var (dropped, other) = await PressedForTwo();
+        Became(other, CardWakeState.Delivered);
+        Became(dropped, CardWakeState.Cancelled, "This card names no repo.");
+        var line = await Read();
+        Assert.Equal((2, 1), (line.Ended, line.Failed.Count));
+
+        _h.Boards.Slice.Clock.Advance(TimeSpan.FromDays(3));
+
+        line = await Read();
+        Assert.Equal((2, 1), (line.Ended, line.Failed.Count));
+    }
+
+    [Fact]
+    public async Task The_line_goes_when_a_person_took_the_last_message_back()
+    {
+        var (taken, other) = await PressedForTwo();
+        Became(other, CardWakeState.Delivered);
+        Became(taken, CardWakeState.Cancelled);
+
+        Assert.Equal(0, (await Read()).Ended);
+    }
+
+    private async Task<(BoardCardId First, BoardCardId Second)> PressedForTwo()
+    {
+        var (first, second) = (await Agent(), await Agent());
+        await End(first.Launch);
+        await End(second.Launch);
+        _ = await Press((await Read()).At!.Value);   // why: a line with agents names its time
+        return (first.Card, second.Card);
+    }
+
+    private void Became(BoardCardId card, CardWakeState state, string? dropped = null)
+    {
+        var kept = _wakes.Added.Single(w => w.Card == card);
+        _wakes.Lines.Add(new CardWake(kept.Card, kept.Request, kept.Hash, kept.Payload, state) { Dropped = dropped });
+    }
+
+    [Fact]
     public async Task A_line_with_nobody_for_the_button_still_says_why_they_stay()
     {
         var (first, second) = (await Agent(agent: "codex"), await Agent(agent: "codex"));

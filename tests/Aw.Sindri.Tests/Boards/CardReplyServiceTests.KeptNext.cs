@@ -172,7 +172,8 @@ public sealed partial class CardReplyServiceTests
         }
 
         Assert.Equal(3, (await Requests(w)).Count);
-        Assert.Equal(CardWakeState.Cancelled, (await w.Wakes.Find(First, Token)).Value!.State);
+        var given = (await w.Wakes.Find(First, Token)).Value;
+        Assert.Equal((CardWakeState.Cancelled, "The agent ended three times before it took the message."), (given?.State, given?.Dropped));
         _ = Assert.Single(await Said(w), static t => t.StartsWith("Not sent: " + Line, StringComparison.Ordinal) && t.Contains("three times", StringComparison.Ordinal));
     }
 

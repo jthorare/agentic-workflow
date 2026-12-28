@@ -109,6 +109,20 @@ public sealed class CardWakeTests : IDisposable
         Assert.Equal("SND-WAKE-014", (await _queue.Cancel("r9", Token)).Error.Code);
     }
 
+    [Fact]
+    public async Task A_message_that_Sindri_gives_up_keeps_why_and_one_that_a_person_takes_back_does_not()
+    {
+        _ = await Add("r1");
+        _ = await Add("r2");
+
+        _ = await _queue.Drop("r1", "The agent ended three times.", Token);
+        _ = await _queue.Cancel("r2", Token);
+
+        var (dropped, taken) = ((await _queue.Find("r1", Token)).Value, (await _queue.Find("r2", Token)).Value);
+        Assert.Equal((CardWakeState.Cancelled, "The agent ended three times."), (dropped?.State, dropped?.Dropped));
+        Assert.Equal((CardWakeState.Cancelled, null), (taken?.State, taken?.Dropped));
+    }
+
     [Theory]
     [InlineData(32, 2)]
     [InlineData(1, 1_048_575)]

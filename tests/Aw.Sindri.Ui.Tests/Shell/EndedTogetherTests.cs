@@ -55,9 +55,9 @@ public sealed class EndedTogetherTests
         await Settled();
         Assert.EndsWith("1 of 2 are back. 1 still to come, a few at a time.", line.Text, StringComparison.Ordinal);
 
-        _api.EndedTogether = View(2) with { Back = 1, Failed = ["Pack the boxes"] };
+        _api.EndedTogether = View(2) with { Back = 1, Failed = ["\u201cPack the boxes\u201d did not come back. The agent ended three times before it took the message."] };
         await Settled();
-        Assert.EndsWith("1 of 2 are back. \u201cPack the boxes\u201d did not come back. Its card says why.", line.Text, StringComparison.Ordinal);
+        Assert.EndsWith("1 of 2 are back. \u201cPack the boxes\u201d did not come back. The agent ended three times before it took the message.", line.Text, StringComparison.Ordinal);
         Assert.True(line.HasAgents);
     }
 
@@ -106,6 +106,24 @@ public sealed class EndedTogetherTests
         _api.EndedTogether = View(2, "a", "b") with { At = _at.AddMinutes(2) };
         await next.Follow(Token);
         Assert.True(next.HasAgents);
+    }
+
+    [Fact]
+    public async Task A_line_that_was_hidden_comes_back_for_an_agent_that_then_did_not_come_back_until_that_is_hidden_too()
+    {
+        _api.EndedTogether = View(2) with { Coming = 1, Back = 1 };
+        var line = Line();
+        await line.Follow(Token);
+        line.Dismiss();
+        Assert.False(line.HasAgents);
+
+        _api.EndedTogether = View(2) with { Back = 1, Failed = ["\u201cPack the boxes\u201d did not come back. Its start failed."] };
+        await Settled();
+        Assert.True(line.HasAgents);
+
+        line.Dismiss();
+        Assert.False(line.HasAgents);
+        Assert.Equal(2, _remembered.Count);
     }
 
     [Fact]

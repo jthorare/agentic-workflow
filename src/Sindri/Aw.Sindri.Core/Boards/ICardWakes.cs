@@ -94,6 +94,13 @@ public interface ICardWakes
     /// <returns>The row.</returns>
     public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken);
 
+    /// <summary>Gives a waiting message up, because no waiting can get it in, and keeps why. As <see cref="Cancel"/> for a message that is sent or unknown.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="why">Why, as a sentence.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The message.</returns>
+    public ValueTask<Result<CardWake>> Drop(string request, string why, CancellationToken cancellationToken);
+
     /// <summary>A person has looked at an uncertain message: the queue goes on and the message is never sent again.</summary>
     /// <param name="card">The card.</param>
     /// <param name="request">The message's request id.</param>

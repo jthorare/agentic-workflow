@@ -69,6 +69,8 @@ internal sealed class NoWakes : ICardWakes
         return ValueTask.FromResult(Results.Success(Kept ?? Waiting.Find(w => string.Equals(w.Request, request, StringComparison.Ordinal))!));
     }
 
+    public ValueTask<Result<CardWake>> Drop(string request, string why, CancellationToken cancellationToken) => Cancel(request, cancellationToken);
+
     public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<int>> Restarted(CancellationToken cancellationToken) => throw new NotSupportedException();
