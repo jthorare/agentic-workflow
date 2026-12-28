@@ -40,8 +40,10 @@ internal sealed partial class CardTalk : ObservableObject
     /// <param name="address">Where it answers.</param>
     /// <param name="card">The card's id.</param>
     /// <param name="clock">Tells which replies are from today.</param>
-    internal CardTalk(ISindriApi api, Func<Uri> address, string card, TimeProvider clock)
+    /// <param name="memory">What the box keeps over a restart, or null.</param>
+    internal CardTalk(ISindriApi api, Func<Uri> address, string card, TimeProvider clock, ICardMemory? memory = null)
     {
+        _ = memory;
         (_api, _address, _card, _clock) = (api, address, card, clock);
         Send = new PhoneCommand(Press);
         AskRelease = new PhoneCommand(() => Ask(Place.Pending));
