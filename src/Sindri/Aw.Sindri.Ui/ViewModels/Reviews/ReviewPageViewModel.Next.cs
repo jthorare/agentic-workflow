@@ -65,6 +65,7 @@ internal sealed partial class ReviewPageViewModel
         }
         else
         {
+            Chat.CarryToNext();
             NextRequested?.Invoke(this, new ReviewNextEventArgs(Trail[at + 1].Repo, Trail[at + 1].Number));
         }
 

@@ -11,10 +11,16 @@
     <Border x:Name="ReviewChatSplitter" Width="8" Background="{DynamicResource Brush.Hairline}" Cursor="SizeWestEast" AutomationProperties.Name="Resize review chat (double-click to reset)"
             PointerPressed="OnSplitPress" PointerMoved="OnSplitMove" PointerReleased="OnSplitRelease" PointerCaptureLost="OnSplitLost" DoubleTapped="OnResetWidth" />
     <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" Margin="8,0,12,0" RowSpacing="8">
+      <StackPanel Spacing="4">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Classes="body-strong" Text="Review chat" VerticalAlignment="Center" />
         <Button x:Name="ReviewAskToggle" Grid.Column="1" Click="OnToggleAsk" Content="Ask another board" AutomationProperties.Name="Ask another board's agent" />
       </Grid>
+      <StackPanel x:Name="ReviewChatAlong" Spacing="4" IsVisible="{Binding CameAlong}">
+        <TextBlock x:Name="ReviewChatAlongText" Classes="caption muted" TextWrapping="Wrap" Text="{Binding AlongText}" />
+        <Button x:Name="ReviewChatOwn" HorizontalAlignment="Left" Click="OnLeaveBehind" Content="Start a new chat instead" AutomationProperties.Name="Start a new chat instead" />
+      </StackPanel>
+      </StackPanel>
       <StackPanel x:Name="ReviewChatStart" Grid.Row="1" Spacing="8" IsVisible="{Binding ShowsStart}">
         <TextBlock x:Name="ReviewChatStatus" Classes="caption muted" TextWrapping="Wrap" Text="{Binding StatusText}" />
         <Button x:Name="ReviewChatStartButton" HorizontalAlignment="Left" Click="OnStart" IsEnabled="{Binding !IsHeld}" Content="Start review chat" AutomationProperties.Name="Start review chat" />

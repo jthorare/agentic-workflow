@@ -120,6 +120,8 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
 
         StopSocket();
         Terminal.Detach();
+        TakeAlong();
+        ShowAlong();
         if (!same)
         {
             Draft = string.Empty;
@@ -174,6 +176,7 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
         }
 
         _sessions[key] = (agent, started.Value.Id);
+        _subjects[started.Value.Id] = key;
         if (string.Equals(Key, key, StringComparison.Ordinal))
         {
             (State, StatusText) = (ReviewChatState.Live, string.Empty);
@@ -192,11 +195,12 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
         }
 
         var text = Draft.Trim();
-        var fate = await socket.SendPaste(text, cancellationToken).ConfigureAwait(true);
+        var fate = await socket.SendPaste(WithSubject(text), cancellationToken).ConfigureAwait(true);
         if (fate is TerminalKeyFate.Sent or TerminalKeyFate.Queued)
         {
             _ = await socket.SendKey("Enter", text: null, cancellationToken).ConfigureAwait(true);
             (Draft, StatusText) = (string.Empty, string.Empty);
+            SubjectSaid();
         }
         else
         {
