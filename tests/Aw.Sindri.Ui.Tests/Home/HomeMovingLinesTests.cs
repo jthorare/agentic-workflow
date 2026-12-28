@@ -79,4 +79,16 @@ public sealed class HomeMovingLinesTests
 
         Assert.Equal(["Title of m7", "Title of m8", "Show all 12 in Agents"], Titles(home)[^3..]);
     }
+
+    [Fact]
+    public void No_line_offers_the_rest_when_every_line_shows()
+    {
+        var home = Shown(Lines(9));
+        home.Held = home.Groups[^1].Rows[7];
+
+        home.Show([HomePages.Of([.. Lines(8), Line(0)])], HomePages.Now);
+
+        Assert.Equal(9, Titles(home).Length);
+        Assert.Equal("Title of m8", Titles(home)[^1]);
+    }
 }
