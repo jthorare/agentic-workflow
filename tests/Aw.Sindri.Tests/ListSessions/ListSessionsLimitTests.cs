@@ -47,7 +47,7 @@ public sealed class ListSessionsLimitTests
 
         var row = (await List(new Limits(stopped))).Sessions[2];
 
-        Assert.Equal(limited ? row.Since : null, row.LimitedSince);
+        Assert.Equal(limited ? (DateTimeOffset?)row.Since : null, row.LimitedSince);
     }
 
     [Fact, Trait("Lane", "unit")]
