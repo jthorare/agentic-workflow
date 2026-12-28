@@ -43,20 +43,19 @@ public sealed class BoardCardMergedViewTests
     [InlineData(false, false, "merged-card")]
     [InlineData(false, true, "merged-card-ended")]
     [InlineData(true, true, "merged-card-hands-off")]
-    public Task The_opened_card_and_its_column_offer_the_same_and_one_press_finishes_it(bool handsOff, bool ended, string frame) => OnBoard(Merged(handsOff, ended), async (window, hub) =>
+    public Task The_opened_card_and_its_column_offer_the_same_and_a_second_press_starts_no_agent(bool handsOff, bool ended, string frame) => OnBoard(Merged(handsOff, ended), async (window, hub) =>
     {
         var card = hub.Columns.SelectMany(static c => c.All).Single();
         hub.SelectCard(card);
         await hub.LoadReplies(Token);
         Settle(window);
         FrameFile.Save(window, frame);
-        var face = window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-card") && b.DataContext is BoardCardViewModel);
         var panel = window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Single();
 
-        Assert.Equal((Finish, Finish), (Offered(face), Offered(panel)));
+        Assert.Equal((Finish, Finish), (Offered(Face(window)), Offered(panel)));
         AssertRailIsSecond(panel, ended);
 
-        var button = Primary(panel).Single();
+        var button = Primary(Face(window)).Single();
         Assert.True(button.IsEffectivelyEnabled);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
@@ -65,8 +64,18 @@ public sealed class BoardCardMergedViewTests
         Assert.Contains("move-card crd_1|Done", _server.BoardCallLog, StringComparer.Ordinal);
         FrameFile.Save(window, frame + "-finished");
         AssertRailIsSecond(panel, ended);
-        Assert.DoesNotContain(Labels.RailResume, Offered(window), StringComparison.Ordinal);
+
+        Primary(Face(window)).Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal((false, "Done"), (card.IsStarting, card.Column));
+        Assert.Empty(_server.Woken);
+        Assert.Single(_server.BoardCallLog, static c => c.StartsWith("move-card", StringComparison.Ordinal));
     });
+
+    // the card in its column; a move draws it anew
+    private static Border Face(Window window) =>
+        window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("board-card") && b.DataContext is BoardCardViewModel);
 
     // the rail keeps its Resume, never as the filled button
     private static void AssertRailIsSecond(BoardCardDetailPanel panel, bool ended)
