@@ -33,6 +33,7 @@ public sealed partial class CommandPaletteSearchTests
         var shown = shell.Palette.ShowOnBoard(shell.Palette.Selected);
 
         Assert.Equal((false, Labels.PaletteNoBoard, true), (shown, shell.Palette.Notice, shell.Palette.IsOpen));
+        Assert.Contains("Open the board (G B)", shell.Palette.Notice, StringComparison.Ordinal);
     }, Token);
 
     [Fact]
@@ -100,6 +101,40 @@ public sealed partial class CommandPaletteSearchTests
         var shown = shell.Palette.ShowOnBoard(shell.Palette.Selected);
 
         Assert.Equal((false, Labels.PaletteManyCards), (shown, shell.Palette.Notice));
+    }, Token);
+
+    // why: the idle one stands first, so neither its place nor its linked session may decide
+    [Fact]
+    public Task Of_two_cards_with_sessions_the_one_at_work_is_shown() => UiThread.Run(async () =>
+    {
+        _server.Found["zebra"] = new SearchAnswer([], [new SearchIssue("GH-5000", "Zebra", "Open", Url: null)], []);
+        var shell = await Shell(
+            BoardSamples.Card("crd_10", "In Progress", "Idle", sessions: 1, issue: "GH-5000", working: 0),
+            BoardSamples.Card("crd_11", "In Progress", "Busy", sessions: 1, issue: "GH-5000", working: 1));
+        await Typed(shell, "zebra");
+
+        var shown = shell.Palette.ShowOnBoard(shell.Palette.Selected);
+
+        Assert.Equal((true, "crd_11"), (shown, shell.Board.SelectedCard?.Id));
+    }, Token);
+
+    [Fact]
+    public Task Of_two_cards_with_sessions_the_one_whose_agent_is_starting_is_shown() => UiThread.Run(async () =>
+    {
+        _server.Found["zebra"] = new SearchAnswer([], [new SearchIssue("GH-5000", "Zebra", "Open", Url: null)], []);
+        var held = new TaskCompletionSource<Result<CardWakeResult>>();
+        _server.Wake = _ => held.Task;
+        var shell = await Shell(
+            BoardSamples.Card("crd_10", "In Progress", "Idle", sessions: 1, issue: "GH-5000", working: 0),
+            BoardSamples.Card("crd_11", "In Progress", "Starting", sessions: 1, issue: "GH-5000", working: 0));
+        var start = shell.Board.Columns.SelectMany(static c => c.All).Single(c => string.Equals(c.Id, "crd_11", StringComparison.Ordinal)).Start(Token);
+        await Typed(shell, "zebra");
+
+        var shown = shell.Palette.ShowOnBoard(shell.Palette.Selected);
+
+        Assert.Equal((true, "crd_11"), (shown, shell.Board.SelectedCard?.Id));
+        held.SetResult(new Error("SND-WAKE-099", ErrorKind.Unavailable, "not built"));
+        await start;
     }, Token);
 
     [Theory]
