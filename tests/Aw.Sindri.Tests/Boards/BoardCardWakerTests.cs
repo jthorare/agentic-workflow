@@ -244,6 +244,7 @@ public sealed class BoardCardWakerTests
         pull.ChecksState = PullChecksState.Passing;
         pull.Mergeable = mergeable;
         pull.BaseSha = "ba5e111";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
 
         Assert.Equal(branch, (await rig.Conflict()).Branch);
     }
@@ -288,19 +289,15 @@ public sealed class BoardCardWakerTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        rig.Live.HasAgent = true;
-        rig.Live.Refusal = SindriErrors.WakeAgentUnreachable.With("busy");
+        await rig.LinkedAgent(card);
+        rig.Wakes.Kept = new CardWake(card, "kept-1", "hash", "conflict", CardWakeState.Waiting) { EventKey = $"conflict:{BoardWakeRig.Sha}:ba5e111" };
         var pull = rig.OnForge();
         pull.Mergeable = false;
-        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
-
-        _ = await rig.Conflict();
         rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
+
         _ = await rig.Conflict();
 
-        var waiting = (await rig.Wakes.Open(card, TestContext.Current.CancellationToken)).Value;
-        var kept = Assert.Single(waiting);
-        Assert.Equal($"conflict:{BoardWakeRig.Sha}:ba5e222", kept.EventKey);
+        Assert.Equal(["kept-1"], rig.Wakes.Cancelled);
     }
 
     [Fact]
