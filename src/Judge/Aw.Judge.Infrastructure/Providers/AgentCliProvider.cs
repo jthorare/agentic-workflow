@@ -73,10 +73,16 @@ internal abstract class AgentCliProvider(IProcessRunner runner, AgentCliName cli
     }
 
     // Only visual-critique's own prompt names its screenshots; any other question that carries images gets one line naming the files, in order.
-    private static QuestionRef Named(QuestionRef question, IImageFolder images) =>
-        question.ContentClass == ContentClass.Image
-            ? question
-            : question with { Prompt = $"{question.Prompt}\n\nThe images are {string.Join(", ", images.Files)} in this directory, in the order the question lists them." };
+    private static QuestionRef Named(QuestionRef question, IImageFolder images)
+    {
+        if (question.ContentClass == ContentClass.Image)
+        {
+            return question;
+        }
+
+        var line = $"\n\nThe images are {string.Join(", ", images.Files)} in this directory, in the order the question lists them.";
+        return question with { Prompt = question.Prompt + line, RedactedPrompt = question.RedactedPrompt is { } redacted ? redacted + line : null };
+    }
 
     // The question's image directory, made on first use; null when there is no scope or the directory can't be written.
     private static IImageFolder? Opened(QuestionRef question)

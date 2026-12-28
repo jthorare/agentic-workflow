@@ -41,6 +41,7 @@ public static class VisualCritiqueQuestion
         ReasonedOutputs = new HashSet<string>(StringComparer.Ordinal) { LooksOff, Sloppy },
         JevMaySettle = true,
         Prompt = Prompt,
+        RedactsBeforePrompt = true,
         InputProblem = InputProblem,
         Images = Screenshots,
     };

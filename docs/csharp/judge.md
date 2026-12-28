@@ -335,7 +335,7 @@ question and the reply line stay. `choose`'s options are a `<brief>` block under
 emptying the fact blocks is not enough. A prompt whose blocks can't make room (ask-check, rule-check, wake-gate,
 brief-scope and ui-element-repair fence nothing) loses its middle: the start and the last 2,000 characters (half the cap
 when that is less) stay. turn-progress also caps its problem at `UntrustedText.BriefCap` for every provider.
-turn-progress, resolution-check and choose shorten fields while they build the prompt, so they build a second prompt from
+turn-progress, resolution-check, choose, model-pick and visual-critique shorten fields while they build the prompt, so they build a second prompt from
 a redacted copy of the input, for Cursor and Jev; claude and codex get the one built from the input as sent, and the stored
 input digest is of the input as sent. When redaction makes two of Jev's criteria the same, Jev is not asked
 (`redacted-criteria-alike`) and the chain goes on.
