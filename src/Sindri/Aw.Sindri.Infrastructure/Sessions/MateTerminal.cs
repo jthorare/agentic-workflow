@@ -70,7 +70,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
         }
 
         await Task.Delay(_submitPause, clock, cancellationToken).ConfigureAwait(false);
-        if (!await IsThere(target, cancellationToken).ConfigureAwait(false)
+        if (!await MayEnter(target, rex, (block, before, line), cancellationToken).ConfigureAwait(false)
             || await Call(rex, RexArgv.SendKey(block.Session, block.Block, "Enter"), standardInput: null, cancellationToken).ConfigureAwait(false) is null)
         {
             return MateSend.Uncertain;
@@ -84,6 +84,11 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
             null => MateSend.Sent,
         };
     }
+
+    // why: a question can appear during the pause, so the screen is read again directly before Enter; one that can't be read stops nothing
+    private async ValueTask<bool> MayEnter(MateTarget target, RexBinary rex, (MateRexBlock Block, string Before, string Line) typed, CancellationToken cancellationToken) =>
+        await IsThere(target, cancellationToken).ConfigureAwait(false)
+        && !(await Screen(rex, typed.Block, cancellationToken).ConfigureAwait(false) is { } now && AgentInputBox.AsksToPick(now, typed.Before, typed.Line));
 
     private IReadOnlyList<ProcessEntry> Table(CancellationToken cancellationToken) => processes.Read(cancellationToken) is { IsSuccess: true } read ? read.Value : [];
 

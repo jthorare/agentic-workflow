@@ -117,24 +117,26 @@ internal sealed partial class TmuxSessionHost
     }
 
     // why: a question can appear during the pause, so the screen is read again directly before Enter; only the milliseconds between are left
-    private async ValueTask<bool> MayEnter(HostRef host, string line, CarefulTyping? careful, CancellationToken cancellationToken) =>
+    private async ValueTask<bool> MayEnter(HostRef host, string line, string? before, CarefulTyping? careful, CancellationToken cancellationToken) =>
         await Screen(host, cancellationToken).ConfigureAwait(false) is { } screen
-            ? !AgentInputBox.AsksToPick(screen) && (careful is null || AgentInputBox.Holds(screen, line) == true)
+            ? !AgentInputBox.AsksToPick(screen, before, line) && (careful is null || AgentInputBox.Shows(screen, line) == true)
             : careful is null;
 
-    // Why nothing may be typed now, or null.
-    private async ValueTask<CardReplySend?> Hindrance(HostRef host, Func<ValueTask<bool>> mayType, CarefulTyping? careful, CancellationToken cancellationToken)
+    // Why nothing may be typed now, or null; and the screen that was looked at.
+    private async ValueTask<(CardReplySend? Why, string? Screen)> Hindrance(HostRef host, Func<ValueTask<bool>> mayType, CarefulTyping? careful, CancellationToken cancellationToken)
     {
         var screen = await Screen(host, cancellationToken).ConfigureAwait(false);
-        if (screen is null && careful is not null)
+        // why: with no input box the text would stay where it lands, and never get its Enter
+        if (careful is not null && (screen is null || AgentInputBox.Shows(screen, "x") is null) && !(screen is not null && AgentInputBox.AsksToPick(screen)))
         {
             careful.Unreadable = true;
-            return CardReplySend.Refused;
+            return (CardReplySend.Refused, screen);
         }
 
-        return screen is not null && AgentInputBox.AsksToPick(screen) ? CardReplySend.Asking
+        CardReplySend? why = screen is not null && AgentInputBox.AsksToPick(screen) ? CardReplySend.Asking
             : await mayType().ConfigureAwait(false) ? null
             : CardReplySend.Refused;
+        return (why, screen);
     }
 
     // Refused and Asking: nothing was typed. Unknown: the text may be in the input box and was maybe not submitted.
@@ -145,7 +147,8 @@ internal sealed partial class TmuxSessionHost
         var textTyped = false;
         try
         {
-            if (await Hindrance(host, mayType, careful, cancellationToken).ConfigureAwait(false) is { } hindrance)
+            var (why, before) = await Hindrance(host, mayType, careful, cancellationToken).ConfigureAwait(false);
+            if (why is { } hindrance)
             {
                 return hindrance;
             }
@@ -158,7 +161,7 @@ internal sealed partial class TmuxSessionHost
 
             textTyped = true;
             await Task.Delay(_submitPause, _clock, cancellationToken).ConfigureAwait(false);
-            if (!await mayType().ConfigureAwait(false) || !await MayEnter(host, line, careful, cancellationToken).ConfigureAwait(false))
+            if (!await mayType().ConfigureAwait(false) || !await MayEnter(host, line, before, careful, cancellationToken).ConfigureAwait(false))
             {
                 return CardReplySend.Unknown;
             }
