@@ -49,8 +49,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
 
     internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null, KeyTimes? times = null)
     {
-        _times = times ?? KeyTimes.App();
-        (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
+        (_connector, _address, _target, _clock, _times) = (connector, address, target, clock ?? TimeProvider.System, times ?? KeyTimes.App());
         _typing = new TerminalTyping(Say, Typed, _closed.Token);
         Keyboard = new TerminalKeyboard(_typing.Input.Box);
         _type = Keyboard.Button;
