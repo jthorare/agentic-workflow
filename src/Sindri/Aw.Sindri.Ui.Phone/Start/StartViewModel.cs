@@ -106,7 +106,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     /// <summary>Gets a value indicating whether there is a button: not on a computer that can't be asked.</summary>
     public bool HasStart => HasChoices || IsUnsure || string.Equals(NoForm, StartWords.Reading, StringComparison.Ordinal);
 
-    /// <summary>Gets a value indicating whether the read failed, so it can be tried again.</summary>
+    /// <summary>Gets a value indicating whether the read failed or named no repo, so it can be tried again.</summary>
     public bool Unread { get; private set; }
 
     /// <summary>Gets the note on the picked repo, or null.</summary>
@@ -151,7 +151,6 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     private async Task Read()
     {
         var read = await _ports.Read(CancellationToken.None).ConfigureAwait(true);
-        Unread = read.IsError && !_read;
         if (read.IsError)
         {
             NoForm = _read ? NoForm : StartWords.Unread(read.Error);   // what was read before stays
@@ -161,6 +160,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
             Take(read.Value);
         }
 
+        Unread = (read.IsError && !_read) || string.Equals(NoForm, StartWords.NoRepo, StringComparison.Ordinal);
         Changed();
     }
 

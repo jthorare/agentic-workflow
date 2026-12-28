@@ -14,7 +14,7 @@ internal static class StartWords
     internal const string CheckAgain = "Check again";
     internal const string Reading = "Reading what the computer can start...";
     internal const string Older = "Update Sindri on the computer to start agents from here.";
-    internal const string NoRepo = "Sindri knows no repo yet. Add one on the computer.";
+    internal const string NoRepo = "The computer named no repo. Either none is added there yet, or Sindri couldn't read them.";   // why: the computer answers an empty list for both
     internal const string NotOnboarded = "Sindri hasn't finished setting up this repo. You can still start.";
     internal const string Starting = "Starting...";
     internal const string MakingWorktree = "Making the worktree...";
