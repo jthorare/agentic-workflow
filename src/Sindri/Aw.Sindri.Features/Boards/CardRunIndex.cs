@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launches;
@@ -57,8 +58,20 @@ internal sealed class CardRunIndex
             runs.Add(run);
         }
 
-        return new CardRunLookup(byCard);
+        return new CardRunLookup(byCard, byCard.Values.SelectMany(StepRuns).ToHashSet(StringComparer.Ordinal));
     }
+
+    // why: a called run that ended while its caller ran is a step of the caller; one that ends after it speaks for itself.
+    private static IEnumerable<string> StepRuns(List<WorkflowRunRow> runs)
+    {
+        var byId = runs.ToDictionary(static r => r.Id.Value, StringComparer.Ordinal);
+        return runs
+            .Where(r => r.EndedAt is { } ended && Caller(r.Trigger) is { } caller && byId.TryGetValue(caller, out var parent) && (parent.EndedAt is not { } over || ended <= over))
+            .Select(static r => r.Id.Value);
+    }
+
+    private static string? Caller(string trigger) =>
+        JsonNode.Parse(trigger) is JsonObject parsed && parsed["parentRun"] is JsonValue value && value.TryGetValue<string>(out var run) ? run : null;
 
     /// <summary>The ids of the runs that started an agent, read from the view now and not kept.</summary>
     /// <param name="views">The launches view.</param>
