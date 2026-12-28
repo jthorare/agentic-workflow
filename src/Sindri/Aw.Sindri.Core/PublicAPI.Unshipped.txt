@@ -34015,14 +34015,14 @@ static Aw.Sindri.Core.Mate.ChatMessage.operator ==(Aw.Sindri.Core.Mate.ChatMessa
 Aw.Sindri.Core.Mate.ChatMessage.Cut.get -> bool
 Aw.Sindri.Core.Mate.ChatMessage.Cut.init -> void
 Aw.Sindri.Core.Mate.ChatOnce
-Aw.Sindri.Core.Mate.ChatOnce.Known
-Aw.Sindri.Core.Mate.ChatOnce.Known.Answer.get -> string?
-Aw.Sindri.Core.Mate.ChatOnce.Known.Before.get -> Aw.Sindri.Core.Mate.MateReceipts!
-Aw.Sindri.Core.Mate.ChatOnce.Known.Fresh.get -> Aw.Sindri.Core.Mate.MateReceipt!
-Aw.Sindri.Core.Mate.ChatOnce.Known.Reused.get -> bool
-Aw.Sindri.Core.Mate.ChatOnce.Known.TooOld.get -> bool
-static Aw.Sindri.Core.Mate.ChatOnce.Look(Aw.Sindri.Core.Mate.IMateReceiptStore! receipts, Aw.Sindri.Core.Ids.MateMessageId message, string! fingerprinted) -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.ChatOnce.Known!>
-static Aw.Sindri.Core.Mate.ChatOnce.Type(Aw.Sindri.Core.Mate.IMateReceiptStore! receipts, Aw.Sindri.Core.Mate.ChatOnce.Known! known, System.Func<System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>>! type) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateSend>>
+Aw.Sindri.Core.Mate.ChatKnown
+Aw.Sindri.Core.Mate.ChatKnown.Answer.get -> string?
+Aw.Sindri.Core.Mate.ChatKnown.Before.get -> Aw.Sindri.Core.Mate.MateReceipts!
+Aw.Sindri.Core.Mate.ChatKnown.Fresh.get -> Aw.Sindri.Core.Mate.MateReceipt!
+Aw.Sindri.Core.Mate.ChatKnown.Reused.get -> bool
+Aw.Sindri.Core.Mate.ChatKnown.TooOld.get -> bool
+static Aw.Sindri.Core.Mate.ChatOnce.Look(Aw.Sindri.Core.Mate.IMateReceiptStore! receipts, Aw.Sindri.Core.Ids.MateMessageId message, string! fingerprinted) -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.ChatKnown!>!
+static Aw.Sindri.Core.Mate.ChatOnce.Type(Aw.Sindri.Core.Mate.IMateReceiptStore! receipts, Aw.Sindri.Core.Mate.ChatKnown! known, System.Func<System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>>! type) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateSend>!>
 static Aw.Sindri.Core.Mate.ChatOnce.TypedNothing(Aw.Sindri.Core.Mate.MateSend send) -> bool
 static Aw.Sindri.Core.Mate.ChatOnce.Word(Aw.Sindri.Core.Mate.MateSend? outcome) -> string!
 Aw.Sindri.Core.Mate.ChatText

@@ -72,7 +72,7 @@ internal sealed class MessageSessionService(SessionSeats seats, ISessionTyping t
             : await Checked(request, known, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<MessageSessionResponse>> Checked(MessageSessionRequest request, ChatOnce.Known known, CancellationToken cancellationToken)
+    private async ValueTask<Result<MessageSessionResponse>> Checked(MessageSessionRequest request, ChatKnown known, CancellationToken cancellationToken)
     {
         var found = seats.Find(request.Ref);
         if (found.IsError)
@@ -96,7 +96,7 @@ internal sealed class MessageSessionService(SessionSeats seats, ISessionTyping t
             : await Type(seat.Session, request.Text, known).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<MessageSessionResponse>> Type(ObservedSession session, string text, ChatOnce.Known known)
+    private async ValueTask<Result<MessageSessionResponse>> Type(ObservedSession session, string text, ChatKnown known)
     {
         // why: a caller that goes away must not stop the typing between the text and Enter
         var typed = await ChatOnce.Type(receipts, known,

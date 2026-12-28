@@ -9,33 +9,12 @@ namespace Aw.Sindri.Core.Mate;
 /// </summary>
 public static class ChatOnce
 {
-    /// <summary>What is known of an id before anything is typed.</summary>
-    public sealed class Known
-    {
-        internal Known(MateReceipts before, MateReceipt fresh, string? answer) => (Before, Fresh, Answer) = (before, fresh, answer);
-
-        /// <summary>The receipts as they are.</summary>
-        public MateReceipts Before { get; }
-
-        /// <summary>The receipt this message would get.</summary>
-        public MateReceipt Fresh { get; }
-
-        /// <summary>The word of the earlier send, when the same message came before.</summary>
-        public string? Answer { get; }
-
-        /// <summary>True when the id was used for something else.</summary>
-        public bool Reused { get; internal init; }
-
-        /// <summary>True when the id is older than every one remembered.</summary>
-        public bool TooOld { get; internal init; }
-    }
-
     /// <summary>Looks the id up.</summary>
     /// <param name="receipts">The receipts.</param>
     /// <param name="message">The id.</param>
     /// <param name="fingerprinted">What the id stands for: the text, and what else makes it another message.</param>
     /// <returns>What is known, or why the receipts can't be read.</returns>
-    public static Result<Known> Look(IMateReceiptStore receipts, MateMessageId message, string fingerprinted)
+    public static Result<ChatKnown> Look(IMateReceiptStore receipts, MateMessageId message, string fingerprinted)
     {
         ArgumentNullException.ThrowIfNull(receipts);
         var loaded = receipts.Load();
@@ -47,11 +26,11 @@ public static class ChatOnce
         var fresh = new MateReceipt(message, MateReceipt.FingerprintOf(message, fingerprinted), Outcome: null);
         if (loaded.Value.Find(message) is not { } earlier)
         {
-            return new Known(loaded.Value, fresh, Answer: null) { TooOld = loaded.Value.IsTooOld(message) };
+            return new ChatKnown(loaded.Value, fresh, answer: null) { TooOld = loaded.Value.IsTooOld(message) };
         }
 
         var same = string.Equals(earlier.Fingerprint, fresh.Fingerprint, StringComparison.Ordinal);
-        return new Known(loaded.Value, fresh, same ? Word(earlier.Outcome) : null) { Reused = !same };
+        return new ChatKnown(loaded.Value, fresh, same ? Word(earlier.Outcome) : null) { Reused = !same };
     }
 
     /// <summary>Saves the receipt, types, and saves what became of it.</summary>
@@ -59,7 +38,7 @@ public static class ChatOnce
     /// <param name="known">What <see cref="Look"/> said of an id that has no receipt.</param>
     /// <param name="type">Types the line.</param>
     /// <returns>What became of it, or why the receipt couldn't be saved, and then nothing was typed.</returns>
-    public static async ValueTask<Result<MateSend>> Type(IMateReceiptStore receipts, Known known, Func<ValueTask<MateSend>> type)
+    public static async ValueTask<Result<MateSend>> Type(IMateReceiptStore receipts, ChatKnown known, Func<ValueTask<MateSend>> type)
     {
         ArgumentNullException.ThrowIfNull(receipts);
         ArgumentNullException.ThrowIfNull(known);

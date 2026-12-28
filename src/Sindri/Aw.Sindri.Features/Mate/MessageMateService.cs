@@ -84,7 +84,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             : await Type(seat, request.Text, known).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<MessageMateResponse>> Type(MateAgent seat, string text, ChatOnce.Known known)
+    private async ValueTask<Result<MessageMateResponse>> Type(MateAgent seat, string text, ChatKnown known)
     {
         // why: a caller that goes away must not stop the typing between the text and Enter
         var typed = await ChatOnce.Type(receipts, known, () => terminal.Send(seat.Target, text, CancellationToken.None)).ConfigureAwait(false);
