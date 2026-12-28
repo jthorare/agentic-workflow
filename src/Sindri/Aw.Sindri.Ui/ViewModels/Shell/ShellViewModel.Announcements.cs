@@ -96,5 +96,10 @@ internal sealed partial class ShellViewModel
         {
             OnChanged(name);
         }
+
+        if (Array.IndexOf(names, nameof(IsHomeRowsShown)) >= 0)
+        {
+            ReadHomeRowsOnOpen();
+        }
     }
 }
