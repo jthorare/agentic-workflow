@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
