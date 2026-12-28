@@ -33,9 +33,13 @@ internal static partial class Labels
     /// <summary>Heading for an agent this panel has no terminal for.</summary>
     internal const string RailAgentElsewhere = "The card's agent can't be shown here";
 
-    /// <summary>Above the list of repositories, for a card that has none.</summary>
+    /// <summary>Under the list of agents, for one that gets messages only in its terminal.</summary>
     internal const string RailAgentInTerminal = "This agent can't report the end of its turn, so it gets messages only in its terminal.";
 
+    /// <summary>Under the list of agents, when the shown one can't start; the list says why.</summary>
+    internal const string RailAgentCannotStart = "Start can't start this agent here. Pick another one.";
+
+    /// <summary>Above the list of repositories, for a card that has none.</summary>
     internal const string RailRepoTitle = "Choose the card's repository, then press Start";
 
     /// <summary>The body and the bar of an ended agent whose conversation is gone.</summary>

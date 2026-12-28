@@ -27,31 +27,35 @@ internal sealed partial class BoardHubViewModel
                 return;   // the list lets go of its choice when another card is opened; the card keeps its own
             }
 
+            if (!_agentChoices.ContainsKey(id) && string.Equals(value.Id, ChosenAgent(id), StringComparison.Ordinal))
+            {
+                return;   // the list writing back the line it was given is no pick
+            }
+
             _agentChoices[id] = value.Id;
             Changed(nameof(RailAgent), nameof(RailAgentNote), nameof(ShowRailAgentNote));
         }
     }
 
-    /// <summary>What to know about the chosen agent before pressing Start; empty for Claude Code.</summary>
-    public string RailAgentNote => RailAgent is { } agent && !string.Equals(agent.Id, FirstAgent, StringComparison.Ordinal) ? Labels.RailAgentInTerminal : string.Empty;
+    /// <summary>What to know about the shown agent before pressing Start; empty for Claude Code that can start.</summary>
+    public string RailAgentNote => RailAgent switch
+    {
+        { Enabled: false } => Labels.RailAgentCannotStart,
+        { } agent when !string.Equals(agent.Id, FirstAgent, StringComparison.Ordinal) => Labels.RailAgentInTerminal,
+        _ => string.Empty,
+    };
 
     /// <summary>True when a line shows under the list of agents.</summary>
     public bool ShowRailAgentNote => ShowRailAgent && RailAgentNote.Length > 0;
 
     private IReadOnlyList<CardSeatChoiceView> OfferedAgents => Seat?.Agent?.Choices ?? [];
 
-    // the person's pick, while it is still offered; else the card's own agent
-    private string? ChosenAgent(string card)
-    {
-        var offered = OfferedAgents;
-        return _agentChoices.TryGetValue(card, out var chosen) && offered.Any(a => a.Missing is null && string.Equals(a.Id, chosen, StringComparison.Ordinal))
-            ? chosen
-            : offered.FirstOrDefault(static a => a.Picked)?.Id;
-    }
-
-    // the agent a Start names: none unless the person picked another one than the card's
+    // the person's pick, while it is still offered and can start; a Start names it, so what the list shows is what starts
     private string? NamedAgent(string card) =>
-        ChosenAgent(card) is { } chosen && OfferedAgents.FirstOrDefault(static a => a.Picked) is { } own && !string.Equals(own.Id, chosen, StringComparison.Ordinal) ? chosen : null;
+        _agentChoices.TryGetValue(card, out var chosen) && OfferedAgents.Any(a => a.Missing is null && string.Equals(a.Id, chosen, StringComparison.Ordinal)) ? chosen : null;
+
+    // what the list shows: the pick, else the line of the card's own agent
+    private string? ChosenAgent(string card) => NamedAgent(card) ?? OfferedAgents.FirstOrDefault(static a => a.Picked)?.Id;
 
     private void SyncAgents() =>
         Patch.To(RailAgents, [.. OfferedAgents.Select(static a => new RailAgentChoice(a.Id, a.Missing is null ? a.Name : $"{a.Name} ({a.Missing})", a.Missing is null))]);

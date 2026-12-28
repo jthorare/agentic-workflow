@@ -30,8 +30,10 @@ internal sealed class CardSeatChoices(ICardSeats seats, IAgentCatalog catalog, I
     private async ValueTask<IReadOnlyList<CardSeatChoice>> Choices(BoardCardRow card, CancellationToken cancellationToken)
     {
         var picked = CardAgents.Of(card);
-        var choices = new List<CardSeatChoice>(_offered.Length);
-        foreach (var id in _offered)
+        // why: the closed list shows the marked line, so the card's own agent has one even when it is not one of the three
+        var offered = _offered.Contains(picked, StringComparer.Ordinal) ? _offered : [.. _offered, picked];
+        var choices = new List<CardSeatChoice>(offered.Length);
+        foreach (var id in offered)
         {
             var ready = catalog.Resolve(AgentId.From(id)) is { } agent ? await checks.Agent(agent, cancellationToken).ConfigureAwait(false) : null;
             choices.Add(new CardSeatChoice(AgentId.From(id), CardAgents.Name(id), string.Equals(id, picked, StringComparison.Ordinal), Lacks(ready)));
