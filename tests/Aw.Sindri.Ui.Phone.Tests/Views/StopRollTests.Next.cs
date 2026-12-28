@@ -17,7 +17,7 @@ public sealed partial class StopRollTests
     [Fact]
     public Task Stopping_where_the_flick_began_is_no_double_tap() => OnUi(() =>
     {
-        var (phone, words) = Page(new SelectableTextBlock { Text = "a long message", Height = 60 });
+        var (phone, words) = Page(new SelectableTextBlock { Text = "a long message", Height = 60, Background = Brushes.Gray });
         using var shown = phone;
         var (doubles, count) = (0, 0);
         words.DoubleTapped += (_, _) => doubles++;
