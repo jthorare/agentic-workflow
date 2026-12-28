@@ -11,7 +11,8 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>
     /// Sends what is typed on the open card, and what waits behind a save, as the app ends, where a focused field never loses focus. It waits for no
-    /// UI-thread continuation, so the OS shutdown handler can block on it. A PR-only card with no stored card is left.
+    /// UI-thread continuation, so the OS shutdown handler can block on it. A PR-only card with no stored card is left. What waits goes after the save
+    /// on its way, within the quit's time limit (<c>AppLifetime.SettleWithin</c>).
     /// </summary>
     internal Task SaveOpenCard()
     {
@@ -25,9 +26,21 @@ internal sealed partial class BoardHubViewModel
             open.LineUp(open.Id);
         }
 
-        var bodies = _saving.Append(SelectedCard).OfType<BoardCardViewModel>().Where(static c => !c.IsPrOnly).Distinct()
-            .SelectMany(static c => new[] { c.TakeTitle(), c.TakeDetails() }).OfType<SetBoardCardDetailsBody>().ToList();
-        return Task.WhenAll(bodies.Select(body => _api.SetBoardCardDetails(url, body, CancellationToken.None)));
+        // why: they are taken now, so a save that is answered later does not send them again
+        return Task.WhenAll(_saving.Append(SelectedCard).OfType<BoardCardViewModel>().Where(static c => !c.IsPrOnly).Distinct()
+            .Select(c => SendAfter(url, c.OnItsWay, new[] { c.TakeTitle(), c.TakeDetails() }.OfType<SetBoardCardDetailsBody>().ToList())));
+    }
+
+    // why: an older save that landed after these would undo them
+    private async Task SendAfter(Uri url, Task older, IReadOnlyList<SetBoardCardDetailsBody> bodies)
+    {
+        if (bodies.Count == 0)
+        {
+            return;
+        }
+
+        await older.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await Task.WhenAll(bodies.Select(body => _api.SetBoardCardDetails(url, body, CancellationToken.None))).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -37,6 +50,12 @@ internal sealed partial class BoardHubViewModel
     internal async Task SaveDetails(BoardCardViewModel card, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
+        // why: the priority picker asks for a save in the middle of a redraw, while the other boxes still hold the old values
+        if (card.IsDrawing)
+        {
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(card.TitleText))
         {
             card.RestoreTitle();
@@ -79,7 +98,9 @@ internal sealed partial class BoardHubViewModel
         }
 
         var sent = typed with { Card = resolved.Value.CardId };
-        var saved = await _api.SetBoardCardDetails(url, sent, cancellationToken).ConfigureAwait(true);
+        var request = _api.SetBoardCardDetails(url, sent, cancellationToken);
+        card.OnItsWay = request;
+        var saved = await request.ConfigureAwait(true);
         card.Sending = null;
         if (saved.IsError)
         {

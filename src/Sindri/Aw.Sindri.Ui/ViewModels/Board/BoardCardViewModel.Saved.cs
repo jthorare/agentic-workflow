@@ -46,6 +46,12 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The fields on their way to Sindri, or null. A card sends one save at a time.</summary>
     internal SetBoardCardDetailsBody? Sending { get; set; }
 
+    /// <summary>The request of the last save, done or not, for the quit to wait for.</summary>
+    internal Task OnItsWay { get; set; } = Task.CompletedTask;
+
+    /// <summary>True while a read is put into the boxes. They change one by one, so nothing is saved from them then.</summary>
+    internal bool IsDrawing { get; private set; }
+
     // why: the newest value of a field is what Sindri will have, so only what differs from it is news
     private string KnownTitle => _waiting?.Title ?? Sending?.Title ?? _savedTitle;
 
@@ -109,6 +115,7 @@ internal sealed partial class BoardCardViewModel
         var served = (Notes: row.Notes ?? string.Empty, Priority: row.Priority ?? "None", Due: row.Due ?? string.Empty, Labels: row.Labels ?? string.Empty);
         var was = _saved;
         _saved = served;
+        IsDrawing = true;
         if ((_waiting?.Notes ?? Sending?.Notes) is null && string.Equals(Notes, was.Notes, StringComparison.Ordinal))
         {
             Notes = served.Notes;
@@ -137,6 +144,7 @@ internal sealed partial class BoardCardViewModel
         }
 
         _savedTitle = title;
+        IsDrawing = false;
         NotesStateChanged();
     }
 
