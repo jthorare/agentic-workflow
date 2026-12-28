@@ -34,12 +34,22 @@ public sealed class BoardCardWakerCommentTests
         Assert.Empty(rig.Live.Messages);
     }
 
-    [Fact]
-    public async Task A_comment_on_a_pull_request_without_a_card_starts_an_agent_as_before()
+    // a new agent would not be told whose comments to act on, nor to mark its replies, so a comment starts none
+    [Theory]
+    [InlineData(false, "no card holds this pull request")]
+    [InlineData(true, "no agent of the card")]
+    public async Task A_comment_starts_no_new_agent_and_says_why(bool card, string why)
     {
         using var rig = await BoardWakeRig.Start();
+        if (card)
+        {
+            _ = await rig.Card();
+        }
 
-        Assert.Equal(BoardWakeBranch.Start, (await rig.Comment()).Value.Branch);
+        var woken = await rig.Comment();
+
+        Assert.Equal((BoardWakeBranch.Skip, false), (woken.Value.Branch, woken.Value.AskAgain));
+        Assert.Contains(why, woken.Value.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,16 +101,35 @@ public sealed class BoardCardWakerCommentTests
         Assert.Equal(BoardWakeBranch.Told, (await rig.Comment(mine)).Value.Branch);
     }
 
-    // the new agent may have read the threads already, so this comment is asked about again and never dropped
-    [Fact]
-    public async Task A_comment_waits_for_the_agent_that_an_earlier_run_started()
+    // a red check and a conflict stop the card, so they never wait behind a comment that is still open
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_comment_run_that_is_open_holds_up_no_red_check_and_no_conflict(bool conflict)
     {
         using var rig = await BoardWakeRig.Start();
-        _ = await rig.Card();
-        await rig.Left(await rig.CommentRun(), BoardWakeBranch.Start);
+        await rig.LinkedAgent(await rig.Card());
+        if (conflict)
+        {
+            rig.RedAndConflicting();
+        }
 
-        var woken = await rig.Comment(delivery: "d2");
+        await rig.Left(await rig.CommentRun(), BoardWakeBranch.Skip);
+        rig.Later();
 
-        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Value.Branch, woken.Value.AskAgain));
+        var woken = conflict ? await rig.Conflict() : (await rig.Red()).Value;
+
+        Assert.Equal(BoardWakeBranch.Told, woken.Branch);
+    }
+
+    // one waiting line covers many comments, so a comment waits for no run of its own workflow
+    [Fact]
+    public async Task A_comment_does_not_wait_for_an_older_comments_run()
+    {
+        using var rig = await BoardWakeRig.Start();
+        await rig.LinkedAgent(await rig.Card());
+        _ = await rig.CommentRun();
+
+        Assert.Equal(BoardWakeBranch.Told, (await rig.Comment(delivery: "d2")).Value.Branch);
     }
 }

@@ -50,13 +50,13 @@ public sealed class BoardCardWakeBlockTests
         Assert.True(Assert.Single(_port.Asked).Conflict);
     }
 
-    private static JsonObject CommentConfig(string body = "please rename this") => new()
+    private static JsonObject CommentConfig(string agentReply = "false") => new()
     {
         ["pr"] = "acme/api#42",
         ["headSha"] = string.Empty,
         ["event"] = "comment",
         ["eventKey"] = "comment:github:123",
-        ["body"] = body,
+        ["agentReply"] = agentReply,
         ["commenter"] = "jthorare",
     };
 
@@ -70,18 +70,35 @@ public sealed class BoardCardWakeBlockTests
         Assert.Equal((true, "comment:github:123"), (asked.Comment, asked.EventKey));
     }
 
-    [Theory]
-    [InlineData("Done. <!-- sindri-agent -->", false)]
-    [InlineData("Done.\n<!-- sindri-agent -->\n\n> what was asked\n", false)]
-    [InlineData("> Done. <!-- sindri-agent -->\nthat is not what I meant", true)]   // a person who quotes an agent is heard
-    [InlineData("end with <!-- sindri-agent --> from now on\nthanks", true)]
-    [InlineData("<!-- sindri-agent --> is the mark", true)]
-    public async Task Only_a_mark_at_the_end_makes_a_comment_an_agents_own(string body, bool heard)
+    [Fact]
+    public async Task A_comment_that_an_agent_wrote_wakes_nobody()
     {
-        _ = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(CommentConfig(body)), Token);
+        var done = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(CommentConfig("true")), Token);
 
-        Assert.Equal(heard ? 1 : 0, _port.Asked.Count);
+        Assert.Equal(["skip"], done.Value.Taken, StringComparer.Ordinal);
+        Assert.Empty(_port.Asked);
     }
+
+    // a poll that does not say who wrote the comment must not wake: the writer could be the agent
+    [Theory]
+    [InlineData("")]
+    [InlineData("perhaps")]
+    public async Task A_comment_that_does_not_say_whether_an_agent_wrote_it_never_reaches_the_port(string said)
+    {
+        var failed = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(CommentConfig(said)), Token);
+
+        Assert.Equal(SindriErrors.GraphBlockFailed.Code, failed.Error.Code);
+        Assert.Empty(_port.Asked);
+    }
+
+    [Theory]
+    [InlineData("Done. <!-- sindri-agent -->", true)]
+    [InlineData("Done.\n<!-- sindri-agent -->\n\n> what was asked\n", true)]
+    [InlineData("> Done. <!-- sindri-agent -->\nthat is not what I meant", false)]   // a person who quotes an agent is heard
+    [InlineData("end with <!-- sindri-agent --> from now on\nthanks", false)]
+    [InlineData("<!-- sindri-agent --> is the mark", false)]
+    public void Only_a_mark_at_the_end_makes_a_comment_an_agents_own(string body, bool agents) =>
+        Assert.Equal(agents, BoardCardWakeBlock.IsAgentReply(body));
 
     [Theory]
     [InlineData("")]
@@ -104,13 +121,14 @@ public sealed class BoardCardWakeBlockTests
     public void A_comment_needs_its_key_and_no_head_commit()
     {
         var block = new BoardCardWakeBlock(_port);
-        var config = CommentConfig("{{comment.body}}");
+        var config = CommentConfig("{{comment.agentReply}}");
         config["eventKey"] = "comment:{{comment.deliveryId}}";
         _ = config.Remove("headSha");
 
         Assert.Empty(block.CheckConfig(config));
         _ = config.Remove("eventKey");
-        Assert.Equal(["eventKey"], block.CheckConfig(config).Select(static p => p.Field), StringComparer.Ordinal);
+        _ = config.Remove("agentReply");
+        Assert.Equal(["eventKey", "agentReply"], block.CheckConfig(config).Select(static p => p.Field), StringComparer.Ordinal);
     }
 
     [Fact]

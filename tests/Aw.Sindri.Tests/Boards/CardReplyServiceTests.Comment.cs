@@ -61,12 +61,34 @@ public sealed partial class CardReplyServiceTests
             .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text)
             .Count(static t => t.StartsWith("Not sent yet:", StringComparison.Ordinal));
         w.Slice.Clock.Advance(TimeSpan.FromMinutes(61));
-        var later = await first.Messenger.Tell(Commented(7), _card, Token);   // the newest run that was told to ask again
+        var later = await first.Messenger.Tell(Commented(8), _card, Token);   // the next comment after the hour
 
-        Assert.Equal((BoardWakeBranch.Skip, true), (sixth.Value?.Branch, sixth.Value?.AskAgain));
+        Assert.Equal((BoardWakeBranch.Skip, false), (sixth.Value?.Branch, sixth.Value?.AskAgain));
         Assert.Equal(1, said);
         Assert.Equal(5, w.Terminal.Sent.Count);
         Assert.Equal(BoardWakeBranch.Told, later.Value?.Branch);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_line_about_the_checks_or_a_conflict_goes_out_at_once_after_the_sixth_comment(bool conflict)
+    {
+        var (w, first, asked) = await Running();
+        foreach (var n in Enumerable.Range(1, 5))
+        {
+            _ = await first.Messenger.Tell(Commented(n), _card, Token);
+            Rest(w, first, asked.Launch);
+            Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        }
+
+        _ = await first.Messenger.Tell(Commented(6), _card, Token);
+        _ = await first.Messenger.Tell(conflict ? Check() with { Conflict = true, BaseSha = "ba5e111" } : Check(), _card, Token);
+        Rest(w, first, asked.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal(6, w.Terminal.Sent.Count);
+        Assert.Contains(conflict ? "conflicts with its base branch" : "CI is red", w.Terminal.Sent[^1], StringComparison.Ordinal);
     }
 
     [Fact]
