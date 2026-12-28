@@ -123,7 +123,7 @@ A `run_agent` node (`docs/csharp/sindri-graph.md`) launches through the same lau
 
 For a Step run `ILauncher.Launch` becomes, with the new steps in bold: resolve the agent, SL8 (`-012`), L-17's form check (`-013`),
 **build the sandbox plan from the `StepPolicy` (pure; `-025`)**, **probe the mechanism (cached per box, refreshed by Check again; `-014`)**,
-**the session cap (`-020`: an atomic count; a wait, not a failure)**, **prepare credentials from the Step's credential source (`-017`, `-018`)**,
+**prepare credentials from the Step's credential source (`-017`, `-018`)**,
 **the host-side prepare of the repo's packages (`-021`)**, budget (E-28), **write the plan file, start the outside half of the network, run the
 self-check (`-016`)**, start in the host, return. The launcher appends nothing: the engine's launch activity writes `launch.outcome`, and the
 sandbox summary rides on `StartedLaunch.Sandbox`. A launch whose confinement can't be built or proven never falls back to unconfined. Until
@@ -434,7 +434,7 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
 
 `Launcher.Stop` kills the tmux session (one already gone counts as stopped), and only then records `session.ended` with reason `exit` (exit code null) through `LaunchStopEnd`, so the launch stops being live at once and the 120 s silence sweep never marks it `lost`. It records nothing when the host stop failed (the agent may still run: its heartbeat or the sweep decides), when the launch's row isn't live (never started, failed, or already ended), or when the sweep ended it first.
 
-When `sindri serve` stops, the agent sessions keep running (issue 6025). Each goes on in its tmux session under `sindri session wrap`, which sends a heartbeat every 30 s and reads the new port from `control.json` after one fails. The wrap holds a 30 minute lease: when no Sindri answers it for 30 minutes, it ends its agent. The next start finds the launch live in the ledger and watches it again.
+When `sindri serve` stops, the agent sessions keep running (issue 6025). Each goes on in its tmux session under `sindri session wrap`, which sends a heartbeat every 30 s and reads the new port from `control.json` after one fails. The wrap holds a 30 minute lease: when no Sindri answers it for 30 minutes, it ends its agent. A heartbeat that is refused or fails is noted in `launch/wraps/<launch>.log` under Sindri's home, never on the agent's terminal (issue 6707). A wrap that can't write there writes `launches/<launch>.wrap.log`. Both are deleted when the launch ends and swept when stale. The next start finds the launch live in the ledger and watches it again.
 
 A stop still ends some sessions. `SessionsToEnd` picks them by `LaunchRules.EndsOnStop`:
 

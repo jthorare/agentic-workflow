@@ -184,6 +184,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
     {
         LaunchSecrets.Delete(options.SecretsDirectory, launch);
         DeleteFlat(options, launch);
+        DeleteIn(options.WrapsDirectory, Path.Combine(options.WrapsDirectory, launch.Value + ".log"));
         if (Directory.Exists(options.LaunchDirectory))
         {
             McpLaunchConfig.Delete(options.LaunchDirectory, launch);
@@ -210,6 +211,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         AddNamed(found, options.PolicyDirectory, "LCH-*.settings.json");
         AddNamed(found, options.PolicyDirectory, "LCH-*.start.json");
         AddNamed(found, options.PolicyDirectory, "LCH-*.cursor-path");
+        AddNamed(found, options.WrapsDirectory, "LCH-*.log");
         return [.. found];
     }
 
@@ -275,6 +277,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerWaitingName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.LockWaitName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.WrapLogName(launch)));
     }
 
     /// <summary>Deletes <paramref name="file"/> when its <paramref name="directory"/> exists; whatever is gone is fine.</summary>
@@ -288,6 +291,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
-    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|started|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|sindri-line|sindri-prompted|switch|session-note|lock-wait)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|started|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|sindri-line|sindri-prompted|switch|session-note|lock-wait|wrap\\.log)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PerLaunch { get; }
 }
