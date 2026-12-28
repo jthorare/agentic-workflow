@@ -22,6 +22,7 @@ public sealed record PagePicture(ReadOnlyMemory<byte> Png, ReadOnlyMemory<byte> 
             return null;
         }
 
+        PartFrame.Draw(pixels, width, marked);
         return new PagePicture(PngFile.Of(pixels, width), pixels);
     }
 

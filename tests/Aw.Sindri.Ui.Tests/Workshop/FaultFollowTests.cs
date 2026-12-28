@@ -152,7 +152,7 @@ public sealed class FaultFollowTests
     }
 
     // the size is a difference of two edges, so its last digits differ
-    private static PartBox Place(PartBox? box) => box is { } at ? new(Math.Round(at.Left, 6), Math.Round(at.Top, 6), Math.Round(at.Width, 6), Math.Round(at.Height, 6)) : default;
+    private static PartBox Place(PartBox? box) => box is { } at ? new(Math.Round(at.Left, 6, MidpointRounding.ToEven), Math.Round(at.Top, 6, MidpointRounding.ToEven), Math.Round(at.Width, 6, MidpointRounding.ToEven), Math.Round(at.Height, 6, MidpointRounding.ToEven)) : default;
 
     private void Answers(string part, int view) => _page.Answer = () => Task.FromResult<string?>(string.Create(CultureInfo.InvariantCulture, $"{part[..^1]},\"view\":{view}}}"));
 

@@ -111,10 +111,10 @@ internal sealed partial class FaultMarkViewModel
     public bool CanSend => CanPress && !IsSending;
 
     /// <summary>True while the main button's send is on its way.</summary>
-    public bool IsStarting => IsSending && (_tells || true);
+    public bool IsStarting => IsSending && _tells;
 
     /// <summary>True while a card without an agent is on its way.</summary>
-    public bool IsAdding => IsSending && !_tells && false;
+    public bool IsAdding => IsSending && !_tells;
 
     /// <summary>True when the main button is on. A busy button stays on, so the keyboard keeps its place; the other one is off.</summary>
     public bool CanStart => CanPress && !IsAdding;

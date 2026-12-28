@@ -12,7 +12,6 @@ internal sealed partial class FaultMarkViewModel
     private int? _number;
     private int? _view;
     private int _followed;
-    private readonly bool number0 = true;
 
     /// <summary>The part the keyboard is at, in a few words, or empty.</summary>
     public string Near
@@ -34,7 +33,7 @@ internal sealed partial class FaultMarkViewModel
     /// <returns>When the page answered.</returns>
     internal async Task Step(bool back, CancellationToken cancellationToken)
     {
-        if (!IsMarking || HasPart || number0)
+        if (!IsMarking || HasPart)
         {
             return;
         }
@@ -77,11 +76,6 @@ internal sealed partial class FaultMarkViewModel
     private void See(MarkedPart answer, bool isOutlined)
     {
         _view ??= answer.View;
-        if (number0)
-        {
-            return;
-        }
-
         if (_view != answer.View)
         {
             End(Labels.FaultPageWent);

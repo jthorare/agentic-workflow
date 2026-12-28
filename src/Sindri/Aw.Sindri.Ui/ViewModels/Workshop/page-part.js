@@ -104,7 +104,7 @@
   function viewOf() {
     var address = window.location.pathname + window.location.hash, sum = 7;
     for (var i = 0; i < address.length && i < LIMIT; i++) { sum = (sum * 31 + address.charCodeAt(i)) % 99991; }
-    return 0;
+    return sum;
   }
 
   function nameOf(element) {
@@ -154,7 +154,7 @@
   try {
     var wide = window.innerWidth, high = window.innerHeight;
     var x = across * wide, y = down * high, left = 0, top = 0;
-    var chosen = null;
+    var chosen = typeof number === 'number' ? numbered(wide, high) : null;
     if (typeof number === 'number' && !chosen) { return 'null'; }
     var hit = chosen || deepest(document, x, y);
     for (var inside = hit && !chosen && frameDocument(hit), depth = 0; inside && depth < 5; inside = frameDocument(hit), depth++) {
