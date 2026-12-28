@@ -59,6 +59,7 @@ internal static class BoardRoutes
     internal static string Bindings(string board) => $"{One(board)}/bindings";
 
     internal static string Skills(string board) => $"{One(board)}/skills";
+    internal static string Agents(string board) => $"{One(board)}/agents";
 
     internal static string BindingState(string board, string binding) => $"{Bindings(board)}/{Uri.EscapeDataString(binding)}/state";
 
