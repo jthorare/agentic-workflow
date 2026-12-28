@@ -18,7 +18,10 @@ public sealed class CardWayInTests : IDisposable
 {
     private const string Row = """{"id":"brd_1","name":"Sprint","columns":["In Progress"],"autoMove":false}""";
 
+    private const string Detail = "GET /sindri/board-cards/card_1";
+
     private readonly CannedSindri _sindri = new();
+    private BoardsViewModel? _tab;
     private readonly TempFolder _folder = new();
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly List<PhonePage> _shown = [];
@@ -28,7 +31,7 @@ public sealed class CardWayInTests : IDisposable
     {
         _http = new HttpClient(_sindri);
         _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}}]}""");
-        _sindri.On("GET /sindri/board-cards/card_1", """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"none"}}""");
+        _sindri.On(Detail, """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"none"}}""");
     }
 
     [Theory]
@@ -54,7 +57,7 @@ public sealed class CardWayInTests : IDisposable
     {
         Lists(Session("claude-code", "abc", launch: "L1"));
 
-        var card = await Open(""" "latestRun":{"runId":"b@1:1","workflow":"b","status":"running","launchSession":"claude-code/snd-L1"}""");
+        var card = await Open(Run("L1"));
 
         Assert.Equal((new WallTarget("claude-code", "abc"), "Open chat"), (card.Session, card.OpenLabel));
     });
@@ -64,12 +67,100 @@ public sealed class CardWayInTests : IDisposable
     {
         Lists(Session("claude-code", "abc", launch: "L2"));
 
-        var card = await Open(""" "latestRun":{"runId":"b@1:1","workflow":"b","status":"running","launchSession":"claude-code/snd-L1"}""");
+        var card = await Open(Run("L1"));
 
         Assert.Equal((new WallTarget("claude-code", "snd-L1"), "Open terminal"), (card.Session, card.OpenLabel));
         await card.OpenTerminal.Run();
         AssertPage(Assert.Single(_shown), chat: false);
     });
+
+    // why: an agent that another one started inherits the launch, and runs in the same terminal
+    [Fact]
+    public Task An_agent_that_the_run_s_agent_started_is_not_opened_in_its_place() => OnUi(async () =>
+    {
+        Lists(Session("codex", "nested", "L1", started: "2026-01-01T00:05:00Z"), Session("claude-code", "own", "L1"));
+
+        var card = await Open(Run("L1"));
+
+        Assert.Equal(new WallTarget("claude-code", "own"), card.Session);
+    });
+
+    [Fact]
+    public Task A_session_of_the_launch_in_another_terminal_is_not_the_launch_s_own() => OnUi(async () =>
+    {
+        Lists(Session("claude-code", "abc", "L1", tmux: "elsewhere"));
+
+        var card = await Open(Run("L1"));
+
+        Assert.Equal((new WallTarget("claude-code", "snd-L1"), "Open terminal"), (card.Session, card.OpenLabel));
+    });
+
+    // why: a name made from the process goes away when the agent tells its own
+    [Fact]
+    public Task A_session_without_its_own_id_yet_keeps_the_terminal() => OnUi(async () =>
+    {
+        Lists(Session("codex", "pid-12-34", "L1", idKnown: false));
+
+        var card = await Open(Run("L1"));
+
+        Assert.Equal((new WallTarget("claude-code", "snd-L1"), "Open terminal"), (card.Session, card.OpenLabel));
+    });
+
+    [Fact]
+    public Task A_linked_session_without_its_own_id_yet_has_a_terminal_alone() => OnUi(async () =>
+    {
+        Lists(Session("codex", "pid-12-34", launch: null, idKnown: false));
+
+        var card = await Open("\"sessions\":[\"codex/pid-12-34\"]");
+
+        Assert.Equal("Open terminal", card.OpenLabel);
+    });
+
+    // why: the box writes to the seat's agent, so the button opens the same one
+    [Fact]
+    public Task The_seat_s_agent_opens_and_not_a_linked_one() => OnUi(async () =>
+    {
+        _sindri.On(Detail, """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"none"},"agent":{"generation":1,"occupant":"mate","state":"working","route":"wake","resumable":true,"queued":0,"waiting":[],"session":"claude-code/snd-L2"}}""");
+        Lists(Session("claude-code", "a", launch: null), Session("codex", "b", "L2"));
+
+        var card = await Open("\"sessions\":[\"claude-code/a\"]");
+
+        Assert.Equal(new WallTarget("codex", "b"), card.Session);
+    });
+
+    [Fact]
+    public Task One_failed_list_read_keeps_the_chat() => OnUi(async () =>
+    {
+        Lists(Session("claude-code", "abc", "L1"));
+        var card = await Open(Run("L1"));
+
+        _sindri.Drop("GET /sindri/sessions");
+        await Again();
+
+        Assert.Equal((new WallTarget("claude-code", "abc"), "Open chat"), (card.Session, card.OpenLabel));
+    });
+
+    [Fact]
+    public Task A_late_answer_does_not_bring_an_old_launch_back() => OnUi(async () =>
+    {
+        Lists(Session("claude-code", "abc", "L1"), Session("claude-code", "def", "L2"));
+        var card = await Open(Run("L1"));
+        var hold = _sindri.Hold("GET /sindri/sessions");
+        await _tab!.Panes.Back.Run();
+        _tab.Panes.Pick("card_1");
+        var late = _tab.Reading;
+
+        Board(Run("L2"));
+        await _tab.Load();
+        Assert.NotEqual(new WallTarget("claude-code", "abc"), card.Session);
+        hold.SetResult();
+        await late;
+        await _tab.Reading;
+
+        Assert.NotEqual(new WallTarget("claude-code", "abc"), card.Session);
+    });
+
+    private static string Run(string launch) => $$""" "latestRun":{"runId":"b@1:1","workflow":"b","status":"running","launchSession":"claude-code/snd-{{launch}}"}""";
 
     private static void AssertPage(PhonePage page, bool chat)
     {
@@ -84,26 +175,43 @@ public sealed class CardWayInTests : IDisposable
         }
     }
 
-    private static string Session(string provider, string id, string? launch) =>
-        $$"""{"ref":"{{provider}}/{{id}}","provider":"{{provider}}","providerLabel":"Agent","id":"{{id}}","idKnown":true,"state":"running","asking":null,"stateSource":"hook","estimated":false,"repo":null,"worktree":null,"host":{"kind":"tmux","label":"tmux","socketKind":null,"attachedClients":0,"terminal":null,"session":null,"pane":null,"socket":null},"lane":null,"launchId":{{(launch is null ? "null" : $"\"{launch}\"")}},"startedAt":null,"since":"2026-01-01T00:00:00Z","focus":{"method":"none","possible":false,"why":null},"title":null,"pid":null}""";
+    private static string Session(string provider, string id, string? launch, bool idKnown = true, string? tmux = null, string started = "2026-01-01T00:00:00Z")
+    {
+        var known = idKnown ? "true" : "false";
+        var host = tmux ?? (launch is null ? null : "snd-" + launch);
+        return $$"""{"ref":"{{provider}}/{{id}}","provider":"{{provider}}","providerLabel":"Agent","id":"{{id}}","idKnown":{{known}},"state":"running","asking":null,"stateSource":"hook","estimated":false,"repo":null,"worktree":null,"host":{"kind":"tmux","label":"tmux","socketKind":"sindri","attachedClients":0,"terminal":null,"session":{{Quoted(host)}},"pane":null,"socket":null},"lane":null,"launchId":{{Quoted(launch)}},"startedAt":"{{started}}","since":"2026-01-01T00:00:00Z","focus":{"method":"none","possible":false,"why":null},"title":null,"pid":null}""";
+    }
 
-    private void Lists(string session) =>
-        _sindri.On("GET /sindri/sessions", $$"""{"sessions":[{{session}}],"recentlyEnded":[],"problems":[],"counts":{"live":1,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""");
+    private static string Quoted(string? text) => text is null ? "null" : $"\"{text}\"";
+
+    private void Lists(params string[] sessions) => _sindri.On(
+        "GET /sindri/sessions",
+        $$"""{"sessions":[{{string.Join(',', sessions)}}],"recentlyEnded":[],"problems":[],"counts":{"live":1,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""");
+
+    private void Board(string more) =>
+        _sindri.On("GET /sindri/boards/brd_1", $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","version":1},{{{more}}}}],"prOnly":[],"leftBehind":0}}""");
+
+    private async Task Again()
+    {
+        await _tab!.Panes.Back.Run();
+        _tab.Panes.Pick("card_1");
+        await _tab.Reading;
+    }
 
     private async Task<PhoneBoardCard> Open(string more)
     {
-        _sindri.On("GET /sindri/boards/brd_1", $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"Fix the thing","version":1},{{{more}}}}],"prOnly":[],"leftBehind":0}}""");
+        Board(more);
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = new Computer(ComputerId.Create("studio").Value, "studio", "studio.local", "dev");
         var context = new PhoneTabContext(computer, RemoteSindri.Client(_http, secrets, computer.Id, _clock), static () => RemoteSindri.Address(1), new FakeAppLock(), secrets, _clock, _shown.Add)
         {
             ChatFolder = _folder.Path,
         };
-        var tab = Assert.IsType<BoardsViewModel>(PhoneTabs.All.Single(static t => string.Equals(t.Label, "Boards", StringComparison.Ordinal)).Make(context));
-        await tab.Load();
-        tab.Panes.Pick("card_1");
-        await tab.Reading;
-        return Assert.Single(tab.Cards);
+        _tab = Assert.IsType<BoardsViewModel>(PhoneTabs.All.Single(static t => string.Equals(t.Label, "Boards", StringComparison.Ordinal)).Make(context));
+        await _tab.Load();
+        _tab.Panes.Pick("card_1");
+        await _tab.Reading;
+        return Assert.Single(_tab.Cards);
     }
 
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(CardWayInTests).Assembly).Dispatch(

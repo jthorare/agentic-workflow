@@ -25,14 +25,17 @@ public sealed class CardSeatShownTests : IDisposable
     {
         _http = new HttpClient(_sindri);
         var api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, _clock);
+        // why: not UTC, so a time written in the wrong zone shows
+        _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(2), "phone", "phone"));
         _talk = new CardTalk(api, static () => RemoteSindri.Address(5000), "card_1", _clock);
     }
 
     public void Dispose() => _http.Dispose();
 
     [Theory]
-    [InlineData("2026-01-01T00:00:00Z", "Waiting since 00:00")]
-    [InlineData("2025-12-30T09:05:00Z", "Waiting since 30 Dec, 09:05")]
+    [InlineData("2026-01-01T00:00:00Z", "Waiting since 02:00")]
+    [InlineData("2025-12-31T23:00:00Z", "Waiting since 01:00")]
+    [InlineData("2025-12-30T09:05:00Z", "Waiting since 30 Dec, 11:05")]
     public async Task A_waiting_text_says_since_when(string at, string since)
     {
         Says(Listed, Message($",\"at\":\"{at}\""));
@@ -73,7 +76,7 @@ public sealed class CardSeatShownTests : IDisposable
         await _talk.Read();
 
         var row = Assert.Single(_talk.Waiting);
-        Assert.Equal(("go on", "Another agent works on this card now.", "Waiting since 00:00"), (row.Text, row.Note, row.Since));
+        Assert.Equal(("go on", "Another agent works on this card now.", "Waiting since 02:00"), (row.Text, row.Note, row.Since));
     }
 
     [Fact]
