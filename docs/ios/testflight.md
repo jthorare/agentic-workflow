@@ -74,7 +74,7 @@ The project names its rights in a `CodesignEntitlements` file for the phone buil
 
 1. It stops before the build unless the file holds exactly the list.
 2. It signs the app with the list, using a local signature and no certificate. It never signs with the project's file.
-3. It exports the app on your Mac, uploading nothing, and reads the rights of the result. A missing or added right stops the release.
+3. It exports the app on your Mac, uploading nothing, and reads the rights of the result. A missing or added right stops the release, and so does another app's id or team id.
 4. It uploads.
 
 ## Every hour
@@ -96,6 +96,7 @@ The agent always runs main's copy of the release script, so a change to it needs
 - **Disk use:** the copy of the code and the built app go away after every run, also a dry run. The logs and packages stay.
 - **Logs:** `~/.aw-ios-release/logs/`, the last 10 runs. The team id, key id and issuer id are masked.
 - **The app has the UI driver in it**: the release stops and says so. The driver is a debug tool that presses buttons in the app, so the project may refer to it in Debug builds only.
+- **The app has an extension** (`PlugIns` or `.appex`): the release stops. It reads the main app's rights only.
 - **The app gets entitlements that are not on the list**: the release stops and names them. See "The app's rights".
 
 ## What can reach the key

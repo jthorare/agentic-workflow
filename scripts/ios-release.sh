@@ -67,7 +67,8 @@ failed() {
 # quiet: a real run that found nothing to do ends a row of failures
 quiet() { [ -n "$dry" ] || rm -f "$STATE/failed-runs"; }
 
-# rights_check PLIST [exported]: fails and says what differs from RIGHTS. exported: what Apple puts in every store build is fine
+# rights_check PLIST [APP_ID TEAM_ID]: fails and says what differs from RIGHTS. With the ids it reads an exported app: Apple puts
+# them in every store build, so they must be there and be this app's
 rights_check() {
   python3 -I - "$RIGHTS" "$@" <<'PY'
 import json, plistlib, re, sys
@@ -78,8 +79,8 @@ try:
 except Exception:
     sys.exit("could not be read")
 if len(sys.argv) > 3:
-    for key in ("application-identifier", "com.apple.developer.team-identifier", "beta-reports-active"):
-        got.pop(key, None)
+    want.update({"application-identifier": sys.argv[3], "com.apple.developer.team-identifier": sys.argv[4]})
+    got.pop("beta-reports-active", None)
     if got.get("get-task-allow") is False:
         del got["get-task-allow"]
 names = lambda keys: ", ".join(sorted(re.sub(r"[^A-Za-z0-9_.-]", "?", str(k))[:80] for k in keys))
@@ -252,7 +253,9 @@ cd "$SRC" || failed "no $SRC"
 # An unsigned build has no entitlements. The ones the project names for a phone build are compared with RIGHTS, and step 6
 # signs with that list, never with the project's file. A file every build would sign with is refused.
 [ ! -f "$(dirname "$project")/Entitlements.plist" ] || failed "the phone app has an Entitlements.plist, which every build would sign with: name a file for the phone build instead"
-rights=$(aw_dotnet msbuild "$project" -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements 2>/dev/null | tr -d '\r\n')
+# no answer is not "no rights": a call that failed would ship the app without them
+rights=$(aw_dotnet msbuild "$project" -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements 2>"$logs/entitlements.log" | tr -d '\r\n') \
+  || failed "could not read the app's entitlements ($logs/entitlements.log)"
 if [ -n "$rights" ]; then
   file=${rights//\\//}; case "$file" in /*) ;; *) file=$(dirname "$project")/$file ;; esac
   m=$(rights_check "$file" 2>&1) || failed "the phone app's entitlements ($rights) are not the ones this release signs, $m. The list is RIGHTS in scripts/ios-release.sh"
@@ -294,6 +297,8 @@ app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ "$(aw_plist_value "$app/Info.plist" CFBundleVersion)" = "$build" ] || failed "the built app is not build $build: is CFBundleVersion fixed in its Info.plist?"
 # a link could point at a file of this Mac, and the upload would carry it to Apple. An iOS app has none.
 [ -z "$(find "$app" "$(dirname "$app")"/*.dSYM -type l -print 2>/dev/null | head -n 1)" ] || failed "the built app or its symbols hold a link: not uploaded"
+# only the main app's rights are signed and read, so an extension inside it would go up unchecked
+[ -z "$(find "$app" \( -name PlugIns -o -name '*.appex' \) -print 2>/dev/null | head -n 1)" ] || failed "the built app has an extension (PlugIns or .appex), and this release reads the main app's rights only: not uploaded"
 # the UI driver lets another program press buttons in the app: a debug tool that no released app may hold
 [ -z "$(find "$app" -iname '*UiDriver*' -print 2>/dev/null | head -n 1)" ] || failed "the built app has the UI driver in it, a debug tool: the project must refer to Aw.UiDriver in Debug only"
 answer=$(aw_plist_value "$app/Info.plist" ITSAppUsesNonExemptEncryption) || answer=""
@@ -374,7 +379,7 @@ if [ -n "$rights" ]; then
   unzip -q "$check"/*.ipa -d "$check/app" 2>/dev/null || failed "the local export left no .ipa to read: nothing is uploaded"
   codesign -d --entitlements - --xml "$check"/app/Payload/*.app >"$check/rights.plist" 2>/dev/null \
     || failed "could not read the rights of the exported app: nothing is uploaded"
-  m=$(rights_check "$check/rights.plist" exported 2>&1) || failed "the exported app does not have the listed rights, $m. Nothing is uploaded"
+  m=$(rights_check "$check/rights.plist" "$team.$bundle" "$team" 2>&1) || failed "the exported app does not have the listed rights, $m. Nothing is uploaded"
 fi
 write_options upload
 echo "signing and uploading"
