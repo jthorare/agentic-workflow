@@ -94,7 +94,6 @@ public sealed partial class NoticeTapFlowTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("<b>odd</b>")]
-    [InlineData(Unknown)]
     public void Content_the_phone_does_not_know_is_ignored(string? note) => _rig.Run(async () =>
     {
         _ = await Install();
@@ -102,6 +101,17 @@ public sealed partial class NoticeTapFlowTests
         await _rig.App.Tapped(note);
 
         Assert.Equal(string.Empty, _rig.On<ComputersViewModel>().TapLine);
+        Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
+    });
+
+    [Fact]
+    public void A_tap_from_a_computer_the_phone_does_not_know_says_so_on_Computers() => _rig.Run(async () =>
+    {
+        _ = await Install();
+
+        await _rig.App.Tapped(Unknown);
+
+        Assert.Equal("That notification is from a computer this phone doesn't know.", _rig.On<ComputersViewModel>().TapLine);
         Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
     });
 
@@ -143,6 +153,8 @@ public sealed partial class NoticeTapFlowTests
 
         Assert.Same(form, _rig.App.Screen);
         Assert.Equal("half typed", form.Name);
+        Assert.Equal($"That notification is from {PhoneRig.Studio.Name}. When you're done here, open it and look under Needs You.", form.TapLine);
+        Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
     });
 
     [Fact]

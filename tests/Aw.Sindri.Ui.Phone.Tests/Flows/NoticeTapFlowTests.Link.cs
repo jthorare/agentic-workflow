@@ -111,5 +111,6 @@ public sealed partial class NoticeTapFlowTests
         await _rig.App.Tapped(note);
 
         Assert.Same(remove, _rig.App.Screen);
+        Assert.Equal($"That notification is from {PhoneRig.Studio.Name}. When you're done here, open it and look under Needs You.", remove.TapLine);
     });
 }
