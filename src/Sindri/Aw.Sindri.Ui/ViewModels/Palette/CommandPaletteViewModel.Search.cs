@@ -144,6 +144,9 @@ internal sealed partial class CommandPaletteViewModel
         query.Equals(key, StringComparison.OrdinalIgnoreCase)
         || (IsLink(query) && (query.Split('?', '#')[0].TrimEnd('/') + "/").Contains("/issue/" + key + "/", StringComparison.OrdinalIgnoreCase));
 
+    // "nothing has this name" is said only once the agents were read
+    private string NewCardHeading => AgentsUnknown ? Labels.PaletteAddHeading : Labels.PaletteNothingNamed;
+
     // only once Sindri has answered, and the agents have or are slow: offered earlier, the card would be what a quick Enter adds although work matches a moment later.
     // While the agents are not known, it is never selected by itself.
     private IEnumerable<PaletteSection> NewCardSection(string query)
@@ -153,6 +156,6 @@ internal sealed partial class CommandPaletteViewModel
             return [];
         }
 
-        return [new PaletteSection(Labels.PaletteNothingNamed, [PaletteEntry.ForNewCard(board, Query.Trim(), unchosen: _agentsReading || _agentsFailed)])];
+        return [new PaletteSection(NewCardHeading, [PaletteEntry.ForNewCard(board, Query.Trim(), unchosen: AgentsUnknown)])];
     }
 }

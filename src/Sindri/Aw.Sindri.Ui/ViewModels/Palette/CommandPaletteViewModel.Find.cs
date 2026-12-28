@@ -91,9 +91,17 @@ internal sealed partial class CommandPaletteViewModel
         if (read == _agentReads && _agentsReading && IsOpen)
         {
             _agentsSlow = true;
-            Arrived(answered: false);
+
+            // why: filtering again drops a notice and scrolls to the top, and with rows showing there is nothing to add
+            if (Entries.Count == 0)
+            {
+                Arrived(answered: false);
+            }
         }
     }
+
+    // the typed words might still name an agent
+    private bool AgentsUnknown => _agentsReading || _agentsFailed;
 
     // the agents still on their way could match these words, so "nothing found" is not yet known; a link names no agent
     private bool AwaitsAgents(string query) => _agentsReading && query.Length >= FewestLetters && !IsLink(query);
@@ -103,7 +111,11 @@ internal sealed partial class CommandPaletteViewModel
     {
         var (held, follows) = (Selected, FollowsSelection);
         Filter();
-        if ((!answered || follows || held?.IsFound != true) && Entries.FirstOrDefault(e => string.Equals(e.Id, held?.Id, StringComparison.Ordinal)) is { } same)
+
+        // why: an offer the arrows chose must not turn into another row under Enter: the offer that replaces it, else nothing
+        var offered = follows && held?.NewCardTitle is not null;
+        var same = Entries.FirstOrDefault(e => offered ? e.NewCardTitle is not null : string.Equals(e.Id, held?.Id, StringComparison.Ordinal));
+        if (offered || (same is not null && (!answered || follows || held?.IsFound != true)))
         {
             (FollowsSelection, Selected) = (follows, same);
             Announce();

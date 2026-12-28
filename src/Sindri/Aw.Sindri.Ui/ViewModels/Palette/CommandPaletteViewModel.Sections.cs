@@ -62,7 +62,7 @@ internal sealed partial class CommandPaletteViewModel
         {
             unread.Add(new(AgentsHeading(query), []) { Note = Labels.PaletteAgentsUnread });
         }
-        else if (sections.Count == 0 && AwaitsAgents(query))
+        else if (NothingFound(sections) && AwaitsAgents(query))
         {
             unread.Add(new(AgentsHeading(query), []) { Note = Labels.PaletteAgentsAwaited });
         }
@@ -87,6 +87,11 @@ internal sealed partial class CommandPaletteViewModel
         all.InsertRange(after < 0 ? all.Count : after + 1, unread);
         return all;
     }
+
+    private static bool NothingFound(IReadOnlyList<PaletteSection> sections) => sections.All(static s => s.Entries.All(static e => e.IsOffer));
+
+    // a button that is not selected is heard by its name all the same
+    private string Unchosen() => string.Concat(Entries.Where(static e => e.IsOffer).Select(static e => ". " + e.Name));
 
     // in a group of its own at the end, so it moves no other row; Filter never selects it by itself
     private IReadOnlyList<PaletteSection> WithAnotherCard(IReadOnlyList<PaletteSection> sections, string query)
