@@ -81,8 +81,9 @@ public sealed class ChatAskedOlderTests
         _chat.Shown(on: false);
     });
 
+    // why: the button comes back, and nothing else would tell that the press did anything
     [Fact]
-    public void A_press_that_fails_again_says_nothing_and_a_later_scroll_neither() => UiPump.Run(async () =>
+    public void A_press_that_fails_again_is_said_and_a_later_scroll_is_not() => UiPump.Run(async () =>
     {
         await Failed();
         _pages.Enqueue(SindriUiErrors.Unreachable.With("the link dropped"));
@@ -92,8 +93,23 @@ public sealed class ChatAskedOlderTests
         _chat.AllowOlder();
         await _chat.LoadOlder();
 
-        Assert.Empty(_said);
+        Assert.Equal([ChatWords.OlderFailed], _said);
         Assert.Equal(70, _chat.Lines.Count);
+        _chat.Shown(on: false);
+    });
+
+    [Fact]
+    public void A_press_that_ends_after_ten_empty_pages_says_what_the_button_offers() => UiPump.Run(async () =>
+    {
+        await Failed();
+        for (var before = 100; before > 90; before--)
+        {
+            _pages.Enqueue(new MateMessagesView("a", "idle", [], Earlier: true, Before: before));
+        }
+
+        await _chat.LoadAsked();
+
+        Assert.Equal([ChatWords.OlderPaused], _said);
         _chat.Shown(on: false);
     });
 
