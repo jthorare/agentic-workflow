@@ -36,14 +36,14 @@ public sealed class MergeContractTests
     }
 
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
-    public async Task The_three_routes_refuse_and_a_session_may_not_change_a_permission()
+    public async Task A_session_may_not_change_a_permission_or_merge()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await GoldenHost.Start(temporary: true, ct);
         await ViewScenarios.Approve(host, ct);
         await ViewScenarios.CatchUp(host, ct);
 
-        foreach (var (route, body) in new[] { (BoardRoute, BoardBody), (CardRoute, CardBody), (MergeRoute, MergeBody) })
+        foreach (var (route, body) in new[] { (BoardRoute, BoardBody), (CardRoute, CardBody) })
         {
             var owner = await host.Http.Ask(Post(route, body, Human(host.Token.Value)));
             Assert.Contains("SND-BOARD-012", owner.Body, StringComparison.Ordinal);
@@ -59,7 +59,7 @@ public sealed class MergeContractTests
             }
 
             var merge = await host.Http.Ask(Post(MergeRoute, MergeBody, Human(host.Token.Value)));
-            Assert.Contains("SND-BOARD-012", merge.Body, StringComparison.Ordinal);
+            Assert.Contains("SND-MERGE-001", merge.Body, StringComparison.Ordinal);
         }
     }
 }

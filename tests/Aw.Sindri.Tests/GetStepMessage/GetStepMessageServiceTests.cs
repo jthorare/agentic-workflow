@@ -324,6 +324,18 @@ public sealed class GetStepMessageServiceTests
     }
 
     [Fact]
+    public async Task The_conversation_is_read_as_one_of_the_agent_that_was_launched()
+    {
+        await Run();
+        await Step("build");
+        Launch("build", Mine, agent: "codex");
+        _said.Say(Mine, "Done.");
+
+        Assert.Equal("Done.", (await Ask(new GetStepMessageRequest(_run))).Value.Text);
+        Assert.Equal(["codex"], _said.Agents);
+    }
+
+    [Fact]
     public async Task An_unknown_run_is_refused() =>
         Assert.Equal("SND-GRAPH-101", (await Ask(new GetStepMessageRequest(_run))).Error.Code);
 
@@ -333,12 +345,15 @@ public sealed class GetStepMessageServiceTests
 
         internal List<string> Asked { get; } = [];
 
+        internal List<string?> Agents { get; } = [];
+
         internal void Say(string session, string text, string? folder = Folder, int? beganSecond = 1) =>
             _kept[session] = new AgentConversation(text, folder, beganSecond is { } second ? KnownInstants.Epoch.AddSeconds(second) : null);
 
-        public ValueTask<AgentConversation?> Read(string agentSession, CancellationToken cancellationToken)
+        public ValueTask<AgentConversation?> Read(string agentSession, AgentId? agent, CancellationToken cancellationToken)
         {
             Asked.Add(agentSession);
+            Agents.Add(agent?.Value);
             return ValueTask.FromResult(_kept.GetValueOrDefault(agentSession));
         }
     }

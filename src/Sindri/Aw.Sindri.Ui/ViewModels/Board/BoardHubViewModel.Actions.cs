@@ -76,28 +76,6 @@ internal sealed partial class BoardHubViewModel
 
     private readonly HashSet<string> _addingCards = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Submits the inline "+ Add card" form for one column.</summary>
-    /// <param name="column">The column receiving the new card.</param>
-    /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>A task that ends when the card is added.</returns>
-    internal Task SubmitAddCard(BoardColumnViewModel column, CancellationToken cancellationToken) => AddCard(column, cancellationToken);
-
-    /// <summary>Adds the card of the form and starts its agent, which reads the card.</summary>
-    /// <param name="column">The column receiving the new card.</param>
-    /// <param name="cancellationToken">Cancels the calls.</param>
-    /// <returns>A task that ends when the start call finishes.</returns>
-    internal async Task AddAndStartCard(BoardColumnViewModel column, CancellationToken cancellationToken)
-    {
-        if (await AddCard(column, cancellationToken).ConfigureAwait(true) is not { } added)
-        {
-            return;
-        }
-
-        // why: a newer board read may be on its way, or the board doesn't draw this card, so the answer of the add stands in for it
-        var card = _cards.TryGetValue((0, added.Card.Id), out var drawn) ? drawn : Undrawn(added.Card);
-        await card.Start(cancellationToken, say: added.Say).ConfigureAwait(true);
-    }
-
     private BoardCardViewModel Undrawn(BoardCardRowView row)
     {
         var card = new BoardCardViewModel(new BoardCardView(row), _ports);

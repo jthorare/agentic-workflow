@@ -93,6 +93,7 @@ internal static partial class Labels
         ["MintGatewayToken"] = "Mint a gateway token",
         ["BindAgent"] = "Bind this agent to its work",
         ["MessageMate"] = "Send the Mate a message",
+        ["MessageSession"] = "Send an agent a message",
         ["AskMate"] = "Ask the Mate a question",
         ["AnswerMateAsk"] = "Answer a question to the Mate",
         ["RestartMate"] = "Start or restart the Centralized Mate",
@@ -228,7 +229,7 @@ internal static partial class Labels
         ["ResumeMission"] = "Resume mission",
         ["CancelMission"] = "Cancel mission",
         ["RetryMissionStage"] = "Retry mission stage",
-    }.Concat(WakeActions()).Concat(EndedTogetherActions()).ToFrozenDictionary(StringComparer.Ordinal);
+    }.Concat(WakeActions()).Concat(EndedTogetherActions()).Concat(WorkshopActions()).ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The Health page's catalog section.</summary>
     internal const string ActionsCard = "Actions";
@@ -256,16 +257,4 @@ internal static partial class Labels
     /// <param name="named">The control's label and subject.</param>
     /// <returns>The question.</returns>
     internal static string ConfirmQuestion(string named) => named + "?";
-
-    /// <summary>The health pill's word for the status's health.word (E-14); a word this build doesn't know shows as served.</summary>
-    /// <param name="word">'healthy', 'degraded', 'stalled' or 'rebuilding'.</param>
-    /// <returns>The pill's word.</returns>
-    internal static string HealthWord(string word) => word switch
-    {
-        "healthy" => "Healthy",
-        "degraded" => "Degraded",
-        "stalled" => "Stalled",
-        "rebuilding" => "Rebuilding",
-        _ => word,
-    };
 }

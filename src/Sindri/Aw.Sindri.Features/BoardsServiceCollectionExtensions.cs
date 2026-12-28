@@ -42,7 +42,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<RexBlockSessions>().AddScoped<BindAgentCardResolver>().AddScoped<BindAgentPeers>().AddScoped<IValidator<BindAgentRequest>, BindAgentValidator>().AddCommand<BindAgentRequest, BindAgentResponse, BindAgentService>()
             .AddSingleton<DefaultBoardsSeen>().AddScoped<BoardRepos>().AddScoped<BoardWriter>().AddScoped<DefaultBoards>().AddScoped<IValidator<CreateBoardRequest>, AcceptAllValidator<CreateBoardRequest>>().AddCommand<CreateBoardRequest, CreateBoardResponse, CreateBoardService>()
             .AddScoped<BoardWallCollector>().AddScoped<BoardWallAudit>().AddScoped<IValidator<SyncRexWallRequest>, AcceptAllValidator<SyncRexWallRequest>>().AddCommand<SyncRexWallRequest, SyncRexWallResponse, SyncRexWallService>().AddScoped<RexWallMoveLog>().AddScoped<IValidator<RestoreRexWallRequest>, AcceptAllValidator<RestoreRexWallRequest>>().AddCommand<RestoreRexWallRequest, RestoreRexWallResponse, RestoreRexWallService>()
-            .AddScoped<BoardRevertWatch>().AddScoped<IBoardCards, BoardCards>()   // the one card writer (issue 5247), also the in-process port
+            .AddScoped<BoardRevertWatch>().AddScoped<IBoardCards, BoardCards>().AddScoped<ICardMergeCards, BoardCards>()   // the one card writer (issue 5247), also the in-process port
             .AddScoped<PastedIssue>().AddScoped<PastedIssueCard>().AddScoped<IValidator<UpsertBoardCardRequest>, AcceptAllValidator<UpsertBoardCardRequest>>().AddUngatedCommand<UpsertBoardCardRequest, BoardCardResponse, UpsertBoardCardService>()   // #5952: a pasted issue asks GitHub and waits on the card lock; the writer reads the card fresh and keys each write, as for link and move
             .AddScoped<IValidator<LinkBoardCardRequest>, AcceptAllValidator<LinkBoardCardRequest>>().AddUngatedCommand<LinkBoardCardRequest, BoardCardResponse, LinkBoardCardService>()
             .AddScoped<IValidator<ReopenBoardCardRequest>, AcceptAllValidator<ReopenBoardCardRequest>>().AddUngatedCommand<ReopenBoardCardRequest, BoardCardResponse, ReopenBoardCardService>()
@@ -79,7 +79,10 @@ internal static class BoardsServiceCollectionExtensions
         services
             .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()
             .AddScoped<IValidator<GetBoardCardRequest>, AcceptAllValidator<GetBoardCardRequest>>().AddQuery<GetBoardCardRequest, GetBoardCardResponse, GetBoardCardService>()
-            .AddScoped<IValidator<GetBoardNumbersRequest>, AcceptAllValidator<GetBoardNumbersRequest>>().AddQuery<GetBoardNumbersRequest, GetBoardNumbersResponse, GetBoardNumbersService>();
+            .AddScoped<CardMergeLook>()
+            .AddScoped<IValidator<GetCardMergeRequest>, AcceptAllValidator<GetCardMergeRequest>>().AddQuery<GetCardMergeRequest, GetCardMergeResponse, GetCardMergeService>()
+            .AddScoped<IValidator<GetBoardNumbersRequest>, AcceptAllValidator<GetBoardNumbersRequest>>().AddQuery<GetBoardNumbersRequest, GetBoardNumbersResponse, GetBoardNumbersService>()
+            .AddScoped<IValidator<ListBoardAgentsRequest>, AcceptAllValidator<ListBoardAgentsRequest>>().AddQuery<ListBoardAgentsRequest, ListBoardAgentsResponse, ListBoardAgentsService>();
 
     /// <summary>The Mate's reads and its restart.</summary>
     /// <param name="services">The service collection.</param>

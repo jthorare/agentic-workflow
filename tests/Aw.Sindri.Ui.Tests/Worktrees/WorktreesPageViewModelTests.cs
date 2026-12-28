@@ -129,7 +129,7 @@ public sealed class WorktreesPageViewModelTests
 
         var row = Assert.Single((await Shown()).Rows);
 
-        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, PR open, 1.2 MB, /wt/boards/ui", row.AccessibleName);
+        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, PR open, 1.2 MB, /wt/boards/ui, 1 of 1", row.AccessibleName);
         Assert.Equal((true, "PR open", true, "1.2 MB"), (row.HasPr, row.PrText, row.HasSize, row.SizeText));
     }
 
@@ -240,6 +240,37 @@ public sealed class WorktreesPageViewModelTests
         await page.Refresh(_url, Token);
 
         Assert.Equal((1, false, true), (page.Rows.Count, page.IsFailed, page.ShowRetry));
+    }
+
+    [Fact]
+    public async Task A_read_keeps_the_row_of_each_tree_that_is_still_listed_in_the_order_served()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "one"), Wt.Tracked("wt_b", "two"), Wt.Tracked("wt_c", "three"), Wt.Orphan("scratch"));
+        var page = await Shown();
+        var (one, three, scratch) = (page.Rows[0], page.Rows[2], page.Rows[3]);
+
+        _server.SeedWorktrees(Wt.Tracked("wt_c", "three"), Wt.Tracked("wt_d", "four"), Wt.Tracked("wt_a", "one", dirty: true), Wt.Orphan("scratch"));
+        await page.Refresh(_url, Token);
+
+        Assert.Equal(["three", "four", "one", "scratch"], page.Rows.Select(static r => r.TitleText), StringComparer.Ordinal);
+        Assert.Equal([three, one, scratch], [page.Rows[0], page.Rows[2], page.Rows[3]]);
+        Assert.True(one.IsDirty);
+    }
+
+    [Fact]
+    public async Task A_kept_row_tells_its_view_only_when_the_tree_changed()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "one"));
+        var page = await Shown();
+        var told = 0;
+        page.Rows[0].PropertyChanged += (_, _) => told++;
+
+        await page.Refresh(_url, Token);
+        Assert.Equal(0, told);
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "one", dirty: true));
+        await page.Refresh(_url, Token);
+
+        Assert.Equal(1, told);
     }
 
     [Fact]

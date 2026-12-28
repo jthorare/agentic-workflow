@@ -52,12 +52,22 @@ internal sealed class CardWakeTurns(TimeProvider clock)
     /// <summary>Since when it remembers. What the process before typed is not known here.</summary>
     internal DateTimeOffset Since { get; } = clock.GetUtcNow();
 
-    // why: the turn-ended mark stays until the prompt hook runs, so one mark takes one message
+    // why: the turn-ended mark stays until the prompt hook runs, so one mark takes one message. A message that began no turn leaves the mark as it is, and the next one waits only so long (issue 7089)
     internal bool Due(LaunchId launch, DateTimeOffset turn, DateTimeOffset now)
     {
         lock (_gate)
         {
-            return !(_sent.TryGetValue(launch, out var used) && used == turn) && !(_refused.TryGetValue(launch, out var at) && now - at < _after);
+            var justTyped = _sent.TryGetValue(launch, out var used) && used == turn && _delivered.TryGetValue(launch, out var typed) && now - typed < _after;
+            return !justTyped && !(_refused.TryGetValue(launch, out var at) && now - at < _after);
+        }
+    }
+
+    /// <summary>Whether this turn's mark took a message already.</summary>
+    internal bool Took(LaunchId launch, DateTimeOffset turn)
+    {
+        lock (_gate)
+        {
+            return _sent.TryGetValue(launch, out var used) && used == turn;
         }
     }
 

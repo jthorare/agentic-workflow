@@ -14,13 +14,17 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Banners.BannersResponse)), JsonSerializable(typeof(Features.Banners.SetBannersRequest))]   // #3026: the banner switch
 [JsonSerializable(typeof(Features.Boards.GetBoardNumbersRequest)), JsonSerializable(typeof(Features.Boards.GetBoardNumbersResponse)), JsonSerializable(typeof(Core.Boards.BoardRunContinued))]   // a board's numbers (issue 4912)
 [JsonSerializable(typeof(Features.ReadPullRequests.ReadPullRequestsRequest)), JsonSerializable(typeof(Features.ReadPullRequests.ReadPullRequestsResponse))]   // a board's and Reviews' offer to read a repo's pull requests
+[JsonSerializable(typeof(Features.Boards.GetCardMergeResponse))]
+[JsonSerializable(typeof(BoardCardMerged)), JsonSerializable(typeof(BoardCardMergeUnanswered))]   // a merge from a card, kept (issue 6029)
 [JsonSerializable(typeof(Features.Boards.SetBoardMergePermissionRequest)), JsonSerializable(typeof(Features.Boards.SetBoardMergePermissionResponse)), JsonSerializable(typeof(Features.Boards.SetCardMergePermissionRequest)), JsonSerializable(typeof(Features.Boards.SetCardMergePermissionResponse)), JsonSerializable(typeof(Features.Boards.MergeCardRequest)), JsonSerializable(typeof(Features.Boards.MergeCardResponse)), JsonSerializable(typeof(MergeEndpoints.BoardMergePermissionBody)), JsonSerializable(typeof(Core.Boards.MergeReason))]   // work seam B: the merge permission and step
 [JsonSerializable(typeof(Features.Boards.AnswerForOwnerRequest)), JsonSerializable(typeof(Features.Boards.AnswerForOwnerResponse))]   // work W9: the card's Mate passes on an answer
 [JsonSerializable(typeof(Features.Boards.ListBoardDefinitionsRequest)), JsonSerializable(typeof(Features.Boards.ListBoardDefinitionsResponse)), JsonSerializable(typeof(Features.Boards.ApplyBoardDefinitionRequest)), JsonSerializable(typeof(Features.Boards.ApplyBoardDefinitionResponse)), JsonSerializable(typeof(BoardDefinitionEndpoints.ApplyBoardDefinitionBody))]   // work seam C: shared boards
 [JsonSerializable(typeof(Features.LinearIssues.GetLiveLinearProjectRequest))]   // the live project read (#5489)
 [JsonSerializable(typeof(Mcp.McpRepoList))]   // repo_list (#6102)
+[JsonSerializable(typeof(CanvasPublished)), JsonSerializable(typeof(CanvasRemoved))]   // pages an agent shows (W39, #6098)
 [JsonSerializable(typeof(Features.Boards.FinishColumnSkillRequest)), JsonSerializable(typeof(Features.Boards.FinishColumnSkillResponse))]
 [JsonSerializable(typeof(Features.Instructions.SetStandingInstructionsRequest)), JsonSerializable(typeof(Features.Instructions.SetStandingInstructionsResponse)), JsonSerializable(typeof(Features.Instructions.GetStandingInstructionsResponse))]   // the owner's standing instructions (#6089)
 [JsonSerializable(typeof(Features.Mate.MateAskView)), JsonSerializable(typeof(MateEndpoints.AskMateBody)), JsonSerializable(typeof(MateEndpoints.AnswerMateAskBody))]   // card agents asking the home Mate (#6109)
+[JsonSerializable(typeof(Features.Boards.ListBoardAgentsRequest)), JsonSerializable(typeof(Features.Boards.ListBoardAgentsResponse))]   // the agents of the Add card form (issue 7014)
 [JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingRequest)), JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingResponse)), JsonSerializable(typeof(ReviewFindingBody))]   // #6742: post one finding
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

@@ -43,7 +43,7 @@ internal static partial class RemoteGate
     private static readonly Refusal _unreadable = new(SindriErrors.RemoteDataUnreadable.Code, StatusCodes.Status503ServiceUnavailable, SindriErrors.RemoteDataUnreadable.Title);
 
     private static readonly Refusal _closedRoute = new(SindriErrors.AuthRefused.Code, StatusCodes.Status403Forbidden,
-        "This route isn't open to a paired device: it reaches boards, what needs you, the wall, the open-PR radar and Linear (fix: run it on the host)");
+        "This route isn't open to a paired device: it reaches boards, what needs you, the wall, the open-PR radar, Linear, the Mate and the chat with agents (fix: run it on the host)");
 
     private static readonly string[] _callerHeaders =
         [SindriHeaders.Caller, SindriHeaders.Terminal, SindriHeaders.Client, SindriHeaders.Repo, SindriHeaders.Launch, SindriHeaders.LaunchSecret, SindriHeaders.Token];

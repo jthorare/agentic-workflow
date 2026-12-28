@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
              xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             xmlns:ctl="using:Aw.Sindri.Ui.ViewModels.Controls"
              xmlns:wf="using:Aw.Sindri.Ui.ViewModels.Workflows"
              xmlns:wv="using:Aw.Sindri.Ui.Views.Workflows"
              xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
@@ -45,7 +46,7 @@
                       <SelectableTextBlock Classes="mono" Text="{Binding CodeText}" TextWrapping="Wrap" />
                     </StackPanel>
                     <Panel IsVisible="{Binding HasLastMessage}">
-                    <StackPanel Name="StepLastMessage" Spacing="4" DataContext="{Binding LastMessage}" x:DataType="board:StepMessageViewModel">
+                    <StackPanel Name="StepLastMessage" Spacing="4" DataContext="{Binding LastMessage}" x:DataType="ctl:StepMessageViewModel">
                       <TextBlock Classes="caption subtle" Text="{Binding HeadingText}" />
                       <TextBlock Classes="caption" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
                       <ScrollViewer MaxHeight="360" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasText}">

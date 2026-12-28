@@ -20,7 +20,7 @@ internal static class CardWakeSentences
 
     internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
 
-    internal const string GivenUp = "Not sent after 5 tries: the agent's terminal took no input. Take it back and send it again.";
+    internal const string GivenUp = "Not sent after 5 tries: the agent's terminal took no input. Look there for a question or a draft, then take the message back and send it again.";
 
     /// <summary>Why nothing more goes to the card while an earlier message may not have arrived (SND-WAKE-008), or null. The opened card and the column both read it.</summary>
     internal static CardSeatRefusal? Held(BoardCardId card, IReadOnlyList<CardWake> open) =>

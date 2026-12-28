@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.ViewModels.Controls;
+
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>What the card's agent step said last (<see cref="BoardCardViewModel"/>, continued; issue 6762).</summary>

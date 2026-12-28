@@ -6,7 +6,7 @@ namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
 /// The merge permission and the one merge step (seam B): POST /sindri/boards/{board}/merge-permission, /board-cards/merge-permission (both the owner's only) and /board-cards/merge.
-/// All three are a contract for now and refuse with SND-BOARD-012.
+/// The two permission routes are a contract for now and refuse with SND-BOARD-012; /board-cards/merge merges a card's pull request, for the owner's own call only.
 /// </summary>
 internal static class MergeEndpoints
 {

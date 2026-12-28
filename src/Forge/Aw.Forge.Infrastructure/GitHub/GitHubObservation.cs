@@ -13,7 +13,11 @@ namespace Aw.Forge.Infrastructure.GitHub;
 /// could not be read completely becomes a gap. A throttle stops the reading at once. Lists: GitHubObservation.Lists.cs;
 /// threads: .Threads.cs; policy: .Policy.cs; the target: .Target.cs.
 /// </summary>
-internal sealed partial class GitHubObservation(GitHubApi api, ForgeRef pull, TimeProvider clock)
+internal sealed partial class GitHubObservation(
+    GitHubApi api,
+    ForgeRef pull,
+    TimeProvider clock,
+    Func<string, IReadOnlyList<JsonElement>, CancellationToken, ValueTask<IReadOnlyList<JsonElement>>> current)
 {
     /// <summary>The most pages one list may take: 100 items a page, so 3000 items, GitHub's own cap on a pull request's files.</summary>
     internal const int PageLimit = 30;
@@ -45,6 +49,29 @@ internal sealed partial class GitHubObservation(GitHubApi api, ForgeRef pull, Ti
         return Finish(parts, sentBefore);
     }
 
+    private static readonly string[] _writing = ["admin", "write"];
+
+    // why: an approval counts only from somebody who can write; the author association doesn't prove that, and a permission that can't be read is a no
+    private async ValueTask<HashSet<string>> Writers(IReadOnlyList<JsonElement> reviews, CancellationToken cancellationToken)
+    {
+        var writers = new HashSet<string>(StringComparer.Ordinal);
+        var approvers = reviews
+            .Where(static r => string.Equals(r.Str("state"), "APPROVED", StringComparison.Ordinal))
+            .Select(static r => r.Str("user", "login"))
+            .Where(static l => l.Length > 0)
+            .Distinct(StringComparer.Ordinal);
+        foreach (var login in approvers)
+        {
+            var reply = await api.Call(pull.Host, HttpMethod.Get, $"{_repoPath}/collaborators/{Uri.EscapeDataString(login)}/permission", body: null, cancellationToken).ConfigureAwait(false);
+            if (reply.IsSuccess && reply.Value.Ok && _writing.Contains(reply.Value.Body.Str("permission"), StringComparer.Ordinal))
+            {
+                _ = writers.Add(login);
+            }
+        }
+
+        return writers;
+    }
+
     private async ValueTask<ObservationParts> Read(ObservedTarget target, JsonElement branch, CancellationToken cancellationToken)
     {
         var pullPath = Inv.S($"{_repoPath}/pulls/{pull.Number}");
@@ -56,12 +83,15 @@ internal sealed partial class GitHubObservation(GitHubApi api, ForgeRef pull, Ti
         var statuses = await List("statuses", $"{_repoPath}/commits/{target.Head}/statuses?per_page=100", arrayProperty: null, cancellationToken, missingIsEmpty: true).ConfigureAwait(false);
         var required = await Required(target.BaseRef, branch, cancellationToken).ConfigureAwait(false);
 
+        var writers = await Writers(reviews, cancellationToken).ConfigureAwait(false);
         var threads = Threads(inline, flags);
-        var checks = Checks(target.Head, runs, statuses);
+        // why: a replaced run is marked and kept, so what else reads the observation judges every run as before
+        var counted = (await current(target.Head, runs, cancellationToken).ConfigureAwait(false)).Select(static r => r.Long("id")).ToHashSet();
+        var checks = Checks(target.Head, runs, counted, statuses);
         return new ObservationParts(
             target,
             threads,
-            [.. reviews.Select(ObservationParts.Review)],
+            [.. reviews.Select(r => ObservationParts.Review(r) with { CanWrite = writers.Contains(r.Str("user", "login")) })],
             [.. comments.Select(ObservationParts.Comment)],
             checks,
             required,
@@ -76,14 +106,14 @@ internal sealed partial class GitHubObservation(GitHubApi api, ForgeRef pull, Ti
 
     private void Add(ObservationGapKind kind, string source, string detail) => _gaps.Add(new ObservationGap(kind, source, detail));
 
-    private List<ObservedCheck> Checks(string head, List<JsonElement> runs, List<JsonElement> statuses)
+    private List<ObservedCheck> Checks(string head, List<JsonElement> runs, HashSet<long> counted, List<JsonElement> statuses)
     {
         var checks = new List<ObservedCheck>();
         foreach (var run in runs)
         {
             if (ObservationParts.Run(run, head) is { } check)
             {
-                checks.Add(check);
+                checks.Add(check with { Replaced = !counted.Contains(run.Long("id")) });
             }
             else
             {

@@ -50,4 +50,8 @@ public enum NeedsYouKind
     /// <summary>A lost agent that reports again and waits for a person to bring it back (issue 6385).</summary>
     [JsonStringEnumMemberName("agent-back")]
     AgentBack,
+
+    /// <summary>A card's agent that waits for an answer now (issue 6878). Read at request time; it goes when the agent is answered or ended.</summary>
+    [JsonStringEnumMemberName("agent-asks")]
+    AgentAsks,
 }
