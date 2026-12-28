@@ -55,6 +55,7 @@ internal sealed partial class PhoneScreens
             computer, Sindri(computer), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show)
         {
             ChatFolder = _ports.Store.ChatFolder,
+            Announce = _ports.System.Announce,
         };
         List<PhonePage> pages = [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon, Beside = kind.Beside })];
         context.NeedsYou.Show = () => pages.Where(p => ReferenceEquals(p.Model, context.NeedsYou.Tab)).ToList().ForEach(show);

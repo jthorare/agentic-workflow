@@ -37,6 +37,12 @@ internal static partial class ChatWords
     // more buttons than this would bury the message
     private const int MostLinks = 3;
 
+    /// <summary>What is spoken after a pressed read that brought messages.</summary>
+    /// <param name="count">How many.</param>
+    /// <returns>The words.</returns>
+    internal static string Loaded(int count) =>
+        count == 1 ? "1 older message loaded" : string.Create(CultureInfo.InvariantCulture, $"{count} older messages loaded");
+
     /// <summary>A typed or pasted text as one line: each break becomes a space that a person sees before sending.</summary>
     /// <param name="text">The text.</param>
     /// <returns>One line without control characters.</returns>

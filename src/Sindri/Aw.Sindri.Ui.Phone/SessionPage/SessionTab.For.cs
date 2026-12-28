@@ -18,7 +18,9 @@ internal sealed partial class SessionTab
             ? new ChatFile(root, context.Computer.Id.Value, $"{target.Provider}/{target.Id}", context.Clock)
             : new Unkept();
         var terminals = PhoneTerminal.For(context);
-        return new SessionTab(target, new RemoteSessionSource(context.Api, context.Address, target), () => terminals(target), memory, context.Clock);
+        var page = new SessionTab(target, new RemoteSessionSource(context.Api, context.Address, target), () => terminals(target), memory, context.Clock);
+        page.Chat.Announce = context.Announce;
+        return page;
     }
 
     // a phone without a folder keeps nothing
