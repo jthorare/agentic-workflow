@@ -258,7 +258,7 @@ public sealed class OpenDuoTests : IDisposable
     public Task Opening_the_phone_picks_the_question_that_was_scrolled_to_and_shows_its_row() => OnUi(async () =>
     {
         var (window, _) = await NeedsYou(Closed, [.. Enumerable.Range(1, 20).Select(static n => Asked(n))]);
-        Shown<TextBox>(window)[17].BringIntoView();
+        BoxAt(window, 17).BringIntoView();
         Dispatcher.UIThread.RunJobs();
         var top = TopCard(window);
         Assert.NotSame(Shown<TextBox>(window)[0].DataContext, top);
@@ -327,7 +327,7 @@ public sealed class OpenDuoTests : IDisposable
     public Task A_row_picked_on_the_open_phone_wins_over_what_was_scrolled_to_before() => OnUi(async () =>
     {
         var (window, _) = await NeedsYou(Closed, Asked(1), Asked(2), Asked(3), Asked(4), Asked(5), Asked(6), Asked(7), Asked(8));
-        Shown<TextBox>(window)[7].BringIntoView();
+        BoxAt(window, 7).BringIntoView();
         Dispatcher.UIThread.RunJobs();
         Resize(window, Open);
         Tap(RowButtons(window)[6]);
@@ -440,6 +440,18 @@ public sealed class OpenDuoTests : IDisposable
 
     private static List<T> Shown<T>(Window window)
         where T : Control => [.. window.GetVisualDescendants().OfType<T>().Where(static c => c.IsEffectivelyVisible)];
+
+    // why: a card is built as a person comes near it, so the list is scrolled until the box is there
+    private static TextBox BoxAt(Window window, int at)
+    {
+        for (var time = 0; time < at && Shown<TextBox>(window).Count <= at; time++)
+        {
+            Shown<TextBox>(window)[^1].BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        return Shown<TextBox>(window)[at];
+    }
 
     private static List<Button> RowButtons(Window window) => [.. Shown<Button>(window).Where(static b => b.Classes.Contains("row"))];
 
