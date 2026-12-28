@@ -9,6 +9,45 @@ public sealed class TemplateReadinessTests
 {
     private static readonly DateTimeOffset _now = new(2026, 10, 10, 12, 0, 0, TimeSpan.Zero);
 
+    // why: the ids of docs/readiness/baseline-2026-10.md, one per line, A to Z
+    private static readonly string[] _baselineIds =
+    [
+        "BS-1",
+        "BS-2",
+        "BS-3",
+        "BS-4",
+        "BS-5",
+        "DE-1",
+        "DE-2",
+        "DE-3",
+        "DOC-1",
+        "DOC-2",
+        "DOC-3",
+        "OBS-1",
+        "OBS-2",
+        "OBS-3",
+        "PE-1",
+        "PE-2",
+        "PE-3",
+        "SEC-1",
+        "SEC-2",
+        "SEC-3",
+        "SEC-4",
+        "SV-1",
+        "SV-2",
+        "SV-3",
+        "SV-4",
+        "TD-1",
+        "TD-2",
+        "TD-3",
+        "TD-4",
+        "TS-1",
+        "TS-2",
+        "TS-3",
+        "TS-4",
+        "TS-5",
+    ];
+
     private static readonly string[] _hostIds = ["BS-4", "SEC-1", "SEC-2", "TD-2"];
 
     private static readonly HostFacts _hostReady = new(
@@ -18,11 +57,11 @@ public sealed class TemplateReadinessTests
         new HostLabels(["type:bug", "area:kernel", "size:S", "ring:0"], "4 labels"));
 
     [Fact, Trait("Lane", "unit")]
-    public void The_catalogue_has_the_r0_baselines_34_criteria_with_unique_ids()
+    public void The_catalogue_has_the_r0_baselines_criteria_with_unique_ids()
     {
         var criteria = TemplateReadiness.Criteria;
 
-        Assert.Equal(34, criteria.Count);
+        Assert.Equal(_baselineIds, criteria.Select(static c => c.Id.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Equal(criteria.Count, criteria.Select(c => c.Id).Distinct().Count());
         Assert.All(criteria, c => Assert.InRange(c.Level, 1, 5));
         Assert.All(Enum.GetValues<Pillar>(), p => Assert.Contains(criteria, c => c.Pillar == p));

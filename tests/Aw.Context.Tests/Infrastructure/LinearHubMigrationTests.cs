@@ -9,6 +9,27 @@ namespace Aw.Context.Tests.Infrastructure;
 /// <summary>Migration 0032 (the Linear hub's side tables, the lookup tables and the Linear cursor reset; spec 2026-11-04 §4.1, §4.2).</summary>
 public sealed class LinearHubMigrationTests : IDisposable
 {
+    private static readonly string[] _issueColumns =
+    [
+        "assignee_id",
+        "cycle_id",
+        "description",
+        "due_date",
+        "estimate",
+        "identifier",
+        "key",
+        "labels",
+        "parent_id",
+        "priority",
+        "project_id",
+        "sort_order",
+        "state_id",
+        "state_name",
+        "state_type",
+        "team_id",
+        "updated_at",
+    ];
+
     private readonly RecordStoreWorld _world = new();
 
     public void Dispose() => _world.Dispose();
@@ -29,28 +50,8 @@ public sealed class LinearHubMigrationTests : IDisposable
             Assert.Equal(1, _world.Count($"SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = '{index}'"));
         }
 
-        // The count is after every migration: 0036 adds state_name.
-        string[] columns =
-        [
-            "assignee_id",
-            "cycle_id",
-            "description",
-            "due_date",
-            "estimate",
-            "identifier",
-            "key",
-            "labels",
-            "parent_id",
-            "priority",
-            "project_id",
-            "sort_order",
-            "state_id",
-            "state_name",
-            "state_type",
-            "team_id",
-            "updated_at",
-        ];
-        Assert.Equal(columns, _world.Texts("SELECT name FROM pragma_table_info('linear_issue') ORDER BY name"), StringComparer.Ordinal);
+        // The columns after every migration: 0036 adds state_name.
+        Assert.Equal(_issueColumns, _world.Texts("SELECT name FROM pragma_table_info('linear_issue') ORDER BY name"), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]

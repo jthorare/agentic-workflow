@@ -40,7 +40,7 @@ public sealed class ProjectFieldsStoreTests : IDisposable
         await _world.Migrate();
 
         Assert.Equal(2, _world.Count("SELECT count(*) FROM pragma_table_info('source_record') WHERE name IN ('health', 'due_at')"));
-        Assert.Equal(4, _world.Count("SELECT count(*) FROM pragma_table_info('source_identity')"));
+        Assert.Equal(["name", "read_at", "source", "user_ref"], _world.Texts("SELECT name FROM pragma_table_info('source_identity') ORDER BY name"), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]

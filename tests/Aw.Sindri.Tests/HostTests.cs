@@ -29,6 +29,43 @@ namespace Aw.Sindri.Tests;
 
 public sealed class HostTests : IDisposable
 {
+    private static readonly string[] _hostedServices =
+    [
+        nameof(AnswerRerunHost),
+        nameof(BoardRunOutcomesHost),
+        nameof(CardWakeDeliveryHost),
+        nameof(ContextWarmHost),
+        nameof(ExecutorService),
+        nameof(GraphRunRecoveryHost),
+        nameof(InboxTriageDispatchHost),
+        nameof(JobRecoveryHost),
+        nameof(LauncherHost),
+        nameof(LeaseRenewer),
+        nameof(LostSessionsHost),
+        nameof(MateForwarderService),
+        nameof(MateHost),
+        nameof(ProfileWatch),
+        nameof(ProjectorHost),
+        nameof(QueuedClockStart),
+        nameof(RemoteStart),
+        nameof(ReviewHeadHost),
+        nameof(RunItemRepairHost),
+        nameof(SchedulerHost),
+        nameof(ServeListenerCheck),
+        nameof(SessionCollectorHost),
+        nameof(SessionUsageHost),
+        nameof(SourceSyncClockStart),
+        nameof(SpendWarmHost),
+        nameof(StayAwakeHost),
+        nameof(TodoNoteWatch),
+        nameof(ToolkitAdoptionHost),
+        nameof(ToolkitRecoveryHost),
+        nameof(WaitingNoticeHost),
+        nameof(WorkflowResumeRecoveryHost),
+        nameof(WorktreeSizeHost),
+        nameof(WorktreeStateHost),
+    ];
+
     private readonly string _stateRoot = Directory.CreateTempSubdirectory("aw-sindri-di-test-").FullName;
     public void Dispose()
     {
@@ -93,43 +130,7 @@ public sealed class HostTests : IDisposable
         var hosted = provider.GetServices<IHostedService>().ToList();
 
         // why: names, not a count, so two changes that each add a service cannot merge into a red main; one per line, A to Z
-        string[] expected =
-        [
-            nameof(AnswerRerunHost),
-            nameof(BoardRunOutcomesHost),
-            nameof(CardWakeDeliveryHost),
-            nameof(ContextWarmHost),
-            nameof(ExecutorService),
-            nameof(GraphRunRecoveryHost),
-            nameof(InboxTriageDispatchHost),
-            nameof(JobRecoveryHost),
-            nameof(LauncherHost),
-            nameof(LeaseRenewer),
-            nameof(LostSessionsHost),
-            nameof(MateForwarderService),
-            nameof(MateHost),
-            nameof(ProfileWatch),
-            nameof(ProjectorHost),
-            nameof(QueuedClockStart),
-            nameof(RemoteStart),
-            nameof(ReviewHeadHost),
-            nameof(RunItemRepairHost),
-            nameof(SchedulerHost),
-            nameof(ServeListenerCheck),
-            nameof(SessionCollectorHost),
-            nameof(SessionUsageHost),
-            nameof(SourceSyncClockStart),
-            nameof(SpendWarmHost),
-            nameof(StayAwakeHost),
-            nameof(TodoNoteWatch),
-            nameof(ToolkitAdoptionHost),
-            nameof(ToolkitRecoveryHost),
-            nameof(WaitingNoticeHost),
-            nameof(WorkflowResumeRecoveryHost),
-            nameof(WorktreeSizeHost),
-            nameof(WorktreeStateHost),
-        ];
-        Assert.Equal(expected, hosted.Select(static h => h.GetType().Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(_hostedServices, hosted.Select(static h => h.GetType().Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
