@@ -151,16 +151,25 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         ShowWords();
     }
 
-    // The icon stands before the name. It is spoken only after a name that another board has too, where nothing else tells them apart.
+    // The icon stands before the name. Where two names look the same, the repo follows the name, as on the desktop, and the icon is spoken too.
     private PhoneChoice BoardChoiceOf(BoardRowView row)
     {
         var icon = BoardText.CleanIcon(row.Icon);
-        var shared = icon.Length > 0 && _all.Count(b => string.Equals(b.Name, row.Name, StringComparison.Ordinal)) > 1;
-        return new PhoneChoice(icon.Length > 0 ? $"{icon} {row.Name}" : row.Name, string.Equals(row.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(row.Id)))
+        var name = NameOf(row);
+        var shared = _all.Count(b => string.Equals(NameOf(b), name, StringComparison.Ordinal)) > 1;
+        if (shared && BoardText.Clean(row.Repo) is { Length: > 0 } repo)
         {
-            Spoken = shared ? $"{row.Name}, {icon}" : row.Name,
+            name += " · " + repo;
+        }
+
+        return new PhoneChoice(icon.Length > 0 ? $"{icon} {name}" : name, string.Equals(row.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(row.Id)))
+        {
+            Spoken = shared && icon.Length > 0 ? $"{name}, {icon}" : name,
         };
     }
+
+    // The board's name as it may be drawn, or its id when nothing in the name can be seen.
+    private static string NameOf(BoardRowView row) => BoardText.Clean(row.Name) is { Length: > 0 } clean ? clean : row.Id;
 
     // What the page and an empty list say. They follow the list that shows now.
     private void ShowWords()
