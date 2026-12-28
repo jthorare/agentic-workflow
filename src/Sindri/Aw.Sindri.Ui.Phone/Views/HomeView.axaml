@@ -7,6 +7,9 @@
              x:DataType="vm:HomeViewModel"
              ClipToBounds="False">
   <UserControl.Styles>
+    <!-- A sheet's "Back" starts where its cards start. Beside a terminal's buttons it keeps the edge: the name needs that room. -->
+    <Style Selector="l|BackAndName"><Setter Property="Margin" Value="{DynamicResource Phone.Head.Inset}" /></Style>
+    <Style Selector="l|BackAndName.beside"><Setter Property="Margin" Value="0" /></Style>
     <!-- The keyboard leaves little room, and the tabs can wait until it closes. -->
     <Style Selector="v|PhoneView.typing Panel.tabs">
       <Setter Property="IsVisible" Value="False" />
@@ -128,7 +131,7 @@
     <DockPanel IsVisible="{Binding HasSheet}" IsEnabled="{Binding IsLive}" Classes="content">
       <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
         <!-- A terminal's buttons take the row's end: the name grows less there, and "Back" may show its arrow. -->
-        <l:BackAndName Margin="{DynamicResource Phone.Head.Inset}" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <l:BackAndName Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Button Classes="phone small" Command="{Binding CloseSheet}" AutomationProperties.Name="{Binding Sheet.Leave}">
             <l:BackFace Closes="{Binding Sheet.Closes}" />
           </Button>
