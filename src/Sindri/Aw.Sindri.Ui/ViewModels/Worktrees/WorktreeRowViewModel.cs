@@ -22,8 +22,32 @@ internal sealed class WorktreeRowViewModel : ObservableObject
         (View, _remove, _open, _ask, _zone) = (view, remove, open, ask, zone);
     }
 
-    /// <summary>The worktree as served.</summary>
-    internal WorktreeView View { get; }
+    /// <summary>The worktree as last served.</summary>
+    internal WorktreeView View { get; private set; }
+
+    /// <summary>Whether a served worktree is this row's: the same record at the same path.</summary>
+    /// <param name="view">The worktree as served.</param>
+    /// <returns>True when the row stays for it.</returns>
+    internal bool IsFor(WorktreeView view) =>
+        string.Equals(View.WorktreeId, view.WorktreeId, StringComparison.Ordinal) && string.Equals(View.Path, view.Path, StringComparison.Ordinal);
+
+    /// <summary>Takes what a later read says. The row stays the same object, so its controls, the focus and a press on one of its buttons stay too.</summary>
+    /// <param name="view">The worktree as served now.</param>
+    internal void Update(WorktreeView view)
+    {
+        if (View == view)
+        {
+            return;
+        }
+
+        View = view;
+        if (IsConfirming && !CanRemove)
+        {
+            IsConfirming = false;   // a tree that is being removed by now is not asked about
+        }
+
+        OnChanged(string.Empty);   // every word of the row comes from the view
+    }
 
     /// <summary>The row's name: the branch, or the folder's name when the branch is unknown.</summary>
     public string TitleText => View.Branch.Length > 0 ? View.Branch : LastFolder(View.Path);
@@ -81,11 +105,25 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     /// <summary>True when the row's actions show (not while it asks).</summary>
     public bool ShowActions => !IsConfirming;
 
-    /// <summary>The summary assistive tech reads for the row: name, repo, kind, each state that holds, the PR, the size and the path.</summary>
+    /// <summary>Which row of the list this is ("12 of 410"), for a screen reader; empty until the page has placed it.</summary>
+    internal string Place
+    {
+        get;
+        set
+        {
+            if (!string.Equals(field, value, StringComparison.Ordinal))
+            {
+                field = value;
+                OnChanged(nameof(AccessibleName));
+            }
+        }
+    } = string.Empty;
+
+    /// <summary>The summary assistive tech reads for the row: name, repo, kind, each state that holds, the PR, the size, the path and its place in the list.</summary>
     public string AccessibleName => string.Join(", ", ((string[])
     [
         TitleText, RepoText, KindText, IsDirty ? DirtyText : string.Empty, IsMissing ? Labels.WorktreeMissing : string.Empty,
-        IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, ReadText, PathText,
+        IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, ReadText, PathText, Place,
     ]).Where(static part => part.Length > 0));
 
     /// <summary>The state badge's words: "Being removed", or "Not read in time" for a worktree the server could not read, which counts as having changes.</summary>

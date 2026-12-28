@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -20,7 +21,7 @@ public sealed class BoardAddCardAgentTests
         if (served)
         {
             _server.BoardAgents = new BoardAgentsView(
-                [new("claude-code", "Claude Code", Picked: true, Missing: claudeMissing), new("codex", "Codex"), new("antigravity", "Antigravity", Missing: "not installed")]);
+                [new("antigravity", "Antigravity", Missing: "not installed"), new("claude-code", "Claude Code", Picked: true, Missing: claudeMissing), new("codex", "Codex")]);
         }
 
         _server.SeedBoards(new ComposedBoardView(new BoardRowView("brd_1", "Trailhead", ["To Do", "In Progress", "Done"], "acme/app"), [], [], LeftBehind: 0, BoardSamples.Github));
@@ -43,7 +44,7 @@ public sealed class BoardAddCardAgentTests
 
         Assert.True(column.IsAddingCard);
         Assert.Equal(
-            [new RailAgentChoice("claude-code", "Claude Code", Enabled: true), new RailAgentChoice("codex", "Codex", Enabled: true), new RailAgentChoice("antigravity", "Antigravity (not installed)", Enabled: false)],
+            [new RailAgentChoice("antigravity", "Antigravity (not installed)", Enabled: false), new RailAgentChoice("claude-code", "Claude Code", Enabled: true), new RailAgentChoice("codex", "Codex", Enabled: true)],
             column.AddAgents);
         Assert.Equal(("claude-code", string.Empty), (column.AddAgent?.Id, column.AddAgentNote));
     }
@@ -115,6 +116,62 @@ public sealed class BoardAddCardAgentTests
         await hub.LoadReplies(Token);
 
         Assert.Equal("codex", hub.RailAgent?.Id);
+    }
+
+    [Fact]
+    public async Task A_new_read_of_the_agents_keeps_the_pick()
+    {
+        var (hub, column) = await Form();
+        using var owned = hub;
+
+        Pick(column, "codex");
+        await hub.Refresh(_url, Token);
+        await hub.BeginAddCard(column, Token);   // the form's own read of the list, again
+
+        Assert.Equal("codex", column.AddAgent?.Id);
+        await hub.AddAndStartCard(column, Token);
+        Assert.Equal("codex", Assert.Single(_server.Woken).Provider);
+    }
+
+    [Fact]
+    public async Task A_card_added_without_a_start_keeps_the_picked_agent()
+    {
+        var (hub, column) = await Form();
+        using var owned = hub;
+
+        Pick(column, "codex");
+        await hub.SubmitAddCard(column, Token);
+
+        var saved = Assert.Single(_server.DetailSaves);
+        Assert.Equal(("codex", null), (saved.Agent, saved.Notes));
+        Assert.Empty(_server.Woken);
+        Assert.Equal((false, string.Empty), (column.IsAddingCard, column.AddProblem));
+    }
+
+    [Fact]
+    public async Task A_card_added_without_a_start_or_a_choice_saves_no_agent()
+    {
+        var (hub, column) = await Form();
+        using var owned = hub;
+
+        await hub.SubmitAddCard(column, Token);
+
+        Assert.Empty(_server.DetailSaves);
+    }
+
+    // an issue's card may have an agent of another kind already
+    [Fact]
+    public async Task The_column_says_when_the_added_card_could_not_keep_the_agent()
+    {
+        var (hub, column) = await Form();
+        using var owned = hub;
+        _server.DetailsError = new Error("SND-CLI-003", ErrorKind.Invalid, "the card already has an agent");
+
+        Pick(column, "codex");
+        await hub.SubmitAddCard(column, Token);
+
+        Assert.False(column.IsAddingCard);
+        Assert.StartsWith("The card is added. Couldn't keep its agent.", column.AddProblem, StringComparison.Ordinal);
     }
 
     [Fact]
