@@ -8,4 +8,5 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Priority">The priority word, or null.</param>
 /// <param name="Due">The due date as typed, or null.</param>
 /// <param name="Labels">The labels as typed, or null.</param>
-public sealed record BoardCardDetailing(BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null);
+/// <param name="Agent">The agent for the card's new conversations, or null.</param>
+public sealed record BoardCardDetailing(BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null);

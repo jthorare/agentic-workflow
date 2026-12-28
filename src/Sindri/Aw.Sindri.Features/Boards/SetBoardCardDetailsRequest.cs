@@ -8,4 +8,5 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Priority">The priority word, or null.</param>
 /// <param name="Due">The due date, or null.</param>
 /// <param name="Labels">The labels, or null.</param>
-public sealed record SetBoardCardDetailsRequest(string Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null) : ICommand<BoardCardResponse>;
+/// <param name="Agent">The agent a plain Start of the card takes (issue 7014), one the card's own list offers now, or null.</param>
+public sealed record SetBoardCardDetailsRequest(string Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null) : ICommand<BoardCardResponse>;
