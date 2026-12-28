@@ -19,6 +19,7 @@ public sealed class ChatLinesOlderTests
         var mine = ChatBubble.Mine(ChatBubble.NewId(_clock), "go on", _clock, static _ => Task.CompletedTask);
         mine.Say(ChatWords.Sending);
         mine.Say(SessionWords.Lost, canRetry: true, doubtful: true);
+        mine.After = 1;
         lines.Hold(mine);
 
         lines.Prepend([new MateMessageView(1, "you", KnownInstants.Epoch.AddHours(-1), "go on")]);
