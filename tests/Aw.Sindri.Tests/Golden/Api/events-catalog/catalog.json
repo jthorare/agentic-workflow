@@ -148,8 +148,22 @@
       ]
     },
     {
+      "type": "board.column.reported",
+      "keyShape": "board.column.reported:<card>:<entry>:<position>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.column.rule.saved",
       "keyShape": "board.column.rule.saved:<binding>:r<revision>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.column.started",
+      "keyShape": "board.column.started:<card>:<rule>:<entry>",
       "invalidates": [
         "boards"
       ]

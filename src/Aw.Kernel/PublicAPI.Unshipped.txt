@@ -314,3 +314,24 @@ Aw.Kernel.Providers.ProviderSignal.ObservedAt.init -> void
 Aw.Kernel.IssueTitle
 static Aw.Kernel.IssueTitle.Split(string! title, string! issueKey) -> (string! Lead, string! Text)?
 static Aw.Kernel.IssueTitle.Tag(string! issueKey) -> string!
+Aw.Kernel.KeptAnswer<T>
+Aw.Kernel.KeptAnswer<T>.KeptAnswer(string! Tag, T Value, long Bytes) -> void
+Aw.Kernel.KeptAnswer<T>.Tag.get -> string!
+Aw.Kernel.KeptAnswer<T>.Tag.init -> void
+Aw.Kernel.KeptAnswer<T>.Value.get -> T
+Aw.Kernel.KeptAnswer<T>.Value.init -> void
+Aw.Kernel.KeptAnswer<T>.Bytes.get -> long
+Aw.Kernel.KeptAnswer<T>.Bytes.init -> void
+Aw.Kernel.KeptAnswers<T>
+Aw.Kernel.KeptAnswers<T>.KeptAnswers(long maxBytes, long maxAnswerBytes) -> void
+Aw.Kernel.KeptAnswers<T>.Find(string! signIn, string! address) -> Aw.Kernel.KeptAnswer<T>?
+Aw.Kernel.KeptAnswers<T>.Keep(string! signIn, string! address, Aw.Kernel.KeptAnswer<T>! answer) -> void
+Aw.Kernel.KeptAnswers<T>.Drop(string! signIn, string! address) -> void
+Aw.Kernel.KeptAnswer<T>.<Clone>$() -> Aw.Kernel.KeptAnswer<T>!
+Aw.Kernel.KeptAnswer<T>.Deconstruct(out string! Tag, out T Value, out long Bytes) -> void
+Aw.Kernel.KeptAnswer<T>.Equals(Aw.Kernel.KeptAnswer<T>? other) -> bool
+override Aw.Kernel.KeptAnswer<T>.Equals(object? obj) -> bool
+override Aw.Kernel.KeptAnswer<T>.GetHashCode() -> int
+override Aw.Kernel.KeptAnswer<T>.ToString() -> string!
+static Aw.Kernel.KeptAnswer<T>.operator !=(Aw.Kernel.KeptAnswer<T>? left, Aw.Kernel.KeptAnswer<T>? right) -> bool
+static Aw.Kernel.KeptAnswer<T>.operator ==(Aw.Kernel.KeptAnswer<T>? left, Aw.Kernel.KeptAnswer<T>? right) -> bool

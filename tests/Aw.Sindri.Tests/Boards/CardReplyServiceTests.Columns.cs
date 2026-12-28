@@ -15,7 +15,8 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class CardReplyServiceTests
 {
     private const string Entry = "column:Doing:1:1:1";
-    private const string Line42 = "/prChampion 42";
+    // why: a column's line always asks for the report; without it a person never sees the skill end
+    private const string Line42 = "/prChampion 42 When this skill has ended, call board_card_finish with skill prChampion and outcome done, blocked or needs-answer.";
 
     [Fact]
     public async Task A_card_with_no_agent_starts_one_whose_whole_first_message_is_the_skill_line()
