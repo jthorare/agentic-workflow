@@ -73,7 +73,7 @@ public sealed class ReviewFindingsReturnTests
         Succeed();   // the run ends while the page is away: no time passes here, so no poll of an old watch can see it
 
         shell.GoTo(PageId.Reviews);
-        await findings.Work.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);
+        Assert.True(findings.Work.IsCompleted, "the watch of before is still under way");   // the fake answers at once
 
         AssertShowsTheFinding(shell);
     }, Token);
@@ -99,7 +99,7 @@ public sealed class ReviewFindingsReturnTests
         _server.WorkflowRunsAnswers["pr-review"] = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-REVIEW-503", "github can't be reached");
 
         shell.GoTo(PageId.Reviews);
-        await findings.Work.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);   // a watch that was never ended would wait for the clock
+        Assert.True(findings.Work.IsCompleted, "the watch of before is still under way");   // the fake answers at once
 
         Assert.Equal((true, string.Empty), (findings.CanReview, findings.Status));
     }, Token);
