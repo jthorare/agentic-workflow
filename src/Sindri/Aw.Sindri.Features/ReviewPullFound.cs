@@ -1,6 +1,6 @@
 using Aw.Sindri.Core.Profile;
 
-namespace Aw.Sindri.Features.SendReviewFix;
+namespace Aw.Sindri.Features;
 
 /// <summary>A pull request a write names, as Context holds it.</summary>
 /// <param name="Slug">"owner/name".</param>

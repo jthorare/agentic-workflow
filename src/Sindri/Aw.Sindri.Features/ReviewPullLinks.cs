@@ -4,7 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
 
-namespace Aw.Sindri.Features.SendReviewFix;
+namespace Aw.Sindri.Features;
 
 /// <summary>The pull request a write on a review names: 'review.login' is set, the repo is synced (SND-REVIEW-004) and Context holds the PR (SND-REVIEW-404).</summary>
 /// <param name="approvals">The approved profile.</param>
