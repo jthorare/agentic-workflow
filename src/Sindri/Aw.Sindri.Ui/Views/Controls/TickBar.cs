@@ -25,6 +25,12 @@ internal sealed class TickBar : Control
     private const double DefaultGap = 4;
     private const double TickRadius = 1;
 
+    /// <summary>Initializes a new instance of the <see cref="TickBar"/> class.</summary>
+    public TickBar()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();   // the brushes are looked up while drawing, so a theme switch needs a new pass
+    }
+
     static TickBar()
     {
         AffectsRender<TickBar>(ValueProperty, TotalProperty);
