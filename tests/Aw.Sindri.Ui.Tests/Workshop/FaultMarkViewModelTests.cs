@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.ViewModels;
@@ -250,7 +251,7 @@ public sealed class FaultMarkViewModelTests
     public async Task A_picture_that_never_arrives_is_given_up_after_two_seconds()
     {
         await _marking.Start(Token);
-        _page.Takes = static () => new TaskCompletionSource<Aw.Sindri.Ui.Platform.PagePicture?>(TaskCreationOptions.RunContinuationsAsynchronously).Task;
+        _page.Takes = static () => new TaskCompletionSource<PagePicture?>(TaskCreationOptions.RunContinuationsAsynchronously).Task;
         var marked = _marking.Mark(0.1, 0.1, Token);
 
         _clock.Advance(TimeSpan.FromSeconds(2));
