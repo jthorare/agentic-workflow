@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 
 /// <summary>One finding of a review (issue 6742): the file and line it names, how bad it is and what goes wrong.</summary>
-internal sealed class ReviewFindingViewModel(string? path, int? line, string severity, string reason, string? namedPath = null, int? namedLine = null)
+internal sealed partial class ReviewFindingViewModel(string? path, int? line, string severity, string reason, string? namedPath = null, int? namedLine = null, string? comment = null)
 {
     /// <summary>The file, or null when the finding names none.</summary>
     public string? Path { get; } = path;

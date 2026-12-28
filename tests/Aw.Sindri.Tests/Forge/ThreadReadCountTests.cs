@@ -176,7 +176,7 @@ public sealed class ThreadReadCountTests : IDisposable
         using var world = await OnePullForge.Open(Token);
         await Approve();
         var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([ReviewPulls.Pull(author: Login, url: OnePullForge.Link)], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
-        var targets = new FixTargets(_h.Profiles, new Synced(), facts, world.Pulls, NullLogger<FixTargets>.Instance);
+        var targets = new FixTargets(new ReviewPullLinks(_h.Profiles, new Synced(), facts), world.Pulls, NullLogger<FixTargets>.Instance);
 
         var target = await targets.Resolve(new SendReviewFixRequest("acme", "api", 1, "line", "Guard the null.", OnePullForge.Head, Source: null, "src/a.cs", 42, Side: null, Item: null), Token);
 
