@@ -120,6 +120,30 @@ public sealed class BoardRenameTests
         Assert.Contains("After", updated.StructuredContent!.Value.GetProperty("board").GetProperty("name").GetString(), StringComparison.Ordinal);
     }
 
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task Mcp_board_layout_update_renames_a_column()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);
+        await BuiltViews.Wait(host.App.Services, ct);
+        await using var mcp = await McpSession.Open(host, "alpha", ct);
+        var created = await mcp.Call("board_create", """{"name":"Before"}""", ct);
+        var board = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var half = await mcp.Call("board_layout_update", $$"""{"board":"{{board}}","rename_column":"To Do"}""", ct);
+        var otherHalf = await mcp.Call("board_layout_update", $$"""{"board":"{{board}}","to":"Next"}""", ct);
+        var unknown = await mcp.Call("board_layout_update", $$"""{"board":"{{board}}","rename_column":"Nowhere","to":"Next"}""", ct);
+        var updated = await mcp.Call("board_layout_update", $$"""{"board":"{{board}}","rename_column":"To Do","to":"Next"}""", ct);
+
+        Assert.True(half.IsError);
+        Assert.True(otherHalf.IsError);
+        Assert.True(unknown.IsError);
+        Assert.NotEqual(true, updated.IsError);
+        var columns = updated.StructuredContent!.Value.GetProperty("board").GetProperty("columns").EnumerateArray().Select(static c => c.GetString()!).ToList();
+        Assert.Contains(columns, static c => c.Contains("Next", StringComparison.Ordinal));
+        Assert.DoesNotContain(columns, static c => c.Contains("To Do", StringComparison.Ordinal));
+    }
+
     private static Task<Result<BoardSettingsResponse>> Rename(BoardCardsHarness h, BoardId board, string name) => Write(h, new SetBoardLayoutRequest(board.Value, Name: name));
 
     private static async Task<Result<BoardSettingsResponse>> Write(BoardCardsHarness h, SetBoardLayoutRequest request)

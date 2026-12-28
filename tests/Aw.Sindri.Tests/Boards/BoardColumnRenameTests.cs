@@ -88,6 +88,42 @@ public sealed class BoardColumnRenameTests
         Assert.Equal("To Do", Assert.Single(await h.AllCards()).Column);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_rule_saved_again_on_the_renamed_column_replaces_the_one_that_moved()
+    {
+        var h = await BoardCardsHarness.Start();
+        var first = await SaveSkill(h, "To Do", "review");
+        _ = await Rename(h, "To Do", "Next");
+
+        var again = await SaveSkill(h, "Next", "fix-bug");
+
+        Assert.Equal(first, again);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_rule_on_a_column_that_took_the_old_name_leaves_the_moved_rule_alone()
+    {
+        var h = await BoardCardsHarness.Start();
+        var moved = await SaveSkill(h, "To Do", "review");
+        _ = await Rename(h, "To Do", "Next");
+        _ = await Rename(h, "Backlog", "To Do");
+
+        var added = await SaveSkill(h, "To Do", "fix-bug");
+
+        Assert.NotEqual(moved, added);
+        var kept = (await h.Boards.Views.Views.Get<BoardBindingRow>(ViewNames.BoardBindings, moved.Value, Token)).Value!;
+        Assert.Equal(("Next", "review"), (kept.Column, Assert.Single(kept.Skills!).Skill));
+    }
+
+    private static async Task<BoardBindingId> SaveSkill(BoardCardsHarness h, string column, string skill)
+    {
+        var bindings = new BoardBindings(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Slice.Held, h.Boards.Slice.Events, h.Progress(), workflows: null!, h.Boards.Slice.Clock);
+        var request = new SaveBoardBindingRequest(BoardCardsHarness.Work.Value, column, BoardBindingRules.EventEnter, Workflow: null, Skills: [new BoardColumnSkill(skill)]);
+        var saved = await bindings.Save(request, Token);
+        await h.Boards.CatchUp();
+        return saved.Value.Binding.Id;
+    }
+
     private static async Task<BoardCardsHarness> Start()
     {
         var h = await BoardCardsHarness.Start();

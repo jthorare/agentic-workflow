@@ -53,11 +53,30 @@ public sealed class CliBoardLayoutVerbTests : IDisposable
         Assert.Equal(("Platform", "P", true), (body.GetProperty("name").GetString(), body.GetProperty("icon").GetString(), body.GetProperty("setIcon").GetBoolean()));
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Layout_posts_the_column_to_rename()
+    {
+        var api = new RoutedApi().OnPostRaw(Layout, HttpStatusCode.OK, _updated);
+
+        var code = await Run(api, "layout", "brd_1", "--rename-column", "To Do", "--to", "Next");
+
+        Assert.Equal(0, code);
+        using var sent = JsonDocument.Parse(Assert.Single(api.Calls).Body!);
+        var column = sent.RootElement.GetProperty("column");
+        Assert.Equal(("To Do", "Next"), (column.GetProperty("from").GetString(), column.GetProperty("to").GetString()));
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("layout", "brd_1")]
     [InlineData("layout", "brd_1", "--name", "--json")]
     [InlineData("layout", "brd_1", "--icon", "P", "--clear-icon")]
     [InlineData("layout", "brd_1", "--name", "a", "--name", "b")]
+    [InlineData("layout", "brd_1", "--rename-column", "To Do")]
+    [InlineData("layout", "brd_1", "--to", "Next")]
+    [InlineData("layout", "brd_1", "--name", "a", "--to", "Next")]
+    [InlineData("layout", "brd_1", "--rename-column", "--to", "Next")]
+    [InlineData("layout", "brd_1", "--rename-column", "a", "--rename-column", "b", "--to", "Next")]
+    [InlineData("layout", "brd_1", "--rename-column", "a", "--to", "b", "--to", "c")]
     public async Task A_command_that_says_nothing_usable_exits_two_and_sends_nothing(params string[] args)
     {
         var api = new RoutedApi();
