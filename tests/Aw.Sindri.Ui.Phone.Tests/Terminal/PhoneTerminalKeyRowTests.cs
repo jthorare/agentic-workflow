@@ -114,6 +114,7 @@ public sealed class PhoneTerminalKeyRowTests
         Assert.False(((ToggleButton)keys[2]).IsChecked);
         Assert.True(box.IsFocused, "the keyboard closed");
         // a tap still presses; Up is on screen wherever the row stands
+        Fingers.Draw(window);
         var up = Middle(keys[4], window);
         window.TouchEnd(window.TouchBegin(up), up);
         Dispatcher.UIThread.RunJobs();

@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -173,6 +174,7 @@ public sealed class MateRoomTests
     private static void Tap(Window window, string words)
     {
         var button = Assert.Single(Buttons(window), b => Equals(b.Content, words));
+        Fingers.Draw(window);
         var spot = Area(button, window).Center;
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();

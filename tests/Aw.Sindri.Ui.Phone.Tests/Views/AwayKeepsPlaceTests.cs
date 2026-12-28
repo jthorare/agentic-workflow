@@ -442,6 +442,7 @@ public sealed class AwayKeepsPlaceTests
 
     private static void Tap(Window window, Control control)
     {
+        Fingers.Draw(window);
         var spot = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();

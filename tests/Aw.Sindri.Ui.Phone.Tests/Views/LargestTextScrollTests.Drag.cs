@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -62,6 +63,7 @@ public sealed partial class LargestTextScrollTests
         words.BringIntoView();
         Settle();
         Settle();
+        Fingers.Draw(window);
         var at = words.TranslatePoint(new Point(12, words.Bounds.Height - 8), window)!.Value;
         Assert.True(window.InputHitTest(at) == words, $"a finger at {at} finds {window.InputHitTest(at)}");
         return (window, view, words, at);
