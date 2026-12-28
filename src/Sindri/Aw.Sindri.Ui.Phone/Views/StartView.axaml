@@ -11,18 +11,19 @@
       <StackPanel>
         <Button Classes="phone row" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Value}">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}">
-            <TextBlock Classes="phone-body" VerticalAlignment="Center" Text="{Binding Name}" />
-            <TextBlock Grid.Column="1" Classes="phone-body" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Value}" TextWrapping="Wrap" />
+            <TextBlock Classes="phone-body" VerticalAlignment="Center" FontWeight="Normal" Text="{Binding Name}" />
+            <TextBlock Grid.Column="1" Classes="phone-body" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Normal" Foreground="{DynamicResource Brush.InkMuted}" Text="{Binding Value}" TextWrapping="Wrap" />
             <Path Grid.Column="2" Classes="chevron" Classes.open="{Binding IsOpen}" Data="M1,1 L6,6 L1,11" />
           </Grid>
         </Button>
-        <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding IsOpen}">
+        <!-- Indented, so that one sees whose choices they are. -->
+        <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding IsOpen}" Margin="{DynamicResource Phone.Form.Inset}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="s:StartChoice">
               <Button Classes="phone row" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}">
                   <StackPanel VerticalAlignment="Center">
-                    <TextBlock Classes="phone-body" Text="{Binding Label}" TextWrapping="Wrap" />
+                    <TextBlock Classes="phone-body" FontWeight="Normal" Text="{Binding Label}" TextWrapping="Wrap" />
                     <TextBlock Classes="phone-caption" Text="{Binding Reason}" TextWrapping="Wrap" IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   </StackPanel>
                   <Path Grid.Column="1" Classes="chosen" Data="{StaticResource Icon.Ok}" IsVisible="{Binding IsOn}" />
@@ -43,7 +44,7 @@
     </StackPanel>
     <ScrollViewer x:Name="Page">
       <StackPanel Margin="{DynamicResource Phone.Form.Inset}" Spacing="{DynamicResource Phone.Form.Gap}">
-        <TextBlock x:Name="StatusLine" Classes="phone-body" TextWrapping="Wrap" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite"
+        <TextBlock x:Name="StatusLine" Classes.phone-body="{Binding !IsRefused}" Classes.phone-problem="{Binding IsRefused}" Margin="{DynamicResource Phone.Form.Notice}" TextWrapping="Wrap" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite"
                    IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="{Binding SentNote}" IsVisible="{Binding SentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button x:Name="ForgetButton" Classes="phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Forget}" IsVisible="{Binding CanForget}">

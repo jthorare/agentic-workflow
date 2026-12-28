@@ -23,6 +23,9 @@ internal sealed partial class StartViewModel
     /// <summary>Gets what happens with the start, or why it didn't count; null when there is nothing to say.</summary>
     public string? Status { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets a value indicating whether the status says that the computer did not start the agent.</summary>
+    public bool IsRefused => Status is not null && !IsStarting && !IsUnsure;
+
     /// <summary>Gets a value indicating whether the start that is not settled can be given up.</summary>
     public bool CanForget => IsUnsure && !IsStarting;
 

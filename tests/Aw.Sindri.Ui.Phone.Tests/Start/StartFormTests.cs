@@ -65,7 +65,7 @@ public sealed class StartFormTests
         Assert.Equal(("web", "Codex"), (On(form.Repos), On(form.Agents)));
         Assert.True(form.CanStart);
         Assert.Equal("Start", form.ButtonLabel);
-        Assert.Equal("Starts on studio-mac", form.Where);
+        Assert.Equal("Starts on studio-mac, without permission prompts", form.Where);
     }
 
     [Fact]
@@ -181,6 +181,7 @@ public sealed class StartFormTests
         _answer.SetResult(No(code));
 
         Assert.Equal(words, form.Status);
+        Assert.True(form.IsRefused);
         Assert.Equal("fix it", form.Prompt);
         Assert.True(form.CanEdit);
         Assert.Empty(_started);

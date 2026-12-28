@@ -34,7 +34,8 @@ internal static class StartWords
     /// <returns>Whether it is.</returns>
     internal static bool IsAboutTheStart(Error error) => _aboutTheStart.Contains(error.Code, StringComparer.Ordinal);
 
-    internal static string On(string computer) => "Starts on " + computer;
+    // why: a start from the phone runs the agent without asking before it acts; the person must know that before the tap
+    internal static string On(string computer) => "Starts on " + computer + ", without permission prompts";
 
     internal static string Unread(Error error) => "Couldn't read what the computer can start: " + error.Message;
 

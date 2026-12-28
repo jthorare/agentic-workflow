@@ -229,7 +229,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     private void Changed()
     {
-        foreach (var name in (string[])[nameof(NoForm), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel), nameof(SentNote), nameof(CanForget)])
+        foreach (var name in (string[])[nameof(NoForm), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel), nameof(SentNote), nameof(CanForget), nameof(IsRefused)])
         {
             OnChanged(name);
         }
