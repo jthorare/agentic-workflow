@@ -1,18 +1,22 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Reviews;
 
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Core.Reviews;
 
 /// <summary>The pull request a write on a review names: 'review.login' is set, the repo is synced (SND-REVIEW-004) and Context holds the PR (SND-REVIEW-404).</summary>
 /// <param name="approvals">The approved profile.</param>
 /// <param name="repos">The synced repos.</param>
 /// <param name="facts">The stored PR records.</param>
-internal sealed class ReviewPullLinks(IApprovedProfile approvals, IReviewRepos repos, IReviewFacts facts)
+public sealed class ReviewPullLinks(IApprovedProfile approvals, IReviewRepos repos, IReviewFacts facts)
 {
-    internal async ValueTask<Result<ReviewPullFound>> Find(string owner, string repo, int number, CancellationToken cancellationToken)
+    /// <summary>Finds the pull request a write names.</summary>
+    /// <param name="owner">The repo's owner.</param>
+    /// <param name="repo">The repo's name.</param>
+    /// <param name="number">Its number.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The pull request, or why it can't be written on.</returns>
+    public async ValueTask<Result<ReviewPullFound>> Find(string owner, string repo, int number, CancellationToken cancellationToken)
     {
         var slug = $"{owner}/{repo}";
         var approved = await approvals.Latest(cancellationToken).ConfigureAwait(false);
@@ -38,7 +42,11 @@ internal sealed class ReviewPullLinks(IApprovedProfile approvals, IReviewRepos r
             : SindriErrors.ReviewNotSynced.With($"Sindri doesn't sync {slug}. Add it to context.sources.github.repos.");
     }
 
-    internal static Error NotFound(string slug, int number) => SindriErrors.ReviewPrNotFound.With($"{slug}#{number.ToString(CultureInfo.InvariantCulture)}: PR not found");
+    /// <summary>SND-REVIEW-404: no such pull request.</summary>
+    /// <param name="slug">"owner/name".</param>
+    /// <param name="number">Its number.</param>
+    /// <returns>The error.</returns>
+    public static Error NotFound(string slug, int number) => SindriErrors.ReviewPrNotFound.With($"{slug}#{number.ToString(CultureInfo.InvariantCulture)}: PR not found");
 
     private async ValueTask<Result<ReviewPullFound>> Stored(string slug, int number, string login, SindriProfile profile, CancellationToken cancellationToken)
     {
