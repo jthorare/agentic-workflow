@@ -91,6 +91,7 @@ internal sealed partial class PhoneScreens
     /// <returns>Ends when the sign-in stopped.</returns>
     internal async Task Leave()
     {
+        _toNeedsYou = null;   // a tap counts for the visit it was made in
         _link.Away(away: true);
         _session.Password.Clear();
         if (_session is { IsSigningInWithPassword: true, Current: { } computer })
