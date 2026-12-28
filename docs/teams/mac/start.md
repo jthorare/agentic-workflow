@@ -8,7 +8,7 @@ The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8e
 
 The owner starts this team with one line: "Read docs/teams/mac/start.md and go". That line, typed in your session, starts the team, also when your handoff note or an issue says that it stood down. Do "At every start", then "The first hour", then the list in "What to build, in this order".
 
-[One flow](https://github.com/jthorare/agentic-workflow/issues/6774) parks the phone only while this team is stood down. The owner's start ends that. The flow has no number for you yet, so that list counts. Upload nothing without the owner's yes.
+Upload nothing without the owner's yes.
 
 ## How you run your team
 
@@ -54,12 +54,25 @@ Also after a compacted session and after your usage came back. You are one long 
 
 ## What to build, in this order
 
-**[One flow](https://github.com/jthorare/agentic-workflow/issues/6774) decides what comes first** (owner decision, 2026-12-25). The list below is the older plan. The flow has no number for you yet, so work through this list.
+**The owner's order of 28 December 2026 decides.** It replaces the older list and [One flow](https://github.com/jthorare/agentic-workflow/issues/6774) for this team. The release comes before new features. Finished means that the owner used it on the real iPhone.
 
-1. The check #6073: build main at 3b62b73528 and look at the Mate chat, with sample data only. The chat is on main (#6053, #6072), so merge no old branch of it. Then build 28c8e1a168, where #6075 repaired two small flaws of the chat, and look at it on the Duo. Your design names the three things to check. Linux handed all phone files over to you.
-2. The dry run of the release: `ios-release.sh --dry-run`. It uploads nothing. #5993 and #6006, which it needs, are on main.
-3. `prs/pr-01.md`: the release publishes the newest main that builds on the Mac and passes the phone tests. It waits for no other team.
-4. The other cards in the order of your design. The owner approved the pictures in `mockups/` on 2026-12-23. A screen that has no picture there needs one before you build it. Draw it, post it, then build. Nobody waits for a yes ([protocol](../protocol.md), section 8).
+1. Merge what is finished: start an agent from the phone (#7039), chat with any agent (#7040), and the rolling lists (#6938).
+2. Bring a new build to the real iPhone (#6027): the dry run, the upload with the owner's yes, then the hourly run. Then pair the real phone over ssh (#6205).
+3. Repair what the owner meets every day on the phone, one builder each: #7128, #6938 with #7125, typing in a terminal over ssh (#5742), #6763 and #5953.
+4. Notifications: `prs/pr-08.md` to `prs/pr-10.md`. They need a push key from the owner.
+5. Desktop pieces while the release waits:
+   - a board's name and icon, and a card from the menu bar (#6105, not the column names)
+   - all fields of a card (#6102)
+   - search (#6088)
+   - a start from one window (#6113)
+   - the light look (#6112)
+   - settings in sections (parity row 76)
+
+Tell work on State of main before you change a file in `Features/Boards` or the Work page.
+
+These wait: the browser page (M13), an agent's pages on the phone (M15), extra-usage grants and new phone designs.
+
+**Two swarms.** At least 10 builders write, get reviewed and merge. At least 4 fixers do the whole builds, the full test runs and the simulator, one heavy run at a time. Report to the owner every 6 hours.
 
 ## What only the owner may do or allow, directly in your session
 
