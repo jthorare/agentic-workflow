@@ -15,4 +15,6 @@ public static partial class SindriErrors
 
     /// <summary>SND-WORKSHOP-004: the file with the approvals can't be read or written, so nothing counts as approved.</summary>
     public static readonly ErrorDefinition WorkshopApprovalsUnusable = new("SND-WORKSHOP-004", ErrorKind.Unavailable, "The workshop approvals can't be read or written");
+
+    private static ErrorDefinition[] EveryWorkshop() => [WorkshopFileMissing, WorkshopFileInvalid, WorkshopChanged, WorkshopApprovalsUnusable];
 }
