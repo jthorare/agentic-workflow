@@ -20,6 +20,7 @@ internal static partial class BoardTools
         Create => CallCreate(services, arguments, ct),
         SyncLinear => CallSyncLinear(services, arguments, ct),
         CardGet => CallCardGet(services, arguments, ct),
+        CardAddMany => CallCardAddMany(services, arguments, ct),
         CardUpsert => CallCardUpsert(services, arguments, ct),
         CardDetails => CallCardDetails(services, arguments, ct),
         RepoList => CallRepoList(services, arguments, ct),

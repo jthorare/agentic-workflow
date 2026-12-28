@@ -1004,6 +1004,17 @@ MCP gives an agent the same card work as a person, apart from the one removal ab
 
 `--version <n>` on `link`, `reopen`, `hands-off`, `move`, `remove` and `restore` refuses a card that changed since you read it (`SND-CARD-409`). A move, a hands-off flag, a reopen and a new primary PR each bump the version. They share one ledger key, `board.card:<card>:v<version>`, so two writers can't both record the same version.
 
+### Adding several cards at once
+
+An agent adds 1 to 50 cards with MCP `board_card_add_many` (`POST /sindri/board-cards/many`; there is no CLI verb). Each card has a title and, if it likes, notes. The call takes a `key` of its own and, if it likes, a `column`.
+
+- All or none: every card is checked before the first write. One refused card refuses the call, and the answer names it by its place in the list (`card 2: ...`).
+- The same key with the same titles adds nothing twice. It also changes nothing on a card that is there: not the title, not notes written since, and a removed card stays removed.
+- A title is taken as it is. An issue key in it brings no issue in.
+- If the store fails on the way, the cards before it stay. The error says how many, and the same call adds the rest.
+
+The answer holds each card's id and whether this call added it.
+
 ### One card per issue
 
 A card made by hand from an issue key (the add box, `sindri session bind --issue`) exists before Sindri knows the issue's Linear id. A project sync uses that card and records the Linear id on it, so a later change of the key doesn't make a second card. The card keeps its id, notes and links, and takes the issue's title. Its old title stays in the history. It keeps its column until the issue is finished, then it moves to Done. A hands-off or archived card gets the id and no other change. A card that only shows the key, such as a review of the issue, is its own work: the issue gets its own card. When two cards on a board both stand for one issue, nothing is joined, and each card names the other.
