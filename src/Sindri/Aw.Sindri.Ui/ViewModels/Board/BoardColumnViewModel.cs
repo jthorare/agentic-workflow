@@ -155,9 +155,6 @@ internal sealed partial class BoardColumnViewModel : ObservableObject
 
     /// <summary>The button under the input that also starts the card's agent.</summary>
     public string AddAndStartText => Labels.BoardAddAndStart;
-
-    /// <summary>The tooltip of that button.</summary>
-    public string AddAndStartTip => Labels.BoardAddAndStartTip;
 #pragma warning restore CA1822, MA0041
 
     /// <summary>Every card of the column, whatever the filter.</summary>
@@ -191,6 +188,7 @@ internal sealed partial class BoardColumnViewModel : ObservableObject
         AddProblem = string.Empty;
         NewCardTitle = string.Empty;
         IsAddingCard = false;
+        PickAgent(agent: null);
     }
 
     /// <summary>Updates the column header's active workflow binding badges (issue 5524).</summary>

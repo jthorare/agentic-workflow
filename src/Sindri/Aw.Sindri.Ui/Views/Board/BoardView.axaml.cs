@@ -110,7 +110,11 @@ internal sealed partial class BoardView : UserControl
 
     private void OnBeginAddCard(object? sender, RoutedEventArgs e)
     {
-        Column(sender)?.BeginAddCard();
+        if (Column(sender) is { } column && Hub is { } hub)
+        {
+            _ = hub.BeginAddCard(column, CancellationToken.None);   // the form opens at once; its list of agents follows
+        }
+
         // why: the button hides with the focus on it, and letters typed on the page are the app's shortcuts
         var box = (sender as Visual)?.GetVisualParent()?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(static t => string.Equals(t.Name, "BoardAddCardBox", StringComparison.Ordinal));
         _ = box?.Focus();

@@ -1,10 +1,41 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Lists the agents a new card of a board can start with (issue 7014).</summary>
-internal sealed class ListBoardAgentsService : IService<ListBoardAgentsRequest, ListBoardAgentsResponse>
+/// <summary>Lists the agents a new card of a board can start with (issue 7014): what an opened card without an agent offers. It starts nothing.</summary>
+/// <param name="views">The boards.</param>
+/// <param name="catalog">The agents Sindri knows.</param>
+/// <param name="checks">Whether an agent can start on this computer.</param>
+/// <param name="callers">The caller; a read needs one.</param>
+internal sealed class ListBoardAgentsService(IViewReader views, IAgentCatalog catalog, IStartChecks checks, ICallerContextAccessor callers)
+    : IService<ListBoardAgentsRequest, ListBoardAgentsResponse>
 {
-    public ValueTask<Result<ListBoardAgentsResponse>> Handle(ListBoardAgentsRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public async ValueTask<Result<ListBoardAgentsResponse>> Handle(ListBoardAgentsRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (callers.Current is null)
+        {
+            return SindriErrors.AuthRefused.With("a board's agents need a caller");
+        }
+
+        if (!BoardId.TryFrom(request.Board?.Trim() ?? string.Empty, out var id))
+        {
+            return SindriErrors.InvalidInput.With($"'{request.Board}' is not a board id");
+        }
+
+        var board = await views.Get<BoardRow>(ViewNames.Boards, id.Value, cancellationToken).ConfigureAwait(false);
+        if (board.IsError || board.Value is not { Archived: false })
+        {
+            return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {id.Value} (sindri board list shows them)");
+        }
+
+        return new ListBoardAgentsResponse(await CardSeatChoices.Offered(CardAgents.Claude, catalog, checks, cancellationToken).ConfigureAwait(false));
+    }
 }
