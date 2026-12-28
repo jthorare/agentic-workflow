@@ -186,7 +186,9 @@ public sealed class ChainRegistrationTests : IDisposable
         || service.GenericTypeArguments[0] == typeof(Features.Boards.ReplyToCardRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.ReleaseCardReplyRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.SyncBoardLinearRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.UpsertBoardCardRequest)
+        || IsCardUpsert(service);
+
+    private static bool IsCardUpsert(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.UpsertBoardCardRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.AddBoardCardsRequest);
 
     private static bool IsRemoteOff(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.TurnRemoteOffRequest)
