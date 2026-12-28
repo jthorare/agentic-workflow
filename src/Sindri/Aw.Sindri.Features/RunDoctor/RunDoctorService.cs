@@ -12,27 +12,34 @@ internal sealed class RunDoctorService(
     public async ValueTask<Result<RunDoctorResponse>> Handle(RunDoctorRequest request, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
+        var rows = new List<DoctorCheck>();
+        var since = clock.GetTimestamp();
         var read = await ledger.Lease(lease, cancellationToken).ConfigureAwait(false);
         var row = read.IsSuccess ? read.Value : null;
-        var (viewsSchema, views, head) = await ledger.Views(cancellationToken).ConfigureAwait(false);
-        var live = await profile.Read(cancellationToken).ConfigureAwait(false);
         var liveness = row is null ? HolderLiveness.Unknown : LeaseDecision.Liveness(row.Holder, probe.Self(), probe.Facts(row.Holder.Pid));
-        DoctorCheck[] first =
-        [
-            read.IsError ? new DoctorCheck("lease", CheckState.Fail, read.Error.Message, "check the ledger file") : DoctorRules.Lease(row, now, liveness),
-            DoctorRules.Ledger(await ledger.Schema(cancellationToken).ConfigureAwait(false)),
-            DoctorRules.Views(viewsSchema, views, head),
-            DoctorRules.Profile(live),
-            DoctorRules.Api(await runtime.Api(cancellationToken).ConfigureAwait(false), row, now),
-            DoctorRules.Temporal(await runtime.Temporal(cancellationToken).ConfigureAwait(false)),
-            .. runtime.BuildChecks(),
-        ];
-        foreach (var known in first)   // why: these are known in seconds, and the context rows can take much longer (issue 6585)
+        Add(read.IsError ? new DoctorCheck("lease", CheckState.Fail, read.Error.Message, "check the ledger file") : DoctorRules.Lease(row, now, liveness));
+        Add(DoctorRules.Ledger(await ledger.Schema(cancellationToken).ConfigureAwait(false)));
+        var (viewsSchema, views, head) = await ledger.Views(cancellationToken).ConfigureAwait(false);
+        Add(DoctorRules.Views(viewsSchema, views, head));
+        var live = await profile.Read(cancellationToken).ConfigureAwait(false);
+        Add(DoctorRules.Profile(live));
+        Add(DoctorRules.Api(await runtime.Api(cancellationToken).ConfigureAwait(false), row, now));
+        Add(DoctorRules.Temporal(await runtime.Temporal(cancellationToken).ConfigureAwait(false)));
+        foreach (var build in runtime.BuildChecks())
         {
-            request.OnRow?.Invoke(known);
+            Add(build);
         }
 
-        DoctorCheck[] checks = [.. first, .. await profile.Context(live.IsSuccess ? live.Value : null, request.OnRow, cancellationToken).ConfigureAwait(false)];
+        DoctorCheck[] checks = [.. rows, .. await profile.Context(live.IsSuccess ? live.Value : null, request.OnRow, cancellationToken).ConfigureAwait(false)];
         return new RunDoctorResponse(checks, DoctorRules.ExitCode(checks));
+
+        // why: these checks run one after the other, so a row's time is the time since the row before it; each is handed on at once, because the next one can take long (issue 6585)
+        void Add(DoctorCheck check)
+        {
+            var timed = check with { ElapsedMs = (long)clock.GetElapsedTime(since).TotalMilliseconds };
+            since = clock.GetTimestamp();
+            rows.Add(timed);
+            request.OnRow?.Invoke(timed);
+        }
     }
 }

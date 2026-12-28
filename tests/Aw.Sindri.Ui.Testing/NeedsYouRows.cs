@@ -160,6 +160,20 @@ internal static class NeedsYouRows
         Cli = "sindri recipe approve " + id,
     };
 
+    /// <summary>A run that failed, as Sindri serves it: in colour, never "new".</summary>
+    internal static NeedsYouEntry FailedRun(string run) => Failure("run-failed:" + run) with
+    {
+        Kind = NeedsYouKinds.RunFailed,
+        Title = "Run of nightly failed",
+        Label = "workflow · run failed",
+        Reason = "a step ended with failed",
+        PrimaryAction = "",
+        Actions = [],
+        Subject = new NeedsYouSubject("workflow-run", run.Replace('@', '.')),
+        Cli = "sindri wf run-show " + run,
+        Open = new NeedsYouOpenView("workflow-run/" + run, "Open the run"),
+    };
+
     /// <summary>A pulse row with just an id, for lists that need many.</summary>
     internal static NeedsYouEntry Many(int n)
     {
