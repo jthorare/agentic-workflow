@@ -18,7 +18,7 @@ using static Aw.Sindri.Tests.Callers.CallerRequests;
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
-/// Full agent parity on board and card HTTP writes (Ph3d, #5524): a launched agent session creates a board, exercises all five /sindri/board-cards* routes,
+/// Full agent parity on board and card HTTP writes (Ph3d, #5524): a launched agent session creates a board, exercises the /sindri/board-cards* routes,
 /// and configures stage workflow bindings and board auto-move settings without the human token, and every appended board event carries 'session:launch:&lt;launchId&gt;' as its actor.
 /// </summary>
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -65,6 +65,7 @@ public sealed class BoardCardAttributionTests
         _ = await PostAndCatchUp(host, "/sindri/board-cards/move", $$"""{"card":"{{cardId}}","column":"In Progress"}""", ct);
         _ = await PostAndCatchUp(host, "/sindri/board-cards/details", $$"""{"card":"{{cardId}}","notes":"scoped"}""", ct);
         _ = await PostAndCatchUp(host, "/sindri/board-cards/hands-off", $$"""{"card":"{{cardId}}","on":true}""", ct);
+        _ = await PostAndCatchUp(host, "/sindri/board-cards/many", $$"""{"board":"{{boardId}}","key":"plan-1","cards":[{"title":"One","notes":"first"}]}""", ct);
         _ = await PostAndCatchUp(host, "/sindri/board-cards/reopen", $$"""{"card":"{{cardId}}","reason":"Found regression"}""", ct);
 
         var events = (await host.App.Services.GetRequiredService<ILedgerStore>().ReadAfter(0, 1000, ct)).Value

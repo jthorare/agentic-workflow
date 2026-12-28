@@ -38,6 +38,7 @@ internal static partial class Labels
         ["ArchiveBoard"] = "Archive board",
         ["MoveBoardCard"] = "Move board card",
         ["FinishColumnSkill"] = "Report a column skill's end",
+        ["AddBoardCards"] = "Add several board cards",
         ["SetBoardCardDetails"] = "Save card details",
         ["ArchiveBoardCard:remove"] = "Remove board card",
         ["ArchiveBoardCard:restore"] = "Restore board card",

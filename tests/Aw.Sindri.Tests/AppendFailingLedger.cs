@@ -7,7 +7,8 @@ namespace Aw.Sindri.Tests;
 
 /// <summary>A ledger whose appends fail, as a full disk would; reads and the schema go to <paramref name="inner"/>.</summary>
 /// <param name="inner">The ledger behind it.</param>
-internal sealed class AppendFailingLedger(ILedgerStore inner) : ILedgerStore
+/// <param name="succeed">How many appends go through before the disk is full.</param>
+internal sealed class AppendFailingLedger(ILedgerStore inner, int succeed = 0) : ILedgerStore
 {
     public static Error Failure { get; } = SindriErrors.LedgerUnavailable.With("ledger.db: database or disk is full");
 
@@ -17,7 +18,7 @@ internal sealed class AppendFailingLedger(ILedgerStore inner) : ILedgerStore
     public ValueTask<Result<LedgerAppend>> Append(LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken)
     {
         Appends++;
-        return ValueTask.FromResult<Result<LedgerAppend>>(Failure);
+        return Appends <= succeed ? inner.Append(entry, grant, cancellationToken) : ValueTask.FromResult<Result<LedgerAppend>>(Failure);
     }
 
     public ValueTask<Result<IReadOnlyList<LedgerEvent>>> ReadAfter(long sequence, int max, CancellationToken cancellationToken) =>
