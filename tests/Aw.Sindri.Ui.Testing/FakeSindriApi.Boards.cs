@@ -578,6 +578,11 @@ internal sealed partial class FakeSindriApi
         return Held<BoardCardChangedResult>(call, new Error("SND-CARD-404", ErrorKind.NotFound, "no such card"));
     }
 
+    /// <summary>What ListBoardAgents answers; a server from before the route by default.</summary>
+    public Result<BoardAgentsView> BoardAgents { get; set; } = new Error("SND-HTTP-404", ErrorKind.NotFound, "no such route");
+
+    public Task<Result<BoardAgentsView>> ListBoardAgents(Uri api, string board, CancellationToken cancellationToken) => Held("list-agents " + board, BoardAgents);
+
     public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken)
     {
         var call = "list-bindings " + board;

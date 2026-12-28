@@ -196,9 +196,6 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The Open in Rex button.</summary>
     public string OpenInRexText => Labels.BoardOpenInRex;
 
-    /// <summary>The Open PR accessible label.</summary>
-    public string OpenPrText => Labels.BoardOpenPr;
-
     /// <summary>The popover's link button.</summary>
     public string OpenLinkText => Labels.BoardOpenOnGithub;
 

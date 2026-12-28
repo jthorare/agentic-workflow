@@ -32621,7 +32621,7 @@ override Aw.Sindri.Core.Launches.LaunchSessionNote.GetHashCode() -> int
 override Aw.Sindri.Core.Launches.LaunchSessionNote.ToString() -> string!
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator !=(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
 static Aw.Sindri.Core.Launches.LaunchSessionNote.operator ==(Aw.Sindri.Core.Launches.LaunchSessionNote? left, Aw.Sindri.Core.Launches.LaunchSessionNote? right) -> bool
-const Aw.Sindri.Core.Views.ViewSchema.Version = 63 -> int
+const Aw.Sindri.Core.Views.ViewSchema.Version = 64 -> int
 Aw.Sindri.Core.Workflow.Engine.Runtime.IRunDiff.IsUnpublished(string! worktree, string? startHead, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
 Aw.Sindri.Core.Ids.MissionId
 Aw.Sindri.Core.Ids.MissionId.Equals(Aw.Sindri.Core.Ids.MissionId other) -> bool
@@ -33978,6 +33978,19 @@ override Aw.Sindri.Core.Events.BoardCardMergeUnanswered.ToString() -> string!
 static Aw.Sindri.Core.Events.BoardCardMergeUnanswered.operator !=(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? left, Aw.Sindri.Core.Events.BoardCardMergeUnanswered? right) -> bool
 static Aw.Sindri.Core.Events.BoardCardMergeUnanswered.operator ==(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? left, Aw.Sindri.Core.Events.BoardCardMergeUnanswered? right) -> bool
 const Aw.Sindri.Core.Events.EventTypes.BoardCardMergeUnanswered = "board.card.merge.unanswered" -> string!
+Aw.Sindri.Core.NeedsYou.NeedsYouKind.AgentAsks = 11 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
+Aw.Sindri.Core.NeedsYou.SubjectKind.Card = 10 -> Aw.Sindri.Core.NeedsYou.SubjectKind
+static Aw.Sindri.Core.NeedsYou.NeedsYouRoutes.Card(Aw.Sindri.Core.Ids.BoardId board, Aw.Sindri.Core.Ids.BoardCardId card) -> string!
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.AgentAsks(Aw.Sindri.Core.Ids.BoardCardId card) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+Aw.Sindri.Core.WaitingNotices.AskingCard.Reason.get -> Aw.Sindri.Core.Sessions.AskingReason?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Reason.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Tool.get -> string?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Tool.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.init -> void
+Aw.Sindri.Core.WaitingNotices.IAskingCards.All(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>
 Aw.Sindri.Core.Boards.CardAgentSeat.Choices.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardSeatChoice!>?
 Aw.Sindri.Core.Boards.CardAgentSeat.Choices.init -> void
 Aw.Sindri.Core.Boards.CardSeatChoice

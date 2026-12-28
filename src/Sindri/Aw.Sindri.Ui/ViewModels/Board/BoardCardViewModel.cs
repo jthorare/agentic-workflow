@@ -14,8 +14,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     [
         nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(ShowMergeButton), nameof(MergeUnreadNote), nameof(HasMergeUnreadNote), nameof(ShowsPr), nameof(PrStateNote), nameof(HasPrStateNote), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
-        nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(LinkText), nameof(CanOpenInRex), nameof(RexTip),
-        nameof(StartLine), nameof(HasStartLine), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ReviewText),
+        nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(CanOpenInRex), nameof(RexTip),
+        nameof(StartLine), nameof(HasStartLine), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ShowsReview), nameof(ReviewText), nameof(ReviewName),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
@@ -244,11 +244,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>The PR's link when it is https, else null.</summary>
     public Uri? Link { get; private set => Set(ref field, value); }
 
-    /// <summary>True when the popover's link button has a link to open.</summary>
+    /// <summary>True when there is a link to open on GitHub.</summary>
     public bool CanOpenLink => Link is not null;
-
-    /// <summary>The link as text for the popover; the no-link sentence when there is none.</summary>
-    public string LinkText => Link?.AbsoluteUri ?? Labels.BoardNoLink;
 
     /// <summary>The Rex block a session of the card or its PR runs in, or null when none is known.</summary>
     public string? RexBlock { get; private set => Set(ref field, value); }
@@ -286,9 +283,6 @@ internal sealed partial class BoardCardViewModel : ObservableObject
 
     /// <summary>True when the note reports a failure; false for a line that only asks for something.</summary>
     public bool IsNoteError => !Labels.IsStartAsk(NoteText);
-
-    /// <summary>The blue Review button text ("Review" or "Review N").</summary>
-    public string ReviewText => Labels.BoardReviewCount(HasPr ? 1 : 0);
 
     /// <summary>Detail panel heading for pull requests.</summary>
     public string PullRequestsHeadText => Labels.BoardPullRequestsHead(ShowsPr ? 1 : 0);
