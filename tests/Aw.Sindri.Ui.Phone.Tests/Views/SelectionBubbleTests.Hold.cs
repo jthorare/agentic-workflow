@@ -119,11 +119,14 @@ public sealed partial class SelectionBubbleTests
         Fingers.Draw(window);
     }
 
-    private static void Hold(Window window, Point spot)
+    // Holds a finger on the spot until the long press is timed, drags it by "drag", does "whileDown" and lifts it.
+    private static void Hold(Window window, Point spot, Vector drag = default, Action? whileDown = null)
     {
-        var held = false;
+        var (held, scrolled) = (false, false);
         void Held(object? sender, HoldingRoutedEventArgs e) => held |= e.HoldingState == HoldingState.Started;
+        void Scrolled(object? sender, ScrollGestureEventArgs e) => scrolled = true;
         window.AddHandler(InputElement.HoldingEvent, Held, handledEventsToo: true);
+        window.AddHandler(InputElement.ScrollGestureEvent, Scrolled, handledEventsToo: true);
         var finger = window.TouchBegin(spot);
 
         // why: Avalonia times a long press with a dispatcher timer of its own, on the real clock: there is no clock to hand it
@@ -136,8 +139,23 @@ public sealed partial class SelectionBubbleTests
         }
 
         Assert.True(held, "no long press in 5 s");
-        window.TouchEnd(finger, spot);
+        if (drag != default)
+        {
+            for (var step = 1; step <= 10; step++)
+            {
+                window.TouchMove(finger, spot + (drag * (step / 10d)));
+            }
+
+            // why: a finger that holds still before it lifts leaves nothing coasting
+            RealTime.Sleep(TimeSpan.FromMilliseconds(50));
+        }
+
+        var dragScrolled = scrolled;
+        whileDown?.Invoke();
+        window.TouchEnd(finger, spot + drag);
         window.RemoveHandler(InputElement.HoldingEvent, Held);
+        window.RemoveHandler(InputElement.ScrollGestureEvent, Scrolled);
+        Assert.Equal(drag != default, dragScrolled);
         Fingers.Draw(window);
     }
 }

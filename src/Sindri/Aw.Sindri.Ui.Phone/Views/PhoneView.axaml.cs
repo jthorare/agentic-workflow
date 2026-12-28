@@ -35,6 +35,8 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(GotFocusEvent, OnFocus);
         AddHandler(LostFocusEvent, OnLostFocus);
         AddHandler(LosingFocusEvent, OnLosingFocus);
+        AddHandler(HoldingEvent, OnHeld, handledEventsToo: true);
+        AddHandler(ScrollGestureEvent, OnScrolled, handledEventsToo: true);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a lift gives the focus to what the finger is on, which for a box's own rolling text is the box
@@ -138,7 +140,7 @@ internal sealed partial class PhoneView : UserControl
         {
             bubble.Hide();
         }
-        else if (bubble.IsOpen && e.NewFocusedElement is TextBox)
+        else if (bubble.IsOpen)
         {
             // why: all boxes share one bubble, and a long press opens it on the next box while this one still has the focus. This box would
             // take that for its own bubble and keep its selection, so it has none until it has lost the focus.
@@ -194,6 +196,7 @@ internal sealed partial class PhoneView : UserControl
 
         // why: a press that is made again comes by here once more, and must still find that the keyboard went
         _closed &= nobodys;
+        _held = null;
         _away?.Dispose();
     }
 
