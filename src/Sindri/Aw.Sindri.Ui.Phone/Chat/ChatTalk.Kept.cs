@@ -46,6 +46,9 @@ internal sealed partial class ChatTalk
         _memory = memory;
     }
 
+    /// <summary>Stops keeping: the page is gone, and another one of the same chat may write now.</summary>
+    internal void LetGo() => _memory = null;
+
     private void Keep()
     {
         _memory?.Save(new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Where(static b => b.IsUnsettled).Select(static b => b.ToKeep())]));

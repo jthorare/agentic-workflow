@@ -241,6 +241,11 @@ internal sealed partial class ChatTalk : ObservableObject
         {
             bubble.Say(Subject.Lost, canRetry: true, doubtful: true);
         }
+        else if (Is(sent.Error.Code, Subject.IdTooOld ?? string.Empty))
+        {
+            // why: the text may have arrived, and a new id would type it a second time
+            bubble.Say(Subject.LookThere, doubtful: true);
+        }
         else
         {
             Refuse(bubble, ChatWords.WhyNot(sent.Error, bubble.Text, Subject));

@@ -12,6 +12,9 @@ internal static class SessionWords
     internal const string LookThere = "May have arrived. Look in the terminal.";
     internal const string Working = "Working…";
     internal const string Away = "Away";
+    internal const string Loading = "Loading the chat…";
+    internal const string HasEnded = "This session has ended";
+    internal const string ReadOnly = "Read only here. Type in its terminal.";
 
     /// <summary>Gets the session's agent as the other side of a chat.</summary>
     internal static ChatSubject Subject { get; } = new(
@@ -26,6 +29,7 @@ internal static class SessionWords
         PlaceRefused: "SND-CHAT-006")
     {
         RetriesUncertain = true,
+        IdTooOld = "SND-CHAT-004",
     };
 
     internal static string AwaySince(string time) => $"{Away}. Last read {time}";

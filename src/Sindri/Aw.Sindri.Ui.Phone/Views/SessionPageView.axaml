@@ -14,7 +14,7 @@
     <UniformGrid Rows="1" ClipToBounds="True">
       <ContentControl x:Name="Chat" DataContext="{Binding Chat}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                       IsVisible="{Binding $parent[UserControl].((s:SessionTab)DataContext).ShowsChat, FallbackValue=False}" />
-      <ContentControl Content="{Binding Screen}" Margin="{DynamicResource Space.XS.Thickness}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+      <ContentControl x:Name="Terminal" Content="{Binding Screen}" Margin="{DynamicResource Space.XS.Thickness}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                       IsVisible="{Binding ShowsTerminal}" />
     </UniformGrid>
   </DockPanel>

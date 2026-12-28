@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
@@ -31,7 +32,7 @@ internal static class SessionFixtures
         ["12c-session-asks"] = () => Screen(shows, new("asking")),
         ["12d-session-read-only"] = () => Screen(shows, new("idle", CanSend: false)),
         ["12e-session-ended"] = () => Screen(shows, new("ended")),
-        ["12f-session-away"] = () => Screen(shows, new("idle"), then: static (home, _) => home.Follow(Aw.RemoteLink.Core.LinkState.Reconnecting(1))),
+        ["12f-session-away"] = () => Screen(shows, new("idle"), then: static (home, _) => home.Follow(LinkState.Reconnecting(1))),
         ["12g-session-starting"] = () => Screen(shows, new("unknown", Conversation: null)),
         ["12h-session-no-chat"] = () => Screen(shows, new("idle", Provider: "cursor")),
         ["12i-session-may-have-arrived"] = () => Screen(shows, new("idle"), then: static (_, tab) => Say(tab, "and close the old branch")),

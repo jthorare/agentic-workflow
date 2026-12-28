@@ -50,7 +50,9 @@ internal sealed partial class SessionPageView : UserControl
     {
         if (DataContext is SessionTab tab)
         {
-            var typing = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box && Chat.IsVisualAncestorOf(box);
+            var box = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as TextBox;
+            var typing = box is not null && Chat.IsVisualAncestorOf(box);
+            tab.IsTypingThere = box is not null && Terminal.IsVisualAncestorOf(box);
             tab.IsTyping = typing || (tab.IsTyping && _finger.IsDown);
         }
     }

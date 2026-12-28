@@ -158,7 +158,7 @@ internal sealed class ChatBubble : ObservableObject
         (_mark, Caption, CanRetry) = (mark, Told(mark), canRetry);
         IsDoubtful = doubtful;
         IsRefused = mark?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
-        Tried = string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal) ? _clock.GetUtcNow() : Tried;
+        Tried = Tried == default && string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal) ? _clock.GetUtcNow() : Tried;
     }
 
     /// <summary>The transcript holds it.</summary>

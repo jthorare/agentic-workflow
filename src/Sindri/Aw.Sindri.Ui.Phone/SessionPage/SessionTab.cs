@@ -1,6 +1,5 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Globalization;
 using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
@@ -15,7 +14,7 @@ namespace Aw.Sindri.Ui.Phone.SessionPage;
 /// The page of one agent's session: its chat and its terminal. On the closed phone one covers the other; on the open one they stand side by side. A session without
 /// a chat, or before its chat is there, is its terminal. Only what a person sees reads or streams.
 /// </summary>
-internal sealed class SessionTab : ObservableObject, IPhoneTab, IChatHost, IDisposable
+internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHost, IDisposable
 {
     private readonly Func<IWallTerminal> _open;
     private readonly TimeProvider _clock;
@@ -56,6 +55,18 @@ internal sealed class SessionTab : ObservableObject, IPhoneTab, IChatHost, IDisp
         Chat.PropertyChanged += OnChat;
         Chat.Changed += OnTalk;
         Chat.Lines.CollectionChanged += OnLines;
+    }
+
+    /// <summary>Sets a value indicating whether the person types in the terminal; then a chat that arrives waits behind its button.</summary>
+    internal bool IsTypingThere
+    {
+        set
+        {
+            if (value && !HasTalk)
+            {
+                Want(terminal: true);
+            }
+        }
     }
 
     /// <summary>Gets the chat.</summary>
@@ -102,19 +113,36 @@ internal sealed class SessionTab : ObservableObject, IPhoneTab, IChatHost, IDisp
     public bool ShowsChat => HasTalk && (IsWide || !_wantsTerminal);
 
     /// <summary>Gets a value indicating whether the terminal shows.</summary>
-    public bool ShowsTerminal => !_keepsTalk || _wantsTerminal || (HasTalk ? IsWide : _answered);
+    public bool ShowsTerminal => !_keepsTalk || _wantsTerminal || (HasTalk ? IsWide && !Ended : _answered);
 
     /// <summary>Gets a value indicating whether the button that opens the terminal shows.</summary>
-    public bool OffersTerminal => !IsWide && !ShowsTerminal;
+    public bool OffersTerminal => !IsWide && !ShowsTerminal && !Ended;
 
     /// <summary>Gets a value indicating whether the button that goes back to the chat shows.</summary>
-    public bool OffersChat => !IsWide && _wantsTerminal && _keepsTalk;
+    public bool OffersChat => !IsWide && _wantsTerminal && HasTalk;
 
     /// <summary>Gets a value indicating whether the row of those two buttons shows. It makes way while somebody types.</summary>
     public bool ShowsSwitch => (OffersTerminal || OffersChat) && !IsTyping;
 
     /// <summary>Gets the line about a chat that isn't there, or null.</summary>
-    public string? Line => _keepsTalk && !HasTalk ? Chat.Status : null;
+    public string? Line
+    {
+        get
+        {
+            if (!_keepsTalk || HasTalk)
+            {
+                return null;
+            }
+
+            if (_wasOn && !_on)
+            {
+                return SessionWords.Away;
+            }
+
+            // why: an agent may have run for long, so nothing says that it has to start until the computer answered
+            return _answered ? Chat.Status : SessionWords.Loading;
+        }
+    }
 
     /// <inheritdoc />
     public bool AskingIsMain => true;
@@ -130,22 +158,6 @@ internal sealed class SessionTab : ObservableObject, IPhoneTab, IChatHost, IDisp
 
     /// <inheritdoc />
     public string? ChatLeads => Chat.IsAsking ? "asks" : Chat.Note;
-
-    /// <inheritdoc />
-    public string? BoxLine
-    {
-        get
-        {
-            if (_wasOn && !_on)
-            {
-                return _readAt is { } at
-                    ? SessionWords.AwaySince(TimeZoneInfo.ConvertTime(at, _clock.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture))
-                    : SessionWords.Away;
-            }
-
-            return Fate();
-        }
-    }
 
     private bool Takes => SourceTakes && !Ended;
 
@@ -166,27 +178,8 @@ internal sealed class SessionTab : ObservableObject, IPhoneTab, IChatHost, IDisp
         Chat.PropertyChanged -= OnChat;
         Chat.Changed -= OnTalk;
         Chat.Lines.CollectionChanged -= OnLines;
-    }
-
-    private string? Fate()
-    {
-        if (Chat.Failed > 0 || Chat.IsRefused)
-        {
-            return SessionWords.Failed(Math.Max(1, Chat.Failed));
-        }
-
-        if (Chat.Unsure > 0)
-        {
-            return SessionWords.Unsure(Chat.Unsure);
-        }
-
-        var waits = Chat.Queued > 0 ? SessionWords.Waits(Chat.Queued) : null;
-        if (!Chat.IsWorking)
-        {
-            return waits;
-        }
-
-        return waits is null ? SessionWords.Working : $"{SessionWords.Working} {waits}";
+        // why: a send still open answers this chat later, and its page no longer owns what is kept
+        Chat.LetGo();
     }
 
     private async Task<Result<MateMessagesView>> Read(ISessionSource source, long? after, string? conversation, CancellationToken cancellationToken)
