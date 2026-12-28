@@ -11,7 +11,7 @@ internal static class StartFixtures
 {
     private const string Words = "Add a retry to the order export when the bucket is slow, with a test.";
 
-    private static readonly TaskCompletionSource<Result<AgentStartedView>> _never = new();
+    private static readonly TaskCompletionSource<Result<AgentStartedView>> _never = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private static readonly AgentLastStartView _choices = new(
         "shop-api",

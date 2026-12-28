@@ -21,12 +21,14 @@ internal static class StartWords
     internal const string Checking = "Checking...";
     internal const string MayBeStarting = "It may still be starting.";
 
+    private static readonly string[] _aboutTheStart = ["SND-AGENT-012", "SND-AGENT-013", "SND-AGENT-014", "SND-AGENT-017"];
+
     internal static string RepoGone(string repo) => "The repo " + repo + " is gone from the computer. Pick another one.";
 
     /// <summary>Says whether a refusal is about the start itself, so that it settles one that was sent before.</summary>
     /// <param name="error">The refusal.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool IsAboutTheStart(Error error) => error.Code is "SND-AGENT-012" or "SND-AGENT-013" or "SND-AGENT-014" or "SND-AGENT-017";
+    internal static bool IsAboutTheStart(Error error) => _aboutTheStart.Contains(error.Code, StringComparer.Ordinal);
 
     internal static string On(string computer) => "Starts on " + computer;
 

@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.Phone.Start;
 // only the same key and the same words go out again, also from a new form or after the app was ended.
 internal sealed partial class StartViewModel
 {
-    private string _actId;
+    private string _actId = string.Empty;
     private StartAgentRequest? _lost;   // sent, and nothing final heard of it
     private int _attempt;
 

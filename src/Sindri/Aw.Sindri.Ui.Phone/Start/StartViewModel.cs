@@ -14,7 +14,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     internal const int MaxPrompt = 8000;
 
     // how long the form waits before it says that the start may still be going
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(120);
 
     private readonly StartPorts _ports;
     private IReadOnlyList<StartRepoView> _repos = [];
@@ -53,7 +53,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         request => context.Api.Start(context.Address(), request, CancellationToken.None),
         static () => RandomNumberGenerator.GetHexString(16, lowercase: true),
         context.Prompt,
-        () => Task.Delay(Patience, context.Clock),
+        () => Task.Delay(_patience, context.Clock),
         started));
 
     /// <summary>Gets the line that says where the agent starts.</summary>
