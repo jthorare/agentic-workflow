@@ -94,6 +94,18 @@ public sealed class MessageSessionTests
         Assert.Empty(_world.Typing.Typed);
     }
 
+    [Fact]
+    public async Task A_screen_that_cant_be_read_is_said_so_and_the_id_stays_free()
+    {
+        _world.Typing.Answer = MateSend.Unreadable;
+
+        var refused = await _world.Send(1, "hello");
+        _world.Typing.Answer = MateSend.Delivered;
+
+        Assert.Equal(SindriErrors.SessionScreenUnreadable.Code, refused.Error.Code);
+        Assert.Equal("delivered", (await _world.Send(1, "hello")).Value.Outcome);
+    }
+
     [Theory]
     [InlineData("default")]
     [InlineData("team")]

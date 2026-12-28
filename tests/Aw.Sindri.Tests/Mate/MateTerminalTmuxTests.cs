@@ -125,14 +125,22 @@ public sealed class MateTerminalTmuxTests : IDisposable
     {
         var typing = new SessionTyping(Host("7", unreadable: true), _processes);
 
-        Assert.Equal(MateSend.Asking, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
+        Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
         Assert.Empty(Keys());
+    }
+
+    // why: the Mate, card replies and nudges keep typing into a screen nobody can read, as they did before
+    [Fact]
+    public async Task The_mate_types_into_a_screen_that_cant_be_read()
+    {
+        Assert.Equal(MateSend.Sent, await Terminal("7", unreadable: true).Send(_mate, "hello", TestContext.Current.CancellationToken));
+        Assert.Equal(2, Keys().Length);
     }
 
     private string[] Keys() => File.Exists(Log) ? [.. File.ReadAllLines(Log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))] : [];
 
-    private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0", FakeMateStart? start = null, string? shownAfterText = null) =>
-        new(Host(pane, afterText, dead, shownAfterText), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System, start ?? new FakeMateStart());
+    private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0", FakeMateStart? start = null, string? shownAfterText = null, bool unreadable = false) =>
+        new(Host(pane, afterText, dead, shownAfterText, unreadable), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System, start ?? new FakeMateStart());
 
     private TmuxSessionHost Host(string pane, string? afterText = null, string dead = "0", string? shownAfterText = null, bool unreadable = false)
     {

@@ -20,4 +20,7 @@ public enum MateSend
 
     /// <summary>Nothing was typed: the Mate has not reported its start yet.</summary>
     Starting,
+
+    /// <summary>Nothing was typed: the screen can't be read (the chat with any other session, issue 7040).</summary>
+    Unreadable,
 }

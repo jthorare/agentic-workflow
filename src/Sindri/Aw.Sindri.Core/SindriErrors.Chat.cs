@@ -22,5 +22,8 @@ public static partial class SindriErrors
     /// <summary>SND-CHAT-006: the place to read older messages before is not one in the session's transcript, or the transcript can't be read (issue 7040; fix: ask without 'before').</summary>
     public static readonly ErrorDefinition SessionPlaceRefused = new("SND-CHAT-006", ErrorKind.Conflict, "This place in the conversation can't be used");
 
-    private static ErrorDefinition[] EveryChat() => [SessionCannotSend, SessionConversationChanged, SessionAsking, SessionMessageRefused, SessionReceiptsInvalid, SessionPlaceRefused];
+    /// <summary>SND-CHAT-007: the session's screen can't be read, so Sindri can't tell what an Enter would do and typed nothing (issue 7040; fix: try again).</summary>
+    public static readonly ErrorDefinition SessionScreenUnreadable = new("SND-CHAT-007", ErrorKind.Unavailable, "Sindri can't read the agent's screen right now");
+
+    private static ErrorDefinition[] EveryChat() => [SessionCannotSend, SessionConversationChanged, SessionAsking, SessionMessageRefused, SessionReceiptsInvalid, SessionPlaceRefused, SessionScreenUnreadable];
 }

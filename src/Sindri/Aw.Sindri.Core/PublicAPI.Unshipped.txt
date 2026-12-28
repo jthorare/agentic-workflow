@@ -33861,6 +33861,7 @@ const Aw.Sindri.Core.Graph.Blocks.RunWorkflowBlock.TypeName = "run_workflow" -> 
 Aw.Sindri.Core.Mate.IMateStartReport
 Aw.Sindri.Core.Mate.IMateStartReport.Started() -> bool
 Aw.Sindri.Core.Mate.MateSend.Starting = 6 -> Aw.Sindri.Core.Mate.MateSend
+Aw.Sindri.Core.Mate.MateSend.Unreadable = 7 -> Aw.Sindri.Core.Mate.MateSend
 Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Gone = 1 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Present = 0 -> Aw.Sindri.Core.Setup.FolderReach
@@ -33876,4 +33877,5 @@ static readonly Aw.Sindri.Core.SindriErrors.SessionAsking -> Aw.Kernel.ErrorDefi
 static readonly Aw.Sindri.Core.SindriErrors.SessionMessageRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SessionReceiptsInvalid -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SessionPlaceRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.SessionScreenUnreadable -> Aw.Kernel.ErrorDefinition!
 static Aw.Sindri.Core.Graph.Blocks.CommandGateBlock.CutOutputs() -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
