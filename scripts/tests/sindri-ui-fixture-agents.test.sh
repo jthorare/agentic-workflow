@@ -188,8 +188,8 @@ for f in "$ROOT"/tests/ui-checks/*.sh "$ROOT"/tests/ui-ux/*.sh; do
   grep -q 'sindri-ui-fixture\.sh' "$f" || continue
   n="${f#"$ROOT"/tests/}"
   case "$n" in ui-checks/fixture-lib.sh) continue ;; esac
-  # It sources context-lib.sh, whose ctx_cleanup does it, or fixture-lib.sh and calls one of its two functions.
-  if grep -qE '^ *(source|\.) .*context-lib\.sh' "$f" ||
+  # It sources context-lib.sh, whose ctx_cleanup does it (e2e-lib.sh sources that and calls it), or fixture-lib.sh and calls one of its two functions.
+  if grep -qE '^ *(source|\.) .*(context|e2e)-lib\.sh' "$f" ||
     { grep -qE '^ *(source|\.) .*fixture-lib\.sh' "$f" && grep -qE "^ *(trap '|cleanup\(\) \{ )?fixture_(down|asked)" "$f"; }; then used=yes; else used=no; fi
   check "$n ends through the shared cleanup" "$used" "yes"
 done

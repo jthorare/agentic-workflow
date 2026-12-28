@@ -187,7 +187,7 @@ e2e_cleanup() {
   local code=$?
   trap - EXIT INT TERM HUP
   e2e_snapshot
-  ctx_cleanup
+  ( ctx_cleanup ) || [ "$code" -ne 0 ] || code=1   # it exits after an agent call (#5650); the server and the Xvfb below still stop
   private_tmux_stop || true
   xvfb_stop
   if [ -n "$E2E_SCRATCH_TOKEN" ]; then e2e_scratch_remove "$E2E_SCRATCH" "$E2E_SCRATCH_TOKEN" || true; fi
