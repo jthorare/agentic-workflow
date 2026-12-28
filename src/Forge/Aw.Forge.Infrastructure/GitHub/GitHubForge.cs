@@ -35,7 +35,7 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
             return refused;
         }
 
-        var state = await ReadPull(pull, cancellationToken).ConfigureAwait(false);
+        var state = await ReadPull(_api, pull, cancellationToken).ConfigureAwait(false);
         if (state.IsError)
         {
             return state.Error;
@@ -60,7 +60,7 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
             return refused;
         }
 
-        var state = await ReadPull(pull, cancellationToken).ConfigureAwait(false);
+        var state = await ReadPull(_api, pull, cancellationToken).ConfigureAwait(false);
         if (state.IsError)
         {
             return state.Error;
@@ -81,7 +81,7 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
                 return refused;
             }
 
-            var state = await ReadPull(pull, cancellationToken).ConfigureAwait(false);
+            var state = await ReadPull(_api, pull, cancellationToken).ConfigureAwait(false);
             if (state.IsError)
             {
                 return state.Error;
@@ -142,9 +142,9 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
 
     private static string RepoPath(ForgeRef pull) => $"/repos/{pull.Owner}/{pull.Repo}";
 
-    private async ValueTask<Result<JsonElement>> ReadPull(ForgeRef pull, CancellationToken cancellationToken)
+    private static async ValueTask<Result<JsonElement>> ReadPull(GitHubApi api, ForgeRef pull, CancellationToken cancellationToken)
     {
-        var reply = await _api.Call(pull.Host, HttpMethod.Get, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}"), body: null, cancellationToken).ConfigureAwait(false);
+        var reply = await api.Call(pull.Host, HttpMethod.Get, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}"), body: null, cancellationToken).ConfigureAwait(false);
         if (reply.IsError)
         {
             return reply.Error;
@@ -153,12 +153,12 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
         return reply.Value.Ok ? reply.Value.Body : GitHubApi.Fail(reply.Value);
     }
 
-    private async ValueTask<Result<IReadOnlyList<JsonElement>>> CheckRuns(ForgeRef pull, string sha, CancellationToken cancellationToken)
+    private static async ValueTask<Result<IReadOnlyList<JsonElement>>> CheckRuns(GitHubApi api, ForgeRef pull, string sha, CancellationToken cancellationToken)
     {
-        var pages = await _api.Pages(pull.Host, $"{RepoPath(pull)}/commits/{Uri.EscapeDataString(sha)}/check-runs?per_page=100&filter=latest", MaxCheckPages, _ => false, cancellationToken).ConfigureAwait(false);
+        var pages = await api.Pages(pull.Host, $"{RepoPath(pull)}/commits/{Uri.EscapeDataString(sha)}/check-runs?per_page=100&filter=latest", MaxCheckPages, _ => false, cancellationToken).ConfigureAwait(false);
         return pages.IsError
             ? pages.Error
-            : Results.Success(await Current(pull, sha, [.. pages.Value.Replies.SelectMany(r => (r.Body.At("check_runs") ?? default).Items())], cancellationToken).ConfigureAwait(false));
+            : Results.Success(await Current(api, pull, sha, [.. pages.Value.Replies.SelectMany(r => (r.Body.At("check_runs") ?? default).Items())], cancellationToken).ConfigureAwait(false));
     }
 
     // why: a repo with no commit statuses (or a pull request whose commit the status API does not know) answers 404; that is no statuses, not a failure.
@@ -175,7 +175,7 @@ internal sealed partial class GitHubForge(GitHubApi api, ICredentialSource crede
 
     private async ValueTask<Result<ChecksSummary>> Checks(ForgeRef pull, string sha, CancellationToken cancellationToken)
     {
-        var runs = await CheckRuns(pull, sha, cancellationToken).ConfigureAwait(false);
+        var runs = await CheckRuns(_api, pull, sha, cancellationToken).ConfigureAwait(false);
         if (runs.IsError)
         {
             return runs.Error;

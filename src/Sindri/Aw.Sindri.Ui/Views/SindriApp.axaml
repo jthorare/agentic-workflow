@@ -15,6 +15,13 @@
        them, and the type ramp. No colour value is written outside Theme/; styles here bind the Brush.* tokens. -->
   <Application.Resources>
     <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <ResourceDictionary.MergedDictionaries>
+            <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Tokens.Light.axaml" />
+          </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Tokens.axaml" />
         <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Icons.axaml" />
