@@ -69,5 +69,30 @@ public sealed class NoticesNoKeyTests
         Assert.Equal((false, "Off", false), (Assert.Single(page.Rows).IsOn, page.Rows[0].Line, _rig.Saved.LacksAppleKey));
     });
 
+    [Fact]
+    public void A_failed_call_after_no_key_says_that_it_failed_and_the_next_connect_reads_right() => Phone.Run(async () =>
+    {
+        Says("""{"canSend":false}""");
+        var page = await _rig.TurnOnWhileConnected();
+        await page.Back.Run();
+        Phone.Sindri.Drop(NoticesRig.Set);
+
+        await _rig.Disconnect();
+        await _rig.Visit();
+        await _rig.Told(2);
+        page = await _rig.Open();
+
+        Assert.Equal("It didn't get the address. Tried again at the next connect.", Assert.Single(page.Rows).Line);
+        await page.Back.Run();
+        Says("""{"canSend":false}""");
+
+        await _rig.Disconnect();
+        await _rig.Visit();
+        await _rig.Told(3);
+        page = await _rig.Open();
+
+        Assert.Equal(NoKey, Assert.Single(page.Rows).Line);
+    });
+
     private void Says(string body) => Phone.Sindri.On(NoticesRig.Set, body, HttpStatusCode.OK);
 }
