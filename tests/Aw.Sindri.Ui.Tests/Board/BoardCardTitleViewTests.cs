@@ -52,6 +52,27 @@ public sealed class BoardCardTitleViewTests
     [Fact]
     public Task The_title_of_a_card_from_Linear_is_read_only() => OnPanel(Stored(new CardSourceRefView("linear")), (_, box) => Assert.True(box.IsReadOnly));
 
+    // the picker tells of its new value while the card is still being drawn, with the other boxes not yet drawn
+    [Fact]
+    public Task A_redraw_of_an_open_card_saves_nothing_and_shows_the_new_values() => OnPanel(Planned("Low", "2026-01-01", "old", version: 1), async (window, hub) =>
+    {
+        _server.SeedBoards(Planned("High", "2026-12-24", "new", version: 2));
+        await hub.Refresh(_url, Token);
+        Settle(window);
+
+        Assert.Empty(_server.DetailSaves);
+        var boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+        Assert.Equal("2026-12-24", boxes.Single(static c => string.Equals(c.Name, "DetailDueBox", StringComparison.Ordinal)).Text);
+        Assert.Equal("new", boxes.Single(static c => string.Equals(c.Name, "DetailLabelsBox", StringComparison.Ordinal)).Text);
+        Assert.Equal("High", window.GetVisualDescendants().OfType<ComboBox>().Single(static c => string.Equals(c.Name, "DetailPriorityPicker", StringComparison.Ordinal)).SelectedItem);
+    });
+
+    private static ComposedBoardView Planned(string priority, string due, string labels, long version)
+    {
+        var served = BoardSamples.Card("crd_1", "In Progress", Title);
+        return BoardSamples.Board([served with { Card = served.Card with { Priority = priority, Due = due, Labels = labels, Version = version } }], [], leftBehind: 0, github: null);
+    }
+
     private static ComposedBoardView Stored(CardSourceRefView? source)
     {
         var served = BoardSamples.Card("crd_1", "In Progress", Title);
@@ -80,7 +101,13 @@ public sealed class BoardCardTitleViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private async Task OnPanel(ComposedBoardView board, Action<Window, TextBox> body) =>
+    private Task OnPanel(ComposedBoardView board, Action<Window, TextBox> body) => OnPanel(board, (window, _) =>
+    {
+        body(window, window.GetVisualDescendants().OfType<TextBox>().Single(static c => string.Equals(c.Name, "DetailTitleBox", StringComparison.Ordinal)));
+        return Task.CompletedTask;
+    });
+
+    private async Task OnPanel(ComposedBoardView board, Func<Window, BoardHubViewModel, Task> body) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardTitleViewTests).Assembly).Dispatch(async () =>
         {
             _server.SeedBoards(board);
@@ -93,7 +120,7 @@ public sealed class BoardCardTitleViewTests
                 hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
                 hub.ShowDetailPropertiesTab();
                 Settle(window);
-                body(window, window.GetVisualDescendants().OfType<TextBox>().Single(static c => string.Equals(c.Name, "DetailTitleBox", StringComparison.Ordinal)));
+                await body(window, hub).ConfigureAwait(true);
             }
             finally
             {

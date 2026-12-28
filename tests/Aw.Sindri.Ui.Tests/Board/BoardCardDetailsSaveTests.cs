@@ -216,17 +216,84 @@ public sealed class BoardCardDetailsSaveTests
     }
 
     [Fact]
-    public async Task Quitting_sends_the_title_that_still_waits()
+    public async Task Quitting_sends_the_title_that_still_waits_after_the_older_one()
     {
-        var (hub, card, answer, saving) = await Renaming("A better title");
+        var (hub, card) = await Opened();
+        var answer = RenamingAsTheAppEnds(hub, card);
         card.TitleText = "The best title";
         await hub.SaveDetails(card, Token);
 
-        await hub.SaveOpenCard();
+        var quitting = hub.SaveOpenCard();
+        Assert.Single(_server.DetailSaves);
         answer.SetResult();
-        await saving;
+        await quitting;
 
         Assert.Equal(["A better title", "The best title"], _server.DetailSaves.Select(static s => s.Title), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Quitting_sends_what_waits_on_a_card_that_was_closed()
+    {
+        var (hub, card) = await Opened();
+        var answer = RenamingAsTheAppEnds(hub, card);
+        card.TitleText = "The best title";
+        hub.CloseDetail();
+
+        var quitting = hub.SaveOpenCard();
+        Assert.Single(_server.DetailSaves);
+        answer.SetResult();
+        await quitting;
+
+        Assert.Equal(["A better title", "The best title"], _server.DetailSaves.Select(static s => s.Title), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_redraw_leaves_a_box_that_waits_alone()
+    {
+        var (hub, card) = await Opened();
+        var was = card.Notes;
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall($"details {card.Id}", answer.Task);
+        card.Notes = "already scoped";
+        var saving = hub.SaveDetails(card, Token);
+        card.Notes = was;
+        await hub.SaveDetails(card, Token);
+
+        var board = BoardSamples.Typical;
+        _server.SeedBoards(board with { Cards = [.. board.Cards.Select(c => string.Equals(c.Card.Id, card.Id, StringComparison.Ordinal) ? c with { Card = c.Card with { Notes = "already scoped" } } : c)] });
+        await hub.Refresh(_url, Token);
+
+        Assert.Equal(was, card.Notes);
+        answer.SetResult();
+        await saving;
+        Assert.Equal(["already scoped", was], _server.DetailSaves.Select(static s => s.Notes), StringComparer.Ordinal);
+    }
+
+    // The shutdown holds the UI thread, so what this save posts back to it never runs.
+    private TaskCompletionSource RenamingAsTheAppEnds(BoardHubViewModel hub, BoardCardViewModel card)
+    {
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall($"details {card.Id}", answer.Task);
+        card.TitleText = "A better title";
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new HeldThread());
+        try
+        {
+            _ = hub.SaveDetails(card, Token);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        return answer;
+    }
+
+    private sealed class HeldThread : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+        }
     }
 
     // A rename whose answer is held until the test gives it.
