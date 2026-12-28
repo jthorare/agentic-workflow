@@ -15,14 +15,14 @@ public sealed class CardSeatChoicesTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static BoardCardDetail Card() => BoardCardDetail.Of(
-        new BoardCardRow(BoardCardId.From("crd-1"), BoardId.From("brd-1"), "To Do", "Plan the route", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch), []);
+    private static BoardCardDetail Card(string? agent = null) => BoardCardDetail.Of(
+        new BoardCardRow(BoardCardId.From("crd-1"), BoardId.From("brd-1"), "To Do", "Plan the route", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch) { Agent = agent }, []);
 
-    private static async Task<CardAgentSeat> Read(CardAgentSeat seat, bool installed = true)
+    private static async Task<CardAgentSeat> Read(CardAgentSeat seat, bool installed = true, string? agent = null)
     {
         var checks = new FakeStartChecks { Installed = installed };
         var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
-        return (await new CardSeatChoices(new Fixed(seat), catalog, checks).Read(Card(), Token)).Value;
+        return (await new CardSeatChoices(new Fixed(seat), catalog, checks).Read(Card(agent), Token)).Value;
     }
 
     private static CardAgentSeat Seat(string state, bool resumable = false, string route = "wake") => new(0, "none", state, route, resumable, 0, []);
@@ -45,6 +45,16 @@ public sealed class CardSeatChoicesTests
         var seat = await Read(Seat("none"), installed: false);
 
         Assert.All(seat.Choices!, static c => Assert.Equal("not installed", c.Missing));
+    }
+
+    // the closed list shows the marked line, so the card's own agent has one even when it is not one of the three
+    [Fact]
+    public async Task A_card_with_another_agent_has_a_marked_line_for_it()
+    {
+        var seat = await Read(Seat("none"), agent: "cursor");
+
+        Assert.Equal(["Claude Code", "Codex", "Antigravity", "Cursor"], seat.Choices!.Select(static c => c.Name), StringComparer.Ordinal);
+        Assert.Equal("cursor", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
     }
 
     [Theory]

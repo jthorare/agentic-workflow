@@ -87,4 +87,90 @@ public sealed class BoardCardAgentTests
         var sent = Assert.Single(_server.Woken);
         Assert.Equal(("codex", 0L), (sent.Provider, sent.ExpectSeat));
     }
+
+    [Fact]
+    public async Task A_line_a_person_picked_is_sent_also_when_it_is_the_marked_one()
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+
+        hub.RailAgent = hub.RailAgents.Single(static a => string.Equals(a.Id, "codex", StringComparison.Ordinal));
+        hub.RailAgent = hub.RailAgents.Single(static a => string.Equals(a.Id, "claude-code", StringComparison.Ordinal));
+        await card.Start(Token);
+
+        var sent = Assert.Single(_server.Woken);
+        Assert.Equal(("claude-code", 0L), (sent.Provider, sent.ExpectSeat));
+    }
+
+    // the panel stays open while the card's agent changes: the list follows until a person picks, then keeps the pick
+    [Theory]
+    [InlineData(null, "codex", null)]
+    [InlineData("antigravity", "antigravity", "antigravity")]
+    public async Task What_the_list_shows_is_what_starts_after_the_cards_agent_changes(string? picked, string shown, string? sent)
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Offer(marked: "claude-code", antigravity: null);
+        await hub.LoadReplies(Token);
+        if (picked is not null)
+        {
+            hub.RailAgent = hub.RailAgents.Single(a => string.Equals(a.Id, picked, StringComparison.Ordinal));
+        }
+
+        Offer(marked: "codex", antigravity: null);
+        await hub.LoadReplies(Token);
+        Assert.Equal(shown, hub.RailAgent?.Id);
+        await card.Start(Token);
+
+        Assert.Equal(sent, Assert.Single(_server.Woken).Provider);
+    }
+
+    // an agent that can't start stays the shown one: Start names no other, and the server says why it can't
+    [Theory]
+    [InlineData("not installed")]
+    [InlineData("not signed in")]
+    public async Task The_cards_own_agent_that_cannot_start_is_shown_and_no_other_is_sent(string missing)
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Offer(marked: "antigravity", antigravity: missing);
+        await hub.LoadReplies(Token);
+
+        Assert.Equal($"Antigravity ({missing})", hub.RailAgent?.Label);
+        Assert.True(hub.ShowRailAgentNote);
+        Assert.Contains("Start can't start", hub.RailAgentNote, StringComparison.Ordinal);
+        await card.Start(Token);
+
+        Assert.Null(Assert.Single(_server.Woken).Provider);
+    }
+
+    // Resume goes on with the card's own conversation: a resumable seat has no list, so an earlier pick is not sent
+    [Fact]
+    public async Task Resume_never_takes_the_agent_picked_in_the_list()
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        hub.RailAgent = hub.RailAgents.Single(static a => string.Equals(a.Id, "codex", StringComparison.Ordinal));
+
+        _server.CardReplies = FakeSindriApi.NoAgentRead with
+        {
+            Agent = new CardAgentSeatView(Occupant: "none", State: "ended", Route: "wake", Resumable: true),
+        };
+        await hub.LoadReplies(Token);
+        await card.Start(Token);
+
+        var sent = Assert.Single(_server.Woken);
+        Assert.Null(sent.Provider);
+        Assert.Null(sent.ExpectSeat);
+    }
+
+    private void Offer(string marked, string? antigravity) => _server.CardReplies = FakeSindriApi.NoAgentRead with
+    {
+        Agent = new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake", Choices:
+        [
+            new("claude-code", "Claude Code", Picked: string.Equals(marked, "claude-code", StringComparison.Ordinal)),
+            new("codex", "Codex", Picked: string.Equals(marked, "codex", StringComparison.Ordinal)),
+            new("antigravity", "Antigravity", Picked: string.Equals(marked, "antigravity", StringComparison.Ordinal), Missing: antigravity),
+        ]),
+    };
 }
