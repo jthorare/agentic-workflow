@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.iOS;
+using Avalonia.Styling;
 using Aw.Sindri.Ui.iOS.Host.Adapters;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -21,7 +22,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     {
         var app = new PhoneApp(Composition.Ports());
         _app = app;
-        _cover = new SwitcherCover(new CoverViews(() => app.Canvas), app.Drawn);
+        _cover = new SwitcherCover(new CoverViews(() => (app.CanvasOf(ThemeVariant.Light), app.CanvasOf(ThemeVariant.Dark))), app.Drawn);
         Watch();
         return AppBuilder.Configure(() => app).UseiOS();
     }

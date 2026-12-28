@@ -17,6 +17,10 @@
       <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
+    <!-- Error on the selected row's fill is under 4.5:1 in the dark look. -->
+    <Style Selector="Button.phone.row.on TextBlock.phone-problem">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" />
+    </Style>
   </UserControl.Styles>
   <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
     <ItemsControl.ItemTemplate>
