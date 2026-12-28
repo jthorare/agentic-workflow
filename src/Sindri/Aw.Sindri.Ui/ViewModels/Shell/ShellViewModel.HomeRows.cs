@@ -50,6 +50,11 @@ internal sealed partial class ShellViewModel
     {
         var opened = IsHomeRowsShown && !_homeRowsWereShown;
         _homeRowsWereShown = IsHomeRowsShown;
+        if (opened)
+        {
+            HomeRows.Open();
+        }
+
         if (opened && IsHomeRowsBehind() && Health.ApiUrl() is { } url)
         {
             _ = ReadHomeRows(url, CancellationToken.None);

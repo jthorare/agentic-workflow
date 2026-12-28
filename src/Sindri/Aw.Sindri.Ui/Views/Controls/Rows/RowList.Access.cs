@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
+using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Views.Controls.Rows;
 
@@ -8,6 +9,7 @@ internal sealed partial class RowList
 {
     private RowListAutomationPeer? _peer;
     private int _announcedRows;
+    private bool _countPending;
 
     /// <summary>Raised when `.` asks for the cursor row's actions; the page opens them (Item is null when no row has the cursor).</summary>
     public event EventHandler<RowRequestEventArgs>? ActionsRequested;
@@ -59,10 +61,21 @@ internal sealed partial class RowList
         }
     }
 
-    // After an edit: if the row count changed, the list's name did, and the peer says so (once per change).
+    // After an edit: the places are told at once, the count once the burst of edits is over (a tab change takes rows out one by one).
     private void AnnounceRowCount()
     {
         RefreshPlaces();
+        if (!_countPending)
+        {
+            _countPending = true;
+            Dispatcher.UIThread.Post(SendRowCount, DispatcherPriority.Loaded);
+        }
+    }
+
+    // If the row count changed, the list's name did, and the peer says so.
+    private void SendRowCount()
+    {
+        _countPending = false;
         var now = RowCount;
         var before = _announcedRows;
         _announcedRows = now;
