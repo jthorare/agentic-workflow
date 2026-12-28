@@ -74,6 +74,20 @@ public interface IPairedDeviceStore
     /// <returns>The device as revoked (unchanged when it already was); SND-REMOTE-007 when there is none.</returns>
     public ValueTask<Result<PairedDevice>> Revoke(DeviceId id, string actor, CancellationToken cancellationToken);
 
+    /// <summary>Stores where Apple reaches a device, in place of the address it gave before.</summary>
+    /// <param name="id">The device.</param>
+    /// <param name="token">Apple's device token. Never logged, never printed.</param>
+    /// <param name="environment">Which of Apple's services made the token: 'sandbox' or 'production'.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>False when the device is revoked or unknown: nothing was stored.</returns>
+    public ValueTask<Result<bool>> SetPushAddress(DeviceId id, string token, string environment, CancellationToken cancellationToken);
+
+    /// <summary>Forgets a device's address, so it gets no notifications.</summary>
+    /// <param name="id">The device.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>False when the device is revoked or unknown (a revoke forgot the address already).</returns>
+    public ValueTask<Result<bool>> ForgetPushAddress(DeviceId id, CancellationToken cancellationToken);
+
     /// <summary>Notes that a device made an authenticated request now.</summary>
     /// <param name="id">The device.</param>
     /// <param name="cancellationToken">Cancels the write.</param>

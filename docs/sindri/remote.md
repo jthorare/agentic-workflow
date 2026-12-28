@@ -147,6 +147,17 @@ A device that makes no request for 30 days has to pair again. Its credential the
 
 A revoke stops new starts of an agent only. A start that is already under way still finishes. An agent that the device started keeps running, without permission prompts. End it on the computer, in its terminal.
 
+## Notification address
+
+A phone that wants notifications gives the computer its Apple address. Nothing sends a notification yet.
+
+| Route on the remote port | Body | Answer |
+|---|---|---|
+| `PUT /app/push` | `{"token": "<hex>", "environment": "sandbox" or "production"}` | 204 |
+| `DELETE /app/push` | none | 204 |
+
+Both routes change the calling device only. The request names no device. The computer keeps the address with the paired device (`paired_devices.push_token` and `push_environment`). A new address replaces the old one. A revoke forgets it in the same write. `sindri remote status` says `notifications on` or `off` for each device. The address is never printed, logged or written to an event.
+
 ## A lost or stolen laptop
 
 Revoking ends the device's access. It does not end the laptop's ssh access. A computer that can still log in to this account over ssh can pair again: it runs `sindri remote pair --json` over ssh and gets a new code. So do both:

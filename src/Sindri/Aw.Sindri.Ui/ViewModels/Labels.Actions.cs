@@ -68,6 +68,8 @@ internal static partial class Labels
         ["RevokeDevice"] = "Revoke device",
         ["PairDevice"] = "Pair device",
         ["IssueSocketTicket"] = "Open a remote socket",
+        ["SetPushAddress"] = "Turn phone notifications on",
+        ["ClearPushAddress"] = "Turn phone notifications off",
         ["CreateWorkflow"] = "Create workflow",
         ["ReplaceWorkflow"] = "Replace workflow",
         ["ApplyWorkflowOps"] = "Edit workflow",
