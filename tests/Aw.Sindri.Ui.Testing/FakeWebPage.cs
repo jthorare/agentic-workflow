@@ -1,0 +1,84 @@
+using Avalonia.Controls;
+using Aw.Sindri.Ui.Platform;
+
+namespace Aw.Sindri.Ui.Testing;
+
+/// <summary>A page of <see cref="FakeWebEngine"/>. Its calls are kept as words; <see cref="Follow"/> is a link on the page, <see cref="Say"/> an answer of the engine.</summary>
+internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage
+{
+    private readonly TaskCompletionSource _gone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly List<string> _calls = [];
+    private Control? _surface;
+
+    /// <inheritdoc />
+    public event EventHandler<WebPageEventArgs>? Changed;
+
+    /// <summary>What was asked of the page, in order.</summary>
+    public IReadOnlyList<string> Calls => _calls;
+
+    /// <summary>True once the page was closed.</summary>
+    public bool IsClosed { get; private set; }
+
+    /// <summary>Whether the surface was still in a window when the page was closed.</summary>
+    public bool ClosedInWindow { get; private set; }
+
+    /// <summary>When true, the engine takes its time to let the page go: <see cref="LetGo"/> ends it.</summary>
+    public bool HoldsOn { get; set; }
+
+    /// <summary>Made when a view asks for it, so a test without a UI thread has none.</summary>
+    public Control Surface => _surface ??= new Border { Name = "FakeSurface", Focusable = true };
+
+    /// <inheritdoc />
+    public void Go(Uri address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (mayOpen(address))
+        {
+            _calls.Add("go " + address.AbsoluteUri);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Reload() => _calls.Add("reload");
+
+    /// <inheritdoc />
+    public void Back() => _calls.Add("back");
+
+    /// <inheritdoc />
+    public void Forward() => _calls.Add("forward");
+
+    /// <inheritdoc />
+    public Task Close()
+    {
+        IsClosed = true;
+        ClosedInWindow = _surface is not null && TopLevel.GetTopLevel(_surface) is not null;
+        return HoldsOn ? _gone.Task : Task.CompletedTask;
+    }
+
+    /// <summary>The engine let the page go.</summary>
+    public void LetGo() => _gone.SetResult();
+
+    /// <summary>The page wants to go somewhere: a link, a redirect, a frame or a new window.</summary>
+    /// <param name="address">Where to.</param>
+    /// <returns>Whether it may.</returns>
+    public bool Follow(string address) => mayOpen(new Uri(address));
+
+    /// <summary>The engine reports a step.</summary>
+    /// <param name="step">What happened.</param>
+    /// <param name="address">The address it is about.</param>
+    /// <param name="back">Whether there is a page to go back to.</param>
+    /// <param name="forward">Whether there is a page to go forward to.</param>
+    /// <param name="reason">The engine's words for a failure.</param>
+    public void Say(WebPageStep step, string? address = null, bool back = false, bool forward = false, string? reason = null) =>
+        Changed?.Invoke(this, new WebPageEventArgs(step, address is null ? null : new Uri(address)) { CanGoBack = back, CanGoForward = forward, Reason = reason });
+
+    /// <summary>A whole load that went well.</summary>
+    /// <param name="address">The address.</param>
+    /// <param name="back">Whether there is a page to go back to.</param>
+    public void Load(string address, bool back = false)
+    {
+        Say(WebPageStep.Started, address);
+        Say(WebPageStep.Arrived, address, back);
+        Say(WebPageStep.Finished, address, back);
+    }
+}
