@@ -22,7 +22,7 @@ internal static class CardSaved
         List<PhoneChip> chips = [];
         if (card.HandsOff)
         {
-            chips.Add(new(DesktopWords.BoardHandsOffTag, done ? PhoneTone.Neutral : PhoneTone.Warning));
+            chips.Add(new(DesktopWords.BoardHandsOffTag, done ? PhoneTone.Neutral : PhoneTone.Warning) { InRow = !done });
         }
 
         if (BoardText.Clean(card.Priority) is { Length: > 0 } priority && !IsNone(priority))
@@ -55,7 +55,10 @@ internal static class CardSaved
     private static PhoneChip PriorityOf(string priority, bool done)
     {
         var words = priority.ToLowerInvariant();
-        var level = words.EndsWith(" priority", StringComparison.Ordinal) ? words[..^" priority".Length] : words;
+        // why: "priority: high" and "high-priority" say "high" too, while "not high" and "highway" don't
+        var level = string.Join(' ', words.Replace(':', ' ').Replace('-', ' ')
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(static w => !string.Equals(w, "priority", StringComparison.Ordinal)));
         var tone = level switch
         {
             _ when done => PhoneTone.Neutral,
