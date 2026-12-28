@@ -202,6 +202,16 @@ public sealed class CliAgentsTests : IDisposable
         Assert.Contains("the agent list is not read yet", _error.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Agents_without_a_list_because_the_scans_fail_exits_1()
+    {
+        var api = new Api(HttpStatusCode.ServiceUnavailable, """{"title":"SND-SESSION-001","status":503,"detail":"no agent list since the start: proc-unreadable"}""");
+
+        var code = await Verbs(_up, api).Run([], Token);
+
+        Assert.Equal(1, code);
+    }
+
     private sealed class Api(HttpStatusCode status, string body) : HttpMessageHandler
     {
         public int Calls { get; private set; }

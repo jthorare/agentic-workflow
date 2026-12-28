@@ -1,3 +1,4 @@
+using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using static Aw.Sindri.Ui.Tests.Agents.Page.AgentsPageFixture;
@@ -34,5 +35,18 @@ public sealed class AgentsPageNotReadTests
         var page = await _f.Shown(Token);
 
         Assert.Equal((true, "Reading the agent list…", false), (page.IsReading, page.ReadingText, page.IsUnavailable));
+    }
+
+    // why: with no list on the page there is nothing to be out of date
+    [Fact]
+    public async Task A_fault_before_any_list_is_named_and_not_called_out_of_date()
+    {
+        _f.Server.SessionAnswer = new RouteAnswer(
+            HttpStatusCode.ServiceUnavailable, """{"title":"SND-SESSION-001","status":503,"detail":"no agent list since the start: proc-unreadable"}""");
+
+        var page = await _f.Shown(Token);
+
+        Assert.Equal((true, false, false), (page.IsUnavailable, page.IsStale, page.IsReading));
+        Assert.Contains("proc-unreadable", page.UnavailableText, StringComparison.Ordinal);
     }
 }

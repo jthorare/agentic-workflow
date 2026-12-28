@@ -1,9 +1,12 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.ListSessions;
 using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Host.Server;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ListSessions;
 using Aw.Sindri.Tests.Server;
@@ -27,6 +30,14 @@ public sealed class CollectorFirstScanTests
         return await service.Handle(new ListSessionsRequest(), Token);
     }
 
+    // what a terminal is told: 016 closes it for good, 020 lets it ask again
+    private static async Task<string> Pane(CollectorHarness c)
+    {
+        var locator = new SnapshotTerminalPaneLocator(c.Snapshot, new TmuxHostOptions());
+        var found = await locator.Find(new SessionRef(AgentId.From("claude-code"), SessionId.From("owners")), Token);
+        return found.Match(static _ => string.Empty, static error => error.Code);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_first_scan_that_overruns_is_still_not_read_yet()
     {
@@ -40,9 +51,11 @@ public sealed class CollectorFirstScanTests
         Assert.True((await first).Overran);
 
         var list = await List(c);
+        var pane = await Pane(c);
         table.Release();
 
         Assert.Equal(("SND-SESSION-002", "the agent list is not read yet"), (list.Error.Code, list.Error.Message));
+        Assert.Equal("SND-AGENT-020", pane);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -78,6 +91,24 @@ public sealed class CollectorFirstScanTests
         await host.StopAsync(Token);
 
         Assert.Equal("SND-SESSION-001", (await List(c)).Error.Code);
+        Assert.Equal("SND-AGENT-020", await Pane(c));
+    }
+
+    // why: the fault after some tries is the first row's text, and launcher.json's row says nothing about the scan
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_scans_fault_stands_before_the_rows_every_pass_carries()
+    {
+        var fake = new FakeProcessTable();
+        using var table = new StuckTable(fake);
+        var c = new CollectorHarness(SessionSettings.Defaults with { TestOverride = true }, processes: table);
+        table.BlockReads = true;
+        var first = c.Pass(_budget);
+        await table.Tables.Reached(1);
+        c.Base.Clock.Advance(_budget);
+        _ = await first;
+        table.Release();
+
+        Assert.Equal(["SND-SESSION-001", "SND-SESSION-003"], c.Snapshot.Current!.Problems.Select(static p => p.Code), StringComparer.Ordinal);
     }
 
     private sealed class NeverRestores : IService<RestoreFleetHistoryRequest, RestoreFleetHistoryResponse>

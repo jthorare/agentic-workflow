@@ -67,6 +67,7 @@ public sealed class WallBoardScopeTests
             _clock.Advance(HealthViewModel.PingEvery);
             return _server.SessionsCalls > reads;
         });
+        var old = _server.LastSessionsRead;
         _server.SessionsGate = null;
         _server.SessionAnswer = Running(2);
         await shell.Board.Pick("brd_2", Token);
@@ -74,7 +75,9 @@ public sealed class WallBoardScopeTests
 
         _server.SessionAnswer = Running(3);
         held.SetResult();
-        await Task.Delay(100, Token);
+
+        // why: the Wall's own wait on this read was registered first, so it has had its answer when this one goes on
+        await old;
 
         Assert.True(Says(shell, "2 agent sessions"), shell.Wall.EmptyTitle);
     }, Token);
