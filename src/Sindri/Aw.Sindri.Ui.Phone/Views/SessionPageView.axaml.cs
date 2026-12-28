@@ -22,11 +22,22 @@ internal sealed partial class SessionPageView : UserControl
         DataContextChanged += (_, _) =>
         {
             chat.Host = DataContext as SessionTab;
-            Measured();
+            InvalidateMeasure();
         };
-        SizeChanged += (_, _) => Measured();
         AddHandler(GotFocusEvent, (_, _) => Typing());
         AddHandler(LostFocusEvent, (_, _) => Typing());
+    }
+
+    // why: before the panes are measured. Learned afterwards, the chat is laid out once at the whole width, and its rows far from the end keep it
+    /// <inheritdoc />
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (double.IsFinite(availableSize.Width) && DataContext is SessionTab tab)
+        {
+            tab.IsWide = availableSize.Width >= Wide;
+        }
+
+        return base.MeasureOverride(availableSize);
     }
 
     /// <inheritdoc />
@@ -52,14 +63,6 @@ internal sealed partial class SessionPageView : UserControl
             var typing = box is not null && Chat.IsVisualAncestorOf(box);
             tab.IsTypingThere = box is not null && Terminal.IsVisualAncestorOf(box);
             tab.IsTyping = typing || (tab.IsTyping && _finger.IsDown);
-        }
-    }
-
-    private void Measured()
-    {
-        if (Bounds.Width > 0 && DataContext is SessionTab tab && tab.IsWide != (Bounds.Width >= Wide))
-        {
-            tab.IsWide = Bounds.Width >= Wide;
         }
     }
 }
