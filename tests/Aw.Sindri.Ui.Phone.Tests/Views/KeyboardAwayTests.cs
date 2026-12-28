@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -10,6 +11,7 @@ using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -189,6 +191,44 @@ public sealed class KeyboardAwayTests
         Touch(window, spot);
 
         Assert.Equal(1, pressed);
+        window.Close();
+    });
+
+    // why: the finger that stops a roll is no tap, so the second touch is the one that puts the keyboard away, and the third finds Send
+    [Fact]
+    public Task Nor_does_a_third_touch_after_one_that_stopped_a_roll() => OnUi(1, () =>
+    {
+        var (window, view, box) = Typing("6c-card", open: false);
+        var (send, spot) = SendAfterTheKeyboard(window, view);
+        var pressed = 0;
+        send.Click += (_, _) => pressed++;
+        var (real, roller) = (CoastGuard.Clock, send.FindAncestorOfType<ScrollContentPresenter>()!);
+        CoastGuard.Clock = new FakeTimeProvider();
+        try
+        {
+            var flick = new TimedFinger();
+            roller.GestureRecognizers.Add(flick);
+            flick.Drag(roller, Enumerable.Range(1, 10).Select(static i => new Point(0, i * 8)));
+            ToTheEnd(window, send);
+            Assert.DoesNotContain(window.GetVisualsAt(spot), static hit => hit.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox));
+
+            Touch(window, spot);
+
+            // the list took that one
+            Assert.True(box.IsFocused);
+
+            Touch(window, spot);
+            view.Fit(default, 0);
+            ToTheEnd(window, send);
+            Touch(window, spot);
+
+            Assert.Equal((0, false, Typed), (pressed, box.IsFocused, box.Text));
+        }
+        finally
+        {
+            CoastGuard.Clock = real;
+        }
+
         window.Close();
     });
 
