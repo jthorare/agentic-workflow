@@ -1,5 +1,8 @@
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Agents.Page;
+using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Tests.Agents.NewAgent;
@@ -78,7 +81,17 @@ public sealed partial class NewAgentShellTests
 
         _server.Drop();
         Serve();
-        await Advance(HealthViewModel.RetryEvery, () => shell.NewAgent.Similar.HasRows);
+        var lost = _clock.GetUtcNow();
+        for (var step = 0; step < 4 && !shell.NewAgent.Similar.HasRows; step++)
+        {
+            await Advance(HealthViewModel.RetryEvery, () => true);
+            for (var turn = 0; turn < 25; turn++)
+            {
+                await Task.Yield();
+            }
+        }
+
+        Assert.True(_clock.GetUtcNow() - lost < HealthViewModel.PingEvery);
 
         Assert.Equal(second.Ref, Assert.Single(shell.NewAgent.Similar.Rows).Ref);
     }, Token);
@@ -155,6 +168,86 @@ public sealed partial class NewAgentShellTests
         Assert.False(during);
     }, Token);
 
+    [Fact]
+    public Task A_board_whose_read_fails_keeps_its_last_good_row_6113() => UiThread.Run(async () =>
+    {
+        var shell = await OnAgents();
+        var (_, second) = TwoRunning(shell);
+        Serve();
+        await OpenOn(shell, second.Id);
+        var row = Assert.Single(shell.NewAgent.Similar.Rows);
+
+        _server.BrokenBoard = "repo:o:sindri";
+        await Round(shell);
+
+        Assert.Same(row, Assert.Single(shell.NewAgent.Similar.Rows));
+    }, Token);
+
+    [Fact]
+    public Task A_session_list_with_a_problem_keeps_the_rows_it_left_out_6113() => UiThread.Run(async () =>
+    {
+        var shell = await OnAgents();
+        var (_, second) = TwoRunning(shell);
+        Serve();
+        await OpenOn(shell, second.Id);
+
+        var problems = AgentsPageFixture.Golden("sessions", "problems-source-failed")["problems"]!.DeepClone();
+        _server.SessionAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, AgentsPageFixture.Edited(list =>
+        {
+            AgentsPageFixture.Remove(list, second.Ref);
+            list["problems"] = problems;
+        }).ToJsonString());
+        await Round(shell);
+
+        Assert.Equal(second.Ref, Assert.Single(shell.NewAgent.Similar.Rows).Ref);
+    }, Token);
+
+    [Fact]
+    public Task A_number_still_being_typed_is_not_said_6113() => UiThread.Run(async () =>
+    {
+        var shell = await OnAgents();
+        var (first, second) = TwoRunning(shell);
+        _server.SeedBoards(new ComposedBoardView(
+            new BoardRowView("repo:o:sindri", "sindri", [], Repo: "o/sindri"),
+            [Card("c1", "GH-1", first.Id), Card("c2", "GH-12", second.Id)],
+            [],
+            LeftBehind: 0));
+        await shell.OpenNewAgent(Token);
+        await shell.SimilarRead;
+        shell.NewAgent.SetRepos([new RepoChoice("sindri", Onboarded: true)], new NewAgentDefaults("sindri", Agent: null));
+        shell.NewAgent.Repo = shell.NewAgent.Repos[0];
+        var voice = shell.NewAgent.Similar.Voice;
+
+        shell.NewAgent.Ticket = "#1";
+        var atOne = voice.Announcement;
+        shell.NewAgent.Ticket = "#12";
+        var atTwelve = voice.Announcement;
+        shell.NewAgent.Similar.SayAll();
+
+        Assert.Equal((Labels.NewAgentSimilarHeading, Labels.NewAgentSimilarHeading), (atOne, atTwelve));
+        Assert.Contains(Assert.Single(shell.NewAgent.Similar.Rows).Spoken, voice.Announcement, StringComparison.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task The_warning_reads_two_boards_at_a_time_6113() => UiThread.Run(async () =>
+    {
+        var shell = await OnAgents();
+        var (first, _) = TwoRunning(shell);
+        _server.SeedBoards(Linked("a", "ABC-7", first.Id), Linked("b", "ABC-7", first.Id), Linked("c", "ABC-7", first.Id));
+        var held = new TaskCompletionSource();
+        foreach (var repo in new[] { "a", "b", "c" })
+        {
+            _server.HoldBoardCall("get repo:o:" + repo, held.Task);
+        }
+
+        await shell.OpenNewAgent(Token);
+        var reading = _server.BoardCallLog.Count(c => c.StartsWith("get repo:o:", StringComparison.Ordinal));
+        held.SetResult();
+        await shell.SimilarRead;
+
+        Assert.Equal(2, reading);
+    }, Token);
+
     // the form open on ABC-7, which the sindri board links to this session
     private async Task OpenOn(ShellViewModel shell, string session)
     {
@@ -196,10 +289,12 @@ public sealed partial class NewAgentShellTests
     // the follower sets its waits on this thread, so each step gives it a turn before the clock moves again
     private async Task Advance(TimeSpan step, Func<bool> until)
     {
-        for (var i = 0; i < 100 && !until(); i++)
+        var turns = 0;
+        do
         {
             _clock.Advance(step);
             await Task.Yield();
         }
+        while (++turns < 100 && !until());
     }
 }
