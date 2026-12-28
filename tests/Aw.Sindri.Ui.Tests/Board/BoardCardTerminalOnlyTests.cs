@@ -128,6 +128,23 @@ public sealed class BoardCardTerminalOnlyTests
         });
     }
 
+    [Theory]
+    [InlineData("Waiting, no agent runs. You can take the message back.", "card-reply-folder-before")]
+    [InlineData("The folder /src/trips is missing, so put it back and the agent comes back by itself. Your message waits.", "card-reply-folder")]
+    public Task A_message_that_waits_with_no_agent_shows_its_whole_reason(string note, string frame)
+    {
+        var reply = Reply("terminal") with
+        {
+            Reply = new CardReplyStateView("unavailable", Target: "tok-w", Reason: "No agent of this card is running.", CanWait: true, Waiting: [new CardReplyWaitingView("id-1", note, "carry on with the fix", "owner")]),
+        };
+
+        return OnPanel(Quiet, reply, frame, (_, panel, _) =>
+        {
+            Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, note, StringComparison.Ordinal) && t.TextWrapping == Avalonia.Media.TextWrapping.Wrap);
+            return Task.CompletedTask;
+        });
+    }
+
     private static BoardCardView Live => BoardSamples.Card("crd_live", "In Progress", "Trip planner dates", sessions: 1);
 
     private static BoardCardView Quiet => BoardSamples.Card("crd_ask", "To Do", "Sign off the design");
