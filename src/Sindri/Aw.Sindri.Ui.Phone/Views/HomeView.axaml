@@ -5,16 +5,7 @@
              xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
              x:DataType="vm:HomeViewModel"
-             xmlns:s="using:Aw.Sindri.Ui.Phone.Start"
              ClipToBounds="False">
-  <UserControl.DataTemplates>
-    <!-- What the Wall puts on the row of its name. -->
-    <DataTemplate x:DataType="s:StartOffer">
-      <Button Classes="phone small" MinWidth="{DynamicResource Phone.Tap}" HorizontalContentAlignment="Center" Command="{Binding Open}" AutomationProperties.Name="Start an agent">
-        <Path Width="18" Height="18" Stretch="Uniform" Stroke="{DynamicResource Brush.Link}" StrokeThickness="2" StrokeLineCap="Round" Data="M9,2 V16 M2,9 H16" />
-      </Button>
-    </DataTemplate>
-  </UserControl.DataTemplates>
   <UserControl.Styles>
     <Style Selector="Path.cross">
       <Setter Property="Stroke" Value="{DynamicResource Brush.Link}" />

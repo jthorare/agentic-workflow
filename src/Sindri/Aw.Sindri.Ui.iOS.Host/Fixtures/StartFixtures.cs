@@ -33,7 +33,7 @@ internal static class StartFixtures
         Add("9b-start-not-signed-in", static () => Picked(Form(_choices), agent: 1));
         Add("9c-start-not-onboarded", static () => Picked(Form(_choices), repo: 2));
         Add("9d-start-no-repo", static () => Form(_choices with { Repos = [] }));
-        Add("9e-start-older-sindri", static () => Form(new AgentLastStartView(null, null)));
+        Add("9e-start-older-sindri", static () => Form(new AgentLastStartView(Repo: null, Agent: null)));
         Add("9f-start-making-worktree", static () => Tapped(worktree: true, static () => new TaskCompletionSource<Result<AgentStartedView>>().Task));
         Add("9g-start-not-sure", static () => Tapped(worktree: false, static () => Failed("SND-UI-002")));
         Add("9i-start-agents", static () => Listed(Form(_choices), row: 1));
@@ -47,7 +47,7 @@ internal static class StartFixtures
         var kept = KeptPrompt.InMemory();
         kept.Write(Words);
         var form = new StartViewModel(new StartPorts(
-            _ => Task.FromResult<Result<AgentLastStartView>>(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", kept, static (_, _) => { }));
+            "studio-mac", _ => Task.FromResult<Result<AgentLastStartView>>(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", kept, static (_, _) => { }));
         form.Reload.Execute(parameter: null);
         return form;
     }

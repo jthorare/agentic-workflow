@@ -30,6 +30,7 @@ public sealed class StartFormTests
     private StartViewModel Form()
     {
         var form = new StartViewModel(new StartPorts(
+            "studio-mac",
             _ => Task.FromResult(_read),
             request =>
             {
@@ -58,6 +59,7 @@ public sealed class StartFormTests
         Assert.Equal(("web", "Codex"), (On(form.Repos), On(form.Agents)));
         Assert.True(form.CanStart);
         Assert.Equal("Start", form.ButtonLabel);
+        Assert.Equal("Starts on studio-mac", form.Where);
     }
 
     [Fact]

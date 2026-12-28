@@ -1,5 +1,5 @@
 using Aw.Sindri.Ui.Api.Sessions;
-using Aw.Sindri.Ui.Phone.Start;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.LiveWall;
 
@@ -10,14 +10,14 @@ internal sealed partial class PhoneWallViewModel
     private string? _started;
     private string? _followed;
 
-    /// <summary>Gets or sets the way to the start form, or null where there is none.</summary>
-    public StartOffer? Offer { get; set; }
+    /// <summary>Gets or sets what opens the form that starts an agent, or null where there is none.</summary>
+    public PhoneCommand? StartAgent { get; set; }
 
-    /// <inheritdoc />
-    public object? Tools => Offer;
+    /// <summary>Gets a value indicating whether the plus stands at the end of the row of sessions. The empty wall has its own button.</summary>
+    public bool OffersPlus => StartAgent is not null && !OffersStart;
 
     /// <summary>Gets a value indicating whether the empty wall shows its button that starts an agent.</summary>
-    public bool OffersStart => Offer is not null && string.Equals(Message, NoSessions, StringComparison.Ordinal);
+    public bool OffersStart => StartAgent is not null && string.Equals(Message, NoSessions, StringComparison.Ordinal);
 
     /// <summary>Picks a session just started, at the first read that has it.</summary>
     /// <param name="session">The session's name.</param>

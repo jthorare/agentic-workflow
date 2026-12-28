@@ -3,7 +3,6 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
-using Aw.Sindri.Ui.Phone.Start;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
@@ -95,13 +94,14 @@ public sealed class StartWallTests
         await wall.Refresh(Cancel);
         Assert.False(wall.OffersStart);
 
-        wall.Offer = new StartOffer(new PhoneCommand(static () => { }));
+        wall.StartAgent = new PhoneCommand(static () => { });
         Assert.True(wall.OffersStart);
-        Assert.Same(wall.Offer, wall.Tools);
+        Assert.False(wall.OffersPlus);
         _sessions.Add(Session("a"));
         await wall.Refresh(Cancel);
 
         Assert.False(wall.OffersStart);
+        Assert.True(wall.OffersPlus);
     }
 
     private sealed class FakeTerminal(string id) : IWallTerminal

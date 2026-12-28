@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
+using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Start;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -54,6 +56,19 @@ public sealed class StartFlowTests
     });
 
     [Fact]
+    public async Task A_paired_phones_answer_names_no_host_and_is_still_a_start()
+    {
+        using var http = new HttpClient(_rig.Sindri);
+        var client = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), PhoneRig.Studio.Id, _rig.Clock);
+
+        var answer = await client.Start(RemoteSindri.Address(5000), new StartAgentRequest("api", "codex", Prompt: null, Worktree: false, "a1234567"), TestContext.Current.CancellationToken);
+
+        Assert.True(answer.IsSuccess);
+        Assert.Equal("sindri-a", answer.Value.Id);
+        Assert.Null(answer.Value.Host);
+    }
+
+    [Fact]
     public void A_start_goes_on_after_Back_and_the_form_keeps_its_state() => _rig.Run(async () =>
     {
         var (home, wall, form) = await Opened();
@@ -62,7 +77,7 @@ public sealed class StartFlowTests
         var start = form.Go.Run();
 
         home.CloseSheet.Execute(parameter: null);
-        await wall.Offer!.Open.Run();
+        await wall.StartAgent!.Run();
 
         Assert.Same(form, home.Sheet!.Model);
         Assert.False(form.CanStart);
@@ -128,7 +143,7 @@ public sealed class StartFlowTests
         var home = await _rig.Until<HomeViewModel>();
         await _rig.Until(() => home.IsLive);
         var wall = Assert.IsType<PhoneWallViewModel>(home.Pages[0].Model);
-        await wall.Offer!.Open.Run();
+        await wall.StartAgent!.Run();
         var form = Assert.IsType<StartViewModel>(home.Sheet!.Model);
         await _rig.Until(() => form.HasChoices || form.NoForm is not null);
         return (home, wall, form);

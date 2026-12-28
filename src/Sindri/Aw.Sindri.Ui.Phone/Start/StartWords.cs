@@ -20,6 +20,8 @@ internal static class StartWords
     internal const string Unsure = "Not sure it started.";
     internal const string Checking = "Checking...";
 
+    internal static string On(string computer) => "Starts on " + computer;
+
     internal static string Unread(Error error) => "Couldn't read what the computer can start: " + error.Message;
 
     internal static string NotInstalled(string agent) => agent + " isn't installed on the computer.";

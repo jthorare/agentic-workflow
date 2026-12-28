@@ -21,6 +21,7 @@ internal static class PhoneTabs
     // why: the form and the wall don't know each other (ARCH-CYCLE-001): a start says the session's name, and the wall follows it
     internal static PhoneWallViewModel Offer(PhoneWallViewModel wall, PhoneTabContext context)
     {
+#pragma warning disable CA2000 // why: the form lasts as long as the tabs; disposing it only says that it left the screen
         var form = StartViewModel.For(context, (session, onScreen) =>
         {
             wall.Follow(session);
@@ -29,7 +30,8 @@ internal static class PhoneTabs
                 context.BringUp(wall);
             }
         });
-        wall.Offer = new StartOffer(new PhoneCommand(() => context.Show(new PhonePage(StartWords.Title, form.Opened(), static () => new StartView()) { Closes = true })));
+#pragma warning restore CA2000
+        wall.StartAgent = new PhoneCommand(() => context.Show(new PhonePage(StartWords.Title, form.Opened(), static () => new StartView()) { Closes = true }));
         return wall;
     }
 

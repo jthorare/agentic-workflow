@@ -18,6 +18,8 @@
   <!-- What a finger needs, and the gaps and edges of a form. -->
   <x:Double x:Key="Phone.Tap">44</x:Double>
   <x:Double x:Key="Phone.Icon">14</x:Double>
+  <!-- What keeps a button at a row's end off the edge. -->
+  <Thickness x:Key="Phone.Row.End">0,0,8,0</Thickness>
   <x:Double x:Key="Phone.Form.Gap">8</x:Double>
   <Thickness x:Key="Phone.Form.Inset">16,8</Thickness>
   <!-- A box for a few lines of prose, and the main button of an empty page. -->

@@ -40,7 +40,7 @@ public sealed class StartViewTests
             var button = StartButton(view);
             var top = button.TranslatePoint(default, window)!.Value.Y;
             Assert.True(button.Bounds.Height >= 44);
-            Assert.True(top >= 0 && top + button.Bounds.Height <= height * 0.6, $"Start is at {top} to {top + button.Bounds.Height}");
+            Assert.True(top >= 0 && top + button.Bounds.Height <= height * 0.6, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Start is at {top} to {top + button.Bounds.Height}"));
             window.Close();
         }
         finally

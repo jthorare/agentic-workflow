@@ -195,12 +195,14 @@ internal static class PhoneFixtures
     }
 
     // The tabs that would reach the computer draw made-up data instead.
+#pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
     private static IPhoneTab? SampleTab(string label, PhoneTabContext context, Sample sample) => label switch
     {
         "Wall" => PhoneTabs.Offer(WallFixtures.Tab(context, sample.Older, sample.Empty), context),
         "Mate" => MateFixtures.Tab(sample.Mate),
         _ => null,
     };
+#pragma warning restore CA2000
 
     // A tap that didn't count, with its reason under the cards.
     private static HomeViewModel NotSent(HomeViewModel home, string why)

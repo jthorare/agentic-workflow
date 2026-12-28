@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
@@ -41,6 +40,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     /// <param name="started">A start was answered.</param>
     /// <returns>The form.</returns>
     internal static StartViewModel For(PhoneTabContext context, Action<string, bool> started) => new(new StartPorts(
+        context.Computer.Name,
         token => context.Api.LastStart(context.Address(), token),
 
         // why: no token: leaving the form or the app must not cancel a start on the computer
@@ -48,6 +48,9 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         static () => RandomNumberGenerator.GetHexString(16, lowercase: true),
         context.Prompt,
         started));
+
+    /// <summary>Gets the line that says where the agent starts.</summary>
+    public string Where => StartWords.On(_ports.Computer);
 
     /// <inheritdoc />
     public PhoneCommand Reload { get; }
@@ -146,17 +149,29 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     private void Take(AgentLastStartView view)
     {
-        var older = view.Repos is null || view.Agents is null;
         _read = true;
         (_repos, _agents) = (view.Repos ?? [], view.Agents ?? []);
-        NoForm = older ? StartWords.Older : _repos.Count == 0 ? StartWords.NoRepo : null;
-        var repo = _picked ? _repo?.Name : view.Repo;
-        var agent = _picked ? _agent?.Id : view.Agent;
-        _repo = _repos.FirstOrDefault(r => string.Equals(r.Name, repo, StringComparison.Ordinal)) ?? (_repos.Count > 0 ? _repos[0] : null);
-        _agent = _agents.FirstOrDefault(a => string.Equals(a.Id, agent, StringComparison.Ordinal))
-            ?? _agents.FirstOrDefault(static a => a is { Installed: true, SignedIn: true }) ?? (_agents.Count > 0 ? _agents[0] : null);
+        NoForm = WhyNoForm(view);
+        PickRepo(_picked ? _repo?.Name : view.Repo);
+        PickAgent(_picked ? _agent?.Id : view.Agent);
         Draw();
     }
+
+    private static string? WhyNoForm(AgentLastStartView view) => view switch
+    {
+        { Repos: null } or { Agents: null } => StartWords.Older,
+        { Repos.Count: 0 } => StartWords.NoRepo,
+        _ => null,
+    };
+
+    private void PickRepo(string? name) =>
+        _repo = _repos.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal)) ?? (_repos.Count > 0 ? _repos[0] : null);
+
+    // why: an agent that can't be started is picked only when the person or the last start says so
+    private void PickAgent(string? id) =>
+        _agent = _agents.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal))
+            ?? _agents.FirstOrDefault(static a => a is { Installed: true, SignedIn: true })
+            ?? (_agents.Count > 0 ? _agents[0] : null);
 
     private void Draw()
     {

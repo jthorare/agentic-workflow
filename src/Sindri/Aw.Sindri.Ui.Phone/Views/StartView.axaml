@@ -41,6 +41,7 @@
                  IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <Button x:Name="StartButton" Classes="phone primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding ButtonLabel}"
               Command="{Binding Go}" IsEnabled="{Binding CanStart}" IsVisible="{Binding HasStart}" />
+      <TextBlock Classes="phone-caption" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Where}" IsVisible="{Binding HasStart}" />
     </StackPanel>
     <ScrollViewer>
       <StackPanel Margin="{DynamicResource Phone.Form.Inset}" Spacing="{DynamicResource Phone.Form.Gap}">

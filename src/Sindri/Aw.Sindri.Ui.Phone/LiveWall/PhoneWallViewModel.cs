@@ -69,6 +69,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         {
             Set(ref field, value);
             OnChanged(nameof(OffersStart));
+            OnChanged(nameof(OffersPlus));
         }
     } = string.Empty;
 
