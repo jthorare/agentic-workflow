@@ -43,12 +43,14 @@ public sealed partial class CommandPaletteSearchTests
         var shell = await Shell();
         await Typed(shell, "zebra");
         _ = shell.Palette.ShowOnBoard(shell.Palette.Selected);
-        var (said, unread) = (shell.Palette.HasNotice, shell.Palette.Unread);
+        var (said, unread) = (shell.Palette.HasNotice, Notes(shell));
 
         shell.Palette.Move(1);
 
-        Assert.Equal((true, Labels.PaletteUnread("issues")), (said, unread));
-        Assert.Equal((false, Labels.PaletteUnread("issues")), (shell.Palette.HasNotice, shell.Palette.Unread));
+        Assert.True(said);
+        Assert.Equal([("Issues", Labels.PaletteIssuesUnread)], unread);
+        Assert.False(shell.Palette.HasNotice);
+        Assert.Equal([("Issues", Labels.PaletteIssuesUnread)], Notes(shell));
     }, Token);
 
     [Fact]
