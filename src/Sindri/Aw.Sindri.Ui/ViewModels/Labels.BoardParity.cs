@@ -193,6 +193,8 @@ internal static partial class Labels
     internal const string BoardQuickActionMenuName = "More quick actions";
     internal const string BoardQuickActionMore = "More";
 
+    internal const string BoardResumeRefusedOpen = "Open the card to see what to do.";
+
     /// <summary>Card quick action chevron menu tooltip.</summary>
     internal const string BoardQuickActionMenuTip = "Quick actions for this card";
 

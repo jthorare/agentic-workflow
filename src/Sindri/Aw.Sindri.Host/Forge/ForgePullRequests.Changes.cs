@@ -1,5 +1,6 @@
 using Aw.Forge.Core.Refs;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using PullDigest = Aw.Sindri.Core.Forge.PullDigest;
 using Results = Aw.Kernel.Results;
@@ -32,6 +33,25 @@ internal sealed partial class ForgePullRequests
 
         var branch = await forge.DefaultBranch(Repo(repo), cancellationToken).ConfigureAwait(false);
         return branch.IsError ? PullErrors.From(branch.Error) : branch.Value;
+    }
+
+    public async ValueTask<Result<string>> BranchHead(PullRepo repo, string branch, CancellationToken cancellationToken)
+    {
+        var parsed = forge.Parse($"https://{repo.Host}/{repo.Owner}/{repo.Name}/pull/1");
+        if (parsed.IsError)
+        {
+            return PullErrors.From(parsed.Error);
+        }
+
+        var read = await forge.RecentChecks(Repo(repo), branch, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return PullErrors.From(read.Error);
+        }
+
+        return read.Value.Count > 0
+            ? read.Value[0].Sha
+            : SindriErrors.ForgeNotFound.With($"branch '{branch}' has no commits");
     }
 
     public async ValueTask<Result<IReadOnlyList<PullDigest>>> Digest(IReadOnlyList<string> links, CancellationToken cancellationToken)

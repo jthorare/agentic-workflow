@@ -5,8 +5,10 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Agents;
@@ -171,6 +173,41 @@ public sealed class BoardCardRailHeightTests : FrameHost
         _ = Choose(window, shell, "crd_2");
         Assert.All(boxes, static box => Assert.Equal(default, box.Offset));
         return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(1600, 1000)]
+    public Task The_last_message_arrives_without_taking_the_terminals_height_or_its_keys(int width, int height) => OnCard(Run.Finished, agent: true, width, height, async (window, shell, panel) =>
+    {
+        Click(window, panel.ChatTerminal);
+        var card = shell.Board.SelectedCard!;
+        card.LastMessage = null;
+        Settle(window);
+        var before = panel.ChatTerminal.Bounds;
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"card-without-message-{width}"));
+
+        var message = new StepMessageViewModel(static _ => Task.FromResult(Results.Success(new StepMessageView("said", "plan", 0, "Plan it", "The export can go out as CSV or as JSON.\n\nWhich one do you want?\n" + string.Join('\n', Enumerable.Range(1, 200).Select(static i => string.Create(CultureInfo.InvariantCulture, $"- file {i} of the delivery list")))))));
+        await message.Load(Token);
+        card.LastMessage = message;
+        Settle(window);
+
+        var open = Named<Button>(panel, "DetailLastMessageButton");
+        Assert.True(open.IsEffectivelyVisible);
+        Assert.Equal(before, panel.ChatTerminal.Bounds);
+        Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
+        await TypesAtTheAgent(window, open: true);
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"card-last-message-button-{width}"));
+
+        Click(window, open);
+        var flyout = Assert.IsType<Flyout>(open.Flyout);
+        Assert.True(flyout.IsOpen);
+        var text = Assert.IsType<Control>(flyout.Content, exactMatch: false).GetVisualDescendants().OfType<SelectableTextBlock>().Single(static t => string.Equals(t.Name, "LastMessageText", StringComparison.Ordinal));
+        Assert.Equal(message.Text, text.Text);
+        Settle(window);
+        Assert.All(text.GetVisualAncestors().OfType<ScrollViewer>(), static s => Assert.True(s.Extent.Width <= s.Viewport.Width, string.Create(CultureInfo.InvariantCulture, $"the message is {s.Extent.Width} wide in a popup of {s.Viewport.Width}")));
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"card-last-message-open-{width}"));
+        Assert.Equal(before, panel.ChatTerminal.Bounds);
     });
 
     private static BoardCardViewModel Choose(Window window, ShellViewModel shell, string id)

@@ -45,16 +45,20 @@ internal sealed partial class GetBoardCardService(IBoardCards cards, IProjectorS
 
         var shown = await Status(detail.Card, caller, cancellationToken).ConfigureAwait(false);
         var reply = await replies.Read(detail, request.BeforeSeq, request.Limit, cancellationToken).ConfigureAwait(false);
-        return reply.IsError
-            ? reply.Error
-            : new GetBoardCardResponse(status.Current.AsOf, detail.Card, detail.Links, detail.History)
-            {
-                Status = shown,
-                Replies = reply.Value.Page.Rows,
-                NextBeforeSeq = reply.Value.Page.Next,
-                Reply = reply.Value.State,
-                Agent = await Seat(detail, cancellationToken).ConfigureAwait(false),
-            };
+        if (reply.IsError)
+        {
+            return reply.Error;
+        }
+
+        var seat = await Seat(detail, cancellationToken).ConfigureAwait(false);
+        return new GetBoardCardResponse(status.Current.AsOf, detail.Card, detail.Links, detail.History)
+        {
+            Status = shown,
+            Replies = reply.Value.Page.Rows,
+            NextBeforeSeq = reply.Value.Page.Next,
+            Reply = CardWakeSentences.WithReasons(reply.Value.State, seat),
+            Agent = seat,
+        };
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The seat of a card could not be read: {Code}")]

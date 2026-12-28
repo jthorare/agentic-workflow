@@ -145,6 +145,35 @@ internal sealed partial class GraphWorkflow
 
     private async Task<GraphBlockOutcome> RunBlock(GraphSpec spec, GraphNode node)
     {
+        if (LoopRefused(spec, node) is { } refusal)
+        {
+            return refusal;
+        }
+
+        try
+        {
+            // why: a session outlives a plain activity and a person may take it over, so a run_agent or run_skill node runs the agent loop in the workflow (PR 7, #4915)
+            var first = await Agents.RunSession(node, 0, () => Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, 0), _block)).ConfigureAwait(true);
+            return await RunWorkflowWait.After(node, first, () => WaitPass(node, 0)).ConfigureAwait(true);
+        }
+        catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(node, 0, e))
+        {
+            // why: a restart costs no pass and no cut, a time limit costs one cut
+            var first = RunWorkflowWait.Stopped(e) ? await WaitPass(node, 0).ConfigureAwait(true) : null;
+            return await RunWorkflowWait.Passes(first, () => WaitPass(node, 0)).ConfigureAwait(true);
+        }
+        catch (ActivityFailureException e) when (CommandGateCut.Applies(node, 0, e))
+        {
+            return CommandGateCut.Outcome();
+        }
+        catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
+        {
+            return new GraphBlockOutcome(NodeRunStatus.Failed, Input: null, Output: null, [], e.InnerException?.Message ?? e.Message);
+        }
+    }
+
+    private static GraphBlockOutcome? LoopRefused(GraphSpec spec, GraphNode node)
+    {
         // why: a loop that can't run (no collect, a nested loop) fails its for_each before any item does
         if (string.Equals(node.Type, LoopBody.ForEachType, StringComparison.Ordinal) && LoopBody.Find(spec, node.Id) is { IsError: true } refused)
         {
@@ -157,10 +186,23 @@ internal sealed partial class GraphWorkflow
             return new GraphBlockOutcome(NodeRunStatus.Failed, Input: null, Output: null, [], $"{LoopBody.AgentInLoopCode}: {agentInLoop}");
         }
 
+        return null;
+    }
+
+    // one more pass of a long 'run_workflow' wait; null when it was cut
+    private async Task<GraphBlockOutcome?> WaitPass(GraphNode node, int item)
+    {
         try
         {
-            // why: a session outlives a plain activity and a person may take it over, so a run_agent or run_skill node runs the agent loop in the workflow (PR 7, #4915)
-            return await Agents.RunSession(node, 0, () => Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, 0), _block)).ConfigureAwait(true);
+            return await Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block).ConfigureAwait(true);
+        }
+        catch (ActivityFailureException e) when (RunWorkflowWait.Cut(e))
+        {
+            return null;
+        }
+        catch (ActivityFailureException e) when (RunWorkflowWait.RunAgain(node, item, e))
+        {
+            return await WaitPass(node, item).ConfigureAwait(true);   // why: a restart costs no pass and no cut
         }
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {

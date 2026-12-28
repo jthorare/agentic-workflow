@@ -15,6 +15,7 @@ milestone_note: "no visible change"   # optional tag beside the milestone name
 title: Short PR title                 # optional; default: the H1 minus "PR N:"
 change: One line on what changes      # optional; default: first sentence of ## Summary
 rollback: How to undo it              # optional; default: the text after "Rollback:" in ## Summary
+needs: 1, 2    # optional: the PR numbers that must be merged first; none = wave 1
 ---
 # PR 4: Short PR title
 

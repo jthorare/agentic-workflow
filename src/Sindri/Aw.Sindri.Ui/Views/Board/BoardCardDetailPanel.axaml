@@ -29,7 +29,7 @@
 
         <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
         <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
             <Border x:Name="DetailRunChip" Classes="status-chip"
                     Classes.running="{Binding IsRunChipRunning}"
                     Classes.waiting="{Binding IsRunChipWaiting}"
@@ -40,9 +40,25 @@
                     ToolTip.Tip="{Binding LatestRunTooltip}">
               <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" />
             </Border>
-            <Button x:Name="DetailRunStepsToggle" Grid.Column="1" Classes="accent-link" Content="{Binding StepsToggleText}" Click="OnToggleRunSteps" IsVisible="{Binding HasRunSteps}"
+            <!-- What the ended agent step said last (issue 6762): it opens over the panel, so the terminal keeps its height -->
+            <Button x:Name="DetailLastMessageButton" Grid.Column="1" Classes="accent-link" Content="{Binding LastMessageText}" IsVisible="{Binding HasLastMessage}"
+                    Padding="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding LastMessageText}">
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <StackPanel DataContext="{Binding LastMessage}" x:DataType="board:StepMessageViewModel" Spacing="8" Width="420" AutomationProperties.Name="{Binding HeadingText}">
+                    <TextBlock Classes="body-strong" Text="{Binding TitleText}" IsVisible="{Binding HasTitle}" TextWrapping="Wrap" />
+                    <TextBlock Classes="caption subtle" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasText}">
+                      <SelectableTextBlock x:Name="LastMessageText" Classes="body" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                    </ScrollViewer>
+                    <Button HorizontalAlignment="Left" Content="{Binding LoadText}" Click="OnLoadLastMessage" IsVisible="{Binding CanLoad}" AutomationProperties.Name="{Binding LoadText}" />
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <Button x:Name="DetailRunStepsToggle" Grid.Column="2" Classes="accent-link" Content="{Binding StepsToggleText}" Click="OnToggleRunSteps" IsVisible="{Binding HasRunSteps}"
                     Padding="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding StepsToggleName}" />
-            <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="2" Classes="accent-link"
+            <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="3" Classes="accent-link"
                     Content="{Binding OpenWorkflowRunText}" Click="OnOpenWorkflowRun"
                     IsEnabled="{Binding CanOpenWorkflowRun}" Padding="4,2" VerticalAlignment="Center"
                     ToolTip.Tip="{Binding OpenWorkflowRunTip}"
@@ -115,7 +131,7 @@
         <!-- Header Action Bar + Terminal | Details Switcher -->
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <WrapPanel Grid.Column="0" Orientation="Horizontal" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" VerticalAlignment="Center">
-            <Border Classes="board-qa-group" Classes.paused="{Binding IsHandsOff}" Classes.busy="{Binding IsRunningQuickAction}"
+            <Border Classes="board-qa-group" Classes.paused="{Binding IsQuickActionPaused}" Classes.busy="{Binding IsRunningQuickAction}"
                     IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="DetailQuickActionButton" Classes="board-qa-primary" Click="OnQuickActionPrimary"
@@ -175,8 +191,8 @@
         <!-- No app-wide focus ring here: its own frame says whether typing goes in, and the ring stayed blue while it could not. -->
         <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Classes="one-line-end focus-bound" Classes.unconnected="{Binding !IsAttached}" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" FocusAdorner="{x:Null}" />
         <!-- No screen is known: an empty terminal, with Start or Resume in it (issue 6774) -->
-        <Border x:Name="DetailRailEmpty" Grid.Row="2" IsVisible="{Binding ShowRailEmpty}" Background="{StaticResource Brush.Canvas}"
-                BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="6" Padding="16">
+        <Border x:Name="DetailRailEmpty" Grid.Row="2" IsVisible="{Binding ShowRailEmpty}" Background="{DynamicResource Brush.Canvas}"
+                BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="6" Padding="16">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center">
               <TextBlock x:Name="DetailRailTitle" Classes="body-strong" Text="{Binding RailTitle}" TextWrapping="Wrap" TextAlignment="Center" />
@@ -186,7 +202,7 @@
                 <ComboBox x:Name="DetailRailRepo" HorizontalAlignment="Center" MinWidth="200" ItemsSource="{Binding RailRepos}" SelectedItem="{Binding RailRepo, Mode=TwoWay}"
                           AutomationProperties.Name="Repository" />
               </StackPanel>
-              <Button x:Name="DetailRailButton" Classes="board-btn-primary" HorizontalAlignment="Center" Content="{Binding RailButtonText}" Click="OnRail"
+              <Button x:Name="DetailRailButton" Classes="board-btn-primary" Classes.second="{Binding SelectedCard.OffersFinish}" HorizontalAlignment="Center" Content="{Binding RailButtonText}" Click="OnRail"
                       IsVisible="{Binding ShowRailButton}" IsEnabled="{Binding SelectedCard.CanStart}" AutomationProperties.Name="{Binding RailButtonText}" />
             </StackPanel>
           </ScrollViewer>
@@ -194,7 +210,7 @@
         <Border x:Name="DetailRailBar" Grid.Row="3" IsVisible="{Binding ShowRailBar}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Classes="caption subtle" Text="{Binding RailBarText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button x:Name="DetailRailResume" Grid.Column="1" Classes="board-btn-primary" Content="{Binding RailButtonText}" Click="OnRail"
+            <Button x:Name="DetailRailResume" Grid.Column="1" Classes="board-btn-primary" Classes.second="{Binding SelectedCard.OffersFinish}" Content="{Binding RailButtonText}" Click="OnRail"
                     IsVisible="{Binding ShowRailResume}" IsEnabled="{Binding SelectedCard.CanStart}" AutomationProperties.Name="{Binding RailButtonText}" />
           </Grid>
         </Border>
@@ -282,6 +298,10 @@
                        PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesPrompt}"
                        AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
             </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="DetailNotesSave" Content="{Binding NotesSaveText}" Click="OnDetailEdited" IsEnabled="{Binding HasUnsavedNotes}" AutomationProperties.Name="{Binding NotesSaveText}" />
+              <TextBlock x:Name="DetailNotesState" Classes="caption subtle" Text="{Binding NotesStateText}" IsVisible="{Binding ShowsNotesState}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
           </StackPanel>
 
           <!-- AGENT · REX Section -->
