@@ -9,6 +9,8 @@ using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Chat;
+using Aw.Sindri.Ui.Phone.SessionPage;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -24,40 +26,43 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 public sealed class SpokenNamesTests
 {
     [Theory]
-    [InlineData("6-home", false)]
-    [InlineData("6-home", true)]
-    [InlineData("6b-boards-left-behind", false)]
-    [InlineData("6b-boards-refused", false)]
-    public Task Every_control_of_Boards_has_a_name_of_its_own(string fixture, bool open) => Walk(fixture, open);
+    [InlineData("6-home", false, "Retry the order export when the bucket is slow, ")]
+    [InlineData("6-home", true, "Retry the order export when the bucket is slow, ")]
+    [InlineData("6b-boards-left-behind", false, "Retry the order export when the bucket is slow, ")]
+    [InlineData("6b-boards-refused", false, "Retry the order export when the bucket is slow, ")]
+    public Task Every_control_of_Boards_has_a_name_of_its_own(string fixture, bool open, string expected) => Walk(fixture, open, expected);
 
     [Theory]
-    [InlineData("6c-card")]
-    [InlineData("6e-card-uncertain")]
-    [InlineData("6f-card-question")]
-    [InlineData("6k-card-reply-waits")]
-    [InlineData("6m-card-reply-kept")]
-    [InlineData("6n-card-reply-others")]
-    public Task Every_control_of_a_cards_page_has_a_name_of_its_own(string fixture) => Walk(fixture, open: false);
+    [InlineData("6c-card", "Reply to the agent")]
+    [InlineData("6e-card-uncertain", "Not yet")]
+    [InlineData("6f-card-question", "Back to In Progress")]
+    [InlineData("6k-card-reply-waits", "Take back, message 1")]
+    [InlineData("6m-card-reply-kept", "Dismiss")]
+    [InlineData("6n-card-reply-others", "Take back: Rebase on main first")]
+    public Task Every_control_of_a_cards_page_has_a_name_of_its_own(string fixture, string expected) => Walk(fixture, open: false, expected);
 
     [Theory]
-    [InlineData("7-needs-you", false)]
-    [InlineData("7b-needs-you-choices", false)]
-    [InlineData("7b-needs-you-choices", true)]
-    [InlineData("7c-needs-you-not-sent", false)]
-    [InlineData("7d-needs-you-refused", false)]
-    [InlineData("7e-needs-you-changed", false)]
-    public Task Every_control_of_Needs_You_has_a_name_of_its_own(string fixture, bool open) => Walk(fixture, open);
+    [InlineData("7-needs-you", false, "Approve, Approve push to main?")]
+    [InlineData("7b-needs-you-choices", false, "yes, Ship the release today?")]
+    [InlineData("7b-needs-you-choices", true, "yes, Ship the release today?")]
+    [InlineData("7c-needs-you-not-sent", false, "Approve, Approve push to main?")]
+    [InlineData("7d-needs-you-refused", false, "yes, Ship the release today?")]
+    [InlineData("7e-needs-you-changed", false, "Send answer, Which store gets the fix first?")]
+    public Task Every_control_of_Needs_You_has_a_name_of_its_own(string fixture, bool open, string expected) => Walk(fixture, open, expected);
 
     [Theory]
-    [InlineData("9-mate")]
-    [InlineData("9b-mate-restart")]
-    [InlineData("9e-mate-asks")]
-    [InlineData("9f-mate-not-arrived")]
-    [InlineData("9k-mate-long-message")]
-    public Task Every_control_of_the_chat_has_a_name_of_its_own(string fixture) => Walk(fixture, open: false);
+    [InlineData("9-mate", "Message Mate")]
+    [InlineData("9b-mate-restart", "Keep it")]
+    [InlineData("9e-mate-asks", "Terminal")]
+    [InlineData("9f-mate-not-arrived", "Try again, and close the old branch")]
+    [InlineData("9k-mate-long-message", "Show all, ")]
+    public Task Every_control_of_the_chat_has_a_name_of_its_own(string fixture, string expected) => Walk(fixture, open: false, expected);
 
-    [Fact]
-    public Task Two_questions_with_the_same_answers_are_told_apart() => OnUi(async () =>
+    [Theory]
+    [InlineData("Ship the release?", "Ship the fix?")]
+    [InlineData("Ship the release?", "Ship the release?")]
+    [InlineData("Move every reader of the customer table to the new address column and then drop the old one", "Move every reader of the customer table to the new address column and then drop the new one")]
+    public Task Two_questions_with_the_same_answers_are_told_apart(string first, string second) => OnUi(async () =>
     {
         using var sindri = new CannedSindri();
         using var http = new HttpClient(sindri);
@@ -66,13 +71,41 @@ public sealed class SpokenNamesTests
         var tab = new NeedsYouViewModel(api, static () => RemoteSindri.Address(5000), new FakeAppLock(), clock);
         const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         sindri.On("GET /sindri/decisions", $$"""{"decisions":[],"empty":null,"asOf":{{AsOf}}}""");
-        sindri.On("GET /sindri/needs-you", $$"""{"rows":[{{Asked("12", "Ship the release?")}},{{Asked("13", "Ship the fix?")}}],"empty":null,"asOf":{{AsOf}}}""");
+        sindri.On("GET /sindri/needs-you", $$"""{"rows":[{{Asked("12", first)}},{{Asked("13", second)}}],"empty":null,"asOf":{{AsOf}}}""");
         await tab.Load();
 
         var window = Show(new NeedsYouView { DataContext = tab }, 381, 678);
 
-        AssertNamed(window);
+        Assert.All(AssertNamed(window), static name => Assert.True(name.Length <= 90, name));
         window.Close();
+    });
+
+    [Fact]
+    public void Two_messages_that_start_alike_have_buttons_of_their_own()
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var lines = new ChatLines(clock, SessionWords.Subject);
+        var text = new string('a', 60);
+        lines.Hold(ChatBubble.Mine("1", text + "1", clock, static _ => Task.CompletedTask));
+        lines.Hold(ChatBubble.Mine("2", text + "2", clock, static _ => Task.CompletedTask));
+
+        Assert.NotEqual(lines.Open[0].RetryName, lines.Open[1].RetryName);
+    }
+
+    [Fact]
+    public Task A_tab_that_changes_its_name_says_so() => OnUi(() =>
+    {
+        var tab = new TabButton();
+        AutomationProperties.SetName(tab, "Boards, selected");
+        var window = Show(tab, 381, 678);
+        var said = new List<object?>();
+        ControlAutomationPeer.CreatePeerForElement(tab).PropertyChanged += (_, e) => said.Add(e.NewValue);
+
+        AutomationProperties.SetName(tab, "Boards");
+
+        Assert.Contains("Boards", said);
+        window.Close();
+        return Task.CompletedTask;
     });
 
     [Fact]
@@ -95,7 +128,7 @@ public sealed class SpokenNamesTests
         var said = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible)
             .Select(static t => ControlAutomationPeer.CreatePeerForElement(t).GetName());
 
-        Assert.Contains(said, static name => name?.StartsWith("You, ", StringComparison.Ordinal) == true);
+        Assert.Contains(said, static name => name?.EndsWith(", is yours", StringComparison.Ordinal) == true);
         window.Close();
         return Task.CompletedTask;
     });
@@ -103,17 +136,18 @@ public sealed class SpokenNamesTests
     private static string Asked(string occurrence, string title) =>
         $$"""{"id":"question:release@3:{{occurrence}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"{{title}}","reason":"The workflow release asks.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x","takesText":true,"choices":["yes","no"]}""";
 
-    private static Task Walk(string fixture, bool open) => OnUi(() =>
+    // why: the tabs alone would pass the walk, so each page also has to show one name of its own
+    private static Task Walk(string fixture, bool open, string expected) => OnUi(() =>
     {
         var window = Page(fixture, open);
 
-        AssertNamed(window);
+        Assert.Contains(AssertNamed(window), name => name.StartsWith(expected, StringComparison.Ordinal));
         window.Close();
         return Task.CompletedTask;
     });
 
     // Buttons (the tabs and an expander's header too) and boxes; a scroll bar's own parts are the system's.
-    private static void AssertNamed(Window window)
+    private static List<string> AssertNamed(Window window)
     {
         var names = window.GetVisualDescendants().OfType<Control>()
             .Where(static c => c is Button or TextBox && c.IsEffectivelyVisible && c.FindAncestorOfType<ScrollBar>() is null)
@@ -123,6 +157,7 @@ public sealed class SpokenNamesTests
         Assert.NotEmpty(names);
         Assert.DoesNotContain(names, string.IsNullOrWhiteSpace);
         Assert.Empty(names.GroupBy(static n => n, StringComparer.Ordinal).Where(static g => g.Count() > 1).Select(static g => g.Key));
+        return names;
     }
 
     private static Window Page(string fixture, bool open)
