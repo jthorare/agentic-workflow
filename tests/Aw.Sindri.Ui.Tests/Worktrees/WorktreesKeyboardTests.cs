@@ -15,7 +15,7 @@ namespace Aw.Sindri.Ui.Tests.Worktrees;
 /// <summary>The keyboard and the screen reader on a long Worktrees page (issue 7118): only the rows near the visible part exist as controls, and neither may notice.</summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
-public sealed class WorktreesKeyboardTests : FrameHost
+public sealed partial class WorktreesKeyboardTests : FrameHost
 {
     private const int Trees = 120;
     private const string RowFrame = "WorktreeFrame";
@@ -27,14 +27,16 @@ public sealed class WorktreesKeyboardTests : FrameHost
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    private void Seed(int first) => _server.SeedWorktrees([.. Enumerable.Range(first, Trees - first).Select(static i => Wt.Tracked("wt_" + Text(i), "boards/lane-" + Text(i)))]);
+    private void Seed(int first, int count = Trees) => _server.SeedWorktrees([.. Enumerable.Range(first, count - first).Select(static i => Wt.Tracked("wt_" + Text(i), "boards/lane-" + Text(i)))]);
 
-    private async Task OnPage(int width, int height, Func<Window, WorktreesPageViewModel, Task> body) => await OnUi(async () =>
+    private Task OnPage(int width, int height, Func<Window, WorktreesPageViewModel, Task> body) => OnPage(width, height, Trees, static page => page, body);
+
+    private async Task OnPage(int width, int height, int trees, Func<ScrollViewer, Control> host, Func<Window, WorktreesPageViewModel, Task> body) => await OnUi(async () =>
     {
-        Seed(0);
+        Seed(0, trees);
         var page = new WorktreesPageViewModel(_server);
         await page.Refresh(_url, Token);
-        var window = new Window { Width = width, Height = height, Content = new ScrollViewer { Content = new WorktreesPage { DataContext = page } } };
+        var window = new Window { Width = width, Height = height, Content = host(new ScrollViewer { Content = new WorktreesPage { DataContext = page } }) };
         window.Show();
         try
         {
