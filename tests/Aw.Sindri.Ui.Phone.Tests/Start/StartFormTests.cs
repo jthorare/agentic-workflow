@@ -431,7 +431,7 @@ public sealed class StartFormTests
         first.SetResult(Ok("actid0001"));
         Assert.Equal("fix it", form.Prompt);
         form.Go.Execute(parameter: null);
-        Assert.NotEqual(_sent[0].ActId, _sent[^1].ActId);
+        Assert.NotEqual(_sent[0].ActId, _sent[^1].ActId, StringComparer.Ordinal);
     }
 
     [Fact]
