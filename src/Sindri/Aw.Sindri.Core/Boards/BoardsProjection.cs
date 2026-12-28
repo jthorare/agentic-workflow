@@ -16,7 +16,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
 {
     private static readonly HashSet<string> _types =
     [
-        EventTypes.BoardCreated, EventTypes.BoardSettingsUpdated, EventTypes.BoardArchived, EventTypes.BoardBindingSaved, EventTypes.BoardColumnRuleSaved, EventTypes.BoardBindingStateSet,
+        EventTypes.BoardCreated, EventTypes.BoardSettingsUpdated, EventTypes.BoardLayoutUpdated, EventTypes.BoardArchived, EventTypes.BoardBindingSaved, EventTypes.BoardColumnRuleSaved, EventTypes.BoardBindingStateSet,
         EventTypes.BoardPrClosed, EventTypes.BoardAssigneeSet, EventTypes.BoardAssigneeSynced, EventTypes.SessionLinked, EventTypes.SessionUnlinked, EventTypes.WorktreeTracked, EventTypes.WorktreePrBound, EventTypes.WorktreeReleased,
     ];
 
@@ -35,6 +35,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
             EventTypes.BoardAssigneeSet => Edit<BoardAssigneeSet, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Assignee = p.Assignee }, cancellationToken),
             EventTypes.BoardAssigneeSynced => Edit<BoardAssigneeSynced, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), (b, p) => b with { Members = p.Members, Snapshot = p.Snapshot, SyncedAt = at }, cancellationToken),
             EventTypes.BoardSettingsUpdated => Edit<BoardSettingsUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { AutoMove = p.AutoMove }, cancellationToken),
+            EventTypes.BoardLayoutUpdated => Edit<BoardLayoutUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Name = p.Name ?? b.Name, Icon = p.SetIcon ? p.Icon : b.Icon }, cancellationToken),
             EventTypes.BoardArchived => Edit<BoardArchived, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Archived = p.Archived }, cancellationToken),
             EventTypes.BoardBindingSaved or EventTypes.BoardColumnRuleSaved => SavedBinding(recorded, rows, at, cancellationToken),
             EventTypes.BoardBindingStateSet => Edit<BoardBindingStateSet, BoardBindingRow>(recorded, rows, static p => (ViewNames.BoardBindings, p.Id.Value), (b, p) => b with { Paused = p.Paused, Disabled = p.Disabled, Revision = Math.Max(b.Revision, p.Revision), UpdatedAt = at }, cancellationToken),

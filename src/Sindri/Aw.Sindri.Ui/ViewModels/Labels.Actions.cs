@@ -34,6 +34,7 @@ internal static partial class Labels
         ["SetBoardAssignee"] = "Show issues assigned to me",
         ["SaveBoardBinding"] = "Save stage workflow binding",
         ["SetBoardBindingState"] = "Update stage workflow binding",
+        ["SetBoardLayout"] = "Rename a board or set its icon",
         ["SetBoardSettings"] = "Update board settings",
         ["ArchiveBoard"] = "Archive board",
         ["MoveBoardCard"] = "Move board card",
