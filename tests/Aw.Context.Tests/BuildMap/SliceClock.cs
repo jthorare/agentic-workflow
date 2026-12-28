@@ -25,11 +25,6 @@ internal sealed class SliceClock(Action? arming = null) : TimeProvider
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = new CountedTimer(this);
-        lock (_gate)
-        {
-            _armed++;
-        }
-
         arming?.Invoke();
         timer.Inner = _inner.CreateTimer(
             s =>
@@ -40,6 +35,13 @@ internal sealed class SliceClock(Action? arming = null) : TimeProvider
             state,
             dueTime,
             period);
+
+        // why: counted only now. Settle lets the test move the clock on a counted timer, so the fake clock must have it.
+        lock (_gate)
+        {
+            _armed++;
+        }
+
         return timer;
     }
 
