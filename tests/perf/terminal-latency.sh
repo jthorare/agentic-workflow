@@ -31,7 +31,7 @@ cleanup() {
   # the app runs in its own process group (xvfb-run, Xvfb and the app), so only what this run started is stopped
   [ -z "$ui_pid" ] || kill -- "-$ui_pid" 2>/dev/null || true
   SINDRI="$host" "$ROOT/scripts/sindri-prove.sh" human stop >/dev/null 2>&1 || true
-  "${T[@]}" kill-server 2>/dev/null || true
+  tmux -S "$TMUX_TMPDIR/tmux-$(id -u)/perf" kill-server 2>/dev/null || true
 }
 trap cleanup EXIT
 

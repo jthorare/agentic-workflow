@@ -1437,6 +1437,8 @@ Not yet proven on real providers: the argument order `codex -c … resume <id>` 
 
 The default home (`$AW_STATE_DIR/sindri-app`, else `~/.agentic-workflow/sindri-app`) keeps the tmux socket `sindri-launch` and the Rex label `sindri-mate`. Any other home adds `-` and the first 8 hex digits of the SHA-256 of its full path: `sindri-launch-1a2b3c4d`, `sindri-mate-1a2b3c4d` (`HomeScope.Suffix`). A second Sindri on the box no longer finds, stops or replaces the first one's Mate and agents.
 
+A Sindri with its own `HOME` or `AW_STATE_DIR` has a default home of its own. It gets the plain names only when the account has no Sindri installed (issue 7062). Sindri looks for the folder `.agentic-workflow/sindri-app` in the account's own home folder. `HOME` doesn't count there: Linux reads `/etc/passwd`, macOS takes `/Users/<account>`. If that folder exists, only that Sindri has the plain names, and every other home gets the hash. Before this rule a scratch Sindri with its own `HOME` used `sindri-launch` too. tmux falls back to `/tmp` without a word when the folder in `TMUX_TMPDIR` is missing, so that scratch Sindri reached the installed one's server.
+
 ### The chat with the Mate (issue 5668)
 
 `GET /sindri/mate/messages?after=&conversation=&before=` reads what you and the Mate said, and `POST /sindri/mate/messages` with `{id, text, conversation}` types one line into its terminal. `sindri mate say <text>` does both from the command line.
@@ -1608,7 +1610,7 @@ first press only accepts the new destination.
 
 ## Waking a card's agent
 
-`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
+`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity>] [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
 `POST /sindri/agents/wake` send text to the agent that runs for a card, a workflow step's agent too. The agent gets the text now or when its turn ends.
 The command prints `delivered` or `queued` with the card and the request id. The contract is `docs/teams/linux/seams.md`, section 1.
 
