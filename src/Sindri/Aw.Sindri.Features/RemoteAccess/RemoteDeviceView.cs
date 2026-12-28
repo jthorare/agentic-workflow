@@ -16,6 +16,9 @@ internal sealed record RemoteDeviceView(DeviceId Id, string Name, DateTimeOffset
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PairedBy { get; init; }
 
+    /// <summary>Gets whether the device gets notifications. The address it gave is never shown.</summary>
+    public bool Notifications { get; init; }
+
     internal static RemoteDeviceView From(PairedDevice device) =>
-        new(device.Id, device.Name, device.PairedAt, device.LastSeenAt, device.ExpiresAt, device.RevokedAt) { PairedBy = device.PairedBy };
+        new(device.Id, device.Name, device.PairedAt, device.LastSeenAt, device.ExpiresAt, device.RevokedAt) { PairedBy = device.PairedBy, Notifications = device.Notifications };
 }

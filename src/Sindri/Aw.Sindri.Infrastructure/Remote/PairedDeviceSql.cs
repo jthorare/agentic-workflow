@@ -8,7 +8,18 @@ namespace Aw.Sindri.Infrastructure.Remote;
 /// <summary>The statements and row mapping of the paired-device store.</summary>
 internal static class PairedDeviceSql
 {
-    internal const string SelectDevice = "SELECT id, name, paired_at, last_seen_at, revoked_at, revoked_by, paired_by FROM paired_devices";
+    private const string Columns = "SELECT id, name, paired_at, last_seen_at, revoked_at, revoked_by, paired_by";
+
+    internal const string SelectDevice = Columns + ", push_token IS NOT NULL FROM paired_devices";
+
+    // why: a read doesn't migrate, so a ledger older than the address columns is read without them
+    internal const string SelectDeviceWithoutPush = Columns + ", 0 FROM paired_devices";
+
+    // why: the revoke test sits in the UPDATE, so an address that lost a race with a revoke is not stored
+    internal const string SetPush = "UPDATE paired_devices SET push_token = $token, push_environment = $environment, push_given_at = $at WHERE id = $id AND revoked_at IS NULL";
+
+    internal const string Revoke =
+        "UPDATE paired_devices SET revoked_at = $now, revoked_by = $by, push_token = NULL, push_environment = NULL, push_given_at = NULL WHERE id = $id AND revoked_at IS NULL";
 
     // why: the test "still unused, not replaced and unexpired" sits in the UPDATE itself, so two attempts with the same code can't both change the row (specs/tla/RemotePairing, gaps/ReadThenConsume)
     internal const string Consume =
@@ -47,6 +58,7 @@ internal static class PairedDeviceSql
             reader.IsDBNull(5) ? null : reader.GetString(5))
         {
             PairedBy = reader.IsDBNull(6) ? null : reader.GetString(6),
+            Notifications = reader.GetInt64(7) != 0,
         };
     }
 

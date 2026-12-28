@@ -30644,6 +30644,8 @@ Aw.Sindri.Core.Remote.IPairedDeviceStore.Pairs(string! codeHash, System.Threadin
 Aw.Sindri.Core.Remote.IPairedDeviceStore.Revoke(Aw.Sindri.Core.Remote.DeviceId id, string! actor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Remote.PairedDevice!>!>
 Aw.Sindri.Core.Remote.IPairedDeviceStore.SetEnabled(bool enabled, string! actor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Remote.RemoteState!>!>
 Aw.Sindri.Core.Remote.IPairedDeviceStore.State(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Remote.RemoteState!>!>
+Aw.Sindri.Core.Remote.IPairedDeviceStore.ForgetPushAddress(Aw.Sindri.Core.Remote.DeviceId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Remote.IPairedDeviceStore.SetPushAddress(Aw.Sindri.Core.Remote.DeviceId id, string! token, string! environment, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
 Aw.Sindri.Core.Remote.IPairedDeviceStore.Touch(Aw.Sindri.Core.Remote.DeviceId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Remote.IRemoteEntropy
 Aw.Sindri.Core.Remote.IRemoteEntropy.Bytes(int count) -> byte[]!
@@ -32449,6 +32451,8 @@ static readonly Aw.Sindri.Core.SindriErrors.MateProgressInvalid -> Aw.Kernel.Err
 static readonly Aw.Sindri.Core.SindriErrors.MateStandingUnknown -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Commands.CallerContext.HoldsHomeToken.get -> bool
 Aw.Sindri.Core.Commands.CallerContext.HoldsHomeToken.init -> void
+Aw.Sindri.Core.Remote.PairedDevice.Notifications.get -> bool
+Aw.Sindri.Core.Remote.PairedDevice.Notifications.init -> void
 Aw.Sindri.Core.Remote.PairedDevice.PairedBy.get -> string?
 Aw.Sindri.Core.Remote.PairedDevice.PairedBy.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.RemotePort.get -> int?

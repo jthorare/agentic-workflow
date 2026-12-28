@@ -50,7 +50,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `version` | The build stamp, or `dev`. |
 | `tunnel`, `url` | An ssh tunnel command and the address behind it. |
 | `wrongCodesRefused` | How many wrong pair codes the port turned away past its limit since Sindri started. The field is left out when there are none. |
-| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`, `pairedBy` (who made the code it used). |
+| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`, `pairedBy` (who made the code it used), `notifications` (`true` when the device gave an address for notifications). |
 
 Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. An agent session outside a sandbox may read it. A sandboxed one gets `SND-AUTH-002`.
 
@@ -147,6 +147,19 @@ A device that makes no request for 30 days has to pair again. Its credential the
 
 A revoke stops new starts of an agent only. A start that is already under way still finishes. An agent that the device started keeps running, without permission prompts. End it on the computer, in its terminal.
 
+## Notification address
+
+A phone that wants notifications gives the computer its Apple address. Nothing sends a notification yet.
+
+| Route on the remote port | Body | Answer |
+|---|---|---|
+| `PUT /app/push` | `{"token": "<hex>", "environment": "sandbox" or "production"}` | 204 |
+| `DELETE /app/push` | none | 204 |
+
+Both routes change the calling device only. The request names no device. The computer keeps the address with the paired device (`paired_devices.push_token`, `push_environment` and `push_given_at`, which says when the device gave it). A new address replaces the old one. A revoke forgets it in the same write. `sindri remote status` says `notifications on` or `off` for each device. The address is never printed, logged or written to an event.
+
+**A ledger backup keeps the address.** Before an upgrade, Sindri copies the ledger to `ledger.db.bak-vN`. A copy made after a phone gave its address holds it, also after a revoke. It holds it until the copy is removed.
+
 ## A lost or stolen laptop
 
 Revoking ends the device's access. It does not end the laptop's ssh access. A computer that can still log in to this account over ssh can pair again: it runs `sindri remote pair --json` over ssh and gets a new code. So do both:
@@ -169,6 +182,7 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
 - Start an agent: pick a repo of the profile and an agent, and send its first prompt (`POST /sindri/sessions`). The agent runs without permission prompts. The route takes any agent of the catalog. The answer holds no tmux socket or pane, and a start error holds no folder. `GET /sindri/sessions/last-start` names the repos and agents, with no folders.
+- Its own notification address: give it to the computer or take it back (see "Notification address").
 - The app's shell: ping, status, the event stream, the command catalog.
 
 Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, workflows, todos and the Messages page (`/sindri/messages`, its conversations and their connection). The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.

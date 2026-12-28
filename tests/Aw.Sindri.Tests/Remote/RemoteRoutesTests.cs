@@ -39,6 +39,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/triage/{}/act"] = """{"action":"accept","clientId":"00000000-0000-4000-8000-000000000001"}""",
         ["/sindri/sessions/{}/{}/messages"] = """{"id":"0193f000-0000-7000-8000-000000000001","text":"t","conversation":"c"}""",   // to a session that doesn't exist
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = """{"text":"t"}""",
+        ["/app/push"] = """{"token":"00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff","environment":"sandbox"}""",
     };
 
     // The ids those posts accept in their path, percent-encoded. Every other route gets "x".

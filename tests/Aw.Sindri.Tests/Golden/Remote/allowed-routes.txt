@@ -1,3 +1,4 @@
+DELETE /app/push
 GET /app/session
 GET /sindri/board-cards/{}
 GET /sindri/boards
@@ -62,3 +63,4 @@ POST /sindri/rex/focus
 POST /sindri/sessions
 POST /sindri/sessions/{}/{}/messages
 POST /sindri/workflow-runs/{}/nodes/{}/answer
+PUT /app/push
