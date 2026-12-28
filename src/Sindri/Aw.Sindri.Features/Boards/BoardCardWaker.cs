@@ -63,10 +63,9 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return (ask, ask.Conflict ? new BoardWoken(BoardWakeBranch.Skip, card, "the pull request can't be read now") { AskAgain = true } : null, default);
         }
 
-        // why: a comment asks for work whatever the head and the checks say. It brings no head, so the forge's says whether the card waits for the base branch
         if (ask.Comment)
         {
-            return (ask with { HeadSha = read.Value.HeadSha }, read.Value.State == PullState.Open ? null : new BoardWoken(BoardWakeBranch.Skip, card, "the pull request is not open"), default);
+            return Commented(ask, card, read.Value);
         }
 
         var now = ask with { HeadSeen = true };
@@ -85,8 +84,7 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
 
         if (ask.Conflict)
         {
-            var head = await ReadBaseHead(link, read.Value.Base, cancellationToken).ConfigureAwait(false);
-            if (head is null)
+            if (await ReadBaseHead(link, read.Value.Base, cancellationToken).ConfigureAwait(false) is not { } head)
             {
                 return (now, new BoardWoken(BoardWakeBranch.Skip, card, "the pull request's base branch can't be read now") { AskAgain = true }, default);
             }
@@ -97,6 +95,10 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
         // why: read here, before the card's lock
         return (now, null, ask.Conflict ? default : await mainRed.FailsToo(link, read.Value, cancellationToken).ConfigureAwait(false));
     }
+
+    // why: a comment asks for work whatever the head and the checks say. It brings no head, so the forge's says whether the card waits for the base branch
+    private static (BoardWakeAsk Ask, BoardWoken? Skip, BaseRed There) Commented(BoardWakeAsk ask, BoardCardId card, PullView pull) =>
+        (ask with { HeadSha = pull.HeadSha }, pull.State == PullState.Open ? null : new BoardWoken(BoardWakeBranch.Skip, card, "the pull request is not open"), default);
 
     private async ValueTask<string?> ReadBaseHead(string link, string branch, CancellationToken cancellationToken)
     {
