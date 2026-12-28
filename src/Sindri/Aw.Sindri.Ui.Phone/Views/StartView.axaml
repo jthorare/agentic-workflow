@@ -37,9 +37,6 @@
   <DockPanel>
     <!-- Under the form, so that Start stays above the keyboard. What the start has to say scrolls with the page: at large text it is long. -->
     <StackPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Phone.Form.Inset}" Spacing="{DynamicResource Phone.Form.Gap}">
-      <Button x:Name="ForgetButton" Classes="phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Forget}" IsVisible="{Binding CanForget}">
-        <TextBlock Text="Forget this start" TextWrapping="Wrap" TextAlignment="Center" />
-      </Button>
       <Button x:Name="StartButton" Classes="phone primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding ButtonLabel}"
               Command="{Binding Go}" IsEnabled="{Binding CanStart}" IsVisible="{Binding HasStart}" />
       <TextBlock Classes="phone-caption" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Where}" IsVisible="{Binding HasStart}" />
@@ -49,6 +46,9 @@
         <TextBlock x:Name="StatusLine" Classes="phone-body" TextWrapping="Wrap" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite"
                    IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="{Binding SentNote}" IsVisible="{Binding SentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button x:Name="ForgetButton" Classes="phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Forget}" IsVisible="{Binding CanForget}">
+          <TextBlock Text="Forget this start" TextWrapping="Wrap" TextAlignment="Center" />
+        </Button>
         <TextBlock Classes="phone-body" TextWrapping="Wrap" Text="{Binding NoForm}" IsVisible="{Binding NoForm, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding Unread}" />
         <TextBox Classes="phone" Text="{Binding Prompt}" AutomationProperties.Name="Prompt" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="8000"

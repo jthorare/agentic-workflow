@@ -420,7 +420,7 @@ public sealed class StartFormTests
         var first = _answer;
         _answer = new();
         var form = Form();
-        Assert.Equal("Sent 1 Jan, 00:00. The agent may be running already.", form.SentNote);
+        Assert.Equal("Sent 1 Jan, 09:30. The agent may be running already.", form.SentNote);
 
         form.Forget.Execute(parameter: null);
 
