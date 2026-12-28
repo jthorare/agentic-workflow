@@ -57,13 +57,17 @@ case " $* " in
       mkdir -p "$out"; python3 -I - "$out/Phone.ipa" "$F" <<'P'
 import os, plistlib, sys, zipfile
 ipa, f = sys.argv[1:]
-r = {"application-identifier": "T.x", "com.apple.developer.team-identifier": "T", "beta-reports-active": True, "get-task-allow": False}
+r = {"application-identifier": "fixtureteam.com.example.fixture", "com.apple.developer.team-identifier": "fixtureteam",
+     "beta-reports-active": True, "get-task-allow": False}
 if os.path.exists(f + "/signed-rights.plist"):
     r.update(plistlib.load(open(f + "/signed-rights.plist", "rb")))
 if os.path.exists(f + "/export-drops"):
     r.pop("aps-environment", None)
 if os.path.exists(f + "/export-adds"):
-    r[open(f + "/export-adds").read().strip()] = True
+    for line in open(f + "/export-adds").read().split("\n"):
+        if line:
+            key, _, value = line.partition("=")
+            r[key] = value or True
 with zipfile.ZipFile(ipa, "w") as z:
     z.writestr("Payload/Phone.app/stub-rights.plist", plistlib.dumps(r))
 P
@@ -76,7 +80,7 @@ S
   mac_stub codesign <<'S'
 for last; do :; done
 case " $* " in
-  *" -d "*) cat "$last/stub-rights.plist" ;;
+  *" -d "*) [ -f "$F/codesign-silent" ] || cat "$last/stub-rights.plist" ;;
   *) p=; for a; do [ "$p" = --entitlements ] && cp "$a" "$F/signed-rights.plist"; p=$a; done ;;
 esac
 S
@@ -156,7 +160,8 @@ S
 case "$1" in
   --version) [ -s "$F/dotnet-version" ] || { echo "A compatible .NET SDK was not found." >&2; exit 155; }; cat "$F/dotnet-version" ;;
   workload) echo "Installed Workload Id"; cat "$F/workloads" ;;
-  msbuild) for a; do case "$a" in -getProperty:*) cat "$F/prop-${a#-getProperty:}" 2>/dev/null ;; esac; done; exit 0 ;;
+  msbuild) case "$*" in *CodesignEntitlements*) [ ! -f "$F/msbuild.exit" ] || exit "$(cat "$F/msbuild.exit")" ;; esac
+    for a; do case "$a" in -getProperty:*) cat "$F/prop-${a#-getProperty:}" 2>/dev/null ;; esac; done; exit 0 ;;
   restore) case "$2" in *Tests.csproj) [ ! -f "$F/test-restore.out" ] || { cat "$F/test-restore.out"; exit 1; } ;; esac
     [ ! -f "$F/restore.out" ] || { cat "$F/restore.out"; exit 1; } ;;
   build)
@@ -172,6 +177,7 @@ case "$1" in
     if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
     else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
     [ ! -f "$F/archive-leftover" ] || mkdir -p Phone.xcarchive/Products/Applications/Leftover.app
+    [ ! -f "$F/app-plugin" ] || mkdir -p "$app/$(cat "$F/app-plugin")"
     [ ! -f "$F/app-framework" ] || mkdir -p "$app/Frameworks/libSkiaSharp.framework"
     mkdir -p "$app"; if [ -f "$F/app-extra" ]; then touch "$app/$(cat "$F/app-extra")"; fi
     python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver"
