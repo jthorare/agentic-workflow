@@ -108,6 +108,9 @@ internal sealed class HomeRowsViewModel : ObservableObject
     /// <summary>Raised before filters or Clear filters hide, carrying the filters that will stay offered so the page can hand keyboard focus off first.</summary>
     internal event EventHandler<HomeFiltersHidingEventArgs>? FiltersHiding;
 
+    /// <summary>Gets a value indicating whether an open row stands for an agent at its limit, whose words change with the time.</summary>
+    internal bool HasLimitedRow => _open.Exists(static r => string.Equals(r.Row.Kind, "agent-limited", StringComparison.Ordinal));
+
     /// <summary>Shows one read of Home in place of what the page held; the split and the filters stay. A row in two pages is listed once.</summary>
     /// <param name="pages">Every page of the read, in order.</param>
     /// <param name="now">The time the ages count to, in the owner's time zone.</param>
