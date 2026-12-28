@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
@@ -12,6 +14,7 @@ public sealed class BoardCardDetailsSaveTests
 {
     private static readonly Uri _url = new("http://127.0.0.1:7480");
     private readonly FakeSindriApi _server = new();
+    private readonly FakeTimeProvider _clock = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -42,7 +45,7 @@ public sealed class BoardCardDetailsSaveTests
         hub.SelectCard(card);
         card.DueText = "2026-12-24";
 
-        await hub.SaveOpenCard();
+        await OnAHeldThread(hub.SaveOpenCard);
 
         Assert.Equal("2026-12-24", Assert.Single(_server.DetailSaves).Due);
     }
@@ -123,7 +126,7 @@ public sealed class BoardCardDetailsSaveTests
         var (hub, card) = await Opened();
         card.TitleText = "A better title";
 
-        await hub.SaveOpenCard();
+        await OnAHeldThread(hub.SaveOpenCard);
 
         Assert.Equal("A better title", Assert.Single(_server.DetailSaves).Title);
     }
@@ -223,7 +226,7 @@ public sealed class BoardCardDetailsSaveTests
         card.TitleText = "The best title";
         await hub.SaveDetails(card, Token);
 
-        var quitting = hub.SaveOpenCard();
+        var quitting = OnAHeldThread(hub.SaveOpenCard);
         Assert.Single(_server.DetailSaves);
         answer.SetResult();
         await quitting;
@@ -239,7 +242,7 @@ public sealed class BoardCardDetailsSaveTests
         card.TitleText = "The best title";
         hub.CloseDetail();
 
-        var quitting = hub.SaveOpenCard();
+        var quitting = OnAHeldThread(hub.SaveOpenCard);
         Assert.Single(_server.DetailSaves);
         answer.SetResult();
         await quitting;
@@ -269,24 +272,72 @@ public sealed class BoardCardDetailsSaveTests
         Assert.Equal(["already scoped", was], _server.DetailSaves.Select(static s => s.Notes), StringComparer.Ordinal);
     }
 
-    // The shutdown holds the UI thread, so what this save posts back to it never runs.
+    [Fact]
+    public async Task Quitting_sends_what_waits_anyway_when_the_older_save_stays_unanswered()
+    {
+        var (hub, card) = await Opened();
+        _ = RenamingAsTheAppEnds(hub, card);
+        card.TitleText = "The best title";
+        await hub.SaveDetails(card, Token);
+
+        var quitting = OnAHeldThread(hub.SaveOpenCard);
+        _clock.Advance(TimeSpan.FromMilliseconds(600));
+        Assert.Single(_server.DetailSaves);
+        _clock.Advance(TimeSpan.FromMilliseconds(100));
+        await quitting.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);
+
+        Assert.Equal(["A better title", "The best title"], _server.DetailSaves.Select(static s => s.Title), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_redraw_that_fails_does_not_stop_later_saves()
+    {
+        var (hub, card) = await Opened();
+        var failed = false;
+        void Fail(object? sender, PropertyChangedEventArgs e)
+        {
+            if (string.Equals(e.PropertyName, nameof(BoardCardViewModel.Notes), StringComparison.Ordinal))
+            {
+                failed = true;
+                throw new InvalidOperationException("a view failed");
+            }
+        }
+
+        card.PropertyChanged += Fail;
+        var board = BoardSamples.Typical;
+        _server.SeedBoards(board with { Cards = [.. board.Cards.Select(c => string.Equals(c.Card.Id, card.Id, StringComparison.Ordinal) ? c with { Card = c.Card with { Notes = "from an agent" } } : c)] });
+        _ = await Record.ExceptionAsync(() => hub.Refresh(_url, Token));
+        card.PropertyChanged -= Fail;
+        Assert.True(failed);
+
+        card.LabelsText = "typed after";
+        await hub.SaveDetails(card, Token);
+
+        Assert.Equal("typed after", Assert.Single(_server.DetailSaves).Labels);
+    }
+
+    // The shutdown holds the UI thread, so what is posted back to it never runs.
     private TaskCompletionSource RenamingAsTheAppEnds(BoardHubViewModel hub, BoardCardViewModel card)
     {
         var answer = new TaskCompletionSource();
         _server.HoldBoardCall($"details {card.Id}", answer.Task);
         card.TitleText = "A better title";
+        _ = OnAHeldThread(() => hub.SaveDetails(card, Token));
+        return answer;
+    }
+
+    private static Task OnAHeldThread(Func<Task> start)
+    {
         var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new HeldThread());
         try
         {
-            _ = hub.SaveDetails(card, Token);
+            return start();
         }
         finally
         {
             SynchronizationContext.SetSynchronizationContext(previous);
         }
-
-        return answer;
     }
 
     private sealed class HeldThread : SynchronizationContext
@@ -309,7 +360,7 @@ public sealed class BoardCardDetailsSaveTests
     private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card)> Opened()
     {
         _server.SeedBoards(BoardSamples.Typical);
-        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: _clock);
         await hub.Refresh(_url, Token);
         var card = hub.Columns.SelectMany(static c => c.All).First(static c => c.Id.StartsWith("crd_", StringComparison.Ordinal));
         hub.SelectCard(card);
