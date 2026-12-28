@@ -34,11 +34,11 @@ public sealed class StandingInstructionsTests : IDisposable
         var store = new FileStandingInstructions(new FakeSindriHome(_home));
         var board = BoardId.From("brd-1");
 
-        _ = await store.Write(board: null, "general", Token);
-        _ = await store.Write(board, "of the board", Token);
+        _ = await store.Write(board: null, "general", baseVersion: null, Token);
+        _ = await store.Write(board, "of the board", baseVersion: null, Token);
         var both = (await store.Read(board, Token)).Value;
         var alone = (await store.Read(board: null, Token)).Value;
-        _ = await store.Write(board, string.Empty, Token);
+        _ = await store.Write(board, string.Empty, baseVersion: null, Token);
         var cleared = (await store.Read(board, Token)).Value;
 
         Assert.Equal(("general", "of the board"), (both.All, both.Board));
