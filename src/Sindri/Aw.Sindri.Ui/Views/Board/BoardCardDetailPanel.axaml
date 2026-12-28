@@ -41,11 +41,11 @@
               <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" />
             </Border>
             <!-- What the ended agent step said last (issue 6762): it opens over the panel, so the terminal keeps its height -->
-            <Button x:Name="DetailLastMessage" Grid.Column="1" Classes="accent-link" Content="{Binding LastMessageText}" IsVisible="{Binding HasLastMessage}"
+            <Button x:Name="DetailLastMessageButton" Grid.Column="1" Classes="accent-link" Content="{Binding LastMessageText}" IsVisible="{Binding HasLastMessage}"
                     Padding="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding LastMessageText}">
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
-                  <StackPanel DataContext="{Binding LastMessage}" x:DataType="board:StepMessageViewModel" Spacing="8" Width="480" AutomationProperties.Name="{Binding HeadingText}">
+                  <StackPanel DataContext="{Binding LastMessage}" x:DataType="board:StepMessageViewModel" Spacing="8" Width="420" AutomationProperties.Name="{Binding HeadingText}">
                     <TextBlock Classes="body-strong" Text="{Binding TitleText}" IsVisible="{Binding HasTitle}" TextWrapping="Wrap" />
                     <TextBlock Classes="caption subtle" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
                     <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasText}">

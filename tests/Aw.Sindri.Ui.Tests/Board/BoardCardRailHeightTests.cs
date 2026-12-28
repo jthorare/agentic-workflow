@@ -192,7 +192,7 @@ public sealed class BoardCardRailHeightTests : FrameHost
         card.LastMessage = message;
         Settle(window);
 
-        var open = Named<Button>(panel, "DetailLastMessage");
+        var open = Named<Button>(panel, "DetailLastMessageButton");
         Assert.True(open.IsEffectivelyVisible);
         Assert.Equal(before, panel.ChatTerminal.Bounds);
         Assert.True(panel.ChatTerminal.IsKeyboardFocusWithin);
@@ -204,6 +204,8 @@ public sealed class BoardCardRailHeightTests : FrameHost
         Assert.True(flyout.IsOpen);
         var text = Assert.IsType<Control>(flyout.Content, exactMatch: false).GetVisualDescendants().OfType<SelectableTextBlock>().Single(static t => string.Equals(t.Name, "LastMessageText", StringComparison.Ordinal));
         Assert.Equal(message.Text, text.Text);
+        Settle(window);
+        Assert.All(text.GetVisualAncestors().OfType<ScrollViewer>(), static s => Assert.True(s.Extent.Width <= s.Viewport.Width, string.Create(CultureInfo.InvariantCulture, $"the message is {s.Extent.Width} wide in a popup of {s.Viewport.Width}")));
         FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"card-last-message-open-{width}"));
         Assert.Equal(before, panel.ChatTerminal.Bounds);
     });
