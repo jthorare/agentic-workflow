@@ -37,13 +37,23 @@ internal sealed partial class ChatTalk
             (_conversation, _typedFor) = (kept.Conversation, kept.TypedFor);
             foreach (var message in kept.Messages)
             {
-                _lines.Hold(ChatBubble.Kept(message, _clock, Again, Subject));
+                _lines.Hold(ChatBubble.Kept(message, _clock, Again, Forget, Subject));
             }
 
             Draft = kept.Draft;
         }
 
         _memory = memory;
+    }
+
+    // takes a message away that can't be sent again; what was typed stays in the transcript if it arrived
+    private void Forget(ChatBubble bubble)
+    {
+        if (bubble.CanDismiss)
+        {
+            _lines.Drop(bubble);
+            Keep();
+        }
     }
 
     /// <summary>Stops keeping: the page is gone, and another one of the same chat may write now.</summary>

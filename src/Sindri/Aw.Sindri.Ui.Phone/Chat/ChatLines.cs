@@ -38,7 +38,7 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     private int Held => All.OfType<ChatBubble>().Count() - _open.Count;
 
     /// <summary>Gets a value indicating whether a message of yours should turn up in the transcript any moment.</summary>
-    internal bool Expects => _open.Exists(b => clock.GetUtcNow() - b.Tried < _soon);
+    internal bool Expects => _open.Exists(b => clock.GetUtcNow() - b.LastTried < _soon);
 
     /// <summary>Whether a message of yours is not in the transcript yet.</summary>
     /// <param name="bubble">Its bubble.</param>

@@ -17,7 +17,13 @@ internal sealed partial class SessionTab
                     : SessionWords.Away;
             }
 
-            return WhyNoBox() ?? Fate();
+            var (fate, why) = (Fate(), WhyNoBox());
+            if (fate is null || why is null)
+            {
+                return fate ?? why;
+            }
+
+            return $"{fate} · {why}";
         }
     }
 

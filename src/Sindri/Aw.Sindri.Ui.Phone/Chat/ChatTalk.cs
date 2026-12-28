@@ -191,7 +191,7 @@ internal sealed partial class ChatTalk : ObservableObject
             return;
         }
 
-        var bubble = ChatBubble.Mine(ChatBubble.NewId(_clock), ChatWords.OneLine(Draft).Trim(), _clock, Again);
+        var bubble = ChatBubble.Mine(ChatBubble.NewId(_clock), ChatWords.OneLine(Draft).Trim(), _clock, Again, Forget);
         _lines.Hold(bubble);
         Draft = string.Empty;
         await Post(bubble, conversation).ConfigureAwait(true);
@@ -244,7 +244,7 @@ internal sealed partial class ChatTalk : ObservableObject
         else if (Is(sent.Error.Code, Subject.IdTooOld ?? string.Empty))
         {
             // why: the text may have arrived, and a new id would type it a second time
-            bubble.Say(Subject.LookThere, doubtful: true);
+            bubble.GiveUp(Subject.LookThere);
         }
         else
         {

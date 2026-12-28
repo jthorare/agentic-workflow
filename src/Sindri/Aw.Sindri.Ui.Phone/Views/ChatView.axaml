@@ -125,6 +125,7 @@
                     <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" />
                     <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}"
                             IsEnabled="{Binding $parent[v:ChatView].((c:ChatTalk)DataContext).CanRetry}" />
+                    <Button Classes="phone small" Content="Dismiss" AutomationProperties.Name="Dismiss this message" Command="{Binding Dismiss}" IsVisible="{Binding CanDismiss}" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.DataTemplates>

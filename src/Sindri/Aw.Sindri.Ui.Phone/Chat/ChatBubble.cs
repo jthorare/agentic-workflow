@@ -80,8 +80,11 @@ internal sealed class ChatBubble : ObservableObject
     /// <summary>Gets what takes it away.</summary>
     public PhoneCommand Dismiss { get; private init; } = new(static () => { });
 
-    /// <summary>Gets when it was sent last.</summary>
+    /// <summary>Gets when it was sent first: the transcript may hold it from then on.</summary>
     internal DateTimeOffset Tried { get; private set; }
+
+    /// <summary>Gets when it was sent last: an answer is due for a while after that.</summary>
+    internal DateTimeOffset LastTried { get; private set; }
 
     /// <summary>Gets a value indicating whether nobody knows yet that it arrived.</summary>
     internal bool IsUnsettled => CanRetry || IsDoubtful || IsRefused || string.Equals(_mark, ChatWords.Sending, StringComparison.Ordinal);
@@ -99,11 +102,23 @@ internal sealed class ChatBubble : ObservableObject
     /// <param name="text">The text.</param>
     /// <param name="clock">Tells when it was sent.</param>
     /// <param name="retry">Sends it again.</param>
+    /// <param name="dismiss">Takes it away.</param>
     /// <returns>The bubble.</returns>
-    internal static ChatBubble Mine(string id, string text, TimeProvider clock, Func<ChatBubble, Task> retry)
+    internal static ChatBubble Mine(string id, string text, TimeProvider clock, Func<ChatBubble, Task> retry, Action<ChatBubble>? dismiss = null)
     {
         ChatBubble? made = null;
-        made = new ChatBubble(yours: true, text, clock.GetUtcNow(), clock) { Id = id, Retry = new PhoneCommand(() => made is { } bubble ? retry(bubble) : Task.CompletedTask) };
+        made = new ChatBubble(yours: true, text, clock.GetUtcNow(), clock)
+        {
+            Id = id,
+            Retry = new PhoneCommand(() => made is { } bubble ? retry(bubble) : Task.CompletedTask),
+            Dismiss = new PhoneCommand(() =>
+            {
+                if (made is { } bubble)
+                {
+                    dismiss?.Invoke(bubble);
+                }
+            }),
+        };
         return made;
     }
 
@@ -111,16 +126,19 @@ internal sealed class ChatBubble : ObservableObject
     /// <param name="kept">What was kept of it.</param>
     /// <param name="clock">Knows the time.</param>
     /// <param name="retry">Sends it again.</param>
+    /// <param name="dismiss">Takes it away.</param>
     /// <param name="subject">What is special about the other side.</param>
     /// <returns>The bubble.</returns>
-    internal static ChatBubble Kept(KeptMessage kept, TimeProvider clock, Func<ChatBubble, Task> retry, ChatSubject subject)
+    internal static ChatBubble Kept(KeptMessage kept, TimeProvider clock, Func<ChatBubble, Task> retry, Action<ChatBubble> dismiss, ChatSubject subject)
     {
-        var bubble = Mine(kept.Id ?? string.Empty, kept.Text, clock, retry);
-        (bubble.Id, bubble.Tried, bubble._at) = (kept.Id, kept.Tried, kept.Tried);
+        var bubble = Mine(kept.Id ?? string.Empty, kept.Text, clock, retry, dismiss);
+        (bubble.Id, bubble.Tried, bubble.LastTried, bubble._at) = (kept.Id, kept.Tried, kept.Tried, kept.Tried);
         // why: the computer's clock and the phone's differ a little
         bubble._since = kept.Tried - TimeSpan.FromMinutes(2);
         var mark = kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal) ? subject.Lost : kept.Mark;
         bubble.Say(mark, kept.CanRetry || kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal), kept.Id is not null);
+        // why: only an id that is too old leaves a kept message with an id, this mark and no retry
+        bubble.CanDismiss = subject.IdTooOld is not null && !bubble.CanRetry && string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
         return bubble;
     }
 
@@ -164,7 +182,20 @@ internal sealed class ChatBubble : ObservableObject
         (_mark, Caption, CanRetry) = (mark, Told(mark), canRetry);
         IsDoubtful = doubtful;
         IsRefused = mark?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
-        Tried = Tried == default && string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal) ? _clock.GetUtcNow() : Tried;
+        CanDismiss = false;
+        if (string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal))
+        {
+            LastTried = _clock.GetUtcNow();
+            Tried = Tried == default ? LastTried : Tried;
+        }
+    }
+
+    /// <summary>Says that it may be there and can't be sent again, so a tap may take it away.</summary>
+    /// <param name="mark">The words.</param>
+    internal void GiveUp(string mark)
+    {
+        Say(mark, doubtful: true);
+        CanDismiss = true;
     }
 
     /// <summary>The transcript holds it.</summary>
