@@ -73,8 +73,8 @@ public sealed class WorktreesCachedTests
         var pressed = page.Rows[1];
         var asking = pressed.Ask(Token);
 
-        await page.Refresh(_url, Token);   // the page's own read ends first and makes new rows
-        Assert.NotSame(pressed, page.Rows[1]);
+        await page.Refresh(_url, Token);   // the page's own read ends first
+        Assert.Same(pressed, page.Rows[1]);   // and the tree keeps its row (issue 7118)
         _server.ReadWorktreesGate.SetResult();
         await asking;
 

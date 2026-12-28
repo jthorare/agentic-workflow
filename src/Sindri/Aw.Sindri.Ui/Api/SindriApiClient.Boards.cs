@@ -90,6 +90,14 @@ internal sealed partial class SindriApiClient
         Call<CardWakeResult>(api, HttpMethod.Post, BoardRoutes.Wake, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 
     /// <inheritdoc />
+    public Task<Result<CardMergeView>> GetCardMerge(Uri api, string card, CancellationToken cancellationToken) =>
+        Call<CardMergeView>(api, HttpMethod.Get, BoardRoutes.CardMergeLook(card), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<CardMergeResult>> MergeBoardCard(Uri api, CardMergeBody body, CancellationToken cancellationToken) =>
+        Call<CardMergeResult>(api, HttpMethod.Post, BoardRoutes.CardMerge, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
     public Task<Result<CardPictureKeptView>> KeepCardPicture(Uri api, string card, byte[] png, CancellationToken cancellationToken) =>
         Call<CardPictureKeptView>(api, HttpMethod.Post, BoardRoutes.Attachments, cancellationToken, new CallOptions(Content: AwJson.Serialize(new KeepCardPictureBody(card, "page.png", png), Json)));
 
