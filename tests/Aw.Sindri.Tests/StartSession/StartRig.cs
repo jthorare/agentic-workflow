@@ -59,7 +59,7 @@ internal sealed class StartRig : IDisposable
             new StartPreflight(Base.Profiles, Catalog, Checks, Host),
             new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock),
             new StartRecord(Choices, Base.Store, Base.Held, Base.Events, Gate),
-            Host, book, Base.Callers);
+            Host, book, Base.Callers, Host, Gate, Base.Clock);
 
     public Features.RemoveSessionWorktree.RemoveSessionWorktreeService RemoveService() => new(Book, Worktrees, Base.Callers, Host, new OpenGate(), Removals);
 
