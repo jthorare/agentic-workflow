@@ -10,6 +10,22 @@ internal sealed class PhoneFile : IPhoneStore
         NSSearchPath.GetDirectories(NSSearchPathDirectory.ApplicationSupportDirectory, NSSearchPathDomain.User)[0], "computers.json");
 
     /// <inheritdoc />
+    public string? ChatFolder
+    {
+        get
+        {
+            var folder = Path.Combine(Path.GetDirectoryName(_path) ?? string.Empty, "chats");
+            _ = Directory.CreateDirectory(folder);
+            using var url = NSUrl.FromFilename(folder);
+            _ = url.SetResource(NSUrl.IsExcludedFromBackupKey, NSNumber.FromBoolean(value: true));
+            return folder;
+        }
+    }
+
+    /// <inheritdoc />
+    public void ForgetChats(string computer) => ChatFile.Forget(ChatFolder, computer);
+
+    /// <inheritdoc />
     public PhoneData Load() => PhoneStorage.Load(_path, TimeProvider.System);
 
     /// <inheritdoc />
