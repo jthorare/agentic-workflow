@@ -16,7 +16,9 @@ internal static class PageText
     /// <returns>The line; empty when nothing visible is left.</returns>
     internal static string Clean(string? text, int most)
     {
-        return text is null || most < 0 ? string.Empty : text;
+        // why: twice, because a key of many lines is known by its line breaks and a key with invisible characters in it only without them
+        var raw = Scrubbed(text is { Length: >= ScriptLimit } ? WithoutLastWord(text[..ScriptLimit]) : text ?? string.Empty);
+        return Short(Unfenced(Scrubbed(BoardText.Clean(raw))), most);
     }
 
     private static string Scrubbed(string text) => Redactor.Default.Scrub(text).Text;

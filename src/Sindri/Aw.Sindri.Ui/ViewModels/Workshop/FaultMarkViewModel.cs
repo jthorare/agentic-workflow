@@ -15,6 +15,9 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
 {
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(2);
 
+    private (double Across, double Down)? _next;
+    private bool _looking;
+    private int _round;
 
     /// <summary>Raised when marking ends, so the page takes the keyboard again.</summary>
     public event EventHandler? Stopped;
@@ -82,12 +85,28 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
     /// <returns>When the boards are read.</returns>
     internal async Task Start(CancellationToken cancellationToken)
     {
-        throw new NotSupportedException();
+        if (IsMarking)
+        {
+            return;
+        }
+
+        (Problem, SentText, SentCard) = (string.Empty, string.Empty, null);
+        IsMarking = true;
+        await LoadBoards(cancellationToken).ConfigureAwait(true);
     }
 
     /// <summary>Turns marking off. The sentence stays for the next time.</summary>
     internal void Stop()
     {
+        if (!IsMarking)
+        {
+            return;
+        }
+
+        _round++;
+        _next = null;
+        (Part, Picture, Outline, Problem) = (null, null, null, string.Empty);
+        IsMarking = false;
         Stopped?.Invoke(this, EventArgs.Empty);
     }
 
@@ -98,7 +117,30 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
     /// <returns>When no point waits.</returns>
     internal async Task Hover(double across, double down, CancellationToken cancellationToken)
     {
-        throw new NotSupportedException();
+        _next = (across, down);
+        if (_looking)
+        {
+            return;
+        }
+
+        _looking = true;
+        try
+        {
+            while (_next is var (x, y) && IsMarking && !HasPart)
+            {
+                _next = null;
+                var round = _round;
+                var part = await Ask(x, y, cancellationToken).ConfigureAwait(true);
+                if (round == _round && !HasPart)
+                {
+                    Outline = part?.Box;
+                }
+            }
+        }
+        finally
+        {
+            _looking = false;
+        }
     }
 
     /// <summary>Marks the part under a point, and takes the picture.</summary>
@@ -108,7 +150,27 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
     /// <returns>True when a part is marked.</returns>
     internal async Task<bool> Mark(double across, double down, CancellationToken cancellationToken)
     {
-        throw new NotSupportedException();
+        if (!IsMarking || IsSending)
+        {
+            return false;
+        }
+
+        var round = ++_round;
+        var part = await Ask(across, down, cancellationToken).ConfigureAwait(true);
+        var picture = part is null ? null : await TakePicture(cancellationToken).ConfigureAwait(true);
+        if (round != _round)
+        {
+            return false;   // why: Esc or a newer click came first
+        }
+
+        Problem = part is null ? Labels.FaultNoPart : string.Empty;
+        if (part is null)
+        {
+            return false;
+        }
+
+        (Part, Picture, Outline) = (part, picture, part.Box);
+        return true;
     }
 
     private async Task<MarkedPart?> Ask(double across, double down, CancellationToken cancellationToken) =>

@@ -17,7 +17,23 @@ public sealed record PagePicture(ReadOnlyMemory<byte> Png, ReadOnlyMemory<byte> 
     {
         get
         {
-            return false;
+            var pixels = Pixels.Span;
+            var count = pixels.Length / PixelBytes;
+            if (Png.Length == 0 || count == 0)
+            {
+                return true;
+            }
+
+            var first = pixels[..PixelBytes];
+            var (lit, differs) = (0, false);
+            for (var i = 0; i < count; i++)
+            {
+                var pixel = pixels.Slice(i * PixelBytes, PixelBytes);
+                differs |= !pixel.SequenceEqual(first);
+                lit += IsLit(pixel) ? 1 : 0;
+            }
+
+            return !differs || lit * (long)OneIn < count;
         }
     }
 

@@ -10,6 +10,8 @@ internal sealed partial class FaultMarkViewModel
 
     private static readonly FaultTarget _newCard = new(Card: null, Labels.FaultNewCard);
 
+    private FaultSender? _sender;
+
     /// <summary>Opens a card in the app; null where the page can't, and then no button for it shows.</summary>
     internal Action<string>? OpenCard { get; init; }
 
@@ -137,7 +139,40 @@ internal sealed partial class FaultMarkViewModel
     /// <returns>When the answer is in.</returns>
     internal async Task Send(bool start, CancellationToken cancellationToken)
     {
-        throw new NotSupportedException();
+        if (!CanSend || Part is not { } part || Board is not { } board)
+        {
+            return;
+        }
+
+        if (url() is not { } address)
+        {
+            Problem = Labels.FaultNotConnected;
+            return;
+        }
+
+        (IsSending, Problem) = (true, string.Empty);
+        try
+        {
+            var fault = new MarkedFault(Sentence, part, Picture);
+            var sender = _sender ??= new FaultSender(api);
+            var sent = Target.Card is { } card
+                ? await sender.ToAgent(address, card, fault, cancellationToken).ConfigureAwait(true)
+                : await sender.NewCard(address, board.Id, fault, start, cancellationToken).ConfigureAwait(true);
+            if (sent.IsError)
+            {
+                Problem = Labels.BoardActionFailed("send the fault", sent.Error);
+                return;
+            }
+
+            _sender = null;
+            Sentence = string.Empty;
+            (SentText, SentCard) = (sent.Value.Line, sent.Value.Card);
+            Stop();
+        }
+        finally
+        {
+            IsSending = false;
+        }
     }
 
     private void SendChanged()

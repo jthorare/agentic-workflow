@@ -22,14 +22,14 @@ public sealed class PagePartScriptEngineTests
         Assert.SkipUnless(File.Exists(playwright[engine].ExecutablePath), $"Playwright's {engine} is not installed on this computer");
         await using var browser = await playwright[engine].LaunchAsync();
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 900 } });
-        await page.RouteAsync("http://localhost:5173/**", static route => route.FulfillAsync(new() { ContentType = "text/html", Path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "part-page.html") }));
+        _ = await page.RouteAsync("http://localhost:5173/**", static route => route.FulfillAsync(new() { ContentType = "text/html", Path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "part-page.html") }));
         _ = await page.GotoAsync("http://localhost:5173/shop/checkout?token=in-the-query#frag");
         await page.FillAsync("#pw", Secret);
         await page.FillAsync("#card", Secret);
         await page.FillAsync("#note", Secret);
         await page.FillAsync("#rich", Secret);
-        await page.EvaluateAsync("document.querySelector('#scroller').scrollTop = 1000");
-        await page.EvaluateAsync("new Promise(done => setTimeout(() => { window.seen.length = 0; done(); }, 200))");
+        _ = await page.EvaluateAsync("document.querySelector('#scroller').scrollTop = 1000");
+        _ = await page.EvaluateAsync("new Promise(done => setTimeout(() => { window.seen.length = 0; done(); }, 200))");
 
         var scrolled = await page.EvaluateAsync<int>("document.querySelector('#scroller').scrollTop");
 
@@ -59,7 +59,7 @@ public sealed class PagePartScriptEngineTests
     {
         var typed = new[] { await Raw(page, "#pw"), await Raw(page, "#card"), await Raw(page, "#note"), await Raw(page, "#rich") };
         Assert.All(typed, static answer => Assert.DoesNotContain(Secret, answer, StringComparison.Ordinal));
-        Assert.Equal(["Password", "Card number", "Note", ""], typed.Select(static answer => MarkedPart.Read(answer)?.Name));
+        Assert.Equal(["Password", "Card number", "Note", ""], typed.Select(static answer => MarkedPart.Read(answer)?.Name), StringComparer.Ordinal);
         Assert.Equal("password", MarkedPart.Read(typed[0])?.Type);
         Assert.DoesNotContain("abcdefghij", (await Part(page, "#two")).Name, StringComparison.Ordinal);
         Assert.DoesNotContain("in-the-query", await Raw(page, "#pay"), StringComparison.Ordinal);

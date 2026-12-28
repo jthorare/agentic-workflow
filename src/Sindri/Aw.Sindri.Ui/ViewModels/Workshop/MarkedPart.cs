@@ -51,7 +51,27 @@ internal sealed record MarkedPart(string Tag, string Name, string Path, PartBox 
     /// <returns>The part, or null.</returns>
     internal static MarkedPart? Read(string? answer)
     {
-        return null;
+        if (answer is null or { Length: 0 or > MaxAnswer })
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(answer);
+            // why: some engines give a text back as a JSON string
+            return document.RootElement.ValueKind == JsonValueKind.String ? Read(document.RootElement.GetString()) : Of(document.RootElement);
+        }
+        catch (JsonException)
+        {
+            // why: the page can answer anything, and what is no JSON names no part
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            // why: a JSON string with half a character in it can't be read as text
+            return null;
+        }
     }
 
     private static MarkedPart? Of(JsonElement root)

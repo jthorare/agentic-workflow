@@ -69,7 +69,7 @@ public sealed class FaultMarkViewModelTests
     public async Task A_chosen_card_gets_one_line_for_its_agent_and_no_new_card()
     {
         await MarkPart();
-        Assert.Equal([Labels.FaultNewCard, "Checkout is slow"], _marking.Targets.Select(static t => t.Text));
+        Assert.Equal([Labels.FaultNewCard, "Checkout is slow"], _marking.Targets.Select(static t => t.Text), StringComparer.Ordinal);
         _marking.Target = _marking.Targets[1];
         _marking.Sentence = "This button\ndoes nothing";
 
@@ -172,7 +172,7 @@ public sealed class FaultMarkViewModelTests
             await _marking.Send(start: false, Token);
         }
 
-        Assert.NotEqual(_server.AddedCards[0].LocalKey, _server.AddedCards[1].LocalKey);
+        Assert.NotEqual(_server.AddedCards[0].LocalKey, _server.AddedCards[1].LocalKey, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class FaultMarkViewModelTests
     public async Task While_the_page_answers_only_the_newest_point_waits()
     {
         await _marking.Start(Token);
-        var first = new TaskCompletionSource<string?>();
+        var first = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _page.Answer = () => first.Task;
         var looking = _marking.Hover(0.1, 0.1, Token);
         await _marking.Hover(0.2, 0.2, Token);
@@ -218,7 +218,7 @@ public sealed class FaultMarkViewModelTests
         first.SetResult(null);
         await looking;
 
-        Assert.Equal(["(0.100000, 0.100000)", "(0.300000, 0.300000)"], _page.Asked);
+        Assert.Equal(["(0.100000, 0.100000)", "(0.300000, 0.300000)"], _page.Asked, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public sealed class FaultMarkViewModelTests
     {
         await _marking.Start(Token);
         _marking.Sentence = "Half a sen";
-        var late = new TaskCompletionSource<string?>();
+        var late = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _page.Answer = () => late.Task;
         var marked = _marking.Mark(0.1, 0.1, Token);
         var stopped = 0;
@@ -243,7 +243,7 @@ public sealed class FaultMarkViewModelTests
     public async Task A_page_that_never_answers_is_given_up_after_two_seconds()
     {
         await _marking.Start(Token);
-        _page.Answer = static () => new TaskCompletionSource<string?>().Task;
+        _page.Answer = static () => new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously).Task;
         var marked = _marking.Mark(0.1, 0.1, Token);
 
         _clock.Advance(TimeSpan.FromSeconds(2));

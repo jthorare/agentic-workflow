@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.ViewModels.Workshop;
 
@@ -24,7 +23,7 @@ public sealed class MarkedPartTests
 
     [Fact]
     public void An_answer_that_comes_as_a_JSON_string_is_read_too() =>
-        Assert.Equal("Pay now", Read(JsonSerializer.Serialize(PartAnswers.PayButton)).Name);
+        Assert.Equal("Pay now", Read(PartAnswers.Quoted(PartAnswers.PayButton)).Name);
 
     [Theory]
     [InlineData(null)]

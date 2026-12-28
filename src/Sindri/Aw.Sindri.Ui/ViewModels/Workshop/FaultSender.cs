@@ -25,7 +25,27 @@ internal sealed class FaultSender(ISindriApi api)
     /// <returns>The card, or why there is none that holds the fault.</returns>
     internal async Task<Result<FaultSent>> NewCard(Uri url, string board, MarkedFault fault, bool start, CancellationToken cancellationToken)
     {
-        throw new NotSupportedException();
+        var message = NewCardMessage.Of(fault.Sentence);
+        var added = await api.AddBoardCard(url, new AddBoardCardBody(board, message.Title, LocalKey: _key), cancellationToken).ConfigureAwait(true);
+        if (added.IsError)
+        {
+            return added.Error;
+        }
+
+        if (added.Value.Card is not { } card)
+        {
+            return SindriUiErrors.BadAnswer.With("the answer names no card");
+        }
+
+        var (path, lost) = await Keep(url, card.Id, fault.Picture, cancellationToken).ConfigureAwait(true);
+        var saved = await api.SetBoardCardDetails(url, new SetBoardCardDetailsBody(card.Id, FaultText.Notes(message.Notes, fault.Part, path), Priority: null, Due: null, Labels: null), cancellationToken).ConfigureAwait(true);
+        if (saved.IsError)
+        {
+            return saved.Error;
+        }
+
+        var line = start ? await Start(url, card.Id, cancellationToken).ConfigureAwait(true) : Labels.FaultCardMade;
+        return new FaultSent(card.Id, line + lost);
     }
 
     /// <summary>Tells the agent of a card about the fault.</summary>
@@ -36,7 +56,9 @@ internal sealed class FaultSender(ISindriApi api)
     /// <returns>The card, or why the agent didn't get it.</returns>
     internal async Task<Result<FaultSent>> ToAgent(Uri url, string card, MarkedFault fault, CancellationToken cancellationToken)
     {
-        throw new NotSupportedException();
+        var (path, lost) = await Keep(url, card, fault.Picture, cancellationToken).ConfigureAwait(true);
+        var woke = await Wake(url, card, FaultText.Message(fault.Sentence, fault.Part, path), cancellationToken).ConfigureAwait(true);
+        return woke.IsError ? woke.Error : new FaultSent(card, Labels.FaultTold(woke.Value.Outcome) + lost);
     }
 
     // why: the card is made and holds the fault, so an agent that doesn't start is a line and no failure

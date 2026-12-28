@@ -38,7 +38,9 @@ public sealed class MarkLayerViewTests
         Assert.Equal("(0.250000, 0.500000)", _page.Asked[^1]);
         Assert.True(marking.HasPart);
         var outline = Find<Border>(window, "MarkOutline");
-        Assert.Equal(new Rect(100, 200, 40, 20), new Rect(Canvas.GetLeft(outline), Canvas.GetTop(outline), outline.Width, outline.Height));
+        Assert.Equal(new Point(100, 200), new Point(Canvas.GetLeft(outline), Canvas.GetTop(outline)));
+        Assert.Equal(40, outline.Width, 6);
+        Assert.Equal(20, outline.Height, 6);
         FrameFile.Save(window, "workshop-fault-marked");
     });
 
