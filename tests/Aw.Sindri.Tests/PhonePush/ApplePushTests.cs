@@ -290,6 +290,22 @@ public sealed class ApplePushTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_reason_is_kept_while_the_tries_go_on()
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        _clock.Held = true;
+        _apple.Next.Enqueue((503, """{"reason":"ServiceUnavailable"}"""));
+        var sending = Sender().Send(Phone, new PushNote(1, "tap-1"), cancel.Token).AsTask();
+        await _clock.Waiting.WaitAsync(Cancel);
+
+        var kept = _folder.Refusal.Read();
+        await cancel.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sending);
+        Assert.Equal(["ServiceUnavailable"], kept);
+    }
+
+    [Fact]
     public async Task An_unreachable_Apple_is_tried_for_10_minutes()
     {
         var closed = await FakeApple.Start();
