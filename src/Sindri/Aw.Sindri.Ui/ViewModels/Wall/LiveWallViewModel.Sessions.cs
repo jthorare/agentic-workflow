@@ -88,12 +88,8 @@ internal sealed partial class LiveWallViewModel
 
     private void RebuildVisible()
     {
-        VisiblePanes.Clear();
-        foreach (var pane in Panes.Where(MatchesFilter))
-        {
-            VisiblePanes.Add(pane);
-        }
-
+        // why: a pane taken out and put back gets a new view, and the old one takes the keyboard with it (issue 7082)
+        Patch.To(VisiblePanes, [.. Panes.Where(MatchesFilter)]);
         RefillRows();
 
         if (ActivePane is null || !VisiblePanes.Contains(ActivePane))

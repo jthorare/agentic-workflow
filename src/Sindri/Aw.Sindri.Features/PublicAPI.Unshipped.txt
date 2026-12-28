@@ -5649,8 +5649,8 @@ static Aw.Sindri.Features.StartSession.StartSessionRequest.operator !=(Aw.Sindri
 static Aw.Sindri.Features.StartSession.StartSessionRequest.operator ==(Aw.Sindri.Features.StartSession.StartSessionRequest? left, Aw.Sindri.Features.StartSession.StartSessionRequest? right) -> bool
 Aw.Sindri.Features.StartSession.StartedSession
 Aw.Sindri.Features.StartSession.StartedSession.<Clone>$() -> Aw.Sindri.Features.StartSession.StartedSession!
-Aw.Sindri.Features.StartSession.StartedSession.StartedSession(Aw.Sindri.Core.Ids.SessionId Id, Aw.Sindri.Core.Ids.ActId ActId, string! State, Aw.Sindri.Features.StartSession.StartedHost! Host) -> void
-Aw.Sindri.Features.StartSession.StartedSession.Deconstruct(out Aw.Sindri.Core.Ids.SessionId Id, out Aw.Sindri.Core.Ids.ActId ActId, out string! State, out Aw.Sindri.Features.StartSession.StartedHost! Host) -> void
+Aw.Sindri.Features.StartSession.StartedSession.StartedSession(Aw.Sindri.Core.Ids.SessionId Id, Aw.Sindri.Core.Ids.ActId ActId, string! State, Aw.Sindri.Features.StartSession.StartedHost? Host = null) -> void
+Aw.Sindri.Features.StartSession.StartedSession.Deconstruct(out Aw.Sindri.Core.Ids.SessionId Id, out Aw.Sindri.Core.Ids.ActId ActId, out string! State, out Aw.Sindri.Features.StartSession.StartedHost? Host) -> void
 Aw.Sindri.Features.StartSession.StartedSession.Equals(Aw.Sindri.Features.StartSession.StartedSession? other) -> bool
 Aw.Sindri.Features.StartSession.StartedSession.Id.get -> Aw.Sindri.Core.Ids.SessionId
 Aw.Sindri.Features.StartSession.StartedSession.Id.init -> void
@@ -5658,7 +5658,7 @@ Aw.Sindri.Features.StartSession.StartedSession.ActId.get -> Aw.Sindri.Core.Ids.A
 Aw.Sindri.Features.StartSession.StartedSession.ActId.init -> void
 Aw.Sindri.Features.StartSession.StartedSession.State.get -> string!
 Aw.Sindri.Features.StartSession.StartedSession.State.init -> void
-Aw.Sindri.Features.StartSession.StartedSession.Host.get -> Aw.Sindri.Features.StartSession.StartedHost!
+Aw.Sindri.Features.StartSession.StartedSession.Host.get -> Aw.Sindri.Features.StartSession.StartedHost?
 Aw.Sindri.Features.StartSession.StartedSession.Host.init -> void
 override Aw.Sindri.Features.StartSession.StartedSession.Equals(object? obj) -> bool
 override Aw.Sindri.Features.StartSession.StartedSession.GetHashCode() -> int
@@ -5718,8 +5718,8 @@ static Aw.Sindri.Features.GetLastStart.GetLastStartRequest.operator !=(Aw.Sindri
 static Aw.Sindri.Features.GetLastStart.GetLastStartRequest.operator ==(Aw.Sindri.Features.GetLastStart.GetLastStartRequest? left, Aw.Sindri.Features.GetLastStart.GetLastStartRequest? right) -> bool
 Aw.Sindri.Features.GetLastStart.LastStartView
 Aw.Sindri.Features.GetLastStart.LastStartView.<Clone>$() -> Aw.Sindri.Features.GetLastStart.LastStartView!
-Aw.Sindri.Features.GetLastStart.LastStartView.LastStartView(string? Repo, string? Agent) -> void
-Aw.Sindri.Features.GetLastStart.LastStartView.Deconstruct(out string? Repo, out string? Agent) -> void
+Aw.Sindri.Features.GetLastStart.LastStartView.LastStartView(string? Repo, string? Agent, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.GetLastStart.LastStartRepo!>! Repos, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.GetLastStart.LastStartAgent!>! Agents) -> void
+Aw.Sindri.Features.GetLastStart.LastStartView.Deconstruct(out string? Repo, out string? Agent, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.GetLastStart.LastStartRepo!>! Repos, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.GetLastStart.LastStartAgent!>! Agents) -> void
 Aw.Sindri.Features.GetLastStart.LastStartView.Equals(Aw.Sindri.Features.GetLastStart.LastStartView? other) -> bool
 Aw.Sindri.Features.GetLastStart.LastStartView.Repo.get -> string?
 Aw.Sindri.Features.GetLastStart.LastStartView.Repo.init -> void
@@ -7051,9 +7051,11 @@ Aw.Sindri.Features.Boards.ReplyToCardResponse.Note.init -> void
 Aw.Sindri.Features.Boards.ReplyToCardResponse.ReplyId.get -> Aw.Sindri.Core.Ids.BoardReplyId
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.<Clone>$() -> Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest!
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Agent.get -> string?
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Agent.init -> void
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Card.get -> string!
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Card.init -> void
-Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Deconstruct(out string! Card, out string? Notes, out string? Priority, out string? Due, out string? Labels) -> void
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Deconstruct(out string! Card, out string? Notes, out string? Priority, out string? Due, out string? Labels, out string? Agent) -> void
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Due.get -> string?
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Due.init -> void
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Equals(Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest? other) -> bool
@@ -7063,7 +7065,7 @@ Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Notes.get -> string?
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Notes.init -> void
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Priority.get -> string?
 Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Priority.init -> void
-Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.SetBoardCardDetailsRequest(string! Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null) -> void
+Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.SetBoardCardDetailsRequest(string! Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null) -> void
 override Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.Equals(object? obj) -> bool
 override Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.GetHashCode() -> int
 override Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest.ToString() -> string!
@@ -7198,3 +7200,41 @@ Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Held.get -> bool
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Held.init -> void
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.Deconstruct(out Aw.Sindri.Core.Ids.AttachmentId Id, out string! Path, out bool Held) -> void
 Aw.Sindri.Features.KeepAttachment.KeepAttachmentResponse.KeepAttachmentResponse(Aw.Sindri.Core.Ids.AttachmentId Id, string! Path, bool Held = false) -> void
+Aw.Sindri.Features.GetLastStart.LastStartView.Repos.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.GetLastStart.LastStartRepo!>!
+Aw.Sindri.Features.GetLastStart.LastStartView.Repos.init -> void
+Aw.Sindri.Features.GetLastStart.LastStartView.Agents.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Features.GetLastStart.LastStartAgent!>!
+Aw.Sindri.Features.GetLastStart.LastStartView.Agents.init -> void
+Aw.Sindri.Features.GetLastStart.LastStartRepo
+Aw.Sindri.Features.GetLastStart.LastStartRepo.<Clone>$() -> Aw.Sindri.Features.GetLastStart.LastStartRepo!
+Aw.Sindri.Features.GetLastStart.LastStartRepo.LastStartRepo(string! Name, bool Onboarded) -> void
+Aw.Sindri.Features.GetLastStart.LastStartRepo.Deconstruct(out string! Name, out bool Onboarded) -> void
+Aw.Sindri.Features.GetLastStart.LastStartRepo.Equals(Aw.Sindri.Features.GetLastStart.LastStartRepo? other) -> bool
+Aw.Sindri.Features.GetLastStart.LastStartRepo.Name.get -> string!
+Aw.Sindri.Features.GetLastStart.LastStartRepo.Name.init -> void
+Aw.Sindri.Features.GetLastStart.LastStartRepo.Onboarded.get -> bool
+Aw.Sindri.Features.GetLastStart.LastStartRepo.Onboarded.init -> void
+override Aw.Sindri.Features.GetLastStart.LastStartRepo.Equals(object? obj) -> bool
+override Aw.Sindri.Features.GetLastStart.LastStartRepo.GetHashCode() -> int
+override Aw.Sindri.Features.GetLastStart.LastStartRepo.ToString() -> string!
+static Aw.Sindri.Features.GetLastStart.LastStartRepo.operator !=(Aw.Sindri.Features.GetLastStart.LastStartRepo? left, Aw.Sindri.Features.GetLastStart.LastStartRepo? right) -> bool
+static Aw.Sindri.Features.GetLastStart.LastStartRepo.operator ==(Aw.Sindri.Features.GetLastStart.LastStartRepo? left, Aw.Sindri.Features.GetLastStart.LastStartRepo? right) -> bool
+Aw.Sindri.Features.GetLastStart.LastStartAgent
+Aw.Sindri.Features.GetLastStart.LastStartAgent.<Clone>$() -> Aw.Sindri.Features.GetLastStart.LastStartAgent!
+Aw.Sindri.Features.GetLastStart.LastStartAgent.LastStartAgent(Aw.Sindri.Core.Launch.AgentId Id, string! Label, bool Installed, bool SignedIn, string! SignInCommand) -> void
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Deconstruct(out Aw.Sindri.Core.Launch.AgentId Id, out string! Label, out bool Installed, out bool SignedIn, out string! SignInCommand) -> void
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Equals(Aw.Sindri.Features.GetLastStart.LastStartAgent? other) -> bool
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Id.get -> Aw.Sindri.Core.Launch.AgentId
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Id.init -> void
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Label.get -> string!
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Label.init -> void
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Installed.get -> bool
+Aw.Sindri.Features.GetLastStart.LastStartAgent.Installed.init -> void
+Aw.Sindri.Features.GetLastStart.LastStartAgent.SignedIn.get -> bool
+Aw.Sindri.Features.GetLastStart.LastStartAgent.SignedIn.init -> void
+Aw.Sindri.Features.GetLastStart.LastStartAgent.SignInCommand.get -> string!
+Aw.Sindri.Features.GetLastStart.LastStartAgent.SignInCommand.init -> void
+override Aw.Sindri.Features.GetLastStart.LastStartAgent.Equals(object? obj) -> bool
+override Aw.Sindri.Features.GetLastStart.LastStartAgent.GetHashCode() -> int
+override Aw.Sindri.Features.GetLastStart.LastStartAgent.ToString() -> string!
+static Aw.Sindri.Features.GetLastStart.LastStartAgent.operator !=(Aw.Sindri.Features.GetLastStart.LastStartAgent? left, Aw.Sindri.Features.GetLastStart.LastStartAgent? right) -> bool
+static Aw.Sindri.Features.GetLastStart.LastStartAgent.operator ==(Aw.Sindri.Features.GetLastStart.LastStartAgent? left, Aw.Sindri.Features.GetLastStart.LastStartAgent? right) -> bool

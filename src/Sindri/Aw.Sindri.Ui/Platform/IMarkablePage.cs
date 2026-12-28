@@ -12,8 +12,9 @@ public interface IMarkablePage
     /// <returns>The text, as it is or as a JSON string; null when no page is open or it didn't answer.</returns>
     public Task<string?> Run(string script, CancellationToken cancellationToken);
 
-    /// <summary>Takes a picture of the page as it is drawn now, without anything of Sindri's.</summary>
+    /// <summary>Takes a picture of the page as it is drawn now, with a frame round the marked part (<see cref="PagePicture.Of"/>).</summary>
+    /// <param name="marked">Where the marked part stands.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The picture, or null when none can be taken.</returns>
-    public Task<PagePicture?> Picture(CancellationToken cancellationToken);
+    public Task<PagePicture?> Picture(PartBox marked, CancellationToken cancellationToken);
 }

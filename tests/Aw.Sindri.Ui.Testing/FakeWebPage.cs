@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.Testing;
 
 /// <summary>A page of <see cref="FakeWebEngine"/>. Its calls are kept as words; <see cref="Follow"/> is a link on the page, <see cref="Say"/> an answer of the engine.</summary>
-internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage
+internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage, IMarkablePage
 {
     private readonly TaskCompletionSource _gone = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<string> _calls = [];
@@ -12,6 +12,15 @@ internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage
 
     /// <inheritdoc />
     public event EventHandler<WebPageEventArgs>? Changed;
+
+    /// <summary>What a script in the page answers; nothing by itself.</summary>
+    public string? Answer { get; set; }
+
+    /// <summary>The picture of the page; none by itself.</summary>
+    public PagePicture? Shows { get; set; }
+
+    /// <summary>When set, the picture comes with it instead of <see cref="Shows"/>.</summary>
+    public Task<PagePicture?>? Takes { get; set; }
 
     /// <summary>What was asked of the page, in order.</summary>
     public IReadOnlyList<string> Calls => _calls;
@@ -51,6 +60,12 @@ internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage
             Say(WebPageStep.Refused, address.AbsoluteUri);
         }
     }
+
+    /// <inheritdoc />
+    public Task<string?> Run(string script, CancellationToken cancellationToken) => Task.FromResult(IsClosed ? null : Answer);
+
+    /// <inheritdoc />
+    public Task<PagePicture?> Picture(PartBox marked, CancellationToken cancellationToken) => Takes ?? Task.FromResult(IsClosed ? null : Shows);
 
     /// <inheritdoc />
     public void Reload() => _calls.Add("reload");

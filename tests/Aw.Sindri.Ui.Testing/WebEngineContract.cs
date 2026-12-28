@@ -34,6 +34,21 @@ public abstract class WebEngineContract
     });
 
     [Fact]
+    public Task A_page_that_is_not_there_yet_or_no_more_has_no_answer_and_no_picture() => OnUi(async () =>
+    {
+        var page = Ready().Open(static _ => true);
+        var reads = page as IMarkablePage;
+        Expect.True(reads is not null);
+        Expect.True(await reads!.Run("'here'", TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
+        Expect.True(await reads.Picture(default, TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
+
+        await page.Close().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        Expect.True(await reads.Run("'here'", TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
+        Expect.True(await reads.Picture(default, TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
+    });
+
+    [Fact]
     public Task A_page_that_may_not_open_its_first_address_stays_empty() => OnUi(async () =>
     {
         List<Uri> asked = [];

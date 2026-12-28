@@ -1,7 +1,5 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Infrastructure.Workflows;
 using Temporalio.Common;
-using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -18,7 +16,7 @@ public sealed class CommandGateCutHistoryTests
     public async Task A_history_with_a_cut_command_replays(string fixture)
     {
         var json = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Workflows", "Fixtures", fixture), TestContext.Current.CancellationToken);
-        var replayer = new WorkflowReplayer(new WorkflowReplayerOptions().AddWorkflow<GraphWorkflow>().AddWorkflow<GraphIterationWorkflow>());
+        var replayer = GraphReplay.Replayer();
 
         var result = await replayer.ReplayWorkflowAsync(WorkflowHistory.FromJson("recorded", json), throwOnReplayFailure: false, TestContext.Current.CancellationToken);
 

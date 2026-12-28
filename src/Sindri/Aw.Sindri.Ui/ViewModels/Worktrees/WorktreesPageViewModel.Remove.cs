@@ -44,19 +44,18 @@ internal sealed partial class WorktreesPageViewModel
             return;
         }
 
-        // why by id: a list read that ended meanwhile made new rows, and the question still belongs on this tree's row, where the person looks
-        var at = Rows.Select(static (r, i) => (r, i)).Where(p => string.Equals(p.r.View.WorktreeId, row.View.WorktreeId, StringComparison.Ordinal)).Select(static p => (int?)p.i).FirstOrDefault() ?? -1;
+        // why by id: a list read that ended meanwhile may have made a new row for this tree, and the question belongs on the row the person sees
+        var shown = Rows.FirstOrDefault(r => string.Equals(r.View.WorktreeId, row.View.WorktreeId, StringComparison.Ordinal));
         var now = read.Value.Worktrees.FirstOrDefault(w => string.Equals(w.WorktreeId, row.View.WorktreeId, StringComparison.Ordinal));
-        if (at < 0 || now is null)
+        if (shown is null || now is null)
         {
             await Refresh(url, cancellationToken).ConfigureAwait(true);   // the tree is gone
             return;
         }
 
-        var fresh = Row(now);
-        Rows[at] = fresh;
-        fresh.AskRemove();
-        Focus(fresh);
+        shown.Update(now);
+        shown.AskRemove();
+        Focus(shown);
     }
 
     // A remove: the API's refusal keeps the row and shows in the banner; one that worked reads the list again and moves focus to the row that took its place.
