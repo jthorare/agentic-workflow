@@ -221,10 +221,11 @@ public sealed partial class ComputerLink
 
         var round = _box.Round;
         _dialer.Pace.Began();
-        var outcome = await _dialer.Dial(new DialPlan(SshSignIn.WithKey(signer), MayPair: false), stored, cancellationToken).ConfigureAwait(false);
+        var plan = new DialPlan(SshSignIn.WithKey(signer), MayPair: false);
+        var outcome = await _dialer.Dial(plan, stored, cancellationToken).ConfigureAwait(false);
         return _wasUp && outcome is { Live: null, HostKey: null, Failure: { } failure } && LinkRules.Retries(failure, attempt: 1)
             ? GoOn(outcome.Detail ?? string.Empty, failure, round, keyRefused: false)
-            : Finish(outcome);
+            : Finish(await ThroughStart(outcome, plan, stored, cancellationToken).ConfigureAwait(false));
     }
 
     // The keeper's reconnect takes over from the failed dial. The state comes first: the keeper's own next word must not be overwritten.

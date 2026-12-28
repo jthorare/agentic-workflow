@@ -22,13 +22,22 @@ namespace Aw.Sindri.Host.Commands;
 /// 'sindri serve': the control plane in the foreground (what bare 'sindri' starts detached, and what launchd will keep
 /// alive). It chooses the port and checks its loopback listener is configured (nothing is bound yet), then takes the
 /// lease, so a second serve is refused before it binds the port; then it listens, records the endpoint, and runs until a
-/// stop request, SIGTERM/SIGINT or a lost lease. A failure to listen records the stop and releases the lease. SIGHUP is
+/// stop request, SIGTERM/SIGINT or a lost lease. A failure to listen records the stop, releases the lease and stops what had started. SIGHUP is
 /// ignored so closing the terminal doesn't stop it. Once the lease is taken (so a refused second serve never replaces the
 /// running one's token) it mints the per-start human token, and the stop removes it beside control.json (only while it is still this start's token); serve drops it again on the way out for a stop that had no lease or whose removal failed. Every
 /// in-process call runs as the caller 'service:host', the only place that caller is set (API spec §2.1).
 /// </summary>
 internal static class ServeCommand
 {
+    /// <summary>Takes another session's marks out of this process (issue 6944): the one that started Sindri is not the one any child works for.</summary>
+    internal static void DropSessionMarks()
+    {
+        foreach (var name in SessionMarks.Of([.. Environment.GetEnvironmentVariables().Keys.Cast<string>()]))
+        {
+            Environment.SetEnvironmentVariable(name, value: null);
+        }
+    }
+
     internal static async Task<int> Run(Func<string, string?> environment, TimeProvider clock, TextWriter error, Action<IServiceCollection>? configure = null)
     {
         using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, static c => c.Cancel = true);
@@ -126,13 +135,29 @@ internal static class ServeCommand
         {
             _ = await Call<StopProcessRequest, StopProcessResponse>(app, new StopProcessRequest(StopReason.PortInUse)).ConfigureAwait(false);
             await error.WriteLineAsync($"{SindriErrors.PortInUse.Code} {e.Message} (fix: free the port, or set AW_SINDRI_PORT)").ConfigureAwait(false);
+            await StopWhatStarted(app, error).ConfigureAwait(false);
             return false;
         }
         catch (Exception e)   // a hosted service refused to start (ServeListenerCheck among them): never leave the lease held
         {
             _ = await Call<StopProcessRequest, StopProcessResponse>(app, new StopProcessRequest(StopReason.ListenFailed)).ConfigureAwait(false);
             await error.WriteLineAsync($"{SindriErrors.PortInUse.Code} serve couldn't start listening: {e.Message} (fix: see the log above; run sindri doctor)").ConfigureAwait(false);
+            await StopWhatStarted(app, error).ConfigureAwait(false);
             return false;
+        }
+    }
+
+    /// <summary>Stops the hosted services a failed start had already started, so none goes on writing into the home (#6949); bounded, and a failure to stop is only logged.</summary>
+    private static async Task StopWhatStarted(WebApplication app, TextWriter error)
+    {
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try
+        {
+            await app.StopAsync(bound.Token).ConfigureAwait(false);
+        }
+        catch (Exception e)   // the start already failed: its message and exit code stand
+        {
+            await error.WriteLineAsync($"sindri: stopping after the failed start also failed: {e.Message}").ConfigureAwait(false);
         }
     }
 
@@ -174,7 +199,7 @@ internal static class ServeCommand
         await runtime.WaitForWorker(CancellationToken.None).ConfigureAwait(false);   // bounded, and a worker fault is the worker's to log
         await EndLaunchedSessions(app).ConfigureAwait(false);   // the sessions a stop ends (issue 6025) end, each recorded, before the record and the lease go; a stop request has ended them already
 
-        if (app.Services.GetRequiredService<HeldLease>().Current is not null)
+        if (app.Services.GetRequiredService<HeldLease>().Owned is not null)
         {
             _ = await Call<StopProcessRequest, StopProcessResponse>(app, new StopProcessRequest(StopReason.Signal)).ConfigureAwait(false);
         }

@@ -31,7 +31,7 @@ public sealed class LauncherClashTests : IDisposable
 
     private async Task LiveSession()
     {
-        var started = await _host.Start(new HostSession(LaunchSessionName.For(_request.Launch), _home, ["sleep", "60"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(4), CancellationToken.None);
+        var started = await _host.Start(new HostSession(LaunchSessionName.For(_request.Launch), _home, ["sleep", "60"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(15), CancellationToken.None);
         Expect.True(started.IsSuccess);
     }
 

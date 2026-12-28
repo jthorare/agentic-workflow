@@ -67,6 +67,22 @@ public sealed class InMemorySindriStore(TimeProvider clock, IProcessProbe probe)
     }
 
     /// <inheritdoc/>
+    public ValueTask<Result<LeaseGrant>> Reclaim(LeaseGrant expired, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var now = clock.GetUtcNow();
+            var decision = LeaseDecision.Reclaim(_row, expired, now);
+            if (decision.IsSuccess)
+            {
+                _row = new LeaseRow(decision.Value.Holder, decision.Value.Epoch, now, decision.Value.ExpiresAt, Released: false);
+            }
+
+            return ValueTask.FromResult(decision);
+        }
+    }
+
+    /// <inheritdoc/>
     public ValueTask<Result<Unit>> Release(LeaseGrant grant, CancellationToken cancellationToken)
     {
         lock (_gate)

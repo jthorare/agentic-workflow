@@ -4,6 +4,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Testing;
@@ -124,14 +125,20 @@ public sealed partial class CardReplyServiceTests
 
         // why: a card whose agent runs in a terminal never reaches the run store, the ledger or the event factory
         var targets = new CardReplyTargets(new OneLaunch(running, w.Views), null!, null!, null!, new NoInput(), w.Files);
-        var live = new CardLiveAgent(targets, w.Wakes, w.Delivery, new OneLaunch(over: w.Views), w.Files, new PassThroughScrubber());
+        var live = new CardLiveAgent(targets, w.Wakes, w.Delivery, new OneLaunch(over: w.Views), w.Files, new PassThroughScrubber(), new CardAgentStarts(new CardAgentResume(new OneLaunch(running), w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old), w.Wakes, new PassThroughScrubber()));
         return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
 
     /// <summary>A terminal in scroll mode, or one whose state nobody knows: it takes no line.</summary>
     private sealed class NoInput : ICardReplyTerminal
     {
-        public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(TerminalInput.Scrolled);
+
+        public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
+        public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+        public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(false);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => throw new NotSupportedException();
     }

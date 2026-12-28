@@ -19,4 +19,13 @@ public sealed record NewCardWake(BoardCardId Card, string Request, string Hash, 
 
     /// <summary>The seat's number the sender saw, or null: another number sends nothing.</summary>
     public long? Expect { get; init; }
+
+    /// <summary>The agent a person chose with this message (issue 6916), or null. Not stored: the card keeps it.</summary>
+    public string? Agent { get; init; }
+
+    /// <summary>The repo a person named for a card that has none, for its first agent. Not stored.</summary>
+    public string? Repo { get; init; }
+
+    /// <summary>Whether the caller may start a card's first agent: the owner, the paired phone or an agent session. Not stored.</summary>
+    public bool MayStart { get; init; }
 }

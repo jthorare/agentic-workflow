@@ -13,6 +13,7 @@ Everything here is an agent default unless it says "owner decision".
 | D | The result of a stage | work W12 | templates, the card's Mate, linux (run page may show it) |
 | E | The check for public text | work W1 | all three teams may run it; `work` must |
 | F | A mission and its stages | work (types and routes), W26 (the service) | work (board, review page, chat), mac (phone, later) |
+| G | Who may remove a card | work | all |
 
 ## A. The status line of a card
 
@@ -54,17 +55,21 @@ Owner decision: a card's Mate merges on its own only where the owner allowed it 
 
 - Board: `merge` is `ask` (default) or `alone`. Card: `inherit` (default), `ask` or `alone`. The card wins.
 - `POST /sindri/boards/{board}/merge-permission` and `POST /sindri/board-cards/merge-permission`. Class `owner`: an agent session gets `SND-AUTH-002`, except on a mission's card, through the mission's own route. A paired phone may read it, not change it.
-- `POST /sindri/board-cards/merge` with `{card | pull, head, requestId}` is the only merge step in Sindri. A card, the review page and a mission (W29) use it. A pull request without a card always counts as `ask`. Effect `checked` (seam 5 of `linux/seams.md`): before it merges, it reads whether the pull request already merged.
+- `POST /sindri/board-cards/merge` with `{card, pull, base, head, requestId}` is the only merge step in Sindri. A card, the review page and a mission (W29) use it. A pull request without a card always counts as `ask`. Effect `checked` (seam 5 of `linux/seams.md`): before it merges, it reads whether the pull request already merged.
 
-It merges when all of these hold at that moment. Otherwise it answers `409` with every reason, each with a plain sentence:
+Built so far: the owner's press on a card, with the pull request, base and head the app showed. Not built: a pull request without a card, drag to Done (`how`), the merge permission, the list of `reasons`, and replay by `requestId` (a repeated press answers as merged when the pull request merged at that head).
+
+It merges when all of these hold at that moment. Otherwise it answers with the first reason, in a plain sentence:
 
 | Code | Reason |
 |---|---|
 | `SND-MERGE-001` | The permission is `ask` and the call is not the owner's own press on Merge or drag to Done. |
-| `SND-MERGE-002` | `head` is not the head of the pull request now. |
-| `SND-MERGE-003` | The review readiness decision for this head is `held`. Holds its reasons. |
+| `SND-MERGE-002` | `head`, `base` or `pull` is not what the card has now. |
+| `SND-MERGE-003` | No finished review of this head: an approval by somebody who can write to the repository (no bot), or a verified review receipt. Or changes were asked for. |
 | `SND-MERGE-004` | The card has an open question. |
-| `SND-BOARD-003` | Hands-off or removed (exists today). |
+| `SND-MERGE-005` | Draft, conflict, checks not green, none, or none that ran to a pass, no single open pull request, or one outside the board's repository (a board without a repository merges nothing). |
+| `SND-MERGE-006` | The forge's answer was lost and the pull request can't be read, so it may have merged. |
+| `SND-BOARD-003` | Hands-off or removed. |
 
 Each merge records who allowed it: the owner's press or drag, or the permission, its date and who gave it. The request says which in `how` (`press`, the default, or `drag`); it counts only on the owner's own call. Each entry of `reasons` holds `code`, `reason` and, for the review's own reasons, `details`.
 
@@ -123,6 +128,11 @@ It prints the file, the line and the rule. It never prints the text it found.
 | `mergeSetBy`, `card`, `pull`, `why` | may be absent |
 
 Writes: `POST .../approve`, `pause`, `resume`, `cancel` with `{version}`, `POST .../retry` with `{version, stage}`, and `PUT .../merge` with `{version, merge}` and exactly one of `stage` or `wave`. Approve accepts the first plan or the proposed revision. Resume lets a paused mission go on. Approve, resume and cancel are the owner's: an agent session, the Mate included, gets `SND-MISSION-013`. Missions are closed to a paired phone; opening reads, pause and cancel is a later change with `linux`.
+
+## G. Who may remove a card
+
+Owner decision: a card's own agent never removes that card (#6774). The home Mate, other agents, the owner and a paired phone may.
+`POST /sindri/board-cards/archive` with `archived: true`, `sindri board card remove` and `board_card_remove` answer the card's own agent `SND-AUTH-002`. A restore is not refused. A Cursor agent, or a sandboxed Antigravity agent, isn't refused over MCP yet, because its calls don't name its launch, and neither is an Antigravity agent that calls the plain `sindri` server where it isn't denied; its `sindri` command is refused. Who counts as the card's agent is in `docs/csharp/sindri.md`, "Remove from board and restore".
 
 ## Shared files
 

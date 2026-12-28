@@ -1,4 +1,6 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 
@@ -18,31 +20,16 @@ public sealed class BoardCardWakerTests
         var woken = await rig.Red();
 
         Assert.Equal(BoardWakeBranch.Told, woken.Value.Branch);
-        var sent = Assert.Single(rig.Replies.Sent);
-        Assert.Equal(card.Value, sent.Card);
-        Assert.Contains(BoardWakeRig.Pr, sent.Text, StringComparison.Ordinal);
-        Assert.Contains(BoardWakeRig.Sha, sent.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain(sent.Text, char.IsControl);   // a terminal takes one line
+        var sent = Assert.Single(rig.Live.Messages);
+        Assert.Equal((card, "pr-event", "service:workflow", false), (sent.Card, sent.Source, sent.Actor, sent.MayStart));
+        Assert.Contains(BoardWakeRig.Pr, sent.Payload, StringComparison.Ordinal);
+        Assert.Contains(BoardWakeRig.Sha, sent.Payload, StringComparison.Ordinal);
+        Assert.DoesNotContain(sent.Payload, char.IsControl);   // a terminal takes one line
     }
 
+    // The queue keeps one message per card and key, so a step the engine runs again must ask with the same key and id.
     [Fact]
-    public async Task The_runs_agent_is_told_though_a_person_linked_one_of_their_own()
-    {
-        using var rig = await BoardWakeRig.Start();
-        var card = await rig.Card();
-        await rig.Agent(await rig.StageRun(card, "build"), "build");
-        await rig.PersonsAgent(card);
-
-        _ = await rig.Red();
-
-        var runs = await rig.Destination(card, automatic: true);
-        Assert.NotEqual(await rig.Destination(card, automatic: false), runs, StringComparer.Ordinal);
-        Assert.Equal(runs, Assert.Single(rig.Replies.Sent).ExpectedTarget);
-    }
-
-    // The reply path never sends one id twice, so a step the engine runs again must ask with the same id.
-    [Fact]
-    public async Task The_same_run_asks_with_the_same_reply_id_and_another_run_with_another_one()
+    public async Task The_same_commit_asks_with_the_same_key_and_another_commit_with_another_one()
     {
         using var rig = await BoardWakeRig.Start();
         await rig.LinkedAgent(await rig.Card());
@@ -53,9 +40,10 @@ public sealed class BoardCardWakerTests
         await rig.End(run, BoardWakeBranch.Told);
         _ = await rig.Red(BoardWakeRig.OtherSha);
 
-        Assert.Equal(3, rig.Replies.Sent.Count);
-        Assert.Equal(rig.Replies.Sent[0].Reply, rig.Replies.Sent[1].Reply);
-        Assert.NotEqual(rig.Replies.Sent[0].Reply, rig.Replies.Sent[2].Reply, StringComparer.Ordinal);
+        Assert.Equal(3, rig.Live.Messages.Count);
+        Assert.Equal("checks:" + BoardWakeRig.Sha, rig.Live.Messages[0].EventKey);
+        Assert.Equal((rig.Live.Messages[0].EventKey, rig.Live.Messages[0].Request), (rig.Live.Messages[1].EventKey, rig.Live.Messages[1].Request));
+        Assert.NotEqual(rig.Live.Messages[0].EventKey, rig.Live.Messages[2].EventKey, StringComparer.Ordinal);
     }
 
     [Theory]
@@ -71,7 +59,7 @@ public sealed class BoardCardWakerTests
 
         Assert.Equal(BoardWakeBranch.Skip, woken.Value.Branch);
         Assert.False(woken.Value.AskAgain);
-        Assert.Empty(rig.Replies.Sent);
+        Assert.Empty(rig.Live.Messages);
     }
 
     [Theory]
@@ -87,7 +75,7 @@ public sealed class BoardCardWakerTests
 
         Assert.Equal(BoardWakeBranch.Skip, woken.Value.Branch);
         Assert.True(woken.Value.AskAgain);
-        Assert.Empty(rig.Replies.Sent);
+        Assert.Empty(rig.Live.Messages);
     }
 
     [Theory]
@@ -128,6 +116,19 @@ public sealed class BoardCardWakerTests
         Assert.False(woken.Value.AskAgain);
     }
 
+    [Theory]
+    [InlineData("cancelled", BoardWakeBranch.Skip)]
+    [InlineData("timed_out", BoardWakeBranch.Start)]
+    public async Task A_head_whose_checks_were_only_cancelled_is_not_red(string conclusion, BoardWakeBranch branch)
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Checks = new PullChecks(PullChecksState.Failing, BoardWakeRig.Sha, ["build"], Passed: 0, Pending: 0, [new PullCheckRun("build", App: null, conclusion, BoardWakeRig.Sha)]);
+
+        Assert.Equal(branch, (await rig.Red()).Value.Branch);
+    }
+
     [Fact]
     public async Task A_stage_run_between_two_agents_gets_no_second_agent()
     {
@@ -166,20 +167,7 @@ public sealed class BoardCardWakerTests
 
         Assert.Equal(BoardWakeBranch.Skip, second.Value.Branch);
         Assert.False(second.Value.AskAgain);
-        _ = Assert.Single(rig.Replies.Sent);
-    }
-
-    [Fact]
-    public async Task An_uncertain_send_fails_the_wake_and_names_the_reserved_reply()
-    {
-        using var rig = await BoardWakeRig.Start();
-        await rig.LinkedAgent(await rig.Card());
-        rig.Replies.Outcome = "uncertain";
-
-        var woken = await rig.Red();
-
-        Assert.True(woken.IsError);
-        Assert.Contains(Assert.Single(rig.Replies.Sent).Reply, woken.Error.Message, StringComparison.Ordinal);
+        _ = Assert.Single(rig.Live.Messages);
     }
 
     [Fact]
@@ -224,15 +212,187 @@ public sealed class BoardCardWakerTests
     }
 
     [Fact]
-    public async Task An_agent_whose_terminal_takes_no_input_fails_the_step_and_starts_no_second_agent()
+    public async Task An_agent_that_takes_no_line_now_gets_no_second_agent_and_the_run_asks_again()
     {
         using var rig = await BoardWakeRig.Start();
         await rig.LinkedAgent(await rig.Card());
-        rig.Terminal.TakesInput = false;
+        rig.Live.Refusal = SindriErrors.WakeAgentUnreachable.With("kept");
 
         var woken = await rig.Red();
 
-        Assert.True(woken.IsError);
-        Assert.Empty(rig.Replies.Sent);
+        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Value.Branch, woken.Value.AskAgain));
+    }
+
+    [Fact]
+    public async Task A_lost_conversation_leaves_the_workflow_to_start_an_agent()
+    {
+        using var rig = await BoardWakeRig.Start();
+        await rig.LinkedAgent(await rig.Card());
+        rig.Live.Refusal = SindriErrors.LaunchNoSession.With("lost");
+
+        Assert.Equal(BoardWakeBranch.Start, (await rig.Red()).Value.Branch);
+    }
+
+    [Theory]
+    [InlineData(false, BoardWakeBranch.Start)]
+    [InlineData(null, BoardWakeBranch.Start)]   // the forge still computes: the event said it conflicts
+    [InlineData(true, BoardWakeBranch.Skip)]
+    public async Task Only_a_pull_request_that_does_not_merge_wakes_for_a_conflict(bool? mergeable, BoardWakeBranch branch)
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.ChecksState = PullChecksState.Passing;
+        pull.Mergeable = mergeable;
+        pull.BaseSha = "ba5e111";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
+
+        Assert.Equal(branch, (await rig.Conflict()).Branch);
+    }
+
+    [Fact]
+    public async Task A_conflict_wakes_once_per_head_and_base()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        pull.BaseSha = "ba5e111";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
+
+        var first = await rig.Conflict();
+        var same = await rig.Conflict();
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
+        var moved = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Start, BoardWakeBranch.Skip, BoardWakeBranch.Start), (first.Branch, same.Branch, moved.Branch));
+    }
+
+    [Fact]
+    public async Task A_conflict_against_a_newer_base_branch_wakes_again_even_when_pull_base_sha_stays()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        pull.BaseSha = "ba5e111";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
+
+        var first = await rig.Conflict();
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
+        var moved = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Start, BoardWakeBranch.Start), (first.Branch, moved.Branch));
+    }
+
+    [Fact]
+    public async Task A_newer_conflict_drops_an_older_waiting_conflict_line()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        await rig.LinkedAgent(card);
+        rig.Wakes.Waiting.Add(new CardWake(card, "kept-1", "hash", "conflict", CardWakeState.Waiting) { EventKey = $"conflict:{BoardWakeRig.Sha}:ba5e111" });
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
+
+        _ = await rig.Conflict();
+
+        Assert.Equal(["kept-1"], rig.Wakes.Cancelled);
+    }
+
+    [Fact]
+    public async Task A_closed_pull_request_ends_a_conflict_ask_without_reading_the_base_branch()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        pull.State = PullState.Closed;
+
+        var woken = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Skip, false), (woken.Branch, woken.AskAgain));
+        Assert.DoesNotContain("BranchHead", rig.Forge.Calls, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_conflict_ask_skips_and_asks_again_when_the_base_branch_cannot_be_read()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+
+        var woken = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
+        Assert.Empty((await rig.Wakes.Open(card, TestContext.Current.CancellationToken)).Value);
+    }
+
+    [Fact]
+    public async Task A_red_check_run_and_a_conflict_run_that_are_both_open_take_turns()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        rig.RedAndConflicting();
+        rig.Live.HasAgent = true;
+        var conflict = await rig.ConflictRun();
+        rig.Later();
+        var red = await rig.EventRun();
+
+        var newer = (await rig.Wake(red)).Value;
+        var older = (await rig.WakeConflict(conflict)).Value;
+        await rig.End(conflict, older.Branch);
+        var after = (await rig.Wake(red)).Value;
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (newer.Branch, newer.AskAgain));
+        Assert.Equal((BoardWakeBranch.Told, BoardWakeBranch.Told), (older.Branch, after.Branch));
+        Assert.Equal(2, rig.Live.Messages.Count);
+    }
+
+    [Fact]
+    public async Task A_run_of_the_other_workflow_that_already_woke_somebody_is_waited_for()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        rig.RedAndConflicting();
+        var conflict = await rig.ConflictRun();
+        rig.Later();
+        await rig.Left(await rig.EventRun(), BoardWakeBranch.Start);
+
+        var woken = (await rig.WakeConflict(conflict)).Value;
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
+    }
+
+    [Theory]
+    [InlineData("wait_ci", true)]
+    [InlineData("champion", false)]
+    public async Task A_conflict_waits_while_the_cards_run_waits_on_the_pull_request(string step, bool asksAgain)
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.StageRun(await rig.Card(), step);
+        rig.RedAndConflicting();
+
+        var woken = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Skip, asksAgain), (woken.Branch, woken.AskAgain));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_card_in_the_last_column_is_left_alone(bool conflict)
+    {
+        using var rig = await BoardWakeRig.Start();
+        await rig.Finish(await rig.Card());
+        rig.RedAndConflicting();
+        rig.Live.HasAgent = true;
+
+        var woken = conflict ? await rig.Conflict() : (await rig.Red()).Value;
+
+        Assert.Equal((BoardWakeBranch.Skip, false), (woken.Branch, woken.AskAgain));
+        Assert.Empty(rig.Live.Messages);
     }
 }

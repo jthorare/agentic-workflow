@@ -112,11 +112,11 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
 
     /// <summary>
     /// The launcher never puts the launch secret in a command line: it names a 0600 file (AW_SINDRI_LAUNCH_SECRET_FILE). The file is read once and deleted, and the
-    /// secret joins the environment the agent gets (and wrap's own proof). An AW_SINDRI_LAUNCH_SECRET already set wins; a missing or unreadable file means no secret.
+    /// secret joins the environment the agent gets (and wrap's own proof). The launch's own file wins over a value already set; a missing or unreadable file leaves the environment as it is.
     /// </summary>
     private static Func<string, string?> WithSecretFromFile(Func<string, string?> environment)
     {
-        if (environment("AW_SINDRI_LAUNCH_SECRET") is { Length: > 0 } || environment("AW_SINDRI_LAUNCH_SECRET_FILE") is not { Length: > 0 } path)
+        if (environment("AW_SINDRI_LAUNCH_SECRET_FILE") is not { Length: > 0 } path)
         {
             return environment;
         }
@@ -129,7 +129,7 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // no file, no secret: wrap says so and sends no heartbeats
+            return environment;   // no file: only a value already set, else wrap says so and sends no heartbeats
         }
 
         return name => string.Equals(name, "AW_SINDRI_LAUNCH_SECRET", StringComparison.Ordinal) ? secret : environment(name);
@@ -233,7 +233,7 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
 
     private async Task Exit(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)
     {
-        if (await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false) || _unsupervised || extras?.Confined is true || await ServeAnswers(cancellationToken).ConfigureAwait(false))
+        if (await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false) || _unsupervised || extras?.Confined is true || await ServeAnswers(launch, cancellationToken).ConfigureAwait(false))
         {
             return;   // reported, or a Sindri that answers refused it three times: the 120 s silence timer ends the session
         }
@@ -251,7 +251,7 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
                 return;   // the session was ended from outside (its terminal closed, or a stop of all agents): nobody waits for this report
             }
 
-            if (await ServeAnswers(cancellationToken).ConfigureAwait(false))
+            if (await ServeAnswers(launch, cancellationToken).ConfigureAwait(false))
             {
                 _ = await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false);
                 return;

@@ -24,8 +24,12 @@ internal static partial class BoardPipeline
         "    var links = card[\"links\"] as JsonArray;\n" +
         "    for (var i = (links?.Count ?? 0) - 1; i >= 0; i--)\n" +
         "    {\n" +
-        "        if (links![i]?[\"kind\"]?.GetValue<string>() is \"session\" or \"branch\"\n" +
-        "            && links[i]?[\"from\"]?.GetValue<string>()?.StartsWith(\"run \", StringComparison.Ordinal) == true)\n" +
+        "        var kind = links![i]?[\"kind\"]?.GetValue<string>();\n" +
+        "        var linkedBy = links[i]?[\"from\"]?.GetValue<string>();\n" +
+        // why 'run start': the run that starts again after 'revise' has the first run's picture of the card, and its own start linked it since (#6753).
+        // This step can't know its own run's id, so the start of any other run on the card doesn't count either
+        "        if (kind == \"run\" && linkedBy == \"run start\"\n" +
+        "            || kind is \"session\" or \"branch\" && linkedBy?.StartsWith(\"run \", StringComparison.Ordinal) == true)\n" +
         "            links.RemoveAt(i);\n" +
         "    }\n" +
         "}\n" +

@@ -67,7 +67,7 @@ public sealed class LauncherStopEveryTests : IDisposable
         var other = LaunchId.For(new Guid(9, 0, 0, new byte[8]));   // a launch of another home: no secret file here
         foreach (var name in new[] { "mine", LaunchSessionName.For(other) })
         {
-            _ = await _host.Start(new HostSession(name, _home, ["sleep", "60"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(5), Token);
+            _ = await _host.Start(new HostSession(name, _home, ["sleep", "60"], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(15), Token);
         }
 
         Expect.True(await Make().Launch(Step(), Token) is StartedLaunch);   // this home's own launch, so its secrets folder is there

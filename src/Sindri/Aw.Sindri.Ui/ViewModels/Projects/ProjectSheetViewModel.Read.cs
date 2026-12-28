@@ -91,6 +91,7 @@ internal sealed partial class ProjectSheetViewModel
         Links = [.. card.Links.Select(Link)];
         Sources = ProjectSourceText.Chips(card.Branches, card.Items, _itemTitles);
         Repos = [.. card.Repos.Select(Repo)];
+        DrawCounts(card);
         if (!keepPick || SelectedState is null)
         {
             SelectedState = StateChoices.FirstOrDefault(s => string.Equals(s.Value, card.State, StringComparison.Ordinal));
@@ -191,6 +192,7 @@ internal sealed partial class ProjectSheetViewModel
         (CanEdit, CanEditName, CanSetState, CanClearState, CanRemove, CanHide, CanUnhide) = (false, false, false, false, false, false, false);
         (CanEditSources, EditsInLinear, CanCreateBoard) = (false, false, false);
         (IsEditing, IsConflict, IsConfirmingRemove) = (false, false, false);
+        ClearCounts();
         ClearTarget();
         _itemTitles.Clear();
     }

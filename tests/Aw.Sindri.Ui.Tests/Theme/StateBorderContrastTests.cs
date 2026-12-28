@@ -25,14 +25,15 @@ public sealed class StateBorderContrastTests
     }
 
     /// <summary>
-    /// Reads a style selector's pseudo-classes. Required: the states a user must see (pressed, the focus family, checked, selected, and the .selected class). Exempt: :pointerover (hover is not a required state)
+    /// Reads a style selector's pseudo-classes. Required: the states a user must see (pressed, the focus family, checked, selected, and the classes that say selected). Exempt: :pointerover (hover is not a required state)
     /// and :disabled and :unavailable (an inactive component is outside WCAG 1.4.11; :unavailable is a picker row that stays focusable but cannot be taken, #3651). Functional :not, :is and :nth-child are not states themselves, but the states inside them count. Any other pseudo-class is Unknown.
     /// </summary>
     internal static class StateSelectors
     {
         private static readonly Regex _pseudo = new(@":(?<name>[a-zA-Z][\w-]*)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1));
 
-        private static readonly Regex _selectedClass = new(@"\.selected(?![\w-])", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        // The classes that say "this one is selected". Not every .active: on a board card it says that an agent works on it.
+        private static readonly Regex _selectedClass = new(@"\.(selected|current|board-detail-tab\.active|wall-pane\.active)(?![\w-])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1));
 
         private static readonly HashSet<string> _required = new(StringComparer.Ordinal) { "pressed", "focus", "focus-visible", "focus-within", "checked", "selected" };
 
@@ -142,6 +143,12 @@ public sealed class StateBorderContrastTests
 
     private const double NonText = 3;
 
+    private const string Presenter = " /template/ ContentPresenter#PART_ContentPresenter";
+
+    // The selected borders that are set on the button's presenter (#7065): the scan has to read every one.
+    private static readonly string[] _selectedOnPresenter =
+        ["Button.board-side-item.selected", "Button.board-detail-tab.active", "Button.segment.selected", "Button.review-board.selected", "Button.tour-dot.current"];
+
     private static readonly TokenFile _tokens = TokenFile.Load();
 
     private static readonly Regex _brush = new(@"^\{(?:Dynamic|Static)Resource (?<key>Brush\.[\w.]+)\}$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -179,7 +186,7 @@ public sealed class StateBorderContrastTests
         var keys = borders.Select(b => b.Key).ToHashSet(StringComparer.Ordinal);
         Assert.Contains("Brush.Clickable.PressedBorder", keys);
         Assert.Contains("Brush.PrimaryHover", keys);
-        Assert.Contains(borders, b => b.Where.EndsWith(": Button.segment.selected", StringComparison.Ordinal));
+        Assert.All(_selectedOnPresenter, selector => Assert.Contains(borders, b => b.Where.EndsWith(": " + selector + Presenter, StringComparison.Ordinal)));
         Assert.DoesNotContain(borders, b => b.Where.Contains("Button.command-control.primary:pressed", StringComparison.Ordinal) && string.Equals(b.Key, "Brush.PrimaryPressed", StringComparison.Ordinal));
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures.Distinct(StringComparer.Ordinal)));
     }
@@ -189,6 +196,11 @@ public sealed class StateBorderContrastTests
     [InlineData("Border.item-row:focus-visible", SelectorState.Required)]
     [InlineData("Border.review-row:focus-within, Border.review-row:focus", SelectorState.Required)]
     [InlineData("Button.segment.selected", SelectorState.Required)]
+    [InlineData("Button.segment.selected /template/ ContentPresenter#PART_ContentPresenter", SelectorState.Required)]
+    [InlineData("Button.tour-dot.current", SelectorState.Required)]
+    [InlineData("Button.board-detail-tab.active", SelectorState.Required)]
+    [InlineData("Border.wall-pane.active", SelectorState.Required)]
+    [InlineData("Border.board-card.active", SelectorState.None)]
     [InlineData("Button.command-control.primary:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter", SelectorState.Exempt)]
     [InlineData("Expander:expanded /template/ Border", SelectorState.Unknown)]
     [InlineData("Border.card", SelectorState.None)]

@@ -14,8 +14,6 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="rex">Knows the Mate's Rex block.</param>
 internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal terminal, IProcessTable processes, TimeProvider clock, IMateRexHost? rex = null)
 {
-    private const string Codex = "codex";
-
     // why: a question to Rex starts three processes, and an open chat asks every second
     private static readonly TimeSpan _askRexEvery = TimeSpan.FromSeconds(5);
 
@@ -93,23 +91,8 @@ internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal termina
         return table.IsSuccess && rest.All(s => PreviewRules.InPane(s.Pid, s.StartTicks, first.Pid, table.Value));
     }
 
-    // only these agents have a transcript that can be followed, once their session id is known
     private MateAgent? Seat(ObservedSession session, MateRexBlock? rexBlock) =>
-        session.IdKnown && HasChat(session.Ref.Provider.Value) && !WritesAnother(session) ? new MateAgent(session, rexBlock) : null;
-
-    private static bool HasChat(string provider) => string.Equals(provider, "claude-code", StringComparison.Ordinal) || string.Equals(provider, Codex, StringComparison.Ordinal);
-
-    // why: Codex's session id can come from a state file that any agent may write, and that must not open another session's transcript
-    private bool WritesAnother(ObservedSession session)
-    {
-        if (!string.Equals(session.Ref.Provider.Value, Codex, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        List<string> written = [.. processes.OpenFiles(session.Pid).Where(static f => f[(f.LastIndexOf('/') + 1)..].StartsWith("rollout-", StringComparison.Ordinal))];
-        return written.Count > 0 && !written.Exists(f => f.Contains(session.Ref.Id.Value, StringComparison.OrdinalIgnoreCase));
-    }
+        ChatAgents.HasChat(session, processes) ? new MateAgent(session, rexBlock) : null;
 
     // Every agent in the terminal, oldest first, also one without a chat: without the Mate in the list, a helper it started would be taken for it.
     private IEnumerable<ObservedSession> Observed(Func<ObservedSession, bool> inTerminal) => (snapshot.Current?.Sessions ?? []).Where(inTerminal).OrderBy(static s => s.StartTicks);

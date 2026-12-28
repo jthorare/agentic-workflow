@@ -80,6 +80,18 @@ public sealed class OpenPrBoardComposerTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task An_approved_pr_whose_check_was_cancelled_names_the_check_and_is_not_ready_to_merge()
+    {
+        await Board();
+        Open(BoardPulls.Open(7).Approved());
+        _summaries.Put(7, ReviewCi.Cancelled, "Bash tests");
+
+        var pr = Assert.Single((await Compose()).PrOnly).Pr;
+
+        Assert.Equal(((ReviewCi?)ReviewCi.Cancelled, "Bash tests", null), (pr.Ci, pr.NotRun, pr.Radar));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_closed_or_blocked_pr_is_not_in_the_open_records_so_its_card_shows_no_pr_state()
     {
         await Board();
@@ -181,7 +193,7 @@ public sealed class OpenPrBoardComposerTests
     {
         private readonly Dictionary<int, ReviewSummary> _byNumber = [];
 
-        public void Put(int number, ReviewCi ci) => _byNumber[number] = new ReviewSummary(BoardPulls.Sha, ci, RequiredOpen: null, KnownInstants.Epoch);
+        public void Put(int number, ReviewCi ci, string? notRun = null) => _byNumber[number] = new ReviewSummary(BoardPulls.Sha, ci, RequiredOpen: null, KnownInstants.Epoch, NotRun: notRun);
 
         public ValueTask<Result<ReviewSummary?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Results.Success(_byNumber.TryGetValue(pull.Number, out var s) && s.Sha == sha ? s : null));

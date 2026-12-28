@@ -234,23 +234,35 @@ public sealed partial class LaunchSessionEvents(ILaunchFiles files, LaunchLivene
 
     private async ValueTask<Result<Unit>> AppendInTurn(SessionEnded ended, CancellationToken cancellationToken)
     {
+        if (ended.Reason == SessionEndReason.Exit && liveness.IsInterrupting(ended.Launch))
+        {
+            ended = ended with { Reason = SessionEndReason.Interrupted, ExitCode = null };   // the wrapper's own report of the kill says exit too: whichever comes first records the stop
+        }
+
+        var recorded = await Record(ended, still: null, cancellationToken).ConfigureAwait(false);
+        return recorded.IsError ? recorded.Error : Unit.Value;
+    }
+
+    // Records the end, in the launch's turn. False when still, asked right before the event is written, says that the session must stay.
+    private async ValueTask<Result<bool>> Record(SessionEnded ended, Func<CancellationToken, ValueTask<bool>>? still, CancellationToken cancellationToken)
+    {
         if (held.Current is not { } grant)
         {
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
         var launch = ended.Launch;
-        if (ended.Reason == SessionEndReason.Exit && liveness.IsInterrupting(launch))
-        {
-            ended = ended with { Reason = SessionEndReason.Interrupted, ExitCode = null };   // the wrapper's own report of the kill says exit too: whichever comes first records the stop
-        }
-
         var admitted = await admission.Admit(launch, id: null, cancellationToken).ConfigureAwait(false);
         var (input, output) = await TokensWithin(launch, cancellationToken).ConfigureAwait(false);
         var key = await LaunchRevival.EndKey(ledger, launch, cancellationToken).ConfigureAwait(false);
         if (key.IsError)
         {
             return key.Error;
+        }
+
+        if (still is not null && !await still(cancellationToken).ConfigureAwait(false))
+        {
+            return false;
         }
 
         var entry = events.Entry(EventTypes.SessionEnded, ended with { InputTokens = input, OutputTokens = output }, key.Value, admitted.Item);
@@ -267,7 +279,7 @@ public sealed partial class LaunchSessionEvents(ILaunchFiles files, LaunchLivene
 
         files.Forget(launch);
         liveness.End(launch);
-        return Unit.Value;
+        return true;
     }
 
     /// <summary>The final token totals, best effort: a read that takes longer than <see cref="FinalTokensBudget"/> gives none, so the end of the session never waits on a transcript.</summary>

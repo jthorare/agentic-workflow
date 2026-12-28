@@ -41,13 +41,13 @@ internal sealed class BoardReading(IViewReader views, OpenPrBoardComposer compos
             return joined.Error;
         }
 
-        var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, cancellationToken, runProgress).ConfigureAwait(false);
+        var withRuns = await CardRuns.Join(joined.Value, views, launchFiles, new CardRunSources(runProgress, composer.LatestScan()), cancellationToken).ConfigureAwait(false);
         if (withRuns.IsError)
         {
             return withRuns.Error;
         }
 
         var counted = subtasks is null ? withRuns.Value : await subtasks.Join(withRuns.Value, cancellationToken).ConfigureAwait(false);
-        return statuses.Fill(counted);
+        return statuses.Fill(counted, launchFiles);
     }
 }

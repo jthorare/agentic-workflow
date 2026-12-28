@@ -33,6 +33,7 @@ public static class EnvironmentAllowlist
         ["npm_config_logs_dir"] = "npm logs go to scratch",
         ["npm_config_ignore_scripts"] = "install scripts are off",
         ["NODE_OPTIONS"] = "only when the repo sets it",
+        ["CLAUDE_CODE_TMPDIR"] = "on Seatbelt, Claude Code's own temp folder in the launch's private one (its default, /tmp, is shared there)",
         ["DISABLE_TELEMETRY"] = "the inner policy turns telemetry off",
         ["DISABLE_AUTOUPDATER"] = "no auto-update call to the download host (spike item 1, note 6)",
         ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "the inner policy turns update checks off",

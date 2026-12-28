@@ -43,6 +43,20 @@ public sealed class CardWakeVerbsTests : IDisposable
 
     private string Err => _error.ToString().ReplaceLineEndings("\n");
 
+    // "resumed" speaks of the agent, so the line says what became of the text beside it (issue 7124)
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("queued", 0)]
+    [InlineData("delivered", 0)]
+    [InlineData("uncertain", 3)]
+    public async Task A_wake_that_resumes_the_agent_also_says_what_became_of_the_text(string text, int exit)
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("resumed").Replace("\"generation\"", $"\"text\":\"{text}\",\"generation\"", StringComparison.Ordinal));
+
+        var code = await Run(api, "card", "wake", Card, "--text", "The checks are red", "--request-id", Id);
+
+        Assert.Equal((exit, $"resumed {Card} {Id}  text {text}\n"), (code, Out));
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("delivered", null, 0, "delivered " + Card + " " + Id + "\n")]
     [InlineData("queued", "It arrives when the agent's turn ends", 0, "queued " + Card + " " + Id + "  It arrives when the agent's turn ends\n")]
@@ -58,6 +72,43 @@ public sealed class CardWakeVerbsTests : IDisposable
         Assert.Equal(("POST", Wake), (post.Method, post.Path));
         using var sent = JsonDocument.Parse(post.Body!);
         Assert.Equal((Card, "The checks are red", Id), (sent.RootElement.GetProperty("card").GetString(), sent.RootElement.GetProperty("text").GetString(), sent.RootElement.GetProperty("requestId").GetString()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_wake_sends_the_chosen_agent_as_provider_with_the_number_of_the_seat_it_read()
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"))
+            .OnRaw($"/sindri/boards/cards/{Card}/agent", HttpStatusCode.OK, """{"generation":4,"occupant":"none","state":"ended","route":"wake","resumable":false,"queued":0,"waiting":[]}""");
+
+        var code = await Run(api, "card", "wake", Card, "--text", "Start", "--agent", "codex");
+
+        Assert.Equal((0, string.Empty), (code, Err));
+        using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
+        Assert.Equal(("codex", 4L), (sent.RootElement.GetProperty("provider").GetString(), sent.RootElement.GetProperty("expectSeat").GetInt64()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_repeat_sends_the_seat_number_of_its_first_try_and_reads_no_seat()
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"));
+
+        var code = await Run(api, "card", "wake", Card, "--text", "Start", "--agent", "codex", "--seat", "4", "--request-id", Id);
+
+        Assert.Equal((0, string.Empty), (code, Err));
+        using var sent = JsonDocument.Parse(Assert.Single(api.Calls).Body!);
+        Assert.Equal(4L, sent.RootElement.GetProperty("expectSeat").GetInt64());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_wake_sends_the_repo_named_for_a_card_that_has_none()
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"));
+
+        var code = await Run(api, "card", "wake", Card, "--text", "Start", "--repo", "acme/web");
+
+        Assert.Equal(0, code);
+        using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
+        Assert.Equal("acme/web", sent.RootElement.GetProperty("repo").GetString());
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -147,6 +198,17 @@ public sealed class CardWakeVerbsTests : IDisposable
         var code = await Run(api, "card", "agent", Card);
 
         Assert.Equal((0, "step working  route wake  seat 4  waiting 1\n", string.Empty), (code, Out, Err));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Agent_says_that_an_idle_agents_work_runs_in_the_background()
+    {
+        var api = new RoutedApi().OnRaw($"/sindri/boards/cards/{Card}/agent", HttpStatusCode.OK,
+            """{"generation":0,"occupant":"mate","state":"idle","route":"wake","resumable":true,"queued":0,"waiting":[],"backgroundSince":"2026-12-28T04:00:00Z"}""");
+
+        var code = await Run(api, "card", "agent", Card);
+
+        Assert.Equal((0, "mate idle · work runs in the background since 2026-12-28T04:00:00Z  route wake  seat 0  waiting 0\n", string.Empty), (code, Out, Err));
     }
 
     // The command and both tools reach a running agent since #6661. A text that calls all of it 'not built yet' sends an agent session away from a call that works.

@@ -12,12 +12,12 @@ namespace Aw.Forge.Infrastructure.GitHub;
 /// The HTTP side of the GitHub adapter: the API base per host, the bearer token (re-asked once on a 401), pagination and
 /// the mapping of transport failures, 401, rate limits (by header, or a 403 whose message names a secondary rate limit), the SSO refusal (a 403 with X-GitHub-SSO) and 5xx to port errors. Everything else is the caller's to read.
 /// </summary>
-internal sealed partial class GitHubApi(HttpClient http, ICredentialSource credentials, ForgeHosts hosts)
+internal sealed partial class GitHubApi(HttpClient http, ICredentialSource credentials, ForgeHosts hosts, bool keeps = true)
 {
     private int _sent;
 
     /// <summary>Requests that left this process.</summary>
-    internal int Sent => Volatile.Read(ref _sent);
+    internal int Sent => Volatile.Read(ref _sent) + (_fresh?.Sent ?? 0);
 
     internal ForgeHosts Hosts { get; } = hosts;
 
@@ -157,32 +157,54 @@ internal sealed partial class GitHubApi(HttpClient http, ICredentialSource crede
 
     private async ValueTask<Result<GitHubReply>> Once(Wire wire, string token, CancellationToken cancellationToken)
     {
-        var (method, url, body, raw, strict) = wire;
-        using var request = new HttpRequestMessage(method, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Headers.Accept.ParseAdd(raw ? "application/vnd.github.raw" : "application/vnd.github+json");
-        request.Headers.UserAgent.ParseAdd("agentic-workflow-forge");
-        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        if (body is not null)
-        {
-            request.Content = new ByteArrayContent(body);
-            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        }
-
+        using var request = Request(wire, token);
+        var kept = AskWhetherKept(request, wire, token);
         _ = Interlocked.Increment(ref _sent);
         try
         {
-            using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            return await Read(response, raw, strict, cancellationToken).ConfigureAwait(false);
+            using var response = await http.SendAsync(request, wire.Sink is null ? HttpCompletionOption.ResponseContentRead : HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            if (wire.Sink is { } sink && response.IsSuccessStatusCode)
+            {
+                return await Drain(response, sink, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (kept is not null && response.StatusCode == HttpStatusCode.NotModified)
+            {
+                return kept.Value;
+            }
+
+            var read = await Read(response, wire.Raw, wire.Strict, cancellationToken).ConfigureAwait(false);
+            Remember(wire, token, response, read);
+            return read;
         }
         catch (HttpRequestException ex)
         {
             return ForgeErrors.Unavailable.With(ex.Message);
         }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (IOException ex)
+        {
+            return ForgeErrors.Unavailable.With(ex.Message);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return ForgeErrors.Unavailable.With("the forge did not answer in time");
         }
+    }
+
+    private static HttpRequestMessage Request(Wire wire, string token)
+    {
+        var request = new HttpRequestMessage(wire.Method, wire.Url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Accept.ParseAdd(wire.Raw ? "application/vnd.github.raw" : "application/vnd.github+json");
+        request.Headers.UserAgent.ParseAdd("agentic-workflow-forge");
+        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        if (wire.Body is not null)
+        {
+            request.Content = new ByteArrayContent(wire.Body);
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
+
+        return request;
     }
 
     private static async ValueTask<Result<GitHubReply>> Read(HttpResponseMessage response, bool raw, bool strict, CancellationToken cancellationToken)

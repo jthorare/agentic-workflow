@@ -16,8 +16,14 @@ internal static class PhoneTextScale
     // why: the banner and the terminal's row stand over a page that must stay usable; past this they would take half of the closed phone
     private const double NoticeMost = 2;
 
+    // why: beside a terminal's buttons a name has about 110 points on the closed phone, which hold eight letters up to here
+    private const double BesideMost = 1.25;
+
+    // why: each point of the buttons' words is three off the name
+    private const double BesideButtonMost = 1.45;
+
     private static readonly Dictionary<string, double> _sizes =
-        new(StringComparer.Ordinal) { ["Large"] = 28, ["Heading"] = 22, ["Body"] = 17, ["Text"] = 16, ["Caption"] = 13.5, ["Tab"] = 11, ["Banner"] = 13.5, ["BannerButton"] = 16, ["Notice"] = 14 };
+        new(StringComparer.Ordinal) { ["Large"] = 28, ["Heading"] = 22, ["Body"] = 17, ["Text"] = 16, ["Caption"] = 13.5, ["Tab"] = 11, ["Beside"] = 17, ["BesideButton"] = 14, ["Banner"] = 13.5, ["BannerButton"] = 16, ["Notice"] = 14 };
 
     /// <summary>Puts the sizes in.</summary>
     /// <param name="resources">The app's resources.</param>
@@ -26,7 +32,7 @@ internal static class PhoneTextScale
     {
         foreach (var (name, size) in _sizes)
         {
-            var most = name switch { "Tab" => TabMost, "Large" => LargeMost, "Banner" or "BannerButton" or "Notice" => NoticeMost, _ => double.MaxValue };
+            var most = name switch { "Tab" => TabMost, "Large" => LargeMost, "Beside" => BesideMost, "BesideButton" => BesideButtonMost, "Banner" or "BannerButton" or "Notice" => NoticeMost, _ => double.MaxValue };
             resources[Prefix + name] = size * Math.Clamp(scale, 1, most);
         }
     }

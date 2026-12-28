@@ -32,8 +32,8 @@ public sealed class StartSessionTests : IDisposable
 
         Assert.True(started.IsSuccess, started.IsError ? started.Error.ToString() : null);
         Assert.Equal(("sindri-" + Act, Act, "starting"), (started.Value.Id.Value, started.Value.ActId.Value, started.Value.State));
-        Assert.Equal(("sindri-launch", "sindri-" + Act), (started.Value.Host.Socket, started.Value.Host.Session));
-        Assert.Matches("^%[0-9]+$", started.Value.Host.Pane);
+        Assert.Equal(("sindri-launch", "sindri-" + Act), (started.Value.Host!.Socket, started.Value.Host!.Session));
+        Assert.Matches("^%[0-9]+$", started.Value.Host!.Pane);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -196,8 +196,7 @@ public sealed class StartSessionTests : IDisposable
 
         Assert.True(failed.IsError);
         Assert.Equal(SindriErrors.AgentStartFailed.Code, failed.Error.Code);
-        Assert.Contains("tmux is not installed", failed.Error.Message, StringComparison.Ordinal);
-        Assert.Contains("install tmux", failed.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(TmuxProblem.Of(TmuxProblem.NotInstalled, OperatingSystem.IsMacOS()).Text, failed.Error.Message, StringComparison.Ordinal);
         Assert.Empty(_r.Worktrees.Names);
     }
 
@@ -304,7 +303,7 @@ public sealed class StartSessionTests : IDisposable
 
         var recorded = Assert.Single(_r.Base.Store.Events, e => string.Equals(e.Envelope.Type, EventTypes.AgentOp, StringComparison.Ordinal));
         var payload = _r.Base.Events.Payload<AgentOpRecorded>(recorded).Value;
-        Assert.Equal(("agent.op:" + Act, "sindri-" + Act, "start", started.Value.Host.Pane), (recorded.IdempotencyKey, payload.RowId.Value, payload.Op, payload.Outcome));
+        Assert.Equal(("agent.op:" + Act, "sindri-" + Act, "start", started.Value.Host!.Pane), (recorded.IdempotencyKey, payload.RowId.Value, payload.Op, payload.Outcome));
         Assert.Equal("/wt/demo/" + Assert.Single(_r.Worktrees.Names), payload.Worktree);
     }
 

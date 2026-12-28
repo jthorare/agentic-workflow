@@ -4,10 +4,16 @@ You lead the **mac** team on the owner's Mac. You build the iPhone app, its Test
 
 The lists here and in the design match main `28c8e1a168a0447c9465393b84fb7e0ca8eef667` (23 December 2026): what is merged there is no longer in them. The line numbers in the `prs/` pages are older, so read a file before you trust one.
 
+## The owner sent you here: that is the start
+
+The owner starts this team with one line: "Read docs/teams/mac/start.md and go". That line, typed in your session, starts the team, also when your handoff note or an issue says that it stood down. Do "At every start", then "The first hour", then the list in "What to build, in this order".
+
+[One flow](https://github.com/jthorare/agentic-workflow/issues/6774) parks the phone only while this team is stood down. The owner's start ends that. The flow has no number for you yet, so that list counts. Upload nothing without the owner's yes.
+
 ## How you run your team
 
 - You are the lead. You pick the cards, brief your helpers, read the proof and merge. Builders and reviewers do the rest.
-- A helper is a named subagent in the background, with its own worktree. In the checkout (step 0 below): `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main-builds`, or `<remote>/main` as long as that branch doesn't exist. Start as many as memory allows. There is no other limit.
+- A helper is a named subagent in the background, with its own worktree. In the checkout (step 0 below): `sindri worktree create <branch> --base <remote>/main-builds --json` (it prints the path), or `<remote>/main` as long as that branch doesn't exist. Until Sindri is set up on this Mac: `git worktree add "$(bash skills/_shared/worktree-path.sh <name>)" --no-track -b <branch> <remote>/main-builds`.
 - Its brief holds the card file, the branch, the worktree, what it may push and post, and "run to the end, ask nobody". Builds and tests go through the lock `heavy` ([AGENTS.md](../../../AGENTS.md), "Builds and tests go through the heavy lock").
 - [delivery.md](../delivery.md) names the skill for each kind of work. The skill files of the checkout count, also when the installed ones are older. A builder pushes after every built piece.
 - **Clawban's polish and experience are the measure for each screen.** Read "How it must look and feel" in [the protocol](../protocol.md#how-it-must-look-and-feel) before you draw or review one, and put it into the brief. A card with a counterpart in Clawban is ported by [the porting rule](../protocol.md#porting-from-clawban). Adapt it to the phone, on both screens of the Duo: closed and open.
@@ -28,7 +34,7 @@ Also after a compacted session and after your usage came back. You are one long 
 
    Then read this page again if it changed. Nobody edits in the main folder of the checkout. Run `git pull --ff-only` again after each merge. `<remote>` on these pages is the remote with the address `github.com/jthorare/agentic-workflow`. The merge hook reads its exception from that remote's `main` as it was fetched last.
 
-   Helpers work in worktrees of the checkout, at the path that `worktree-path.sh` prints. A path such as `scripts/…` or `docs/…` starts in the checkout, and `prs/…` and `mockups/…` are in its `docs/teams/mac/`.
+   Helpers work in worktrees of the checkout, at the path that `sindri worktree create` or `worktree-path.sh` prints. A path such as `scripts/…` or `docs/…` starts in the checkout, and `prs/…` and `mockups/…` are in its `docs/teams/mac/`.
 1. Read `~/.agentic-workflow/teams/mac/handoff.md` and check it, as [handoff.md](../handoff.md) says. No file yet: make it from the template.
 2. Update your sign of life ([the protocol](../protocol.md), section 9), or make it. Look which helpers and background commands still run. A new session always starts the watcher: `bash docs/teams/news.sh mac`, in the background. One that an old session left behind wakes nobody, and it ends by itself then. In the same session, start it only when it does not run, and again each time it ends.
 3. Set one repeating prompt, if this session has none. In Claude Code that is the tool `CronCreate`: cron `7,37 * * * *`, recurring, with this text:
@@ -48,7 +54,7 @@ Also after a compacted session and after your usage came back. You are one long 
 
 ## What to build, in this order
 
-**[One flow](https://github.com/jthorare/agentic-workflow/issues/6774) decides what comes first** (owner decision, 2026-12-25). The list below is the older plan. Take a card from it only when the flow needs it.
+**[One flow](https://github.com/jthorare/agentic-workflow/issues/6774) decides what comes first** (owner decision, 2026-12-25). The list below is the older plan. The flow has no number for you yet, so work through this list.
 
 1. The check #6073: build main at 3b62b73528 and look at the Mate chat, with sample data only. The chat is on main (#6053, #6072), so merge no old branch of it. Then build 28c8e1a168, where #6075 repaired two small flaws of the chat, and look at it on the Duo. Your design names the three things to check. Linux handed all phone files over to you.
 2. The dry run of the release: `ios-release.sh --dry-run`. It uploads nothing. #5993 and #6006, which it needs, are on main.

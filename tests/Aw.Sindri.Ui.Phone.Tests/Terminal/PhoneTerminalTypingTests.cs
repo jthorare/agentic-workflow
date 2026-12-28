@@ -263,6 +263,8 @@ public sealed partial class PhoneTerminalTypingTests
         {
             var button = Named<Button>(terminal, action);
             Assert.True(button.IsEffectivelyVisible);
+            button.BringIntoView();   // a key may be a swipe away at large text
+            Dispatcher.UIThread.RunJobs();
             var corner = button.TranslatePoint(default, window)!.Value;
             foreach (var face in button.GetVisualDescendants().OfType<TextBlock>())
             {

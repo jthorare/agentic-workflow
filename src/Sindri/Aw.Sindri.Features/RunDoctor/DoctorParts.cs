@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Aw.Sindri.Core.Doctor;
 
@@ -17,7 +16,7 @@ internal static class DoctorParts
     /// <returns>The rows.</returns>
     internal static async ValueTask<DoctorCheck[]> Run(IReadOnlyList<DoctorPart> parts, TimeSpan limit, DoctorPartsOptions options, CancellationToken cancellationToken)
     {
-        var running = parts.Select(part => One(part, limit, options.Timer, cancellationToken)).ToArray();
+        var running = parts.Select(part => One(part, limit, options, cancellationToken)).ToArray();
         var rows = new List<DoctorCheck>();
         foreach (var task in running)   // why: awaited in the parts' order, so a row is handed on once every part before it has answered and the order never changes
         {
@@ -32,23 +31,43 @@ internal static class DoctorParts
         return [.. rows];
     }
 
-    private static async Task<DoctorCheck[]> One(DoctorPart part, TimeSpan limit, IPartTimer? timer, CancellationToken cancellationToken)
+    private static async Task<DoctorCheck[]> One(DoctorPart part, TimeSpan limit, DoctorPartsOptions options, CancellationToken cancellationToken)
     {
-        var watch = Stopwatch.StartNew();
+        var start = options.Clock.GetTimestamp();
+        var rows = await Read(part, limit, options, cancellationToken).ConfigureAwait(false);
+        var elapsedMs = (long)options.Clock.GetElapsedTime(start).TotalMilliseconds;
+        options.Timer?.Took(part.Name, elapsedMs);
+        return [.. rows.Select(row => row with { ElapsedMs = elapsedMs })];
+    }
+
+    private static async ValueTask<DoctorCheck[]> Read(DoctorPart part, TimeSpan limit, DoctorPartsOptions options, CancellationToken cancellationToken)
+    {
+        using var named = options.Running?.Begin(part.Name);
         var work = Task.Run(async () => await part.Run(cancellationToken).ConfigureAwait(false), CancellationToken.None);
         try
         {
-            return await work.WaitAsync(limit, cancellationToken).ConfigureAwait(false);
+            return await work.WaitAsync(limit, options.Clock, cancellationToken).ConfigureAwait(false);
         }
-        catch (TimeoutException) when (!work.IsCompleted)   // why: a part that throws its own timeout has answered, and that error is the caller's to see
+        catch (TimeoutException)
         {
-            // why: the read can't be stopped from here; it ends with the command, and its late failure must not surface as an unobserved one
-            _ = work.ContinueWith(static late => late.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-            return [new DoctorCheck(part.Name, CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"not checked: no answer within {limit.TotalSeconds:0.##} s"), SlowFix)];
+            return await AtTheLimit(work, new DoctorCheck(part.Name, CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"not checked: no answer within {limit.TotalSeconds:0.##} s"), SlowFix)).ConfigureAwait(false);
         }
-        finally
+    }
+
+    /// <summary>What a part gives when the wait for it ended at the limit.</summary>
+    /// <param name="work">The part's read.</param>
+    /// <param name="notChecked">The row that says it gave no answer.</param>
+    /// <returns>The rows.</returns>
+    internal static async ValueTask<DoctorCheck[]> AtTheLimit(Task<DoctorCheck[]> work, DoctorCheck notChecked)
+    {
+        // why: it can be done all the same; its answer is used, and its own error, a timeout of its own included, is the caller's to see
+        if (work.IsCompleted)
         {
-            timer?.Took(part.Name, watch.ElapsedMilliseconds);
+            return await work.ConfigureAwait(false);
         }
+
+        // why: the read can't be stopped from here; it ends with the command, and its late failure must not surface as an unobserved one
+        _ = work.ContinueWith(static late => late.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        return [notChecked];
     }
 }

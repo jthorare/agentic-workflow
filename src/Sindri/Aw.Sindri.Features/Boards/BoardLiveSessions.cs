@@ -36,6 +36,7 @@ internal sealed class BoardLiveSessions
         }
 
         var (linkedHere, linkedElsewhere) = PartitionLinks(inputs.BoardCards, inputs.UnboundPrs, inputs.Local);
+        linkedHere.UnionWith(inputs.Launched);
         var relevant = CollectRelevant(snapshot.Sessions, inputs, linkedHere, linkedElsewhere);
         if (relevant.Count == 0)
         {

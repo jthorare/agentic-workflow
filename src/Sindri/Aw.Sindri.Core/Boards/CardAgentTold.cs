@@ -10,4 +10,13 @@ public sealed record CardAgentTold(CardWake Wake, string? Launch, string? Run, s
 {
     /// <summary>The seat's number after the call.</summary>
     public long Generation { get; init; }
+
+    /// <summary>True when this call started the session that the message waits for.</summary>
+    public bool Resumed { get; init; }
+
+    /// <summary>True when the card's first agent starts for this message, or did.</summary>
+    public bool Started { get; init; }
+
+    /// <summary>True when the message is kept and no agent is asked for, until what holds it changes.</summary>
+    public bool Held { get; init; }
 }

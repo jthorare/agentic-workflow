@@ -238,17 +238,7 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
         return written.IsError ? written.Error : new PairAttempt(device);
     }
 
-    private async ValueTask<Result<SqliteUnitOfWork>> Begin(CancellationToken cancellationToken)
-    {
-        var writable = await database.Writable(cancellationToken).ConfigureAwait(false);
-        if (writable.IsError)
-        {
-            return writable.Error;
-        }
-
-        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
-        return begun.IsError ? LedgerDatabase.Translate(begun.Error) : begun.Value;
-    }
+    private ValueTask<Result<SqliteUnitOfWork>> Begin(CancellationToken cancellationToken) => database.BeginWrite(cancellationToken);
 
     private async ValueTask<Result<IReadOnlyList<T>>> Read<T>(SqlStatement statement, IRowMapper<T> mapper, CancellationToken cancellationToken)
     {

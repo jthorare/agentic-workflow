@@ -8,4 +8,8 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="ToolRunning">Whether a tool call is in flight (the PreToolUse hook's marker, removed by PostToolUse).</param>
 /// <param name="Nudged">When the sweep sent the one re-prompt; null when it has not.</param>
 /// <param name="BackgroundRunning">Whether the last turn left background work of the session's own running (the Stop hook's marker).</param>
-public sealed record IdleInputs(DateTimeOffset Now, DateTimeOffset? TurnEnded, DateTimeOffset? TurnFailed, DateTimeOffset? SnapshotIdleSince, bool ToolRunning, DateTimeOffset? Nudged, bool BackgroundRunning = false);
+public sealed record IdleInputs(DateTimeOffset Now, DateTimeOffset? TurnEnded, DateTimeOffset? TurnFailed, DateTimeOffset? SnapshotIdleSince, bool ToolRunning, DateTimeOffset? Nudged, bool BackgroundRunning = false)
+{
+    /// <summary>When a message was last typed into the session (a card's wake); null when none was. The idle time counts from it.</summary>
+    public DateTimeOffset? Delivered { get; init; }
+}

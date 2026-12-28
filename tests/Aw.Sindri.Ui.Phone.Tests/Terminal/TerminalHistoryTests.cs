@@ -13,6 +13,7 @@ using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -21,6 +22,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 public sealed class TerminalHistoryTests
 {
     private const string Live = """{"t":"scroll","back":0}""";
+    private const string None = "No older lines here.";
     private static readonly Point _start = new(100, 200);
     private readonly FakeTerminals _terminals = new();
 
@@ -33,10 +35,11 @@ public sealed class TerminalHistoryTests
             },
             TestContext.Current.CancellationToken);
 
-    private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
+    // why: a swipe may start the timer of a sentence, and on the real clock that timer outlives its test (#7069)
+    private PhoneTerminal Open(TimeProvider? clock = null) => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"), clock ?? new FakeTimeProvider());
 
     // Rows are numbered from the oldest line there is, so a picture names the lines it shows.
-    private static string Screen(int rows, int back, int hist, int width = 40, bool alt = false)
+    internal static string Screen(int rows, int back, int hist, int width = 40, bool alt = false)
     {
         var first = hist - back + 1;
         var lines = string.Join(',', Enumerable.Range(first, rows).Select(static i => string.Create(CultureInfo.InvariantCulture, $"\"line {i}\"")));
@@ -78,17 +81,7 @@ public sealed class TerminalHistoryTests
     }
 
     // One finger, held still before it lifts so that nothing glides on.
-    private static void Swipe(Window window, Point from, double right, double down)
-    {
-        var finger = window.TouchBegin(from);
-        for (var step = 1; step <= 20; step++)
-        {
-            window.TouchMove(finger, from + new Point(right * step / 20, down * step / 20));
-        }
-
-        window.TouchEnd(finger, from + new Point(right, down));
-        Dispatcher.UIThread.RunJobs();
-    }
+    internal static void Swipe(Window window, Point from, double right, double down) => Fingers.Swipe(window, from, new Vector(right, down));
 
     private static int Back(string message) => int.Parse(message.AsSpan("""{"t":"scroll","back":""".Length).TrimEnd('}'), CultureInfo.InvariantCulture);
 
@@ -249,6 +242,8 @@ public sealed class TerminalHistoryTests
         Assert.Equal("Latest", button.Content);
         Assert.True(button.Bounds is { Width: >= 44, Height: >= 44 }, "Latest is smaller than a finger");
 
+        // why: the button has a size before a frame with it is drawn, and a press lands on the last frame drawn
+        Fingers.Draw(window);
         var middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.TouchEnd(window.TouchBegin(middle), middle);
         await Until(() => _terminals.Sent.Count == 1);
@@ -338,7 +333,7 @@ public sealed class TerminalHistoryTests
     {
         var link = _terminals.Add();
         var next = _terminals.Add();
-        using var terminal = Open();
+        using var terminal = Open(TimeProvider.System);
         var window = Show(terminal, 381, 500);
         _ = await Showing(terminal, Screen(60, back: 0, hist: 100), link);
         Scroll(terminal).Offset = default;
@@ -358,7 +353,7 @@ public sealed class TerminalHistoryTests
     // why: a wheel would type arrow keys into a program that takes no mouse, and a picture doesn't say whether it does. A Rex block never has older lines
     [Theory]
     [InlineData(true, "This program fills the screen. Scroll it on the computer.")]
-    [InlineData(false, "No older lines here.")]
+    [InlineData(false, None)]
     public Task Where_there_are_no_older_lines_a_swipe_says_so_and_sends_nothing(bool alt, string words) => OnUi(async () =>
     {
         var link = _terminals.Add();
@@ -377,6 +372,54 @@ public sealed class TerminalHistoryTests
         await Until(() => !Words(terminal).Contains(words, StringComparer.Ordinal));
         window.Close();
     });
+
+    [Fact]
+    public Task The_sentence_goes_away_by_itself_after_4_seconds() => OnUi(async () =>
+    {
+        var clock = new FakeTimeProvider();
+        var link = _terminals.Add();
+        using var terminal = Open(clock);
+        var window = Show(terminal);
+        _ = await Showing(terminal, Screen(20, back: 0, hist: 0), link);
+        Swipe(window, _start, right: 0, down: 200);
+
+        clock.Advance(TimeSpan.FromSeconds(4) - TimeSpan.FromMilliseconds(1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(None, Words(terminal), StringComparer.Ordinal);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(None, Words(terminal), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    // why: each test has a UI thread of its own. A timer that asks for "the" UI thread when it fires reaches the next test's, and one that is
+    // still being made ends the whole test program (#7069)
+    [Fact]
+    public async Task A_timer_that_outlives_its_screen_leaves_the_next_UI_thread_alone()
+    {
+        var clock = new FakeTimeProvider();
+        PhoneTerminal? left = null;
+        _ = await OnUi(async () =>
+        {
+            var link = _terminals.Add();
+            left = Open(clock);   // not disposed, as a screen that only closes its window
+            var window = Show(left);
+            _ = await Showing(left, Screen(20, back: 0, hist: 0), link);
+            Swipe(window, _start, right: 0, down: 200);
+            Assert.Contains(None, Words(left), StringComparer.Ordinal);
+            window.Close();
+        });
+
+        _ = await OnUi(() =>
+        {
+            clock.Advance(TimeSpan.FromSeconds(4));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(None, Words(left!), StringComparer.Ordinal);
+            left!.Dispose();
+            return Task.CompletedTask;
+        });
+    }
 
     private static IEnumerable<string?> Words(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsVisible).Select(static t => t.Text);
 

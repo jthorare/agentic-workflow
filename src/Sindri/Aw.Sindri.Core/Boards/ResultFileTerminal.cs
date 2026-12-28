@@ -15,7 +15,17 @@ namespace Aw.Sindri.Core.Boards;
 public sealed class ResultFileTerminal(ICardReplyTerminal inner, ILedgerReader ledger, EventFactory events) : ICardReplyTerminal
 {
     /// <inheritdoc/>
-    public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => inner.Ready(launch, cancellationToken);
+    public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => inner.Input(launch, cancellationToken);
+
+    /// <inheritdoc/>
+    public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => inner.HasEmptyBox(launch, cancellationToken);
+
+    /// <inheritdoc/>
+    public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => inner.HasDrawn(launch, cancellationToken);
+
+    // why: the added words stand behind the line, and the box is searched for the line's start
+    /// <inheritdoc/>
+    public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => inner.Holds(launch, line, cancellationToken);
 
     /// <inheritdoc/>
     public async ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
@@ -26,7 +36,8 @@ public sealed class ResultFileTerminal(ICardReplyTerminal inner, ILedgerReader l
             return CardReplySend.Refused;
         }
 
-        if (waited.Value is not { } recorded)
+        // why: a slash command is typed alone: what follows it would be its argument
+        if (waited.Value is not { } recorded || line.StartsWith('/'))
         {
             return await inner.Send(launch, line, cancellationToken).ConfigureAwait(false);
         }

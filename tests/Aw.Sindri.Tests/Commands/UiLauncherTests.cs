@@ -1,3 +1,4 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Commands;
@@ -11,6 +12,90 @@ public sealed class UiLauncherTests
     [Fact, Trait("Lane", "unit")]
     public void AW_SINDRI_UI_names_another_app_binary() =>
         Assert.Equal("/elsewhere/sindri-ui", UiLauncher.Locate(n => n == UiLauncher.Variable ? "/elsewhere/sindri-ui" : null, "/opt/aw"));
+
+    [Fact, Trait("Lane", "unit")]
+    public void On_macos_the_sibling_app_bundle_executable_wins_over_bare_sindri_ui()
+    {
+        var bundled = Path.Combine("/opt/aw", "Sindri.app", "Contents", "MacOS", "sindri-ui");
+
+        Assert.Equal(bundled, UiLauncher.Locate(_ => null, "/opt/aw", isMacOs: true, path => string.Equals(path, bundled, StringComparison.Ordinal)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void On_linux_the_bare_sindri_ui_is_chosen_even_if_an_app_bundle_exists() =>
+        Assert.Equal(Path.Combine("/opt/aw", "sindri-ui"), UiLauncher.Locate(_ => null, "/opt/aw", isMacOs: false, _ => true));
+
+    [Fact, Trait("Lane", "unit")]
+    public void AW_SINDRI_UI_still_wins_over_a_sibling_app_bundle_on_macos() =>
+        Assert.Equal("/custom/sindri-ui", UiLauncher.Locate(n => n == UiLauncher.Variable ? "/custom/sindri-ui" : null, "/opt/aw", isMacOs: true, _ => true));
+
+    [Fact, Trait("Lane", "integration")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void On_macos_a_linked_current_build_prefers_the_installed_Sindri_app_and_honors_guards()
+    {
+        var temp = Directory.CreateTempSubdirectory("sindri-uilauncher-");
+        try
+        {
+            var realState = Directory.CreateDirectory(Path.Combine(temp.FullName, "real-state")).FullName;
+            var linkState = Path.Combine(temp.FullName, "link-state");
+            _ = Directory.CreateSymbolicLink(linkState, realState);
+            var stamp = Directory.CreateDirectory(Path.Combine(realState, "bin", "cs", "abc123")).FullName;
+            var otherStamp = Directory.CreateDirectory(Path.Combine(realState, "bin", "cs", "other999")).FullName;
+            _ = Directory.CreateSymbolicLink(Path.Combine(realState, "bin", "cs", "current"), stamp);
+
+            var customApps = Path.Combine(temp.FullName, "apps");
+            var customAppExe = Path.Combine(customApps, "Sindri.app", "Contents", "MacOS", "sindri-ui");
+            var isolatedAppExe = Path.Combine(linkState, "Applications", "Sindri.app", "Contents", "MacOS", "sindri-ui");
+            var systemAppExe = Path.Combine("/Applications", "Sindri.app", "Contents", "MacOS", "sindri-ui");
+            var siblingExe = Path.Combine(stamp, "Sindri.app", "Contents", "MacOS", "sindri-ui");
+            var otherSiblingExe = Path.Combine(otherStamp, "Sindri.app", "Contents", "MacOS", "sindri-ui");
+
+            Assert.Equal(customAppExe, UiLauncher.Locate(EnvOf(linkState, customApps), stamp, isMacOs: true, ExistsOf(customAppExe, siblingExe), temp.FullName));
+            Assert.Equal(siblingExe, UiLauncher.Locate(EnvOf(linkState, "none"), stamp, isMacOs: true, ExistsOf(systemAppExe, siblingExe), temp.FullName));
+            Assert.Equal(otherSiblingExe, UiLauncher.Locate(EnvOf(linkState, customApps), otherStamp, isMacOs: true, ExistsOf(customAppExe, otherSiblingExe), temp.FullName));
+            Assert.Equal(isolatedAppExe, UiLauncher.Locate(EnvOf(linkState, appDir: null), stamp, isMacOs: true, ExistsOf(systemAppExe, isolatedAppExe), temp.FullName));
+            Assert.Equal(siblingExe, UiLauncher.Locate(EnvOf(linkState, appDir: null), stamp, isMacOs: true, ExistsOf(systemAppExe, siblingExe), temp.FullName));
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
+    private static Func<string, string?> EnvOf(string stateDir, string? appDir) => name => name switch
+    {
+        "AW_STATE_DIR" => stateDir,
+        "AW_SINDRI_APP_DIR" => appDir,
+        _ => null,
+    };
+
+    private static Func<string, bool> ExistsOf(params string[] paths) =>
+        path => paths.Contains(path, StringComparer.Ordinal);
+
+    [Fact, Trait("Lane", "integration")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void A_macos_app_bundle_path_with_a_trailing_slash_opens_its_executable()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var temp = Directory.CreateTempSubdirectory("sindri-bundle-open-");
+        try
+        {
+            var macOs = Directory.CreateDirectory(Path.Combine(temp.FullName, "Sindri.app", "Contents", "MacOS")).FullName;
+            _ = ExecutableScript.Write(Path.Combine(macOs, "sindri-ui"), "exit 0\n");
+
+            var line = UiLauncher.Open(Path.Combine(temp.FullName, "Sindri.app") + Path.DirectorySeparatorChar);
+
+            Assert.Matches(@"^opened \(sindri-ui, pid \d+\)$", line);
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
 
     [Fact, Trait("Lane", "unit")]
     public void A_missing_app_says_where_it_looked_and_the_fix()

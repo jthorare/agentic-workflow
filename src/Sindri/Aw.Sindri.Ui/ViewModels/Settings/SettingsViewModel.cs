@@ -93,6 +93,24 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>The banner switch, in the "This app" card; null when this host has none.</summary>
     public BannerSwitchViewModel? Banners { get; init; }
 
+    /// <summary>Opens or replays the first-run tour (#6111); null when this host has none.</summary>
+    internal Action? StartTour { get; init; }
+
+    /// <summary>True when the "This app" card offers the first-run tour button.</summary>
+    public bool HasTour => StartTour is not null;
+
+    /// <summary>The first-tour row heading.</summary>
+    public string FirstTourLabel { get; } = Labels.TourSettingsHeading;
+
+    /// <summary>The first-tour row description.</summary>
+    public string FirstTourNote { get; } = Labels.TourSettingsNote;
+
+    /// <summary>The button label that starts or replays the first tour.</summary>
+    public string StartTourLabel { get; } = Labels.TourStart;
+
+    /// <summary>Opens the first-run tour from Settings.</summary>
+    internal void StartFirstTour() => StartTour?.Invoke();
+
     /// <summary>True when the Connections group has a card to draw.</summary>
     public bool HasConnections => HasLinearConnection || HasTodoNoteCard;
 
@@ -207,6 +225,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
         {
             ReduceMotion = stored.ReduceMotion;
             TextScale = stored.TextScale;
+            Theme = stored.Theme;
             HomeAsRows = string.Equals(stored.HomeLayout, UiPreferences.HomeRows, StringComparison.Ordinal);
             SystemReducesMotion = _motion.ReduceMotion;
         }
@@ -238,14 +257,14 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Save();
     }
 
-    private void Apply() => _apply(new AppearanceSettings(TextScale, IsMotionReduced));
+    private void Apply() => _apply(new AppearanceSettings(TextScale, IsMotionReduced, Theme));
 
-    // Writes the two values over whatever else the file holds by then, through the app's one write queue (shared with the
+    // Writes the three values over whatever else the file holds by then, through the app's one write queue (shared with the
     // shell). A refused write leaves the setting applied for this session; the next change tries again.
     private void Save()
     {
-        var (scale, reduce) = (TextScale, ReduceMotion);
-        _ = _preferences.Update(p => p with { TextScale = scale, ReduceMotion = reduce });
+        var (scale, reduce, theme) = (TextScale, ReduceMotion, Theme);
+        _ = _preferences.Update(p => p with { TextScale = scale, ReduceMotion = reduce, Theme = theme });
     }
 
     private void OnMotionChanged(object? sender, EventArgs e) => _ui.PostOrInline(Reread);

@@ -122,6 +122,24 @@ public sealed class CardWakeTests : IDisposable
         Assert.Equal("SND-WAKE-006", (await Add("one-more", payload: "xx")).Error.Code);
     }
 
+    [Fact]
+    public async Task The_uncertain_messages_of_all_cards_come_oldest_first_and_a_card_has_one_at_most()
+    {
+        var other = BoardCardId.From("crd-2");
+        _ = await _queue.Add(new NewCardWake(other, "r1", "h", "{}", "owner"), Token);
+        _ = await Add("r2");
+        _ = await Add("r3");
+        _ = await Take();
+        _ = await _queue.Take(other, ownerOnly: false, Token);
+        _ = await _queue.Settle("r2", proven: false, Token);
+        _ = await _queue.Settle("r1", proven: false, Token);
+
+        var uncertain = (await _queue.Uncertain(Token)).Value;
+
+        Assert.Equal("r1 r2", string.Join(' ', uncertain.Select(static w => w.Request)));
+        Assert.Null(await Take());   // nothing more is sent beside it, so no card gets a second one
+    }
+
     private ValueTask<Result<CardWakeAdded>> Add(string request, string hash = "h", string payload = "{}", string? key = null, string source = "owner") =>
         _queue.Add(new NewCardWake(_card, request, hash, payload, source, key), Token);
 

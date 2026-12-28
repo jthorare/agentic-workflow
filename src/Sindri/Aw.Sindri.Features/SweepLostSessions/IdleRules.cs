@@ -7,7 +7,7 @@ public static class IdleRules
 {
     /// <summary>
     /// Decides what to do with the session. A tool call in flight is never touched. One that waits for its own background work is reminded once after <paramref name="stalledAfter"/> and never ended. A turn that ended with a report missing (Stop) ends the session after <see cref="LaunchRules.IdleAfter"/>. A turn an API error
-    /// ended (StopFailure) is nudged once after <see cref="LaunchRules.IdleAfter"/>; a session with no hook marker that the collector's snapshot sees idle is nudged once after <paramref name="stalledAfter"/>. A nudged session
+    /// ended (StopFailure) is nudged once after <see cref="LaunchRules.IdleAfter"/>; a session with no hook marker that the collector's snapshot sees idle counts as nudged after <paramref name="stalledAfter"/>, with nothing typed. A nudged session
     /// that is still idle <paramref name="stalledAfter"/> after the nudge (or after a newer idle, if it worked and went idle again) ends. A session that works again has no idle-since, so its clock starts over.
     /// </summary>
     /// <param name="inputs">What is known about it.</param>
@@ -16,7 +16,8 @@ public static class IdleRules
     public static IdleAction Decide(IdleInputs inputs, TimeSpan stalledAfter)
     {
         ArgumentNullException.ThrowIfNull(inputs);
-        if (inputs.ToolRunning)
+        // why: a message that was just typed in starts the idle time over, also while the old turn-ended mark is still there (issue 6030)
+        if (inputs.ToolRunning || (inputs.Delivered is { } delivered && inputs.Now - delivered < LaunchRules.IdleAfter))
         {
             return IdleAction.None;
         }

@@ -99,13 +99,16 @@ internal sealed class LaunchOutcomes(ILedgerStore ledger, EventFactory events, I
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(started);
-        var shown = await ViewerOf(started.Viewer, request.Attended, cancellationToken).ConfigureAwait(false);
+        var shown = await ViewerOf(started.Viewer, request.Attended || request.ByPerson, cancellationToken).ConfigureAwait(false);
         return await Recorded(request.Launch, AppendStarted(grant,
             new LaunchStarted(request.Launch, request.Item, request.Mode, request.Agent, SessionIdOf(started), TabTitle(request.Item), shown, started.Attach, started.CatalogSource, started.ArgvHash,
-                request.Instance, request.Step?.Ref.State, request.Run?.Number, started.Sandbox)
+                request.Instance, StateOf(request), request.Run?.Number, started.Sandbox)
             { Folder = started.Folder },
             cancellationToken)).ConfigureAwait(false);
     }
+
+    // why: a step's agent a person brought back is that person's session, not a step that runs
+    private static string? StateOf(LaunchRequest request) => request.ByPerson ? null : request.Step?.Ref.State;
 
     private async ValueTask<Result<LedgerAppend>> Recorded(LaunchId launch, ValueTask<Result<LedgerAppend>> appending)
     {
@@ -152,7 +155,7 @@ internal sealed class LaunchOutcomes(ILedgerStore ledger, EventFactory events, I
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(error);
         return Failed(grant, new LaunchFailed(request.Launch, request.Item, error.Code, error.Message, LaunchFailureDetail.Of(error, stage),
-            request.Instance, request.Step?.Ref.State, request.Run?.Number), cancellationToken);
+            request.Instance, StateOf(request), request.Run?.Number), cancellationToken);
     }
 
     /// <summary>Records that a client attached to an 'unconfirmed' launch's session.</summary>

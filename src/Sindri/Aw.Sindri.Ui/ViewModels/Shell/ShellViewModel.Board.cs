@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.ViewModels.Toast;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 
@@ -52,6 +53,9 @@ internal sealed partial class ShellViewModel
                 Board.SetShown(IsBoardHubActive);
             }
         };
+        Board.LinkedCardGone += (_, _) => ShowToast(new ToastMessage(Labels.BoardCardGone));
+        Board.HeadOf = Reviews.HeadOf;
+        Board.ReviewRequested += (_, e) => OpenCardReview(e);
         Board.ConnectRequested += (_, _) => GoTo(PageId.Connections);   // Connect GitHub for PR Radar opens the Connections page
         Board.WorkflowRunRequested += (_, e) => Navigate(new DeepLink(DeepLinkKind.WorkflowRun, e.RunId));   // Card detail "Open run" jumps to workflow-run/<runId>
     }
@@ -68,6 +72,19 @@ internal sealed partial class ShellViewModel
         Board.Choose(board: true);   // pick Board before navigating so Work never transiently enters List/Linear
         GoTo(PageId.Work);
         return true;
+    }
+
+    // A banner's click. The board may not be read yet (the app was just started); the hub opens the card once it is.
+    private void OpenLinkedCard(string board, string card)
+    {
+        if (OpenBoard())
+        {
+            Board.OpenLinked(board, card);
+        }
+        else
+        {
+            ShowToast(new ToastMessage(Labels.BoardCardGone));
+        }
     }
 
     // the open board's repo, asked when the palette opens: the board's own view model is made after the palette

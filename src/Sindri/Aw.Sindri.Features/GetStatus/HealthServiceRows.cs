@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Health;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Setup;
@@ -33,6 +34,12 @@ internal sealed class HealthServiceRows(IViewReader views, IEnumerable<BuiltInSe
     /// <param name="report">The report so far.</param>
     /// <returns>The report; the same one outside an install.</returns>
     public HealthReport WithStaleBuild(HealthReport report) => builds is null ? report : HealthSummary.WithStaleBuild(report, builds.Running(), builds.Installed());
+
+    /// <summary>The report with the pause of the writes (issue 7057): the one that lasts now, or one that ended a short time ago.</summary>
+    /// <param name="report">The report so far.</param>
+    /// <param name="pause">The last pause, or null.</param>
+    /// <returns>The report; the same one when there is nothing to say.</returns>
+    public HealthReport WithPause(HealthReport report, LeasePause? pause) => HealthSummary.WithPause(report, pause, clock?.GetUtcNow());
 
     /// <summary>How many agent runs ended their turn without reporting and are still not ended (issue #1000).</summary>
     /// <param name="cancellationToken">Cancels the read.</param>

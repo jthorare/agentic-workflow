@@ -10,7 +10,7 @@ using Aw.Sindri.Testing.Sandbox;
 
 namespace Aw.Sindri.Tests.CheckSandbox;
 
-/// <summary>Check again (sandbox spec §6, §8): every blocker on one report, and the Steps it would resume: oldest first, no more than the free slots.</summary>
+/// <summary>Check again (sandbox spec §6, §8): every blocker on one report, and the Steps it would resume: oldest first, all of them.</summary>
 [Lane(TestLane.Unit)]
 public sealed class SandboxChecksTests
 {
@@ -23,8 +23,8 @@ public sealed class SandboxChecksTests
     private static SandboxBlocker Blocker(ErrorDefinition error, string reason, ModelLoginSource? source = null) =>
         SandboxBlocker.Of(SandboxRefusal.For(error, reason, source: source));
 
-    private static SandboxChecks Checks(ISandbox sandbox, SandboxBlocker[]? forms = null, SandboxBlocker[]? logins = null, SandboxRequest? fixture = null, ParkedOnSandbox[]? parked = null, int free = 3, SandboxRequest? writeScope = null, bool withLogin = false) =>
-        new(sandbox, new Blockers(forms ?? []), new Blockers(logins ?? []), new Fixture(fixture, writeScope), withLogin ? new WithFixtureLogin() : new NoFixtureLogin(), new SandboxResumeList(new Parks(parked ?? []), new Slots(free)));
+    private static SandboxChecks Checks(ISandbox sandbox, SandboxBlocker[]? forms = null, SandboxBlocker[]? logins = null, SandboxRequest? fixture = null, ParkedOnSandbox[]? parked = null, SandboxRequest? writeScope = null, bool withLogin = false) =>
+        new(sandbox, new Blockers(forms ?? []), new Blockers(logins ?? []), new Fixture(fixture, writeScope), withLogin ? new WithFixtureLogin() : new NoFixtureLogin(), new SandboxResumeList(new Parks(parked ?? [])));
 
     [Fact]
     public async Task A_box_with_no_mechanism_and_a_bad_form_and_a_missing_login_reports_all_three_at_once()
@@ -68,10 +68,10 @@ public sealed class SandboxChecksTests
         var older = new ParkedOnSandbox(Instance(1), _noon.AddHours(-3), "ITM-1", "Older step");
         var newer = new ParkedOnSandbox(Instance(2), _noon.AddHours(-1), "ITM-2", "Newer step");
 
-        var report = await Checks(new PassThroughSandbox(), parked: [newer, older], free: 1).Run(Token);
+        var report = await Checks(new PassThroughSandbox(), parked: [newer, older]).Run(Token);
 
-        Assert.Equal([Instance(1)], report.ReadyToResume);
-        Assert.Equal([older], report.Resume);
+        Assert.Equal([Instance(1), Instance(2)], report.ReadyToResume);
+        Assert.Equal([older, newer], report.Resume);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class SandboxChecksTests
     }
 
     [Fact]
-    public async Task Ready_lists_the_parked_instances_oldest_first_capped_at_the_free_slots()
+    public async Task Ready_lists_every_parked_instance_oldest_first_and_counts_no_slots()
     {
         var parked = new[]
         {
@@ -156,18 +156,9 @@ public sealed class SandboxChecksTests
             new ParkedOnSandbox(Instance(2), _noon.AddHours(-5)),
         };
 
-        var report = await Checks(new PassThroughSandbox(), parked: parked, free: 2).Run(Token);
+        var report = await Checks(new PassThroughSandbox(), parked: parked).Run(Token);
 
-        Assert.Equal([Instance(1), Instance(2)], [.. report.ReadyToResume]);
-    }
-
-    [Fact]
-    public async Task No_free_slot_resumes_nothing()
-    {
-        var report = await Checks(new PassThroughSandbox(), parked: [new ParkedOnSandbox(Instance(1), _noon)], free: 0).Run(Token);
-
-        Assert.True(report.Ready);
-        Assert.Empty(report.ReadyToResume);
+        Assert.Equal([Instance(1), Instance(2), Instance(3)], [.. report.ReadyToResume]);
     }
 
     [Fact]
@@ -214,11 +205,6 @@ public sealed class SandboxChecksTests
     private sealed class Parks(ParkedOnSandbox[] parked) : ISandboxParks
     {
         public ValueTask<IReadOnlyList<ParkedOnSandbox>> Parked(CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<ParkedOnSandbox>>(parked);
-    }
-
-    private sealed class Slots(int free) : ISandboxSlots
-    {
-        public ValueTask<int> Free(CancellationToken cancellationToken) => ValueTask.FromResult(free);
     }
 
     private sealed class FailingSelfCheck(Error failure) : ISandbox

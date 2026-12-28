@@ -18,6 +18,14 @@ internal sealed class GitBranchTips(IToolRunner runner) : IBranchTips
         return ValueTask.FromResult(IsSha(sha) ? sha : null);
     }
 
+    public ValueTask<string?> Current(string checkout, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(checkout);
+        var run = runner.Run("git", ["-C", checkout, "symbolic-ref", "--quiet", "--short", "HEAD"], _timeout, options: null, cancellationToken);
+        var branch = run.Outcome == ToolOutcome.Exited && run.ExitCode == 0 ? run.Output.Trim() : string.Empty;
+        return ValueTask.FromResult(branch.Length > 0 ? branch : null);
+    }
+
     public ValueTask<bool> Contains(string checkout, string tip, string ancestor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(checkout);

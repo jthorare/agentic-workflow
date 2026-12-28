@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
 
@@ -25,16 +24,18 @@ public sealed class SandboxExecSurvivesThreadTests
         var scope = processes.Run("systemd-run", ["--user", "--scope", "--quiet", "true"], TimeSpan.FromSeconds(15));
         Assert.SkipUnless(scope.Succeeded, "systemd-run --user cannot make a scope here: " + scope.Error.Trim());
         using var area = new TempRunArea();
+        using var sockets = new SocketRoot();
+        var plan = area.Plan with { Network = area.Plan.Network with { NetDir = sockets.NetDir } };
         var network = new SystemEgressNetwork();
         var exec = new SandboxExec(
-            BubblewrapBox.Create(), new InlineCap(), new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
+            BubblewrapBox.Create(), new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
             new NoApprovedProfile(), new BoxFacts(8L << 30, 4), new ExecPlatform(ExecScope.Linux("systemd-run")), () => Path.Combine(area.Root, "launches"));
 
-        // Everything before Process.Start completes synchronously (InlineCap, NoApprovedProfile), so Run forks on this thread and returns the pending wait.
+        // Everything before Process.Start completes synchronously (NoApprovedProfile), so Run forks on this thread and returns the pending wait.
         Task<Result<int>>? running = null;
         var starter = new Thread(() =>
         {
-            running = exec.Run(area.Plan, ["sh", "-c", "sleep 4; exit 0"], CancellationToken.None);
+            running = exec.Run(plan, ["sh", "-c", "sleep 4; exit 0"], CancellationToken.None);
             RealTime.Sleep(TimeSpan.FromMilliseconds(1500));   // why: bwrap sets PR_SET_PDEATHSIG only after systemd-run has made the scope; a thread that dies earlier just gets the child reparented and nothing fires
         });
         starter.Start();
@@ -46,9 +47,20 @@ public sealed class SandboxExecSurvivesThreadTests
         Assert.Equal(0, result.Value);
     }
 
-    private sealed class InlineCap : ISessionCap
+    /// <summary>A short socket directory of this test, really made by the exec: the shared request names one user's /run/user directory, which another user can't open. In /tmp as in the product, because a unix socket path holds about 100 characters.</summary>
+    private sealed class SocketRoot : IDisposable
     {
-        public Task<Result<T>> Start<T>(int cap, Func<CancellationToken, Task<Result<T>>> start, CancellationToken cancellationToken) => start(cancellationToken);
+        private readonly string _root = Path.Combine("/tmp", "aw-exec-" + RealTime.NewGuid().ToString("N")[..8]);
+
+        internal string NetDir => Path.Combine(_root, "net");   // the exec makes its own directory beside this one
+
+        public void Dispose()
+        {
+            if (Directory.Exists(_root))
+            {
+                Directory.Delete(_root, recursive: true);
+            }
+        }
     }
 
     private sealed class NoApprovedProfile : IApprovedProfile

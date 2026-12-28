@@ -32,7 +32,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `worktrees` | `WorktreeSettings` | no | none | How Sindri makes the worktrees its launches work in, and the worktree root (boards spec PR 2). `worktrees.strategy` is `git_worktree` (the default, `git worktree add`) or `clove` (a copy-on-write clone through the clove CLI); `worktrees.root` is the folder of per-repo roots; `worktrees.keep_after_run` is how long the worktree of a failed or stopped workflow run stays. A bad value is `SND-PROFILE-002` with the key path. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `boards` | `BoardSettings` | no | none | The boards' settings (boards spec `2026-12-15-sindri-clawban-boards`, D14). `boards.prSync` says which open PRs a board shows beside its cards and when one counts as stale. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `digest` | `DigestSettings` | no | off | The daily digest and the maintenance notes that stay quiet (issue 5255). Left out of the canonical JSON when absent, so a profile without it keeps its hash |
-| `mcp` | `McpProfileSettings` | no | `surface: full` | Which tools `/sindri/mcp` lists (Executor MCP layer, PR 2). `mcp.surface: compact` lists the eight core tools (`sindri_status`, `sindri_queue`, `sindri_item`, `sindri_request`, `sindri_handoff`, `agent_bind`, `worktree_create`, `workflow_run`); every other tool stays callable by name, and a request with `X-Sindri-Catalog: full` (an Executor indexing the long tail) lists all of them. `full` lists every tool. Edits apply on save. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `mcp` | `McpProfileSettings` | no | `surface: full` | Which tools `/sindri/mcp` lists (Executor MCP layer, PR 2). `mcp.surface: compact` lists the nine core tools (`sindri_status`, `sindri_queue`, `sindri_item`, `sindri_request`, `sindri_handoff`, `agent_bind`, `worktree_create`, `workflow_run`, `workflow_call`); every other tool stays callable by name, and a request with `X-Sindri-Catalog: full` (an Executor indexing the long tail) lists all of them. `full` lists every tool. Edits apply on save. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `harness` | `HarnessProfileSettings` | no | none | Agent-harness runtime settings. `harness.gateway` (`{ enabled }`; `harness.gateway.enabled: true`) turns on the tokenized gateway: `POST /sindri/gateway/tokens` (the owner's; `sindri gateway token`) mints a one-hour bearer token scoped to the profiled repo that holds the caller's directory, and `/sindri/gateway/mcp` serves the same tools as `/sindri/mcp` to a caller that sends it as `Authorization: Bearer <token>`. The repo comes from the token, never from a header. Off by default (`SND-GATEWAY-001`); a missing, unknown or expired token is 401 `SND-GATEWAY-003`. Tokens live in memory, only their SHA-256 is kept, and a restart ends them. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `remote` | `RemoteSettings` | no | none | `remote.stayAwake` (bool, default true): Sindri keeps the computer from idle sleep while the remote port is open and the computer is on power. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `notifications` | `NotificationSettings` | no | none | `notifications.banners` (bool, default true): whether a banner says that something waits for you (issue 3026). Left out of the canonical JSON when absent, so a profile without it keeps its hash |
@@ -274,8 +274,17 @@ Globs follow the `index.denyPaths` rules (relative, `/` separators, no `..`). A 
 | `pages` | list of mappings | no | none | Pages you name for the context map, with their actions and the concepts each relates to, below. A repo's own are added to the profile's |
 | `embeddings` | mapping | no | none | The code index's embeddings layer, below |
 | `graph` | mapping | no | none | The code index's graph layer, below |
+| `code` | mapping | no | none | The code index as a whole, for the machine, below |
 
 A repo's `index:` replaces each scalar key it names (and each `embeddings` and `graph` key it names) and adds its list keys to the profile's. Unknown keys fail validation, in `embeddings` and `graph` too; a bad value is refused with its key path (`index.graph.maxMB: must be 1 to 4096`).
+
+#### `index.code`
+
+| Key | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `enabled` | true or false | no | `true` | `false` turns the code index off: no build and no embedding starts. [Turning the code index off](code-index.md#turning-the-code-index-off) says what else changes |
+
+This key is for the whole machine, because the reason for it is the machine's disk. A repo's `index:` that has `code` is refused (`repos.web-app.index.code: is machine-wide`). Set it with `sindri profile set index.code.enabled false`.
 
 #### `index.ignore` and `index.demote`
 
@@ -417,7 +426,7 @@ In the spec's terms tightening needs no re-approval and loosening (a longer limi
 | `memory` | `auto` or a size (`12GiB`) | `auto` | Per-session memory: 20% of RAM, at most 12 GiB |
 | `cpu` | percent, `1%` to `100%` | `50%` | Per-session CPU share of all cores |
 | `tasks` | integer, at least 1 | `2048` | Processes per session |
-| `sessions` | integer, at least 1 | `3` | Concurrent sandboxed sessions |
+| `sessions` | integer | none | Retired: accepted with any number, and it does nothing. Sindri doesn't count agents; a new start waits only for memory (`workflow.agent.minFreeMemory`) or disk. `sindri profile validate` and `sindri doctor` (row `profile:retired`) say so in one line |
 | `total` | percent or a size | `60%` | The parent slice's memory cap, of RAM |
 | `wallGrace` | duration (`m`, `h`, `d`) | `10m` | Added to the Step's `timeout` for the wall limit |
 | `homeTmpfs` | size | `256MiB` | The size of the `$HOME` tmpfs (counts against the scope's memory) |

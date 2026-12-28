@@ -66,6 +66,8 @@ dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-
 dotnet test --solution AgenticWorkflow.slnx --filter-not-trait "Lane=heavy" --ignore-exit-code 8
 ```
 
+A test that uses the headless Avalonia session (`HeadlessUnitTestSession`, or a helper that dispatches on it) is an `integration` test in `Aw.Sindri.Ui.Tests`: it waits for the UI thread while other tests have it, and the wait counts as its own time (`UiSessionLaneTests` names one in the unit lane).
+
 Exit code 8 means a test project had no test in the filtered lane (an integration-only project in the unit lane, for example). It is fine **only for filtered runs**, hence `--ignore-exit-code 8` there. The unfiltered `dotnet test --solution AgenticWorkflow.slnx` keeps 8 as a failure: a project with no tests at all is a mistake.
 
 The test framework is decided (R7, R1a spike): xUnit v3 on Microsoft.Testing.Platform, lanes as traits.

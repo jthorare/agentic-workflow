@@ -13,10 +13,10 @@ internal sealed partial class ContextMapRefreshService
     private static JobKind IndexBuildKind { get; } = JobKind.From("BuildCodeIndex");
 
     // #3126: with no map yet (no current version, no held draft), the first build waits until a code index of a mapped repo has succeeded; a map built before its index is built again anyway (#1704).
-    // The jobs view is read only then. Returns true while the first map waits.
+    // The jobs view is read only then. With the code index off no index is coming, so nothing waits. Returns true while the first map waits.
     private async ValueTask<Result<bool>> FirstMapWaits(IReadOnlyList<RepoHead> heads, MapPublishState state, CancellationToken cancellationToken)
     {
-        if (state.Current is not null || state.Hold is not null)
+        if (state.Current is not null || state.Hold is not null || await outlooks.Off(cancellationToken).ConfigureAwait(false))
         {
             return false;
         }

@@ -38,7 +38,7 @@
             <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="{Binding Mate.Consequence}" />
             <v:AnswerRow>
               <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="{Binding Mate.NoLabel}" Command="{Binding Mate.Keep}" />
-              <Button Classes="phone small danger" HorizontalAlignment="Stretch" Content="{Binding Mate.YesLabel}" Command="{Binding Mate.Confirm}" />
+              <Button Classes="phone small" Classes.danger="{Binding Mate.YesStops}" HorizontalAlignment="Stretch" Content="{Binding Mate.YesLabel}" Command="{Binding Mate.Confirm}" />
             </v:AnswerRow>
           </StackPanel>
         </Border>

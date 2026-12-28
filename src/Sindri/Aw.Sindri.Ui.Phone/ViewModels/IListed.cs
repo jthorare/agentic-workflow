@@ -12,4 +12,7 @@ internal interface IListed
 
     /// <summary>Gets why the last answer to it didn't count, or null for an item that takes no answer.</summary>
     public TapNote? Why => null;
+
+    /// <summary>Gets a value indicating whether what is typed for it was typed for an older question.</summary>
+    public bool IsAnswerOld => false;
 }

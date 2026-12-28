@@ -77,6 +77,9 @@ public abstract class FrameHost : IDisposable
     /// <summary>The program the Not running page starts; none unless a test sets it before <see cref="Connected"/>.</summary>
     private protected ISindriStarter? Starter { get; set; }
 
+    /// <summary>The web engine of the Workshop; none unless a test sets it before <see cref="Connected"/>.</summary>
+    private protected FakeWebEngine? Web { get; set; }
+
     /// <summary>False opens the app with Sindri down: no endpoint record, so <see cref="Connected"/> waits for Not running.</summary>
     private protected bool ServeUp { get; set; } = true;
 
@@ -89,7 +92,7 @@ public abstract class FrameHost : IDisposable
             Records.Write(A.Record());
         }
 
-        var shell = new ShellViewModel(Records, Server, Clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard(), Motion, new WindowPorts(NullLauncher.Instance, Files, Folders, Terminal) { Starter = Starter });
+        var shell = new ShellViewModel(Records, Server, Clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard(), Motion, new WindowPorts(NullLauncher.Instance, Files, Folders, Terminal) { Starter = Starter, Web = Web });
         await shell.Restore(Token);
         var window = new ShellWindow { DataContext = shell };
         if (width is { } w)

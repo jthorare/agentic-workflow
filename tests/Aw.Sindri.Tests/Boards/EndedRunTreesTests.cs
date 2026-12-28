@@ -30,6 +30,43 @@ public sealed class EndedRunTreesTests
     }
 
     [Fact]
+    public async Task A_clean_tree_stays_when_the_source_that_couldnt_be_read_may_hide_an_agent()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (path, _) = await rig.RunTree(Trigger());
+        rig.Sessions = rig.Seen(unread: "tmux");
+        var kept = new EndedRunKept();
+
+        Assert.Equal(0, await Pass(rig, kept));
+        Assert.True(Directory.Exists(path));
+        Assert.Contains("The tmux source couldn't be read", kept.For(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_agent_that_was_found_is_named_before_the_source_that_couldnt_be_read()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (path, _) = await rig.RunTree(Trigger());
+        rig.Sessions = rig.Seen(path, unread: "tmux");
+        var kept = new EndedRunKept();
+
+        Assert.Equal(0, await Pass(rig, kept));
+        Assert.Contains("claude-code/s-1", kept.For(path), StringComparison.Ordinal);
+    }
+
+    // why: a source that can't hide a session may stay unreadable for ever, and would then keep every tree
+    [Fact]
+    public async Task A_clean_tree_goes_when_the_source_that_couldnt_be_read_hides_no_agent()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (path, _) = await rig.RunTree(Trigger());
+        rig.Sessions = rig.Seen(unread: "fleet-states");
+
+        Assert.Equal(1, await Pass(rig, new EndedRunKept()));
+        Assert.False(Directory.Exists(path));
+    }
+
+    [Fact]
     public async Task A_tree_that_a_process_works_in_stays_until_the_process_ends()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
@@ -49,6 +86,27 @@ public sealed class EndedRunTreesTests
             holder.Kill();
             await holder.WaitForExitAsync(Token);
         }
+
+        Assert.Equal(1, await Pass(rig, kept));
+        Assert.False(Directory.Exists(path));
+    }
+
+    // why the second pass: what couldn't be read is read again, so a tree is not kept for ever by one failed look, or by an agent that ended during it
+    [Theory]
+    [InlineData("cwd", true, "can't read the folder of the agent claude-code/s-1")]
+    [InlineData("claude-records", false, "(claude-records)")]
+    public async Task A_tree_stays_while_a_look_could_not_read_an_agent(string unread, bool folderUnread, string reason)
+    {
+        using var rig = await BoardSettleRig.Start();
+        var (path, _) = await rig.RunTree(Trigger());
+        var kept = new EndedRunKept();
+        rig.Sessions = rig.Seen(unread: unread, folderUnread: folderUnread);
+
+        Assert.Equal(0, await Pass(rig, kept));
+        Assert.True(Directory.Exists(path));
+        Assert.Contains(reason, kept.For(path), StringComparison.Ordinal);
+
+        rig.Sessions = rig.Seen();
 
         Assert.Equal(1, await Pass(rig, kept));
         Assert.False(Directory.Exists(path));

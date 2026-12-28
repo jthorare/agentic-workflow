@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -102,6 +103,23 @@ public sealed class BoardCardReplyStatusTests
         Assert.Equal("second, in full", hub.ReplyDraft);
     }
 
+    // why: a column's skill that didn't run must not look like it ran
+    [Fact]
+    public async Task A_columns_skill_that_waits_shows_as_the_columns()
+    {
+        var hub = await Answered("delivered", "stage-a@1:1");
+        _server.CardReplies = _server.CardReplies with
+        {
+            Reply = new CardReplyStateView("unavailable", CanWait: true, Target: "tok-w",
+                Waiting: [new CardReplyWaitingView("id-1", "Waiting to send.", "/prChampion 12", "column")]),
+        };
+
+        await hub.LoadReplies(Token);
+
+        var row = Assert.Single(hub.WaitingReplies);
+        Assert.Equal(("The column: /prChampion 12", "Waiting to send."), (row.Line, row.Note));
+    }
+
     // The answer of a card whose agent ended and can't come back (issue 6694): nothing can be sent, and what waits is still there to take back.
     [Fact]
     public async Task A_waiting_reply_shows_and_is_taken_back_when_no_agent_runs()
@@ -122,6 +140,35 @@ public sealed class BoardCardReplyStatusTests
 
         Assert.Equal(["id-1"], _server.TakenBack);
         Assert.Equal("That message was taken back.", hub.ReplyStatusText);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_release_that_ends_after_the_card_was_left_says_nothing_on_the_next_one(bool refused)
+    {
+        _server.SeedBoards(BoardSamples.Board(
+            [BoardSamples.Card("crd_one", "To Do", "Sign off the design"), BoardSamples.Card("crd_two", "To Do", "Trip planner dates")],
+            [], leftBehind: 0, BoardSamples.Github));
+        var uncertain = new CardReplyDetailView(new CardReplyVersionView(4), [], new CardReplyStateView("uncertain", PendingReplyId: "req_1", Reason: "A message may not have arrived."));
+        var ready = new CardReplyDetailView(new CardReplyVersionView(5), [], new CardReplyStateView("ready", "terminal", "tok-2", FreeText: true));
+        _server.ReadReplies = card => Task.FromResult<Result<CardReplyDetailView>>(string.Equals(card, "crd_one", StringComparison.Ordinal) ? uncertain : ready);
+        _server.ReleaseError = refused ? new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri did not answer") : null;
+        _server.ReleaseGate = new TaskCompletionSource();
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        await hub.Refresh(_url, Token);
+        var cards = hub.Columns.SelectMany(static c => c.Cards).ToList();
+        hub.SelectCard(cards.Single(static c => string.Equals(c.Id, "crd_one", StringComparison.Ordinal)));
+        await hub.LoadReplies(Token);
+
+        var releasing = hub.ReleaseReply(Token);
+        hub.SelectCard(cards.Single(static c => string.Equals(c.Id, "crd_two", StringComparison.Ordinal)));
+        await hub.LoadReplies(Token);
+        var before = hub.ReplyStatusText;
+        _server.ReleaseGate.SetResult();
+        await releasing;
+
+        Assert.Equal((before, "req_1"), (hub.ReplyStatusText, Assert.Single(_server.ReleasedReplies)));
     }
 
     private async Task<BoardHubViewModel> Answered(string outcome, string run)

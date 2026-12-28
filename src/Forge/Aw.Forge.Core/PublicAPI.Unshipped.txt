@@ -18,7 +18,7 @@ Aw.Forge.Core.ForgeErrors
 Aw.Forge.Core.ForgeLimits
 Aw.Forge.Core.ForgeMarker
 Aw.Forge.Core.Ports.IForge
-Aw.Forge.Core.Ports.IForge.CheckLog(Aw.Forge.Core.Refs.ForgeRef! pull, string! check, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Forge.Core.Ports.IForge.CheckLog(Aw.Forge.Core.Refs.ForgeRef! pull, string! check, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.CheckExcerpt!>!>
 Aw.Forge.Core.Ports.IForge.DefaultBranch(Aw.Forge.Core.Refs.ForgeRepo! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 Aw.Forge.Core.Ports.IForge.FindPull(Aw.Forge.Core.Pulls.FindPullQuery! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Refs.ForgeRef?>!>
 Aw.Forge.Core.Ports.IForge.GetPull(Aw.Forge.Core.Refs.ForgeRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.PullSnapshot!>!>
@@ -953,3 +953,96 @@ override Aw.Forge.Core.Pulls.SeedObservationRequest.ToString() -> string!
 static Aw.Forge.Core.Pulls.SeedObservationRequest.operator !=(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
 static Aw.Forge.Core.Pulls.SeedObservationRequest.operator ==(Aw.Forge.Core.Pulls.SeedObservationRequest? left, Aw.Forge.Core.Pulls.SeedObservationRequest? right) -> bool
 static readonly Aw.Forge.Core.ForgeErrors.SsoRequired -> Aw.Kernel.ErrorDefinition!
+Aw.Forge.Core.Pulls.CheckExcerpt
+Aw.Forge.Core.Pulls.CheckExcerpt.CheckExcerpt(string! Lines, int MoreFailures, bool Cut) -> void
+Aw.Forge.Core.Pulls.CheckExcerpt.Cut.get -> bool
+Aw.Forge.Core.Pulls.CheckExcerpt.Cut.init -> void
+Aw.Forge.Core.Pulls.CheckExcerpt.Deconstruct(out string! Lines, out int MoreFailures, out bool Cut) -> void
+Aw.Forge.Core.Pulls.CheckExcerpt.Equals(Aw.Forge.Core.Pulls.CheckExcerpt? other) -> bool
+Aw.Forge.Core.Pulls.CheckExcerpt.Lines.get -> string!
+Aw.Forge.Core.Pulls.CheckExcerpt.Lines.init -> void
+Aw.Forge.Core.Pulls.CheckExcerpt.MoreFailures.get -> int
+Aw.Forge.Core.Pulls.CheckExcerpt.MoreFailures.init -> void
+override Aw.Forge.Core.Pulls.CheckExcerpt.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.CheckExcerpt.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.CheckExcerpt.ToString() -> string!
+static Aw.Forge.Core.Pulls.CheckExcerpt.operator !=(Aw.Forge.Core.Pulls.CheckExcerpt? left, Aw.Forge.Core.Pulls.CheckExcerpt? right) -> bool
+static Aw.Forge.Core.Pulls.CheckExcerpt.operator ==(Aw.Forge.Core.Pulls.CheckExcerpt? left, Aw.Forge.Core.Pulls.CheckExcerpt? right) -> bool
+Aw.Forge.Core.Pulls.CheckExcerpt.<Clone>$() -> Aw.Forge.Core.Pulls.CheckExcerpt!
+Aw.Forge.Core.Pulls.PullSnapshot.OpenedAt.get -> System.DateTimeOffset?
+Aw.Forge.Core.Pulls.PullSnapshot.OpenedAt.init -> void
+Aw.Forge.Core.Pulls.OpenHead
+Aw.Forge.Core.Pulls.OpenHead.<Clone>$() -> Aw.Forge.Core.Pulls.OpenHead!
+Aw.Forge.Core.Pulls.OpenHead.Deconstruct(out Aw.Forge.Core.Refs.ForgeRef! Ref, out string! HeadRef, out string? HeadRepo, out bool Draft, out System.DateTimeOffset? OpenedAt) -> void
+Aw.Forge.Core.Pulls.OpenHead.Equals(Aw.Forge.Core.Pulls.OpenHead? other) -> bool
+Aw.Forge.Core.Pulls.OpenHead.OpenHead(Aw.Forge.Core.Refs.ForgeRef! Ref, string! HeadRef, string? HeadRepo, bool Draft, System.DateTimeOffset? OpenedAt) -> void
+override Aw.Forge.Core.Pulls.OpenHead.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.OpenHead.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.OpenHead.ToString() -> string!
+static Aw.Forge.Core.Pulls.OpenHead.operator !=(Aw.Forge.Core.Pulls.OpenHead? left, Aw.Forge.Core.Pulls.OpenHead? right) -> bool
+static Aw.Forge.Core.Pulls.OpenHead.operator ==(Aw.Forge.Core.Pulls.OpenHead? left, Aw.Forge.Core.Pulls.OpenHead? right) -> bool
+Aw.Forge.Core.Pulls.OpenHead.Ref.get -> Aw.Forge.Core.Refs.ForgeRef!
+Aw.Forge.Core.Pulls.OpenHead.Ref.init -> void
+Aw.Forge.Core.Pulls.OpenHead.HeadRef.get -> string!
+Aw.Forge.Core.Pulls.OpenHead.HeadRef.init -> void
+Aw.Forge.Core.Pulls.OpenHead.HeadRepo.get -> string?
+Aw.Forge.Core.Pulls.OpenHead.HeadRepo.init -> void
+Aw.Forge.Core.Pulls.OpenHead.Draft.get -> bool
+Aw.Forge.Core.Pulls.OpenHead.Draft.init -> void
+Aw.Forge.Core.Pulls.OpenHead.OpenedAt.get -> System.DateTimeOffset?
+Aw.Forge.Core.Pulls.OpenHead.OpenedAt.init -> void
+Aw.Forge.Core.Ports.IForge.ListOpenHeads(Aw.Forge.Core.Refs.ForgeRepo! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.OpenHead!>!>!>
+Aw.Forge.Core.Pulls.PullEnd
+Aw.Forge.Core.Pulls.PullEnd.PullEnd(Aw.Forge.Core.Pulls.PullStatus Status, System.DateTimeOffset? At) -> void
+Aw.Forge.Core.Pulls.PullEnd.At.get -> System.DateTimeOffset?
+override Aw.Forge.Core.Pulls.PullEnd.ToString() -> string!
+static Aw.Forge.Core.Pulls.PullEnd.operator !=(Aw.Forge.Core.Pulls.PullEnd? left, Aw.Forge.Core.Pulls.PullEnd? right) -> bool
+static Aw.Forge.Core.Pulls.PullEnd.operator ==(Aw.Forge.Core.Pulls.PullEnd? left, Aw.Forge.Core.Pulls.PullEnd? right) -> bool
+override Aw.Forge.Core.Pulls.PullEnd.GetHashCode() -> int
+Aw.Forge.Core.Pulls.PullEnd.At.init -> void
+override Aw.Forge.Core.Pulls.PullEnd.Equals(object? obj) -> bool
+Aw.Forge.Core.Pulls.PullEnd.Status.get -> Aw.Forge.Core.Pulls.PullStatus
+Aw.Forge.Core.Pulls.PullEnd.Equals(Aw.Forge.Core.Pulls.PullEnd? other) -> bool
+Aw.Forge.Core.Pulls.PullEnd.Status.init -> void
+Aw.Forge.Core.Pulls.PullEnd.<Clone>$() -> Aw.Forge.Core.Pulls.PullEnd!
+Aw.Forge.Core.Pulls.PullEnd.Deconstruct(out Aw.Forge.Core.Pulls.PullStatus Status, out System.DateTimeOffset? At) -> void
+Aw.Forge.Core.Ports.IForge.GetPullEnd(Aw.Forge.Core.Refs.ForgeRef! pull, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Forge.Core.Pulls.PullEnd!>!>
+Aw.Forge.Core.Pulls.ObservedReview.CanWrite.get -> bool
+Aw.Forge.Core.Pulls.ObservedReview.CanWrite.init -> void
+Aw.Forge.Core.Pulls.ObservedCheck.Replaced.get -> bool
+Aw.Forge.Core.Pulls.ObservedCheck.Replaced.init -> void
+Aw.Forge.Core.Ports.IForge.RecentChecks(Aw.Forge.Core.Refs.ForgeRepo! repo, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.CommitChecks!>!>!>
+Aw.Forge.Core.Ports.IForgeSeed.SeedHistory(Aw.Forge.Core.Pulls.SeedHistoryRequest! request) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.Forge.Core.Pulls.CommitChecks
+Aw.Forge.Core.Pulls.CommitChecks.<Clone>$() -> Aw.Forge.Core.Pulls.CommitChecks!
+Aw.Forge.Core.Pulls.CommitChecks.CommitChecks(string! Sha, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.CheckRun!>! Runs, bool Truncated = false) -> void
+Aw.Forge.Core.Pulls.CommitChecks.Deconstruct(out string! Sha, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.CheckRun!>! Runs, out bool Truncated) -> void
+Aw.Forge.Core.Pulls.CommitChecks.Equals(Aw.Forge.Core.Pulls.CommitChecks? other) -> bool
+Aw.Forge.Core.Pulls.CommitChecks.Runs.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.CheckRun!>!
+Aw.Forge.Core.Pulls.CommitChecks.Runs.init -> void
+Aw.Forge.Core.Pulls.CommitChecks.Sha.get -> string!
+Aw.Forge.Core.Pulls.CommitChecks.Sha.init -> void
+Aw.Forge.Core.Pulls.CommitChecks.Truncated.get -> bool
+Aw.Forge.Core.Pulls.CommitChecks.Truncated.init -> void
+Aw.Forge.Core.Pulls.SeedHistoryRequest
+Aw.Forge.Core.Pulls.SeedHistoryRequest.Branch.get -> string!
+Aw.Forge.Core.Pulls.SeedHistoryRequest.Branch.init -> void
+Aw.Forge.Core.Pulls.SeedHistoryRequest.<Clone>$() -> Aw.Forge.Core.Pulls.SeedHistoryRequest!
+Aw.Forge.Core.Pulls.SeedHistoryRequest.Commits.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.CommitChecks!>!
+Aw.Forge.Core.Pulls.SeedHistoryRequest.Commits.init -> void
+Aw.Forge.Core.Pulls.SeedHistoryRequest.Deconstruct(out Aw.Forge.Core.Refs.ForgeRepo! Repo, out string! Branch, out System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.CommitChecks!>! Commits) -> void
+Aw.Forge.Core.Pulls.SeedHistoryRequest.Equals(Aw.Forge.Core.Pulls.SeedHistoryRequest? other) -> bool
+Aw.Forge.Core.Pulls.SeedHistoryRequest.Repo.get -> Aw.Forge.Core.Refs.ForgeRepo!
+Aw.Forge.Core.Pulls.SeedHistoryRequest.Repo.init -> void
+Aw.Forge.Core.Pulls.SeedHistoryRequest.SeedHistoryRequest(Aw.Forge.Core.Refs.ForgeRepo! Repo, string! Branch, System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.CommitChecks!>! Commits) -> void
+const Aw.Forge.Core.ForgeLimits.RecentCommits = 20 -> int
+override Aw.Forge.Core.Pulls.CommitChecks.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.CommitChecks.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.CommitChecks.ToString() -> string!
+override Aw.Forge.Core.Pulls.SeedHistoryRequest.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.SeedHistoryRequest.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.SeedHistoryRequest.ToString() -> string!
+static Aw.Forge.Core.Pulls.CommitChecks.operator !=(Aw.Forge.Core.Pulls.CommitChecks? left, Aw.Forge.Core.Pulls.CommitChecks? right) -> bool
+static Aw.Forge.Core.Pulls.CommitChecks.operator ==(Aw.Forge.Core.Pulls.CommitChecks? left, Aw.Forge.Core.Pulls.CommitChecks? right) -> bool
+static Aw.Forge.Core.Pulls.SeedHistoryRequest.operator !=(Aw.Forge.Core.Pulls.SeedHistoryRequest? left, Aw.Forge.Core.Pulls.SeedHistoryRequest? right) -> bool
+static Aw.Forge.Core.Pulls.SeedHistoryRequest.operator ==(Aw.Forge.Core.Pulls.SeedHistoryRequest? left, Aw.Forge.Core.Pulls.SeedHistoryRequest? right) -> bool
