@@ -156,7 +156,7 @@ A phone that wants notifications gives the computer its Apple address. Nothing s
 | `PUT /app/push` | `{"token": "<hex>", "environment": "sandbox" or "production"}` | 204 |
 | `DELETE /app/push` | none | 204 |
 
-Both routes change the calling device only. The request names no device. The computer keeps the address with the paired device (`paired_devices.push_token` and `push_environment`). A new address replaces the old one. A revoke forgets it in the same write. `sindri remote status` says `notifications on` or `off` for each device. The address is never printed, logged or written to an event.
+Both routes change the calling device only. The request names no device. The computer keeps the address with the paired device (`paired_devices.push_token`, `push_environment` and `push_given_at`, which says when the device gave it). A new address replaces the old one. A revoke forgets it in the same write. `sindri remote status` says `notifications on` or `off` for each device. The address is never printed, logged or written to an event.
 
 **A ledger backup keeps the address.** Before an upgrade, Sindri copies the ledger to `ledger.db.bak-vN`. A copy made after a phone gave its address holds it, also after a revoke. It holds it until the copy is removed.
 

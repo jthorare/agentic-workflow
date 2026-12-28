@@ -124,7 +124,7 @@ first, in this order
 the owner said yes (D9)
 
 - [M8 The release keeps the app's rights](prs/pr-08.md): The TestFlight release can ship an app that may receive notifications Rollback: revert the PR; the release refuses an app with rights again, as it does today
-- [M9 The phone asks for notifications and tells its computers](prs/pr-09.md): You can turn on notifications for each computer, and that computer remembers where to send them Rollback: revert the PR; the two columns stay in the ledger, empty and unread
+- [M9 The phone asks for notifications and tells its computers](prs/pr-09.md): You can turn on notifications for each computer, and that computer remembers where to send them Rollback: revert the code but keep the ledger migration; the three columns stay, unread
 - [M10 Sindri sends a notification when it needs you](prs/pr-10.md): A question reaches the closed phone within seconds, and a tap opens it Rollback: turn the switch off, or revert the PR; the phone then shows questions only when it is open
 
 ### C · It stays up and stays true
@@ -204,7 +204,7 @@ The phone gives each computer its Apple address. The computer sends a short mess
 
 ![The phone gives its address, an agent asks, Sindri tells Apple, the phone shows it, the owner answers](diagrams/push.svg)
 
-Storage: two new columns on the table `paired_devices`: `push_token` and `push_environment`. A device has one address, so a new table would add nothing.
+Storage: three new columns on the table `paired_devices`: `push_token`, `push_environment` and `push_given_at` (when the device gave the address). A device has one address, so a new table would add nothing.
 
 | Device | Address | Kind | Revoked |
 |---|---|---|---|
