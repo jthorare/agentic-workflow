@@ -297,8 +297,8 @@ shq() {
   esac
 }
 
-# launcher_run_in_shell <word...>: run the words as one command through the user's interactive shell ($SHELL, /bin/bash when unset or
-# not executable), so an alias or function from its rc file applies to the first word (#2274). The lane already runs under a login shell
+# launcher_run_in_shell <word...>: run the words as one command through the user's interactive shell ($SHELL, which bash fills with the account's
+# login shell when unset; /bin/bash when it is empty or not executable), so an alias or function from its rc file applies to the first word (#2274). The lane already runs under a login shell
 # (`$SHELL -lc`, scripts/meta-launch.sh), so this one is only interactive (-i): zsh reads .zshrc, bash .bashrc, fish config.fish, and
 # the login profile does not run twice. The first word stays a bare name for the shell to resolve; the others are quoted byte for byte.
 # An rc file that prints, prompts or execs runs here too: guard it with AW_META_LANE, which meta-launch.sh sets before any profile.

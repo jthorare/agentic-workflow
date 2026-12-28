@@ -46,6 +46,9 @@ public sealed class FakeLauncher : ILauncher
     /// <summary>The session id every new launch reports as chosen before it started, or null (an agent whose id is reported later).</summary>
     public Core.Ids.SessionId? PreChosenSession { get; set; }
 
+    /// <summary>The folder every new launch reports on its Started, or null.</summary>
+    public string? OpenedFolder { get; set; }
+
     /// <summary>The run directory every new launch reports on its Started, or null (a human open).</summary>
     public string? RunDirectory { get; set; }
 
@@ -91,11 +94,12 @@ public sealed class FakeLauncher : ILauncher
 
         var host = new HostRef(HostKind.Tmux, LaunchSessionName.For(request.Launch));
         var started = new StartedLaunch(
-            host, request.Attended ? Viewer ?? ViewerOutcome.Opened : ViewerOutcome.Skipped,
+            host, request.Attended || request.ByPerson ? Viewer ?? ViewerOutcome.Opened : ViewerOutcome.Skipped,
             ["tmux", "-L", "sindri-launch", "attach", "-t", "=" + host.Name], CatalogSource.Builtin, "fake-argv-hash")
         {
             ChosenSession = PreChosenSession?.Value,
             RunDirectory = RunDirectory,
+            Folder = OpenedFolder,
         };
         _live[request.Launch] = started;
         return started;

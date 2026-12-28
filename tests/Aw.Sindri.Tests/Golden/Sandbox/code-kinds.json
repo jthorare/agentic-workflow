@@ -39,6 +39,7 @@
       "reasons": [
         "fs-deny",
         "fs-write",
+        "path-look",
         "git-ref",
         "git-meta-ro",
         "env",

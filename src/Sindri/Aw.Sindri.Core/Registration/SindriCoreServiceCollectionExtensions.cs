@@ -60,6 +60,7 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<UsageSamples>()
             .AddScoped<ReportedIdAdmission>()
             .AddScoped<LaunchSessionEvents>()
+            .AddScoped<LaunchRevival>()
             .AddSandboxCore();
 
     /// <summary>The views' projections, in the order the projector folds them.</summary>

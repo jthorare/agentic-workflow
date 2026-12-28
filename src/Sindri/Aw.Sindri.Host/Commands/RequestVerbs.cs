@@ -62,7 +62,7 @@ internal sealed class RequestVerbs(ControlPlaneClient client, Output output, Fun
         var response = filed.Value.Value;
         return command.Json
             ? await output.Raw(filed.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{response.RequestId.Value} filed; {response.DecisionId.Value} waits for a human (sequence {response.Accepted.Sequence})\n"), 0).ConfigureAwait(false);
+            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{response.RequestId.Value} filed; {response.DecisionId.Value} waits for a decision (sequence {response.Accepted.Sequence})\n"), 0).ConfigureAwait(false);
     }
 
     private async Task<int> List(RequestVerbArguments.Parsed command, CancellationToken ct)

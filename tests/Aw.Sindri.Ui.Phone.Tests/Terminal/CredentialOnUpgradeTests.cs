@@ -1,9 +1,8 @@
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
@@ -13,19 +12,6 @@ namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 public sealed class CredentialOnUpgradeTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
-
-    private static (HttpListener Listener, Uri Api) Listen()
-    {
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        var listener = new HttpListener();
-        var api = new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", port).Uri;
-        listener.Prefixes.Add(api.AbsoluteUri);
-        listener.Start();
-        return (listener, api);
-    }
 
     private static async Task<ITerminalConnector> Paired()
     {
@@ -38,7 +24,7 @@ public sealed class CredentialOnUpgradeTests
     [Fact]
     public async Task The_device_credential_goes_on_the_upgrade_and_not_in_a_message()
     {
-        var (listener, api) = Listen();
+        var (listener, api) = Loopback.Listen();
         using var closing = listener;
         var connector = await Paired();
 
@@ -58,7 +44,7 @@ public sealed class CredentialOnUpgradeTests
     [Fact]
     public async Task A_refused_credential_reads_as_access_ended()
     {
-        var (listener, api) = Listen();
+        var (listener, api) = Loopback.Listen();
         using var closing = listener;
         var connector = await Paired();
 

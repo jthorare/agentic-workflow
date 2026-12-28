@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.iOS;
+using Aw.Sindri.Ui.iOS.Host.Adapters;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.iOS.Host;
@@ -12,13 +14,16 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
 
     private readonly List<NSObject> _watches = [];
     private PhoneApp? _app;
+    private SwitcherCover? _cover;
 
     /// <inheritdoc />
     protected override AppBuilder CreateAppBuilder()
     {
-        _app = new PhoneApp(Composition.Ports());
+        var app = new PhoneApp(Composition.Ports());
+        _app = app;
+        _cover = new SwitcherCover(new CoverViews(() => app.Canvas), app.Drawn);
         Watch();
-        return AppBuilder.Configure(() => _app).UseiOS();
+        return AppBuilder.Configure(() => app).UseiOS();
     }
 
     /// <inheritdoc />
@@ -51,10 +56,11 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     }
 
 #pragma warning disable MA0155 // why: iOS calls these and waits for no task; an error in them has to end the app, not vanish in a dropped task
-    // iOS stops the app a few seconds after this call unless it asks for time: the links close and the password goes first.
+    // iOS takes the app switcher's picture when this call returns, and Avalonia draws no frame before that: the cover goes up in this call, before any wait.
+    // iOS also stops the app a few seconds later unless it asks for time: the links close and the password goes first.
     private async void Leave(UIApplication application)
     {
-        if (_app is null)
+        if (_app is null || _cover is null)
         {
             return;
         }
@@ -63,7 +69,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         task = application.BeginBackgroundTask(EndTask);
         try
         {
-            await _app.Leave().ConfigureAwait(true);
+            await _cover.Leave(_app.Leave).ConfigureAwait(true);
         }
         finally
         {
@@ -82,9 +88,9 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
 
     private async void Return()
     {
-        if (_app is not null)
+        if (_app is not null && _cover is not null)
         {
-            await _app.Return().ConfigureAwait(true);
+            await _cover.Return(_app.Return).ConfigureAwait(true);
         }
     }
 #pragma warning restore MA0155

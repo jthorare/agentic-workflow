@@ -31,7 +31,7 @@ namespace Aw.Sindri.Tests.Boards;
 /// idempotent sync via IContextEngine.IssueList, hands-off and PR-link preservation, scheduled service, workflow block,
 /// HTTP route with session fencing, and session attribution.
 /// </summary>
-public sealed class BoardLinearProjectSyncTests
+public sealed partial class BoardLinearProjectSyncTests
 {
     private const string ProjectUuid = "11111111-1111-4111-8111-111111111111";
     private const string ProjectKey = "linear:project/" + ProjectUuid;
@@ -208,10 +208,10 @@ public sealed class BoardLinearProjectSyncTests
         Assert.Equal("session:launch:" + Launch, addedEvent.Envelope.Actor);
     }
 
-    private static (CreateBoardService Create, BoardLinearProjectSync Sync, BoardCards Cards) Wiring(BoardCardsHarness h, FakeContextEngine engine)
+    private static (CreateBoardService Create, BoardLinearProjectSync Sync, BoardCards Cards) Wiring(BoardCardsHarness h, FakeContextEngine engine, ICardAutomationGate? gate = null)
     {
         var cards = h.Cards();
-        var sync = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, engine, cards, h.Gate(), h.Boards.Slice.Callers);
+        var sync = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, engine, cards, gate ?? h.Gate(), h.Boards.Slice.Callers);
         var repos = new BoardRepos(h.Boards.Slice.Profiles, h.Boards.Tree, h.Boards.Slice.Clock, h.Boards.Seen);
         var writer = new BoardWriter(h.Boards.Slice.Store, h.Boards.Slice.Held, h.Boards.Slice.Events);
         var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, sync);

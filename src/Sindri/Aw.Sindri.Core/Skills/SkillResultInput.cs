@@ -14,4 +14,7 @@ public sealed record SkillResultInput(SkillResultFile? File, string Skill, Skill
 
     /// <summary>The node's 'reportVersion'; null reads the result as before and ignores any 'report'.</summary>
     public int? ReportVersion { get; init; }
+
+    /// <summary>Where a path output may lie; null accepts any path that exists, for a watch that was given no folders.</summary>
+    public SkillPathBounds? Bounds { get; init; }
 }

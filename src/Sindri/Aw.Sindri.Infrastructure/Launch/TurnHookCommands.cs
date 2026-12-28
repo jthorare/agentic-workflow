@@ -15,8 +15,11 @@ internal static class TurnHookCommands
     private const string Failed = Prefix + LaunchFiles.TurnFailedSuffix + "\"";
     private const string Tool = Prefix + LaunchFiles.ToolRunningSuffix + "\"";
     private const string Background = Prefix + LaunchFiles.BackgroundWorkSuffix + "\"";
+    private const string Since = Prefix + LaunchFiles.BackgroundSinceSuffix + "\"";
     private const string Prompted = Prefix + LaunchFiles.PromptedSuffix + "\"";
     private const string OwnerPrompted = Prefix + LaunchFiles.OwnerPromptedSuffix + "\"";
+    private const string SindriLine = Prefix + LaunchFiles.SindriLineSuffix + "\"";
+    private const string SindriPrompted = Prefix + LaunchFiles.SindriPromptedSuffix + "\"";
 
     /// <summary>What every command starts with, so <see cref="CodexTurnHooks"/> knows a file an older Sindri wrote.</summary>
     internal const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
@@ -25,7 +28,18 @@ internal static class TurnHookCommands
 
     // why: Claude Code puts 'background_tasks' on the Stop hook's stdin, the commands and agents that still run (issue 6198). The pattern is the bare JSON field with a first entry;
     // the same text quoted inside a message is escaped and never matches. An agent that reads none (Codex) never gets the mark.
-    private const string MarkBackground = "case \"$(cat 2>/dev/null)\" in *'\"background_tasks\":[{'*|*'\"background_tasks\": [{'*) touch " + Background + " ;; *) rm -f " + Background + " ;; esac; ";
+    // '.background-since' is written only when absent, so its time is when the wait began (issue 6245).
+    private const string MarkBackground = "case \"$(cat 2>/dev/null)\" in *'\"background_tasks\":[{'*|*'\"background_tasks\": [{'*) touch " + Background + "; [ -e " + Since + " ] || touch " + Since
+        + " ;; *) rm -f " + Background + " " + Since + " ;; esac; ";
+
+    /// <summary>The session reports its start.</summary>
+    internal static string Started => Run(MakeDirectory + "touch " + Prefix + LaunchFiles.StartedSuffix + "\" 2>/dev/null");
+
+    /// <summary>Touches the file at a full path, for a session that has no launch variables. It never fails the hook.</summary>
+    internal static string Touch(string path) => "touch '" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "' 2>/dev/null; exit 0";
+
+    /// <summary>A resumed session is ready and waits at its prompt, which is the end of a turn for whoever waits to type. It runs no background work yet.</summary>
+    internal static string Resumed => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Background + " " + Since);
 
     /// <summary>The turn ended: mark it, and no tool is running. Background work still running is marked first, so the idle sweep never sees the one without the other.</summary>
     internal static string Stop => Run(MakeDirectory + MarkBackground + "touch " + Ended + "; rm -f " + Tool);
@@ -54,11 +68,14 @@ internal static class TurnHookCommands
             + "case \"$(cat 2>/dev/null)\" in "
             + "*'\"error\":\"rate_limit\"'*|*'\"error\": \"rate_limit\"'*|*'\"error\":\"billing_error\"'*|*'\"error\": \"billing_error\"'*) printf " + LaunchFiles.TurnLimitMark + " > " + Failed + " ;; "
             + "*) : > " + Failed + "; touch " + Failed + " ;; "
-            + "esac; rm -f " + Tool + " " + Background);
+            + "esac; rm -f " + Tool + " " + Background + " " + Since);
 
     // why: Claude Code also runs the prompt hook for a background task's notice, another session's message and a notice about one, and neither answers the owner's question (issue 5956). The text is matched where the
     // hook's JSON starts it, so a prompt that quotes such a tag is still the owner's.
     private const string Automatic = "printf '%s' \"$body\" | grep -E '\"prompt\": ?\"(<(task-notification|cross-session-message|agent-message|teammate-message|system-reminder)|Another Claude session sent a message|\\[Cross-session (idle|delivery) notice\\])' >/dev/null 2>&1";
+
+    // why: a line Sindri types by itself (a column's skill, issue 6782) is nobody's prompt. It holds no quote or backslash, so the hook's JSON has it as it is
+    private const string Sindris = "[ -e " + SindriLine + " ] && line=$(cat " + SindriLine + ") && printf '%s' \"$body\" | grep -qF -e \"\\\"prompt\\\":\\\"$line\\\"\" -e \"\\\"prompt\\\": \\\"$line\\\"\"";
 
     // The result file still asks the owner: a 'waiting' text, or a report that is not done.
     private const string Asks = "grep -qE '\"waiting\"[[:space:]]*:[[:space:]]*\"[^\"]|\"kind\"[[:space:]]*:[[:space:]]*\"(waiting|blocked|ready_local)\"' \"$AW_RESULT_FILE\" 2>/dev/null";
@@ -76,7 +93,7 @@ internal static class TurnHookCommands
     /// <returns>The command.</returns>
     internal static string Prompt(bool markers) =>
         Run(markers
-            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi"
+            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if " + Sindris + "; then rm -f " + SindriLine + "; touch " + SindriPrompted + "; elif ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi"
             : "rm -f " + Ended + "; rm -f " + Failed);
 
     /// <summary>
@@ -89,8 +106,8 @@ internal static class TurnHookCommands
         "said='{}'; " + Guard + MakeDirectory + "if [ -e " + Ended + " -o -e " + Failed + " ]; then touch " + Prompted + " " + OwnerPrompted + "; rm -f " + Ended + " " + Failed
         + "; if " + Asks + "; then said='" + AntigravityReminder + "'; fi; fi; fi; printf '%s\\n' \"$said\"; exit 0";
 
-    /// <summary>A tool call starts: the turn is running again, and a tool is in flight.</summary>
-    internal static string PreTool => Run(MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Tool);
+    /// <summary>A tool call starts: the turn is running again, a tool is in flight, and any wait for background work is over.</summary>
+    internal static string PreTool => Run(MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; rm -f " + Since + "; touch " + Tool);
 
     /// <summary>A tool call returned or failed.</summary>
     internal static string PostTool => Run("rm -f " + Tool);

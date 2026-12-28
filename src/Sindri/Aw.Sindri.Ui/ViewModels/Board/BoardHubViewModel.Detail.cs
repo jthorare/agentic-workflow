@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -30,8 +31,21 @@ internal sealed partial class BoardHubViewModel
                 return;
             }
 
+            field?.PropertyChanged -= OnSelectedNote;
             Set(ref field, value);
+            value?.PropertyChanged += OnSelectedNote;
             Changed(nameof(HasSelectedCard), nameof(HasDetailChat), nameof(ShowDetailChat), nameof(ShowDetailProperties), nameof(DetailChatStatusText), nameof(HasDetailChatStatus));
+            FollowDecision();
+            LoadLastMessage();
+        }
+    }
+
+    // why: the rail shows one reason, so it steps back when the open card gets a note of a newer press, and returns when the note goes
+    private void OnSelectedNote(object? sender, PropertyChangedEventArgs change)
+    {
+        if (string.Equals(change.PropertyName, nameof(BoardCardViewModel.HasNote), StringComparison.Ordinal))
+        {
+            RailChanged();
         }
     }
 
@@ -78,6 +92,7 @@ internal sealed partial class BoardHubViewModel
             TerminalState.TakenOver => "Terminal opened in another view.",
             TerminalState.CantAttach => "Live terminal stream unavailable — use Open in Rex to attach.",
             TerminalState.Gone => "Terminal session ended or gone.",
+            TerminalState.CantTell => "Sindri can't tell yet. Trying again…",
             TerminalState.Ended => "Agent exited; terminal session ended.",
             _ => string.Empty,
         };
@@ -151,6 +166,7 @@ internal sealed partial class BoardHubViewModel
 
         if (card is not null)
         {
+            (_linked, KeysFor) = (null, null);
             CloseSettings();
         }
 
@@ -158,13 +174,22 @@ internal sealed partial class BoardHubViewModel
         if (SelectedCard is { } leaving)
         {
             _ = SaveDetails(leaving, CancellationToken.None);
+            Unseat(leaving);
         }
 
         SelectedCard?.IsSelected = false;
+        SelectedCard?.StartResult = string.Empty;
+        if (SelectedCard is { } left && !ReferenceEquals(left, card))
+        {
+            ForgetStart(left);
+        }
+
         SelectedCard = card;
         SelectedCard?.IsSelected = true;
+        MarkSelectedAgent();
         SyncDetailChat(card);
         ClearIssueDraft();
+        ClearPrDraft();
         _ = LoadReplies(CancellationToken.None);
     }
 
@@ -185,7 +210,7 @@ internal sealed partial class BoardHubViewModel
         PeekCard = card;
         var canStream = CanStreamPeek(card);
         PeekTerminal.Open(BuildPeekTarget(card, canStream), TerminalOpenIntent.Look);
-        DrawLastPicture(PeekTerminal, canStream ? card.PrimarySessionId : null, DrawPeekFrame);
+        DrawLastPicture(PeekTerminal, canStream ? card.RunningSessionId : null, DrawPeekFrame);
         if (canStream)
         {
             StartPeekSession(card);
@@ -195,11 +220,11 @@ internal sealed partial class BoardHubViewModel
     }
 
     private bool CanStreamPeek(BoardCardViewModel card) =>
-        _connector is not null && _url is not null && !string.IsNullOrWhiteSpace(card.PrimarySessionId);
+        _connector is not null && _url is not null && !string.IsNullOrWhiteSpace(card.RunningSessionId);
 
     private static TerminalTarget BuildPeekTarget(BoardCardViewModel card, bool canStream)
     {
-        var key = card.PrimarySessionId ?? card.RexBlock ?? card.Id;
+        var key = card.RunningSessionId ?? card.RexBlock ?? card.Id;
         var reason = canStream ? string.Empty
             : card.RexBlock is { Length: > 0 } block ? $"Rex block {block} has no tmux terminal stream — use Open in Rex to focus it."
             : "Live terminal stream unavailable — use Open in Rex to attach.";
@@ -208,7 +233,7 @@ internal sealed partial class BoardHubViewModel
             Key = key,
             Name = card.DisplayHeading,
             Kind = TerminalKind.Listed,
-            SocketKind = card.PrimarySessionId is not null ? "tmux" : "rex",
+            SocketKind = card.RunningSessionId is not null ? "tmux" : "rex",
             RexBlock = card.RexBlock ?? string.Empty,
             CanAttach = canStream,
             CantAttachReason = reason,
@@ -235,9 +260,9 @@ internal sealed partial class BoardHubViewModel
         PeekTerminal.CloseRequested += (_, _) => ClosePeek();
         PeekTerminal.SocketRequested += (_, _) =>
         {
-            if (PeekCard is { } card)
+            if (PeekCard is not null)
             {
-                StartPeekSession(card);
+                DialPeek();
             }
         };
         PeekTerminal.PropertyChanged += (_, _) => Changed(nameof(PeekStatusText), nameof(HasPeekStatus));
@@ -248,26 +273,6 @@ internal sealed partial class BoardHubViewModel
         _peekSession is { } session
             ? session.ScrollWheel(lines, col, row, CancellationToken.None)
             : Task.FromResult(false);
-
-    private void StartPeekSession(BoardCardViewModel card)
-    {
-        StopPeekSession();
-        if (_connector is null || _url is not { } api || string.IsNullOrWhiteSpace(card.PrimarySessionId))
-        {
-            return;
-        }
-
-        var (provider, sessionId) = SplitSessionRef(card.PrimarySessionId);
-
-#pragma warning disable CA2000 // StopPeekSession cancels and disposes _peekSessionEnds
-        var ends = new CancellationTokenSource();
-#pragma warning restore CA2000
-        _peekSessionEnds = ends;
-        var key = card.PrimarySessionId;
-        var session = new TerminalSession(_connector, PeekTerminal, grid => DrawLive(key, grid, DrawPeekFrame));
-        _peekSession = session;
-        _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, provider, sessionId, PeekDefaultCols, PeekDefaultRows), ends.Token, () => ClearPeekSession(session));
-    }
 
     private void ClearPeekSession(TerminalSession session)
     {
@@ -283,17 +288,5 @@ internal sealed partial class BoardHubViewModel
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;
-    }
-
-    /// <summary>Handles Escape on the board: closes Peek, Detail Panel, Settings Panel, or inline add forms.</summary>
-    /// <returns>True when Escape closed something on the board.</returns>
-    internal bool HandleEscape()
-    {
-        if (HasPeek) { ClosePeek(); return true; }
-        if (HasSelectedCard) { CloseDetail(); return true; }
-        if (IsSettingsOpen) { CloseSettings(); return true; }
-        if (IsAddingBoard) { CancelAddBoard(); return true; }
-        if (Columns.FirstOrDefault(static c => c.IsAddingCard) is { } adding) { adding.CancelAddCard(); return true; }
-        return false;
     }
 }

@@ -8,7 +8,7 @@ Tokens live in `src/Sindri/Aw.Sindri.Ui/Theme/Tokens.axaml` as `Type.<Step>.Size
 
 | Class | Size / weight / line height | Letter spacing | Source |
 |---|---|---|---|
-| `display` | 40 / SemiBold / 44 | -0.8 | inspora hero number (measured, inspora north star note 2026-11-11); one per page |
+| `display` | 40 / SemiBold / 48 | -0.8 | inspora hero number (measured, inspora north star note 2026-11-11); one per page. The line is 48, not the measured 44: at 44 Inter loses the tail of a y (#5430) |
 | `page-title` | 24 / SemiBold / 32 | -0.24 | Linear H2 24 / 590 / 31.92 (measured, /changelog) |
 | `section-title` | 15 / SemiBold / 22 | 0 | Linear H3 15 / 510 / 24 (measured, /docs) |
 | `detail-title` | 20 / SemiBold / 28 | -0.24 | Linear H2 20 / 590 / 26.6 (measured, /docs) |

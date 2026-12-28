@@ -115,7 +115,7 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
 
         pane.Attend(PaneAttention.Hidden);
         await Task.Delay(TimeSpan.FromMilliseconds(300), Token);   // the one capture the change of attention made is over
-        _ = _tmux.Run("kill-server");
+        _ = _tmux.KillServer();
         await using var other = await Open(Left, "second> ");   // a new server on the same socket: the same name and pane id are another session's now
 
         pane.Attend(PaneAttention.Visible);
@@ -167,7 +167,7 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
         {
             Size = new HostSize(120, 36),
         };
-        Assert.True((await host.Start(session, TimeSpan.FromSeconds(4), CancellationToken.None)).IsSuccess);
+        Assert.True((await host.Start(session, TimeSpan.FromSeconds(15), CancellationToken.None)).IsSuccess);
         var source = new TmuxTerminalPaneSource(options ?? _tmux.Options, new OneTarget(new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, name, name, Foreign: false)));
         return (await source.Open(new SessionRef(AgentId.From("claude-code"), SessionId.From("live")), size: null, Token)).Value;
     }

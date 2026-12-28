@@ -19,7 +19,9 @@ internal static class ResumeWorkflowEndpoint
             IService<ResumeWorkflowRequest, ResumeWorkflowResponse> service,
             CancellationToken ct) =>
         {
-            var request = ParseRequest(run, node, body);
+            var request = string.IsNullOrWhiteSpace(body?.Note)
+                ? ParseRequest(run, node, body)
+                : SindriErrors.InvalidInput.With("resume takes no 'note'; nothing was sent (fix: POST .../answer with the note)");
             return request.IsError
                 ? ((Result<ResumeWorkflowResponse>)request.Error).ToHttpResult()
                 : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();

@@ -1,9 +1,9 @@
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
 /// <summary>
-/// The Projects page's keys (<see cref="ProjectsPageViewModel"/>, continued; issue 3717 key map): 1 to 4 show a view, O opens the Sort menu, B the Group menu,
-/// J / K (and the arrows, from the view) walk the rows and Enter opens the selected row's sheet. The shell passes them only while Projects is the page and
-/// focus is not in the sheet or a field; the app-wide G chord, C and N stay the shell's.
+/// The Projects page's keys (<see cref="ProjectsPageViewModel"/>, continued; issue 3717 key map, #2951): 1 to 4 show a view, O opens the Sort menu, B the Group menu,
+/// J / K (and the arrows, Home, End, PageUp and PageDown, from the view) walk the rows across groups and open folds, and Enter opens the selected row's sheet.
+/// The shell passes them only while Projects is the page and focus is not in the sheet or a field; the app-wide G chord, C and N stay the shell's.
 /// </summary>
 internal sealed partial class ProjectsPageViewModel
 {
@@ -11,9 +11,11 @@ internal sealed partial class ProjectsPageViewModel
     internal event EventHandler<ProjectMenuRequestedEventArgs>? MenuRequested;
 
     /// <summary>One single key on the page.</summary>
-    /// <param name="key">"1" to "4", "O", "B", "/", "J", "K" or "Enter".</param>
+    /// <param name="key">"1" to "4", "O", "B", "/", "J", "K", "Home", "End" or "Enter".</param>
     /// <returns>True when the key was used.</returns>
-    internal bool Press(string key) => key switch
+    internal bool Press(string key) => ViewKey(key) || ListKey(key);
+
+    private bool ViewKey(string key) => key switch
     {
         "1" => Viewed(ProjectView.NeedsMe),
         "2" => Viewed(ProjectView.MyWork),
@@ -22,8 +24,15 @@ internal sealed partial class ProjectsPageViewModel
         "O" => Asked(ProjectMenu.Sort),
         "B" => Asked(ProjectMenu.Group),
         "/" => AskedForSearch(),
+        _ => false,
+    };
+
+    private bool ListKey(string key) => key switch
+    {
         "J" => Move(1),
         "K" => Move(-1),
+        "Home" => Jump(first: true),
+        "End" => Jump(first: false),
         "Enter" => Opened(),
         _ => false,
     };
@@ -40,8 +49,10 @@ internal sealed partial class ProjectsPageViewModel
         return true;
     }
 
-    // From no row J goes to the first and K to the last; at either end the selection stays. Focus follows the selection.
-    private bool Move(int step)
+    /// <summary>Moves the selection by <paramref name="step"/> rows (clamped at the ends), across groups and open folds. From no row a positive step goes to the first and a negative step to the last.</summary>
+    /// <param name="step">Signed row count (1 / -1 for J / K and arrows, a screen of rows for PageDown / PageUp).</param>
+    /// <returns>True when the list has a row.</returns>
+    internal bool Move(int step)
     {
         var ids = Walk();
         if (ids.Count == 0)
@@ -51,9 +62,20 @@ internal sealed partial class ProjectsPageViewModel
 
         var at = ids.FindIndex(id => string.Equals(id, SelectedId, StringComparison.Ordinal));
         var to = at >= 0 ? Math.Clamp(at + step, 0, ids.Count - 1) : (step > 0 ? 0 : ids.Count - 1);
-        SelectedId = ids[to];
+        return FocusAt(ids[to]);
+    }
+
+    private bool Jump(bool first)
+    {
+        var ids = Walk();
+        return ids.Count > 0 && FocusAt(ids[first ? 0 : ^1]);
+    }
+
+    private bool FocusAt(string id)
+    {
+        SelectedId = id;
         MarkSelected();
-        FocusRequested?.Invoke(this, new ProjectFocusEventArgs(ProjectFocus.Card, ids[to]));
+        FocusRequested?.Invoke(this, new ProjectFocusEventArgs(ProjectFocus.Card, id));
         return true;
     }
 

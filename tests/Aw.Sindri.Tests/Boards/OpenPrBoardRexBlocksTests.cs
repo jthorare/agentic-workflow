@@ -37,7 +37,7 @@ public sealed class OpenPrBoardRexBlocksTests
         new(AgentId.From("claude-code"), SessionId.From(session), state, DateTimeOffset.UnixEpoch) { Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["REX_BLOCK"] = rexBlock } };
 
     private async Task<ComposedBoard> Compose() =>
-        (await new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, _fleet, _snapshot).Compose(_board, Token)).Value!;
+        (await new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(_fleet, _snapshot)).Compose(_board, Token)).Value!;
 
     // the collector's pass: these sessions run, as claude-code like State()
     private void Running(params string[] sessions) => _snapshot.Publish(new SessionSnapshot(
@@ -68,6 +68,24 @@ public sealed class OpenPrBoardRexBlocksTests
 
         Assert.Equal(["ses_3"], card.Sessions);
         Assert.Equal(["blk_3"], card.RexBlocks);
+    }
+
+    // why: Open in Rex, Peek and the rail take the first one; links come by id, ended ones too
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_card_lists_a_running_session_before_an_ended_one()
+    {
+        await Board(BoardPulls.Open(7));
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Radar", IssueKey: null, PrimaryPr: null));
+        await Link("ses_1", pr: null, _card);
+        await Link("ses_2", pr: null, _card);
+        await Link("ses_3", Pr(7), card: null);
+        await Link("ses_4", Pr(7), card: null);
+        Running("ses_2", "ses_4");
+
+        var board = await Compose();
+
+        Assert.Equal(["ses_2", "ses_1"], Assert.Single(board.Cards).Sessions);
+        Assert.Equal(["ses_4", "ses_3"], Assert.Single(board.PrOnly).Sessions);
     }
 
     [Fact, Trait("Lane", "unit")]

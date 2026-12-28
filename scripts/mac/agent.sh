@@ -313,7 +313,7 @@ agent_stop() {
   owner_only || return 1
   [ -d "$A" ] || { echo "the agent does not run"; return 0; }
   agent_lock || { echo "the agent's state is locked; try again"; return 1; }
-  rm -f "$A/on"; end_watch; tmux_ kill-server
+  rm -f "$A/on"; end_watch; tmux_ kill-server   # tmux-isolation: ok (tmux_ gives -S "$SOCK")
   aput state "off $(now_)"; ev "agent: stopped"; agent_unlock; echo "stopped. The item in hand stays on disk: agent start goes on with it."
 }
 agent_status() {
@@ -348,7 +348,7 @@ agent_tick() {
   [ -f "$A/on" ] || return 0
   if ! agent_allowed >/dev/null; then
     agent_lock || return 0
-    rm -f "$A/on"; end_watch; tmux_ kill-server; aput state "off $(now_)"
+    rm -f "$A/on"; end_watch; tmux_ kill-server; aput state "off $(now_)"   # tmux-isolation: ok (tmux_ gives -S "$SOCK")
     told policy "$(now_)" "stopped: POST_REPORTS=1 was set while it ran"; agent_unlock; return 0
   fi
   local now last; now=$(now_); last=$(anum tick)

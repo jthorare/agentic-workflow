@@ -20,4 +20,16 @@ public sealed record SandboxPaths(string Repo, string GitCommonDir, string? Work
     /// <param name="launch">The launch.</param>
     /// <returns>The directory.</returns>
     public static string SeatbeltTemp(LaunchId launch) => "/private/tmp/aw-" + launch.Value["LCH-".Length..][..8];
+
+    /// <summary>
+    /// The folder of the files the agent is handed on its command line on Seatbelt (the Step's settings file, the MCP config). Claude Code examines every folder above its '--settings' file
+    /// (issue 6167), so it sits in the run area, whose folders the profile already opens to a look, and not in the session home, whose parent it does not.
+    /// </summary>
+    /// <param name="runArea">The launch's run area.</param>
+    /// <returns>The folder.</returns>
+    public static string SeatbeltAgentFiles(string runArea)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(runArea);
+        return runArea + "/agent-files";
+    }
 }

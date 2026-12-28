@@ -81,6 +81,17 @@ public sealed class TerminalSocketMessagesTests
         Assert.Equal((TerminalServerKind.Ready, expected), (ready.Kind, ready.StartedBySindri));
     }
 
+    [Theory]
+    [InlineData(",\"resizable\":true", true)]
+    [InlineData(",\"resizable\":false", false)]
+    [InlineData("", null)]   // a Sindri from before the field: unknown
+    public void Parse_reads_whether_the_session_can_be_resized_from_ready(string field, bool? expected)
+    {
+        var ready = TerminalSocketMessages.Parse("{\"t\":\"ready\",\"v\":1,\"host\":{\"socket\":\"s\",\"session\":\"fx\",\"pane\":\"%0\"}" + field + "}");
+
+        Assert.Equal((TerminalServerKind.Ready, expected), (ready.Kind, ready.Resizable));
+    }
+
     [Fact]
     public void Parse_reads_every_frame_of_the_fixture_with_its_size_cursor_and_flags()
     {

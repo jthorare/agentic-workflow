@@ -93,4 +93,19 @@ public abstract class CardRunsContract
         Expect.True(missing.IsError);
         Expect.Equal(SindriErrors.GraphRunNotFound.Code, missing.Error.Code);
     }
+
+    /// <summary>Cancelling only a waiting run cancels it and leaves a started one running.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task Cancelling_only_a_waiting_run_leaves_a_started_one_running()
+    {
+        var runs = await Create();
+        var started = await Record(11, Card, WorkflowRunStatus.Running);
+        var waiting = await Record(12, Card, WorkflowRunStatus.Queued);
+
+        Expect.True((await runs.CancelQueued(started.Id, "owner", Token)).IsSuccess);
+        Expect.True((await runs.CancelQueued(waiting.Id, "owner", Token)).IsSuccess);
+
+        Expect.Equal(started.Id.Value, string.Join(',', (await runs.Active(Card, Token)).Value.Select(static r => r.Id.Value)));
+    }
 }

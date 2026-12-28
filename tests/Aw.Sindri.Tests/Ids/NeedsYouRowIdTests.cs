@@ -64,8 +64,22 @@ public sealed class NeedsYouRowIdTests
     [InlineData("question:nightly@3:12:ask:01", false)]
     [InlineData("question:nightly@3:12:ask:", false)]
     [InlineData("question:nightly@3:12:ask:x", false)]
-    [InlineData("workflow-notify:nightly@3:12:note:1", false)]
     public void A_question_row_id_may_name_its_loop_item(string text, bool valid) =>
+        Assert.Equal(valid, NeedsYouRowId.TryParse(text, provider: null, out _));
+
+    // #6368, #6272: an agent's waiting line and a 'notify' node's note are each one per loop item
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("workflow-waiting:nightly@3:12:fix", true)]
+    [InlineData("workflow-waiting:nightly@3:12:fix:1", true)]
+    [InlineData("workflow-waiting:nightly@3:12:fix:42", true)]
+    [InlineData("workflow-waiting:nightly@3:12:fix:0", false)]
+    [InlineData("workflow-waiting:nightly@3:12:fix:01", false)]
+    [InlineData("workflow-waiting:nightly@3:12:fix:", false)]
+    [InlineData("workflow-waiting:nightly@3:12:fix:x", false)]
+    [InlineData("workflow-notify:nightly@3:12:note", true)]
+    [InlineData("workflow-notify:nightly@3:12:note:1", true)]
+    [InlineData("workflow-notify:nightly@3:12:note:0", false)]
+    public void A_waiting_or_notify_row_id_may_name_its_loop_item(string text, bool valid) =>
         Assert.Equal(valid, NeedsYouRowId.TryParse(text, provider: null, out _));
 
     // #3733: a failed run has one row, so 'run-failed:' is the run id alone, with no node part

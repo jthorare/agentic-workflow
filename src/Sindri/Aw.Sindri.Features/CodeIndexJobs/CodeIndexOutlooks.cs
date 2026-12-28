@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.CodeIndexJobs;
 
 /// <summary>
 /// The code index's side of the map publish gate (code index spec §6.4): fills <see cref="IndexOutlookInput"/> per repo from the index's stored heads, the repos' live heads, the 'index:&lt;repo&gt;' jobs
-/// (<see cref="IndexJobs.Tries"/>: a failed job is a failure, one or two in a row that a restart interrupted are not) and whether the 'code-index-main-move' service is paused, then classifies with <see cref="IndexOutlookRules"/>.
+/// (<see cref="IndexBuildTries.Of"/>: a failed job is a failure, one or two in a row that a restart interrupted are not) and whether the 'code-index-main-move' service is paused, then classifies with <see cref="IndexOutlookRules"/>.
 /// </summary>
 /// <param name="scopes">The profile's scope and the caller.</param>
 /// <param name="index">The code index: its stored heads.</param>
@@ -26,6 +26,11 @@ internal sealed class CodeIndexOutlooks(CodeIndexJobScopes scopes, ICodeIndex in
     public async ValueTask<Result<IReadOnlyDictionary<string, IndexOutlookDetail>>> Read(MapHoldState hold, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(hold);
+        if (await Off(cancellationToken).ConfigureAwait(false))
+        {
+            return await new NoIndexOutlooks().Read(hold, cancellationToken).ConfigureAwait(false);   // no index is coming: a map never waits for one
+        }
+
         var scope = await scopes.Current(cancellationToken).ConfigureAwait(false);
         if (scope.IsError)
         {
@@ -49,9 +54,16 @@ internal sealed class CodeIndexOutlooks(CodeIndexJobScopes scopes, ICodeIndex in
         return Results.Success(all);
     }
 
+    public ValueTask<bool> Off(CancellationToken cancellationToken) => scopes.Off(cancellationToken);
+
     public async ValueTask<Result<IReadOnlyDictionary<string, string>>> IndexCommits(IReadOnlyList<string> repos, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(repos);
+        if (await Off(cancellationToken).ConfigureAwait(false))
+        {
+            return await new NoIndexOutlooks().IndexCommits(repos, cancellationToken).ConfigureAwait(false);
+        }
+
         var scope = await scopes.Current(cancellationToken).ConfigureAwait(false);
         if (scope.IsError)
         {
@@ -75,7 +87,7 @@ internal sealed class CodeIndexOutlooks(CodeIndexJobScopes scopes, ICodeIndex in
         var (scope, recorded, live, builds, serviceActive) = facts;
         var stored = recorded.FirstOrDefault(h => string.Equals(h.Repo.Value, repo, StringComparison.Ordinal))?.Commit?.Value;
         var mine = builds.Where(j => IndexJobs.IsOf(j, repo)).ToList();
-        var finished = IndexJobs.Tries(mine).Take(RecentJobs)
+        var finished = IndexBuildTries.Of(mine).Take(RecentJobs)
             .Select(static j => new IndexAttempt(j.State == JobState.Failed, j.EndedAt ?? default)).ToList();
         return new IndexOutlookInput(
             stored, hold.Commit, hold.OnDefaultBranch,

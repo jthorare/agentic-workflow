@@ -114,7 +114,7 @@ public sealed class LinearWriteAttributionTests
         Assert.Empty(_slice.Store.Events);
     }
 
-    // why: this engine answers the pickers as Context's IssueReads does: a session-kind scope is refused SND-CONTEXT-020, the owner's gets the team. FakeLinearSideFacts can't show the difference.
+    // why: this engine refuses a session-kind scope and answers the owner's, so these rows show which scope the write's read of the pickers used. FakeLinearSideFacts can't show the difference.
     private static FakeContextEngine OwnerOnlyPickers() => FakeContextEngine.WithLookups(static (team, scope) => scope.Caller.Kind == ContextCallerKind.Session
         ? ContextErrors.SessionsDisabled.With("the pickers' lists are the owner's, not an agent session's")
         : Results.Success<LinearTeamLookups?>(new LinearTeamLookups(ExternalId.From(EngId), team, [], [], [], [], "Engineering", SyncedAt: null)));
@@ -129,7 +129,7 @@ public sealed class LinearWriteAttributionTests
         var picked = await new LinearTeamGate(side).Picked("ENG", Token);
 
         Assert.True(picked.IsSuccess, picked.IsError ? picked.Error.ToString() : null);
-        var plain = await side.Lookups("ENG", Token);   // why: the pickers' own read keeps refusing a session; only the write path reads as the owner
+        var plain = await side.Lookups("ENG", Token);   // why: the plain read goes under the session's own scope; only the write path reads as the owner
         Expect.Equal(ContextErrors.SessionsDisabled.Code, plain.Error.Code);
     }
 

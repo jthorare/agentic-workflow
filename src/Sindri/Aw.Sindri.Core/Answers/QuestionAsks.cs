@@ -73,6 +73,49 @@ public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventF
         return payload.IsError ? payload.Error : new AskedQuestion(found.Sequence, payload.Value) { Round = round };
     }
 
+    /// <summary>Which of <paramref name="page"/> the list routes serve as waiting: a run stored as running with a step whose question is open (issue 5895).</summary>
+    /// <param name="asks">Reads the questions; null reads no run as waiting.</param>
+    /// <param name="runs">The node runs.</param>
+    /// <param name="page">The runs listed.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>Their ids, or a failed read's error.</returns>
+    public static async ValueTask<Result<IReadOnlySet<WorkflowRunId>>> Waiting(QuestionAsks? asks, IWorkflowRunStore runs, IEnumerable<WorkflowRun> page, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        ArgumentNullException.ThrowIfNull(page);
+        var waiting = new HashSet<WorkflowRunId>();
+        if (asks is null)
+        {
+            return waiting;
+        }
+
+        foreach (var run in page.Where(static r => r.Status == WorkflowRunStatus.Running))
+        {
+            var rows = await runs.NodeRuns(run.Id, cancellationToken).ConfigureAwait(false);
+            if (rows.IsError)
+            {
+                return rows.Error;
+            }
+
+            foreach (var row in rows.Value.Where(static r => r.Status == NodeRunStatus.Running))
+            {
+                var open = await asks.Open(new GraphAnswer(run.Id, row.NodeId, Text: null, Choice: null, By: string.Empty) { Item = row.ItemIndex > 0 ? row.ItemIndex : null }, cancellationToken).ConfigureAwait(false);
+                if (open.IsError)
+                {
+                    return open.Error;
+                }
+
+                if (open.Value is not null)
+                {
+                    _ = waiting.Add(run.Id);
+                    break;
+                }
+            }
+        }
+
+        return waiting;
+    }
+
     /// <summary>The ledger key of a node's question or answer: the plain key for the first, ':q2' and on for those an agent asks after it.</summary>
     /// <param name="type">The event type.</param>
     /// <param name="answer">Names the run, node and item.</param>

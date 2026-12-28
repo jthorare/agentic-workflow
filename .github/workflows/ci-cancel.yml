@@ -1,0 +1,23 @@
+# A merged or closed pull request stops its own checks (#6218). This run lands in the concurrency group of the pull
+# request's ci.yml run and cancels it. It is a file of its own on purpose: a `closed` run of ci.yml posts skipped checks
+# under the real names, and with two pull requests on one commit they can hide a red run.
+# scripts/tests/ci-cancel.test.sh holds the two groups together.
+name: CI cancel
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: ci-CI-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  cancel:
+    name: Stop the closed pull request's run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "The group of this run cancels the CI run that was still going."

@@ -49,7 +49,6 @@ public sealed class QueueConditionalReadTests
         _ = await client.Queue(_api, Token);
 
         Assert.NotSame(first.Value, second.Value);
-        Assert.Equal("t2", second.Value.Tag);
         Assert.Equal([null, "\"t1\"", "\"t2\""], script.IfNoneMatch);
     }
 

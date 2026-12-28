@@ -9,6 +9,6 @@
     "decisionId": "DEC-<id>"
   },
   "content": [
-    "filed REQ-<id> (rescope) as DEC-<id>; a human settles it"
+    "filed REQ-<id> (rescope) as DEC-<id>; a person or an agent session settles it"
   ]
 }

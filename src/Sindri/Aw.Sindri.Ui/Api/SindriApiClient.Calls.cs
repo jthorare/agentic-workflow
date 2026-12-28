@@ -26,9 +26,33 @@ internal sealed partial class SindriApiClient
     private readonly Lock _leaseGate = new();
     private (int Pid, long Epoch)? _lease;
 
-    // How a call differs from a plain one: a view query waits on the pending sequence; a command carries a JSON body.
-    // A conditional read also carries the tag it holds (If-None-Match, quoted as the server's ETag) and the view that tag stands for, which a 304 returns.
-    private readonly record struct CallOptions(bool View = false, byte[]? Content = null, string? IfNoneMatch = null, object? Kept = null);
+    // How a call differs from a plain one: a view query waits on the pending sequence; a command carries a JSON body; a
+    // conditional read carries the tag it has.
+    private readonly record struct CallOptions(bool View = false, byte[]? Content = null, Tagged? Tagged = null);
+
+    // A conditional read: the tag sent as If-None-Match, the answer's own tag, and whether the answer was 304.
+    private sealed class Tagged(string? sent)
+    {
+        internal string? Sent { get; } = sent;
+
+        internal string? Served { get; private set; }
+
+        internal bool Unchanged { get; private set; }
+
+        internal void Answered(HttpResponseMessage response)
+        {
+            Served = response.Headers.TryGetValues("ETag", out var values) ? values.FirstOrDefault() : null;
+            Unchanged = Sent is not null && response.StatusCode == HttpStatusCode.NotModified;
+        }
+    }
+
+    /// <summary>
+    /// Gets what words a call that reached nothing, or passed its deadline, for this app's screens. Null keeps the words here, which name the address:
+    /// the desktop app's person can act on it, a phone's can't.
+    /// </summary>
+    internal Func<Error, Error>? Reword { get; init; }
+
+    private Error Worded(Error lost) => Reword?.Invoke(lost) ?? lost;
 
     private Task<Result<T>> Get<T>(Uri api, string path, CancellationToken cancellationToken, bool view = false) =>
         Call<T>(api, HttpMethod.Get, path, cancellationToken, new CallOptions(view));
@@ -40,11 +64,6 @@ internal sealed partial class SindriApiClient
         try
         {
             var (code, body) = await Exchange(method, new Uri(api, path), options, deadline.Token).ConfigureAwait(false);
-            if (code == HttpStatusCode.NotModified && options.Kept is T same)
-            {
-                return same;   // the tag still stands: the view the caller holds is the answer
-            }
-
             if (Refusal(code, body) is { } refused)
             {
                 return refused;
@@ -56,12 +75,12 @@ internal sealed partial class SindriApiClient
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage(api.Authority, CallTimeout.TotalSeconds));
+            return Worded(SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage(api.Authority, CallTimeout.TotalSeconds)));
         }
         catch (HttpRequestException)
         {
             // The platform's message repeats the address in its own words ("Connection refused (127.0.0.1:61879)"): I7.
-            return SindriUiErrors.Unreachable.With($"nothing answered at {api.Authority}");
+            return Worded(SindriUiErrors.Unreachable.With($"nothing answered at {api.Authority}"));
         }
     }
 
@@ -75,6 +94,7 @@ internal sealed partial class SindriApiClient
             if (_lease is { } before && before != seen)
             {
                 Volatile.Write(ref _after, 0);
+                _needsYou = null;   // another ledger: a tag from the old one means nothing
             }
 
             _lease = seen;
@@ -174,6 +194,7 @@ internal sealed partial class SindriApiClient
     // One call: the request with the token as it is now, and the answer's status and body.
     private async Task<(HttpStatusCode Code, byte[] Body)> Send(HttpMethod method, Uri url, long after, CallOptions options, CancellationToken cancellationToken)
     {
+        var (_, content, tagged) = options;
         using var request = await Request(method, url, after, cancellationToken).ConfigureAwait(false);
         if (options.IfNoneMatch is not null)
         {
@@ -186,7 +207,13 @@ internal sealed partial class SindriApiClient
             request.Content = new ByteArrayContent(content) { Headers = { ContentType = new("application/json") } };
         }
 
+        if (tagged?.Sent is { } tag)
+        {
+            _ = request.Headers.TryAddWithoutValidation("If-None-Match", tag);
+        }
+
         using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        tagged?.Answered(response);
         return (response.StatusCode, await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false));
     }
 
@@ -222,7 +249,7 @@ internal sealed partial class SindriApiClient
         var error = status == HttpStatusCode.Forbidden
             ? new Error(code, ErrorKind.Forbidden, detail is { Length: > 0 } ? detail : code)
             : code.StartsWith("SND-", StringComparison.Ordinal) && detail is { Length: > 0 } ? new Error(code, KindOf(status), detail) : null;
-        return error is null ? null : ContextRefusal.Extend(error, body);
+        return error is null ? null : KeptRefusal.Extend(ContextRefusal.Extend(error, body), body);
     }
 
     private static ErrorKind KindOf(HttpStatusCode status) => (int)status switch

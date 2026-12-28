@@ -1,6 +1,7 @@
 GET /app/session
 GET /sindri/board-cards/{}
 GET /sindri/boards
+GET /sindri/boards/cards/{}/agent
 GET /sindri/boards/{}
 GET /sindri/boards/{}/bindings
 GET /sindri/commands
@@ -29,11 +30,14 @@ GET /sindri/reviews/{}/{}/{}
 GET /sindri/sessions
 GET /sindri/sessions/last-start
 GET /sindri/sessions/{}/{}
+GET /sindri/sessions/{}/{}/messages
 GET /sindri/sessions/{}/{}/terminal
 GET /sindri/status
 GET /sindri/usage-limits
 POST /app/pair
 POST /app/ticket
+POST /sindri/agents/wake
+POST /sindri/agents/wake/cancel
 POST /sindri/board-cards
 POST /sindri/board-cards/hands-off
 POST /sindri/board-cards/link
@@ -55,4 +59,6 @@ POST /sindri/linear/triage/{}/act
 POST /sindri/mate/messages
 POST /sindri/mate/restart
 POST /sindri/rex/focus
+POST /sindri/sessions
+POST /sindri/sessions/{}/{}/messages
 POST /sindri/workflow-runs/{}/nodes/{}/answer

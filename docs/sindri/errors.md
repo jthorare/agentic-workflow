@@ -178,6 +178,15 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-REMOTE-021` | The host's folder under `$AW_SINDRI_HOME/remote/hosts/` can't be read or written. | Check the folder's owner and mode (700). |
 | `SND-REMOTE-023` | The name now reaches another Sindri than the one this computer paired with, or the tunnel's far end isn't that host's Sindri. | `sindri remote disconnect <host> --forget`, then `sindri remote connect <host>`. |
 
+## SND-WORKSHOP (how a repo's app starts)
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `SND-WORKSHOP-001` | The worktree has no `.agentic-workflow/workshop.json`. | Write the file: `docs/sindri/workshop.md`. |
+| `SND-WORKSHOP-002` | The workshop file breaks a rule, or a path leads out of the repo. The message names the step. | Correct that step. |
+| `SND-WORKSHOP-003` | The steps changed since the person read them. | `sindri workshop show`, then approve the new hash. |
+| `SND-WORKSHOP-004` | The file with the approvals can't be read or written. Nothing counts as approved. | Check `$AW_SINDRI_HOME/workshop/approvals.json`. |
+
 ## Retired (reserved, never reused)
 
 These codes went with Onyx (#1598). They are never given to a new error, so an old log line can't be read as something else.
@@ -204,7 +213,7 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | Code | Meaning | Fix |
 |---|---|---|
 | `SND-SETUP-008` | The scan root is missing, unreadable or outside the home folder. | `sindri setup scan --root DIR` |
-| `SND-SETUP-009` | Restart refused: agent sessions, workflow runs or jobs are open. | `sindri restart --wait`; `sindri wf run-show <run>` for each run |
+| `SND-SETUP-009` | Restart refused: workflow runs or jobs are open, or agent sessions that a stop of Sindri ends (in a sandbox, or with `launch.keepOnStop: false`). | `sindri restart --wait`; `sindri wf run-show <run>` for each run |
 | `SND-SETUP-010` | `sindri setup --apply` named no repo and none here is one you worked on in GitHub lately. | `sindri setup --apply --repo <path>` |
 | `SND-SETUP-011` | The installed Sindri has no `build-info`, so it isn't finished installing. | `scripts/install-cs.sh --link` |
 | `SND-SETUP-012` | Sindri didn't answer 30 seconds after a start or restart. | `sindri serve` |
@@ -275,3 +284,4 @@ The remote port and its paired devices (`docs/sindri/remote.md`). The port answe
 | `SND-REMOTE-007` | No paired device has that id. | `sindri remote status` lists the ids. |
 | `SND-REMOTE-008` | The remote page has no file by that name, or the request for `/app` came through Sindri's own port. | Open `/app` on the remote port. |
 | `SND-REMOTE-009` | Sindri can't read its data, so the remote port can't check the device. It answers 503. The device keeps its pairing. | Try again. If it stays, run `sindri doctor` on the host. |
+| `SND-REMOTE-024` | Sindri just started and the remote port is still opening. `sindri remote status --json` names it in `closedCode`, and `sindri remote pair` makes no code yet. | Run the command again in a moment. The phone app tries again by itself. |

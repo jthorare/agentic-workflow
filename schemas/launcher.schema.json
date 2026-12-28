@@ -67,6 +67,7 @@
     "mcpForms": [
       "claude-config-file",
       "codex-overrides",
+      "agy-plugin",
       "none"
     ],
     "modelForms": [
@@ -497,6 +498,7 @@
           "enum": [
             "claude-config-file",
             "codex-overrides",
+            "agy-plugin",
             "none"
           ],
           "description": "Absent means \"none\" (the argvHash default)."

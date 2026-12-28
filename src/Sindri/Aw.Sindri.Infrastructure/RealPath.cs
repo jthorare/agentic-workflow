@@ -30,31 +30,40 @@ internal static class RealPath
             ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + path[1..]
             : path;
 
+    // why: one part at a time, and '..' only after the links before it, because that is the order the system follows a path in
     private static string? Resolve(string full, int budget)
     {
         var root = Path.GetPathRoot(full) ?? string.Empty;
         var current = root;
-        foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        var left = new Stack<string>(Parts(full[root.Length..]));
+        while (left.TryPop(out var part))
         {
-            var next = Path.Combine(current, part);
-            if (new FileInfo(next).LinkTarget is not null)
+            if (string.Equals(part, "..", StringComparison.Ordinal))
             {
-                if (budget == 0)
-                {
-                    return null;
-                }
-
-                var target = new FileInfo(next).ResolveLinkTarget(returnFinalTarget: false);
-                next = target is null ? next : Resolve(Path.GetFullPath(target.FullName), budget - 1);
-                if (next is null)
-                {
-                    return null;
-                }
+                current = Path.GetDirectoryName(current) ?? current;
+                continue;
             }
 
-            current = next;
+            var next = Path.Combine(current, part);
+            if (new FileInfo(next).LinkTarget is not { } target)
+            {
+                current = next;
+                continue;
+            }
+
+            if (budget-- == 0)
+            {
+                return null;
+            }
+
+            var start = Path.GetPathRoot(target) ?? string.Empty;
+            current = start.Length > 0 ? start : current;
+            Array.ForEach(Parts(target[start.Length..]), left.Push);
         }
 
         return current;
     }
+
+    // last part first, the order a stack gives back; "." names no place of its own
+    private static string[] Parts(string path) => [.. path.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Where(static part => !string.Equals(part, ".", StringComparison.Ordinal)).Reverse()];
 }

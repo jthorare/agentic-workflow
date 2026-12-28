@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.ViewModels.Mate;
 using Aw.Sindri.Ui.Views.Agents;
+using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Mate;
 
@@ -16,11 +17,13 @@ namespace Aw.Sindri.Ui.Views.Mate;
 internal sealed partial class MateDrawer : UserControl
 {
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly TerminalTyping _typing;
     private MateDrawerViewModel? _wired;
 
     public MateDrawer()
     {
         InitializeComponent();
+        _typing = new TerminalTyping(this, SendTyped);
         _tick.Tick += (_, _) => Vm?.Tick();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         MateTerminal.FitChanged += (_, e) => _ = Vm?.Fit(e.Columns, e.Rows);
@@ -51,13 +54,19 @@ internal sealed partial class MateDrawer : UserControl
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Vm is not { IsRunning: true } vm || e.Source is Button || !MateCard.IsKeyboardFocusWithin)
+        if (Vm is { IsRunning: true } && e.Source is not Button && MateCard.IsKeyboardFocusWithin)
+        {
+            _typing.Take(e, TerminalKeyNames.From(e.Key, e.KeyModifiers));
+        }
+    }
+
+    private void SendTyped(string name, string? symbol)
+    {
+        if (Vm is not { IsRunning: true } vm)
         {
             return;
         }
 
-        var name = TerminalKeyNames.From(e.Key, e.KeyModifiers);
-        e.Handled = true;
         if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
         {
             _ = vm.ScrollPage(1);
@@ -70,11 +79,27 @@ internal sealed partial class MateDrawer : UserControl
             return;
         }
 
-        _ = TerminalKeyNames.IsPaste(name) ? Paste(vm) : vm.SendKey(name, e.KeySymbol);
+        _ = TerminalKeyNames.IsPaste(name) ? Paste(vm)
+            : TerminalKeyNames.IsPictureKey(name) ? AttachOrKey(vm, name, symbol)
+            : vm.SendKey(name, symbol);
+    }
+
+    private async Task AttachOrKey(MateDrawerViewModel vm, string name, string? symbol)
+    {
+        var version = vm.Terminal.TargetVersion;
+        if (!await TerminalFiles.TryAttach(vm.Terminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && vm.Terminal.TargetVersion == version)
+        {
+            _ = await vm.SendKey(name, symbol).ConfigureAwait(true);
+        }
     }
 
     private async Task Paste(MateDrawerViewModel vm)
     {
+        if (await TerminalFiles.TryAttach(vm.Terminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true))
+        {
+            return;
+        }
+
         string? text;
         try
         {

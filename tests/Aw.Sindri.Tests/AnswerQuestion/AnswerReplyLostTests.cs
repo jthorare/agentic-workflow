@@ -118,6 +118,22 @@ public sealed class AnswerReplyLostTests
         Assert.DoesNotContain(_h.Store.Events, IsAnswered);
     }
 
+    [Theory]
+    [InlineData("after the freeze")]
+    [InlineData(null)]
+    public async Task The_same_answer_with_another_note_is_refused_and_not_recorded(string? taken)
+    {
+        var run = await AskedRun();
+        _answerer.Fail = SindriErrors.GraphNotWaiting.With("'ask' is not waiting for an answer");
+        _answerer.Held = Yes(run) with { Note = taken };
+
+        var refused = await _delivery.Deliver(Yes(run) with { Note = "now" }, expected: null, Token);
+
+        Assert.Equal(SindriErrors.GraphNotWaiting.Code, refused.Error.Code);
+        Assert.Contains("your note was not stored", refused.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(_h.Store.Events, IsAnswered);
+    }
+
     [Fact]
     public async Task A_secret_in_the_answer_the_run_took_is_scrubbed_in_the_refusal()
     {

@@ -13,7 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// The chat with the Mate. It follows new messages while a person is at the end. Further up, the message at the top stays there, whatever is added, taken away or folded,
 /// and a button says that there are new ones.
 /// </summary>
-internal sealed partial class MateChatView : UserControl
+internal sealed partial class MateChatView : UserControl, ChatRows.IReader
 {
     private const double Widest = 600;
     private const double Share = 0.82;
@@ -32,6 +32,7 @@ internal sealed partial class MateChatView : UserControl
     public MateChatView()
     {
         InitializeComponent();
+        MateCopy.Attach(this);
         _browser = new AvaloniaLauncher(() => TopLevel.GetTopLevel(this));
         SizeChanged += (_, e) => Fit(e.NewSize);
         DataContextChanged += (_, _) => Watch(DataContext as MateChat);
@@ -40,28 +41,50 @@ internal sealed partial class MateChatView : UserControl
         Scroll.ScrollChanged += OnScroll;
         Message.TextChanged += (_, _) => Flatten();
         Message.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        Scroll.AddHandler(PointerPressedEvent, (_, _) => Again(), RoutingStrategies.Tunnel);
+        Scroll.AddHandler(PointerWheelChangedEvent, (_, _) => Again(), RoutingStrategies.Tunnel);
+    }
+
+    /// <inheritdoc />
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // why: before the rows are measured. Set afterwards, the rows far from the end would keep the first width
+        if (double.IsFinite(availableSize.Width))
+        {
+            var width = Math.Min(Widest, Math.Floor(availableSize.Width * Share));
+            if (!this.TryFindResource("Mate.BubbleWidth", out var now) || now is not double was || Math.Abs(was - width) > Near)
+            {
+                Resources["Mate.BubbleWidth"] = width;
+            }
+        }
+
+        return base.MeasureOverride(availableSize);
     }
 
     private bool IsAtEnd => Scroll.Offset.Y >= Scroll.Extent.Height - Scroll.Viewport.Height - 24;
 
     // why: under a keyboard little height is left, and the box takes at most half of it, so that the reason for a refusal shows too
-    private void Fit(Size room)
-    {
-        Resources["Mate.BubbleWidth"] = Math.Min(Widest, Math.Floor(room.Width * Share));
-        Message.MaxHeight = Math.Clamp(room.Height / 2, LowestBox, TallestBox);
-    }
+    private void Fit(Size room) => Message.MaxHeight = Math.Clamp(room.Height / 2, LowestBox, TallestBox);
 
     // why: the chat outlives this view, so the view lets go of it when it leaves the screen
     private void Watch(MateChat? chat)
     {
         _chat?.Lines.CollectionChanged -= OnLines;
+        _chat?.OlderFound -= OnOlderFound;
         _chat = chat;
+        Build(chat);
         _chat?.Lines.CollectionChanged += OnLines;
+        _chat?.OlderFound += OnOlderFound;
     }
 
     private void OnLines(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        // why: a line at the top only says that older messages are gone
+        // why: a line at the top is an older one, and more of them may be wanted
+        if (e is { Action: NotifyCollectionChangedAction.Add, NewStartingIndex: 0 })
+        {
+            Want();
+        }
+
         if (e is { Action: NotifyCollectionChangedAction.Add, NewStartingIndex: > 0 } && !_follows)
         {
             // why: the new line isn't laid out yet, so this is about the place before it
@@ -86,6 +109,9 @@ internal sealed partial class MateChatView : UserControl
         {
             _chat?.HasNew = false;
         }
+
+        CatchUp(_reading);
+        Want();
     }
 
     private void Stay()
@@ -118,7 +144,7 @@ internal sealed partial class MateChatView : UserControl
     {
         var edge = Scroll.Offset.Y - Talk.Bounds.Y;
         return Talk.GetRealizedContainers().FirstOrDefault(c => c.Bounds.Bottom > edge) is { Bounds.Height: > 0 } line && Talk.ItemFromContainer(line) is { } item
-            ? new Place(item, Math.Max(0, edge - line.Bounds.Y) / line.Bounds.Height)
+            ? new Place(item, (edge - line.Bounds.Y) / line.Bounds.Height)
             : null;
     }
 

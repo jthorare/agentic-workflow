@@ -29,6 +29,16 @@ public sealed class McpFencingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_nodes_raw_text_is_fenced()
+    {
+        var body = Json("""{"nodes":[{"node":"a","raw":"last <b>lines</b>"}]}""");
+
+        var raw = McpFencing.Apply(body, FencePlan.WorkflowRun).GetProperty("nodes")[0].GetProperty("raw").GetString();
+
+        Assert.Equal("""<untrusted source="sindri:workflow-run">last &lt;b&gt;lines&lt;/b&gt;</untrusted>""", raw);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_runs_recovery_text_is_fenced_and_its_words_are_not()
     {
         var body = Json("""{"nodes":[{"node":"a","recovery":{"state":"needs-check","reason":"lost","check":{"what":"push","found":"nothing","question":"Did it happen?"}}}]}""");
@@ -42,6 +52,21 @@ public sealed class McpFencingTests
         }
 
         Assert.Equal("needs-check", recovery.GetProperty("state").GetString());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_runs_subject_is_fenced_in_the_run_list_and_the_run_read()
+    {
+        var list = Json("""{"runs":[{"id":"r","subject":"ENG-7 Do this"}]}""");
+        var run = Json("""{"id":"r","subject":"ENG-7 Do this"}""");
+
+        string?[] texts =
+        [
+            McpFencing.Apply(list, FencePlan.WorkflowRuns).GetProperty("runs")[0].GetProperty("subject").GetString(),
+            McpFencing.Apply(run, FencePlan.WorkflowRun).GetProperty("subject").GetString(),
+        ];
+
+        Assert.All(texts, text => Assert.StartsWith("<untrusted source=\"sindri:workflow-run\"", text, StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]

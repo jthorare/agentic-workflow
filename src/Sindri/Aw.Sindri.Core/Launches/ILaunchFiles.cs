@@ -20,6 +20,22 @@ public interface ILaunchFiles
     /// <returns>When the turn ended, or null while a turn runs or the session has no such hook.</returns>
     public DateTimeOffset? TurnEndedAt(LaunchId launch);
 
+    /// <summary>Whether a turn of the launch's session ever ended or failed, as far as the hooks' files told; it stays true after the session.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True when the launch's conversation is known to exist.</returns>
+    public bool HadTurn(LaunchId launch) => false;
+
+    /// <summary>False while Sindri gave the launch's agent a session-start hook and nothing of it has reported yet: neither that hook, nor a turn, a prompt
+    /// or a tool call. Sindri types into no such agent, for text typed earlier can get lost. True for an agent that got no such hook.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>Whether Sindri may type into it.</returns>
+    public bool Started(LaunchId launch) => true;
+
+    /// <summary>Whether the launch's session has the hook that says when a turn ended, so a message can wait for it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>False when it has none.</returns>
+    public bool ReportsTurnEnds(LaunchId launch) => false;
+
     /// <summary>When the launch's session last stopped on an API error: the StopFailure hook's file, gone again once a new prompt starts a turn.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>When the turn failed, or null.</returns>
@@ -71,6 +87,13 @@ public interface ILaunchFiles
     /// <returns>When it was, or null.</returns>
     public DateTimeOffset? OwnerPromptedAt(LaunchId launch) => PromptedAt(launch);
 
+    /// <summary>Says which line Sindri types into the session by itself, before it types it: the prompt hook then marks no prompt of the owner.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="line">The line.</param>
+    public void SindriTypes(LaunchId launch, string line)
+    {
+    }
+
     /// <summary>Whether a tool call is running in the launch's session: the PreToolUse hook's file, deleted when the call returns or fails and when the turn ends.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>True while the marker exists.</returns>
@@ -80,6 +103,33 @@ public interface ILaunchFiles
     /// <param name="launch">The launch.</param>
     /// <returns>True while the Stop hook's marker is there.</returns>
     public bool BackgroundRunning(LaunchId launch);
+
+    /// <summary>Since when the tool call in flight runs: the time of the PreToolUse hook's file (issue 6245). A later tool call of the same session starts it again.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time, or null when no tool call runs.</returns>
+    public DateTimeOffset? ToolRunningSince(LaunchId launch) => null;
+
+    /// <summary>Since when the session has waited for background work of its own: the time of the first turn end that left it, with no tool call since (issue 6245).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time, or null when it does not wait.</returns>
+    public DateTimeOffset? BackgroundSince(LaunchId launch) => null;
+
+    /// <summary>Since when background work of its own runs in a session whose turn is over. A prompt or a tool call says that the agent goes on, and then it is null.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time, or null.</returns>
+    public DateTimeOffset? OwnWorkSince(LaunchId launch) => BackgroundRunning(launch) && TurnEndedAt(launch) is not null ? BackgroundSince(launch) : null;
+
+    /// <summary>The ledger sequence of the launch's waiting line.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The sequence; null when nothing was recorded.</returns>
+    public long? WaitingNoted(LaunchId launch) => null;
+
+    /// <summary>Records that sequence, or with null forgets it (a launch with no files directory is left alone).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="sequence">The sequence.</param>
+    public void MarkWaitingNoted(LaunchId launch, long? sequence)
+    {
+    }
 
     /// <summary>Whether a person holds the launch's session (PR 7): the engine marks a graph node's launch from its takeover until its handback, and the idle sweep leaves it alone.</summary>
     /// <param name="launch">The launch.</param>
@@ -133,6 +183,23 @@ public interface ILaunchFiles
     /// <summary>Deletes the launch's hash, capture rule and reported-id files; whatever is already gone is fine.</summary>
     /// <param name="launch">The launch.</param>
     public void Forget(LaunchId launch);
+
+    /// <summary>Keeps a lost launch's secret hash aside, where <see cref="Verify"/> no longer accepts it (issue 6385). Call it before <see cref="Forget"/>.</summary>
+    /// <param name="launch">The launch.</param>
+    public void Retire(LaunchId launch)
+    {
+    }
+
+    /// <summary>Whether the secret is the one of a retired launch.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="secret">The secret the call carried.</param>
+    /// <returns>True when it matches the hash that <see cref="Retire"/> kept.</returns>
+    public bool VerifyRetired(LaunchId launch, LaunchSecret secret) => false;
+
+    /// <summary>Puts a retired launch's hash back, so <see cref="Verify"/> accepts its secret again.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>False when nothing was retired.</returns>
+    public bool Restore(LaunchId launch) => false;
 
     /// <summary>The launches that have a capture rule or a reported-id file on disk.</summary>
     /// <returns>Their ids, each once.</returns>

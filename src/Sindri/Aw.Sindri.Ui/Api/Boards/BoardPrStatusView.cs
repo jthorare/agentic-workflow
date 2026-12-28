@@ -7,12 +7,13 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Url">The PR's link, or null. The app opens it only when it is https.</param>
 /// <param name="Draft">Whether it is a draft.</param>
 /// <param name="Review">none, waiting, changes_requested or approved.</param>
-/// <param name="Ci">none, pass, fail or running; null for "CI unknown".</param>
+/// <param name="Ci">none, pass, fail, running or cancelled; null for "CI unknown".</param>
 /// <param name="Conflict">True when GitHub says it can't merge; null when unknown.</param>
 /// <param name="UpdatedAt">Its newest activity.</param>
 /// <param name="Radar">conflicts_idle, ci_failing_idle, ready_merge, review_waiting or stale_idle; null when it isn't left behind.</param>
 /// <param name="Additions">Lines added in the PR, when served.</param>
 /// <param name="Deletions">Lines deleted in the PR, when served.</param>
+/// <param name="NotRun">The check that was cancelled ("Bash tests") when <paramref name="Ci"/> is cancelled; else null.</param>
 internal sealed record BoardPrStatusView(
     string Pr,
     string Title,
@@ -25,4 +26,5 @@ internal sealed record BoardPrStatusView(
     DateTimeOffset UpdatedAt,
     string? Radar = null,
     int? Additions = null,
-    int? Deletions = null);
+    int? Deletions = null,
+    string? NotRun = null);

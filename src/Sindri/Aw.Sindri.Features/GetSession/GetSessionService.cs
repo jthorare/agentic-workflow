@@ -4,7 +4,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.GetSession;
@@ -12,7 +11,7 @@ namespace Aw.Sindri.Features.GetSession;
 /// <summary>
 /// One live session (collector spec CA-2). A ref that is unknown or ended answers SND-SESSION-404. Every caller gets the directory, the socket and the state history.
 /// </summary>
-internal sealed class GetSessionService(ISessionSnapshot snapshot, IAgentCatalog catalog, IApprovedProfile approvals, ICallerContextAccessor callers, ILaunchViews launches, ISessionSandboxes sandboxes)
+internal sealed class GetSessionService(ISessionSnapshot snapshot, IAgentCatalog catalog, SessionCheckouts checkouts, ICallerContextAccessor callers, LaunchFacts launchFacts)
     : IService<GetSessionRequest, SessionView>
 {
     public async ValueTask<Result<SessionView>> Handle(GetSessionRequest request, CancellationToken cancellationToken)
@@ -35,27 +34,19 @@ internal sealed class GetSessionService(ISessionSnapshot snapshot, IAgentCatalog
             return SindriErrors.SessionNotFound.With("no live session has that ref");
         }
 
-        var path = await RepoPath(found, cancellationToken).ConfigureAwait(false);
+        var path = found.Repo is { } repo ? (await checkouts.Paths(cancellationToken).ConfigureAwait(false)).GetValueOrDefault(repo.Value) : null;
         var row = await Row(found, path, cancellationToken).ConfigureAwait(false);
         return new SessionView(SessionRows.WithSocket(row, found), found.Cwd, now.History.GetValueOrDefault(found.Ref) ?? [], now.ObservedAt);
     }
 
     private async ValueTask<SessionRow> Row(ObservedSession session, string? path, CancellationToken cancellationToken)
     {
-        var steps = await LaunchSteps.Of(launches, session.LaunchId is { } id ? [id] : [], cancellationToken).ConfigureAwait(false);
-        var sandboxed = await LaunchSandboxes.Of(launches, sandboxes, session.LaunchId is { } sandboxId ? [sandboxId] : [], cancellationToken).ConfigureAwait(false);
-        return SessionRows.Of(session, catalog.Resolve(session.Ref.Provider), path, session.LaunchId is { } launch ? steps.GetValueOrDefault(launch) : null,
+        LaunchId[] ids = session.LaunchId is { } id ? [id] : [];
+        var steps = await launchFacts.Steps(ids, cancellationToken).ConfigureAwait(false);
+        var sandboxed = await launchFacts.Sandboxes(ids, cancellationToken).ConfigureAwait(false);
+        var names = await launchFacts.Names(steps, cancellationToken).ConfigureAwait(false);
+        var row = SessionRows.Of(checkouts.Resolved(session), catalog.Resolve(session.Ref.Provider), path, session.LaunchId is { } launch ? steps.GetValueOrDefault(launch) : null,
             session.LaunchId is { } sandboxLaunch ? sandboxed.GetValueOrDefault(sandboxLaunch) : null);
-    }
-
-    private async ValueTask<string?> RepoPath(ObservedSession session, CancellationToken cancellationToken)
-    {
-        if (session.Repo is not { } repo)
-        {
-            return null;
-        }
-
-        var approved = await approvals.Latest(cancellationToken).ConfigureAwait(false);
-        return approved.IsSuccess ? approved.Value?.Profile.Repos?.FirstOrDefault(r => string.Equals(r.Name, repo.Value, StringComparison.Ordinal))?.Path : null;
+        return launchFacts.WithOwnWork(LaunchNames.Named(row, names));
     }
 }

@@ -58,7 +58,9 @@ public sealed class DialRateTests
         await using var link = f.Link;
         f.Transport.Drop();
         await f.Until(() => f.Link.State.Phase == LinkPhase.Connected && f.Transport.Opens == 2);
+        await f.Clock.Armed();   // the new link waits for its first probe
         f.Clock.Advance(TimeSpan.FromMinutes(1));
+        await f.Clock.Armed();   // that probe is over: the hold below is for the look after the return, not for it
         _ = f.Link.Suspend();
         var old = f.Http.Hang(50002);
         _ = f.Link.Resume();

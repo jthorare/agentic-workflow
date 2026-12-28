@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Worktrees;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -22,8 +23,9 @@ internal static class LaunchWorktree
     /// <param name="request">The launch.</param>
     /// <param name="cancellationToken">Cancels the git or clove calls.</param>
     /// <param name="prStartRef">Optional fetched PR head commit or ref to start a fresh PR-scoped worktree at instead of the default branch.</param>
+    /// <param name="git">The git executable that runs a detached checkout's 'worktree add' (a path or a name on PATH).</param>
     /// <returns>Null when the worktree is there; SND-LAUNCH-004 naming the path when it could not be made.</returns>
-    internal static async ValueTask<Error?> Ensure(ILaunchWorktrees worktrees, LaunchRequest request, CancellationToken cancellationToken, string? prStartRef = null)
+    internal static async ValueTask<Error?> Ensure(ILaunchWorktrees worktrees, LaunchRequest request, CancellationToken cancellationToken, string? prStartRef = null, string git = "git")
     {
         if (request.Worktree is not { } worktree)
         {
@@ -32,14 +34,20 @@ internal static class LaunchWorktree
 
         if (Directory.Exists(worktree))
         {
+            if (HalfMadeWorktree.Why(worktree) is { } halfMade)
+            {
+                return SindriErrors.LaunchRepoMissing.With(halfMade);
+            }
+
             return request.Continues is { } saved ? await OnBranch(worktree, saved.WorkBranch, cancellationToken).ConfigureAwait(false) : null;
         }
 
-        return await Make(worktrees, request, worktree, prStartRef, cancellationToken).ConfigureAwait(false);
+        return await Make(worktrees, request, (worktree, prStartRef, git), cancellationToken).ConfigureAwait(false);
     }
 
-    private static async ValueTask<Error?> Make(ILaunchWorktrees worktrees, LaunchRequest request, string worktree, string? prStartRef, CancellationToken cancellationToken)
+    private static async ValueTask<Error?> Make(ILaunchWorktrees worktrees, LaunchRequest request, (string Worktree, string? PrStartRef, string Git) target, CancellationToken cancellationToken)
     {
+        var (worktree, prStartRef, _) = target;
         string? why = null;
         try
         {
@@ -55,7 +63,7 @@ internal static class LaunchWorktree
 
                 why = made.Message;
             }
-            else if (await Detached(request, worktree, prStartRef, cancellationToken).ConfigureAwait(false))
+            else if (await Detached(request, target, cancellationToken).ConfigureAwait(false))
             {
                 return null;
             }
@@ -80,12 +88,13 @@ internal static class LaunchWorktree
     }
 
     // A skill trial (or any Step without a node) gets a detached checkout: a trial starts from the repo's default branch, a PR-scoped Step from the fetched PR head, else HEAD.
-    private static async ValueTask<bool> Detached(LaunchRequest request, string worktree, string? prStartRef, CancellationToken cancellationToken)
+    private static async ValueTask<bool> Detached(LaunchRequest request, (string Worktree, string? PrStartRef, string Git) target, CancellationToken cancellationToken)
     {
-        string[] start = !string.IsNullOrEmpty(prStartRef) && !IsTrial(request) ? [prStartRef]
-            : IsTrial(request) && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? [trunk]
-            : [];
-        return await ViewerProcess.Output("git", ["-C", request.RepoPath, "worktree", "add", "--detach", worktree, .. start], _gitBudget, cancellationToken).ConfigureAwait(false) is not null;
+        var (worktree, prStartRef, git) = target;
+        var start = !string.IsNullOrEmpty(prStartRef) && !IsTrial(request) ? prStartRef
+            : IsTrial(request) ? await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false)
+            : null;
+        return await WorktreeAdd.Detached(git, request.RepoPath, worktree, start, cancellationToken).ConfigureAwait(false);
     }
 
     // A graph node's worktree starts on its own new branch from the fetched PR head (for PR-scoped skills) else the repo's default branch (HEAD when there is none), an attended open's from HEAD; a branch an earlier launch of the same node run
@@ -128,11 +137,10 @@ internal static class LaunchWorktree
         return null;
     }
 
-    /// <summary>Removes a trial's worktree with plain 'git worktree remove' (never forced): a tree with changes in it, or commits on no branch (it is detached, so a plain remove would drop them), is kept, and the warning names it so the agent's work is never lost.</summary>
-    /// <param name="repoPath">The repo.</param>
+    /// <summary>Removes a trial's worktree as every other worktree is removed (<see cref="GitWorktrees"/>, never forced), after one check of its own: commits on no branch (it is detached, so a remove would drop them) keep it. The warning names a kept tree, so the agent's work is never lost.</summary>
     /// <param name="worktree">The worktree.</param>
     /// <param name="warn">Where the one warning line goes.</param>
-    internal static async ValueTask Remove(string repoPath, string worktree, Action<string> warn)
+    internal static async ValueTask Remove(string worktree, Action<string> warn)
     {
         var count = await ViewerProcess.Output("git", ["-C", worktree, "rev-list", "--count", "HEAD", "--not", "--branches", "--remotes"], _gitBudget, CancellationToken.None).ConfigureAwait(false);
         if (count is null)
@@ -152,10 +160,10 @@ internal static class LaunchWorktree
             return;
         }
 
-        var removed = await ViewerProcess.Output("git", ["-C", repoPath, "-c", "status.showUntrackedFiles=all", "worktree", "remove", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
-        if (removed is null && Directory.Exists(worktree))
+        var removed = await new GitWorktrees().Remove(worktree, CancellationToken.None).ConfigureAwait(false);
+        if (removed.IsError && Directory.Exists(worktree))
         {
-            warn($"warn: the skill trial's worktree {worktree} was kept: git would not remove it (changes in it?); remove it by hand with git worktree remove --force when you have looked");
+            warn($"warn: the skill trial's worktree was kept: {removed.Error.Message}; remove it by hand with git worktree remove --force when you have looked");
         }
     }
 

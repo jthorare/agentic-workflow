@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.AddRepo;
+using Aw.Sindri.Features.Banners;
 using Aw.Sindri.Features.ConnectAccount;
 using Aw.Sindri.Features.OnboardRepo;
 using Aw.Sindri.Features.RegisterMcp;
@@ -29,6 +30,10 @@ internal static class SetupRows
         new(ActionId.From("SkipSetupStep"), typeof(SkipSetupStepRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/setup/skip", ShellRows.Form("sindri setup skip <step> [--undo]"), "ready"),
+        // a banner switch is undone in one click, so any caller may flip it (issue 3026)
+        new(ActionId.From("SetBanners"), typeof(SetBannersRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/notifications", ShellRows.Form("sindri profile set <key> <value>"), "ready"),
         // a person or an agent session (the service checks, OwnerCaller); built in first-run phase 2.
         // Self-audited: its stop clears the lease grant, so it writes its accepted 'command.handled' row itself, before the stop
         new(ActionId.From("RestartProcess"), typeof(RestartProcessRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],

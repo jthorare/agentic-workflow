@@ -98,6 +98,7 @@ public sealed class MessageMateTests
     [Theory]
     [InlineData(MateSend.Asking, "SND-MATE-011")]
     [InlineData(MateSend.Refused, "SND-MATE-009")]
+    [InlineData(MateSend.Starting, "SND-MATE-009")]
     public async Task What_was_not_typed_may_be_sent_again_under_its_id(MateSend send, string code)
     {
         _world.Terminal.Answer = send;
@@ -106,6 +107,17 @@ public sealed class MessageMateTests
         _world.Terminal.Answer = MateSend.Delivered;
 
         Assert.Equal("delivered", (await Send(1, "hello")).Value.Outcome);
+    }
+
+    [Fact]
+    public async Task A_mate_that_has_not_started_says_where_to_look()
+    {
+        _world.Terminal.Answer = MateSend.Starting;
+
+        var refused = (await Send(1, "hello")).Error;
+
+        Assert.Contains("nothing was typed", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("open the Mate's terminal and see what it is waiting for", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -177,6 +189,18 @@ public sealed class MessageMateTests
         Assert.Contains("only work in the terminal", sent.Error.Message, StringComparison.Ordinal);
         Assert.Empty(_world.Terminal.Typed);
         Assert.Empty(_world.Receipts.Saved.Kept);
+    }
+
+    [Theory]
+    [InlineData("exit")]
+    [InlineData(" QUIT ")]
+    public async Task A_word_that_would_end_the_mate_is_refused(string text)
+    {
+        var sent = await Send(1, text);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, sent.Error.Code);
+        Assert.Contains("would end the agent", sent.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_world.Terminal.Typed);
     }
 
     [Theory]

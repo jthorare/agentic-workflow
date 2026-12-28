@@ -198,4 +198,29 @@ public sealed class ProjectSheetShellTests
 
         Assert.Equal("prj_00000000000000000000000008", shell.ProjectSheet.NotesCard!.Id);
     }, Token);
+
+    [Theory]
+    [InlineData(true)]    // the Review settings section
+    [InlineData(false)]   // the edit form
+    public Task A_project_sheet_with_typed_text_is_not_replaced_by_another_project(bool settings) => UiThread.Run(async () =>
+    {
+        const string Target = "2031-05-05";
+        var shell = await Shell();
+        shell.Navigate(Link("prj_00000000000000000000000008"));
+        await Until(() => shell.ProjectSheet.IsShown && shell.ProjectSheet.ReviewSettings.IsShown);
+        if (settings)
+        {
+            shell.ProjectSheet.ReviewSettings.CollapseText = "typed/**";
+        }
+        else
+        {
+            shell.ProjectSheet.BeginEdit();
+            shell.ProjectSheet.EditTarget = Target;
+        }
+
+        shell.Navigate(Link("prj_00000000000000000000000007"));
+
+        Assert.Equal("prj_00000000000000000000000008", shell.SheetSubject);
+        Assert.Equal(settings ? "typed/**" : Target, settings ? shell.ProjectSheet.ReviewSettings.CollapseText : shell.ProjectSheet.EditTarget);
+    }, Token);
 }

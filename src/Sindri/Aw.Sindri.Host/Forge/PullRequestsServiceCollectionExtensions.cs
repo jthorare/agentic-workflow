@@ -15,13 +15,13 @@ internal static class PullRequestsServiceCollectionExtensions
         .AddSingleton<IPullRequests>(sp =>
         {
             var clock = sp.GetRequiredService<TimeProvider>();
-            var forgeEnvironment = ForgeEnvironment.WithConnection(environment, sp.GetRequiredService<IConnectionCredentials>(), clock);
-            return new ConfiguredPullRequests(sp.GetRequiredService<EffectiveForge>(), forgeEnvironment, clock);
+            var connected = ForgeEnvironment.WithConnection(environment, sp.GetRequiredService<IConnectionCredentials>(), clock);
+            return new ConfiguredPullRequests(sp.GetRequiredService<EffectiveForge>(), environment, clock, connected);
         })   // a device-flow connect writes no credential: the connected github row backs AW_FORGE_TOKEN and defaults the forge adapter to github
         .AddScoped<IDoctorChecks>(sp =>
         {
             var clock = sp.GetRequiredService<TimeProvider>();
-            var forgeEnvironment = ForgeEnvironment.WithConnection(environment, sp.GetRequiredService<IConnectionCredentials>(), clock);
-            return new ForgeDoctorChecks(sp.GetRequiredService<EffectiveForge>(), sp.GetRequiredService<IPullRequests>(), forgeEnvironment, TimeSpan.FromSeconds(5));
+            var connected = ForgeEnvironment.WithConnection(environment, sp.GetRequiredService<IConnectionCredentials>(), clock);
+            return new ForgeDoctorChecks(sp.GetRequiredService<EffectiveForge>(), sp.GetRequiredService<IPullRequests>(), environment, TimeSpan.FromSeconds(5), connected);
         });
 }

@@ -43,6 +43,13 @@
       ]
     },
     {
+      "type": "board.card.agent.stopped",
+      "keyShape": "board.card.agent.stopped:<card>:<launch>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.archive.set",
       "keyShape": "board.card:<card>:v<version>",
       "invalidates": [
@@ -72,7 +79,21 @@
     },
     {
       "type": "board.card.linked",
-      "keyShape": "board.card.linked:<card>:<kind>:<refHash>",
+      "keyShape": "board.card.linked:<card>:<kind>:<refHash>[:<pickedAfter>]",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.merge.unanswered",
+      "keyShape": "board.card.merge.unanswered:<card>:<prHash>:<head>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.merged",
+      "keyShape": "board.card.merged:<card>:<prHash>:<head>",
       "invalidates": [
         "boards"
       ]
@@ -136,6 +157,27 @@
     {
       "type": "board.card.updated",
       "keyShape": "board.card.updated:<card>:<textHash>:<afterSeq>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.column.reported",
+      "keyShape": "board.column.reported:<card>:<entry>:<position>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.column.rule.saved",
+      "keyShape": "board.column.rule.saved:<binding>:r<revision>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.column.started",
+      "keyShape": "board.column.started:<card>:<rule>:<entry>",
       "invalidates": [
         "boards"
       ]
@@ -474,6 +516,24 @@
       "invalidates": [
         "launch-targets",
         "item"
+      ]
+    },
+    {
+      "type": "launch.returned",
+      "keyShape": "launch.returned:<launch>:<time>:<running>",
+      "invalidates": [
+        "item"
+      ]
+    },
+    {
+      "type": "launch.revived",
+      "keyShape": "launch.revived:<launch>:<n>",
+      "invalidates": [
+        "launch",
+        "launch-picks",
+        "item",
+        "items",
+        "timeline"
       ]
     },
     {

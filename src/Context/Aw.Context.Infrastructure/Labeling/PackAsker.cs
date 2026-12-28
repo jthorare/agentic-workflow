@@ -11,16 +11,23 @@ namespace Aw.Context.Infrastructure.Labeling;
 /// <param name="kind">Which pick this is.</param>
 internal sealed class PackAsker(IChoicePort port, ChoiceKind kind)
 {
+    /// <summary>Why the asker stopped when the next pack would have passed the pass's token budget.</summary>
+    internal const string TokenCap = "token-cap";
+
+    private readonly HashSet<string> _sent = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ChoiceAnswer> _answers = new(StringComparer.Ordinal);
 
     /// <summary>The tokens the pass has used so far, the caller's start plus every pack asked.</summary>
     internal int Spent { get; set; }
 
-    /// <summary>Why no more calls are made ('token-cap', or a port reason code), or null while asking can go on.</summary>
+    /// <summary>Why no more calls are made (<see cref="TokenCap"/>, or a port reason code), or null while asking can go on.</summary>
     internal string? Stopped { get; private set; }
 
     /// <summary>The answers collected, by question key.</summary>
     internal IReadOnlyDictionary<string, ChoiceAnswer> Answers => _answers;
+
+    /// <summary>Whether the question with this key was in a pack that went out.</summary>
+    internal bool Sent(string key) => _sent.Contains(key);
 
     internal async ValueTask Ask(List<ChoiceQuestion> questions, int maxTokens, CancellationToken cancellationToken)
     {
@@ -35,12 +42,13 @@ internal sealed class PackAsker(IChoicePort port, ChoiceKind kind)
             var estimate = Estimate(pack);
             if (Spent + estimate > maxTokens)
             {
-                Stopped = "token-cap";
+                Stopped = TokenCap;
                 return;
             }
 
             await Ask(pack, cap, depth: 0, cancellationToken).ConfigureAwait(false);
             Spent += estimate;
+            _sent.UnionWith(pack.Select(static q => q.Key));
         }
     }
 

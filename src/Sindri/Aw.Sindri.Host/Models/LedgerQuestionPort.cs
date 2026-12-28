@@ -1,6 +1,5 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
@@ -25,14 +24,11 @@ namespace Aw.Sindri.Host.Models;
 /// <param name="reader">Finds an agent session's last question.</param>
 internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, EventFactory events, ICallerContextAccessor callers, ITextScrubber scrubber, IInboxTriageScheduler triage, ILedgerReader reader) : IQuestionPort
 {
+    private const int BusyTries = 20;   // the step has one attempt, so a locked ledger is asked until its grant runs out and the pause begins (issue 7057)
+
     public async ValueTask<Result<Unit>> Post(QuestionAsk ask, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ask);
-        if (held.Current is not { } grant)
-        {
-            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
-        }
-
         var key = await KeyOf(ask, cancellationToken).ConfigureAwait(false);
         if (key.IsError || key.Value is null)
         {
@@ -41,7 +37,7 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
 
         var payload = PayloadOf(ask);
         var entry = events.Entry(EventTypes.WorkflowQuestion, payload, key.Value);
-        var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
+        var appended = await PausedAppend.Append(ledger, held, entry, BusyTries, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
             return appended.Error;
@@ -99,11 +95,6 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
 
     public async ValueTask<Result<Unit>> Close(WorkflowRunId run, NodeId node, int? item, LaunchId launch, CancellationToken cancellationToken)
     {
-        if (held.Current is not { } grant)
-        {
-            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
-        }
-
         var latest = await QuestionAsks.Latest(reader, run, node, item, cancellationToken).ConfigureAwait(false);
         if (latest.IsError || latest.Value.Asked is null)
         {
@@ -119,7 +110,7 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
         // why: one answer per round (the key), so a question already answered from the app stays as it was answered
         var answer = new GraphAnswer(run, node, Text: null, Choice: null, By: "service:workflow") { Item = item };
         var closed = new WorkflowAnsweredPayload(run, node, "answered in the terminal", answer.By) { Item = item };
-        var appended = await ledger.Append(events.Entry(EventTypes.WorkflowAnswered, closed, QuestionAsks.RoundKey(EventTypes.WorkflowAnswered, answer, latest.Value.Round)), grant, cancellationToken).ConfigureAwait(false);
+        var appended = await PausedAppend.Append(ledger, held, events.Entry(EventTypes.WorkflowAnswered, closed, QuestionAsks.RoundKey(EventTypes.WorkflowAnswered, answer, latest.Value.Round)), BusyTries, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }
 

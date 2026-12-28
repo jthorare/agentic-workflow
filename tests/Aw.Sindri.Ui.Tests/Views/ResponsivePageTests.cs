@@ -97,8 +97,16 @@ public sealed class ResponsivePageTests : IDisposable
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         await Until(window, () => shell.IsSheetShown && shell.Item.HasItem);
         shell.ResizeSheet(sheetWidth);
-        shell.GoTo(page);
+        if (page != PageId.Work)
+        {
+            // why: a sheet belongs to the page it opened on, so the item is opened again on the page asked for
+            shell.GoTo(page);
+            shell.Navigate(new DeepLink(DeepLinkKind.Item, A.NewItem));
+            await Until(window, () => shell.IsSheetShown && shell.Item.HasItem);
+        }
+
         Settle(window);
+        Assert.True(shell.IsSheetShown && window.Get<Border>("Sheet").IsEffectivelyVisible, "no sheet is open beside the page");
         return (window, shell);
     }
 

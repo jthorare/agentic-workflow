@@ -69,7 +69,14 @@ internal sealed class CardRunWorktrees(IViewReader views, BoardRepos repos, IWor
         return Results.Success<IReadOnlyList<CardWorktree>>(found);
     }
 
-    private async ValueTask<List<CardWorktree>> In(RepoEntry checkout, IReadOnlyList<WorkflowRunRow> runs, HashSet<WorkflowRunId> own, HashSet<string> tracked, CancellationToken cancellationToken)
+    /// <summary>The trees of one checkout that the runs of <paramref name="own"/> made.</summary>
+    /// <param name="checkout">The checkout.</param>
+    /// <param name="runs">Every workflow run: a folder can fit more than one.</param>
+    /// <param name="own">The runs whose trees are wanted.</param>
+    /// <param name="tracked">The paths of the worktrees the manager holds; they are left out.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The trees.</returns>
+    internal async ValueTask<List<CardWorktree>> In(RepoEntry checkout, IReadOnlyList<WorkflowRunRow> runs, HashSet<WorkflowRunId> own, HashSet<string> tracked, CancellationToken cancellationToken)
     {
         var strategy = await worktrees.Strategy(cancellationToken).ConfigureAwait(false);
         var root = checkout.Path.TrimEnd('/') + "/.claude/worktrees";

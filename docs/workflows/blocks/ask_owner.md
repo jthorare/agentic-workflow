@@ -16,6 +16,8 @@ Asks a question and waits for the answer. The question is a row on the Needs-you
 | `tradeoff` | text, optional | What the recommended answer costs. |
 | `action` | text, optional | The verb the node takes once answered, such as `comment` or `push`. The inbox triage answers only harmless verbs (`comment`, `label`, `note`, `record`, `report`, `read`, `review`, `answer`, `triage`, `retry`, `rerun`, `continue`, `skip`) and holds every other one for you. |
 | `proof` | list of text, optional | Links and references that back the question up. |
+| `rerunOn` | text, optional | The answer after which Sindri re-runs the run. It must be one of the choices and not the `default`. Set it with `rerunFrom`. |
+| `rerunFrom` | text, optional | The id of the step that re-run starts from. It must run before the question. Neither can be in a `for_each`. |
 
 ## Outputs
 
@@ -23,6 +25,7 @@ Asks a question and waits for the answer. The question is a row on the Needs-you
 |---|---|---|
 | `answer` | string | The answer, or the `default` at a timeout. |
 | `answeredBy` | string | `human:<client>` (a person, e.g. `human:cli`), `session:launch:<launch id>` (a session Sindri launched), `session:<client>` (any other session, e.g. `session:mcp`), or `timeout`. |
+| `note` | string | The note sent with the answer. Empty without one, and at a timeout. |
 
 Branches: `answered` and `timeout`.
 
@@ -30,12 +33,26 @@ Branches: `answered` and `timeout`.
 
 Anyone may answer, and the answer is attributed to the one who gave it:
 
-- `sindri answer <run>/<node> --text "ship it"` or `--choice yes` (`POST /sindri/workflow-runs/{run}/nodes/{node}/answer`); for a node in a `for_each` loop add `--item <n>` (the body's optional `item`);
-- the MCP tool `workflow_answer` with `run`, `node`, one of `text` or `choice`, and `item` for a node in a loop.
+- `sindri answer <run>/<node> --text "ship it"` or `--choice yes`, with an optional `--note "after the freeze"` (`POST /sindri/workflow-runs/{run}/nodes/{node}/answer`); for a node in a `for_each` loop add `--item <n>` (the body's optional `item`; the note is the body's optional `note`);
+- the MCP tool `workflow_answer` with `run`, `node`, one of `text` or `choice`, an optional `note`, and `item` for a node in a loop.
 
 An agent session may answer the question of the run it was launched by; the timeline shows the answer as `session:launch:<launch id>`. The workflow takes an answer only while the node waits: an answer for a node that is not waiting is `SND-GRAPH-130`, one for a run that ended `SND-GRAPH-107`, and one that is not a choice (on a node without `freeText`), or has both a text and a choice, `SND-CLI-003`. The first answer wins. Sending the same answer again is safe: if the run already took it, it counts as done. Another answer is refused and names the one the run took. Until the app has an answer box, the CLI and the MCP tool are the way.
 
+A note goes beside a text or a choice, and it is not an answer by itself. A blank note counts as none. A note over 16,000 characters is refused with `SND-CLI-003`, and the question stays open. A note that would push the node's stored output past 64 KB is refused the same way. Emoji and control characters take more bytes, so they reach that limit sooner. Later steps read the note as `{{<node>.note}}`, fenced as untrusted text in a prompt. The `workflow.answered` ledger row holds it, scrubbed like the answer.
+
+Some routes keep no note. A question that an agent asked is typed into its terminal, so an answer with a note is refused (`SND-CLI-003`). The Home route and the resume route refuse a `note` field too.
+
 The owner can also settle the question on its Home row (`POST /sindri/home/rows/{id}/act`, see `docs/csharp/sindri.md`). Home shows `observed`, `recommended`, `tradeoff` and `proof` with the question. The body of the answer route takes an optional `ask`, the version of the question you saw (`ask.expect.ask` of the Home row). With it, Sindri refuses an answer to a question that was answered (`SND-HOME-017`) or replaced (`SND-HOME-018`) since.
+
+## Re-run on an answer
+
+With `rerunOn` and `rerunFrom`, a person's answer alone starts the [re-run](../../csharp/sindri-graph.md): the owner's, or a paired phone's. Sindri starts it once the run has succeeded. A run that failed or was cancelled after the answer starts nothing. A timeout never starts one, and neither does a test run.
+
+An answer from an agent session, the home Mate or a workflow is stored with its note, and starts nothing: one note on Needs you says how to start the run by hand.
+
+The new run walks the same revision and keeps the same card. It runs as the person who answered. Its input is `{"plan": "<the question as shown>", "reason": "<the note>"}`, within 16,000 characters. A cut text says so.
+
+Sindri starts nothing when the run already has a re-run from that step, by hand or not. A start that is refused leaves one note on Needs you, with the command to run by hand. Sindri does not try it again. While another run of the workflow holds its place, Sindri tries again each minute. It stops looking at a run seven days after its end.
 
 ## Example
 

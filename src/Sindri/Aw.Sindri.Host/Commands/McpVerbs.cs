@@ -17,6 +17,22 @@ internal sealed class McpVerbs(IServiceProvider services, Output output)
 {
     private const string Usage = "mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json]";
 
+    /// <summary>What 'sindri mcp register --help' prints.</summary>
+    internal static readonly string Help = string.Join(
+        '\n',
+        "usage: sindri " + Usage,
+        "",
+        "Prints how each provider registers /sindri/mcp for one repo. Writes the registrations only with --apply.",
+        "",
+        "  --repo NAME       a repo the profile names; default: the repo of the current directory",
+        "  --providers LIST  claude, codex, cursor (comma separated) or all; default: claude",
+        "  --apply           write the registrations; without it they are only printed",
+        "  --json            print the answer as JSON",
+        "  -h, --help        print this help",
+        "",
+        "exit codes: 0 ok, 1 not a repo the profile names, 2 error or a provider failed",
+        "");
+
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
         if (args is not ["register", .. var rest] || Options(rest) is not { } options)

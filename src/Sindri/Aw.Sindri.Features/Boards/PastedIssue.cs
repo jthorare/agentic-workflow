@@ -49,6 +49,27 @@ internal sealed partial class PastedIssue(IViewReader views, IClosedIssueIndex i
             : await New(board, new BoardIssueRef(key, repo), typed, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Whether the title is nothing but an issue key or link on this board. It asks no tracker.</summary>
+    /// <param name="board">The board.</param>
+    /// <param name="title">What was typed.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True when it names an issue, or the error of the read.</returns>
+    internal async ValueTask<Result<bool>> Names(BoardId board, string title, CancellationToken cancellationToken)
+    {
+        var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : KeyOf(title.Trim(), row.Value?.Repo) is not null;
+    }
+
+    /// <summary>The board's columns.</summary>
+    /// <param name="board">The board.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The columns, none for no board, or the error of the read.</returns>
+    internal async ValueTask<Result<IReadOnlyList<string>>> Columns(BoardId board, CancellationToken cancellationToken)
+    {
+        var row = await views.Get<BoardRow>(ViewNames.Boards, board.Value, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : Results.Success(row.Value?.Columns ?? []);
+    }
+
     // no card has the issue: the one to add
     private async ValueTask<Result<Named?>> New(BoardId board, BoardIssueRef issue, string typed, CancellationToken cancellationToken)
     {
@@ -74,12 +95,12 @@ internal sealed partial class PastedIssue(IViewReader views, IClosedIssueIndex i
             : Results.Success(cards.Value.Where(c => c.Board == board && string.Equals(c.IssueKey, key, StringComparison.OrdinalIgnoreCase)).MinBy(Rank));
     }
 
-    private static int Rank(BoardCardRow card) => card.Removed ? 1 : card.Archived ? 2 : 0;
+    internal static int Rank(BoardCardRow card) => card.Removed ? 1 : card.Archived ? 2 : 0;
 
     // a card needs a title, so what was pasted stands when no tracker gives one
     private async ValueTask<BoardCardUpsert> Look(BoardId board, BoardIssueRef issue, string typed, CancellationToken cancellationToken)
     {
-        var local = BoardCardIds.Local("issue:" + issue.Key);
+        var local = BoardCardIds.OfIssueKey(issue.Key);
         var pasted = Line(typed) ?? issue.Key;
         if (issue.Key.StartsWith(GitHubPrefix, StringComparison.Ordinal))
         {

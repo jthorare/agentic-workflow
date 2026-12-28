@@ -7,8 +7,11 @@ using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Engine;
 using Aw.Kernel;
+using Aw.Kernel.Ids;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.ReviewListFacts;
@@ -50,6 +53,20 @@ public sealed class ContextReviewPageStoreTests
 
     private static LibraryClaim Claim(RecordKey pr, RecordState state, string reference, LibraryItem item) =>
         new(pr, state, new LibraryRefResolution(reference, LibraryRefStatus.Resolved, _doc, item));
+
+    [Theory]
+    [InlineData(CallerClass.Human, false, true)]
+    [InlineData(CallerClass.Session, false, false)]
+    [InlineData(CallerClass.Session, true, false)]
+    public async Task Only_a_persons_read_says_it_has_the_full_doc_audience(CallerClass callerClass, bool mate, bool full)
+    {
+        await Approve();
+        using var caller = _h.Callers.Enter(new CallerContext(callerClass, Terminal: false, "caller", _h.Ids.New<CommandId>(), _h.Ids.New<CorrelationId>(), Repo: null) { IsMate = mate });
+
+        var stored = (await Store().Read(new ReviewPullRef("acme", "api", 7), Ct)).Value;
+
+        Assert.Equal(full, stored.FullAudience);
+    }
 
     [Fact]
     public async Task A_repo_outside_the_synced_ones_is_refused_with_the_specs_words()

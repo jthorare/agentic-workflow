@@ -217,7 +217,7 @@ The last line reads `concepts: <N> (<M> cite 2+ sources), <Q> queued, <C> of <E>
 Pass:
 
 1. `<M>` is above 0 once two or more sources are usable and embedded.
-2. Run `sindri services run index-decisions` again with nothing new synced. The summary has no new concepts, `0 queued` stays, and the model call count doesn't move (Health's model calls, or `sindri jobs show <id> --json`).
+2. Run `sindri services run index-decisions` again with nothing new synced. The job ends in seconds, because an unchanged store is not grouped again. The summary has no new concepts, `0 queued` stays, and the model call count doesn't move (Health's model calls, or `sindri jobs show <id> --json`).
 3. Run `sindri context map refresh`, then `sindri context map export --json` and take a node of kind `concept` whose attributes say `"source": "synthesized"`. `sindri context lenses concept:<slug> --json` lists records from at least two sources (say a GitHub PR and a Linear issue), each with its permalink. In the app, the Context page's Concepts list shows the same concept.
 
 ### 3.15 The whole map's Why row (#1281)

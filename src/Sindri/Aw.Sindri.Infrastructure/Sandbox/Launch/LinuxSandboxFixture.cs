@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Sandbox.Launch;
 
@@ -131,5 +132,5 @@ internal sealed class LinuxSandboxFixture(string sindriHome, Func<string, string
     internal static string NetParent(Func<string, string?> environment) =>
         environment("XDG_RUNTIME_DIR") is { Length: > 0 } runtime
             ? Path.Combine(runtime, "sindri")
-            : "/tmp/sindri-" + Sessions.OwnUid.Read().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            : "/tmp/sindri-" + OwnUid.Read().ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

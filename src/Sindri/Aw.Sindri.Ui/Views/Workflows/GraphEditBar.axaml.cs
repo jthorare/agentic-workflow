@@ -41,6 +41,15 @@ internal sealed partial class GraphEditBar : UserControl
         }
     }
 
+    private async void OnPickExit(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GraphEditViewModel edit && sender is Control { DataContext: ExitChoice exit })
+        {
+            await edit.PickExit(exit.Name, CancellationToken.None).ConfigureAwait(true);
+            this.FindAncestorOfType<WorkflowsPage>()?.FocusEditorField();   // a new step's sheet opens on its first required field
+        }
+    }
+
     private async void OnConfirmRemove(object? sender, RoutedEventArgs e)
     {
         if (DataContext is GraphEditViewModel edit)

@@ -12,6 +12,11 @@ internal static partial class Labels
     /// <summary>A stalled Queued card's body, in place of the banner's sentence.</summary>
     internal const string QueueNothingQueued = "Nothing queued.";
 
+    /// <summary>"Workflow run morning-check@1:1".</summary>
+    /// <param name="run">The run's id.</param>
+    /// <returns>The line under a running run.</returns>
+    internal static string HomeRunMeta(string run) => "Workflow run " + run;
+
     /// <summary>"Nothing running. Start a workflow to see it here."</summary>
     internal const string HomeNothingRunning = "Nothing running. Start a workflow to see it here.";
 }

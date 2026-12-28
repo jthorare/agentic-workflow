@@ -125,14 +125,14 @@ public sealed class SandboxPlanPolicyTests
     public void The_profile_settings_reach_the_plan()
     {
         var settings = new SandboxSettings(
-            Limits: new SandboxLimits(Cpu: "25%", Sessions: 2),
+            Limits: new SandboxLimits(Cpu: "25%", Tasks: 512),
             Network: new SandboxNetwork(Mode: NetworkMode.Learn),
             Inner: InnerSandbox.Off);
 
         var plan = SandboxPlannerTests.Build(Req.WriteScope with { Settings = settings });
 
         Assert.Equal(200, plan.Limits.CpuQuotaPercent);
-        Assert.Equal(2, plan.Limits.Sessions);
+        Assert.Equal(512, plan.Limits.TasksMax);
         Assert.Equal(NetworkMode.Learn, plan.Network.Mode);
         Assert.Equal(InnerSandbox.Off, plan.Inner);
     }

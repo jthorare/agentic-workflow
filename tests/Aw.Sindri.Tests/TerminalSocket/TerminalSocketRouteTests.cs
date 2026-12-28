@@ -110,6 +110,77 @@ public sealed class TerminalSocketRouteTests
         Assert.Equal(((WebSocketCloseStatus)4019, SindriErrors.AgentTerminalLimitReached.Code), (r.CloseStatus, r.CloseStatusDescription));
     }
 
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_session_that_cannot_be_checked_yet_is_upgraded_and_closed_4017()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct, extra: static services =>
+        {
+            _ = services.Replace(ServiceDescriptor.Singleton<ITerminalPaneLocator>(new UnknownPane()));
+            _ = services.Replace(ServiceDescriptor.Singleton<IHumanTokenStore>(new FixedTokenStore()));
+        });
+        using var socket = new ClientWebSocket();
+        await socket.ConnectAsync(new Uri(new UriBuilder(host.Http.BaseAddress!) { Scheme = "ws", Path = Route }.ToString()), ct);
+        var hello = $$"""{"t":"hello","v":1,"token":"{{host.Token.Value}}","cols":120,"rows":36}""";
+        await socket.SendAsync(Encoding.UTF8.GetBytes(hello), WebSocketMessageType.Text, endOfMessage: true, ct);
+
+        var closed = await socket.ReceiveAsync(new byte[4096], ct);
+
+        Assert.Equal((WebSocketMessageType.Close, 4017), (closed.MessageType, (int?)socket.CloseStatus));
+        Assert.StartsWith("SND-AGENT-020: ", socket.CloseStatusDescription, StringComparison.Ordinal);   // what could not be asked, for the pane to say
+    }
+
+    // the app leaves a card without a close frame: it drops the connection
+    [Theory(Timeout = 30_000), Trait("Lane", "integration")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_line_typed_before_the_view_closes_reaches_a_slow_pane_with_its_Enter(bool closes)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = FakeTerminalPaneSource.FromFixture();
+        source.TextHeld = held.Task;
+        await using var host = await GoldenHost.Start(temporary: true, ct, extra: services =>
+        {
+            _ = services.Replace(ServiceDescriptor.Singleton<ITerminalPaneLocator>(new LivePane()));
+            _ = services.Replace(ServiceDescriptor.Singleton<ITerminalPaneSource>(source));
+            _ = services.Replace(ServiceDescriptor.Singleton<IHumanTokenStore>(new FixedTokenStore()));
+        });
+        using (var socket = new ClientWebSocket())
+        {
+            await socket.ConnectAsync(new Uri(new UriBuilder(host.Http.BaseAddress!) { Scheme = "ws", Path = Route }.ToString()), ct);
+            foreach (var message in (string[])[$$"""{"t":"hello","v":1,"token":"{{host.Token.Value}}","cols":120,"rows":36}""", """{"t":"key","text":"ls"}""", """{"t":"key","key":"Enter"}"""])
+            {
+                await socket.SendAsync(Encoding.UTF8.GetBytes(message), WebSocketMessageType.Text, endOfMessage: true, ct);
+            }
+
+            await source.TextWaiting.WaitAsync(ct);
+            if (closes)
+            {
+                await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, statusDescription: null, ct);
+            }
+            else
+            {
+                socket.Abort();
+            }
+        }
+
+        await Task.Delay(TimeSpan.FromSeconds(1), ct);   // the server has seen the connection go
+        held.SetResult();
+        for (var i = 0; i < 100 && source.Detached == 0; i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+        }
+
+        Assert.Equal(["text:ls", "key:Enter"], source.Sent);
+    }
+
+    private sealed class UnknownPane : ITerminalPaneLocator
+    {
+        public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<TerminalTarget>>(SindriErrors.AgentPaneUnknown.With("no scan yet"));
+    }
+
     private sealed class LivePane : ITerminalPaneLocator
     {
         public ValueTask<Result<TerminalTarget>> Find(SessionRef session, CancellationToken cancellationToken) =>

@@ -19,6 +19,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, ITerminalPaneLocator locator, Action<string>? warn = null, TimeProvider? time = null, int clients = 32, TimeSpan? tick = null) : ITerminalPaneSource, IDisposable
 {
     private const int TimedOut = 124;   // the exit code timeout(1) uses
+    private const int NotStarted = 127;   // the exit code a shell gives a command it cannot find
     private static readonly TimeSpan _callBudget = TimeSpan.FromSeconds(5);
     private readonly TmuxWindowSizes _sizes = new();
     private readonly TmuxControlHub _hub = new(options, time ?? TimeProvider.System, warn, clients);
@@ -39,7 +40,9 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         {
             if (await stream.Facts(cancellationToken).ConfigureAwait(false) is not { } initial)
             {
-                return SindriErrors.AgentPaneGone.With("tmux or the session is gone");
+                return stream.Unanswered
+                    ? SindriErrors.AgentPaneUnknown.With("tmux did not answer")
+                    : SindriErrors.AgentPaneGone.With("tmux or the session is gone");
             }
 
             stream.Seed(initial);
@@ -73,12 +76,15 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
         private List<string>? _seen;   // the last capture's rows, which a full history finds again by content (the pump only)
         private long _seq;   // per stream, not per enumeration: a reader that comes back gets the next number, so frames always count up
         private int _attention = (int)PaneAttention.Focused;   // set by the receive loop, read by the pump after each capture
-        private int _server;   // the pid of the tmux server that answered first; 0 until then
+        private int _server = target.ServerPid ?? 0;   // the pid of the pane's tmux server: the scan's, else the one that answered first; 0 until then
         private bool _gone;   // set when a later answer came from another server
+        private bool _unanswered;   // set while the last tmux call did not reach tmux or ran out of its budget
 
         public bool ReadOnly => false;
 
         public bool StartedBySindri => target.StartedBySindri;
+
+        public bool Resizable => !target.Foreign;
 
         public void Attend(PaneAttention attention)
         {
@@ -97,18 +103,21 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
             while (!cancellationToken.IsCancellationRequested)
             {
                 await Pace(cancellationToken).ConfigureAwait(false);
+                StopIfDropped();
                 var facts = await Facts(cancellationToken).ConfigureAwait(false);
                 if (facts is null)
                 {
+                    StopIfUnanswered();
                     yield break;   // tmux or the session went away, or another server took the socket: the socket closes with 4016
                 }
 
                 if (await Capture(facts, cancellationToken).ConfigureAwait(false) is not { } shown)
                 {
+                    StopIfUnanswered();
                     yield break;
                 }
 
-                var (rows, back, hist) = shown;
+                (facts, var rows, var back, var hist) = shown;
                 var signature = string.Join('\n', rows) + facts.Signature + "|" + back.ToString(CultureInfo.InvariantCulture) + "," + hist.ToString(CultureInfo.InvariantCulture);
                 var step = TerminalPoll.Next((PaneAttention)Volatile.Read(ref _attention), changed: !string.Equals(signature, last, StringComparison.Ordinal));
                 if (step.Emit)
@@ -129,33 +138,6 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
         // why: a paused pane stays paused, whatever the tick
         private TimeSpan UntilNext(TerminalPollStep step) => step.Wait is { } rate ? tick ?? rate : Timeout.InfiniteTimeSpan;
-
-        /// <summary>
-        /// The rows this capture shows, with its offset and history size, or null when tmux refused it. With a full history it also captures the rows above
-        /// the view and holds the view on the last capture's rows by content (issue 3829): no match keeps the offset and sends what is there.
-        /// </summary>
-        private async ValueTask<(List<string> Rows, int Back, int Hist)?> Capture(PaneFacts facts, CancellationToken cancellationToken)
-        {
-            var (back, hist, extra) = View(facts);
-            string[] captureArgs = back == 0
-                ? ["capture-pane", "-e", "-p", "-t", target.Pane]
-                : [
-                    "capture-pane", "-e", "-p", "-t", target.Pane,
-                    "-S", (-(back + extra)).ToString(CultureInfo.InvariantCulture),
-                    "-E", (facts.Height - 1 - back).ToString(CultureInfo.InvariantCulture),
-                ];
-            var captured = await Call(captureArgs, stdin: null, cancellationToken).ConfigureAwait(false);
-            if (captured.ExitCode != 0)
-            {
-                return null;
-            }
-
-            var all = Rows(captured.Output, facts.Height + extra);
-            var shift = extra > 0 && _seen is { } seen && seen.Count == facts.Height ? ScrollbackShift.Find(seen, all, extra) ?? 0 : 0;
-            var rows = all.GetRange(extra - shift, all.Count - extra);
-            _seen = rows;
-            return (rows, Hold(back, shift), hist);
-        }
 
         public async ValueTask<Result<Unit>> SendKey(string key, CancellationToken cancellationToken)
         {
@@ -243,6 +225,11 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
                 _back = Math.Clamp(_back, 0, hist);
                 _hist = hist;
+                if (anchored)
+                {
+                    _seenBack = _back;   // the last capture's rows moved too: a second read for the same frame still knows where they are
+                }
+
                 return (_back, hist, anchored ? ScrollbackShift.Extra(_back, hist, facts.Limit, facts.Height) : 0);
             }
         }

@@ -61,7 +61,7 @@ internal static class WfValidateCommand
         var world = await LoadWorld(services, ct).ConfigureAwait(false);
         var context = new GraphValidationContext(services.GetRequiredService<IGraphBlockCatalog>().Types, world, (cron, zone) => CronExpression.TryParse(cron, zone, out _, out var problem) ? null : problem, ParseCondition) { CodeCheck = services.GetService<ICodeCheck>() is { } check ? body => check.Check(body, ct) : null };
         var result = new GraphValidator(context).Validate(spec, GraphMode.Activate);
-        return await Print(result.Findings, result.Passed ? GraphJson.Hash(spec) : null, json, output).ConfigureAwait(false);
+        return await Print([.. result.Findings, .. CallLoops.SameName(spec)], result.Passed ? GraphJson.Hash(spec) : null, json, output).ConfigureAwait(false);
     }
 
     private static async Task<IGraphWorld> LoadWorld(IServiceProvider services, CancellationToken ct)

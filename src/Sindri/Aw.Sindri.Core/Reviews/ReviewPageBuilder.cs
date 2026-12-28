@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Core.Checks;
+using Aw.Sindri.Core.Forge;
 
 namespace Aw.Sindri.Core.Reviews;
 
@@ -98,6 +99,7 @@ public static partial class ReviewPageBuilder
             RequiredCheckStatus.Claimed => "claimed",
             RequiredCheckStatus.NeedsTick => "needsTick",
             RequiredCheckStatus.Ticked => "ticked",
+            RequiredCheckStatus.Cancelled => "cancelled",
             _ => "fail",
         };
         return new ReviewPageCheck(r.Key, r.Title, r.Need, status, r.Status == RequiredCheckStatus.Claimed ? "claimed in body" : r.Detail, r.Status == RequiredCheckStatus.Fail);
@@ -148,8 +150,6 @@ public static partial class ReviewPageBuilder
 
     private static bool IsRunning(string conclusion) => conclusion.Length == 0 || string.Equals(conclusion, "pending", StringComparison.Ordinal);
 
-    private static bool Failed(string conclusion) => conclusion is not ("success" or "neutral" or "skipped" or "pending" or "");
-
     private static (ReviewPagePanel, string?) CiPanel(ReviewPageFacts f)
     {
         const string id = "ci";
@@ -165,8 +165,9 @@ public static partial class ReviewPageBuilder
         }
 
         var views = runs.Select(r => new ReviewPageRun(r.Name, r.App ?? "status", IsRunning(r.Conclusion) ? "in_progress" : "completed", IsRunning(r.Conclusion) ? null : r.Conclusion, Short(r.Sha), f.Pr.Url + "/checks")).ToList();
-        var failing = runs.Count(r => Failed(r.Conclusion));
-        return (Ready(id, new CiData(views)), failing > 0 ? string.Create(CultureInfo.InvariantCulture, $"{failing} failing") : null);
+        var failing = runs.Count(static r => CheckConclusions.IsFailed(r.Conclusion));
+        var cancelled = runs.Count(static r => CheckConclusions.IsCancelled(r.Conclusion));
+        return (Ready(id, new CiData(views)), failing > 0 ? string.Create(CultureInfo.InvariantCulture, $"{failing} failing") : cancelled > 0 ? string.Create(CultureInfo.InvariantCulture, $"{cancelled} didn't run") : null);
     }
 
     // ---- evidence

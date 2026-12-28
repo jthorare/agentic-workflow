@@ -1,0 +1,58 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Media;
+
+namespace Aw.Sindri.Ui.Phone.Layout;
+
+#pragma warning disable MA0182 // why: the screens' axaml places it, which the analyzer cannot see
+/// <summary>
+/// What "Back" shows: its word, or its arrow. It always asks for the word's room, so that which one shows changes no measure; the panel around
+/// it gives the button less. It is drawn and is no text, so a screen reader finds only the button's name.
+/// </summary>
+internal sealed class BackFace : Control
+#pragma warning restore MA0182
+{
+    static BackFace()
+    {
+        AffectsMeasure<BackFace>(TextElement.FontSizeProperty, TextElement.FontFamilyProperty, TextElement.FontWeightProperty);
+        AffectsRender<BackFace>(TextElement.ForegroundProperty);
+    }
+
+    /// <summary>Gets or sets a value indicating whether the arrow shows.</summary>
+    public bool Short
+    {
+        get;
+        set
+        {
+            field = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>Gets the arrow's width.</summary>
+    public double ArrowWidth => Text("←").Width;
+
+    /// <inheritdoc />
+    public override void Render(DrawingContext context)
+    {
+        var text = Text(Short ? "←" : "Back");
+        context.DrawText(text, new Point((Bounds.Width - text.Width) / 2, (Bounds.Height - text.Height) / 2));
+    }
+
+    /// <inheritdoc />
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var word = Text("Back");
+        return new Size(word.Width, word.Height);
+    }
+
+    private FormattedText Text(string words) => new(
+        words,
+        CultureInfo.InvariantCulture,
+        FlowDirection.LeftToRight,
+        new Typeface(TextElement.GetFontFamily(this), TextElement.GetFontStyle(this), TextElement.GetFontWeight(this)),
+        TextElement.GetFontSize(this),
+        TextElement.GetForeground(this));
+}

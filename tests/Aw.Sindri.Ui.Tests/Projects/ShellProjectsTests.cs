@@ -50,6 +50,14 @@ public sealed class ShellProjectsTests
     }, Token);
 
     [Fact]
+    public Task The_footer_names_the_palette_key_that_the_search_field_shows() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+
+        Assert.Equal(shell.Text.SearchKey, Assert.Single(shell.Projects.KeyHints, h => h.Word == "palette").Key);
+    }, Token);
+
+    [Fact]
     public Task The_page_reads_nothing_while_another_page_is_shown() => UiThread.Run(async () =>
     {
         var shell = await Shell();

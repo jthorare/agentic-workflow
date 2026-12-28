@@ -7,6 +7,20 @@ internal sealed partial class BoardCardViewModel
 {
     private (string Notes, string Priority, string Due, string Labels) _saved = (string.Empty, "None", string.Empty, string.Empty);
 
+    /// <summary>True when the notes differ from what Sindri has.</summary>
+    public bool HasUnsavedNotes => !string.Equals(Notes, _saved.Notes, StringComparison.Ordinal);
+
+    /// <summary>True when the notes state line should be shown.</summary>
+    public bool ShowsNotesState => HasNotes || HasUnsavedNotes;
+
+    /// <summary>Whether the notes are saved or not saved yet.</summary>
+    public string NotesStateText => HasUnsavedNotes ? Labels.BoardNotesUnsaved : Labels.BoardNotesSaved;
+
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
+    /// <summary>Label for the Save notes button.</summary>
+    public string NotesSaveText => Labels.BoardNotesSave;
+#pragma warning restore CA1822, MA0041
+
     /// <summary>Shows why a save failed on the card.</summary>
     internal void ShowProblem(string text) => NoteText = text;
 
@@ -18,8 +32,11 @@ internal sealed partial class BoardCardViewModel
     }
 
     /// <summary>Marks the sent fields as stored.</summary>
-    internal void DetailsSaved(SetBoardCardDetailsBody sent) =>
+    internal void DetailsSaved(SetBoardCardDetailsBody sent)
+    {
         _saved = (sent.Notes ?? _saved.Notes, sent.Priority ?? _saved.Priority, sent.Due ?? _saved.Due, sent.Labels ?? _saved.Labels);
+        NotesStateChanged();
+    }
 
     // a field with unsaved typing keeps it
     private void DrawDetails(BoardCardRowView row)
@@ -46,6 +63,15 @@ internal sealed partial class BoardCardViewModel
         {
             LabelsText = served.Labels;
         }
+
+        NotesStateChanged();
+    }
+
+    private void NotesStateChanged()
+    {
+        OnChanged(nameof(HasUnsavedNotes));
+        OnChanged(nameof(ShowsNotesState));
+        OnChanged(nameof(NotesStateText));
     }
 
     private static string? Unsaved(string typed, string saved) => string.Equals(typed, saved, StringComparison.Ordinal) ? null : typed;

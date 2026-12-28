@@ -38,4 +38,40 @@ internal static class ProjectLinks
             ? edit
             : edit with { Links = links, Branches = [.. edit.Branches ?? project.Branches ?? [], .. linked] };
     }
+
+    // #4564: when an edit empties Branches while the links (sent or still stored on the project) hold valid branch links, name each distinct branch and the link it came from
+    internal static IReadOnlyList<ProjectBranchFromLink>? Refilled(ProjectAttachedRow? project, ProjectEdit edit) =>
+        edit.Branches is { Count: 0 } ? CollectBranchLinks(edit.Links ?? project?.Links) : null;
+
+    private static List<ProjectBranchFromLink>? CollectBranchLinks(IReadOnlyList<string>? links)
+    {
+        if (links is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        List<ProjectBranchFromLink> moved = [];
+        HashSet<(string Repo, string Name, bool Prefix)> seen = [];
+        foreach (var link in links)
+        {
+            if (ValidBranchLink(link) is { } hit && seen.Add((hit.Repo.ToUpperInvariant(), hit.Name, hit.Prefix)))
+            {
+                moved.Add(new ProjectBranchFromLink(hit.Chip, hit.Link));
+            }
+        }
+
+        return moved.Count > 0 ? moved : null;
+    }
+
+    private static (string Repo, string Name, bool Prefix, string Chip, string Link)? ValidBranchLink(string? link)
+    {
+        var trimmed = link?.Trim();
+        if (string.IsNullOrEmpty(trimmed) || BranchSource.FromLink(trimmed) is not { } branch || !ProjectSourceRules.IsValid(branch))
+        {
+            return null;
+        }
+
+        var repo = branch.Repo.Trim();
+        return (repo, branch.Name, branch.IsPrefix, repo + ":" + branch.Name + (branch.IsPrefix ? "*" : string.Empty), trimmed);
+    }
 }

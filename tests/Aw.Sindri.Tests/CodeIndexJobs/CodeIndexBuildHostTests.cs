@@ -49,7 +49,7 @@ public sealed class CodeIndexBuildHostTests : IDisposable
         var firstJob = await Ended(host, expectedJobs: 1, ct);
         _repo.WriteFile("src/Worker.cs", "namespace Demo; public sealed class Worker { public void Run() => Stop(); public void Stop() => Go(); void Go() { } }\n");
         var second = _repo.Commit("second");
-        _ = await Tick(host, ct);
+        _ = await Tick(host, ct, manual: true);   // why: on its own a build of a moved main waits until main is quiet (#6417), and the host's clock stands still
         var secondJob = await Ended(host, expectedJobs: 2, ct, except: firstJob.Id);
         var quiet = await Tick(host, ct);
 
@@ -61,14 +61,14 @@ public sealed class CodeIndexBuildHostTests : IDisposable
     }
 
     // One scheduler tick of the service, as the lease holder: the host runs no scheduler of its own in a test.
-    private static async Task<Kernel.Result<ScheduledResult>> Tick(GoldenHost host, CancellationToken ct)
+    private static async Task<Kernel.Result<ScheduledResult>> Tick(GoldenHost host, CancellationToken ct, bool manual = false)
     {
         _ = await host.App.Services.GetRequiredService<Projector>().CatchUp(ct);   // why: a test host runs no projector loop, and the service reads the jobs view
         await using var scope = host.App.Services.CreateAsyncScope();
         var service = scope.ServiceProvider.GetServices<IScheduledService>().Single(s => s.Identity().Value == "code-index-main-move");
         var grant = host.App.Services.GetRequiredService<HeldLease>().Current!;   // why: the started host holds the lease
         using var caller = host.App.Services.GetRequiredService<ICallerContextAccessor>().EnterService("code-index-main-move");
-        return await service.Run(new ScheduledRun(grant, host.App.Services.GetRequiredService<TimeProvider>().GetUtcNow()), ct);
+        return await service.Run(new ScheduledRun(grant, host.App.Services.GetRequiredService<TimeProvider>().GetUtcNow()) { Manual = manual }, ct);
     }
 
     private static string? Field(JobRow job, string name) => job.Result?.TryGetProperty(name, out var value) == true ? value.GetString() : null;

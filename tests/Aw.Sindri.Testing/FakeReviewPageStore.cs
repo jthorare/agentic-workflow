@@ -14,6 +14,9 @@ public sealed class FakeReviewPageStore : IReviewPageStore
     /// <summary>Gets the PRs the page asked for, in order.</summary>
     public IList<ReviewPullRef> Asked { get; } = [];
 
+    /// <summary>Gets or sets whether the reads answer as the owner's do; false is a session's or a service's narrower doc audience.</summary>
+    public bool FullAudience { get; set; } = true;
+
     /// <summary>Makes a read of any repo but these SND-REVIEW-004, as the real store does for a repo <c language="text">context.sources.github.repos</c> leaves out.</summary>
     /// <param name="repos">The synced repos, owner/name.</param>
     /// <returns>This fake.</returns>
@@ -47,6 +50,6 @@ public sealed class FakeReviewPageStore : IReviewPageStore
         var slug = pull.Owner + "/" + pull.Repo;
         return ValueTask.FromResult(_synced is { } synced && !synced.Contains(slug, StringComparer.OrdinalIgnoreCase)
             ? Results.Failure<ReviewPageStored>(SindriErrors.ReviewNotSynced.With($"Sindri doesn't sync {slug}. Add it to `context.sources.github.repos`."))
-            : _stored);
+            : _stored.IsError ? _stored : _stored.Value with { FullAudience = FullAudience });
     }
 }

@@ -73,4 +73,14 @@ internal sealed class LinearIssueEditFixture
         body["issue"]!["priority"] = linear;
         return new(HttpStatusCode.Conflict, body.ToJsonString());
     }
+
+    /// <summary>The 409 golden as the answer when nobody changed Linear: the sheet's description left something of <paramref name="linear"/> out.</summary>
+    internal static RouteAnswer LeftOutConflict(string leftOut, string linear)
+    {
+        var body = JsonNode.Parse(GoldenFiles.Api("linear-change", "conflict"))!.AsObject();
+        body["fields"] = new JsonArray(new JsonObject { ["field"] = "description", ["opened"] = "See the board.", ["linear"] = linear });
+        body["issue"]!["description"] = linear;
+        body["leftOut"] = leftOut;
+        return new(HttpStatusCode.Conflict, body.ToJsonString());
+    }
 }

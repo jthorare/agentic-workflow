@@ -44,6 +44,8 @@ public sealed class LaunchEventGoldenTests
         "launch.probed",
         "launch.started-public",
         "launch.started-public-engine",
+        "launch.returned",
+        "launch.revived",
     ];
 
     private static string Of<T>(SliceHarness h, string type, T payload) => ApiGolden.Reindent(h.Events.Entry(type, payload, "key", A.FirstItemId.Value).Envelope.Payload);
@@ -100,6 +102,8 @@ public sealed class LaunchEventGoldenTests
     private static string Links(SliceHarness h, string name) => name switch
     {
         "session.linked" => Of(h, EventTypes.SessionLinked, new SessionLinked(_session, ProjectId.From("prj_01ARZ3NDEKTSV4RRFFQ69G5FAV"), "AW-4916", "jthorare/agentic-workflow#4916", BoardCardId.From("card-1"))),
+        "launch.returned" => Of(h, EventTypes.LaunchReturned, new LaunchReturned(A.FirstLaunchId, A.FirstItemId, Running: true)),
+        "launch.revived" => Of(h, EventTypes.LaunchRevived, new LaunchRevived(A.FirstLaunchId, A.FirstItemId)),
         "session.unlinked" => Of(h, EventTypes.SessionUnlinked, new SessionUnlinked(_session)),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };

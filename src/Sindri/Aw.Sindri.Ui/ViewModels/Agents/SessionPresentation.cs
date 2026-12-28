@@ -9,6 +9,15 @@ internal static class SessionPresentation
     internal static string Host(SessionHostView host) =>
         Known(host.Label) ?? Known(host.Terminal) ?? string.Empty;
 
+    /// <summary>The order of a session's state: asking, then running, idle and anything else.</summary>
+    internal static int StateRank(string state) => state switch
+    {
+        "asking" => 0,
+        "running" => 1,
+        "idle" => 2,
+        _ => 3,
+    };
+
     private static string? Known(string? value) =>
         string.IsNullOrWhiteSpace(value) || string.Equals(value, "unknown", StringComparison.OrdinalIgnoreCase) ? null : value;
 

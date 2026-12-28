@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.ListReviews;
 /// <summary>
 /// The per-head summary behind a row's CI and open required checks (PR review page spec §6.1, §6.2 "Cache"), read by serve's background loop and never while the list is answered (#5996). A head with a stored summary costs nothing; one without is read from the forge
 /// (<see cref="IPullRequests.Get"/> for the check runs, <see cref="IPullRequests.Files"/> for the changed paths), at most <see cref="MaxHeadsAtOnce"/> at a time, decided and stored. A forge failure
-/// stops reading new heads for this call (a rate limit, a rejected credential or an unreachable forge), except a PR the forge doesn't have, which skips only itself, and a repo the forge refuses (SND-FORGE-005), which skips that repo's PRs; a stored summary whose CI is still running is read again;
+/// stops reading new heads for this call (a rate limit, a rejected credential or an unreachable forge), except a PR the forge doesn't have, which skips only itself, and a repo the forge refuses (SND-FORGE-005), which skips that repo's PRs; a stored summary whose CI is still running, failed or was cancelled is read again;
 /// when a body: or manual: check applies after the <c language="text">when</c> globs, only the PR page can decide (the list has no PR body and no ticks), so the summary is undecided and keeps the head's stored count while CI still runs, or none (#5067); a stored summary with no known state (written before #5067) is read again;
 /// each row then keeps its newest stored summary, even of an older head, or none.
 /// </summary>
@@ -136,9 +136,9 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
         return stored.IsSuccess ? stored.Value : null;
     }
 
-    // why: a summary taken while CI was still running would show "running" until the next push, so only a finished one is a hit;
+    // why: a summary taken while CI was still running would show "running" until the next push, so only a finished one is a hit; a failed or cancelled check can run again on the same head (#6883), so only green or no CI is finished;
     // one stored before #5067 has no known state and may say "no required checks" for a manual or body check, so it is decided once more
-    internal static ReviewSummary? Settled(ReviewSummary? stored) => stored is { Ci: not ReviewCi.Running, Known: not null } ? stored : null;
+    internal static ReviewSummary? Settled(ReviewSummary? stored) => stored is { Ci: not (ReviewCi.Running or ReviewCi.Fail or ReviewCi.Cancelled), Known: not null } ? stored : null;
 
     private static IReadOnlyList<PrReviewCheck> Checks(PrReviewSettings? review, string repo)
     {
@@ -164,7 +164,8 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
             : (RequiredChecksKnown.Decided, RequiredChecks.OpenCount(results));
         // why: the page's count was taken while CI ran and counts the running CI checks open; once CI settles it is stale, so the row says notRead until the page reads again (#5067)
         var keep = ci == ReviewCi.Running ? kept : null;
-        return new ReviewSummary(view.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, keep), clock.GetUtcNow(), ci == ReviewCi.Fail ? RequiredChecks.OldestFailure(runs, view.HeadSha) : null, known);
+        return new ReviewSummary(view.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, keep), clock.GetUtcNow(), ci == ReviewCi.Fail ? RequiredChecks.OldestFailure(runs, view.HeadSha) : null, known,
+            ci == ReviewCi.Cancelled ? RequiredChecks.CancelledText(runs, view.HeadSha) : null);
     }
 
     private static ReviewCi FromState(PullChecksState state) => state switch
@@ -192,7 +193,8 @@ internal sealed partial class ReviewSummaryReader(IReviewSummaries cache, IPullR
         // returns true only for the first refusal of a repo in this pass
         internal bool Failed(Error error, string repo)
         {
-            if (error.Code == SindriErrors.ForgeRepoRefused.Code)
+            // SSO (SND-FORGE-006) is the repo's organization turning the token away: the same reach as a repo refusal
+            if (error.Code == SindriErrors.ForgeRepoRefused.Code || error.Code == SindriErrors.ForgeSsoRequired.Code)
             {
                 return _refusedRepos.TryAdd(repo, value: true);
             }

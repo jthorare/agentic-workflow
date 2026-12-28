@@ -8,6 +8,14 @@ public static class BoardCardTarget
     /// <summary>The longest reference.</summary>
     public const int MaxRef = 300;
 
+    /// <summary>The kind word of a <see cref="BoardCardLinkKind.Source"/> target.</summary>
+    public const string SourceWord = "source";
+
+    /// <summary>The target of a Linear issue a card stands for.</summary>
+    /// <param name="issue">The issue's uuid.</param>
+    /// <returns>'source:' and the uuid.</returns>
+    public static string OfSource(string issue) => SourceWord + ":" + issue;
+
     /// <summary>The target of a link.</summary>
     /// <param name="kind">What is linked.</param>
     /// <param name="reference">The reference as the caller wrote it.</param>
@@ -62,6 +70,7 @@ public static class BoardCardTarget
         BoardCardLinkKind.Session => "session",
         BoardCardLinkKind.Branch => "branch",
         BoardCardLinkKind.Evidence => "evidence",
+        BoardCardLinkKind.Source => SourceWord,
         _ => "evidence",
     };
 }

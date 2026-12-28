@@ -6,6 +6,9 @@ public static class NodeAgentStates
     /// <summary>The node waits for a launch slot; its timeout has not started.</summary>
     public const string WaitingForSlot = "waiting-for-slot";
 
+    /// <summary>What a node that waits for a free slot says it waits on; the board numbers count the wait by this text.</summary>
+    public const string SlotWait = "launch slot (waiting)";
+
     /// <summary>The launch is under way.</summary>
     public const string Launching = "launching";
 

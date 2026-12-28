@@ -236,7 +236,7 @@ internal sealed class T3McpApi(T3Credentials credentials, T3Options options) : I
                     },
                     http, loggerFactory: null, ownsHttpClient: false);
 #pragma warning restore CA2000
-                var options = new McpClientOptions { ClientInfo = new Implementation { Name = "sindri", Version = "1" } };
+                var options = new McpClientOptions { ClientInfo = new Implementation { Name = "sindri", Version = "1" }, DiscoverProbeTimeout = T3Options.DiscoverLimit };
                 var client = await McpClient.CreateAsync(transport, options, loggerFactory: null, cancellationToken).ConfigureAwait(false);
                 transport = null;   // the client owns it now
                 var connection = new Connection(endpoint, token, client, http);

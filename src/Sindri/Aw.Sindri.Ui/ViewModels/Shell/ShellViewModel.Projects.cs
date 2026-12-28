@@ -21,10 +21,12 @@ internal sealed partial class ShellViewModel
     /// <summary>True when the sheet is the Add project sheet.</summary>
     public bool IsProjectAddSheet => SheetLink?.Kind == DeepLinkKind.ProjectAdd;
 
-    /// <summary>The session reference is an identifier during loading. The resolved session name uses the UI face.</summary>
+    /// <summary>The session reference and an unread item's id are identifiers during loading. Their resolved titles use the UI face.</summary>
     public bool SheetTitleIsMono => IsSessionSheet
         ? string.Equals(SheetTitle, AgentSheet.Ref, StringComparison.Ordinal)
-        : !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet;
+        : IsItemSheet
+            ? Item.Title.Length == 0
+            : !IsProjectSheet && !IsProjectAddSheet && !IsPinSheet && !IsLibrarySheet && !IsFixTaskSheet;
 
     /// <summary>True when the sheet's subject is a project.</summary>
     public bool IsProjectSheet => SheetLink?.Kind == DeepLinkKind.Project;
@@ -44,7 +46,7 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Projects), nameof(ProjectSheet), nameof(ProjectAdd))]
     private void InitProjects(ILauncher launcher)
     {
-        Projects = new ProjectsPageViewModel(_api, _clock);
+        Projects = new ProjectsPageViewModel(_api, _clock, Text.SearchKey);
         ProjectSheet = new ProjectSheetViewModel(_api, launcher, _clock);
         ProjectAdd = new ProjectAddViewModel(_api, Health.ApiUrl);
         Health.Follow(Projects.Refresh);
@@ -54,15 +56,22 @@ internal sealed partial class ShellViewModel
             {
                 Projects.SetShown(IsProjects);
             }
+            else if (string.Equals(e.PropertyName, nameof(IsSheetShown), StringComparison.Ordinal))
+            {
+                Projects.IsSheetOpen = IsSheetShown;
+            }
         };
-        Health.Follow((url, token) => IsProjectSheet && IsSheetOpen ? ProjectSheet.Refresh(url, token) : Task.CompletedTask);
         Projects.OpenRequested += (_, e) =>
         {
-            OpenSheet(e.Link);
-            OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty);   // Esc comes back to this card, after the sheet's own opening cleared it
+            if (OpenSheet(e.Link))
+            {
+                OpenerProject = Uri.UnescapeDataString(e.Link.Subject ?? string.Empty);   // Esc comes back to this card, after the sheet's own opening cleared it
+            }
         };
         ProjectSheet.Done += OnProjectDone;
         ProjectSheet.BoardCreated += OnProjectBoardCreated;
+        ProjectSheet.IssuesRequested += (_, e) => OpenProjectIssues(e.ProjectId, e.ProjectName);
+        ProjectSheet.PrRequested += (_, e) => OpenReviewPage(e.Repo, e.Number);
         Projects.Laid += OnProjectsLaid;
         WireProjectAdd();
         ProjectSheet.PropertyChanged += OnProjectSheetChanged;
@@ -96,8 +105,10 @@ internal sealed partial class ShellViewModel
         Projects.AddRequested += (_, _) =>
         {
             ProjectAdd.SetLinearConnected(!Projects.IsLinearMissing);
-            OpenSheet(DeepLink.ProjectAdd);
-            OpenerAdd = true;   // Esc comes back to the button, after the sheet's own opening cleared it
+            if (OpenSheet(DeepLink.ProjectAdd))
+            {
+                OpenerAdd = true;   // Esc comes back to the button, after the sheet's own opening cleared it
+            }
         };
         ProjectAdd.Cancelled += (_, _) => CloseSheet();
         ProjectAdd.Added += (sender, e) =>
@@ -131,15 +142,6 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    // The project part of reopening the sheet (ReopenSheet): the card may have changed while the sheet was closed.
-    private void OnProjectSheetReopened()
-    {
-        if (IsProjectSheet && Health.ApiUrl() is { } url)
-        {
-            _ = ProjectSheet.Refresh(url, CancellationToken.None);
-        }
-    }
-
     // A write took the card off the page (or back): the sheet closes without an edge tab, since its card is gone, and the page reads again and moves focus.
     private void OnProjectDone(object? sender, ProjectDoneEventArgs e)
     {
@@ -147,6 +149,22 @@ internal sealed partial class ShellViewModel
         SheetLink = null;
         Changed(nameof(SheetLink), nameof(SheetSubject), nameof(HasEdgeTab), nameof(IsEdgeTabShown), nameof(IsProjectSheet), nameof(IsProjectAddSheet), nameof(SheetTitleIsMono), nameof(SheetTitle), nameof(SheetName), nameof(EdgeTabName), nameof(EdgeTabText));
         _ = Projects.Settled(e, CancellationToken.None);
+    }
+
+    private void OpenProjectIssues(string projectId, string projectName)
+    {
+        if (KeepsTypedSheet())
+        {
+            return;
+        }
+
+        if (IsSheetOpen)
+        {
+            CloseSheet();
+        }
+
+        Linear.FilterByProject(projectId, projectName);
+        OpenLinear();
     }
 
     // Creating a project-backed board closes the sheet and navigates straight to Work -> Board on the new board.

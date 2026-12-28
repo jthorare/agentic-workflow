@@ -14,7 +14,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Tests.RerunWorkflowRun;
 
 /// <summary>
-/// Who may re-run a test run (#5218): a re-run keeps the test options, so a session may not re-run a test that ran the model or agents (owner usage, as in the test route).
+/// Who may re-run a test run (#5218): a re-run keeps the test options, and a session may re-run one as the owner may.
 /// The graph is t -> b; every re-run starts from b.
 /// </summary>
 [Lane(TestLane.Unit)]

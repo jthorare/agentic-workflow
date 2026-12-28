@@ -7,6 +7,8 @@ internal sealed class FakePhoneSystem : IPhoneSystem
 {
     public bool AsksForLocalNetwork { get; set; }
 
+    public bool HasNetwork { get; set; } = true;
+
     public event EventHandler? NetworkChanged;
 
     internal int SettingsOpened { get; private set; }

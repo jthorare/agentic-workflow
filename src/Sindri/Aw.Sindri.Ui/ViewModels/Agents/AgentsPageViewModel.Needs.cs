@@ -129,7 +129,7 @@ internal sealed partial class AgentsPageViewModel
         var ordered = Sort switch
         {
             AgentSort.Repo => rows.OrderBy(r => r.Row.Repo ?? string.Empty, byName).ThenBy(r => r.TitleText, byName),
-            AgentSort.State => rows.OrderBy(r => StateRank(r.Row.State)).ThenBy(r => r.TitleText, byName),
+            AgentSort.State => rows.OrderBy(r => SessionPresentation.StateRank(r.Row.State)).ThenBy(r => r.TitleText, byName),
             AgentSort.Age => rows.OrderBy(r => r.Row.Since).ThenBy(r => r.TitleText, byName),
             AgentSort.Name => rows.OrderBy(r => r.TitleText, byName),
             _ => rows.OrderBy(r => r.TitleText, byName),
@@ -142,14 +142,6 @@ internal sealed partial class AgentsPageViewModel
 
         return sorted;
     }
-
-    private static int StateRank(string state) => state switch
-    {
-        "asking" => 0,
-        "running" => 1,
-        "idle" => 2,
-        _ => 3,
-    };
 
     // Every word of the search has to be in the name, repo, lane or folder (any case).
     private bool MatchesSearch(SessionRowView row)

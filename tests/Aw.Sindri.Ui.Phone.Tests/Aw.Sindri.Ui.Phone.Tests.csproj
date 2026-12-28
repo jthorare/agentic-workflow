@@ -28,10 +28,17 @@
   <!-- Shared with Aw.Sindri.Ui.Tests by link, not copy: the key-frame file writer. -->
   <ItemGroup>
     <Compile Include="../Aw.Sindri.Ui.Tests/Views/FrameFile.cs" Link="Shared/FrameFile.cs" />
+    <!-- The check that names a test which touches Avalonia on a plain thread (#6920), with its own tests and their collection. -->
+    <Compile Include="../Aw.Sindri.Ui.Tests/Views/HeadlessWindows.cs" Link="Shared/HeadlessWindows.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckAttribute.cs" Link="Shared/PlainThreadUiCheckAttribute.cs" />
+    <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckTests.cs" Link="Shared/PlainThreadUiCheckTests.cs" />
+    <AssemblyAttribute Include="Aw.Sindri.Ui.Tests.PlainThreadUiCheckAttribute" />
     <!-- The iPhone head's screens with made-up data. That project builds only on a Mac; these files have no iPhone type. -->
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.cs" Link="Shared/PhoneFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/MateFixtures.cs" Link="Shared/MateFixtures.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/WallFixtures.cs" Link="Shared/WallFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneCardFixtures.cs" Link="Shared/PhoneCardFixtures.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneSeatFixtures.cs" Link="Shared/PhoneSeatFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/StillClock.cs" Link="Shared/StillClock.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneQuestionFixtures.cs" Link="Shared/PhoneQuestionFixtures.cs" />
     <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/YesOwner.cs" Link="Shared/YesOwner.cs" />

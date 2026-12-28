@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Sindri.Core;
@@ -14,6 +15,10 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 /// <param name="clock">The clock the end times come from.</param>
 internal sealed partial class SqliteWorkflowRunStore(LedgerDatabase database, TimeProvider clock) : IWorkflowRunStore
 {
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken) =>
+        RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, empty: [],
+            (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.SelectByRequest, c => c.Bind("$request", requestId.Value)), WorkflowRunMapper.Instance, token), cancellationToken);
+
     public ValueTask<Result<WorkflowRun>> Insert(WorkflowRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -245,6 +250,13 @@ internal sealed partial class SqliteWorkflowRunStore(LedgerDatabase database, Ti
     public ValueTask<Result<IReadOnlyList<NodeRun>>> NodeRuns(WorkflowRunId id, CancellationToken cancellationToken) =>
         RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, [],
             (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.SelectNodeRuns, c => c.Bind("$run", id.Value)), NodeRunMapper.Instance, token), cancellationToken);
+
+    public ValueTask<Result<IReadOnlyList<NodeRun>>> NodeRunsOf(IReadOnlyList<WorkflowRunId> ids, CancellationToken cancellationToken)
+    {
+        var asked = new JsonArray([.. ids.Select(static id => (JsonNode?)JsonValue.Create(id.Value))]).ToJsonString();
+        return RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, [],
+            (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.SelectNodeRunsOf, c => c.Bind("$runs", asked)), NodeRunMapper.Instance, token), cancellationToken);
+    }
 
     public ValueTask<Result<IReadOnlyList<NodeRun>>> NodeRunsForItem(WorkflowRunId id, int itemIndex, CancellationToken cancellationToken) =>
         RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, [],

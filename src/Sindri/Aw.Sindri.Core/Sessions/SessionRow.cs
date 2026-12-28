@@ -17,7 +17,7 @@ namespace Aw.Sindri.Core.Sessions;
 /// <param name="StateSource">Where the state came from.</param>
 /// <param name="Estimated">True when the state is a guess from the transcript's age.</param>
 /// <param name="Repo">The profile repo it works in.</param>
-/// <param name="Worktree">Its directory relative to the repo's checkout, when below it.</param>
+/// <param name="Worktree">Its path from the repo's checkout; null in the checkout itself.</param>
 /// <param name="Host">What shows it.</param>
 /// <param name="Lane">Its Meta lane.</param>
 /// <param name="LaunchId">The Sindri launch it belongs to.</param>
@@ -40,4 +40,8 @@ public sealed record SessionRow(
     /// <summary>What the sandbox says about the session (sandbox spec §8); null, and left out, for a session whose launch was not sandboxed or that has no launch of Sindri's.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Sandbox.SessionSandbox? Sandbox { get; init; }
+
+    /// <summary>Since when an idle session's own background work runs: it goes on by itself. Null, and left out, when none runs or no hook of a Sindri launch says so.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? BackgroundSince { get; init; }
 }

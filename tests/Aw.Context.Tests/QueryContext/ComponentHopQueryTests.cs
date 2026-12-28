@@ -121,7 +121,8 @@ public sealed class ComponentHopQueryTests : IDisposable
         lines.Add($"  - {{key: \"{unit}\", label: \"shared\"}}");
         lines.Add("edges:");
         lines.AddRange(keys.Select(k => $"  - {{from: \"{unit}\", to: \"{k}\", type: implements}}"));
-        _ = await _world.ImportYaml(MapWorld.Yaml([.. lines]));
+        // Stored past the import: it refuses a secret-shaped key (#4840), and a map saved before that still answers.
+        _ = await _world.Store.SaveCurrent(Maps.Checked(Maps.Parse(MapWorld.Yaml([.. lines]))), _world.Clock.GetUtcNow(), MapWorld.None);
     }
 
     private static ResultSection Section(ContextResult result, string name) => result.Sections.Single(s => s.Name == name);

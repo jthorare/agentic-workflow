@@ -32,8 +32,8 @@ public interface IWorktrees
     public ValueTask<Result<string>> Resolve(string repoRoot, string branch, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Removes the worktree at <paramref name="path"/> ('git worktree remove', never with force) and prunes. Removing a path that
-    /// is already gone succeeds.
+    /// Removes the worktree at <paramref name="path"/> ('git worktree remove', never with force). Removing a path that
+    /// is already gone succeeds, and prunes git's stale entry when the repo is known.
     /// </summary>
     /// <param name="path">The worktree's absolute path.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>

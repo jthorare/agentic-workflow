@@ -27,6 +27,21 @@ internal sealed class ValidateWorkflowService(IWorkflowStore workflows, IWorkflo
 
         var validator = await checker.Validator(cancellationToken).ConfigureAwait(false);
         var result = validator.Validate(spec.Value, GraphMode.Activate);
+        if (request.Slug is { } slug)
+        {
+            var loops = await CallLoops.Find(slug, spec.Value, workflows, cancellationToken).ConfigureAwait(false);
+            if (loops.IsError)
+            {
+                return loops.Error;
+            }
+
+            result = new GraphValidation(result.Mode, [.. result.Findings, .. loops.Value]);
+        }
+        else
+        {
+            result = new GraphValidation(result.Mode, [.. result.Findings, .. CallLoops.SameName(spec.Value)]);
+        }
+
         return new ValidateWorkflowResponse(result.Passed, result.Passed ? GraphJson.Hash(spec.Value) : null,
             [.. result.Findings.Select(static f => WorkflowFinding.Of(f))]);
     }

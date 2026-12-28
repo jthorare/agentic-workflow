@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Mate;
 internal static class MateCardFolds
 {
     // the reasons with no text of their own that are still known words
-    private static readonly string[] _quietReasons = [BoardAutoMoveReasons.AutoMoveOff, BoardAutoMoveReasons.CardGone, BoardAutoMoveReasons.AlreadyThere];
+    private static readonly string[] _quietReasons = [BoardAutoMoveReasons.AutoMoveOff, BoardAutoMoveReasons.PullRequestOpen, BoardAutoMoveReasons.PullRequestOld, BoardAutoMoveReasons.CardGone, BoardAutoMoveReasons.AlreadyThere];
 
     // why: a card holds every pull request it was added with, bound to or linked to, a replaced one too, as its history shows (BoardCardHistoryRow.IsHold)
     internal static Error? Added(MateScanFold fold) => fold.With<BoardCardAdded>(static (p, f) =>
@@ -64,9 +64,10 @@ internal static class MateCardFolds
     // a move that happened is the card's own 'board.card.moved'; only a card left where it was is news here
     internal static Error? Settled(MateScanFold fold) => fold.With<BoardBindingSettled>(static (p, f) =>
     {
-        if (!p.Moved)
+        // why: a red base branch holds every red card at once, and no move is waited for
+        if (!p.Moved && p.Reason is not (BoardAutoMoveReasons.MainRed or BoardAutoMoveReasons.MainRedOver or BoardAutoMoveReasons.MainRedGaveUp or BoardAutoMoveReasons.MainRedCleared))
         {
-            var known = BoardAutoMoveReasons.Text(p.Reason, p.Column) is not null
+            var known = BoardAutoMoveReasons.Text(p.Reason, p.Column, p.Detail) is not null
                 || _quietReasons.Contains(p.Reason, StringComparer.Ordinal);
             f.Offer(MateEventKind.MoveBlocked, p.Card, p.Run?.Value, known ? p.Reason : "other");
         }

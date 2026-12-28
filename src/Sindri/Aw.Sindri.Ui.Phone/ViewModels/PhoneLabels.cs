@@ -30,6 +30,9 @@ internal static class PhoneLabels
     internal const string LockUnavailable = "This phone has no passcode, so Sindri can't lock. Set a passcode in the phone's Settings first.";
     internal const string LockUnchanged = "The check didn't pass, so nothing changed.";
     internal const string NotConnected = "Not connected.";
+
+    /// <summary>The banner when the phone itself has no network.</summary>
+    internal const string NoNetwork = "No network on this phone";
     internal const string LostConnection = "Lost the connection.";
 
     /// <summary>What to run on a computer without Sindri (README.md, "Setup").</summary>
@@ -42,6 +45,7 @@ internal static class PhoneLabels
     internal const string SendAnswer = "Send your answer";
 
     internal const string NotSent = "Your answer didn't go through";
+    internal const string CheckAnswer = "Check your answer";
 
     internal const string QuestionChanged = "The question changed. Check your answer.";
 
@@ -70,7 +74,15 @@ internal static class PhoneLabels
 
     internal static string SignedIn(string user) => $"Signed in as {user}";
 
+    internal static string StillStarting(string name) => $"{name} is still starting. This phone tries again by itself.";
+
     internal static string Reconnecting(string name) => $"Reconnecting to {name}…";
+
+    internal const string NoAnswerYet = "no answer yet";
+    internal const string KeyUnusable = "this phone can't use its key";
+    internal const string Trying = "Trying…";
+
+    internal static string StillReconnecting(string name, string why) => $"Reconnecting to {name}: {why}";
 
     internal static string Lost(string? detail) => string.IsNullOrEmpty(detail) ? LostConnection : $"Lost the connection: {detail}";
 

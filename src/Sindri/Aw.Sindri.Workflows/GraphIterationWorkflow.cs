@@ -166,19 +166,6 @@ internal sealed partial class GraphIterationWorkflow
         return outcome;
     }
 
-    private async Task<GraphBlockOutcome> RunBlock(GraphNode node, int item)
-    {
-        try
-        {
-            // why: a session outlives a plain activity and a person may take it over, so a run_agent or run_skill node runs the agent loop in the workflow, one session per item (#2470, #4915)
-            return await Agents.RunSession(node, item, () => Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block)).ConfigureAwait(true);
-        }
-        catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
-        {
-            return new GraphBlockOutcome(NodeRunStatus.Failed, Input: null, Output: null, [], e.InnerException?.Message ?? e.Message);
-        }
-    }
-
     // why: a 'wait' or an 'ask_owner' parks after its block answered, while the node is still 'running', so a cancel ends it 'cancelled'; the patches keep the commands of a body without one as before (#2490, #2543)
     private async Task<GraphBlockOutcome> Park(GraphNode node, GraphBlockOutcome outcome)
     {
@@ -289,9 +276,9 @@ internal sealed partial class GraphIterationWorkflow
 
         // why: an answer that arrived as the timer fired still wins; the update handler ran, so the map has it
         var resolved = _answers.TryGetValue(key, out var given)
-            ? AskOwnerBlock.Resolve(config, given.Text ?? given.Choice, given.By)
+            ? AskOwnerBlock.Resolve(config, given.Text ?? given.Choice, given.By, given.Note)
             : AskOwnerBlock.Resolve(config, answer: null, answeredBy: "timeout");
-        return outcome with { Output = resolved.Outputs.ToJsonString(), Taken = [resolved.Branch] };
+        return outcome with { Output = resolved.OutputJson(), Taken = [resolved.Branch] };
     }
 
     private NodeRun Row(GraphNode node, int item, NodeRunStatus status) => new(_run, node.Id, item, status, Input: null, Output: null, Truncated: false, Error: null, Usage: null);

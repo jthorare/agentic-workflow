@@ -87,4 +87,12 @@ public sealed record LaunchRow(
     /// <summary>The last turn end at which the skill session needed its owner (issue 4966); null when there was none, and for every launch but a skill's.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LaunchOwnerWait? OwnerWait { get; init; }
+
+    /// <summary>The folder the session works in, from 'launch.started'; null for a recipe's Step and for launches recorded before the field.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Folder { get; init; }
+
+    /// <summary>The launch whose conversation a wake continued, from 'item.open-requested'; null for every other launch.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LaunchId? Resumes { get; init; }
 }

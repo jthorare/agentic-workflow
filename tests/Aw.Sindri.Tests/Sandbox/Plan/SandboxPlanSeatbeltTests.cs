@@ -4,6 +4,8 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Req = Aw.Sindri.Testing.Sandbox.SandboxRequests;
 
 namespace Aw.Sindri.Tests.Sandbox.Plan;
@@ -50,6 +52,28 @@ public sealed class SandboxPlanSeatbeltTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_seatbelt_plan_keeps_the_runs_own_paths_when_they_lie_under_tmp()
+    {
+        const string state = "/tmp/box/state";
+        const string sindriHome = state + "/sindri-app";
+        const string area = sindriHome + "/workflow/areas/run-1";
+        var plan = Build(Req.WriteScope with
+        {
+            Host = Req.Host with { StateDir = state, SindriHome = sindriHome, CsBinDir = state + "/bin/cs/20261025T101500-ab12cd3" },
+            Paths = Req.WriteScope.Paths with { RunArea = area, RunDirectory = sindriHome + "/workflow/runs/x/s/1" },
+            Login = null,
+        });
+
+        var protectedFolder = Assert.Single(plan.Mounts, m => m.Path.EndsWith("/agent-files", StringComparison.Ordinal)).Path;
+        Assert.Equal(area + "/agent-files", protectedFolder);
+        Assert.Equal(protectedFolder, PolicyFiles.FolderFor(plan, "unused"));
+        Assert.Equal(area, RunAreaPreparer.RunAreaOf(plan));
+        Assert.Equal(area + "/spool/logs", Env(plan, "AW_LOG_DIR"));
+        Assert.Equal(ShortTmp, Env(plan, "TMPDIR"));
+        Assert.DoesNotContain(plan.Environment, e => e.Value?.Contains(ShortTmp + "/box", StringComparison.Ordinal) == true);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_bubblewrap_plan_leaves_the_hook_folders_to_their_defaults()
     {
         var plan = Build(Req.WriteScope, SandboxMechanism.Bubblewrap);
@@ -58,6 +82,22 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Null(Env(plan, "AW_PROBE_DIR"));
         Assert.Null(Env(plan, "AW_DIGEST_DIR"));
     }
+
+    // Issue 6230: Claude Code makes its own temp folder under /tmp/claude-<uid> before each command, whatever TMPDIR says.
+    [Fact, Trait("Lane", "unit")]
+    public void A_seatbelt_plan_points_claude_codes_temp_folder_at_the_launchs_own()
+    {
+        var plan = Build(Req.WriteScope);
+
+        Assert.Equal(ShortTmp, Env(plan, "CLAUDE_CODE_TMPDIR"));
+        var exec = LaunchId.From("LCH-" + new string('e', 32));
+        var again = plan.ForExec(exec, "/home/owner/.agentic-workflow/sindri-app/workflow/areas/exec", "/run/user/1000/sindri/eeee").Value;
+        Assert.Equal(SandboxPaths.SeatbeltTemp(exec), Env(again, "CLAUDE_CODE_TMPDIR"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_bubblewrap_plan_leaves_claude_codes_temp_folder_alone() =>
+        Assert.Null(Env(Build(Req.WriteScope, SandboxMechanism.Bubblewrap), "CLAUDE_CODE_TMPDIR"));   // /tmp is the Step's own there
 
     [Fact, Trait("Lane", "unit")]
     public void A_seatbelt_plan_has_no_device_proc_run_or_net_entries()
@@ -183,6 +223,15 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Equal(PlanMountKind.ReadOnly, current.Kind);
         Assert.Null(current.Source);
         Assert.Contains(plan.Mounts, m => m.Path == Req.CsBinDir && m.Kind == PlanMountKind.ReadOnly);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Only_a_seatbelt_plan_has_the_agents_files_folder()
+    {
+        var folder = Req.RunArea + "/agent-files";
+
+        Assert.Equal(PlanMountKind.ReadOnly, Assert.Single(Build(Req.WriteScope).Mounts, m => m.Path == folder).Kind);
+        Assert.DoesNotContain(Build(Req.WriteScope, SandboxMechanism.Bubblewrap).Mounts, m => m.Path == folder);
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -14,14 +14,20 @@ public sealed class InMemoryLinkSecrets(FakeStepGate gate) : ILinkSecrets
     /// <summary>Gets or sets a value indicating whether the store refuses every call, as a phone's keychain can.</summary>
     public bool Refuses { get; set; }
 
+    /// <summary>Gets or sets what happens as an entry is read, so a test can act while a dial reads it.</summary>
+    public Action? Reading { get; set; }
+
     /// <summary>Gets what every write put in the store, as text.</summary>
     public IReadOnlyCollection<string> Writes => [.. _writes];
 
     /// <inheritdoc />
-    public ValueTask<StoredLink> Load(ComputerId computer, CancellationToken cancellationToken) =>
-        Refuses
+    public ValueTask<StoredLink> Load(ComputerId computer, CancellationToken cancellationToken)
+    {
+        Reading?.Invoke();
+        return Refuses
             ? ValueTask.FromException<StoredLink>(new CryptographicException("the keychain entry wasn't read"))
             : ValueTask.FromResult(_stored.TryGetValue(computer, out var stored) ? stored : StoredLink.Empty);
+    }
 
     /// <inheritdoc />
     public async ValueTask Save(ComputerId computer, StoredLink stored, CancellationToken cancellationToken)

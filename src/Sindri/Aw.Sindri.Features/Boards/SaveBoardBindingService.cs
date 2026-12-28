@@ -9,7 +9,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="bindings">The board bindings writer.</param>
 /// <param name="progress">Waits for views when re-enabling a previously disabled binding.</param>
 /// <param name="callers">The caller.</param>
-internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjectorStatus progress, ICallerContextAccessor callers)
+/// <param name="skills">Refuses a skill the board's repo does not have.</param>
+internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjectorStatus progress, ICallerContextAccessor callers, ColumnSkillCheck skills)
     : IService<SaveBoardBindingRequest, BoardBindingResponse>
 {
     private static readonly TimeSpan _reEnableWait = TimeSpan.FromSeconds(5);
@@ -21,6 +22,12 @@ internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjector
         if (caller.IsError)
         {
             return caller.Error;
+        }
+
+        var checkedSkills = await skills.Check(request, cancellationToken).ConfigureAwait(false);
+        if (checkedSkills.IsError)
+        {
+            return checkedSkills.Error;
         }
 
         var saved = await bindings.Save(request, cancellationToken).ConfigureAwait(false);

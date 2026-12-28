@@ -1,24 +1,28 @@
 using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Infrastructure.Ledger;
 
 /// <summary>
 /// The ledger file: its connections, its migrations (events, lease, outbox_commands, recipes, workflow_claims) and its permissions. Writers call
-/// <see cref="Writable"/>, which migrates once per process; readers never migrate or create the file.
+/// <see cref="BeginWrite"/>, which migrates once per process and refuses while the lease is paused; readers never migrate or create the file.
 /// </summary>
 internal sealed class LedgerDatabase : IDisposable
 {
     private readonly SindriSettings _settings;
     private readonly MigrationRunner _runner;
     private readonly SemaphoreSlim _migrate = new(1, 1);
+    private readonly HeldLease? _held;
     private bool _migrated;
 
-    public LedgerDatabase(SindriSettings settings, TimeProvider clock)
+    public LedgerDatabase(SindriSettings settings, TimeProvider clock, HeldLease? held = null)
     {
         _settings = settings;
+        _held = held;
+        Clock = clock;
         var connections = new SqliteConnectionFactory(new SqliteOptions(settings.LedgerPath));
         Sessions = new SqliteUnitOfWorkFactory(connections);
         _runner = new MigrationRunner(connections, clock);
@@ -26,6 +30,9 @@ internal sealed class LedgerDatabase : IDisposable
 
     /// <inheritdoc/>
     public void Dispose() => _migrate.Dispose();
+
+    /// <summary>The time a row is stamped with.</summary>
+    public TimeProvider Clock { get; }
 
     /// <summary>Opens write and read sessions on the file.</summary>
     public SqliteUnitOfWorkFactory Sessions { get; }
@@ -65,6 +72,46 @@ internal sealed class LedgerDatabase : IDisposable
         {
             _ = _migrate.Release();
         }
+    }
+
+    /// <summary>
+    /// Begins a write transaction for anything but the lease itself. While the lease is paused it refuses (issue 7057), and it asks once more after
+    /// SQLite gave the write lock: a write that waited for the lock while the grant ran out must not go in under the old epoch.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>The transaction, SND-LEASE-004 while the lease is paused, or SND-LEDGER-001/002.</returns>
+    public async ValueTask<Result<SqliteUnitOfWork>> BeginWrite(CancellationToken cancellationToken)
+    {
+        if (_held is { IsPaused: true })
+        {
+            return Paused;
+        }
+
+        var begun = await BeginLeaseWrite(cancellationToken).ConfigureAwait(false);
+        if (begun.IsSuccess && _held is { IsPaused: true })
+        {
+            await begun.Value.DisposeAsync().ConfigureAwait(false);   // nothing was written: the transaction rolls back
+            return Paused;
+        }
+
+        return begun;
+    }
+
+    private static Error Paused => SindriErrors.LeasePaused.With("This computer is very busy, so Sindri saves nothing right now. It goes on by itself (fix: wait a moment and try again)");
+
+    /// <summary>Begins a write transaction for the lease row, which is also taken again while the other writes are paused.</summary>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns>The transaction, or SND-LEDGER-001/002.</returns>
+    public async ValueTask<Result<SqliteUnitOfWork>> BeginLeaseWrite(CancellationToken cancellationToken)
+    {
+        var writable = await Writable(cancellationToken).ConfigureAwait(false);
+        if (writable.IsError)
+        {
+            return writable.Error;
+        }
+
+        var begun = await writable.Value.BeginSession(cancellationToken).ConfigureAwait(false);
+        return begun.IsError ? Translate(begun.Error) : begun;
     }
 
     /// <summary>The applied migration count against this build's, read-only (a missing file has none applied).</summary>

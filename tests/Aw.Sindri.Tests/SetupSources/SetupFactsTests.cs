@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Testing;
 
@@ -284,6 +285,17 @@ public sealed class SetupFactsTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Map_step_says_nothing_of_an_index_job_while_the_code_index_is_off_gh6561()
+    {
+        await using var rig = new SetupFactsRig();
+        var loaded = SetupFactsRig.ProfileWithRepos();
+        await rig.Approve(loaded with { Profile = loaded.Profile with { Index = new IndexSettings(Code: new CodeSettings(Enabled: false)) } });
+        rig.IndexJob("demo", JobState.Failed, ["snapshot"]);
+
+        Assert.Equal(MapPhase.NotBuilt, (await rig.Facts.Map(Token)).Value.Phase);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Map_step_indexing_with_no_structure_line_yet_has_the_stage_and_no_count()
     {
         await using var rig = new SetupFactsRig();
@@ -525,6 +537,27 @@ public sealed class SetupFactsTests
 
         Assert.Equal([("github", SetupState.Todo, "needs token"), ("slack", SetupState.Done, "connected")], fact.Items.Lines.Select(static i => (i.Repo, i.State, i.Detail)));
         Assert.DoesNotContain("xoxb-live-secret-0123", string.Join('|', fact.Items.Lines.Select(static i => i.Detail)), StringComparison.Ordinal);
+    }
+
+    // the app's "Connect an account" opens the Connections page, which writes no profile source (#3054)
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("github", false)]
+    [InlineData("slack", true)]
+    [InlineData("linear", true)]
+    public async Task A_connected_account_finishes_the_accounts_step_though_the_profile_names_no_source(string preset, bool profiled)
+    {
+        await using var rig = new SetupFactsRig();
+        if (profiled)
+        {
+            await rig.Approve(SetupFactsRig.ProfileWithRepos());
+        }
+
+        await rig.Connect(preset, Core.Connections.ConnectionStatus.Connected);
+
+        var fact = (await rig.Facts.Sources(Token)).Value;
+
+        Assert.Equal([(preset, SetupState.Done, "connected")], fact.Items.Lines.Select(static i => (i.Repo, i.State, i.Detail)));
+        Assert.Equal(SetupState.Done, SetupSteps.Sources(fact).State);
     }
 
     [Fact, Trait("Lane", "unit")]

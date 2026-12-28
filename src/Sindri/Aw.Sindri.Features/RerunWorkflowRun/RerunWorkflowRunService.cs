@@ -1,8 +1,11 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardTies;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -17,7 +20,7 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 /// Re-runs an ended run from one step (Workflows page spec §7.3, P7): a new run of the source run's revision that takes the stored node runs of every step the chosen step does not feed,
 /// runs the chosen step and everything after it again, and carries the source run's id in its trigger. Refuses an unknown run (SND-GRAPH-101), a deleted workflow (SND-GRAPH-008),
 /// a step the revision lacks or a loop body step (SND-GRAPH-001), a run that has not ended (SND-GRAPH-125), a step before the chosen one that did not succeed (SND-GRAPH-126),
-/// a step whose every parent was skipped on a branch nobody took (SND-GRAPH-127), an output the store cut at 64 KB (SND-GRAPH-108) and an input that is not a JSON object (SND-GRAPH-106).
+/// a step whose every parent was skipped on a branch nobody took (SND-GRAPH-127), an output the store cut at 64 KB (SND-GRAPH-108) and an input that is not a JSON object or is over 16,000 characters (SND-GRAPH-106).
 /// The new run keeps the source run's mode: a test run's re-run is a test run with the same test options. A person or an agent session may re-run it.
 /// </summary>
 /// <param name="workflows">The workflows and their revisions.</param>
@@ -30,6 +33,13 @@ namespace Aw.Sindri.Features.RerunWorkflowRun;
 internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflowRunStore runs, IGraphRunStarter starter, ICallerContextAccessor? callers = null, ISkillBlocks? skills = null, IGraphLaunchRuns? launches = null, RerunContinuation? continuation = null) : IService<RerunWorkflowRunRequest, RerunWorkflowRunResponse>
 {
     private const int Attempts = 50;
+
+    // why: steps put the input into an agent's prompt as '{{trigger.input}}', so it is limited here, where it enters
+    /// <summary>The most characters a re-run's input can have.</summary>
+    internal const int MaxInput = 16_000;
+
+    /// <summary>How the input's length is counted: as the prompt reads it, without the escapes a client's encoder added.</summary>
+    internal static JsonSerializerOptions AsRead { get; } = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly RerunContinuation _continuation = continuation ?? new RerunContinuation(runs);
 
@@ -65,7 +75,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         await _continuing.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var continued = await _continuation.Check(source.Value, plan.Value.Spec, request.FromNode, cancellationToken).ConfigureAwait(false);
+            var continued = await _continuation.Check(source.Value, plan.Value.Spec, request.FromNode, Answered(request, input.Value), cancellationToken).ConfigureAwait(false);
             return continued.IsError ? continued.Error : await Start(request, source.Value, plan.Value, new Inputs(input.Value, continued.Value), cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -121,7 +131,7 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
             return next.Error;
         }
 
-        var trigger = await Bound(RerunTrigger.Build(request, source, inputs.Input, inputs.Continued), cancellationToken).ConfigureAwait(false);
+        var trigger = await SessionRunCard.Bound(RerunTrigger.Build(request, source, inputs.Input, inputs.Continued), callers, launches, runs, cancellationToken).ConfigureAwait(false);
         if (trigger.IsError)
         {
             return trigger.Error;
@@ -151,35 +161,11 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         return SindriErrors.GraphRunIdTaken.With("no free run number after 50 tries");
     }
 
-    // why: a session of a card-bound run takes that card (boards spec REQ-9), so it cannot re-run a run bound to another card; the owner, the Mate and an unbound session keep the source run's card.
-    private async ValueTask<Result<string>> Bound(JsonObject trigger, CancellationToken cancellationToken)
-    {
-        var json = trigger.ToJsonString();
-        if (launches is null || callers?.Current is not { IsMate: false, Launch: { } launch })
-        {
-            return json;
-        }
-
-        var launching = await launches.RunOf(launch, cancellationToken).ConfigureAwait(false);
-        if (launching.IsError || launching.Value is not { } run)
-        {
-            return launching.IsError ? launching.Error : json;
-        }
-
-        var parent = await runs.Get(run, cancellationToken).ConfigureAwait(false);
-        return parent.IsError ? parent.Error : ApplySessionCard(trigger, json, parent.Value);
-    }
-
-    private static Result<string> ApplySessionCard(JsonObject trigger, string json, WorkflowRun parent)
-    {
-        if (CardBoundRun.CardOf(parent.Trigger) is { } own && CardBoundRun.CardOf(json) is { } asked && asked != own)
-        {
-            return SindriErrors.CardHandsOff.With($"This session belongs to the card {own.Value} and cannot re-run a run of another card ({asked.Value}).");
-        }
-
-        CardBoundRun.Inherit(trigger, parent);
-        return trigger.ToJsonString();
-    }
+    // the owner's answer to the question a stopped step ended with; null from anyone else. The home Mate is an agent, though its actor reads as a person's
+    private static string? Answered(RerunWorkflowRunRequest request, JsonObject? input) =>
+        BoardAutoChain.IsPerson(request.By) && !string.Equals(request.By, "human:mate", StringComparison.Ordinal) && input?["answer"] is JsonValue value && value.TryGetValue<string>(out var answer) && !string.IsNullOrWhiteSpace(answer)
+            ? answer
+            : null;
 
     private static Result<JsonObject?> Input(string? text)
     {
@@ -190,7 +176,15 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
 
         try
         {
-            return JsonNode.Parse(text) is JsonObject input ? input : SindriErrors.GraphBadPayload.With("the input is valid JSON but not an object");
+            if (JsonNode.Parse(text) is not JsonObject input)
+            {
+                return SindriErrors.GraphBadPayload.With("the input is valid JSON but not an object");
+            }
+
+            // why: the HTTP route hands over text with every non-ASCII letter and quote as '\uXXXX', so the length is counted as the prompt reads it
+            return input.ToJsonString(AsRead).Length > MaxInput
+                ? SindriErrors.GraphBadPayload.With($"the input is longer than {MaxInput.ToString(System.Globalization.CultureInfo.InvariantCulture)} characters; shorten it")
+                : input;
         }
         catch (JsonException e)
         {

@@ -154,11 +154,12 @@ public sealed class WorkflowPushApprovalTests
         return launcher;
     }
 
-    private static async Task<(AgentNodeLaunching Agent, SkillNodeLaunching Skill, FakeLauncher Launcher, WorkflowRunId RunId, NodeId NodeId)> Setup(
+    internal static async Task<(AgentNodeLaunching Agent, SkillNodeLaunching Skill, FakeLauncher Launcher, WorkflowRunId RunId, NodeId NodeId)> Setup(
         GraphNode node,
         bool? repoAllowPush,
         string mode,
-        SkillPrResolver? prResolver = null)
+        SkillPrResolver? prResolver = null,
+        ISkillResultFolders? folders = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -183,10 +184,10 @@ public sealed class WorkflowPushApprovalTests
         var starting = new AgentLaunchStart(
             new AgentLaunchWaiting(launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder),
             recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store));
-        var agentLaunching = new AgentNodeLaunching(reading, workflows, new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")), starting);
+        var agentLaunching = new AgentNodeLaunching(reading, new GraphResourceEnsurer(provisioner: null, workflows), new Approved(new LoadedProfile(profile, ProfileHashing.Of("profile"u8), "/home/profile.yaml")), starting);
         var prChampion = SkillFixtures.Review with { Name = "pr-champion", Pushes = true };
         var addressReview = SkillFixtures.Review with { Name = "address-review", Pushes = true };
-        var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review, prChampion, addressReview), new GraphModelPortAdapter(new FakeModelPort()), starting) { PrResolver = prResolver };
+        var skillLaunching = new SkillNodeLaunching(reading, agentLaunching, workflows, new SkillBlocksStub(SkillFixtures.BugFixOrchestrator, SkillFixtures.Review, prChampion, addressReview), new GraphModelPortAdapter(new FakeModelPort()), starting) { PrResolver = prResolver, ResultFolders = folders };
         return (agentLaunching, skillLaunching, launcher, runId, node.Id);
     }
 
@@ -213,11 +214,17 @@ public sealed class WorkflowPushApprovalTests
 
     private sealed class StubPullRequests(PullView? view) : IPullRequests
     {
+        public ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(view ?? throw new InvalidOperationException("Unexpected forge lookup for " + link)));
 
-        public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -242,6 +249,8 @@ public sealed class WorkflowPushApprovalTests
         public ValueTask<Result<Unit>> Retarget(string link, string newBase, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<string>> DefaultBranch(PullRepo repo, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<Result<string>> BranchHead(PullRepo repo, string branch, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<IReadOnlyList<PullDigest>>> Digest(IReadOnlyList<string> links, CancellationToken cancellationToken) => throw new NotSupportedException();
 

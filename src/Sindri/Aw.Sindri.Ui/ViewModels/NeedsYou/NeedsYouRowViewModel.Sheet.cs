@@ -20,4 +20,15 @@ internal sealed partial class NeedsYouRowViewModel
 
     /// <summary>True when the served command shows under the lines: not when Details already holds it.</summary>
     public bool ShowsCliUpFront => Cli.Length > 0 && !HasMoreDetails;
+
+    // A failure's "Failed" line says the age. Only when that line was read and its age moved are the details new.
+    private void ReportMovedFailureAge()
+    {
+        if (string.Equals(_detailsFor.Entry?.Subject?.Kind, NeedsYouKinds.Service, StringComparison.Ordinal) && !string.Equals(_detailsFor.Age, Age, StringComparison.Ordinal))
+        {
+            OnChanged(nameof(Details));
+            OnChanged(nameof(PrimaryDetails));
+            OnChanged(nameof(MoreDetails));
+        }
+    }
 }

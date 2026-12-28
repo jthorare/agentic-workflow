@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.ListWorkflows;
 using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.Time.Testing;
 
@@ -60,6 +62,54 @@ public sealed class ListWorkflowRunsServiceTests
         Assert.Equal(["running", "failed", "succeeded"], result.Value.Runs.Select(static r => r.Status), StringComparer.Ordinal);
         Assert.Equal(["manual", "schedule", "manual"], result.Value.Runs.Select(static r => r.Trigger), StringComparer.Ordinal);
         Assert.Equal("node 'agent' failed", result.Value.Runs[1].Error);
+    }
+
+    [Theory]
+    [InlineData("stopped", "stopped")]
+    [InlineData("later", "other")]
+    [InlineData("done", null)]
+    public async Task A_succeeded_run_says_when_it_did_not_do_the_work(string kind, string? told)
+    {
+        var spec = new GraphSpec(Version: 1, Name: "Plan", Description: null, Concurrency: null, Resources: null,
+            Nodes:
+            [
+                new GraphNode(NodeId.From("start"), "manual", Title: null, []),
+                new GraphNode(NodeId.From("ended"), "run_outcome", Title: null, []),
+            ],
+            Edges: [new GraphEdge(NodeId.From("start"), Output: null, NodeId.From("ended"))]);
+        _ = (await _workflows.Create(_id, _slug, spec, "owner", Token)).Value;
+        var run = await Insert(1, WorkflowRunStatus.Succeeded, "manual", error: null);
+        var output = new JsonObject { ["kind"] = kind, ["text"] = "Stopped at Review the plan.", ["by"] = "person" }.ToJsonString();
+        _ = (await _runs.RecordNodeRun(new NodeRun(run.Id, NodeId.From("ended"), 0, NodeRunStatus.Succeeded, Input: null, output, Truncated: false, Error: null, Usage: null), Token)).Value;
+
+        var result = await _service.Handle(new ListWorkflowRunsRequest(_slug), Token);
+
+        Assert.Equal(told, result.Value.Runs.Single().Outcome);
+    }
+
+    [Fact]
+    public async Task A_succeeded_run_whose_revision_cannot_be_read_fails_the_list()
+    {
+        await Create();
+        _ = await Insert(1, WorkflowRunStatus.Succeeded, "manual", error: null);
+        var service = new ListWorkflowRunsService(new RevisionCountingWorkflowStore(_workflows) { Broken = 1 }, _runs);
+
+        var result = await service.Handle(new ListWorkflowRunsRequest(_slug), Token);
+
+        Assert.True(result.IsError);
+    }
+
+    [Fact]
+    public async Task A_succeeded_run_whose_revision_no_longer_exists_is_listed_as_before()
+    {
+        await Create();
+        _ = await Insert(1, WorkflowRunStatus.Succeeded, "manual", error: null);
+        var service = new ListWorkflowRunsService(new RevisionCountingWorkflowStore(_workflows) { Gone = 1 }, _runs);
+
+        var row = Assert.Single((await service.Handle(new ListWorkflowRunsRequest(_slug), Token)).Value.Runs);
+
+        Assert.Equal("succeeded", row.Status);
+        Assert.Null(row.Outcome);
     }
 
     [Fact]

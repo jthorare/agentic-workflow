@@ -38,10 +38,10 @@ internal static class StepPolicyFile
         return [.. AwJson.Serialize(document, _json), .. "\n"u8];
     }
 
-    // what the session may not touch; a read-only path is also a directory it can read
+    // what the session may not call or touch; a read-only path is also a directory it can read
     private static List<string> Denied(StepPolicy policy, ref string[]? directories)
     {
-        var deny = new List<string>();
+        var deny = new List<string>(policy.DeniedTools ?? []);   // a bare tool name takes the tool out of the session, in every permission mode (issue 6647)
         foreach (var denied in policy.DeniedPaths ?? [])
         {
             deny.AddRange([$"Read(/{denied}/**)", $"Edit(/{denied}/**)"]);
@@ -57,11 +57,17 @@ internal static class StepPolicyFile
     }
 
     private static ClaudeSettingsDocument Document(ClaudePermissions permissions, StepPolicy policy, SandboxPolicyOverlay? sandbox) => sandbox is null
-        ? new ClaudeSettingsDocument(permissions, TurnHooks(policy.TurnMarkers))
-        : new ClaudeSettingsDocument(SandboxPolicyFiles.Merge(permissions, policy.Mode, sandbox), TurnHooks(policy.TurnMarkers))
+        ? new ClaudeSettingsDocument(permissions, HooksOf(policy))
+        : new ClaudeSettingsDocument(SandboxPolicyFiles.Merge(permissions, policy.Mode, sandbox), HooksOf(policy))
         {
             Sandbox = new ClaudeSandbox(sandbox.InnerSandboxOn),
         };
+
+    private static ClaudeHooks HooksOf(StepPolicy policy) =>
+        policy.ResumeHook ? TurnHooks(policy.TurnMarkers) with { SessionStart = ResumedThenStarted } : TurnHooks(policy.TurnMarkers);
+
+    // why: the start mark too, for nothing is typed into a resumed agent before it reports
+    private static ClaudeHookGroup[] ResumedThenStarted => [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Resumed)]) { Matcher = "resume" }, .. StartOnly];
 
     // The Step's session tells Sindri when its turn ends and starts through marker files (TurnHookCommands); Claude Code runs them as settings hooks.
     // StopFailure, which runs instead of Stop when an API error ends the turn, touches .turn-failed.
@@ -74,7 +80,32 @@ internal static class StepPolicyFile
             UserPromptSubmit: Run(TurnHookCommands.Prompt(markers)),
             PreToolUse: Run(TurnHookCommands.PreTool),
             PostToolUse: Run(TurnHookCommands.PostTool),
-            PostToolUseFailure: Run(TurnHookCommands.PostTool));
+            PostToolUseFailure: Run(TurnHookCommands.PostTool))
+        {
+            SessionStart = Run(TurnHookCommands.Started),
+        };
+    }
+
+    private static ClaudeHookGroup[] StartOnly => [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Started)])];
+
+    /// <summary>Where the settings file of a session a person opened fresh lives; its own name, for such a session reports no turns.</summary>
+    internal static string StartPathFor(string directory, LaunchId launch) => Path.Combine(directory, launch.Value + ".start.json");
+
+    /// <summary>Writes the settings file of a session a person opens fresh: the one start hook and nothing else.</summary>
+    internal static string WriteStart(string directory, LaunchId launch)
+    {
+        OwnerOnly.EnsureDirectory(directory);
+        var path = StartPathFor(directory, launch);
+        OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, new ClaudeHooks { SessionStart = StartOnly }), _json), .. "\n"u8]);
+        return path;
+    }
+
+    /// <summary>Writes a settings file whose only hook touches <paramref name="report"/> when the session starts.</summary>
+    internal static string WriteStartTouching(string path, string report)
+    {
+        var hooks = new ClaudeHooks { SessionStart = [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Touch(report))])] };
+        OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, hooks), _json), .. "\n"u8]);
+        return path;
     }
 
     /// <summary>Where the launch's settings file lives under <paramref name="directory"/>.</summary>
@@ -101,4 +132,38 @@ internal static class StepPolicyFile
     /// <param name="directory">The launcher's policy directory.</param>
     /// <param name="launch">The launch.</param>
     internal static void Delete(string directory, LaunchId launch) => _ = OwnerOnly.TryDelete(PathFor(directory, launch));
+
+    /// <summary>The note that stays when the settings file moved into a sandbox: the session still runs the turn hooks (issue 6030).</summary>
+    internal static string HooksNoteFor(string directory, LaunchId launch) => Path.Combine(directory, launch.Value + ".turn-hooks");
+
+    internal static void NoteHooks(string directory, LaunchId launch)
+    {
+        _ = Directory.CreateDirectory(directory);
+        File.Create(HooksNoteFor(directory, launch)).Dispose();
+    }
+
+    internal static string StartNoteFor(string directory, LaunchId launch) => Path.Combine(directory, launch.Value + ".start-hook");
+
+    /// <summary>Notes that the launch's agent got a session-start hook, so nothing is typed into it before it reports.</summary>
+    internal static void NoteStartHook(string directory, LaunchId launch)
+    {
+        _ = Directory.CreateDirectory(directory);
+        File.Create(StartNoteFor(directory, launch)).Dispose();
+    }
+
+    /// <summary>True when <see cref="NoteStartHook"/> was said for the launch.</summary>
+    internal static bool AwaitsStart(string directory, LaunchId launch) => File.Exists(StartNoteFor(directory, launch));
+
+    /// <summary>Writes the settings file of a person's resumed session: the turn hooks alone and no permission rule.</summary>
+    internal static string WritePersons(string directory, LaunchId launch)
+    {
+        OwnerOnly.EnsureDirectory(directory);
+        var path = PathFor(directory, launch);
+        var hooks = TurnHooks(markers: false) with { SessionStart = ResumedThenStarted };
+        OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, hooks), _json), .. "\n"u8]);
+        return path;
+    }
+
+    /// <summary>True when the launch's session tells Sindri when its turn ends.</summary>
+    internal static bool Hooked(string directory, LaunchId launch) => File.Exists(PathFor(directory, launch)) || File.Exists(HooksNoteFor(directory, launch));
 }

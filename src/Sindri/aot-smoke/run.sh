@@ -410,9 +410,9 @@ session_tty() { # a CLI that can't read the token, at a terminal (the server dec
   # by timing (#3628). Run the tick by hand, after the jobs list so its RunService row is not in it, so the row always reads "after". Before the stop: doctor reads the stored state.
   human_run_service index-sync >/dev/null 2>&1 || true
   # The other maintenance services the scheduler holds past the smoke's end (180 s to 270 s after start, #5036): one manual run each, here after
-  # the jobs list for the same reason, so the services list below reads "last: ok" for them by the same rule as before the hold. Their "next" reads "-":
-  # it is the slot of the last scheduled run (ListServicesService.NextSlot), and a manual run records none. The smoke reaches the list about 45 s
-  # after start, well inside the first hold (120 s), so no scheduled tick of theirs can land first.
+  # the jobs list for the same reason, so the services list below reads "last: ok" for them by the same rule as before the hold. Their "next" is
+  # "-" until their first scheduled run (ListServicesService.NextSlot; a manual run records none) and a time after it. A slow box lists them after
+  # the hold, so normalize.sh reads both as HELD (#6388).
   for held in context-concept-scan context-sync-gaps code-index-embed index-embed index-decisions context-upkeep; do
     human_run_service "$held" >/dev/null 2>&1 || true
   done

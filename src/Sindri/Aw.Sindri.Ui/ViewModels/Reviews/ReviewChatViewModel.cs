@@ -25,14 +25,12 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     private int _number;
     private string _pullUrl = string.Empty;
     private string _title = string.Empty;
-    private CancellationTokenSource? _socketEnds;
-    private TerminalSession? _socket;
 
-    internal ReviewChatViewModel(ISindriApi api, Preferences? preferences, ITerminalConnector? connector, Func<string> newActId)
+    internal ReviewChatViewModel(ISindriApi api, Preferences? preferences, ITerminalConnector? connector, Func<string> newActId, TimeProvider? clock = null)
     {
         (_api, _preferences, _connector, _newActId) = (api, preferences, connector, newActId);
-        Terminal = new TerminalViewViewModel(TimeProvider.System, OperatingSystem.IsMacOS());
-        Terminal.SocketRequested += (_, _) => Attach();
+        Terminal = new TerminalViewViewModel(clock ?? TimeProvider.System, OperatingSystem.IsMacOS()) { Acts = new TerminalCardActs(TerminalCardActs.Rex(api, () => _url)) };
+        Terminal.SocketRequested += (_, _) => Reconnect();
         Terminal.PropertyChanged += (_, _) => OnChanged(nameof(TerminalStatusText));
     }
 
@@ -79,7 +77,20 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     } = string.Empty;
 
     /// <summary>True when Send can be pressed: a live session and some text.</summary>
-    public bool CanSend => State == ReviewChatState.Live && !string.IsNullOrWhiteSpace(Draft);
+    public bool CanSend => !IsHeld && State == ReviewChatState.Live && !string.IsNullOrWhiteSpace(Draft);
+
+    private bool MayStart => !IsHeld && State != ReviewChatState.Starting;
+
+    /// <summary>True while the page shows no current head: Start and Send do nothing.</summary>
+    public bool IsHeld
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(CanSend));
+        }
+    }
 
     /// <summary>Raised when a citation was added, so the view can move the caret to the end of the input.</summary>
     internal event EventHandler? DraftCited;
@@ -109,7 +120,11 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
 
         StopSocket();
         Terminal.Detach();
-        Draft = string.Empty;
+        if (!same)
+        {
+            Draft = string.Empty;
+        }
+
         if (_sessions.ContainsKey(Key))
         {
             State = ReviewChatState.Live;
@@ -126,7 +141,7 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
     /// <returns>When the agent is attached or the start failed.</returns>
     internal async Task Start(CancellationToken cancellationToken)
     {
-        if (_url is not { } api || State == ReviewChatState.Starting)
+        if (_url is not { } api || !MayStart)
         {
             return;
         }
@@ -197,34 +212,21 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        StopSocket();
-        Terminal.Open(new TerminalTarget { Key = Key, Name = _repo + "#" + _number.ToString(System.Globalization.CultureInfo.InvariantCulture), Kind = TerminalKind.Listed, SocketKind = "tmux" }, TerminalOpenIntent.Look);
-#pragma warning disable CA2000 // StopSocket cancels and disposes _socketEnds
-        var ends = new CancellationTokenSource();
-#pragma warning restore CA2000
-        _socketEnds = ends;
-        var socket = new TerminalSession(_connector, Terminal, grid => DrawFrame?.Invoke(grid));
-        _socket = socket;
-        _ = TerminalSocketOps.Pump(socket, new TerminalOpen(api, session.Provider, session.Id, DefaultCols, DefaultRows), ends.Token);
+        Terminal.Open(new TerminalTarget { Key = Key, Name = _repo + "#" + _number.ToString(System.Globalization.CultureInfo.InvariantCulture), Kind = TerminalKind.Listed, SocketKind = "tmux", JumpSession = session.Provider + "/" + session.Id }, TerminalOpenIntent.Look);
+        StartSocket(api, session);
     }
 
-    /// <summary>The pane fitted a new size: it goes to the socket.</summary>
-    /// <param name="cols">Columns.</param>
-    /// <param name="rows">Rows.</param>
-    /// <returns>When it was sent.</returns>
-    internal Task Fit(int cols, int rows) => _socket?.FitSize(cols, rows, CancellationToken.None) ?? Task.CompletedTask;
+    // why: opening the terminal again would start over what it counts across retries (the minute of "Can't tell yet", #6394), so a retry only takes a new socket
+    private void Reconnect()
+    {
+        if (_url is { } api && _connector is not null && _sessions.TryGetValue(Key, out var session) && string.Equals(Terminal.Target?.Key, Key, StringComparison.Ordinal))
+        {
+            StartSocket(api, session);
+            return;
+        }
 
-    /// <summary>The pane got or lost the keys, showed or hid: Serve captures at the matching rate.</summary>
-    /// <param name="attention">The new attention.</param>
-    /// <returns>When it was sent.</returns>
-    internal Task Attend(TerminalAttention attention) => _socket?.Attend(attention, CancellationToken.None) ?? Task.CompletedTask;
-
-    /// <summary>Scrolls the review chat terminal by a mouse wheel or trackpad line delta.</summary>
-    /// <param name="lines">Signed line delta: positive up / back, negative down / towards live.</param>
-    /// <param name="col">1-based column under the pointer, or 0 when unknown.</param>
-    /// <param name="row">1-based row under the pointer, or 0 when unknown.</param>
-    /// <returns>True when a scroll or wheel message went out.</returns>
-    internal Task<bool> ScrollWheel(int lines, int col, int row) => _socket?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+        Attach();
+    }
 
     private string Key => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{_repo}#{_number}");
 
@@ -239,13 +241,6 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
         {
             (State, StatusText) = (ReviewChatState.Failed, Labels.ReviewChatFailed(detail));
         }
-    }
-
-    private void StopSocket()
-    {
-        _socketEnds?.Cancel();
-        _socketEnds?.Dispose();
-        (_socketEnds, _socket) = (null, null);
     }
 
     /// <summary>Stops the socket; the agent session itself keeps running.</summary>

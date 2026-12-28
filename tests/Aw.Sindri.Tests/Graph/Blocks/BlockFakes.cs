@@ -50,13 +50,13 @@ internal static class BlockFakes
 
     public sealed class RecordingNotifyPort : INotifyPort
     {
-        public List<(string RunId, string Node, string Title, string? Body)> Posted { get; } = [];
+        public List<(string RunId, string Node, int? Item, string Title, string? Body)> Posted { get; } = [];
 
         public Error? Fail { get; init; }
 
-        public ValueTask<Result<Unit>> Post(WorkflowRunId runId, NodeId node, string title, string? body, CancellationToken cancellationToken)
+        public ValueTask<Result<Unit>> Post(NotifySource source, string title, string? body, CancellationToken cancellationToken)
         {
-            Posted.Add((runId.Value, node.Value, title, body));
+            Posted.Add((source.Run.Value, source.Node.Value, source.Item, title, body));
             return ValueTask.FromResult<Result<Unit>>(Fail is { } error ? error : Unit.Value);
         }
     }

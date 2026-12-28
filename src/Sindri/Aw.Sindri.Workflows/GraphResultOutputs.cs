@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
@@ -21,7 +20,7 @@ internal static class GraphResultOutputs
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(rows);
         var result = new JsonObject();
-        IReadOnlyList<NodeId> picks = spec.Result is { } named ? [named] : Last(spec);
+        var picks = spec.Result is { } named ? [named] : spec.EndNodes();   // why: "the last node" read from the graph, not from timing
         foreach (var node in picks)
         {
             var mine = Kept([.. rows.Where(r => r.NodeId == node)]);
@@ -40,13 +39,6 @@ internal static class GraphResultOutputs
         var bytes = Encoding.UTF8.GetByteCount(text);
         // why: a cut JSON text no longer parses, so a result over the cap is one marker with its size, which a reader refuses with SND-GRAPH-108
         return bytes <= NodeRunLimits.PayloadBytes ? text : RunResultMarker.Of(bytes).ToJsonString();
-    }
-
-    // why: "the last node" read from the graph, not from timing: every node no edge leaves, in spec order
-    private static List<NodeId> Last(GraphSpec spec)
-    {
-        var left = spec.Edges.Select(static e => e.From).ToHashSet();
-        return [.. spec.Nodes.Where(n => !left.Contains(n.Id)).Select(static n => n.Id)];
     }
 
     // why: a collect has its own row at item 0 beside one row per item (#4093): its output is that row alone (items, count, skipped), and the item rows are detail of the run page.

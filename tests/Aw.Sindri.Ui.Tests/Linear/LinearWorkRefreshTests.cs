@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels.Linear;
 
 namespace Aw.Sindri.Ui.Tests.Linear;
 
@@ -137,6 +138,7 @@ public sealed class LinearWorkRefreshTests
     [Fact]
     public async Task A_read_that_drops_the_selected_issue_clears_the_selection()
     {
+        _f.Server.LinearSinceAnswer = RouteAnswer.Api("linear-since", "empty");   // an issue the card still holds stays selectable
         var work = await _f.Shown(Token);
         work.Move(1);
         Assert.Equal("ENG-12", work.SelectedKey);
@@ -153,4 +155,92 @@ public sealed class LinearWorkRefreshTests
         work.Move(1);
         Assert.Equal(work.Mine.Rows[0].Key, work.SelectedKey);
     }
+
+    private static readonly string[] _withTheNewNextPage = ["ENG-100", "ENG-101", "ENG-102", "ENG-300", "ENG-301"];
+
+    private static string[] Keys(LinearWorkViewModel work) => [.. work.Mine.Rows.Select(r => r.Key)];
+
+    // Three rows of 60 with "c1" after them; the returned action makes later reads of the list say "c2" instead, which leads to ENG-300.
+    private Action PagedList()
+    {
+        var next = "c1";
+        _f.Server.LinearIssuesFor = q =>
+            string.Equals(q.Group, "teams", StringComparison.Ordinal) ? _f.Teams
+            : string.Equals(q.After, "c1", StringComparison.Ordinal) ? LinearFixture.Served(Page(from: 200, count: 2, next: null, total: 60))
+            : string.Equals(q.After, "c2", StringComparison.Ordinal) ? LinearFixture.Served(Page(from: 300, count: 2, next: null, total: 60))
+            : LinearFixture.Served(Page(from: 100, count: 3, next, total: 60));
+        return () => next = "c2";
+    }
+
+    private TaskCompletionSource Hold() => _f.Server.LinearIssuesGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    [Fact]
+    public async Task A_Show_more_that_a_new_read_overtakes_loads_the_next_page_of_the_new_list()
+    {
+        var changeTheList = PagedList();
+        var work = await _f.Shown(Token);
+        var gate = Hold();
+        var press = work.ShowMore();
+        _f.Server.LinearIssuesGate = null;
+        changeTheList();
+        await work.Refresh(LinearFixture.Url, Token);
+
+        gate.SetResult();
+        await press;
+
+        Assert.Equal(_withTheNewNextPage, Keys(work));
+    }
+
+    [Fact]
+    public async Task A_Show_more_pressed_while_the_list_is_read_again_loads_the_next_page_of_the_new_list()
+    {
+        var changeTheList = PagedList();
+        var work = await _f.Shown(Token);
+        changeTheList();
+        var gate = Hold();
+        var refresh = work.Refresh(LinearFixture.Url, Token);
+        _f.Server.LinearIssuesGate = null;
+        var press = work.ShowMore();
+
+        gate.SetResult();
+        await refresh;
+        await press;
+
+        Assert.Equal(_withTheNewNextPage, Keys(work));
+    }
+
+    [Fact]
+    public async Task An_overtaken_Show_more_whose_second_request_fails_says_so_like_any_failed_one()
+    {
+        _ = PagedList();
+        var work = await _f.Shown(Token);
+        var gate = Hold();
+        var press = work.ShowMore();
+        _f.Server.LinearIssuesGate = null;
+        await work.Refresh(LinearFixture.Url, Token);
+        _f.Server.GoDown();
+
+        gate.SetResult();
+        await press;
+
+        Assert.True(work.IsSindriDown);
+    }
+
+    [Fact]
+    public async Task A_Show_more_that_a_filter_change_overtakes_is_not_repeated_on_the_new_filter()
+    {
+        _ = PagedList();
+        var work = await _f.Shown(Token);
+        var gate = Hold();
+        var press = work.ShowMore();
+        _f.Server.LinearIssuesGate = null;
+        work.Filter("team").Pick("ENG");
+        await work.Reading;
+
+        gate.SetResult();
+        await press;
+
+        _ = Assert.Single(_f.Server.LinearQueries, q => q.After is not null);
+    }
 }
+

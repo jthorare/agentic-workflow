@@ -194,10 +194,10 @@ internal static class McpSummaries
     internal static string Decisions(ListDecisionsResponse decisions)
     {
         var questions = decisions.Questions?.Count ?? 0;
-        var asked = questions == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{questions} workflow questions in 'questions': answer one with workflow_answer (only a person may answer a Board pipeline plan with 'build' or 'revise').\n");
+        var asked = questions == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{questions} workflow questions in 'questions': answer one with workflow_answer (the built-in Board pipeline takes 'build' or 'revise' on its plan from a person only; a saved copy follows its own steps).\n");
         return string.Create(CultureInfo.InvariantCulture,
             $"{decisions.Decisions.Count} pending{(decisions.Decisions.Count == 0 ? string.Empty : ": " + string.Join(' ', decisions.Decisions.Select(d => $"{d.Id.Value} ({DecisionKindWord(d)})")))}\n"
-            + $"A human decides these: 'sindri decide …' in a terminal or the Sindri app. To ask for a change, file a sindri_request.\n{asked}{Fenced}");
+            + $"A person or an agent session decides these: 'sindri decide …' in a terminal or the Sindri app. To ask for a change, file a sindri_request.\n{asked}{Fenced}");
     }
 
     /// <summary>sindri_job's summary: id, kind, state and the code of a failure.</summary>
@@ -212,7 +212,7 @@ internal static class McpSummaries
     /// <param name="viewsCaughtUp">Whether the views reached the request in time.</param>
     /// <returns>The text.</returns>
     internal static string Request(RequestFiledResponse filed, RequestKind kind, bool viewsCaughtUp) =>
-        $"filed {filed.RequestId.Value} ({KindWord(kind)}) as {filed.DecisionId.Value}; a human settles it{(viewsCaughtUp ? string.Empty : " (views catching up: sindri_pending_decisions may not list it yet)")}";
+        $"filed {filed.RequestId.Value} ({KindWord(kind)}) as {filed.DecisionId.Value}; a person or an agent session settles it{(viewsCaughtUp ? string.Empty : " (views catching up: sindri_pending_decisions may not list it yet)")}";
 
     /// <summary>sindri_handoff's summary: the item and the offer; a note when the views were slow to hold it.</summary>
     /// <param name="made">The answer.</param>

@@ -1,9 +1,37 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:rvm="using:Aw.Sindri.Ui.ViewModels.Reviews"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              x:Class="Aw.Sindri.Ui.Views.Reviews.ReviewPageView"
              x:DataType="rvm:ReviewPageViewModel">
+  <UserControl.Resources>
+    <!-- One finding (#6742): what goes wrong, and what a person does with it. Only "Post to GitHub" sends anything. -->
+    <DataTemplate x:Key="ReviewFindingCard" x:DataType="rvm:ReviewFindingViewModel">
+      <StackPanel Spacing="{StaticResource Space.XS}">
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsDismissed}">
+          <TextBlock x:Name="ReviewFindingDismissed" Classes="caption subtle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Reason, StringFormat='Dismissed: {0}'}" />
+          <Button x:Name="ReviewFindingUndo" Grid.Column="1" Click="OnUndoFinding" Content="{x:Static vm:Labels.ReviewUndo}" />
+        </Grid>
+        <StackPanel Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsOpen}">
+          <TextBlock Classes="eyebrow subtle" Text="{Binding Severity}" />
+          <TextBlock Classes="caption" Text="{Binding Reason}" TextWrapping="Wrap" />
+          <StackPanel Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowsDraft}">
+            <TextBlock Classes="eyebrow subtle" Text="{Binding CommentLabel}" />
+            <TextBlock x:Name="ReviewFindingComment" Classes="caption" Text="{Binding Draft}" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBox x:Name="ReviewFindingText" Text="{Binding Draft, Mode=TwoWay}" IsReadOnly="{Binding IsPosting}" AcceptsReturn="True" TextWrapping="Wrap" IsVisible="{Binding IsEditing}" AutomationProperties.Name="{Binding FindingEditName}" />
+          <TextBlock x:Name="ReviewFindingWhy" Classes="caption subtle" Text="{Binding WhyNoPost}" TextWrapping="Wrap" IsVisible="{Binding HasWhyNoPost}" />
+          <TextBlock x:Name="ReviewFindingNote" Classes="caption muted" Text="{Binding PostNote}" TextWrapping="Wrap" IsVisible="{Binding HasPostNote}" />
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
+            <Button x:Name="ReviewFindingPost" Click="OnPostFinding" IsVisible="{Binding CanPost}" Content="{x:Static vm:Labels.ReviewPost}" />
+            <Button x:Name="ReviewFindingEdit" Click="OnEditFinding" IsVisible="{Binding CanEdit}" Content="{x:Static vm:Labels.ReviewEdit}" />
+            <Button x:Name="ReviewFindingDismiss" Click="OnDismissFinding" IsVisible="{Binding CanDismiss}" Content="{x:Static vm:Labels.ReviewDismiss}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
   <!-- One PR's review page (review page spec §6.2-6.4, §16; mockups review-a-1440, review-a-1000, review-a-page-*): the header, the summary strip, the panels in a column beside the diff
        (420 px at 1,280 px and wider, else stacked above it), and the action bar whose buttons open GitHub. Release 1 posts nothing. -->
   <UserControl.Styles>
@@ -57,6 +85,7 @@
             </ItemsControl>
           </StackPanel>
           <TextBlock x:Name="ReviewOffline" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding OfflineText}" IsVisible="{Binding OfflineText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button x:Name="ReviewRetry" HorizontalAlignment="Left" Click="OnTryAgain" IsVisible="{Binding ShowsRetry}" Content="{Binding ReloadText}" AutomationProperties.Name="{Binding ReloadText}" />
           <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" IsVisible="{Binding MovingText, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock x:Name="ReviewMoving" Classes="caption" Foreground="{DynamicResource Brush.Attention}" Text="{Binding MovingText}" VerticalAlignment="Center" />
             <Button x:Name="ReviewReload" Click="OnTryAgain" Content="{Binding ReloadText}" AutomationProperties.Name="{Binding ReloadText}" />
@@ -158,7 +187,7 @@
                           <DataTemplate x:DataType="rvm:ReviewPanelLine">
                             <StackPanel Margin="0,2">
                               <StackPanel Orientation="Horizontal" Spacing="8">
-                                <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" IsVisible="{Binding HasGlyph}" />
+                                <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" />
                                 <TextBlock Classes="body" Text="{Binding Primary}" TextWrapping="Wrap" />
                               </StackPanel>
                               <TextBlock Classes="caption subtle" Text="{Binding Secondary}" TextWrapping="Wrap" />
@@ -183,6 +212,22 @@
           <TextBlock x:Name="ReviewDiffText" Classes="caption muted" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewDiffCapped" Classes="caption subtle" Text="{Binding CappedText}" TextWrapping="Wrap" IsVisible="{Binding CappedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewDiffAutoFolded" Classes="caption subtle" Text="{Binding AutoFoldedText}" TextWrapping="Wrap" IsVisible="{Binding HasAutoFolded}" />
+          <!-- The review (#6742): the button, what the run does or said, and the findings the diff has no line for. -->
+          <StackPanel x:Name="ReviewFindings" DataContextChanged="OnFindingsContext" Spacing="{StaticResource Space.XS}" DataContext="{Binding $parent[UserControl].((rvm:ReviewPageViewModel)DataContext).Findings}" x:DataType="rvm:ReviewFindingsViewModel">
+            <Button x:Name="ReviewThisChange" HorizontalAlignment="Left" Click="OnReviewChange" IsEnabled="{Binding CanReview}" Content="{Binding ButtonText}" AutomationProperties.Name="{Binding ButtonText}" />
+            <TextBlock x:Name="ReviewRunNotice" Classes="caption subtle" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock x:Name="ReviewRunStatus" Classes="caption muted" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ItemsControl x:Name="ReviewFindingsAbove" ItemsSource="{Binding Above}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rvm:ReviewFindingViewModel">
+                  <StackPanel x:Name="ReviewFindingAbove" Margin="0,4" AutomationProperties.Name="{Binding AutomationName}">
+                    <TextBlock Classes="caption mono subtle" Text="{Binding Place}" IsVisible="{Binding HasPlace}" TextWrapping="Wrap" />
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ReviewFindingCard}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
           <!-- The Files pane (#5525 R2): the folder tree on the left, with Viewed boxes that mark a file or every file of a folder, and the one scrolling diff beside it. -->
           <Grid x:Name="ReviewFiles" ColumnDefinitions="Auto,*" ColumnSpacing="12" SizeChanged="OnFilesSizeChanged">
             <Border x:Name="ReviewTreeHost" Width="240">
@@ -228,12 +273,13 @@
                 <DataTemplate DataType="rvm:ReviewDiffFileRow" x:DataType="rvm:ReviewDiffFileRow">
                   <Border Classes="diff-card first" Classes.last="{Binding IsLast}">
                     <StackPanel DataContext="{Binding File}" x:DataType="rvm:ReviewDiffFileViewModel">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="4,2,8,2">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="4,2,8,2">
                           <Button x:Name="ReviewDiffFold" Classes="flat" Click="OnToggleFile" AutomationProperties.Name="{Binding FoldName}"><TextBlock Classes="caption subtle" Text="{Binding FoldGlyph}" /></Button>
                           <TextBlock x:Name="ReviewDiffFile" Grid.Column="1" Classes="caption mono" VerticalAlignment="Center" Focusable="True" Tag="{Binding Path}" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="2" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Status}" Margin="8,0" />
                           <TextBlock Grid.Column="3" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Stat}" Margin="0,0,8,0" />
-                          <CheckBox x:Name="ReviewDiffViewed" Grid.Column="4" MinWidth="0" Padding="4,0,0,0" Content="{Binding ViewedText}" IsChecked="{Binding IsViewed, Mode=TwoWay}" AutomationProperties.Name="{Binding ViewedName}" />
+                          <TextBlock x:Name="ReviewFileFindings" Grid.Column="4" Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding FindingsNote}" IsVisible="{Binding FindingsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <CheckBox x:Name="ReviewDiffViewed" Grid.Column="5" MinWidth="0" Padding="4,0,0,0" Content="{Binding ViewedText}" IsChecked="{Binding IsViewed, Mode=TwoWay}" AutomationProperties.Name="{Binding ViewedName}" />
                         </Grid>
                       <Grid ColumnDefinitions="*,Auto,Auto" Margin="8,2" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                         <TextBlock Classes="caption" Text="{Binding Note}" TextWrapping="Wrap" VerticalAlignment="Top" />
@@ -261,6 +307,13 @@
                     </Border>
                   </Border>
                 </DataTemplate>
+                <DataTemplate DataType="rvm:ReviewDiffFindingRow" x:DataType="rvm:ReviewDiffFindingRow">
+                  <Border Classes="diff-card" Classes.last="{Binding IsLast}">
+                    <StackPanel x:Name="ReviewFinding" DataContext="{Binding Finding}" x:DataType="rvm:ReviewFindingViewModel" Margin="96,4,8,4" AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.AccessibilityView="Control">
+                      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ReviewFindingCard}" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
               </ItemsControl.DataTemplates>
             </ItemsControl>
           </Grid>
@@ -276,7 +329,7 @@
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="rvm:ReviewActionButtonViewModel">
-                  <Button x:Name="ReviewCustomAction" Click="OnRunAction" IsEnabled="{Binding !$parent[ItemsControl].((rvm:ReviewPageViewModel)DataContext).Actions.IsRunning}" Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AutomationName}" />
+                  <Button x:Name="ReviewCustomAction" Click="OnRunAction" IsEnabled="{Binding $parent[ItemsControl].((rvm:ReviewPageViewModel)DataContext).Actions.CanRun}" Content="{Binding Label}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AutomationName}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

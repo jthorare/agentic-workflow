@@ -473,6 +473,8 @@ LaunchPickView
 LaunchPicks
 LaunchProbed
 LaunchRequested
+LaunchReturned
+LaunchRevived
 LaunchRow
 LaunchSessionReported
 LaunchShowReport
@@ -691,6 +693,7 @@ ReviewLoginSet
 ReviewPageModel
 ReviewQueueView
 ReviewResult
+ReviveSessionRequest
 RiskData
 RoutedItem
 RunContextBacktestRequest

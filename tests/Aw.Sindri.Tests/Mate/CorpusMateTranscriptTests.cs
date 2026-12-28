@@ -37,8 +37,20 @@ public sealed class CorpusMateTranscriptTests
         return Assert.Single(read?.Lines ?? []).Text;
     }
 
+    [Fact]
+    public async Task Older_text_is_cleaned_the_same_way_and_keeps_the_next_place()
+    {
+        var read = await new CorpusMateTranscript(new Says("key " + Head + "\u0007" + Tail), Redactor.Default).ReadBefore("s", before: 9, most: 50, TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain(Tail, Assert.Single(read?.Lines ?? []).Text, StringComparison.Ordinal);
+        Assert.Equal(5, read?.Before);
+    }
+
     private sealed class Says(string text) : ISessionMessages
     {
+        public ValueTask<SessionMessages?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<SessionMessages?>(new SessionMessages([new SessionMessage(1, FromHuman: false, KnownInstants.Epoch, text)], Earlier: true, More: false) { Before = 5 });
+
         public ValueTask<SessionMessages?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken) =>
             ValueTask.FromResult<SessionMessages?>(new SessionMessages([new SessionMessage(1, FromHuman: false, KnownInstants.Epoch, text)], Earlier: false, More: false));
     }

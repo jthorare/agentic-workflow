@@ -239,6 +239,7 @@ internal sealed partial class ReviewsPageViewModel : ObservableObject, IDisposab
         IsLoading = false;   // the last good rows stay under the line
         (StaleText, StaleDetail) = (null, null);
         SubLine = Groups.Count > 0 ? Labels.ReviewsCachedRows : string.Empty;
+        Offers = [];
         EmptyLines = Groups.Count == 0 && !IsLoginPrompt && !IsConnect ? [Labels.ReviewsUnverified] : null;
         (Error, ErrorDetail) = (Labels.ReviewsFailed(error), $"{error.Code}: {error.Message}");
     }
