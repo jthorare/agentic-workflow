@@ -21,7 +21,6 @@ internal sealed partial class HomeRowsPage : UserControl
     {
         InitializeComponent();
         HomeRowList.StopsOnFoldedHeads = true;
-        HomeRowList.HoldsTopRow = true;
         HomeRowList.BackRequested += OnBack;
         HomeRowList.OpenRequested += (_, e) => OpenShowAll(e.Item);
         HomeRowList.AddHandler(TappedEvent, (_, e) => OpenShowAll((e.Source as Visual)?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext), handledEventsToo: true);   // why: the list takes a row's tap for the cursor

@@ -31,9 +31,9 @@ internal static class PreferencesJson
             f.SeenPages ?? d.SeenPages), f), f).Clamp();
     }
 
-    private static UiPreferences Look(UiPreferences read, PreferencesFile f) => read with { Theme = f.Theme ?? UiPreferences.ThemeDark };
+    private static UiPreferences Look(UiPreferences read, PreferencesFile f) => read with { Theme = f.Theme ?? UiPreferences.ThemeDark, HomeMovingExpanded = f.HomeMovingExpanded ?? false };
 
-    // The Reviews queue's board pick, repo order, folds and hidden repos; the Work page's switch pick, the strip's marker and fold, Home's layout and Moving fold, the board hub's flag/pick, and the live Wall's rollback flag/mode.
+    // The Reviews queue's board pick, repo order, folds and hidden repos; the Work page's switch pick, the strip's marker and fold, Home's layout, the board hub's flag/pick, and the live Wall's rollback flag/mode.
     private static UiPreferences Linear(UiPreferences read, PreferencesFile f) =>
         read with
         {
@@ -54,7 +54,6 @@ internal static class PreferencesJson
             ReviewsChat = f.ReviewsChat,
             TourDone = f.TourDone ?? false,
             ReviewsFindings = f.ReviewsFindings,
-            HomeMovingExpanded = f.HomeMovingExpanded ?? false,
         };
 
     /// <summary>The preferences as the file's bytes (UTF-8 JSON, camelCase), clamped first, so a file never holds a value out of range.</summary>

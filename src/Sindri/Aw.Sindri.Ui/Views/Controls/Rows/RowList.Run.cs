@@ -10,7 +10,6 @@ internal sealed partial class RowList
     // Syncs the run with the groups. Groups and rows that are still there keep their entries, so their containers and focus stay.
     private void Rebuild()
     {
-        HoldTopRow();
         var cursor = BeginCursor(fallback: -1, lookupIndex: true);
         var (place, head) = LeavingHead();
         _outer?.CollectionChanged -= OnGroupsChanged;
@@ -37,7 +36,6 @@ internal sealed partial class RowList
     // One group's rows changed: the run applies the same change to its entries. Focus stays on its row; if that row left, it goes to the row now at its place.
     private void OnItemsChanged(GroupState state, NotifyCollectionChangedEventArgs e)
     {
-        HoldTopRow();
         var cursor = BeginCursor(fallback: -1, lookupIndex: false);
         var removedAt = _run.Apply(state, e);
         if (removedAt >= 0)
@@ -51,7 +49,6 @@ internal sealed partial class RowList
     // A group folded or unfolded: its rows leave or return; the header stays.
     private void OnCollapsed(GroupState state)
     {
-        HoldTopRow();
         var cursor = BeginCursor(fallback: _run.HeaderIndex(state), lookupIndex: false);
         _run.SyncGroup(state);
         EndEdit(cursor);
