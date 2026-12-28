@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Sessions;
 using Aw.Sindri.Tests.Views;
 using TerminalFacts = Aw.Sindri.Core.Sessions.TerminalFacts;
@@ -42,6 +43,9 @@ internal sealed class SessionsRig
 
     /// <summary>What the plan-file and cgroup reader answers for a sandboxed launch.</summary>
     public FakeSessionSandboxes Sandboxes { get; } = new();
+
+    /// <summary>The marker files of the launches.</summary>
+    public FakeLaunchFiles Files { get; } = new();
 
     /// <summary>A launches view whose every read fails, as a locked or half-rebuilt views.db does.</summary>
     public sealed class UnreadableLaunches : ILaunchViews

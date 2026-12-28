@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Linear;
 
@@ -118,6 +119,16 @@ internal sealed partial class LinearIssueSheetView : UserControl
     private void OnRetryRead(object? sender, RoutedEventArgs e) => _ = Sheet?.RetryRead(CancellationToken.None);
 
     private void OnOpenPr(object? sender, RoutedEventArgs e) => Sheet?.OpenPr();
+
+    private void OnListBoards(object? sender, RoutedEventArgs e) => _ = Sheet?.ListBoardsForIssue(CancellationToken.None);
+
+    private void OnAddToBoard(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: BoardRowView board })
+        {
+            _ = Sheet?.AddToBoard(board, CancellationToken.None);
+        }
+    }
 
     private void OnSave(object? sender, RoutedEventArgs e) => _ = Sheet?.Save(CancellationToken.None);
 

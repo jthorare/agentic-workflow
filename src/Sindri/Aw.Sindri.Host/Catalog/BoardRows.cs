@@ -44,6 +44,7 @@ internal static class BoardRows
         Card("FreezeProofCheck", typeof(FreezeProofCheckRequest), "/sindri/board-cards/proof-check", "sindri board card proof-check <card> --file <path>"),
         JobRows.Job("ProveFix", typeof(ProveFixRequest), "/sindri/board-cards/prove", "sindri board card prove <card> [--old <commit>]") with { SessionOk = true },
         Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
+        Card("FinishColumnSkill", typeof(FinishColumnSkillRequest), "/sindri/board-cards/finish-skill", "sindri"),
         Card("ReplyToCard", typeof(ReplyToCardRequest), "/sindri/boards/cards/{card}/reply", "sindri board card reply <card> [--text <text>] [--reply-id <uuid>] [--json]"),
         Card("ReleaseCardReply", typeof(ReleaseCardReplyRequest), "/sindri/boards/cards/{card}/reply/release", "sindri board card reply <card> --release <uuid> [--json]"),
         new(ActionId.From("SetStandingInstructions"), typeof(SetStandingInstructionsRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
