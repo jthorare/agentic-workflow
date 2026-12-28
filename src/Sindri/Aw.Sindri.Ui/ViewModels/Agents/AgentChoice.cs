@@ -14,4 +14,8 @@ internal sealed record AgentChoice(string Id, string Label, string Short)
 
     /// <summary>The choices, in order.</summary>
     internal static IReadOnlyList<AgentChoice> All { get; } = [ClaudeCode, Codex, new("antigravity", "Antigravity", "agy")];
+
+    /// <summary>The choices for <paramref name="ids"/>, in that order; all of them when Sindri does not say.</summary>
+    internal static IReadOnlyList<AgentChoice> Of(IReadOnlyList<string>? ids) =>
+        ids is null ? All : [.. ids.Select(static id => All.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal))).OfType<AgentChoice>()];
 }

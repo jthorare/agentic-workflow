@@ -35,7 +35,8 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
         Repos = repos;
         _applyingDefault = true;   // the defaults below are not the person's pick
         Repo = repos.FirstOrDefault(r => string.Equals(r.Name, defaults.Repo, StringComparison.Ordinal)) ?? (repos.Count > 0 ? repos[0] : null);
-        Agent = AgentChoice.All.FirstOrDefault(a => string.Equals(a.Id, defaults.Agent, StringComparison.Ordinal)) ?? AgentChoice.ClaudeCode;
+        Agents = AgentChoice.Of(defaults.Agents);
+        Agent = Listed(defaults.Agent) ?? (Agents.Count > 0 ? Agents[0] : AgentChoice.ClaudeCode);
         _applyingDefault = false;
         ActId = newActId();
     }
@@ -83,17 +84,25 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
         Repo = repos.FirstOrDefault(r => string.Equals(r.Name, pickedName, StringComparison.Ordinal))
             ?? repos.FirstOrDefault(r => string.Equals(r.Name, defaults.Repo, StringComparison.Ordinal))
             ?? (repos.Count > 0 ? repos[0] : null);
-        if (!_defaultsTaken)
-        {
-            _defaultsTaken = true;
-            if (!_agentPicked)
-            {
-                Agent = AgentChoice.All.FirstOrDefault(a => string.Equals(a.Id, defaults.Agent, StringComparison.Ordinal)) ?? Agent;
-            }
-        }
-
+        var keep = _defaultsTaken || _agentPicked ? Agent.Id : defaults.Agent;
+        _defaultsTaken = true;
+        Offer(defaults.Agents, keep);
         _applyingDefault = false;
     }
+
+    // why: an answer without a list (an older Sindri, or a failed read) leaves the list and the choice as they are
+    private void Offer(IReadOnlyList<string>? ids, string? keep)
+    {
+        if (ids is not null)
+        {
+            Agents = AgentChoice.Of(ids);
+        }
+
+        Agent = Listed(keep) ?? (ids is null || Agents.Count == 0 ? Agent : Agents[0]);
+        OnChanged(nameof(Agent));   // a ComboBox drops its selection when its items are swapped, also when the agent stays the same
+    }
+
+    private AgentChoice? Listed(string? id) => Agents.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
 
     /// <summary>The chosen repo; null when the profile has none. Choosing clears the error under it.</summary>
     public RepoChoice? Repo
@@ -135,6 +144,9 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
             Changed();
         }
     }
+
+    /// <summary>The agents to choose from: those this computer may use, the one a plain start takes first.</summary>
+    public IReadOnlyList<AgentChoice> Agents { get; private set => Set(ref field, value); } = AgentChoice.All;
 
     /// <summary>True to make a one-off worktree first.</summary>
     public bool NewWorktree { get; set => Set(ref field, value); }
