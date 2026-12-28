@@ -18,6 +18,9 @@ internal sealed class NeedsYouSeenViewModel : ObservableObject
     private HashSet<string> _arrivals = new(StringComparer.Ordinal);
     private bool _shown;
 
+    /// <summary>Raised after the seen state reached the rows, so what depends on their "new" words can follow.</summary>
+    internal event EventHandler? LooksApplied;
+
     private bool InApp { get; set; }
 
     private readonly UiContext _ui = new();
@@ -54,10 +57,13 @@ internal sealed class NeedsYouSeenViewModel : ObservableObject
     /// <summary>How many times the panel header has pulsed (once for each batch of arrivals, never under reduced motion).</summary>
     internal int HeaderPulses { get; private set; }
 
+    /// <summary>How many rows the Undo on offer brings back; 0 when none is offered.</summary>
+    internal int UndoCount => _tracker.UndoCount;
+
     /// <summary>True while Mark all seen offers Undo.</summary>
     internal bool UndoOffered => _tracker.UndoCount > 0;
 
-    /// <summary>The Undo line, "N marked seen"; empty when none is offered.</summary>
+    /// <summary>The Undo line, "N marked read"; empty when none is offered.</summary>
     internal string UndoText => UndoOffered ? Labels.MarkedSeen(_tracker.UndoCount) : "";
 
     /// <summary>The polite live region's text: the Undo line while it is offered (the flag, <see cref="UndoOffered"/>, changes first), else the resting text, never empty.</summary>
@@ -143,8 +149,19 @@ internal sealed class NeedsYouSeenViewModel : ObservableObject
     /// <param name="id">The row's id.</param>
     internal void Acted(string id) => _tracker.Acted(id);
 
-    /// <summary>Marks every row now in the list seen, and offers Undo.</summary>
-    internal void MarkAllSeen() => _tracker.MarkAllSeen([.. _entries.Select(e => e.Id)]);
+    /// <summary>
+    /// Marks the rows that say "new" seen, and offers Undo for exactly those: the line's number is the number of words that
+    /// go. With none it does nothing, so an Undo still on offer stays.
+    /// </summary>
+    /// <param name="shown">The rows on screen; null for every row in the list.</param>
+    internal void MarkAllSeen(IReadOnlyCollection<NeedsYouRowViewModel>? shown = null)
+    {
+        string[] fresh = [.. (shown ?? Rows).Where(static r => r.HasNewWord).Select(static r => r.Id)];
+        if (fresh.Length > 0)
+        {
+            _tracker.MarkAllSeen(fresh);
+        }
+    }
 
     /// <summary>Holds the Undo offer open while the user is on its button (focus or pointer).</summary>
     /// <param name="holding">True while they are.</param>
@@ -161,5 +178,7 @@ internal sealed class NeedsYouSeenViewModel : ObservableObject
         {
             row.Apply(_tracker.IsSeen(row.Id), reduced, _arrivals.Contains(row.Id));
         }
+
+        LooksApplied?.Invoke(this, EventArgs.Empty);
     }
 }

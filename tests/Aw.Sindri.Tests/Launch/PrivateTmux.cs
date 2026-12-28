@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -29,9 +31,11 @@ internal sealed class PrivateTmux : IDisposable
     public static string? Tmux(string tmpDir, string socket, params string[] args) => Exec(tmpDir, socket, args).Output;
 
     /// <summary>Runs tmux and keeps why it failed: the exit code, stderr, and whether the 10 s wait ran out (issue 2832).</summary>
-    public static TmuxResult Exec(string tmpDir, string socket, params string[] args)
+    public static TmuxResult Exec(string tmpDir, string socket, params string[] args) => Exec(Info(tmpDir, socket, args));
+
+    private static TmuxResult Exec(ProcessStartInfo info)
     {
-        using var process = Process.Start(Info(tmpDir, socket, args));
+        using var process = Process.Start(info);
         if (process is null)
         {
             return new TmuxResult(Output: null, ExitCode: null, "tmux did not start", TimedOut: false);
@@ -61,6 +65,13 @@ internal sealed class PrivateTmux : IDisposable
 
     public TmuxResult Exec(params string[] args) => Exec(TmuxTmpDir, Socket, args);
 
+    /// <summary>Ends this server and no other: the full socket path, so tmux never falls back to a server of the same name in /tmp (#7062).</summary>
+    public string? KillServer()
+    {
+        var path = Path.Combine(TmuxTmpDir, "tmux-" + OwnUid.Read().ToString(CultureInfo.InvariantCulture), Socket);
+        return Exec(Start(TmuxTmpDir, ["-S", path, "kill-server"])).Output;
+    }
+
     public bool HasSession(string name) => Run("has-session", "-t", "=" + name) is not null;
 
     public Process Client(string name)
@@ -72,14 +83,16 @@ internal sealed class PrivateTmux : IDisposable
 
     public void Dispose()
     {
-        _ = Run("kill-server");
+        _ = KillServer();
         Directory.Delete(Scratch, recursive: true);
     }
 
-    private static ProcessStartInfo Info(string tmpDir, string socket, params string[] args)
+    private static ProcessStartInfo Info(string tmpDir, string socket, params string[] args) => Start(tmpDir, ["-L", socket, .. args]);
+
+    private static ProcessStartInfo Start(string tmpDir, string[] args)
     {
         Directory.CreateDirectory(tmpDir);
-        var info = new ProcessStartInfo("tmux", ["-L", socket, .. args])
+        var info = new ProcessStartInfo("tmux", args)   // tmux-isolation: ok (its two callers give -L in a private TMUX_TMPDIR, or -S)
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
