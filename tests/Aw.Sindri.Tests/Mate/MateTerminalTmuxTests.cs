@@ -137,16 +137,36 @@ public sealed class MateTerminalTmuxTests : IDisposable
         Assert.Equal(2, Keys().Length);
     }
 
+    // why: an Enter goes only into a screen that could be read right before it
+    [Fact]
+    public async Task A_screen_that_goes_dark_after_the_text_gets_no_enter()
+    {
+        var typing = new SessionTyping(Host("7", shownAfterText: string.Empty), _processes);
+
+        Assert.Equal(MateSend.Uncertain, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
+        _ = Assert.Single(Keys());
+    }
+
+    // why: with no input box, the text would stay wherever it lands and never be sent
+    [Fact]
+    public async Task A_screen_without_an_input_box_gets_no_text()
+    {
+        var typing = new SessionTyping(Host("7", shownBefore: "some other screen\n"), _processes);
+
+        Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
+        Assert.Empty(Keys());
+    }
+
     private string[] Keys() => File.Exists(Log) ? [.. File.ReadAllLines(Log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))] : [];
 
     private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0", FakeMateStart? start = null, string? shownAfterText = null, bool unreadable = false) =>
         new(Host(pane, afterText, dead, shownAfterText, unreadable), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System, start ?? new FakeMateStart());
 
-    private TmuxSessionHost Host(string pane, string? afterText = null, string dead = "0", string? shownAfterText = null, bool unreadable = false)
+    private TmuxSessionHost Host(string pane, string? afterText = null, string dead = "0", string? shownAfterText = null, bool unreadable = false, string? shownBefore = null)
     {
         File.WriteAllText(Pane, pane);
         const string empty = "───\n› \n───\n";
-        File.WriteAllText(Shown, empty);
+        File.WriteAllText(Shown, shownBefore ?? empty);
         var next = Path.Combine(_tmux.Scratch, "next");
         var cleared = Path.Combine(_tmux.Scratch, "cleared");
         File.WriteAllText(next, shownAfterText ?? empty);
@@ -160,7 +180,7 @@ public sealed class MateTerminalTmuxTests : IDisposable
             $"""  *pane_pid*) echo "{dead} $(cat '{Pane}')";;""",
             """  *" display-message "*) echo '0 0';;""",
             unreadable ? """  *" capture-pane "*) exit 1;;""" : $"""  *" capture-pane "*) cat '{Shown}';;""",
-            $"""  *" -l "*) cp '{next}' '{Shown}'; {replace}""",
+            shownAfterText is { Length: 0 } ? $"""  *" -l "*) rm '{Shown}'; {replace}""" : $"""  *" -l "*) cp '{next}' '{Shown}'; {replace}""",
             "  ;;",
             $"""  *" Enter "*) cp '{cleared}' '{Shown}';;""",
             "esac",

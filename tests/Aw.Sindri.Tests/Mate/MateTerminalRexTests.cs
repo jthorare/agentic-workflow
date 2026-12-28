@@ -49,9 +49,9 @@ public sealed class MateTerminalRexTests : IDisposable
     [Fact]
     public async Task A_message_that_left_the_box_is_delivered()
     {
-        Assert.Equal(MateSend.Delivered, await Send(Empty, Empty));
+        Assert.Equal(MateSend.Delivered, await Send(Empty, Holding, Empty));
 
-        Assert.Equal(["capture", "send", "send-key", "capture"], Verbs, StringComparer.Ordinal);
+        Assert.Equal(["capture", "send", "capture", "send-key", "capture"], Verbs, StringComparer.Ordinal);
         Assert.Equal("hello Mate", _rex.Inputs[1]);
         Assert.All(_rex.Calls, static c => Assert.DoesNotContain(c.Arguments, static a => a.Contains("hello", StringComparison.Ordinal)));   // why: other users can read a process's arguments
         Assert.All(_rex.Calls, static c => Assert.True(c.Arguments.Contains("sess-1", StringComparer.Ordinal) && c.Arguments.Contains("blk_1", StringComparer.Ordinal)));
@@ -61,7 +61,7 @@ public sealed class MateTerminalRexTests : IDisposable
     [InlineData(Holding, MateSend.Uncertain)]
     [InlineData(NoBox, MateSend.Sent)]
     [InlineData(null, MateSend.Sent)]
-    public async Task A_box_that_holds_the_text_or_cannot_be_read_is_never_called_delivered(string? after, MateSend expected) => Assert.Equal(expected, await Send(Empty, after));
+    public async Task A_box_that_holds_the_text_or_cannot_be_read_is_never_called_delivered(string? after, MateSend expected) => Assert.Equal(expected, await Send(Empty, Holding, after));
 
     [Fact]
     public async Task A_question_with_numbered_answers_gets_nothing_typed()
@@ -84,7 +84,7 @@ public sealed class MateTerminalRexTests : IDisposable
     {
         _fails = verb;
 
-        Assert.Equal(MateSend.Uncertain, await Send(Empty));
+        Assert.Equal(MateSend.Uncertain, await Send(Empty, Holding));
     }
 
     [Fact]
@@ -128,6 +128,22 @@ public sealed class MateTerminalRexTests : IDisposable
 
         Assert.Equal(MateSend.Uncertain, await Send(Empty));
         Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
+    }
+
+    // why: the agent can ask for a permission while the text waits for its Enter, and the Enter would answer it (issue 7040)
+    [Fact]
+    public async Task A_question_that_appears_in_the_pause_gets_no_enter()
+    {
+        Assert.Equal(MateSend.Uncertain, await Send(Empty, Question));
+        Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
+    }
+
+    // why: the Mate keeps sending when the second look can't be had, as it did before
+    [Fact]
+    public async Task A_screen_that_cant_be_read_in_the_pause_still_gets_enter()
+    {
+        Assert.Equal(MateSend.Delivered, await Send(Empty, null, Empty));
+        Assert.Contains("send-key", Verbs, StringComparer.Ordinal);
     }
 
     private static Dictionary<string, string> InBlock(string block) => new(StringComparer.Ordinal) { ["REX_BLOCK"] = block };
