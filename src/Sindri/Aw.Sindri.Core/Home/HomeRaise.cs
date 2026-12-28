@@ -7,4 +7,7 @@ public sealed record HomeRaise(HomeRow Row, IReadOnlyList<HomeEdge> Edges)
 {
     /// <summary>True when the row is asked anew: a change then moves its <see cref="HomeRow.Since"/> too.</summary>
     public bool Restarted { get; init; }
+
+    /// <summary>When the limit of an 'agent-limited' row resets, or null. It is not stored: the reads get it from <see cref="HomeSourceBoard"/>.</summary>
+    public DateTimeOffset? ResetsAt { get; init; }
 }

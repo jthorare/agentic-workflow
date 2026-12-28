@@ -54,7 +54,9 @@ internal sealed class HomeLanesService(IMetaTeamReader team, IForgeRepos repos, 
         }
 
         var repo = await RepoOf(read.RepoDirectory, cancellationToken).ConfigureAwait(false);
-        var plan = HomeReconcile.Plan(HomeLaneRows.From(read, repo, clock.GetUtcNow(), scrubber), held.Value);
+        var rows = HomeLaneRows.From(read, repo, clock.GetUtcNow(), scrubber);
+        board.NoteResets(rows);
+        var plan = HomeReconcile.Plan(rows, held.Value);
         if (plan.IsEmpty)
         {
             return ScheduledResult.Quiet;

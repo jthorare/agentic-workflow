@@ -59,7 +59,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         Assert.Equal(2, _tab.Providers.Count);
         var codex = _tab.Providers[0];
         Assert.Equal(("Codex", null, "as of 2:05 PM", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
-        Assert.Equal([new UsageBar("5 hours", 41, "41% used, resets today 4:00 PM"), new UsageBar("Week", 12, "12% used, resets Thu 9:00 AM")], codex.Bars);
+        Assert.Equal([new UsageBar("5 hours", 41, "41% used, resets today at 4:00 PM"), new UsageBar("Week", 12, "12% used, resets Thu at 9:00 AM")], codex.Bars);
     }
 
     [Fact]
@@ -138,9 +138,9 @@ public sealed class UsageLimitFlowTests : IDisposable
 
     [Theory]
     [InlineData("null", "41% used, reset time not known")]
-    [InlineData("\"2026-10-20T16:00:00Z\"", "41% used, resets tomorrow 9:00 AM")]
-    [InlineData("\"2026-10-25T16:00:00Z\"", "41% used, resets Sun 9:00 AM")]
-    [InlineData("\"2026-10-26T16:00:00Z\"", "41% used, resets Oct 26 9:00 AM")]
+    [InlineData("\"2026-10-20T16:00:00Z\"", "41% used, resets tomorrow at 9:00 AM")]
+    [InlineData("\"2026-10-25T16:00:00Z\"", "41% used, resets Sun at 9:00 AM")]
+    [InlineData("\"2026-10-26T16:00:00Z\"", "41% used, resets Oct 26 at 9:00 AM")]
     public async Task A_reset_reads_by_how_far_away_it_is(string resets, string said)
     {
         Codex("2026-10-19T21:05:00Z", $$$"""{"name":"weekly","usedPct":41,"resetsAt":{{{resets}}}}""");

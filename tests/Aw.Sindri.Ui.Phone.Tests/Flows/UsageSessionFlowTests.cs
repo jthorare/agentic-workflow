@@ -61,7 +61,7 @@ public sealed class UsageSessionFlowTests : IDisposable
         await _tab.Load();
 
         Assert.Equal(
-            [new UsageStop("Retry the export: Codex stopped at its usage limit") { Detail = "Since 2:05 PM. 5 hours: 100% used, resets today 4:00 PM" }],
+            [new UsageStop("Retry the export: Codex stopped at its usage limit") { Detail = "Since 2:05 PM. 5 hours: 100% used, resets today at 4:00 PM" }],
             _tab.Stops);
         Assert.False(_tab.IsEmpty);
         Assert.Null(_tab.Problem);
@@ -85,7 +85,7 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.EndsWith("resets today 4:00 PM (as of 12:00 PM)", Assert.Single(_tab.Stops).Detail, StringComparison.Ordinal);
+        Assert.EndsWith("resets today at 4:00 PM (as of 12:00 PM)", Assert.Single(_tab.Stops).Detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Equal("Since 2:05 PM. Week: 100% used, resets Thu 9:00 AM", Assert.Single(_tab.Stops).Detail);
+        Assert.Equal("Since 2:05 PM. Week: 100% used, resets Thu at 9:00 AM", Assert.Single(_tab.Stops).Detail);
     }
 
     [Fact]

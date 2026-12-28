@@ -34122,3 +34122,9 @@ Aw.Sindri.Core.Events.BoardCardUpdated.Renamed.init -> void
 const Aw.Sindri.Core.Boards.BoardCardHistoryRow.RenameReason = "renamed" -> string!
 Aw.Sindri.Core.Worktrees.WorktreeHolders
 const Aw.Sindri.Core.Worktrees.WorktreeHolders.Unknown = "Sindri could not look up whether a process works in it; try again" -> string!
+Aw.Sindri.Core.Home.HomeRaise.ResetsAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.HomeRaise.ResetsAt.init -> void
+Aw.Sindri.Core.Home.HomeSourceBoard.NoteResets(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! rows) -> void
+Aw.Sindri.Core.Home.HomeSourceBoard.ResetsAt(Aw.Sindri.Core.Ids.HomeRowId id) -> System.DateTimeOffset?
+Aw.Sindri.Core.HomeReads.HomeServedRow.ResetsAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.HomeReads.HomeServedRow.ResetsAt.init -> void

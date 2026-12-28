@@ -66,6 +66,7 @@ internal sealed partial class PhoneScreens
                 () => _book.Find(computer.Id)?.StartSent,
                 sent => _book.NoteStartSent(computer.Id, sent)),
             ChatFolder = _ports.Store.ChatFolder,
+            Uses24HourClock = () => _ports.System.Uses24HourClock,
         };
         List<PhonePage> pages = [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon, Beside = kind.Beside })];
         context.BringUp = model => pages.Where(p => ReferenceEquals(p.Model, model)).ToList().ForEach(show);

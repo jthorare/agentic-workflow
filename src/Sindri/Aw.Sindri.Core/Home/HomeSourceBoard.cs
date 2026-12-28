@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Ids;
+
 namespace Aw.Sindri.Core.Home;
 
 /// <summary>
@@ -12,6 +14,7 @@ public sealed class HomeSourceBoard(TimeProvider clock)
 
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<HomeRowId, DateTimeOffset> _resets = [];
 
     /// <summary>Names a source Home reads, so it shows as not read yet until its first pass.</summary>
     /// <param name="name">The source's name.</param>
@@ -32,6 +35,35 @@ public sealed class HomeSourceBoard(TimeProvider clock)
         {
             var before = _entries.GetValueOrDefault(read.Name);
             _entries[read.Name] = read.Ok ? new Entry(clock.GetUtcNow(), Failure: null, NotSetUp: false) : new Entry(before?.LastGood, read.Reason ?? "the read failed", read.NotSetUp);
+        }
+    }
+
+    /// <summary>Takes the reset times of a source's limited rows from its latest read; they replace the ones of the read before.</summary>
+    /// <param name="rows">The rows the read made.</param>
+    public void NoteResets(IReadOnlyList<HomeRaise> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        lock (_gate)
+        {
+            _resets.Clear();
+            foreach (var raise in rows)
+            {
+                if (raise.ResetsAt is { } at)
+                {
+                    _resets[raise.Row.Id] = at;
+                }
+            }
+        }
+    }
+
+    /// <summary>When a limited row's limit resets, or null when the latest read said none.</summary>
+    /// <param name="id">The row.</param>
+    /// <returns>The time.</returns>
+    public DateTimeOffset? ResetsAt(HomeRowId id)
+    {
+        lock (_gate)
+        {
+            return _resets.TryGetValue(id, out var at) ? at : null;
         }
     }
 

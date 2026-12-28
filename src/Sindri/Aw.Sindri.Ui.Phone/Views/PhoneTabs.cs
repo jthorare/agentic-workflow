@@ -16,7 +16,7 @@ internal static class PhoneTabs
         new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
         new("Wall", static c => Offer(Wall(c), c), static () => new PhoneWallView(), PhoneIcons.LiveWall),
         new("Mate", MateTab.For, static () => new PhoneMateView(), PhoneIcons.Mate) { Beside = static () => new MateRowView() },
-        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock), static () => new UsageView(), PhoneIcons.Usage),
+        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock, c.Uses24HourClock), static () => new UsageView(), PhoneIcons.Usage),
     ];
 
     // why: the form and the wall don't know each other (ARCH-CYCLE-001): a start says the session's name, and the wall follows it

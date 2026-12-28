@@ -77,6 +77,7 @@ internal sealed class PhoneViewModel : ObservableObject
     /// <returns>Ends when the link was told, and closed if the app locked.</returns>
     internal async Task Return()
     {
+        TimeZoneInfo.ClearCachedData();   // why: the phone may be in another zone now, and .NET keeps the first one it read
         var locked = _gate.Return(_ports.Clock.GetUtcNow(), LockOn, _book.Data.LockAfter);
         if (locked)
         {

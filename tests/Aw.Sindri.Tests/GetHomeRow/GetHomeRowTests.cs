@@ -26,7 +26,7 @@ public sealed class GetHomeRowTests
         Decision = new HomeDecision("meta:default/q7", "d", new HomeDecisionFacts(Version: "1"), [new HomeSurface("aw-meta-owner", "q7")], [], HomeUrgency.Blocking, "Answer the lane's question"),
     };
 
-    private GetHomeRowService Service() => new(_view, _views.Progress, _slice.Callers, new DecisionAsks(_views.Views, _slice.Store, new InMemoryWorkflowRunStore(_slice.Clock), _slice.Events, new PassThroughScrubber(), _slice.Clock));
+    private GetHomeRowService Service(HomeSourceBoard? board = null) => new(_view, _views.Progress, _slice.Callers, new DecisionAsks(_views.Views, _slice.Store, new InMemoryWorkflowRunStore(_slice.Clock), _slice.Events, new PassThroughScrubber(), _slice.Clock), board ?? new HomeSourceBoard(_slice.Clock));
 
     [Fact, Trait("Lane", "unit")]
     public async Task The_row_comes_back_with_its_blocks_list()
@@ -69,6 +69,21 @@ public sealed class GetHomeRowTests
         var one = await Service().Handle(new GetHomeRowRequest(HomeRowId.From(HomeFixture.Dm)), Token);
 
         Assert.Equal("SND-HOME-002", one.Error.Code);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_reset_time_goes_to_the_owner_and_to_no_session(bool asSession)
+    {
+        var board = new HomeSourceBoard(_slice.Clock);
+        var at = _slice.Clock.GetUtcNow();
+        board.NoteResets([new HomeRaise(HomeFixture.Row(HomeFixture.Dm, position: 1), Edges: []) { ResetsAt = at }]);
+        using var caller = _slice.Callers.Enter(asSession ? A.Caller().Session().Build() : A.Caller().Human().Build());
+
+        var one = (await Service(board).Handle(new GetHomeRowRequest(HomeRowId.From(HomeFixture.Dm)), Token)).Value;
+
+        Assert.Equal(asSession ? default(DateTimeOffset?) : at, one.Row.ResetsAt);
     }
 
     [Fact, Trait("Lane", "unit")]
