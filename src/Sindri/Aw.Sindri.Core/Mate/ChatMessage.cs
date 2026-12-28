@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Core.Mate;
 
 /// <summary>One message of a conversation with an agent.</summary>
 /// <param name="Seq">Its place: it never changes, and a later message has a higher one.</param>
@@ -6,4 +6,4 @@ namespace Aw.Sindri.Features;
 /// <param name="At">When it was said.</param>
 /// <param name="Text">Plain text from the agent's transcript: data, never markup.</param>
 /// <param name="Cut">True when the start of a very long text is left out.</param>
-internal sealed record ChatMessage(long Seq, string From, DateTimeOffset At, string Text, bool Cut);
+public sealed record ChatMessage(long Seq, string From, DateTimeOffset At, string Text, bool Cut);

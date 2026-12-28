@@ -1,5 +1,4 @@
 using Aw.Sindri.Core.Mate;
-using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Testing.Mate;
 

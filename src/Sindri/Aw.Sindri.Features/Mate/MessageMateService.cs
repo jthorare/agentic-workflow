@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.Mate;
 
@@ -78,12 +79,12 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return SindriErrors.MateConversationChanged.With("this message was written for the conversation before; nothing was typed");
         }
 
-        return ChatText.OpensHelp(seat.Session.Ref.Provider.Value, request.Text)
+        return ChatAgents.OpensHelp(seat.Session.Ref, request.Text)
             ? SindriErrors.InvalidInput.With("a ? at the start opens Claude Code's help; nothing was typed (fix: start with a word)")
             : await Type(seat, request.Text, known).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<MessageMateResponse>> Type(MateAgent seat, string text, ChatOnce.Known known)
+    private async ValueTask<Result<MessageMateResponse>> Type(MateAgent seat, string text, ChatKnown known)
     {
         // why: a caller that goes away must not stop the typing between the text and Enter
         var typed = await ChatOnce.Type(receipts, known, () => terminal.Send(seat.Target, text, CancellationToken.None)).ConfigureAwait(false);

@@ -30,7 +30,7 @@ internal sealed class GetMateMessagesService(MateSeats seats, IMateTranscript tr
                 return SindriErrors.MateChatUnavailable.With("there is no conversation to read older messages of");
             }
 
-            return new GetMateMessagesResponse(Conversation: null, ChatPage.Doing(SessionState.Unknown), [], Earlier: false, More: false, Continues: false);
+            return new GetMateMessagesResponse(Conversation: null, ChatAgents.Doing(SessionState.Unknown), [], Earlier: false, More: false, Continues: false);
         }
 
         // why: a place belongs to one transcript file; in another one it would hide messages
@@ -43,7 +43,7 @@ internal sealed class GetMateMessagesService(MateSeats seats, IMateTranscript tr
 
         var part = read.Value;
         var said = ChatPage.Messages(part.Lines.Where(static l => l is not { Yours: true, Text: MateSession.WatchTask or MateSession.WatchAgainTask }), "mate");
-        return new GetMateMessagesResponse(seat.Conversation, ChatPage.Doing(seat.Session.State), said, part.Earlier, part.More, continues)
+        return new GetMateMessagesResponse(seat.Conversation, ChatAgents.Doing(seat.Session.State), said, part.Earlier, part.More, continues)
         {
             Before = ChatPage.Before(part, said.Count),
         };

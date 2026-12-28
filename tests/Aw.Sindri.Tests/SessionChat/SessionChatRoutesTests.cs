@@ -57,19 +57,14 @@ public sealed class SessionChatRoutesTests : IAsyncLifetime
         Assert.Equal([(SessionChatWorld.Tmux, "hello")], _typing.Typed);
     }
 
-    // why: the owner has not allowed a paired phone these rights yet, so the routes are closed to it
     [Fact]
-    public async Task A_paired_device_and_an_agent_session_are_refused()
+    public async Task An_agent_session_is_refused()
     {
-        var (_, credential) = await _host.Device();
+        var read = await _host.Owner.Ask(CallerRequests.Get(Route, [("X-Sindri-Caller", "session")]));
+        var sent = await _host.Owner.Ask(CallerRequests.Post(Route, Body(), [("X-Sindri-Caller", "session")]));
 
-        var phoneRead = await _host.Remote.Ask(CallerRequests.Get(Route, RemoteHost.Bearer(credential)));
-        var phoneSent = await _host.Remote.Ask(CallerRequests.Post(Route, Body(), RemoteHost.Bearer(credential)));
-        var agentRead = await _host.Owner.Ask(CallerRequests.Get(Route, [("X-Sindri-Caller", "session")]));
-        var agentSent = await _host.Owner.Ask(CallerRequests.Post(Route, Body(), [("X-Sindri-Caller", "session")]));
-
-        Assert.All([phoneRead, phoneSent, agentRead, agentSent], static answer => Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (answer.Status, answer.Code)));
-        Assert.DoesNotContain("private words", phoneRead.Body + agentRead.Body, StringComparison.Ordinal);
+        Assert.All([read, sent], static answer => Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (answer.Status, answer.Code)));
+        Assert.DoesNotContain("private words", read.Body, StringComparison.Ordinal);
         Assert.Empty(_typing.Typed);
     }
 

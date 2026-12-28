@@ -3,6 +3,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.SessionChat;
 
@@ -40,7 +41,7 @@ internal sealed class GetSessionMessagesService(SessionSeats seats, IMateTranscr
             : await Newer(request, seat, canSend, cancellationToken).ConfigureAwait(false);
     }
 
-    private static string Doing(SessionSeat seat) => seat.Ended ? "ended" : ChatPage.Doing(seat.Session.State);
+    private static string Doing(SessionSeat seat) => seat.Ended ? "ended" : ChatAgents.Doing(seat.Session.State);
 
     private static bool IsForeign(SessionSeat seat, MateTranscript part) =>
         part.Provider is { } by && !string.Equals(by, seat.Session.Ref.Provider.Value, StringComparison.Ordinal);

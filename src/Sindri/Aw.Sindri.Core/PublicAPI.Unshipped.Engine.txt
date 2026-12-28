@@ -885,3 +885,4 @@ static readonly Aw.Sindri.Core.SindriErrors.WakeNotEntered -> Aw.Kernel.ErrorDef
 Aw.Sindri.Core.Boards.CardWake.NotEntered.get -> bool
 Aw.Sindri.Core.Boards.CardWake.NotEntered.init -> void
 Aw.Sindri.Core.Boards.ICardWakes.LeaveUnentered(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+const Aw.Sindri.Core.Mate.ChatOnce.NotEntered = "not-entered" -> string!

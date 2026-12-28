@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Features.Mate;
 

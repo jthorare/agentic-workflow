@@ -1,9 +1,7 @@
-using Aw.Sindri.Core.Sessions;
-
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Core.Sessions;
 
 /// <summary>Which observed sessions have a chat (issue 5668): Claude Code and Codex, once their session id is known.</summary>
-internal static class ChatAgents
+public static class ChatAgents
 {
     private const string Codex = "codex";
 
@@ -11,8 +9,32 @@ internal static class ChatAgents
     /// <param name="session">The session.</param>
     /// <param name="processes">Tells which files a process has open.</param>
     /// <returns>True when it can.</returns>
-    internal static bool HasChat(ObservedSession session, IProcessTable processes) =>
-        session.IdKnown && IsSpoken(session.Ref.Provider.Value) && !WritesAnother(session, processes);
+    public static bool HasChat(ObservedSession session, IProcessTable processes)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(processes);
+        return session.IdKnown && IsSpoken(session.Ref.Provider.Value) && !WritesAnother(session, processes);
+    }
+
+    /// <summary>The word for what a session is doing.</summary>
+    /// <param name="state">The state.</param>
+    /// <returns>'working', 'asking', 'idle' or 'unknown'.</returns>
+    public static string Doing(SessionState state) => state switch
+    {
+        SessionState.Running => "working",
+        SessionState.Asking => "asking",
+        SessionState.Idle => "idle",
+        SessionState.Unknown => "unknown",
+        _ => "unknown",
+    };
+
+    /// <summary>Whether the text would open Claude Code's help.</summary>
+    // why: only as the first key in an empty box, so a space before it makes it text
+    public static bool OpensHelp(SessionRef session, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.StartsWith('?') && string.Equals(session.Provider.Value, "claude-code", StringComparison.Ordinal);
+    }
 
     private static bool IsSpoken(string provider) => string.Equals(provider, "claude-code", StringComparison.Ordinal) || string.Equals(provider, Codex, StringComparison.Ordinal);
 
