@@ -15,4 +15,7 @@ internal sealed partial record FencePlan
 
     /// <summary>A card agent's question to the home Mate and its answer (issue 6109): both texts are untrusted data.</summary>
     internal static FencePlan MateAsk { get; } = new("sindri:mate-ask", [new("question", AuthorField: "askedBy"), new("answer", AuthorField: "answeredBy")]);
+
+    /// <summary>GET /sindri/search for a session (issue 6088): each title and each state name; keys, numbers and repos are not free text.</summary>
+    internal static FencePlan Search { get; } = new("sindri:search", [new("pullRequests[].title"), new("issues[].title"), new("issues[].state", Mark: false)]);
 }
