@@ -1,3 +1,6 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Boards;
+
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>The question the card's run waits on (<see cref="BoardHubViewModel"/>, continued): its text, what was seen, and one answer per choice (issue 5813).</summary>
@@ -39,6 +42,35 @@ internal sealed partial class BoardHubViewModel
 
     /// <summary>True when the reply box is offered: a card with choices is answered by its buttons alone.</summary>
     public bool ShowReplyInput => ReplyChoices.Count == 0 || _replyDetail?.Reply?.FreeText == true;
+
+    /// <summary>True when an uncertain send, or what became of its release, has no box to show in, as under a live terminal (#5956).</summary>
+    public bool ShowReleaseRow => (IsReplyUncertain || ReleaseSaid is not null) && !(ShowReply && ShowReplyInput);
+
+    /// <summary>What became of the release, else the server's words about the uncertain send.</summary>
+    public string ReleaseText => ReleaseSaid ?? BoardText.Clean(_replyDetail?.Reply?.Reason ?? string.Empty);
+
+    private (string Pending, string Note)? _released;
+
+    // the note about the last release, for as long as it is still the card's note and no other send is uncertain
+    private string? ReleaseSaid =>
+        _released is { } said && string.Equals(said.Note, ReplyNote, StringComparison.Ordinal)
+            && (!CanReleaseReply || string.Equals(said.Pending, _replyDetail?.Reply?.PendingReplyId, StringComparison.Ordinal))
+            ? said.Note
+            : null;
+
+    private void NoteRelease(string pending, Result<CardReplyResult> released)
+    {
+        if (released.IsError)
+        {
+            (ReplyNote, _noteAbout) = (BoardText.Clean(released.Error.Message), null);
+        }
+        else
+        {
+            (ReplyNote, _noteAbout) = ("Released. Check the history before sending again.", (_replyDetail?.Reply?.Target, SelectedCard?.LatestRunId));
+        }
+
+        _released = (pending, ReplyNote);
+    }
 
     /// <summary>Answers the question with one of its choices.</summary>
     internal async Task ChooseReply(CardReplyChoice choice, CancellationToken cancellationToken)
