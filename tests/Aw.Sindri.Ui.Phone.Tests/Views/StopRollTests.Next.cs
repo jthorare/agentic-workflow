@@ -19,14 +19,17 @@ public sealed partial class StopRollTests
     {
         var (phone, words) = Page(new SelectableTextBlock { Text = "a long message", Height = 60 });
         using var shown = phone;
-        var doubles = 0;
+        var (doubles, count) = (0, 0);
         words.DoubleTapped += (_, _) => doubles++;
-        phone.Touch(words);
+        phone.View.AddHandler(InputElement.PointerPressedEvent, (_, e) => count = e.ClickCount, handledEventsToo: true);
+        var spot = Fingers.Middle(phone.Window, words);
+        phone.TouchAt(spot);
 
         using var coast = new Coast(words.FindAncestorOfType<ScrollContentPresenter>()!, step: -2);
-        phone.Touch(words);
+        phone.TouchAt(spot);
 
-        Assert.Equal((0, string.Empty), (doubles, words.SelectedText));
+        // the second count says that Avalonia took the two touches for a double tap
+        Assert.Equal((2, 0, string.Empty), (count, doubles, words.SelectedText));
     });
 
     [Fact]
@@ -128,12 +131,15 @@ public sealed partial class StopRollTests
         using var phone = Lists(381);
         var button = phone.Button("left 2");
         var scroller = button.FindAncestorOfType<ScrollViewer>()!;
-        using var coast = new Coast(Phone.Roller(button), step: -8, drift: 3);
+        scroller.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+        ((Control)scroller.Content!).Width = 800;
         scroller.Offset = new Vector(0, scroller.Extent.Height);
-        Dispatcher.UIThread.RunJobs();
         Fingers.Draw(phone.Window);
-        var last = phone.Button("left 39");
-        phone.Touch(last);
+
+        // 1000 points a second down into the end, and 25 sideways where there is room
+        using var coast = new Coast(Phone.Roller(button), step: -16, drift: -0.4);
+        Assert.Equal(0, coast.Ended);
+        phone.TouchAt(new Point(150, 300));
 
         Assert.Equal(1, phone.Clicks);
     });

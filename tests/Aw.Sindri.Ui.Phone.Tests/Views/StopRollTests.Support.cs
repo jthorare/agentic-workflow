@@ -67,9 +67,10 @@ public sealed partial class StopRollTests
 
         internal static ScrollContentPresenter Roller(Control inside) => inside.FindAncestorOfType<ScrollContentPresenter>()!;
 
-        internal void Touch(Control target)
+        internal void Touch(Control target) => TouchAt(Fingers.Middle(Window, target));
+
+        internal void TouchAt(Point spot)
         {
-            var spot = Fingers.Middle(Window, target);
             var finger = Window.TouchBegin(spot);
             Dispatcher.UIThread.RunJobs();
             Window.TouchEnd(finger, spot);
