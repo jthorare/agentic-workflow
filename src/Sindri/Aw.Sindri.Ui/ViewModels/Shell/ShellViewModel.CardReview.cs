@@ -23,7 +23,8 @@ internal sealed partial class ShellViewModel
         ReviewPage.IsFromCard = from is not null;
     }
 
-    private void LeaveReviewPage()
+    /// <summary>Back and Esc on a review page: to the card that opened it, else to the Reviews list.</summary>
+    internal void LeaveReviewPage()
     {
         var from = _reviewFrom;
         CloseReviewPage();

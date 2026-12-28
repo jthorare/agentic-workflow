@@ -102,7 +102,7 @@ public sealed class BoardCardViewModelTests
 
         var opened = await card.OpenLink(Token);
 
-        Assert.Equal((false, false, (Uri?)null), (card.CanOpenLink, opened, card.Link));
+        Assert.Equal((false, false, null), (card.CanOpenLink, opened, card.Link));
         Assert.Empty(_launcher.Opened);
     }
 
