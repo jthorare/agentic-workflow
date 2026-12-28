@@ -92,6 +92,35 @@ public sealed class BoardCardRailShellTests : FrameHost
         Assert.Equal("cab", Assert.Single(shell.Board.Columns, static c => c.IsAddingCard).NewCardTitle);
     });
 
+    // why: the page takes the focus as it is landed on, after the box is laid out
+    [Fact]
+    public Task The_menu_bar_Add_card_from_Home_keeps_the_keys_in_its_field() => OnRail(Running, open: false, async (window, shell) =>
+    {
+        shell.Navigate(DeepLink.HomeNeedsYou);
+        Settle(window);
+        shell.Navigate(DeepLink.BoardAddCard);
+        Settle(window);
+        Settle(window);
+        Type(window, PhysicalKey.C, "c");
+
+        Assert.False(shell.Create.IsOpen);
+        Assert.Equal("c", Assert.Single(shell.Board.Columns, static c => c.IsAddingCard).NewCardTitle);
+    });
+
+    [Fact]
+    public Task The_menu_bar_Add_card_takes_no_keys_behind_an_open_dialog() => OnRail(Running, open: false, async (window, shell) =>
+    {
+        Type(window, PhysicalKey.C, "c");
+        await Until(window, () => shell.Create.IsOpen);
+
+        shell.Navigate(DeepLink.BoardAddCard);
+        Settle(window);
+        Settle(window);
+
+        Assert.True(shell.Create.IsOpen);
+        Assert.False(window.FocusManager?.GetFocusedElement() is TextBox { Name: "BoardAddCardBox" });
+    });
+
     [Theory]
     [InlineData(PhysicalKey.Escape)]
     [InlineData(PhysicalKey.Enter)]
