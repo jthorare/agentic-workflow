@@ -1,21 +1,40 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Views;
 
-/// <summary>Settings' found setting: the words a search named light up for a moment once its section is open.</summary>
+/// <summary>Settings' found setting: the words a search named light up for a moment once its section is open, and its control takes the focus.</summary>
 internal sealed partial class SettingsView
 {
     private const string LitClass = "lit";
-    private static readonly TimeSpan _litFor = TimeSpan.FromSeconds(2);
+
+    // How far above a setting's label its control can sit: the text size's slider is the farthest.
+    private const int RowDepth = 3;
+    private readonly DispatcherTimer _litTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private TextBlock? _lit;
-    private int _litTurn;
+
+    /// <summary>How long the found setting stays lit.</summary>
+    internal TimeSpan LitFor
+    {
+        get => _litTimer.Interval;
+        set => _litTimer.Interval = value;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Unlight();
+        base.OnDetachedFromVisualTree(e);
+    }
 
     // The words a search has typed, read before opening the section clears them.
     private string[] TypedWords() => _settings?.Filter.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) ?? [];
 
-    // The first shown text with every typed word, else with any. A search that matched only by a synonym lights nothing.
+    // The shown text that holds every typed word: a setting's own label before other words, a heading last. A search that
+    // matched only by a synonym lights nothing.
     private void Light(string[] words)
     {
         Unlight();
@@ -24,8 +43,10 @@ internal sealed partial class SettingsView
             return;
         }
 
-        var shown = SettingsBody.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && t.Text is { Length: > 0 }).ToArray();
-        _lit = shown.FirstOrDefault(t => words.All(w => Says(t, w))) ?? shown.FirstOrDefault(t => words.Any(w => Says(t, w)));
+        _lit = SettingsBody.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible && words.All(w => Says(t, w)))
+            .OrderBy(Rank)
+            .FirstOrDefault();
         if (_lit is null)
         {
             return;
@@ -33,23 +54,43 @@ internal sealed partial class SettingsView
 
         _lit.Classes.Add(LitClass);
         _lit.BringIntoView();
-        var turn = ++_litTurn;
-        _ = DispatcherTimer.RunOnce(
-            () =>
-            {
-                if (turn == _litTurn)
-                {
-                    Unlight();
-                }
-            },
-            _litFor);
+        _litTimer.Start();
     }
 
     private void Unlight()
     {
+        _litTimer.Stop();
         _ = _lit?.Classes.Remove(LitClass);
         _lit = null;
     }
 
-    private static bool Says(TextBlock block, string word) => block.Text!.Contains(word, StringComparison.OrdinalIgnoreCase); // why: only blocks with text are asked
+    private static bool Says(TextBlock block, string word) => block.Text?.Contains(word, StringComparison.OrdinalIgnoreCase) == true;
+
+    private static int Rank(TextBlock block) => block.Classes.Contains("body-strong") ? 0 : block.Classes.Contains("detail-title") ? 2 : 1;
+
+    // The control of the row the lit text stands in; null when the text has none. The climb ends at a card's border and at
+    // anything that holds another setting's label.
+    private static InputElement? RowControl(TextBlock? label)
+    {
+        Visual? node = label;
+        for (var level = 0; level <= RowDepth && node is not null and not Border { TemplatedParent: null }; level++)
+        {
+            var inside = node.GetVisualDescendants().ToArray();
+            if (inside.OfType<TextBlock>().Any(t => t != label && t.Classes.Contains("body-strong")))
+            {
+                return null;
+            }
+
+            if (inside.Prepend(node).OfType<InputElement>().FirstOrDefault(static c => Takes(c) && !(c is Button && c.Classes.Contains("reset"))) is { } control)
+            {
+                return control;
+            }
+
+            node = node.GetVisualParent();
+        }
+
+        return null;
+    }
+
+    private static bool Takes(InputElement control) => control.Focusable && control.IsEffectivelyVisible && control.IsEffectivelyEnabled;
 }

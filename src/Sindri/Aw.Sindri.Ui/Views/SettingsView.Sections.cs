@@ -23,6 +23,7 @@ internal sealed partial class SettingsView
         SettingsBody.AddHandler(PointerPressedEvent, (_, _) => _settings?.Keep(), RoutingStrategies.Tunnel);
         SettingsBody.GotFocus += (_, _) => _settings?.Keep();
         AddHandler(KeyDownEvent, OnEscape);   // bubbling: a card that uses Esc itself keeps it
+        _litTimer.Tick += (_, _) => Unlight();
     }
 
     // Connect (the issue sheet, Work's card) focuses a key box, which only a shown section can take.
@@ -150,7 +151,7 @@ internal sealed partial class SettingsView
 
     private bool GoInto(SettingsSectionEntry? entry) => entry is not null && GoInto(entry.Section);
 
-    // Opening a section rebuilds a filtered list, which drops the focus: it goes to the section's first control, or to its row when it has none.
+    // Opening a section rebuilds a filtered list, which drops the focus: it goes to the lit setting's control, else to the section's first one, or to its row when it has none.
     private bool GoInto(SettingsSection section)
     {
         if (_settings is null)
@@ -163,10 +164,9 @@ internal sealed partial class SettingsView
         Dispatcher.UIThread.Post(
             () =>
             {
-                var target = SettingsBody.GetVisualDescendants().OfType<InputElement>()
-                    .FirstOrDefault(static c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled) ?? SelectedRow();
-                _ = target?.Focus(NavigationMethod.Tab);
                 Light(words);
+                var target = RowControl(_lit) ?? SettingsBody.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(Takes) ?? SelectedRow();
+                _ = target?.Focus(NavigationMethod.Tab);
             },
             DispatcherPriority.Loaded);
         return true;
