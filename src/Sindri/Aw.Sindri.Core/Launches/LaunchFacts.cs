@@ -23,7 +23,6 @@ public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandbox
         return row is { State: SessionState.Idle, LaunchId: { } launch } ? row with { BackgroundSince = files.OwnWorkSince(launch) } : row;
     }
 
-
     /// <summary><see cref="LaunchSteps.Of"/>.</summary>
     /// <param name="ids">The launches the sessions about to be served name.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
