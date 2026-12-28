@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# scripts/check-cs-limits.sh: the real tree passes; each of CA1502, MA0051, AW1006 and AW1005 fails at its limit + 1 with
+# scripts/check-cs-limits.sh: each of CA1502, MA0051, AW1006 and AW1005 fails at its limit + 1 with
 # file:line, name, count and limit, and passes at the limit; what the analyzers do not count stays silent; --changed reads
-# the files changed since the merge base; usage exits 2.
+# the files changed since the merge base; usage exits 2. The real tree is not checked here: that would make this a CI gate.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CHECK="$ROOT/scripts/check-cs-limits.sh"
@@ -18,9 +18,6 @@ git -C "$R" init -q
 git -C "$R" config user.email t@example.invalid
 git -C "$R" config user.name t
 git -C "$R" config commit.gpgsign false
-
-out="$(bash "$CHECK" 2>&1)"; rc=$?
-[ "$rc" = 0 ] && ok "the real tree passes" || bad "real tree rc=$rc: $out"
 
 # check <path> <expected line, or empty for clean> <what>: the file is read from stdin
 check() {
@@ -48,7 +45,7 @@ rep 9 'if (a) { }' | wrap | check src/A.cs '' "nine ifs are complexity 10"
 rep 5 'var n = a ? s?[0] : default;' | wrap | check src/A.cs '3: CA1502 M 11 (10)' "?: and ?[ count"
 rep 10 '_ = $"{(a ? 1 : 2),3} {s?.Length:N0}";' | wrap | check src/A.cs '3: CA1502 M 21 (10)' "a branch inside an interpolation hole counts"
 { printf 'var n = s switch\n{\n'; rep 12 '"x" => 1,'; printf '_ => 2,\n};\n'; rep 8 's ??= "";'; rep 8 'try { } catch { }'; } | wrap | check src/A.cs '' "switch expression arms and ??= do not count"
-rep 12 'int? x = null; string?[] y = []; List<int?> z = new(); Foo(out string? w, b: 1); if (s is { Length: > 0 }) { }' | wrap | check src/A.cs '' "nullable types and named arguments are not ternaries"
+rep 12 'int? x = null; string?[] y = []; List<int?> z = new(); Foo(out string? w, b: 1); _ = s is { Length: > 0 };' | wrap | check src/A.cs '' "nullable types and named arguments are not ternaries"
 rep 12 '// if (a && a) // ?.
 _ = "if (a) && ??"; _ = @"x "" if ||"; _ = """ if ?: && """; _ = '"'"'?'"'"';' | wrap | check src/A.cs '' "comments, strings and chars are not read"
 
@@ -71,6 +68,15 @@ X
 check src/A.cs '1: AW1006 S 6 (5)' "a struct's primary constructor is counted" <<'X'
 readonly struct S(int a, int b, int c, int d, int e, int f);
 X
+check src/A.cs '1: AW1006 M 6 (5)' "a generic method is named without its type parameters" <<'X'
+class C { static void M<T, U>(T a, U b, int c, int d, int e, int f) { } }
+X
+check src/A.cs '3: AW1006 S 6 (5)' "a struct's constructor is counted" <<'X'
+struct S
+{
+    public S(int a, int b, int c, int d, int e, int f) { }
+}
+X
 check src/A.cs '5: AW1006 Local 6 (5)' "a local function is counted" <<'X'
 class C
 {
@@ -83,7 +89,7 @@ X
 check src/A.cs '1: AW1006 D 6 (5)' "a delegate is counted" <<'X'
 delegate void D(int a, int b, int c, int d, int e, int f);
 X
-check src/A.cs '' "constructors of classes and records, overrides, implementations, calls and lambdas pass" <<'X'
+check src/A.cs '' "constructors of classes and records, overrides, partials, lambdas, implementations, calls and lambdas pass" <<'X'
 record R(int A, int B, int C, int D, int E, int F);
 record struct S(int A, int B, int C, int D, int E, int F);
 class C(int a, int b, int c, int d, int e, int f) : Base(a, b, c, d, e, f)
@@ -91,6 +97,8 @@ class C(int a, int b, int c, int d, int e, int f) : Base(a, b, c, d, e, f)
     public C(int a) : this(a, 1, 2, 3, 4, 5) { }
     public override void M(int a, int b, int c, int d, int e, int f) { }
     void I.N(int a, int b, int c, int d, int e, int f) { }
+    [LibraryImport("x")] private static partial int Sysctl(int a, int b, int c, int d, int e, int f);
+    void Maps() => Map("/", [Named] async (int a, int b, int c, int d, int e, int f) => 0, async Task<int> (int a, int b, int c, int d, int e, int f) => 0);
     void Calls()
     {
         using (Open(1, 2, 3, 4, 5, 6)) { }
@@ -115,6 +123,7 @@ rep 301 '// x' | check tests/A.cs '' "AW1005 is off in tests"
 rep 40 'a = true;' | wrap | check tests/A.cs '3: MA0051 M 41 (40)' "MA0051 holds in tests"
 
 # --changed: an old fault before the base stays out; committed, edited and untracked faults since the base are found
+mkdir -p "$R/src"
 printf '%s\n' "$six" > "$R/src/Old.cs"
 printf 'class A;\n' > "$R/src/Edited.cs"
 git -C "$R" add -A && git -C "$R" commit -qm base && git -C "$R" branch base
