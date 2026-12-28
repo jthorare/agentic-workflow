@@ -41,4 +41,5 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Mcp.WorkflowCallAnswer))]   // issue 6774: workflow_call
 [JsonSerializable(typeof(BoardCardAgentStopped))]   // issue 6086: the card's agent stopped for a workflow step
 [JsonSerializable(typeof(Features.GetWorkshop.GetWorkshopResponse)), JsonSerializable(typeof(Features.ApproveWorkshop.ApproveWorkshopRequest)), JsonSerializable(typeof(Core.Workshop.WorkshopApproval))]   // issue 7047: how a repo's app starts
+[JsonSerializable(typeof(BoardColumnStarted)), JsonSerializable(typeof(BoardColumnReported))]   // issue 6774: a column's skill and the agent's word on it
 internal sealed partial class SindriEngineJsonContext : JsonSerializerContext;
