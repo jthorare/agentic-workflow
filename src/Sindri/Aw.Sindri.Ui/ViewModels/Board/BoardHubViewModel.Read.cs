@@ -68,6 +68,7 @@ internal sealed partial class BoardHubViewModel
                 Show(composed);
                 TakeLinked();
                 LoadQuestions(url);
+                LoadLastMessage();
                 FollowDecision();
             }
 
