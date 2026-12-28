@@ -1115,13 +1115,16 @@ The palette and System's Workshop link open the page. You type an address, and t
 
 A person presses "Mark a fault", clicks a part of the running app and writes one sentence. The fault becomes a card, or it goes to the agent of a card.
 
-How the Workshop's page plugs it in:
+How it is joined to the Workshop's page:
 
-1. The class that shows the page implements `Platform/IMarkablePage`: `Run` runs a script and gives its text, `Picture` gives a PNG with its pixels.
-2. The page makes one `FaultMarkViewModel` with that object, Sindri's API and address, and a clock. `OpenCard` is optional.
-3. `MarkLayer` goes in the same cell as the web view, after it, and only over the page itself. `FaultForm` goes beside it. Both take the view model as their data context.
-4. The page calls `Stop()` when it goes to another address or closes, because the mark belongs to the old page.
+1. `SystemWebPage` implements `Platform/IMarkablePage`: `Run` runs a script and gives its text, `Picture` gives a PNG with its pixels. An engine that can't answer gives null.
+2. The shell makes one `FaultMarkViewModel`, which asks for the page that is open now. `WorkshopPageViewModel.CanMark` is true once the page has arrived.
+3. `MarkLayer` lies over the web view. `FaultForm` opens beside the page, so the page gets narrower while a person marks.
+4. `WorkshopPageViewModel` calls `End` with one line when the page goes on, loads again, fails, crashes or closes. A page that gives no answer in 2 seconds ends the marking too.
 
+On Linux `GtkPageReads` asks WebKitGTK itself, on GTK's thread, and nothing waits for that thread. The script runs in a script world of its own, so the page's
+scripts can't see it or change what it calls. The picture is `webkit_web_view_get_snapshot`, because Avalonia's own render shows the page black.
+On macOS and Windows the script goes through the package, and there is no picture yet: macOS needs `takeSnapshot` of WKWebView. Nobody has tried marking there.
 The layer needs a web view that draws inside the window. A native child window would cover the layer.
 
 What keeps the page as it was: the layer takes the pointer, so the page gets no event, and a link leads nowhere. `page-part.js` only reads. It climbs from the
@@ -1130,7 +1133,10 @@ point to the nearest button, link or field, looks into open shadow roots and fra
 Before the send, the form shows everything that goes along with the sentence:
 
 - The text: the page's path without its query, the part, its text and the window's size. The person can change it.
-- The picture, with a button that leaves it out. A picture that is one colour or almost all black is dropped, and the form says so.
+- The picture, with a button that leaves it out. A picture that is one colour or almost all black is dropped, and the form says so. A press on the picture shows it large over the page.
+
+A text that the person changed stays until it is sent or undone (`FaultMarkViewModel.Draft.cs`). A click on another part keeps it and says so. After Stop,
+or when the page goes, the next "Mark a fault" brings it back with its part and picture.
 
 `PageText` takes secrets out before it shortens a text, because half a secret matches no rule. Words from the
 page stay short and on their own labelled line.
@@ -1138,9 +1144,5 @@ page stay short and on their own labelled line.
 A second press after a failure makes no second card and tells the agent once: `FaultSender` keeps the card's local key, the kept picture and the request id. A new mark
 starts a new one. While a fault is on its way, no other one starts. The link of an issue makes that issue's card, as in the add box, and the fault goes under the notes that are there.
 
-`scripts/tests/workshop-page-part.test.sh` runs the script on a small model of a page, without a browser. Four things need the real page, so a person tries them in the app:
-
-1. A part in a scrolled area is found where it is drawn.
-2. A link leads nowhere while a person marks.
-3. The page's own listeners get no event.
-4. The picture shows the page. `RenderTargetBitmap` draws it black, so the picture has to be the web engine's own snapshot.
+`scripts/tests/workshop-page-part.test.sh` runs the script on a small model of a page, without a browser. `tests/ui-checks/workshop-mark.sh` does the whole task on a
+real page in a scratch Sindri, with real mouse presses. It goes red when the page notices anything, when the picture is not the page, or when a made-up key reaches the card.
