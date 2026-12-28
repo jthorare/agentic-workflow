@@ -63,13 +63,18 @@ internal static class CoastGuard
             return true;
         }
 
-        if (!after || e.ClickCount % 2 != 0 || e.Source is not Visual on || TopLevel.GetTopLevel(on) is not { } root)
+        return after && e.ClickCount % 2 == 0 && PressAgain(e);
+    }
+
+    // why: a press right after the stopping one, in its place, is the second of a double tap to Avalonia, which then times no long press and
+    // raises no tap. So it is made again as a first press, once this one is over. The result says that this one is nobody's.
+    private static bool PressAgain(PointerPressedEventArgs e)
+    {
+        if (e.Source is not Visual on || TopLevel.GetTopLevel(on) is not { } root)
         {
             return false;
         }
 
-        // why: a press right after the stopping one, in its place, is the second of a double tap to Avalonia, which then times no long press
-        // and raises no tap. So it is made again as a first press, once this one is over.
         var first = new PointerPressedEventArgs(e.Source, e.Pointer, root, e.GetPosition(root), e.Timestamp, e.Properties, e.KeyModifiers);
         Dispatcher.UIThread.Post(
             () =>
