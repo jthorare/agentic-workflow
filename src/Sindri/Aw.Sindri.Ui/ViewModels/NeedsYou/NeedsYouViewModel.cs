@@ -43,6 +43,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject
                 Changed(_listProperties);
             }
         };
+        Seen.LooksApplied += (_, _) => FollowNewWords();
     }
 
     /// <summary>The pulse and seen state of the rows.</summary>
@@ -289,6 +290,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject
         Patch.To(Rows, [.. IsExpanded ? Seen.Rows : Seen.Rows.Take(CurrentCap)]);
         MarkLeadAction();
         HeadFailedRuns();
+        FollowNewWords();
         foreach (var name in names)
         {
             OnChanged(name);

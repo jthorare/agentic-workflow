@@ -44,7 +44,7 @@ trap cleanup EXIT
 
 command -v jq >/dev/null 2>&1 || setup_fail "jq is needed"
 
-# 1. The control plane with items and requests (rows in Needs you, so Mark all read is offered).
+# 1. The control plane with items and requests (requests are "new" rows in Needs you, so Mark all read is offered).
 bash "$FIXTURE" up >"$OUT/up.log" 2>&1 || setup_fail "sindri-ui-fixture up"
 bash "$FIXTURE" items --large >"$OUT/items.log" 2>&1 || setup_fail "sindri-ui-fixture items --large"
 

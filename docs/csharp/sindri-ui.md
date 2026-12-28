@@ -777,9 +777,10 @@ and the tests read their expected values from the recorded goldens under `tests/
   focused (`HomePage` reports focus in a row to `Seen.Watch`; the tracker's timers hop to the UI thread before anything bound changes), and a row under the pointer
   holds new rows (`NeedsYou.PointerOver`). The pulse moves the row's background between `Brush.AttentionSoft` and `Brush.Surface1`, never its opacity (text
   contrast, WCAG 1.4.3); a failure keeps a steady attention tint, a calm row a subtle `Brush.Surface2` one; a stale row has a muted background; a row that
-  arrives after the first list slides in over 180 ms (never under reduced motion). Mark all read (`Shift+A`) takes the "new" mark off every row and offers Undo for 5 min (it waits while the
+  arrives after the first list slides in over 180 ms (never under reduced motion). Mark all read (`Shift+A`) takes the word "new" off the rows on screen and offers Undo for 5 min (it waits while the
   Undo button has focus or the pointer): the panel header shows "N marked read · Undo" (the button is named "Undo mark all read", a plain
   tab stop; a polite live region, `NeedsYouSeenLive`, speaks the line once when it is offered; focus on Undo moves on when the offer goes).
+  The button shows only while a row on screen says "new", and N counts the words that go. Failed runs and other colour rows never say "new": a list of only those has no button.
   No row leaves the list, and nothing is sent to Sindri. The words say "read" because "seen" is what takes a failed run off Home: `POST /sindri/workflow-runs/{run}/seen`, sent when its run page opens (#6591).
   The word "new" shows on any unseen pulse row, with motion or without (reduced motion replaces the pulse with a steady tint and an outline, and the word stays); Settings'
   switch reaches the rows through `ShellViewModel.ApplyAppearance` like the text scale.

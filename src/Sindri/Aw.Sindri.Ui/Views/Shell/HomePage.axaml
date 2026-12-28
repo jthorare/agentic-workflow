@@ -110,7 +110,7 @@
                       <TextBlock Classes="caption" Text="{Binding Text.Undo}" />
                     </Button>
                   </StackPanel>
-                  <Button x:Name="MarkAllSeen" Classes="copy" Click="OnMarkAllSeen" IsVisible="{Binding !NeedsYou.IsEmpty}"
+                  <Button x:Name="MarkAllSeen" Classes="copy" Click="OnMarkAllSeen" IsVisible="{Binding NeedsYou.HasNewRows}"
                           AutomationProperties.Name="{Binding Text.MarkAllSeen}">
                     <TextBlock Classes="caption" Text="{Binding Text.MarkAllSeen}" />
                   </Button>
