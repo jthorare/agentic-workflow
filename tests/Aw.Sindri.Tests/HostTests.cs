@@ -1,7 +1,9 @@
 using Aw.Kernel.Services;
 using Aw.Kernel.Telemetry;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
@@ -13,6 +15,7 @@ using Aw.Sindri.Host;
 using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
+using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -32,6 +35,21 @@ public sealed class HostTests : IDisposable
         }
     }
 
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_hosts_ledger_refuses_every_write_while_the_lease_is_paused()
+    {
+        using var provider = Compose().BuildServiceProvider();
+        _ = provider.GetRequiredService<TelemetryRuntime>();   // so the container disposes it, as Program.cs does
+        var held = provider.GetRequiredService<HeldLease>();
+        var grant = new LeaseGrant(FakeProcessProbe.Holder(1), 1, DateTimeOffset.UnixEpoch);
+        held.Hold(grant);
+        _ = held.PauseWrites(grant, DateTimeOffset.UnixEpoch);
+
+        var refused = await provider.GetRequiredService<LedgerDatabase>().BeginWrite(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SindriErrors.LeasePaused.Code, refused.Error.Code);   // why (issue 7057): the container hands the ledger the one held lease
+    }
 
     [Fact, Trait("Lane", "unit")]
     public void Every_registered_service_resolves_in_a_scope()

@@ -11,11 +11,14 @@ namespace Aw.Sindri.Host.Server;
 /// expires; past expiry the process stops too. It stops renewing once a stop is requested, and a renewal that finishes
 /// after a stop cleared the grant, or that the stop cancels in flight, ends quietly: it doesn't bring the grant back, and a release it lost to isn't a loss.
 /// </summary>
-internal sealed partial class LeaseRenewer(ILease lease, HeldLease held, IShutdown shutdown, IExitCode exit, TimeProvider clock, ILogger<LeaseRenewer> log)
+internal sealed partial class LeaseRenewer(ILease lease, HeldLease held, IShutdown shutdown, IExitCode exit, IEndpointFile endpoints, TimeProvider clock, ILogger<LeaseRenewer> log)
     : BackgroundService
 {
+    private readonly IEndpointFile _endpoints = endpoints;   // red: the new epoch is not recorded yet
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _ = _endpoints;
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, shutdown.Stopping);
         while (await Tick(stopping.Token).ConfigureAwait(false))
         {

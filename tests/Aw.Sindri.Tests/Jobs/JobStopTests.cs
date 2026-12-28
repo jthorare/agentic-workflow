@@ -32,6 +32,42 @@ public sealed class JobStopTests
     }
 
     [Fact]
+    public async Task A_job_that_ends_while_the_writes_are_paused_records_its_end_when_they_open_again()
+    {
+        await using var runtime = new RealJobRuntime();
+        var grant = await runtime.H.HoldLease();
+        _ = await runtime.Start(new ProbeJobRequest("stubborn"), A.Caller().Human().Build());
+        await runtime.Latch.Entered.Task.WaitAsync(Token);
+
+        Assert.True(runtime.H.Held.PauseWrites(grant, runtime.H.Clock.GetUtcNow()));
+        _ = runtime.Latch.Release.TrySetResult();   // the work ends now, and nothing can be saved
+        _ = await Task.WhenAny(runtime.Runner.Idle(), Task.Delay(TimeSpan.FromMilliseconds(300), Token));
+        Assert.False(Wrote(runtime, EventTypes.JobFinished));
+        var next = (await runtime.H.Store.Reclaim(grant, Token)).Value;
+        Assert.True(runtime.H.Held.ResumeWrites(next, runtime.H.Clock.GetUtcNow()));
+        await runtime.Quiesce();
+
+        // why (issue 7057): no restart follows a pause, so no recovery would end this job, and it would show as running for good
+        Assert.Equal([next.Epoch], runtime.Events.Where(static e => string.Equals(e.Envelope.Type, EventTypes.JobFinished, StringComparison.Ordinal)).Select(static e => e.Epoch));
+    }
+
+    [Fact]
+    public async Task A_stop_in_a_pause_ends_a_job_that_waits_to_record_its_end()
+    {
+        await using var runtime = new RealJobRuntime();
+        var grant = await runtime.H.HoldLease();
+        _ = await runtime.Start(new ProbeJobRequest("stubborn"), A.Caller().Human().Build());
+        await runtime.Latch.Entered.Task.WaitAsync(Token);
+        Assert.True(runtime.H.Held.PauseWrites(grant, runtime.H.Clock.GetUtcNow()));
+        _ = runtime.Latch.Release.TrySetResult();
+
+        runtime.Shutdown.Request();
+        await runtime.Quiesce();
+
+        Assert.False(Wrote(runtime, EventTypes.JobFinished));
+    }
+
+    [Fact]
     public async Task Lease_lost_cancels_jobs()
     {
         await using var runtime = new RealJobRuntime();
@@ -39,7 +75,7 @@ public sealed class JobStopTests
         _ = await runtime.Start(new EchoJobRequest(Lines: 100, DelayMs: 100), A.Caller().Human().Build());
         _ = await runtime.H.Store.Release(grant, Token);   // the row no longer names this holder: renewing is SND-LEASE-002
         var clock = new SteppedClock(runtime.H.Clock);
-        using var renewer = new LeaseRenewer(new ScriptedLease(runtime.H.Store), runtime.H.Held, runtime.Shutdown, new FakeExitCode(), clock, new ListLogger<LeaseRenewer>());
+        using var renewer = new LeaseRenewer(new ScriptedLease(runtime.H.Store), runtime.H.Held, runtime.Shutdown, new FakeExitCode(), new InMemoryEndpointFile(), clock, new ListLogger<LeaseRenewer>());
         await renewer.StartAsync(Token);
 
         await clock.Step(LeaseTiming.RenewEvery);

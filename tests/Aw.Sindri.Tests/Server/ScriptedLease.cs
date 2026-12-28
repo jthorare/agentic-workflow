@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Lease;
 namespace Aw.Sindri.Tests.Server;
 
 /// <summary>
-/// A lease whose renewals answer with <see cref="RenewError"/> when it is set, and counts them. <see cref="BeforeRenew"/>
+/// A lease whose renewals and reclaims answer with <see cref="RenewError"/> when it is set, and counts them. <see cref="BeforeRenew"/>
 /// runs first, so a test can put a stop in the middle of a renewal; <see cref="BeforeRelease"/> runs before a release.
 /// </summary>
 internal sealed class ScriptedLease(ILease inner) : ILease
@@ -34,6 +34,9 @@ internal sealed class ScriptedLease(ILease inner) : ILease
 
         return RenewError is { } error ? error : await inner.Renew(grant, cancellationToken).ConfigureAwait(false);
     }
+
+    public async ValueTask<Result<LeaseGrant>> Reclaim(LeaseGrant expired, CancellationToken cancellationToken) =>
+        RenewError is { } error ? error : await inner.Reclaim(expired, cancellationToken).ConfigureAwait(false);
 
     public ValueTask<Result<Unit>> Release(LeaseGrant grant, CancellationToken cancellationToken)
     {

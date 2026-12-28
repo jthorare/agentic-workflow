@@ -1,5 +1,9 @@
+using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Testing;
 
@@ -8,10 +12,12 @@ namespace Aw.Sindri.Tests.Server;
 /// <summary>The renewer on the fake clock: each step advances one renewal interval and waits for that renewal.</summary>
 public sealed class LeaseRenewerTests : IDisposable
 {
+    private static readonly Error _busy = SindriErrors.LedgerUnavailable.With("database is locked");
     private readonly SliceHarness _h = new();
     private readonly FakeShutdown _shutdown = new();
     private readonly FakeExitCode _exit = new();
     private readonly ListLogger<LeaseRenewer> _log = new();
+    private readonly InMemoryEndpointFile _endpoints = new();
     private readonly ScriptedLease _lease;
     private readonly SteppedClock _clock;
     private LeaseRenewer? _running;
@@ -56,20 +62,99 @@ public sealed class LeaseRenewerTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Another_renewal_error_is_retried_until_the_grant_expires()
+    public async Task A_busy_ledger_is_retried_until_the_grant_expires_and_then_pauses_the_writes()
     {
         var grant = await _h.HoldLease();
-        _lease.RenewError = SindriErrors.LedgerUnavailable.With("database is locked");
+        _lease.RenewError = _busy;
 
         await Run(steps: 2);   // 20 s and 40 s: the 60 s grant still stands
         var heldWhileRetrying = _h.Held.Current;
-        var stoppedEarly = _shutdown.Requested;
+        var pausedEarly = _h.Held.IsPaused;
         await Step();          // 60 s: expired
 
         Assert.Equal(grant, heldWhileRetrying);
-        Assert.False(stoppedEarly);
-        Assert.True(_shutdown.Requested);
+        Assert.False(pausedEarly);
+        Assert.True(_h.Held.IsPaused);
         Assert.Null(_h.Held.Current);
+        Assert.False(_shutdown.Requested);   // why (issue 7057): nobody else took the lease, the only writer was slow
+        Assert.Equal(0, _exit.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task After_a_pause_it_goes_on_under_a_new_epoch_and_the_old_one_writes_nothing()
+    {
+        var old = await _h.HoldLease();
+        _ = await _endpoints.Write(new ControlEndpoint(new Uri("http://127.0.0.1:7499"), old.Holder.Pid, old.Epoch), Token);
+        _lease.RenewError = _busy;
+        await Run(steps: 3);
+        await Step(LeaseTiming.ReclaimEvery);   // still busy
+        var stillPaused = _h.Held.IsPaused;
+
+        _lease.RenewError = null;
+        await Step(LeaseTiming.ReclaimEvery);
+
+        Assert.True(stillPaused);
+        Assert.False(_h.Held.IsPaused);
+        Assert.Equal(old.Epoch + 1, _h.Held.Current!.Epoch);   // why: the pause ended, so a grant is held
+        Assert.Equal(old.Epoch + 1, (await _endpoints.Read(Token)).Value!.Epoch);   // why: the test wrote the record
+        Assert.False(_shutdown.Requested);
+        Assert.Equal(SindriErrors.LeaseStale.Code, (await _h.Store.Append(Entry("old"), old, Token)).Error.Code);
+        Assert.True((await _h.Store.Append(Entry("new"), _h.Held.Current, Token)).IsSuccess);
+        Assert.Equal([old.Epoch + 1], _h.Store.Events.Select(static e => e.Epoch));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]
+    [InlineData(true)]   // it let go again before this process looked
+    public async Task Another_host_that_took_the_lease_in_the_pause_stops_the_process(bool released)
+    {
+        var mine = (await _h.Store.Acquire(FakeProcessProbe.Remote(400), Token)).Value;   // another machine, as the other host sees it
+        _h.Held.Hold(mine);
+        _lease.RenewError = _busy;
+        await Run(steps: 3);
+        var theirs = (await _h.Store.Acquire(_h.Probe.Self(), Token)).Value;
+        if (released)
+        {
+            _ = await _h.Store.Release(theirs, Token);
+        }
+
+        _lease.RenewError = null;
+        await Step(LeaseTiming.ReclaimEvery);
+
+        Assert.True(_shutdown.Requested);
+        Assert.Equal(1, _exit.Code);
+        Assert.Null(_h.Held.Current);
+        Assert.True(_h.Held.IsPaused);   // why: nothing is written on the way out either
+        var row = (await _h.Store.Read(Token)).Value;
+        Assert.Equal((theirs.Holder, theirs.Epoch), (row!.Holder, row.Epoch));   // why: the other host's row is there, untouched
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stop_by_a_person_in_the_pause_stays_a_stop()
+    {
+        var grant = await _h.HoldLease();
+        _lease.RenewError = _busy;
+        await Run(steps: 3);
+
+        _lease.RenewError = null;
+        _shutdown.Request();
+        await _running!.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10), Token);   // why: Run started the renewer, so both are set
+        _h.Clock.Advance(LeaseTiming.ReclaimEvery * 2);
+
+        Assert.Null(_h.Held.Current);
+        Assert.Equal(0, _exit.Code);
+        Assert.Equal(grant.Epoch, (await _h.Store.Read(Token)).Value!.Epoch);   // why: HoldLease wrote the row
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_ledger_this_build_does_not_know_still_stops_the_process()
+    {
+        _ = await _h.HoldLease();
+        _lease.RenewError = SindriErrors.LedgerSchema.With("a newer build migrated it");
+
+        await Run(steps: 3);
+
+        Assert.True(_shutdown.Requested);
         Assert.Equal(1, _exit.Code);
     }
 
@@ -141,7 +226,9 @@ public sealed class LeaseRenewerTests : IDisposable
         Assert.Equal(0, _exit.Code);
     }
 
-    private LeaseRenewer Renewer() => new(_lease, _h.Held, _shutdown, _exit, _clock, _log);
+    private LeaseRenewer Renewer() => new(_lease, _h.Held, _shutdown, _exit, _endpoints, _clock, _log);
+
+    private LedgerEntry Entry(string key) => _h.Events.Entry(EventTypes.ProcessStopped, new ProcessStopped(1, 1, StopReason.Signal), key);
 
     private async Task Run(int steps)
     {
@@ -154,9 +241,11 @@ public sealed class LeaseRenewerTests : IDisposable
     }
 
     /// <summary>One renewal interval, then waits until the renewer finished that tick (armed the next, stopped, or returned).</summary>
-    private async Task Step()
+    private Task Step() => Step(LeaseTiming.RenewEvery);
+
+    private async Task Step(TimeSpan by)
     {
-        await _clock.Step(LeaseTiming.RenewEvery);
+        await _clock.Step(by);
         await _clock.Armed(() => _shutdown.Requested || _running?.ExecuteTask?.IsCompleted == true);
     }
 }
