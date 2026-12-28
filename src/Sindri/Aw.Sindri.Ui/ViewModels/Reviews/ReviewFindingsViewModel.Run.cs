@@ -44,25 +44,36 @@ internal sealed partial class ReviewFindingsViewModel
     {
         var workflow = await api.Workflow(url, Slug, cancellationToken).ConfigureAwait(true);
         Notice = TurnsOn(workflow) ? Labels.ReviewTurnsOn : Labels.ReviewCost;
-        // why: a run that isn't over wins, however many ended runs are newer; only without one is the newest ended review looked for
-        if (await WatchFirst(url, await api.WorkflowRunsGoing(url, Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true)
-            || await WatchFirst(url, await api.WorkflowRuns(url, Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true))
+        // why: a run that isn't over wins, however many ended runs are newer; only without one is the newest ended review looked for.
+        // While such a run can't be read it may be this pull request's, so the button stays off and it is asked for again.
+        var found = await WatchFirst(url, await api.WorkflowRunsGoing(url, Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
+        while (found is null)
+        {
+            Status = Labels.ReviewRunUnread;
+            await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(true);
+            found = await WatchFirst(url, await api.WorkflowRunsGoing(url, Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
+        }
+
+        if (found is true || await WatchFirst(url, await api.WorkflowRuns(url, Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true) is true)
         {
             return;
         }
 
-        if (string.Equals(Status, Labels.ReviewRunRunning, StringComparison.Ordinal))
+        if (string.Equals(Status, Labels.ReviewRunRunning, StringComparison.Ordinal) || string.Equals(Status, Labels.ReviewRunUnread, StringComparison.Ordinal))
         {
             Status = string.Empty;   // why: no run that could be read runs, so the page doesn't say that one does
         }
     }
 
-    // Shows, and watches to its end, the first of these runs that is of this pull request; false when the list or those runs can't be read or none is.
-    private async Task<bool> WatchFirst(Uri url, Result<WorkflowRunList> runs, CancellationToken cancellationToken)
+    // Shows, and watches to its end, the first of these runs that is of this pull request (true). False: none is, or the list can't be read.
+    // Null: none that could be read is, and one couldn't be read.
+    private async Task<bool?> WatchFirst(Uri url, Result<WorkflowRunList> runs, CancellationToken cancellationToken)
     {
+        var unread = false;
         foreach (var row in runs.IsError ? [] : runs.Value.Runs.Take(RunsLookedAt))
         {
             var run = await api.WorkflowRun(url, row.Id, cancellationToken).ConfigureAwait(true);
+            unread |= run.IsError;
             if (run.IsSuccess && string.Equals(ReviewRunResult.PullOf(run.Value), _pull, StringComparison.OrdinalIgnoreCase))
             {
                 await Watch(url, run.Value, cancellationToken).ConfigureAwait(true);
@@ -70,7 +81,7 @@ internal sealed partial class ReviewFindingsViewModel
             }
         }
 
-        return false;
+        return unread ? null : false;
     }
 
     private async Task StartOne(Uri url, CancellationToken cancellationToken)

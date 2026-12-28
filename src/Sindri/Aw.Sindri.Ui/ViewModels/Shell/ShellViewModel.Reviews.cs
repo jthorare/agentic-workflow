@@ -78,7 +78,7 @@ internal sealed partial class ShellViewModel
         }
         else if (to == PageId.Reviews && ReviewPageOpen)
         {
-            ReviewPage.Findings.Resume();
+            ReviewPage.Return();
         }
     }
 
