@@ -17,7 +17,7 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(EndedTogether))]
     private void InitEndedTogether()
     {
-        EndedTogether = new EndedTogetherViewModel(Health.ApiUrl, _api, _clock, count => ShowToast(new ToastMessage(Labels.ComingBack(count))))
+        EndedTogether = new EndedTogetherViewModel(Health.ApiUrl, _api, _clock, text => ShowToast(new ToastMessage(text)))
         {
             Dismissed = group => Remember(p => p with { EndedTogetherDismissed = group }),
         };

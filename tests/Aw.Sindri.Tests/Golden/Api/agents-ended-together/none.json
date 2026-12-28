@@ -2,5 +2,9 @@
   "ended": 0,
   "at": null,
   "terminalsClosed": false,
-  "cards": []
+  "cards": [],
+  "coming": 0,
+  "back": 0,
+  "failed": [],
+  "staying": []
 }

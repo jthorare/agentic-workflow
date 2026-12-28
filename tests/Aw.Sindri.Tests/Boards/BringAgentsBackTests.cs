@@ -88,7 +88,8 @@ public sealed class BringAgentsBackTests
         Assert.All(_wakes.Added, static w => Assert.Equal(
             ("together", "You and 1 other agent ended at 2026-01-01 00:00 UTC because your terminals were closed, so look at the state of your work before you go on with it."), (w.Source, w.Payload)));
 
-        Assert.Equal(0, (await Read()).Ended);
+        var asked = await Read();
+        Assert.Equal((2, 2, 0, 0), (asked.Ended, asked.Coming, asked.Back, asked.Cards.Count));
         Assert.Empty((await Press(line.At.Value)).Value.Cards);
         Assert.Equal(2, _wakes.Added.Count);
     }
@@ -111,6 +112,54 @@ public sealed class BringAgentsBackTests
         var line = await Read();
 
         Assert.Equal((4, atWork.Card), (line.Ended, Assert.Single(line.Cards)));
+        Assert.Equal(["2 were on finished cards", "1 comes back only with Resume on its card"], line.Staying);
+    }
+
+    // what became of the first agent's message, and what the line says then
+    [Theory]
+    [InlineData(CardWakeState.Delivered, 0, 1, 1, 0, 0)]
+    [InlineData(CardWakeState.Dispatched, 0, 2, 0, 0, 0)]
+    [InlineData(CardWakeState.Uncertain, 0, 1, 0, 1, 0)]
+    [InlineData(CardWakeState.Waiting, CardWake.MaxTries, 1, 0, 1, 0)]
+    [InlineData(CardWakeState.Cancelled, 0, 1, 0, 0, 1)]
+    public async Task After_the_press_the_line_says_who_is_back_and_who_is_not(CardWakeState state, int tries, int coming, int back, int failed, int staying)
+    {
+        var (first, second) = (await Agent(), await Agent());
+        await End(first.Launch);
+        await End(second.Launch);
+        _ = await Press((await Read()).At!.Value);   // why: a line with agents names its time
+        var kept = _wakes.Added.Single(w => w.Card == first.Card);
+        _wakes.Lines.Add(new CardWake(kept.Card, kept.Request, kept.Hash, kept.Payload, state) { Tries = tries });
+
+        var line = await Read();
+
+        Assert.Equal((coming, back, failed, staying), (line.Coming, line.Back, line.Failed.Count, line.Staying.Count));
+        Assert.All(line.Failed, static title => Assert.StartsWith("Card ", title, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_line_with_nobody_for_the_button_still_says_why_they_stay()
+    {
+        var (first, second) = (await Agent(agent: "codex"), await Agent(agent: "codex"));
+        await End(first.Launch);
+        await End(second.Launch);
+
+        var line = await Read();
+
+        Assert.Equal((2, 0, "2 come back only with Resume on their cards"), (line.Ended, line.Cards.Count, Assert.Single(line.Staying)));
+    }
+
+    [Fact]
+    public async Task An_agent_whose_card_has_a_waiting_message_comes_back_for_that_one()
+    {
+        var (first, second) = (await Agent(), await Agent());
+        await End(first.Launch);
+        await End(second.Launch);
+        _wakes.Waiting.Add(new CardWake(first.Card, "other", "hash", "Go on", CardWakeState.Waiting));
+
+        var line = await Read();
+
+        Assert.Equal(0, line.Ended);   // why: the fake answers every card with this message, so nobody is left for the button and no person is needed
     }
 
     [Fact]

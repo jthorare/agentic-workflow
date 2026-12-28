@@ -428,7 +428,7 @@ internal sealed partial class FakeSindriApi
 
         BroughtBack.Add(body);
         var cards = EndedTogether.Cards;
-        EndedTogether = new EndedAgentsView();
+        EndedTogether = EndedTogether with { Cards = [], Coming = cards?.Count ?? 0 };
         return Task.FromResult<Result<BringAgentsBackResult>>(new BringAgentsBackResult(cards));
     }
 

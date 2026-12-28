@@ -1646,13 +1646,15 @@ owner runs `sindri board card reply <card> --release <uuid>` with the request id
 ### Agents that ended together
 
 When the terminals of many agents close at the same moment, or the computer restarts, Home and the board show one line: "31 agents ended at 04:57, because their
-terminals were closed. 12 of them were at work." One button brings those 12 back, and "Not now" takes the line away. `sindri board card wake --together` does the
-same as the button. `GET /sindri/agents/ended-together` reads the line and starts nothing.
+terminals were closed. 12 can come back. The others: 18 were on finished cards, 1 comes back only with Resume on its card." One button brings those 12 back, and
+"Not now" takes the line away. After the press the line says how many are back, how many are still to come, and which card's agent did not come back. The line goes
+away when all are back and no agent needs you. `sindri board card wake --together` does the same as the button. Run it again to read how far it is.
+`GET /sindri/agents/ended-together` reads the line and starts nothing.
 
 - Agents ended together when each one ended at most 10 seconds after the one before, in the last 24 hours. One agent alone makes no line.
 - Only an agent that lost its terminal, or that Sindri lost, counts. One that finished, that a person ended or that Sindri stopped does not.
 - An agent comes back when its card is neither finished nor merged and its conversation can go on. Agents other than Claude Code come back by the button on
   their own card.
 - 3 agents start at a time. None starts while less memory is free than `workflow.agent.minFreeMemory`. The others wait and follow by themselves.
-- Each agent gets one sentence that says what happened. A second press sends nothing.
+- Each agent gets one sentence that says what happened. A second press sends nothing, and the answer says so.
 - Only a person may press. Sindri refuses an agent session and a paired device.

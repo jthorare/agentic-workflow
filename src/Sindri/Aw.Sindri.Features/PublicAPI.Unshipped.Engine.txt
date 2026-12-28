@@ -188,6 +188,14 @@ Aw.Sindri.Features.Boards.GetEndedAgentsResponse.TerminalsClosed.get -> bool
 Aw.Sindri.Features.Boards.GetEndedAgentsResponse.TerminalsClosed.init -> void
 Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Cards.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>!
 Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Cards.init -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Coming.get -> int
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Coming.init -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Back.get -> int
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Back.init -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Failed.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Failed.init -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Staying.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Staying.init -> void
 Aw.Sindri.Features.Boards.GetEndedAgentsResponse.<Clone>$() -> Aw.Sindri.Features.Boards.GetEndedAgentsResponse!
 Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Equals(Aw.Sindri.Features.Boards.GetEndedAgentsResponse? other) -> bool
 override Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Equals(object? obj) -> bool

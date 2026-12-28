@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
@@ -121,5 +122,25 @@ public sealed class BannerLayoutTests : IDisposable
         Inside(window, reason, "the reason");
         Inside(window, Named<Button>(window, "UnreadableRestart"), "Restart Sindri");
         Frame(window, string.Create(CultureInfo.InvariantCulture, $"unreadable-long-{width:0}"));
+    });
+
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(1000)]
+    public Task The_line_about_agents_that_ended_together_wraps_and_keeps_its_buttons_in_the_window(double width) => OnUi(async () =>
+    {
+        _records.Write(A.Record());
+        _server.EndedTogether = new EndedAgentsView(31, A.Noon.AddHours(-1), TerminalsClosed: true, ["a", "b"])
+        {
+            Staying = ["18 were on finished cards", "6 come back only with Resume on their cards", "3 wait until you release a message on their cards", "2 are on hands-off cards"],
+        };
+        var window = await Show(width, static s => s.IsEndedTogetherShown);
+
+        var text = Named<TextBlock>(window, "EndedTogetherText");
+        Assert.True(text.TextLayout.TextLines.Count > 1, string.Create(CultureInfo.InvariantCulture, $"the line is on {text.TextLayout.TextLines.Count} line at {width} px"));
+        Inside(window, text, "the line");
+        Inside(window, Named<Button>(window, "EndedTogetherBringBack"), "the button");
+        Inside(window, Named<Button>(window, "EndedTogetherDismiss"), "Not now");
+        Frame(window, string.Create(CultureInfo.InvariantCulture, $"ended-together-{width:0}"));
     });
 }

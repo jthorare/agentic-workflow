@@ -4,5 +4,11 @@
   "terminalsClosed": true,
   "cards": [
     "crd-golden"
+  ],
+  "coming": 0,
+  "back": 0,
+  "failed": [],
+  "staying": [
+    "1 has no card on a board"
   ]
 }

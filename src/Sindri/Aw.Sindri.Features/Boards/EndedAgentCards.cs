@@ -11,12 +11,12 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// The cards whose agents were at work when many agents ended at once (issue 7063). Left out: a finished or merged card, a card that is hands-off or off its board, an agent that can't
-/// be resumed or comes back only by its own card's button, and one that was asked back before.
+/// The agents that ended at once (issue 7063), each with where it stands: the button brings it back, it was asked, or why it stays. A finished or merged card, a hands-off card,
+/// an agent that comes back only by its own card's button and one that can't be resumed are left alone, and the person reads why.
 /// </summary>
 internal sealed class EndedAgentCards(IViewReader views, CardEndedAgents ended, BoardPullReads pulls, ICardWakes wakes, ISessionSnapshot sessions, TimeProvider clock)
 {
-    /// <summary>The groups with a card to bring back, newest first.</summary>
+    /// <summary>The groups a person has something to read about: first those the button is not done with, newest first.</summary>
     internal async ValueTask<Result<IReadOnlyList<EndedAgentGroup>>> Read(CancellationToken cancellationToken)
     {
         var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
@@ -31,58 +31,74 @@ internal sealed class EndedAgentCards(IViewReader views, CardEndedAgents ended, 
             return Array.Empty<EndedAgentGroup>();
         }
 
-        var cards = await Resumable(cancellationToken).ConfigureAwait(false);
-        if (cards.IsError)
+        var known = await Known(groups, cancellationToken).ConfigureAwait(false);
+        if (known.IsError)
         {
-            return cards.Error;
+            return known.Error;
         }
 
-        return groups.Select(g => new EndedAgentGroup(g, [.. cards.Value.Where(c => g.Launches.Any(l => l.Id == c.Launch))])).Where(static g => g.Cards.Count > 0).ToList();
+        var found = new List<EndedAgentGroup>();
+        foreach (var group in groups)
+        {
+            var agents = new List<EndedAgent>();
+            foreach (var launch in group.Launches)
+            {
+                var card = known.Value.Owners.GetValueOrDefault(launch.Id);
+                var state = await State(launch, card, known.Value, cancellationToken).ConfigureAwait(false);
+                if (state.IsError)
+                {
+                    return state.Error;
+                }
+
+                agents.Add(new EndedAgent(launch, card, state.Value));
+            }
+
+            found.Add(new EndedAgentGroup(group, agents));
+        }
+
+        return found.Where(static g => g.IsShown).OrderByDescending(static g => g.IsOpen).ToList();   // why: the sort is stable, so the newest stays first
     }
 
     /// <summary>The id of the one message that asks this launch's agent back, so a second press sends nothing.</summary>
     internal static string Request(LaunchId launch) => new Guid(SHA256.HashData(Encoding.UTF8.GetBytes("together:" + launch.Value)).AsSpan(0, 16)).ToString("D");
 
-    private async ValueTask<Result<List<EndedAgentCard>>> Resumable(CancellationToken cancellationToken)
+    private async ValueTask<Result<EndedAgentState>> State(LaunchRow launch, BoardCardRow? card, Facts known, CancellationToken cancellationToken)
     {
-        var open = await Open(cancellationToken).ConfigureAwait(false);
-        if (open.IsError)
+        var asked = await wakes.Find(Request(launch.Id), cancellationToken).ConfigureAwait(false);
+        if (asked.IsError || asked.Value is not null)
         {
-            return open.Error;
+            return asked.IsError ? asked.Error : After(asked.Value!, known.Launched.Launches);   // why: not null is checked above
         }
 
-        var launched = await CardLaunches.Read(views, open.Value, sessions.Current, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-        if (launched.IsError)
+        if (card is null)
         {
-            return launched.Error;
+            return EndedAgentState.NoCard;
         }
 
-        var resumable = await ended.Of(views, open.Value, launched.Value, cancellationToken).ConfigureAwait(false);
-        if (resumable.IsError)
+        if (known.Stays(launch, card, ended) is { } stays)
         {
-            return resumable.Error;
+            return stays;
         }
 
-        var found = new List<EndedAgentCard>();
-        foreach (var card in open.Value.Where(c => resumable.Value.TryGetValue(c.Id, out var refusal) && refusal is null))
-        {
-            if (ended.Resumes(launched.Value, card.Id) is { } last && CardAgents.ComesBackUnasked(last.Target.Value))
-            {
-                var asked = await Asked(card.Id, last.Id, cancellationToken).ConfigureAwait(false);
-                if (asked.IsError)
-                {
-                    return asked.Error;
-                }
-
-                found.AddRange(asked.Value ? [] : [new EndedAgentCard(card.Id, card.Title, last.Id)]);
-            }
-        }
-
-        return found;
+        // why: a card with a message that waits already gets its agent back for that one
+        var waiting = await wakes.Open(card.Id, cancellationToken).ConfigureAwait(false);
+        return waiting.IsError ? waiting.Error
+            : waiting.Value.Any(static w => w is { State: CardWakeState.Waiting, Payload.Length: > 0 }) ? EndedAgentState.Message
+            : EndedAgentState.Can;
     }
 
-    // the cards that are not finished, on a board that is there
-    private async ValueTask<Result<List<BoardCardRow>>> Open(CancellationToken cancellationToken)
+    // where an agent stands that was asked back
+    private static EndedAgentState After(CardWake asked, IReadOnlyList<LaunchRow> launches) => asked.State switch
+    {
+        CardWakeState.Delivered => EndedAgentState.Back,
+        CardWakeState.Cancelled or CardWakeState.Released => EndedAgentState.TakenBack,
+        CardWakeState.Uncertain => EndedAgentState.Failed,
+        CardWakeState.Waiting or CardWakeState.Dispatched when asked.Failed || launches.Any(l => l.State == LaunchState.Failed && string.Equals(l.Id.Value, asked.Launch, StringComparison.Ordinal)) => EndedAgentState.Failed,
+        CardWakeState.Waiting or CardWakeState.Dispatched => EndedAgentState.Coming,
+        _ => EndedAgentState.Coming,
+    };
+
+    private async ValueTask<Result<Facts>> Known(IReadOnlyList<AgentsEndedTogether> groups, CancellationToken cancellationToken)
     {
         var boards = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
         if (boards.IsError)
@@ -97,23 +113,72 @@ internal sealed class EndedAgentCards(IViewReader views, CardEndedAgents ended, 
         }
 
         var shown = boards.Value.Where(static b => !b.Archived).ToDictionary(static b => b.Id);
-        var open = cards.Value.Where(c => !c.Archived && shown.TryGetValue(c.Board, out var board) && !BoardDoneColumn.Finished(c.Column, board.Columns)).ToList();
-
-        // why: a card moves to Done only some time after the merge, and never on a board with Auto-move off
-        var closed = await pulls.Closed([.. open.Select(static c => c.PrimaryPr).OfType<string>().Select(BoardSessionScope.NormalPr).Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
-        return open.Where(c => c.PrimaryPr is not { } pr || !closed.TryGetValue(BoardSessionScope.NormalPr(pr), out var pull) || !pull.Merged).ToList();
-    }
-
-    // why: a card with a message that waits already gets its agent back for that one
-    private async ValueTask<Result<bool>> Asked(BoardCardId card, LaunchId launch, CancellationToken cancellationToken)
-    {
-        var before = await wakes.Find(Request(launch), cancellationToken).ConfigureAwait(false);
-        if (before.IsError || before.Value is not null)
+        var there = cards.Value.Where(c => !c.Archived && shown.ContainsKey(c.Board)).ToList();
+        var launched = await CardLaunches.Read(views, there, sessions.Current, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        if (launched.IsError)
         {
-            return before.IsError ? before.Error : true;
+            return launched.Error;
         }
 
-        var waiting = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
-        return waiting.IsError ? waiting.Error : waiting.Value.Any(static w => w.State == CardWakeState.Waiting && w.Payload.Length > 0);
+        var owners = Owners(there, launched.Value, [.. groups.SelectMany(static g => g.Launches).Select(static l => l.Id)]);
+        var open = await Open([.. owners.Values.Distinct().Where(c => !BoardDoneColumn.Finished(c.Column, shown[c.Board].Columns))], cancellationToken).ConfigureAwait(false);
+        var resumable = await ended.Of(views, open, launched.Value, cancellationToken).ConfigureAwait(false);
+        return resumable.IsError ? resumable.Error : new Facts(owners, [.. open.Select(static c => c.Id)], launched.Value, resumable.Value, clock.GetUtcNow());
+    }
+
+    private static Dictionary<LaunchId, BoardCardRow> Owners(List<BoardCardRow> cards, CardLaunches launched, HashSet<LaunchId> wanted)
+    {
+        var owners = new Dictionary<LaunchId, BoardCardRow>();
+        foreach (var card in cards.Where(c => launched.Links.ContainsKey(c.Id)))
+        {
+            foreach (var launch in CardSessionLinks.Follow(launched.Launches, launched.Links[card.Id]).Where(l => wanted.Contains(l.Id)))
+            {
+                _ = owners.TryAdd(launch.Id, card);
+            }
+        }
+
+        return owners;
+    }
+
+    // why: a card moves to Done only some time after the merge, and never on a board with Auto-move off
+    private async ValueTask<List<BoardCardRow>> Open(List<BoardCardRow> cards, CancellationToken cancellationToken)
+    {
+        var closed = await pulls.Closed([.. cards.Select(static c => c.PrimaryPr).OfType<string>().Select(BoardSessionScope.NormalPr).Distinct(StringComparer.Ordinal)], cancellationToken).ConfigureAwait(false);
+        return [.. cards.Where(c => c.PrimaryPr is not { } pr || !closed.TryGetValue(BoardSessionScope.NormalPr(pr), out var pull) || !pull.Merged)];
+    }
+
+    // what one read knows about the cards of all groups
+    private sealed record Facts(
+        IReadOnlyDictionary<LaunchId, BoardCardRow> Owners,
+        HashSet<BoardCardId> Open,
+        CardLaunches Launched,
+        IReadOnlyDictionary<BoardCardId, CardSeatRefusal?> Resumable,
+        DateTimeOffset Now)
+    {
+        /// <summary>Why the button leaves this agent alone, or null.</summary>
+        internal EndedAgentState? Stays(LaunchRow launch, BoardCardRow card, CardEndedAgents ended)
+        {
+            if (!Open.Contains(card.Id))
+            {
+                return EndedAgentState.Done;
+            }
+
+            if (card.HandsOff)
+            {
+                return EndedAgentState.HandsOff;
+            }
+
+            if (CardSessionLinks.Follow(Launched.Launches, Launched.Links[card.Id]).Any(l => CardLaunches.Alive(l, Now)))
+            {
+                return EndedAgentState.Works;
+            }
+
+            if (!Resumable.TryGetValue(card.Id, out var refusal) || ended.Resumes(Launched, card.Id)?.Id != launch.Id)
+            {
+                return EndedAgentState.NoResume;
+            }
+
+            return refusal is not null ? EndedAgentState.Held : CardAgents.ComesBackUnasked(launch.Target.Value) ? null : EndedAgentState.OwnButton;
+        }
     }
 }

@@ -4,14 +4,14 @@ using Aw.Sindri.Ui.Api.Boards;
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 
 /// <summary>
-/// The one line on Home and on the board that says many agents ended at once, with the button that brings back those that were at work (issue 7063).
-/// It goes away when nothing is left to bring back, or when the person said "Not now" to these agents.
+/// The one line on Home and on the board that says many agents ended at once, with the button that brings back those that can (issue 7063). After the press it says how many are back,
+/// and who is not. It goes away when all are back and nobody needs the person, or when the person said "Not now" to these agents.
 /// </summary>
 /// <param name="url">The API's address, or null while Sindri isn't reached.</param>
 /// <param name="api">The API.</param>
 /// <param name="clock">The clock.</param>
-/// <param name="done">Told how many agents come back.</param>
-internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, TimeProvider clock, Action<int> done) : ObservableObject
+/// <param name="say">Says one sentence that outlives the line.</param>
+internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, TimeProvider clock, Action<string> say) : ObservableObject
 {
     /// <summary>How long after an event the line is read once more: Sindri takes a moment to be sure that an agent is gone.</summary>
     internal static readonly TimeSpan Settle = TimeSpan.FromSeconds(15);
@@ -19,11 +19,12 @@ internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, Tim
     private EndedAgentsView _shown = new();
     private string? _dismissed;
     private bool _waits;
+    private CancellationToken _life;
 
     /// <summary>Told which agents the person said "Not now" to, to remember it.</summary>
     internal Action<string>? Dismissed { get; init; }
 
-    /// <summary>True while there are agents to bring back.</summary>
+    /// <summary>True while there is something to say.</summary>
     public bool HasAgents { get; private set => Set(ref field, value); }
 
     /// <summary>What happened.</summary>
@@ -32,8 +33,11 @@ internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, Tim
     /// <summary>The button's words.</summary>
     public string Button { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>True while the button can bring an agent back.</summary>
+    public bool CanBringBack { get; private set => Set(ref field, value); }
+
     /// <summary>The other button's words.</summary>
-    public string DismissText { get; } = Labels.EndedTogetherDismiss;
+    public string DismissText { get; private set => Set(ref field, value); } = Labels.EndedTogetherDismiss;
 
     /// <summary>Why the press did nothing, or empty.</summary>
     public string Problem { get; private set => Set(ref field, value); } = string.Empty;
@@ -49,10 +53,20 @@ internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, Tim
         Show(_shown);
     }
 
-    /// <summary>Reads the line now, and once more after <see cref="Settle"/>.</summary>
+    /// <summary>Reads the line now, once more after <see cref="Settle"/>, and then on while agents are still to come.</summary>
     internal async Task Follow(CancellationToken cancellationToken)
     {
-        await Read(cancellationToken).ConfigureAwait(true);
+        _life = cancellationToken;
+        if (!IsSending)
+        {
+            await Read(cancellationToken).ConfigureAwait(true);
+        }
+
+        ReadAgain(cancellationToken);
+    }
+
+    private void ReadAgain(CancellationToken cancellationToken)
+    {
         if (!_waits)
         {
             _waits = true;
@@ -64,8 +78,12 @@ internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, Tim
     {
         try
         {
-            await Task.Delay(Settle, clock, cancellationToken).ConfigureAwait(true);
-            await Read(cancellationToken).ConfigureAwait(true);
+            do
+            {
+                await Task.Delay(Settle, clock, cancellationToken).ConfigureAwait(true);
+                await Read(cancellationToken).ConfigureAwait(true);
+            }
+            while (_shown.Coming > 0);
         }
         catch (OperationCanceledException)
         {
@@ -80,13 +98,13 @@ internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, Tim
     // why: a failed read, as from an older Sindri without the route, keeps what is shown
     private async Task Read(CancellationToken cancellationToken)
     {
-        if (!IsSending && url() is { } address && await api.EndedAgents(address, cancellationToken).ConfigureAwait(true) is { IsSuccess: true } read)
+        if (url() is { } address && await api.EndedAgents(address, cancellationToken).ConfigureAwait(true) is { IsSuccess: true } read)
         {
             Show(read.Value);
         }
     }
 
-    /// <summary>Brings back the agents that were at work.</summary>
+    /// <summary>Asks the agents back that can come back, and says how far that is.</summary>
     internal async Task BringBack(CancellationToken cancellationToken)
     {
         if (IsSending || url() is not { } address || _shown.At is not { } at)
@@ -105,8 +123,13 @@ internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, Tim
                 return;
             }
 
-            Show(new EndedAgentsView());
-            done(sent.Value.Cards?.Count ?? 0);
+            if (sent.Value.Cards is not { Count: > 0 })
+            {
+                say(Labels.EndedTogetherNobody);
+            }
+
+            await Read(cancellationToken).ConfigureAwait(true);
+            ReadAgain(_life);
         }
         finally
         {
@@ -128,14 +151,16 @@ internal sealed class EndedTogetherViewModel(Func<Uri?> url, ISindriApi api, Tim
     private void Show(EndedAgentsView view)
     {
         _shown = view;
-        var atWork = view.Cards?.Count ?? 0;
-        var shows = atWork > 0 && view.At is not null && !string.Equals(Group(view), _dismissed, StringComparison.Ordinal);
+        var count = view.Cards?.Count ?? 0;
+        var shows = view.Ended > 0 && view.At is not null && !string.Equals(Group(view), _dismissed, StringComparison.Ordinal);
         if (shows && view.At is { } at)
         {
-            Text = Labels.EndedTogether(view.Ended, atWork, TimeZoneInfo.ConvertTime(at, clock.LocalTimeZone), clock.GetLocalNow(), view.TerminalsClosed);
-            Button = Labels.BringBackAgents(atWork);
+            Text = Labels.EndedTogether(view, TimeZoneInfo.ConvertTime(at, clock.LocalTimeZone), clock.GetLocalNow());
+            Button = Labels.BringBackAgents(count);
+            DismissText = count > 0 ? Labels.EndedTogetherDismiss : Labels.EndedTogetherHide;
         }
 
+        CanBringBack = shows && count > 0;
         HasAgents = shows;
         if (!shows)
         {

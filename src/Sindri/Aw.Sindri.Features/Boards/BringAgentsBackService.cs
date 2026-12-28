@@ -37,16 +37,17 @@ internal sealed class BringAgentsBackService(EndedAgentCards cards, ICardWakes w
 
         var text = Text(group.Ended);
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-        foreach (var card in group.Cards)
+        foreach (var agent in group.Can)
         {
-            var kept = await wakes.Add(new NewCardWake(card.Card, EndedAgentCards.Request(card.Launch), hash, text, TogetherPace.Source) { Actor = caller.Actor, Launch = card.Launch.Value }, cancellationToken).ConfigureAwait(false);
+            // why: only an agent with a card can come back
+            var kept = await wakes.Add(new NewCardWake(agent.Card!.Id, EndedAgentCards.Request(agent.Launch.Id), hash, text, TogetherPace.Source) { Actor = caller.Actor, Launch = agent.Launch.Id.Value }, cancellationToken).ConfigureAwait(false);
             if (kept.IsError)
             {
                 return kept.Error;
             }
         }
 
-        return new BringAgentsBackResponse([.. group.Cards.Select(static c => c.Card)]);
+        return new BringAgentsBackResponse(group.Cards);
     }
 
     private static string Text(AgentsEndedTogether ended) => string.Create(

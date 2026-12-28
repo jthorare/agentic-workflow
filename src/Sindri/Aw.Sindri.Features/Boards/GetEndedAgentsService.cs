@@ -15,7 +15,13 @@ internal sealed class GetEndedAgentsService(EndedAgentCards cards) : IService<Ge
         }
 
         return read.Value is [var newest, ..]
-            ? new GetEndedAgentsResponse(newest.Ended.Launches.Count, newest.Ended.At, newest.Ended.Closed, [.. newest.Cards.Select(static c => c.Card)])
+            ? new GetEndedAgentsResponse(newest.Ended.Launches.Count, newest.Ended.At, newest.Ended.Closed, newest.Cards)
+            {
+                Coming = newest.Count(EndedAgentState.Coming),
+                Back = newest.Count(EndedAgentState.Back),
+                Failed = newest.Failed,
+                Staying = newest.Staying,
+            }
             : new GetEndedAgentsResponse(0, At: null, TerminalsClosed: false, []);
     }
 }

@@ -2,7 +2,6 @@ using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
 
 namespace Aw.Sindri.Host.Commands;
@@ -17,7 +16,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdin">Where '--stdin' reads the text from; the default is the console.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Piped, 'board card agent' asks for the fenced seat.</param>
-internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
+internal sealed partial class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity>] [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"
@@ -102,35 +101,6 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
             ? await output.Raw(sent.Body, code).ConfigureAwait(false)
             : await output.Text($"{woken.Outcome} {woken.Card.Value} {woken.Request}{(woken.Note is null ? string.Empty : "  " + woken.Note)}\n", code).ConfigureAwait(false);
     }
-
-    // the button on Home: the agents that ended at the same moment and were at work
-    private async Task<int> Together(BoardCardArgs parsed, CancellationToken ct)
-    {
-        var read = await client.GetView<GetEndedAgentsResponse>("/sindri/agents/ended-together", ct).ConfigureAwait(false);
-        if (read.IsError)
-        {
-            return await output.Error(read.Error).ConfigureAwait(false);
-        }
-
-        if (read.Value.Value.At is not { } at)
-        {
-            return parsed.Has("--json")
-                ? await output.Raw("""{"cards":[]}"""u8.ToArray(), 0).ConfigureAwait(false)
-                : await output.Text("no agents to bring back\n", 0).ConfigureAwait(false);
-        }
-
-        var back = await client.Post<BringAgentsBackRequest, BringAgentsBackResponse>("/sindri/agents/bring-back", new BringAgentsBackRequest(at), ct).ConfigureAwait(false);
-        if (back.IsError)
-        {
-            return await output.Error(back.Error).ConfigureAwait(false);
-        }
-
-        return parsed.Has("--json")
-            ? await output.Raw(back.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(Back(back.Value.Value.Cards.Count), 0).ConfigureAwait(false);
-    }
-
-    private static string Back(int agents) => agents == 1 ? "1 agent comes back\n" : string.Create(CultureInfo.InvariantCulture, $"{agents} agents come back, a few at a time\n");
 
     private async Task<int> Cancel(string requestId, BoardCardArgs parsed, CancellationToken ct)
     {
