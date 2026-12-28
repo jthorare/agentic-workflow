@@ -115,7 +115,6 @@ internal sealed partial class FakeSindriApi
             }
 
             _standingWrites.Add(body);
-
             var text = body.Text.Trim();
             if (body.Board is { } board)
             {
