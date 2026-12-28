@@ -19,12 +19,12 @@ Off means that nothing listens on the port. `sindri remote off` answers once the
 
 ## Connect a phone
 
-1. Open Sindri on the computer.
-2. In the Sindri mobile app, add the computer with its ssh details: host, user and port.
+The steps, and what to do for each refusal, are in [Pair your phone](../ios/pair-your-phone.md). In short:
 
-The mobile app opens the ssh connection, reads `sindri remote status --json`, pairs through `sindri remote pair --json` and forwards the port. Nobody types a pair code.
+1. Open Sindri on the computer, and turn on Remote Login (macOS) or `sshd` (Linux).
+2. In the Sindri iPhone app, add the computer: a name, the ssh host, user and port, and the login password or the phone's key.
 
-The mobile app has not shipped yet. Until it does, a client that can open an ssh tunnel follows "What a client reads over ssh" below.
+The app opens the ssh connection, reads `sindri remote status --json`, pairs through `sindri remote pair --json` and forwards the port. Nobody types a pair code.
 
 ## What a client reads over ssh
 
