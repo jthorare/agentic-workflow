@@ -1,0 +1,102 @@
+namespace Aw.Redaction.Tests;
+
+/// <summary>Every value is synthetic. A random one is assembled from parts, as in <see cref="Shapes"/>.</summary>
+[Trait("Lane", "unit")]
+public sealed class RecordCleanerTests
+{
+    private const string Out = ScrubResult.SecretFieldText;
+
+    // Random enough to be one that a program made, and of no kind that a rule names.
+    private const string Random = "q7Rk2mX9pL4v" + "T8wZ1cN6bY3h";
+
+    private static readonly RecordCleaner _cleaner = RecordCleaner.Default;
+
+    [Theory]
+    [InlineData("password: hunter2", "password: " + Out)]
+    [InlineData("Password=\"hunter 2\" then", "Password=" + Out + " then")]
+    [InlineData("{\"apiKey\":\"abc123\",\"page\":2}", "{\"apiKey\":" + Out + ",\"page\":2}")]
+    [InlineData("csrf_token=ab12&next=1", "csrf_token=" + Out + "&next=1")]
+    [InlineData("Cookie: sid=abc; theme=dark", "Cookie: " + Out)]
+    [InlineData("> Authorization: Token abc def", "> Authorization: " + Out)]
+    [InlineData("GET /back?code=4abc&page=2 done", "GET /back?code=" + Out + "&page=2 done")]
+    [InlineData("postgres://app:" + "pw@localhost/db", "postgres://" + Out + "@localhost/db")]
+    [InlineData("got " + Random + " back", "got " + Out + " back")]
+    public void Text_takes_a_secret_out(string text, string clean) => Assert.Equal(clean, _cleaner.Text(text).Text);
+
+    [Theory]
+    [InlineData("The sign-in button stays grey after I type my name.")]
+    [InlineData("Failed at src/Components/Checkout2/OrderSummaryPanel.tsx line 40")]
+    [InlineData("commit 0123456789abcdef0123456789abcdef01234567")]
+    [InlineData("order 7f9c24e5-1b1a-4a0b-9d2e-5c3f8a6b1e42 was not found")]
+    [InlineData("GET /items?page=2&sort=name 200 in 14ms")]
+    [InlineData("InternalServerErrorExceptionHandlerMiddleware2 threw")]
+    public void Text_keeps_what_is_no_secret(string text) => Assert.Equal(text, _cleaner.Text(text).Text);
+
+    [Fact]
+    public void Text_runs_the_rules_of_the_redactor() =>
+        Assert.Equal("key [REDACTED:aws-access-key] here", _cleaner.Text("key " + Shapes.Aws("AKIA") + " here").Text);
+
+    [Fact]
+    public void Lines_takes_out_a_key_of_many_lines()
+    {
+        var clean = _cleaner.Lines(["start", .. Shapes.Pem("-----END RSA PRIV" + "ATE KEY-----").Split('\n'), "stop"]).Text;
+
+        Assert.Equal("start\n[REDACTED:private-key]\nstop", clean);
+    }
+
+    [Theory]
+    [InlineData("Content-Type", "application/json", "Content-Type: application/json")]
+    [InlineData("Authorization", "Bearer x", "Authorization: " + Out)]
+    [InlineData("X-Anything-New", "plain", "X-Anything-New: " + Out)]
+    [InlineData("cookie", "sid=abc; theme=dark", "cookie: sid=" + Out + "; theme=" + Out)]
+    [InlineData("Set-Cookie", "sid=abc; Path=/; HttpOnly", "Set-Cookie: sid=" + Out + "; Path=/; HttpOnly")]
+    [InlineData("Cookie", "abcdef", "Cookie: " + Out)]
+    [InlineData("Location", "/done?token=abc", "Location: /done?token=" + Out)]
+    [InlineData("Referer", "http://localhost:3000/a?sig=abc#access_token=x", "Referer: http://localhost:3000/a?sig=" + Out + "#access_token=" + Out)]
+    public void Header_keeps_a_value_only_when_the_name_is_known_to_be_harmless(string name, string value, string clean) =>
+        Assert.Equal(clean, _cleaner.Header(name, value).Text);
+
+    [Theory]
+    [InlineData("http://me:" + "pw@localhost:3000/a", "http://" + Out + "@localhost:3000/a")]
+    [InlineData("/a?page=2&session=abc", "/a?page=2&session=" + Out)]
+    [InlineData("/reset/" + Random + "/done", "/reset/" + Out + "/done")]
+    [InlineData("/a?pass%77ord=abc", "/a?pass%77ord=" + Out)]
+    [InlineData("/a#/home", "/a#/home")]
+    public void Url_keeps_the_names_and_takes_the_secrets(string url, string clean) => Assert.Equal(clean, _cleaner.Url(url).Text);
+
+    [Theory]
+    [InlineData("name=Ada&password=x&remember=true", "name=Ada&password=" + Out + "&remember=true")]
+    [InlineData("state=abc&q=red+shoes&empty=&flag", "state=" + Out + "&q=red+shoes&empty=&flag")]
+    [InlineData("ref=" + Random, "ref=" + Out)]
+    [InlineData("ref=q7Rk2mX9%70L4vT8w" + "Z1cN6bY3h", "ref=" + Out)]
+    public void Form_takes_a_value_by_name_and_by_shape(string pairs, string clean) => Assert.Equal(clean, _cleaner.Form(pairs).Text);
+
+    [Fact]
+    public void Json_takes_a_field_by_name_whatever_it_holds()
+    {
+        var clean = _cleaner.Json("""{"user":"Ada","password":12,"credentials":{"a":"b"},"items":[{"session_id":"s","count":3,"ok":true,"none":null}]}""").Text;
+
+        Assert.Equal($$"""{"user":"Ada","password":"{{Out}}","credentials":"{{Out}}","items":[{"session_id":"{{Out}}","count":3,"ok":true,"none":null}]}""", clean);
+    }
+
+    [Fact]
+    public void Json_takes_a_value_and_a_field_name_by_shape() =>
+        Assert.Equal($$"""{"ref":"{{Out}}","{{Out}}":1,"note":"password: {{Out}}"}""", _cleaner.Json($$"""{"ref":"{{Random}}","{{Random}}":1,"note":"password: hunter2"}""").Text);
+
+    [Theory]
+    [InlineData("{\"password\":\"abc", "{\"password\":" + Out)]
+    [InlineData("password=abc", "password=" + Out)]
+    [InlineData("", "")]
+    public void Json_cleans_what_is_no_JSON_as_text(string body, string clean) => Assert.Equal(clean, _cleaner.Json(body).Text);
+
+    [Fact]
+    public void A_text_that_takes_too_long_is_blocked()
+    {
+        var cleaner = new RecordCleaner(Redactor.Create(TimeSpan.FromTicks(1)));
+
+        Assert.Equal(ScrubResult.BlockedText, cleaner.Text(new string('a', 100_000) + " password=x").Text);
+    }
+
+    [Fact]
+    public void Only_the_cleaner_makes_a_clean_text() => Assert.Empty(typeof(Cleaned).GetConstructors());
+}
