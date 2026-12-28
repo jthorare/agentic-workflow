@@ -53,6 +53,13 @@ public sealed class CliWorkshopVerbsTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false, false, false, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
+    public void Only_a_whole_terminal_counts_as_one(bool input, bool output, bool error, bool terminal) => Assert.Equal(terminal, KeyboardPrompt.AtTerminal(input, output, error));
+
+    [Theory]
     [InlineData("")]
     [InlineData("\n")]
     [InlineData("no\n")]

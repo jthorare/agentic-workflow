@@ -1,0 +1,47 @@
+using System.Diagnostics;
+using Aw.Sindri.Core.Workshop;
+
+namespace Aw.Sindri.Infrastructure.Workshop;
+
+/// <summary>One step of an open run.</summary>
+/// <param name="step">What the file says.</param>
+/// <param name="port">The server's port; null for a command.</param>
+internal sealed class WorkshopLiveStep(WorkshopStep step, int? port) : IDisposable
+{
+    /// <summary>Gets what the file says.</summary>
+    internal WorkshopStep Step { get; } = step;
+
+    /// <summary>Gets the server's port.</summary>
+    internal int? Port { get; } = port;
+
+    /// <summary>Gets the last lines.</summary>
+    internal WorkshopOutput Output { get; } = new();
+
+    /// <summary>Gets or sets where it is.</summary>
+    internal WorkshopStepState State { get; set; }
+
+    /// <summary>Gets or sets what it ended with by itself.</summary>
+    internal int? ExitCode { get; set; }
+
+    /// <summary>Gets when both outputs have been read to their end.</summary>
+    internal Task Printed { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Gets the step's process, once it started.</summary>
+    internal Process? Process { get; private set; }
+
+    /// <summary>Takes the started process and reads what it prints.</summary>
+    /// <param name="process">The process.</param>
+    internal void Attach(Process process)
+    {
+        Process = process;
+        process.StandardInput.Close();
+        Printed = Task.WhenAll(Output.Read(process.StandardOutput), Output.Read(process.StandardError));
+    }
+
+    /// <summary>The step as it may be shown.</summary>
+    /// <param name="mask">Takes settings and secrets out.</param>
+    /// <returns>The step.</returns>
+    internal WorkshopRunStep Show(WorkshopMask mask) => new(Step.Name, Step.Kind, State, Port, ExitCode, [.. Output.Last().Select(mask.Show)]);
+
+    public void Dispose() => Process?.Dispose();
+}

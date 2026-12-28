@@ -1,0 +1,86 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Infrastructure.Workshop;
+
+namespace Aw.Sindri.Tests.Workshop;
+
+/// <summary>Issue 7047: a server's port that another program has, before and after the server starts. The other program is the test itself.</summary>
+[Lane(TestLane.Integration)]
+public sealed class WorkshopPortTests
+{
+    private static readonly string _me = string.Create(CultureInfo.InvariantCulture, $"(process {Environment.ProcessId})");
+
+    [Fact]
+    public async Task A_port_that_is_taken_before_the_server_starts_says_by_whom_and_the_server_does_not_start()
+    {
+        Assert.SkipUnless(Socket.OSSupportsIPv6, "needs ::1");
+        await using var rig = new RunnerRig();
+        var runner = rig.Runner();
+        var run = rig.Start(runner, RunnerRig.Command("wait", "sh", "-c", "until [ -e go ]; do sleep 0.05; done"), RunnerRig.Server(first: "open('started', 'w').close()"));
+        var port = run.Steps[1].Port ?? 0;
+        using var other = new TcpListener(IPAddress.IPv6Loopback, port);
+        other.Start();
+        await File.WriteAllTextAsync(Path.Combine(rig.Worktree, "go"), string.Empty, TestContext.Current.CancellationToken);
+
+        var over = await RunnerRig.Over(runner, run.Id);
+
+        Assert.Equal(WorkshopRunState.Failed, over.State);
+        Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"step 'web': its port {port} is taken by '"), over.Detail, StringComparison.Ordinal);
+        Assert.EndsWith(_me, over.Detail, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(rig.Worktree, "started")));
+    }
+
+    [Fact]
+    public async Task Another_program_that_answers_on_the_port_does_not_make_the_server_ready()
+    {
+        await using var rig = new RunnerRig();
+        var runner = rig.Runner();
+        var run = rig.Start(runner, RunnerRig.Server(first: "time.sleep(600)"));
+        var port = await Started(runner, run);
+        using var other = new AnsweringProgram(port);
+
+        var over = await RunnerRig.Over(runner, run.Id);
+
+        Assert.Equal(WorkshopRunState.Failed, over.State);
+        Assert.EndsWith(_me, over.Detail, StringComparison.Ordinal);
+        Assert.Empty(rig.Marked(run.Id));
+    }
+
+    [Fact]
+    public async Task An_answer_of_another_users_program_does_not_make_the_server_ready()
+    {
+        await using var rig = new RunnerRig();
+        var runner = rig.Runner(processes: new OtherUsersListener(rig.Processes), ready: TimeSpan.FromSeconds(3));
+        var run = rig.Start(runner, RunnerRig.Server(first: "time.sleep(600)"));
+        using var other = new AnsweringProgram(await Started(runner, run));
+
+        var over = await RunnerRig.Over(runner, run.Id);
+
+        Assert.True(other.Answered > 0);
+        Assert.Equal((WorkshopRunState.Failed, WorkshopStepState.Failed), (over.State, over.Steps[0].State));
+        Assert.Contains("didn't answer", over.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_server_whose_process_ended_has_failed_whatever_answers_on_its_port()
+    {
+        await using var rig = new RunnerRig();
+        var runner = rig.Runner(processes: new OtherUsersListener(rig.Processes));
+        var run = rig.Start(runner, RunnerRig.Server(first: "while not os.path.exists('go'): time.sleep(0.05)\nsys.exit(3)"));
+        using var other = new AnsweringProgram(await Started(runner, run));
+        var asked = await RunnerRig.Until(runner, run.Id, _ => other.Answered > 2);   // Sindri asks again only while the server isn't ready
+        Assert.Equal(WorkshopRunState.Starting, asked.State);
+        await File.WriteAllTextAsync(Path.Combine(rig.Worktree, "go"), string.Empty, TestContext.Current.CancellationToken);
+
+        var over = await RunnerRig.Over(runner, run.Id);
+
+        Assert.Equal((WorkshopRunState.Crashed, WorkshopStepState.Failed, 3), (over.State, over.Steps[0].State, over.Steps[0].ExitCode));
+        Assert.Null(over.Url);
+    }
+
+    private static async Task<int> Started(WorkshopRunner runner, WorkshopRun run) =>
+        (await RunnerRig.Until(runner, run.Id, static r => r.Steps[0].State == WorkshopStepState.Running)).Steps[0].Port ?? 0;
+}
