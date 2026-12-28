@@ -335,3 +335,5 @@ override Aw.Kernel.KeptAnswer<T>.GetHashCode() -> int
 override Aw.Kernel.KeptAnswer<T>.ToString() -> string!
 static Aw.Kernel.KeptAnswer<T>.operator !=(Aw.Kernel.KeptAnswer<T>? left, Aw.Kernel.KeptAnswer<T>? right) -> bool
 static Aw.Kernel.KeptAnswer<T>.operator ==(Aw.Kernel.KeptAnswer<T>? left, Aw.Kernel.KeptAnswer<T>? right) -> bool
+Aw.Kernel.TagFlags
+static Aw.Kernel.TagFlags.Holds(string! element) -> bool

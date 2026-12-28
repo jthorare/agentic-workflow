@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -22,7 +23,7 @@ internal static class BoardText
     /// <returns>The text to draw; empty for null and for text with nothing visible in it.</returns>
     internal static string Clean(string? text) => VisibleText.Clean(text);
 
-    /// <summary>A board's icon as the app may draw it: <see cref="Clean"/>, except that a flag keeps the tag characters that spell it (England's).</summary>
+    /// <summary>A board's icon as the app may draw it: <see cref="Clean"/>, except that the flags of <see cref="TagFlags"/> keep the tag characters that spell them.</summary>
     /// <param name="icon">The icon as served or typed.</param>
     /// <returns>The icon to draw; empty for null.</returns>
     internal static string CleanIcon(string? icon)
@@ -32,14 +33,11 @@ internal static class BoardText
         while (elements.MoveNext())
         {
             var element = elements.GetTextElement();
-            _ = kept.Append(IsTagFlag(element) ? element : Clean(element));
+            _ = kept.Append(TagFlags.Holds(element) ? element : Clean(element));
         }
 
         return kept.ToString();
     }
-
-    private static bool IsTagFlag(string element) =>
-        element.StartsWith("\U0001F3F4", StringComparison.Ordinal) && element.EnumerateRunes().Skip(1).All(static r => r.Value is >= 0xE0020 and <= 0xE007F);
 
     /// <summary>Text of several lines as the app may draw it (<see cref="VisibleText.CleanLines"/>).</summary>
     /// <param name="text">The text as served.</param>
