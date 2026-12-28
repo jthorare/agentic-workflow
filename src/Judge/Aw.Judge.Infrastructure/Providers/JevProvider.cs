@@ -21,7 +21,8 @@ namespace Aw.Judge.Infrastructure.Providers;
 /// which embeds input fields word for word) are redacted, then capped at the question's own cap (QuestionRef.InputCapChars), else at
 /// config.json's providers.inputCapChars (the catalog sets it on the question), else at ProvidersConfig.DefaultInputCapChars; over the cap
 /// only the longest strings are cut (InputCap), and in the
-/// instructions only the text inside the prompt's fenced blocks (UntrustedText.CappedPrompt). A non-success status is
+/// instructions only the text inside the prompt's fenced blocks (UntrustedText.CappedPrompt), or the middle of a prompt with none. When
+/// redaction makes two criteria the same, Jev is not asked ('redacted-criteria-alike'). A non-success status is
 /// errored ('http-NNN'); past the budget, the key read included, it is unavailable ('timeout'); unreachable is unavailable ('network-error').
 /// </summary>
 /// <param name="http">Sends the request (owned: disposed with the provider).</param>
@@ -73,6 +74,12 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
             return refused;
         }
 
+        // Two options Jev would see alike once redacted are the CLIs' to tell apart.
+        if (RedactionMergesCriteria(question))
+        {
+            return new ProviderUnavailable(ProviderReasons.RedactedCriteriaAlike);
+        }
+
         // An image too big for Jev is shrunk first (once per image per call); one that still can't be sent is the CLIs' to read.
         if (Fitted(question.Images) is not { } sent)
         {
@@ -115,6 +122,10 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
         : question.JevMaySettle || question.ExtraProperties is not { Count: > 0 } extra ? null
         : extra.ContainsKey(ResolutionCheckQuestion.Reasons) ? new ProviderUnavailable(ProviderReasons.CannotExplain)
         : new ProviderUnavailable(ProviderReasons.NeedsExtraProperties);
+
+    private bool RedactionMergesCriteria(QuestionRef question) =>
+        Criteria(question).Values.Distinct(StringComparer.Ordinal).Count()
+        < question.Outputs.Select(option => question.Criteria?.GetValueOrDefault(option) ?? option).Distinct(StringComparer.Ordinal).Count();
 
     // The answer, with the sizes of the images that were sent when the call had any.
     private static async ValueTask<ProviderResult> Answer(HttpResponseMessage response, QuestionRef question, List<ImageAttachment> sent, CancellationToken cancellationToken)
@@ -162,7 +173,8 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
     private JsonNode? CappedState(JsonNode? input, int cap) => JsonNode.Parse(InputCap.Write(redactor.Redact(input), cap, WireJson.Options));
 
     // The prompt carries the input's text too (ask-check's transcript tail, a rule-check hunk): redacted, then capped.
-    private string CappedInstructions(string prompt, int cap) => UntrustedText.CappedPrompt(Redacted(prompt), cap);
+    private string CappedInstructions(string prompt, int cap, bool fences = false) =>
+        fences ? UntrustedText.CappedPrompt(Redacted(prompt), cap) : UntrustedText.CappedMiddle(Redacted(prompt), cap);
 
     private string Redacted(string text) => redactor.Redact(JsonValue.Create(text))?.GetValue<string>() ?? "";
 
@@ -176,7 +188,7 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
     // criteria and the JSON around them. Choose's instructions leave its facts out (they are in the state once).
     private HttpRequestMessage Request(QuestionRef question, JsonNode? input, int cap, string key)
     {
-        var instructions = CappedInstructions(question.PromptWithoutInput ?? question.Prompt, cap / 2);
+        var instructions = CappedInstructions(question.PromptWithoutInput ?? question.RedactedPrompt ?? question.Prompt, cap / 2, question.Fences);
         var criteriaChars = Criteria(question).Sum(static pair => pair.Key.Length + pair.Value.Length + 8);
         var stateCap = Math.Max(MinStateChars, cap - instructions.Length - criteriaChars - EnvelopeChars);
         return Request(question, CappedState(input, stateCap), instructions, key);

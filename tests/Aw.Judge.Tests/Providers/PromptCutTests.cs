@@ -37,7 +37,7 @@ public sealed class PromptCutTests
     public async Task Cursor_keeps_the_question_of_an_image_question_with_a_long_fenced_text()
     {
         _ = _runner.With("cursor-agent", new FakeProgram { StandardOutput = Questions.ResultText("""{"decision":"ok"}""") });
-        var question = Questions.Image with { Prompt = Fenced(new string('p', 40_000)) };
+        var question = Questions.Image with { Prompt = Fenced(new string('p', 40_000)), Fences = true };
         var evidence = Path.Combine(Path.GetTempPath(), "judge-evidence");
 
         _ = await new CursorCliProvider(_runner, new FakeInputRedactor()).Decide(question, Questions.Evidence(evidence), Questions.Budget, TestContext.Current.CancellationToken);
@@ -62,7 +62,7 @@ public sealed class PromptCutTests
         var handler = FakeHttpHandler.Answering(HttpStatusCode.OK, """{"answers":{"decision":{"type":"choice","choice":"send","confidence":0.9}}}""");
         var secrets = new FakeSecretSource(new Dictionary<SecretName, string> { [SecretName.TypeSafeApiKey] = "jev-test-key" });
         using var provider = new JevProvider(new HttpClient(handler), secrets, new FakeInputRedactor());
-        var question = Questions.Text with { Prompt = Fenced(new string('p', 40_000)), InputCapChars = 20_000 };
+        var question = Questions.Text with { Prompt = Fenced(new string('p', 40_000)), Fences = true, InputCapChars = 20_000 };
 
         _ = await provider.Decide(question, Questions.Input, Questions.Budget, TestContext.Current.CancellationToken);
 

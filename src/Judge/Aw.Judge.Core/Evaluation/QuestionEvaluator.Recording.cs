@@ -136,11 +136,18 @@ public sealed partial class QuestionEvaluator
     private async ValueTask Fail(string question, string provider, string reasonCode, CancellationToken cancellationToken) =>
         _ = await log.RecordFailure(new FailureRecord(clock.GetUtcNow(), question, provider, reasonCode), cancellationToken).ConfigureAwait(false);
 
-    // The input the prompt is built from. run.Input is the same record as JSON; the redacted copy reads back as one, since
-    // redaction only replaces text inside strings.
-    private TInput Shown<TInput>(QuestionDefinition<TInput> question, TInput input, EvaluationRun run)
-        where TInput : class =>
-        question.RedactsBeforePrompt
-            ? AwJson.Deserialize<TInput>(Encoding.UTF8.GetBytes(InputJson.Write(redactor.Redact(run.Input), json)), json).Value
-            : input;
+    // What the providers see of the question: for one that shortens its fields, a second prompt from a redacted copy of the input.
+    // run.Input is the same record as JSON; the copy reads back as one, since redaction only replaces text inside strings.
+    private QuestionRef Reference<TInput>(QuestionDefinition<TInput> question, TInput input, EvaluationRun run)
+        where TInput : class
+    {
+        var reference = question.ToRef(input);
+        if (!question.RedactsBeforePrompt)
+        {
+            return reference;
+        }
+
+        var safe = question.ToRef(AwJson.Deserialize<TInput>(Encoding.UTF8.GetBytes(InputJson.Write(redactor.Redact(run.Input), json)), json).Value);
+        return reference with { RedactedPrompt = safe.Prompt, PromptWithoutInput = safe.PromptWithoutInput };
+    }
 }

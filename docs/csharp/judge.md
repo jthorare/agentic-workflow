@@ -335,8 +335,10 @@ question and the reply line stay. `choose`'s options are a `<brief>` block under
 emptying the fact blocks is not enough. A prompt whose blocks can't make room (ask-check, rule-check, wake-gate,
 brief-scope and ui-element-repair fence nothing) loses its middle: the start and the last 2,000 characters (half the cap
 when that is less) stay. turn-progress also caps its problem at `UntrustedText.BriefCap` for every provider.
-turn-progress, resolution-check and choose shorten fields while they build the prompt, so they build it from a redacted copy of
-the input (claude and codex get that copy's text too); the stored input digest is still of the input as sent.
+turn-progress, resolution-check and choose shorten fields while they build the prompt, so they build a second prompt from
+a redacted copy of the input, for Cursor and Jev; claude and codex get the one built from the input as sent, and the stored
+input digest is of the input as sent. When redaction makes two of Jev's criteria the same, Jev is not asked
+(`redacted-criteria-alike`) and the chain goes on.
 
 The answer object is read the same way for all three: a string `decision` among the outputs; a `confidence` 0–1 when
 present, else **1.0** (the CLIs answer under a schema with no confidence field, so a well-formed answer is taken as
@@ -381,6 +383,7 @@ failure row with the code.
 | unavailable | `timeout` | agent CLIs, Jev | past the question's budget; a CLI is killed with its whole process tree |
 | unavailable | `not-installed` | agent CLIs | the binary isn't on `PATH` |
 | unavailable | `no-api-key` | Jev | no key in the environment or the keychain |
+| unavailable | `redacted-criteria-alike` | Jev | redaction made two options' criteria the same |
 | unavailable | `network-error` | Jev | the API can't be reached (offline, DNS, refused) |
 | errored | `spawn-failed` | agent CLIs | the binary is there but the system refused to start it (argument list too long, not a program, no permission) |
 | errored | `exit-N` | agent CLIs | the CLI exited non-zero |

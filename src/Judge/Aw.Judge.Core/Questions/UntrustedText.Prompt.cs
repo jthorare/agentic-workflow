@@ -20,10 +20,10 @@ public static partial class UntrustedText
     }
 
     /// <summary>
-    /// A finished prompt shortened to fit a provider. The text inside its fenced blocks is cut, the longest first, each cut
+    /// A finished prompt with fenced blocks, shortened to fit a provider. The text inside its fenced blocks is cut, the longest first, each cut
     /// marked "[truncated N chars]", so the tags, the question and the reply line stay; the block under "Options:" (choose)
-    /// is cut only when emptying the others is not enough. A prompt whose blocks can't make room (a question with no fence)
-    /// loses its middle instead: the start and the end of the prompt as it was stay. A prompt that fits is unchanged.
+    /// is cut only when emptying the others is not enough. When the rest alone is over the cap, the emptied prompt loses its
+    /// middle too. A prompt that fits is unchanged.
     /// </summary>
     /// <param name="prompt">The prompt, its lines joined by '\n'.</param>
     /// <param name="cap">How many characters to keep; the mark of a cut in the middle comes on top.</param>
@@ -40,7 +40,20 @@ public static partial class UntrustedText
         CutBlocks(parts, PartKind.Block, cap);
         CutBlocks(parts, PartKind.Options, cap);
         var fitted = string.Concat(parts.Select(static p => p.Text));
-        return fitted.Length <= cap ? fitted : CutMiddle(prompt, cap);
+        return fitted.Length <= cap ? fitted : CutMiddle(fitted, cap);
+    }
+
+    /// <summary>
+    /// A finished prompt with no fenced block, shortened to fit a provider: its start and its end stay, the middle is marked
+    /// "[truncated N chars]". A prompt that fits is unchanged.
+    /// </summary>
+    /// <param name="prompt">The prompt.</param>
+    /// <param name="cap">How many characters to keep; the mark comes on top.</param>
+    /// <returns>The capped prompt.</returns>
+    public static string CappedMiddle(string prompt, int cap)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+        return prompt.Length <= cap ? prompt : CutMiddle(prompt, cap);
     }
 
     // Shortens the blocks of one kind to one length, the longest first, as far as the whole needs.

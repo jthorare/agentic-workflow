@@ -15,6 +15,15 @@ public sealed record QuestionRef
     /// <summary>The prompt built from the input.</summary>
     public required string Prompt { get; init; }
 
+    /// <summary>
+    /// The prompt built from a redacted copy of the input, so before every cut, for the providers that need it redacted (Cursor's
+    /// argument, Jev's request); null when <see cref="Prompt"/> is the only one. claude and codex read <see cref="Prompt"/>.
+    /// </summary>
+    public string? RedactedPrompt { get; init; }
+
+    /// <summary>Whether the prompt holds its input's text in tagged blocks, which a provider that shortens it cuts into; else it loses its middle.</summary>
+    public bool Fences { get; init; }
+
     /// <summary>The input's content class.</summary>
     public required ContentClass ContentClass { get; init; }
 

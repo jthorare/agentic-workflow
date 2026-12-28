@@ -44,6 +44,7 @@ public static class ResolutionCheckQuestion
         ReasonedOutputs = new HashSet<string>(StringComparer.Ordinal) { Partial, Unresolved },
         Prompt = Prompt,
         RedactsBeforePrompt = true,
+        Fences = true,
         InputProblem = InputProblem,
         PreRules = PreRule,
     };

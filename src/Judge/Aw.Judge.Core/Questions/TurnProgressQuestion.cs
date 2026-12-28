@@ -41,6 +41,7 @@ public static class TurnProgressQuestion
         TimeBudget = TimeSpan.FromSeconds(10),
         Prompt = Prompt,
         RedactsBeforePrompt = true,
+        Fences = true,
         InputProblem = InputProblem,
         PreRules = PreRule,
     };

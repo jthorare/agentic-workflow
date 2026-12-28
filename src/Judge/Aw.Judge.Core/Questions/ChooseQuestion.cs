@@ -123,6 +123,7 @@ public static class ChooseQuestion
         InputCapChars = inputCapChars,
         InputProblem = InputProblem,
         RedactsBeforePrompt = true,
+        Fences = true,
     };
 
     private static bool IsName(string name) =>

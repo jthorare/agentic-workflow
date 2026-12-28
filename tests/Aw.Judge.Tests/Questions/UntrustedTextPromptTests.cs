@@ -57,7 +57,7 @@ public sealed class UntrustedTextPromptTests
     {
         var prompt = $"{new string('x', 5_000)}\n<diff>\nthe verdict line {new string('a', 1_000)}\n</diff>\nQuestion?";
 
-        var capped = UntrustedText.CappedPrompt(prompt, 3_000);
+        var capped = UntrustedText.CappedMiddle(prompt, 3_000);
 
         Assert.EndsWith(prompt[^1_500..], capped, StringComparison.Ordinal);
     }

@@ -24,7 +24,7 @@ public sealed class PromptRedactionTests
 
         _ = await new QuestionRun().Ask(TurnProgressQuestion.Definition, input.ToJsonString(), cli);
 
-        Assert.DoesNotContain(SampleSecrets.AnthropicKey[..12], Assert.Single(cli.Calls).Question.Prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain(SampleSecrets.AnthropicKey[..12], Redacted(cli), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -45,7 +45,7 @@ public sealed class PromptRedactionTests
 
         _ = await new QuestionRun().Ask(ResolutionCheckQuestion.Definition, input.ToJsonString(), cli);
 
-        Assert.DoesNotContain(SampleSecrets.AnthropicKey[..12], Assert.Single(cli.Calls).Question.Prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain(SampleSecrets.AnthropicKey[..12], Redacted(cli), StringComparison.Ordinal);
     }
 
     // choose cuts a fact to the input cap less the mark of the cut, and the question line to a field's cap.
@@ -60,7 +60,7 @@ public sealed class PromptRedactionTests
 
         _ = await new QuestionRun().AskByName(ChooseQuestion.Name, input, cli);
 
-        Assert.DoesNotContain(SampleSecrets.AnthropicKey[..12], Assert.Single(cli.Calls).Question.Prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain(SampleSecrets.AnthropicKey[..12], Redacted(cli), StringComparison.Ordinal);
     }
 
     // A criterion is never cut: one over its limit is refused before any model sees it.
@@ -97,6 +97,9 @@ public sealed class PromptRedactionTests
 
         Assert.NotEqual(run.Log.Decisions[0].InputDigest, run.Log.Decisions[1].InputDigest);
     }
+
+    // The prompt Cursor and Jev get; claude and codex keep the one built from the input as sent.
+    private static string Redacted(ScriptedProvider cli) => Assert.IsType<string>(Assert.Single(cli.Calls).Question.RedactedPrompt);
 
     private static string AcrossTheCap(int cap) => new string('a', cap - 25) + SampleSecrets.AnthropicKey;
 
