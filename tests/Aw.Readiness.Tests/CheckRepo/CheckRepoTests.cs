@@ -1,5 +1,6 @@
 using Aw.Readiness.App.Features.CheckRepo;
 using Aw.Readiness.Core;
+using Aw.Readiness.Core.Criteria;
 using Aw.Readiness.Testing;
 using Microsoft.Extensions.Time.Testing;
 
@@ -30,7 +31,10 @@ public sealed class CheckRepoTests
         Assert.Empty(report.Unconfirmed);
         Assert.Equal(9, report.Pillars.Count);
         Assert.All(report.Pillars, p => Assert.NotNull(p.Level));
-        Assert.Equal(34, report.Findings.Count);
+        Assert.Equal(
+            TemplateReadiness.Criteria.Select(static c => c.Id.Value).Order(StringComparer.Ordinal),
+            report.Findings.Select(static f => f.Criterion.Id.Value).Order(StringComparer.Ordinal),
+            StringComparer.Ordinal);
         Assert.Equal(RepoHostContract.Now, report.RecordedAt);
     }
 

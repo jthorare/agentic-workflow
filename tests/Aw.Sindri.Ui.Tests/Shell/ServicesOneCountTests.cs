@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
@@ -19,8 +20,10 @@ public sealed class ServicesOneCountTests
 
         await system.Show(A.Status(profile: Invalid));
 
-        Assert.Equal(("25 scheduled", 25, true), (system.Vm.ServicesScheduled, system.Vm.ServiceCard.Count, system.Vm.HasServices));
-        Assert.Equal(Labels.ServicesProfileWontLoadKeepsLast, system.Vm.ServicesNote);   // the fixture's 25 rows hold profile services
+        var served = GoldenFiles.Node("services", "approved")["services"]!.AsArray().Count;
+        Assert.NotEqual(0, served);
+        Assert.Equal((string.Create(CultureInfo.InvariantCulture, $"{served} scheduled"), served, true), (system.Vm.ServicesScheduled, system.Vm.ServiceCard.Count, system.Vm.HasServices));
+        Assert.Equal(Labels.ServicesProfileWontLoadKeepsLast, system.Vm.ServicesNote);   // the fixture's rows hold profile services
     }
 
     [Fact]
@@ -28,7 +31,7 @@ public sealed class ServicesOneCountTests
     {
         var system = new SystemTestHarness();
 
-        await system.Show(A.Status() with { Services = [] });   // the status counts none, the services read lists 24
+        await system.Show(A.Status() with { Services = [] });   // the status counts none, the services read lists them all
 
         Assert.True(system.Vm.HasServices);
         Assert.Equal(string.Empty, system.Vm.ServicesNote);

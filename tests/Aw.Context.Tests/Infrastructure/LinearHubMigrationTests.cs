@@ -30,7 +30,27 @@ public sealed class LinearHubMigrationTests : IDisposable
         }
 
         // The count is after every migration: 0036 adds state_name.
-        Assert.Equal(17, _world.Count("SELECT count(*) FROM pragma_table_info('linear_issue')"));
+        string[] columns =
+        [
+            "assignee_id",
+            "cycle_id",
+            "description",
+            "due_date",
+            "estimate",
+            "identifier",
+            "key",
+            "labels",
+            "parent_id",
+            "priority",
+            "project_id",
+            "sort_order",
+            "state_id",
+            "state_name",
+            "state_type",
+            "team_id",
+            "updated_at",
+        ];
+        Assert.Equal(columns, _world.Texts("SELECT name FROM pragma_table_info('linear_issue') ORDER BY name"), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "integration")]
