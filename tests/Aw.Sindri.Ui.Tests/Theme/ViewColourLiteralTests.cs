@@ -45,7 +45,7 @@ public sealed partial class ViewColourLiteralTests
         ["TrayMarks.cs"] = 2,                // the system's tray, not the app's window
     };
 
-    [GeneratedRegex(@"\b(Colors|Brushes)\.(?!Transparent\b)[A-Z]\w*|\bColor\.(Parse|FromRgb|FromArgb|FromUInt32)\b|\bBoxShadows?\.Parse\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\b(Colors|Brushes)\.(?!Transparent\b)[A-Z]\w*|\bColor\.(Parse|TryParse|FromRgb|FromArgb|FromUInt32|FromHsv|FromHsl)\b|\bnew (Avalonia\.Media\.)?Color\(|\b(Brush|BoxShadows?)\.Parse\b|\bnew BoxShadows?\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodeColour { get; }
 
     [Fact]
@@ -76,21 +76,30 @@ public sealed partial class ViewColourLiteralTests
         Assert.Equal(_codeColours.Select(static f => Line(f.Key, f.Value)).Order(StringComparer.Ordinal), found, StringComparer.Ordinal);
     }
 
-    // The setup meter on Home sits on a Surface1 card; its empty track has to show in both looks.
+    // The setup meter on Home sits on a Surface1 card; its empty track shows on the card, and its fill at 3:1 on the track.
     [Theory]
     [InlineData("Tokens.axaml")]
     [InlineData("Tokens.Light.axaml")]
-    public void The_home_setup_meter_has_a_track_that_shows_on_its_card(string tokens)
+    public void The_home_setup_meter_shows_its_track_on_the_card_and_its_fill_on_the_track(string tokens)
     {
-        var track = XDocument.Load(Path.Combine(UiSource.Library, "Views", "Shell", "HomePage.axaml")).Descendants()
+        var file = TokenFile.Load(tokens);
+        var track = MeterBrush("Background");
+        var fill = MeterBrush("Foreground");
+
+        Assert.True(file.Contrast(track, "Surface1") >= 1.2, $"{tokens}: the track {track} is the card's own colour");
+        Assert.True(file.Contrast(fill, track) >= 3.0, $"{tokens}: the fill {fill} is under 3:1 on the track {track}");
+    }
+
+    // The token behind a setter of Home's meter style.
+    private static string MeterBrush(string property)
+    {
+        var value = XDocument.Load(Path.Combine(UiSource.Library, "Views", "Shell", "HomePage.axaml")).Descendants()
             .Where(static e => string.Equals(e.Attribute("Selector")?.Value, "ProgressBar.home-meter", StringComparison.Ordinal))
             .SelectMany(static style => style.Elements())
-            .Single(static e => string.Equals(e.Attribute("Property")?.Value, "Background", StringComparison.Ordinal))
+            .Single(e => string.Equals(e.Attribute("Property")?.Value, property, StringComparison.Ordinal))
             .Attribute("Value")!.Value; // why: the setter is the line above
 
-        var name = track["{DynamicResource Brush.".Length..^1];
-
-        Assert.True(TokenFile.Load(tokens).Contrast(name, "Surface1") >= 1.2, $"{tokens}: the track {name} is the card's own colour");
+        return value["{DynamicResource Brush.".Length..^1];
     }
 
     private static string Line(string file, int count) => string.Create(CultureInfo.InvariantCulture, $"{file}: {count}");
