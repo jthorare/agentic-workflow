@@ -11,8 +11,14 @@ internal sealed class AppendFailingLedger(ILedgerStore inner) : ILedgerStore
 {
     public static Error Failure { get; } = SindriErrors.LedgerUnavailable.With("ledger.db: database or disk is full");
 
-    public ValueTask<Result<LedgerAppend>> Append(LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<Result<LedgerAppend>>(Failure);
+    /// <summary>How many appends were tried.</summary>
+    public int Appends { get; private set; }
+
+    public ValueTask<Result<LedgerAppend>> Append(LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken)
+    {
+        Appends++;
+        return ValueTask.FromResult<Result<LedgerAppend>>(Failure);
+    }
 
     public ValueTask<Result<IReadOnlyList<LedgerEvent>>> ReadAfter(long sequence, int max, CancellationToken cancellationToken) =>
         inner.ReadAfter(sequence, max, cancellationToken);
