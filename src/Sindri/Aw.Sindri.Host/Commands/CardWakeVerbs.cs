@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
 
 namespace Aw.Sindri.Host.Commands;
@@ -19,6 +20,7 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
 {
     internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"
+        + " | board card wake --together [--json] [--no-start]"
         + " | board card agent <card> [--json] [--no-start]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
@@ -41,6 +43,11 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
             return await Seat(parsed, ct).ConfigureAwait(false);
         }
 
+        if (parsed.Has("--together"))
+        {
+            return await Together(parsed, ct).ConfigureAwait(false);
+        }
+
         return parsed.Value("--cancel") is { } waiting
             ? await Cancel(waiting, parsed, ct).ConfigureAwait(false)
             : await Wake(parsed, ct).ConfigureAwait(false);
@@ -51,6 +58,11 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         if (string.Equals(verb, "agent", StringComparison.Ordinal))
         {
             return parsed.Words.Count == 1 && parsed.Only("--json", "--no-start");
+        }
+
+        if (parsed.Has("--together"))
+        {
+            return parsed.Words.Count == 0 && parsed.Only("--together", "--json", "--no-start");
         }
 
         if (parsed.Value("--cancel") is not null)
@@ -88,6 +100,27 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         return parsed.Has("--json")
             ? await output.Raw(sent.Body, code).ConfigureAwait(false)
             : await output.Text($"{woken.Outcome} {woken.Card.Value} {woken.Request}{(woken.Note is null ? string.Empty : "  " + woken.Note)}\n", code).ConfigureAwait(false);
+    }
+
+    // the button on Home: the agents that ended at the same moment and were at work
+    private async Task<int> Together(BoardCardArgs parsed, CancellationToken ct)
+    {
+        var read = await client.GetView<GetEndedAgentsResponse>("/sindri/agents/ended-together", ct).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return await output.Error(read.Error).ConfigureAwait(false);
+        }
+
+        var at = read.Value.Value.At ?? DateTimeOffset.MinValue;   // why: a time no group has, so the answer names no card
+        var back = await client.Post<BringAgentsBackRequest, BringAgentsBackResponse>("/sindri/agents/bring-back", new BringAgentsBackRequest(at), ct).ConfigureAwait(false);
+        if (back.IsError)
+        {
+            return await output.Error(back.Error).ConfigureAwait(false);
+        }
+
+        return parsed.Has("--json")
+            ? await output.Raw(back.Value.Body, 0).ConfigureAwait(false)
+            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{back.Value.Value.Cards.Count} agents come back, a few at a time\n"), 0).ConfigureAwait(false);
     }
 
     private async Task<int> Cancel(string requestId, BoardCardArgs parsed, CancellationToken ct)

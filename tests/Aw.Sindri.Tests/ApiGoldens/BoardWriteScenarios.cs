@@ -19,13 +19,15 @@ internal static class BoardWriteScenarios
     private const string Release = "boards-cards-card-reply-release";
     private const string Read = "board-cards-card";
     private const string Cancel = "agents-wake-cancel";
+    private const string Ended = "agents-ended-together";
+    private const string Back = "agents-bring-back";
     private const string ReplyId = "11111111-1111-4111-8111-111111111111";
 
     private static readonly BoardId _board = BoardId.From("brd-golden");
     internal static readonly BoardCardId _card = BoardCardId.From("crd-golden");
     internal static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('0', 31) + "7");
 
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Read, "agent"), (Cancel, "cancelled")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Read, "agent"), (Cancel, "cancelled"), (Ended, "ended"), (Back, "coming-back")];
 
     public static Task<GoldenHost> Start(string slug, CancellationToken ct)
     {
@@ -39,8 +41,13 @@ internal static class BoardWriteScenarios
         await ViewScenarios.Append(host, EventTypes.BoardCreated, new BoardCreated(_board, "Golden", DefaultBoard.Columns, Repo: null), "board.created:" + _board.Value, ct);
         var human = ItemScenarios.Human(host);
         var body = await Replying(host, human, ct);
+        if (IsTogether(slug))
+        {
+            return await Together(host, slug, human, ct);
+        }
+
         // why: a waiting message carries the database's own time, which no golden can pin
-        if ((slug == Read && scenario != "agent") || slug == Cancel || scenario == "queued")
+        if (HasWaiting(slug, scenario))
         {
             await Queue(host, ct);
         }
@@ -70,6 +77,31 @@ internal static class BoardWriteScenarios
 
         await ViewScenarios.CatchUp(host, ct);
         return (await host.Http.Ask(Post($"/sindri/boards/cards/{_card.Value}/reply/release", $$"""{"replyId":"{{ReplyId}}"}""", human))).Body;
+    }
+
+    private static bool HasWaiting(string slug, string scenario) => (slug == Read && scenario != "agent") || slug == Cancel || scenario == "queued";
+
+    private static bool IsTogether(string slug) => string.Equals(slug, Ended, StringComparison.Ordinal) || string.Equals(slug, Back, StringComparison.Ordinal);
+
+    // the card's agent and one without a card, whose terminals close at the same moment
+    private static async Task<string> Together(GoldenHost host, string slug, (string Name, string Value)[] human, CancellationToken ct)
+    {
+        var other = LaunchId.From("LCH-" + new string('0', 31) + "8");
+        await LaunchScenarios.Started(host, other, await ItemScenarios.Create(host, "Another agent", "demo"), ViewerOutcomeKind.Skipped, ct, session: "0a1b2c3d-0000-4000-8000-000000000002");
+        foreach (var launch in new[] { _launch, other })
+        {
+            await ViewScenarios.Append(host, EventTypes.SessionEnded, new SessionEnded(launch, SessionEndReason.Exit, ExitCode: 0) { TerminalClosed = true }, "session.ended:" + launch.Value, ct);
+        }
+
+        await ViewScenarios.CatchUp(host, ct);
+        var line = (await host.Http.Ask(Get("/sindri/agents/ended-together", human))).Body;
+        if (string.Equals(slug, Ended, StringComparison.Ordinal))
+        {
+            return line;
+        }
+
+        using var read = JsonDocument.Parse(line);
+        return (await host.Http.Ask(Post("/sindri/agents/bring-back", $$"""{"at":{{read.RootElement.GetProperty("at").GetRawText()}}}""", human))).Body;
     }
 
     // the message of 'ReplyId' already waits in the card's queue; nothing queues a new one yet

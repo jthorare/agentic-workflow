@@ -88,7 +88,7 @@ public sealed class SessionWrapTests : IDisposable
 
         Expect.True(!_children.Child.Killed);
         Expect.Equal(0, code);
-        Expect.Equal(true, Expect.Only(_calls.Closed));
+        Expect.True(Expect.Only(_calls.Closed));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class SessionWrapTests : IDisposable
 
         _ = await Finish(run, 0);
 
-        Expect.Equal(false, Expect.Only(_calls.Closed));
+        Expect.True(!Expect.Only(_calls.Closed));
     }
 
     [Fact]

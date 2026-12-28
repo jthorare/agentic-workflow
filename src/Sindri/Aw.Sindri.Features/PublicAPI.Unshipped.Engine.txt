@@ -144,3 +144,54 @@ Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Session.get -> string?
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Session.init -> void
 Aw.Sindri.Features.SessionExit.SessionExitRequest.TerminalClosed.get -> bool
 Aw.Sindri.Features.SessionExit.SessionExitRequest.TerminalClosed.init -> void
+Aw.Sindri.Features.Boards.BringAgentsBackRequest
+Aw.Sindri.Features.Boards.BringAgentsBackRequest.BringAgentsBackRequest(System.DateTimeOffset At) -> void
+Aw.Sindri.Features.Boards.BringAgentsBackRequest.Deconstruct(out System.DateTimeOffset At) -> void
+Aw.Sindri.Features.Boards.BringAgentsBackRequest.At.get -> System.DateTimeOffset
+Aw.Sindri.Features.Boards.BringAgentsBackRequest.At.init -> void
+Aw.Sindri.Features.Boards.BringAgentsBackRequest.<Clone>$() -> Aw.Sindri.Features.Boards.BringAgentsBackRequest!
+Aw.Sindri.Features.Boards.BringAgentsBackRequest.Equals(Aw.Sindri.Features.Boards.BringAgentsBackRequest? other) -> bool
+override Aw.Sindri.Features.Boards.BringAgentsBackRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.BringAgentsBackRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.BringAgentsBackRequest.ToString() -> string!
+static Aw.Sindri.Features.Boards.BringAgentsBackRequest.operator ==(Aw.Sindri.Features.Boards.BringAgentsBackRequest? left, Aw.Sindri.Features.Boards.BringAgentsBackRequest? right) -> bool
+static Aw.Sindri.Features.Boards.BringAgentsBackRequest.operator !=(Aw.Sindri.Features.Boards.BringAgentsBackRequest? left, Aw.Sindri.Features.Boards.BringAgentsBackRequest? right) -> bool
+Aw.Sindri.Features.Boards.BringAgentsBackResponse
+Aw.Sindri.Features.Boards.BringAgentsBackResponse.BringAgentsBackResponse(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>! Cards) -> void
+Aw.Sindri.Features.Boards.BringAgentsBackResponse.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>! Cards) -> void
+Aw.Sindri.Features.Boards.BringAgentsBackResponse.Cards.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>!
+Aw.Sindri.Features.Boards.BringAgentsBackResponse.Cards.init -> void
+Aw.Sindri.Features.Boards.BringAgentsBackResponse.<Clone>$() -> Aw.Sindri.Features.Boards.BringAgentsBackResponse!
+Aw.Sindri.Features.Boards.BringAgentsBackResponse.Equals(Aw.Sindri.Features.Boards.BringAgentsBackResponse? other) -> bool
+override Aw.Sindri.Features.Boards.BringAgentsBackResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.BringAgentsBackResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.BringAgentsBackResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.BringAgentsBackResponse.operator ==(Aw.Sindri.Features.Boards.BringAgentsBackResponse? left, Aw.Sindri.Features.Boards.BringAgentsBackResponse? right) -> bool
+static Aw.Sindri.Features.Boards.BringAgentsBackResponse.operator !=(Aw.Sindri.Features.Boards.BringAgentsBackResponse? left, Aw.Sindri.Features.Boards.BringAgentsBackResponse? right) -> bool
+Aw.Sindri.Features.Boards.GetEndedAgentsRequest
+Aw.Sindri.Features.Boards.GetEndedAgentsRequest.GetEndedAgentsRequest() -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsRequest.<Clone>$() -> Aw.Sindri.Features.Boards.GetEndedAgentsRequest!
+Aw.Sindri.Features.Boards.GetEndedAgentsRequest.Equals(Aw.Sindri.Features.Boards.GetEndedAgentsRequest? other) -> bool
+override Aw.Sindri.Features.Boards.GetEndedAgentsRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.GetEndedAgentsRequest.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetEndedAgentsRequest.ToString() -> string!
+static Aw.Sindri.Features.Boards.GetEndedAgentsRequest.operator ==(Aw.Sindri.Features.Boards.GetEndedAgentsRequest? left, Aw.Sindri.Features.Boards.GetEndedAgentsRequest? right) -> bool
+static Aw.Sindri.Features.Boards.GetEndedAgentsRequest.operator !=(Aw.Sindri.Features.Boards.GetEndedAgentsRequest? left, Aw.Sindri.Features.Boards.GetEndedAgentsRequest? right) -> bool
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.GetEndedAgentsResponse(int Ended, System.DateTimeOffset? At, bool TerminalsClosed, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>! Cards) -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Deconstruct(out int Ended, out System.DateTimeOffset? At, out bool TerminalsClosed, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>! Cards) -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Ended.get -> int
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Ended.init -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.At.get -> System.DateTimeOffset?
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.At.init -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.TerminalsClosed.get -> bool
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.TerminalsClosed.init -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Cards.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Ids.BoardCardId>!
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Cards.init -> void
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.<Clone>$() -> Aw.Sindri.Features.Boards.GetEndedAgentsResponse!
+Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Equals(Aw.Sindri.Features.Boards.GetEndedAgentsResponse? other) -> bool
+override Aw.Sindri.Features.Boards.GetEndedAgentsResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.Boards.GetEndedAgentsResponse.GetHashCode() -> int
+override Aw.Sindri.Features.Boards.GetEndedAgentsResponse.ToString() -> string!
+static Aw.Sindri.Features.Boards.GetEndedAgentsResponse.operator ==(Aw.Sindri.Features.Boards.GetEndedAgentsResponse? left, Aw.Sindri.Features.Boards.GetEndedAgentsResponse? right) -> bool
+static Aw.Sindri.Features.Boards.GetEndedAgentsResponse.operator !=(Aw.Sindri.Features.Boards.GetEndedAgentsResponse? left, Aw.Sindri.Features.Boards.GetEndedAgentsResponse? right) -> bool

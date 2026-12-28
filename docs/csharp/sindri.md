@@ -967,6 +967,7 @@ MCP gives an agent the same card work as a person, apart from the one removal ab
 | `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a card that was removed, or that cleanup archived, back in its column. |
 | `sindri board card wake <card> --text <text>` | `POST /sindri/agents/wake` | Sends text to the agent that runs for the card. See "Waking a card's agent". |
 | `sindri board card wake --cancel <uuid>` | `POST /sindri/agents/wake/cancel` | Takes a waiting message back. |
+| `sindri board card wake --together` | `POST /sindri/agents/bring-back` | Brings back the agents that ended at the same moment. See "Agents that ended together". |
 | `sindri board card agent <card>` | `GET /sindri/boards/cards/{card}/agent` | Prints who works on the card and where typed text goes. |
 | `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
 
@@ -1637,3 +1638,17 @@ The command prints `delivered` or `queued` with the card and the request id. The
 
 Exit 0 delivered or waiting, 1 Sindri is not running, 2 refused and nothing sent, 3 delivery unknown. After exit 3, look at the agent's terminal. Then the
 owner runs `sindri board card reply <card> --release <uuid>` with the request id, and Sindri never sends that message again.
+
+### Agents that ended together
+
+When the terminals of many agents close at the same moment, or the computer restarts, Home and the board show one line: "31 agents ended at 04:57, because their
+terminals were closed. 12 of them were at work." One button brings those 12 back, and "Not now" takes the line away. `sindri board card wake --together` does the
+same as the button. `GET /sindri/agents/ended-together` reads the line and starts nothing.
+
+- Agents ended together when each one ended at most 10 seconds after the one before, in the last 24 hours. One agent alone makes no line.
+- Only an agent that lost its terminal, or that Sindri lost, counts. One that finished, that a person ended or that Sindri stopped does not.
+- An agent comes back when its card is neither finished nor merged and its conversation can go on. Agents other than Claude Code come back by the button on
+  their own card.
+- 3 agents start at a time. None starts while less memory is free than `workflow.agent.minFreeMemory`. The others wait and follow by themselves.
+- Each agent gets one sentence that says what happened. A second press sends nothing.
+- Only a person may press. Sindri refuses an agent session and a paired device.

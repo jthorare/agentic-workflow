@@ -59,6 +59,9 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
         return ended.ToDictionary(static card => card, card => CardWakeSentences.Held(card, [.. uncertain.Value.Where(w => w.Card == card)]));
     }
 
+    /// <summary>The ended launch of the card that a Resume would go on with, or null.</summary>
+    internal LaunchRow? Resumes(CardLaunches launched, BoardCardId card) => launched.Links.TryGetValue(card, out var ids) ? Resumes(launched.Launches, ids) : null;
+
     // the ended launch whose conversation the card's seat would offer to resume, or null
     private LaunchRow? Resumes(IReadOnlyList<LaunchRow> launches, HashSet<string> ids)
     {

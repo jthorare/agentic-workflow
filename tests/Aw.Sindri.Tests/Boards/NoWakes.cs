@@ -21,7 +21,16 @@ internal sealed class NoWakes : ICardWakes
     public ValueTask<Result<IReadOnlyList<CardWake>>> OpenFor(string launch, CancellationToken cancellationToken) =>
         ValueTask.FromResult(Unreadable is { } error ? error : Results.Success<IReadOnlyList<CardWake>>([]));
 
-    public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
+    /// <summary>The messages kept, in order.</summary>
+    public List<NewCardWake> Added { get; } = [];
+
+    public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken)
+    {
+        Added.Add(wake);
+        return ValueTask.FromResult(Results.Success(new CardWakeAdded(Of(wake), Known: false)));
+    }
+
+    private static CardWake Of(NewCardWake wake) => new(wake.Card, wake.Request, wake.Hash, wake.Payload, CardWakeState.Waiting) { Source = wake.Source, Launch = wake.Launch };
 
     public ValueTask<Result<CardWake?>> Take(BoardCardId card, bool ownerOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -42,7 +51,7 @@ internal sealed class NoWakes : ICardWakes
 
     public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Kept));
+    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Kept ?? (Added.Find(w => string.Equals(w.Request, request, StringComparison.Ordinal)) is { } added ? Of(added) : null)));
 
     /// <summary>The message a look for one request finds; none by default.</summary>
     public CardWake? Kept { get; set; }

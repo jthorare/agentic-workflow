@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
@@ -8,8 +9,31 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Launches">The launches, in the order they ended.</param>
 internal sealed record AgentsEndedTogether(DateTimeOffset At, bool Closed, IReadOnlyList<LaunchRow> Launches)
 {
-    /// <summary>The groups of the last day, newest first.</summary>
+    // why: 31 terminals of one tmux server reported their end within 5 seconds, and an agent that ignores the closing is killed after 5 more
+    private static readonly TimeSpan _apart = TimeSpan.FromSeconds(10);
+
+    private static readonly TimeSpan _day = TimeSpan.FromHours(24);
+
+    /// <summary>The groups of the last day, newest first. An agent that was done, that a person or Sindri ended, or that ended alone is in none.</summary>
     /// <param name="launches">Every launch.</param>
     /// <param name="now">The time now.</param>
-    public static IReadOnlyList<AgentsEndedTogether> Of(IEnumerable<LaunchRow> launches, DateTimeOffset now) => [];
+    public static IReadOnlyList<AgentsEndedTogether> Of(IEnumerable<LaunchRow> launches, DateTimeOffset now)
+    {
+        var groups = new List<List<LaunchRow>>();
+        foreach (var launch in launches.Where(l => WentAway(l.Ended) && now - l.Ended!.At < _day).OrderBy(static l => l.Ended!.At))   // why: WentAway is false for a launch with no end
+        {
+            if (groups.Count > 0 && launch.Ended!.At - groups[^1][^1].Ended!.At <= _apart)   // why: only ended launches are in the loop
+            {
+                groups[^1].Add(launch);
+            }
+            else
+            {
+                groups.Add([launch]);
+            }
+        }
+
+        return [.. groups.Where(static g => g.Count > 1).Select(static g => new AgentsEndedTogether(g[0].Ended!.At, g.Exists(static l => l.Ended!.TerminalClosed), g)).Reverse()];   // why: only ended launches are in a group
+    }
+
+    private static bool WentAway(LaunchEnd? end) => end is { Reason: SessionEndReason.Lost } or { Reason: SessionEndReason.Exit, TerminalClosed: true };
 }

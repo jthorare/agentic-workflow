@@ -9,7 +9,7 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A message for a card where no agent runs (issues 6030 and 6086): the ended conversation goes on, or the card's first agent starts.</summary>
-internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardResumeGate? gate = null, CardSeatHolder? seat = null)
+internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardResumeGate? gate = null, CardSeatHolder? seat = null, TogetherPace? pace = null)
 {
     private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
 
@@ -256,7 +256,8 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
             return CardAgents.OnlyByPress(last.Target.Value);
         }
 
-        return gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+        var hold = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+        return hold.IsError || hold.Value is not null || pace is null || !TogetherPace.Holds(message) ? hold : Results.Success(await pace.Take(cancellationToken).ConfigureAwait(false));
     }
 
     private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)

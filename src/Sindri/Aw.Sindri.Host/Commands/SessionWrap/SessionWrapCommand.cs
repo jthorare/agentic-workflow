@@ -31,6 +31,9 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
     private bool _unsupervised;   // the lease ran out and ended the agent: no Sindri was there for 30 minutes, so the exit report doesn't wait for one
     private Func<string, string?>? _resolved;
 
+    // the terminal went away while the agent ran
+    private static bool TerminalClosed(WrapExtras? extras) => extras?.Hangup?.IsCompleted == true;
+
     internal async Task<int> Run(string[] args, CancellationToken cancellationToken)
     {
         _resolved = WithSecretFromFile(environment);
@@ -65,7 +68,7 @@ internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLaunche
         Release(limits, extras?.Watchdog);
         if (proof is { } last)
         {
-            await Exit(launch, last, new WrapExit(code, _found, limit), cancellationToken).ConfigureAwait(false);
+            await Exit(launch, last, new WrapExit(code, _found, limit) { TerminalClosed = TerminalClosed(extras) }, cancellationToken).ConfigureAwait(false);
         }
 
         SweepHeavySlots();
