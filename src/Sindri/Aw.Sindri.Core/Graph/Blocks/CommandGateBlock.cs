@@ -227,7 +227,7 @@ public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices de
     /// <returns>The outputs, with 'interrupted' true.</returns>
     public static IReadOnlyDictionary<string, JsonNode?> CutOutputs()
     {
-        var outputs = Outputs(executed: true, -1, string.Empty, string.Empty, "the step was cut at its one-hour limit, most likely because the computer slept; the command may still be running, so check that before you run it again");
+        var outputs = Outputs(executed: true, -1, string.Empty, string.Empty, "the step was cut at its one-hour limit (the computer may have slept, or Sindri stopped while it ran); the command may still be running, so check that before you run it again");
         outputs["interrupted"] = true;
         return outputs;
     }

@@ -25,6 +25,18 @@ internal static class CommandGateCut
     internal static bool Applies(GraphNode node, int item, ActivityFailureException failure) =>
         failure.InnerException is TimeoutFailureException && string.Equals(node.Type, CommandGateBlock.TypeName, StringComparison.Ordinal) && Workflow.Patched(RunWorkflowWait.PatchOf(Patch, node, item));
 
+    /// <summary>Gets why a cut step ended.</summary>
+    // why: CutOutputs writes a reason
+    internal static string Reason => CommandGateBlock.CutOutputs()["reason"]!.GetValue<string>();
+
+    /// <summary>Whether this is the outcome of a cut 'command_gate' step.</summary>
+    /// <param name="node">The node.</param>
+    /// <param name="outcome">Its outcome.</param>
+    /// <returns>True for <see cref="Outcome"/>.</returns>
+    internal static bool Interrupted(GraphNode node, GraphBlockOutcome outcome) =>
+        outcome is { Status: NodeRunStatus.Succeeded, Taken: ["failed"], Output: { } output } && string.Equals(node.Type, CommandGateBlock.TypeName, StringComparison.Ordinal)
+        && JsonNode.Parse(output) is JsonObject o && o["interrupted"] is JsonValue value && value.TryGetValue<bool>(out var interrupted) && interrupted;
+
     /// <summary>The node's outcome.</summary>
     /// <returns>Leaves by 'failed'.</returns>
     internal static GraphBlockOutcome Outcome()
