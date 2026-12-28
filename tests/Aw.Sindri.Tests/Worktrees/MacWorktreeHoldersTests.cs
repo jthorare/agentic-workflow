@@ -99,6 +99,8 @@ public sealed class MacWorktreeHoldersTests : IDisposable
     [InlineData("p102\ncx\nfcwd\nn(unknown)\n")]         // a folder that is no path
     [InlineData("p102\ncx\nfcwd\nn/x/a^Ab\n")]           // a control character, which '^A' alone does not tell from those two letters
     [InlineData("p102\ncx\nfcwd\nn/x/a^[b\n")]
+    [InlineData("p102\ncx\nfcwd\nn/x/a\\qb\n")]           // an escape lsof does not write
+    [InlineData("p102\ncx\nfcwd\nn/x/a\\xffb\n")]         // bytes that are no UTF-8
     public async Task One_unreadable_process_beside_a_readable_one_cannot_be_ruled_out(string unreadable)
     {
         var tree = Folder("feat");
