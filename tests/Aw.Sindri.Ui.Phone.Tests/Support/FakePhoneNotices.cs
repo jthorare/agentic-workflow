@@ -28,6 +28,9 @@ internal sealed class FakePhoneNotices : IPhoneNotices
         return Task.FromResult(Now);
     }
 
+    /// <summary>Set to make Apple answer late: the address comes when the source is set.</summary>
+    internal TaskCompletionSource<PushAddress?>? Late { get; set; }
+
     public Task<PushAddress?> Address(CancellationToken cancellationToken) =>
-        Task.FromResult(Given is { } hex ? new PushAddress(hex, "sandbox") : null);
+        Late?.Task ?? Task.FromResult(Given is { } hex ? new PushAddress(hex, "sandbox") : null);
 }
