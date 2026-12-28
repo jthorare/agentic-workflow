@@ -80,7 +80,7 @@ public sealed partial class MergeCardServiceTests
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, true)]
-    public async Task An_approval_without_write_access_or_from_a_bot_merges_nothing(bool canWrite, bool bot)
+    public async Task An_approval_without_write_access_or_from_a_bot_is_no_review(bool canWrite, bool bot)
     {
         var pull = Green(1);
         Reviewed(1, pull, "APPROVED", Head, canWrite, bot);
@@ -173,20 +173,6 @@ public sealed partial class MergeCardServiceTests
 
         Assert.Empty(_forge.Merges);
         Assert.Equal("SND-MERGE-005", refused.Error.Code);
-    }
-
-    [Fact]
-    public async Task A_recorded_review_with_unproven_authors_says_so()
-    {
-        var pull = Green(1);
-        Unreviewed(1, pull);
-        var files = (await _forge.Files(Link(1), Token)).Value;
-        _receipts.Value = new ReviewReceipt(4242, 1, Base, Base, Head, PullDiff.Digest(files)!, "ses_reviewer", "sealed", AuthorsVerified: false);
-
-        var refused = await Press(await Card(pull));
-
-        Assert.Contains("A Sindri review of this head is recorded", refused.Error.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("not done", refused.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

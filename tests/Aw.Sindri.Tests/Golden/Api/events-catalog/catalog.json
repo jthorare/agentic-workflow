@@ -85,6 +85,20 @@
       ]
     },
     {
+      "type": "board.card.merge.unanswered",
+      "keyShape": "board.card.merge.unanswered:<card>:<prHash>:<head>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.merged",
+      "keyShape": "board.card.merged:<card>:<prHash>:<head>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.moved",
       "keyShape": "board.card:<card>:v<version>",
       "invalidates": [

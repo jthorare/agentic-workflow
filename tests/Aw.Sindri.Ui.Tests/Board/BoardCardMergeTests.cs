@@ -46,6 +46,23 @@ public sealed class BoardCardMergeTests
         Assert.StartsWith(start, card.MergeQuestion, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("approved", "Approved", false)]
+    [InlineData("none", "No review yet", true)]
+    [InlineData("older", "No review of this head yet", true)]
+    public async Task The_question_says_when_there_is_no_review_and_the_press_carries_it(string review, string said, bool unreviewed)
+    {
+        _server.MergeLook = new CardMergeView("acme/api#1", "0123456789abcdef0123456789abcdef01234567", review, Checks: "Passing", Base: "main");
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        var card = await Card(hub);
+
+        await hub.AskMerge(card, Token);
+        Assert.Equal($"Squash and merge acme/api#1 into main at 0123456? {said}. Checks passed.", card.MergeQuestion);
+        await hub.Merge(card, Token);
+
+        Assert.Equal(unreviewed, Assert.Single(_server.Merged).Unreviewed);
+    }
+
     [Fact]
     public async Task A_pull_request_that_cannot_merge_says_why_and_takes_no_press()
     {
