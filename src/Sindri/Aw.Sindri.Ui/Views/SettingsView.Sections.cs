@@ -44,7 +44,7 @@ internal sealed partial class SettingsView
         }
 
         _cards = _settings is { } s
-            ? [s.Setup, s.ModelChoice, s.LabelChoice, s.SurfaceChoice, s.Sandbox, s.Library, s.LinearConnection, s.TodoNoteCard, s.RemoteAccess, s.Banners]
+            ? [s.Setup, s.ModelChoice, s.LabelChoice, s.SurfaceChoice, s.StandingInstructions, s.StandingInstructions?.General, s.Sandbox, s.Library, s.LinearConnection, s.TodoNoteCard, s.RemoteAccess, s.Banners]
             : [];
         foreach (var card in _cards)
         {

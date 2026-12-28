@@ -44,6 +44,7 @@ internal static partial class Labels
     {
         SettingsSection.Setup => "Setup",
         SettingsSection.Choices => "Models",
+        SettingsSection.Instructions => InstructionsSection,
         SettingsSection.Sandbox => "Sandbox",
         SettingsSection.Library => "Library",
         SettingsSection.Connections => "Connections",

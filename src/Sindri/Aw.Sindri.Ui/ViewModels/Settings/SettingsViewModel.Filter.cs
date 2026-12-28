@@ -32,6 +32,9 @@ internal sealed partial class SettingsViewModel
     /// <summary>True when the page has the product-surface-choice line and it shows.</summary>
     public bool ShowsSurfaceChoice => HasSurfaceChoice && Shows(SettingsSection.Choices);
 
+    /// <summary>True when the page has the standing instructions and the filter keeps them.</summary>
+    public bool ShowsInstructions => Shows(SettingsSection.Instructions);
+
     /// <summary>True when the page has the Sandbox section and the filter keeps it.</summary>
     public bool ShowsSandbox => Shows(SettingsSection.Sandbox);
 
@@ -64,10 +67,13 @@ internal sealed partial class SettingsViewModel
 
     private bool Matches(SettingsSection section) => SettingsFilter.Matches(section, Filter, _shown[(int)section]);
 
+    private bool HasChoices => HasModelChoice || HasLabelChoice || HasSurfaceChoice;
+
     private bool Has(SettingsSection section) => section switch
     {
         SettingsSection.Setup => HasSetup,
-        SettingsSection.Choices => HasModelChoice || HasLabelChoice || HasSurfaceChoice,
+        SettingsSection.Choices => HasChoices,
+        SettingsSection.Instructions => StandingInstructions is not null,
         SettingsSection.Sandbox => HasSandbox,
         SettingsSection.Library => HasLibrary,
         SettingsSection.Connections => HasConnections,
@@ -101,6 +107,7 @@ internal sealed partial class SettingsViewModel
         OnChanged(nameof(ShowsModelChoice));
         OnChanged(nameof(ShowsLabelChoice));
         OnChanged(nameof(ShowsSurfaceChoice));
+        OnChanged(nameof(ShowsInstructions));
         OnChanged(nameof(ShowsSandbox));
         OnChanged(nameof(ShowsLibrary));
         OnChanged(nameof(ShowsConnections));

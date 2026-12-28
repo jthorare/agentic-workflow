@@ -134,6 +134,7 @@ internal sealed partial class SettingsView : UserControl
     [
         (SettingsSection.Setup, [_checklist]),
         (SettingsSection.Choices, [ModelChoiceSection, LabelChoiceSection, SurfaceChoiceSection]),
+        (SettingsSection.Instructions, [InstructionsSettingsSlot]),
         (SettingsSection.Sandbox, [SandboxSettingsSlot]),
         (SettingsSection.Library, [LibrarySettingsSlot]),
         (SettingsSection.Connections, [ConnectionsSettingsSlot]),

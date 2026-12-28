@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels.Instructions"
+             x:Class="Aw.Sindri.Ui.Views.Instructions.StandingTextEditor"
+             x:DataType="vm:StandingTextViewModel">
+  <!-- One standing instructions text: the box, its length, what happened to it, and the other text when it was changed elsewhere. -->
+  <StackPanel Spacing="{StaticResource Space.XS}">
+    <TextBox x:Name="StandingText" Text="{Binding Text, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="240"
+             AutomationProperties.Name="{Binding Name}" />
+    <TextBlock x:Name="StandingCount" Classes="caption subtle" Text="{Binding CountText}" TextWrapping="Wrap" />
+    <StackPanel x:Name="StandingConflict" IsVisible="{Binding HasConflict}" Spacing="{StaticResource Space.XS}">
+      <TextBlock Classes="caption" Text="{Binding ConflictText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <Border Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
+        <ScrollViewer MaxHeight="160">
+          <SelectableTextBlock x:Name="StandingTheirs" Classes="body" Text="{Binding TheirsText}" TextWrapping="Wrap" />
+        </ScrollViewer>
+      </Border>
+      <WrapPanel>
+        <Button x:Name="StandingKeepMine" Classes="command-control" Content="{Binding KeepMineText}" Click="OnKeepMine" Margin="0,0,8,0" />
+        <Button x:Name="StandingUseTheirs" Classes="command-control" Content="{Binding UseTheirsText}" Click="OnUseTheirs" />
+      </WrapPanel>
+    </StackPanel>
+    <WrapPanel>
+      <Button x:Name="StandingSave" Classes="accent" Content="{Binding SaveText}" IsEnabled="{Binding CanSave}" Click="OnSave" Margin="0,0,8,0" AutomationProperties.Name="{Binding SaveName}" />
+      <Button x:Name="StandingDiscard" Classes="command-control" Content="{Binding DiscardText}" IsVisible="{Binding CanDiscard}" Click="OnDiscard" AutomationProperties.Name="{Binding DiscardName}" />
+    </WrapPanel>
+    <TextBlock x:Name="StandingStatus" Classes="caption subtle" Text="{Binding Status}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    <TextBlock x:Name="StandingError" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+  </StackPanel>
+</UserControl>
