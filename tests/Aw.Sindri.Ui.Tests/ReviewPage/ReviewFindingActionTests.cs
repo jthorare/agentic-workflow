@@ -69,12 +69,12 @@ public sealed class ReviewFindingActionTests
     {
         Serve();
         var page = await Opened();
-        _f.Server.ReviewFindingAnswer = RouteAnswer.Api("reviews-page", "no-such-fixture");
+        _f.Server.ReviewFindingAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.Conflict, "SND-REVIEW-010", "Not posted: the pull request has newer commits");
 
         await page.Findings.Post(Placed(page), Token);
 
         Assert.True(Placed(page).CanPost);
-        Assert.NotEmpty(Placed(page).PostNote);
+        Assert.Equal("Not posted: the pull request has newer commits", Placed(page).PostNote);
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class ReviewFindingActionTests
 
     [Theory]
     [InlineData("""{"already":false,"unsure":true}""", System.Net.HttpStatusCode.OK)]
-    [InlineData("""{"code":"SND-UI-002","detail":"nothing answered"}""", System.Net.HttpStatusCode.ServiceUnavailable)]
+    [InlineData("", System.Net.HttpStatusCode.ServiceUnavailable)]
     public async Task A_post_with_a_lost_answer_says_it_is_not_sure_and_can_be_pressed_again(string body, System.Net.HttpStatusCode status)
     {
         Serve();
