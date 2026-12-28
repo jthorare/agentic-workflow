@@ -70,6 +70,41 @@ public sealed class GitHubClosedIssueEtagTests
         Assert.Empty((await reader.Closed(_issue, Token)).Value);
     }
 
+    [Fact]
+    public async Task Who_may_write_is_never_read_from_a_kept_answer()
+    {
+        using var github = new Permission();
+        using var http = new HttpClient(github);
+        var reader = await Reader(http);
+
+        Assert.Equal(IssueBodyStatus.Read, (await reader.Body(_issue[0], Token)).Status);
+        Assert.Equal(IssueBodyStatus.Read, (await reader.Body(_issue[0], Token)).Status);
+
+        Assert.Equal([false, false], github.Conditional);
+    }
+
+    // an issue text by a writer, whose permission answer always has the same ETag
+    private sealed class Permission : HttpMessageHandler
+    {
+        internal List<bool> Conditional { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                return Task.FromResult(Json("{\"data\":{\"repository\":{\"issue\":{\"body\":\"text\",\"author\":{\"__typename\":\"User\",\"login\":\"writer\"}}}}}"));
+            }
+
+            Assert.EndsWith("/collaborators/writer/permission", request.RequestUri!.AbsolutePath, StringComparison.Ordinal);
+            Conditional.Add(request.Headers.IfNoneMatch.Count > 0);
+            var response = Conditional[^1] ? new HttpResponseMessage(HttpStatusCode.NotModified) : Json("{\"permission\":\"write\"}");
+            response.Headers.ETag = new EntityTagHeaderValue("\"p\"");
+            return Task.FromResult(response);
+        }
+
+        private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+    }
+
     // one issue with an ETag, or a 404 when it has no state
     private sealed class Issue : HttpMessageHandler
     {

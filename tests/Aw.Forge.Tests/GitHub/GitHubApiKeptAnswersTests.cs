@@ -114,6 +114,18 @@ public sealed class GitHubApiKeptAnswersTests
     }
 
     [Fact]
+    public async Task An_answer_that_cannot_be_read_is_not_kept_and_the_next_read_asks_for_all_of_it()
+    {
+        var http = new EtagHandler(new StubHandler().On(HttpMethod.Get, Path, HttpStatusCode.OK, "{"));
+        var api = Api(http);
+
+        _ = await Get(api);
+        _ = await Get(api);
+
+        Assert.Equal([(false, HttpStatusCode.OK), (false, HttpStatusCode.OK)], http.Answers.Select(static a => (a.Conditional, a.Status)));
+    }
+
+    [Fact]
     public async Task A_write_and_a_query_send_no_etag_and_keep_nothing()
     {
         var http = new EtagHandler(new StubHandler()
@@ -223,6 +235,7 @@ public sealed class GitHubApiKeptAnswersTests
 
         Good(await forge.SubmitReview(new SubmitReviewRequest(pull, "abc", ReviewVerdict.Comment, "text", [], "sindri:review:1"), Ct));
         Good(await forge.Reply(new ReplyRequest(pull, "pull", "text", "sindri:reply:1"), Ct));
+        Good(await forge.FindPull(new FindPullQuery(new ForgeRepo("github.com", "acme", "widgets"), "feat", Author: null, Marker: null), Ct));
         Good(await forge.FindPull(new FindPullQuery(new ForgeRepo("github.com", "acme", "widgets"), "feat", Author: null, Marker: null), Ct));
         Good(await forge.RerunChecks(pull, "abc", Ct));
         _ = await forge.Observe(pull, Ct);

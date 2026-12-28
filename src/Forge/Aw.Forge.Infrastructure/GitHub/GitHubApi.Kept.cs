@@ -67,7 +67,7 @@ internal sealed partial class GitHubApi
         : reply.Body.ValueKind == JsonValueKind.Undefined ? null
         : 2L * JsonMarshal.GetRawUtf8Value(reply.Body).Length;
 
-    // why: the ETag is made from the body. When a full last page gets a page after it, only its Link header changes, and a 304 carries no Link header.
+    // why: the ETag is made from the body. When a full last page gets a page after it, only its Link header changes, and a 304 carries no Link header. A list inside an object is safe: its total count is in the body.
     private static bool MayHideANextPage(GitHubReply reply, Uri url) =>
         reply.Next is null && reply.Body.ValueKind == JsonValueKind.Array && reply.Body.GetArrayLength() >= PageSize(url);
 
