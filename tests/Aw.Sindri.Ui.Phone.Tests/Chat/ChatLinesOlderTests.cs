@@ -21,7 +21,7 @@ public sealed class ChatLinesOlderTests
         mine.Say(SessionWords.Lost, canRetry: true, doubtful: true);
         lines.Hold(mine);
 
-        lines.Prepend([new MateMessageView(1, "you", KnownInstants.Epoch.AddHours(-1), "go on")]);
+        lines.Prepend([new MateMessageView(1, "you", KnownInstants.Epoch.AddMinutes(-1), "go on")]);
         _ = Assert.Single(lines.Open);
 
         lines.Prepend([new MateMessageView(2, "you", KnownInstants.Epoch, "go on")]);
