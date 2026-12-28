@@ -58,6 +58,9 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>workflow_runs: each run's subject (a card's title), failure text, its sentence (which quotes the error) and its one-line result (the error's first line or the outputs, which an agent or a service wrote).</summary>
     internal static FencePlan WorkflowRuns { get; } = new("sindri:workflow-run", [new("runs[].subject"), new("runs[].error"), new("runs[].failureSentence"), new("runs[].result")]);
 
+    /// <summary>GET /sindri/workflow-runs/{run}/last-message for a session: the agent's own words and the step's title.</summary>
+    internal static FencePlan StepMessage { get; } = new("sindri:workflow-run", [new("title"), new("text")]);
+
     /// <summary>workflow_run_get: the subject, the failure text, what a trigger carried, the outputs, and each node run's input, output, error and failure sentence (payloads an agent or a service wrote; the sentence quotes the error and the step's title).</summary>
     internal static FencePlan WorkflowRun { get; } = new("sindri:workflow-run",
     [
