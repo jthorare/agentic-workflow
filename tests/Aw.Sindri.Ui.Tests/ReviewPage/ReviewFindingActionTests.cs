@@ -205,6 +205,14 @@ public sealed class ReviewFindingActionTests
         Assert.Equal(quoted, ReviewMentions.Quoted(text));
 
     [Fact]
+    public void A_very_long_text_full_of_single_backticks_is_still_quoted()
+    {
+        var paragraphs = string.Concat(Enumerable.Repeat("` x\n\n", 20_000));
+
+        Assert.Equal(paragraphs + "``@octocat``", ReviewMentions.Quoted(paragraphs + "@octocat"));
+    }
+
+    [Fact]
     public async Task A_posted_finding_cannot_be_dismissed()
     {
         Serve();
