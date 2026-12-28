@@ -14,6 +14,7 @@
         xmlns:mmv="using:Aw.Sindri.Ui.Views.Memory"
         xmlns:rsv="using:Aw.Sindri.Ui.Views.Resources"
         xmlns:wtv="using:Aw.Sindri.Ui.Views.Worktrees"
+        xmlns:wsv="using:Aw.Sindri.Ui.Views.Workshop"
         xmlns:wfv="using:Aw.Sindri.Ui.Views.Workflows"
         xmlns:pv="using:Aw.Sindri.Ui.Views.Projects"
         xmlns:lnv="using:Aw.Sindri.Ui.Views.Linear"
@@ -274,6 +275,10 @@
                     <Button x:Name="WorktreesLink" Classes="row-title" Click="OnWorktreesLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.WorktreesLinkName}">
                       <TextBlock Classes="body" Text="{Binding Text.WorktreesLink}" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
+                    <!-- The Workshop is not a tab either: System leads to it (the palette too). -->
+                    <Button x:Name="WorkshopLink" Classes="row-title" Click="OnWorkshopLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.WorkshopLinkName}">
+                      <TextBlock Classes="body" Text="{Binding Text.WorkshopLink}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
                   </StackPanel>
                 </Panel>
                 <Panel IsVisible="{Binding IsConnections}">
@@ -304,6 +309,14 @@
                   <controls:Deferred DataContext="{Binding WorktreesPage}">
                     <controls:Deferred.Template>
                       <DataTemplate><wtv:WorktreesPage x:Name="WorktreesPage" /></DataTemplate>
+                    </controls:Deferred.Template>
+                  </controls:Deferred>
+                </Panel>
+                <!-- The Workshop (issue 7046): not a tab; the palette and System's Workshop link open it. -->
+                <Panel IsVisible="{Binding IsWorkshop}">
+                  <controls:Deferred DataContext="{Binding Workshop}">
+                    <controls:Deferred.Template>
+                      <DataTemplate><wsv:WorkshopPage x:Name="WorkshopPage" /></DataTemplate>
                     </controls:Deferred.Template>
                   </controls:Deferred>
                 </Panel>
@@ -549,7 +562,7 @@
     <!-- Needs you (§5): "N now need you", once for each rise; the flag changes before the text. -->
     <TextBlock x:Name="NeedsYouLive" Classes="live-region" Classes.live="{Binding IsNeedsYouAnnouncing}" Text="{Binding NeedsYouAnnouncement}"
                Width="0" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
-    <!-- Mark all seen (B2): "N marked seen" once when its Undo is offered; the flag changes before the text. -->
+    <!-- Mark all read (B2): "N marked read" once when its Undo is offered; the flag changes before the text. -->
     <TextBlock x:Name="NeedsYouSeenLive" Classes="live-region" Classes.live="{Binding NeedsYou.Seen.UndoOffered}" Text="{Binding NeedsYou.Seen.UndoAnnouncement}"
                Width="0" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
     <!-- The decision sheet's polite region: what Decide answered or refused; the flag changes before the text. -->

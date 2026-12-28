@@ -76,7 +76,9 @@ Optional, additive, in schema 1 (`schemas/launcher.schema.json`, `$defs.sessions
 `sessions.scope: own` is for a scratch Sindri home (UI proofs, owner checks, check scripts). It compares the socket **path**,
 never the socket name or kind: a lane socket (`tmux -L sindri-v4`) and another home's `sindri` or `sindri-launch` socket (a home that is not the default one names its own `sindri-launch-<8 hex>`)
 are foreign, so they give no row. A foreign claude or codex process found through `/proc` gives no row either. Point the
-scratch home's tmux at its folder (`TMUX_TMPDIR=$AW_SINDRI_HOME/tmux`) for its sessions to count as own.
+scratch home's tmux at its folder (`TMUX_TMPDIR=$AW_SINDRI_HOME/tmux`) for its sessions to count as own. Make the folder first:
+tmux uses `/tmp` without a word when it is missing (issue 7062). For a tmux server of the proof itself, use
+`tests/ui-checks/tmux-lib.sh`.
 
 The file is not under `AW_SINDRI_HOME`. Sindri reads `AW_LAUNCHER_CONFIG` when it is set, else `$AW_STATE_DIR/launcher.json`
 (default `~/.agentic-workflow/launcher.json`). A scratch home that sets only `AW_SINDRI_HOME` reads the box's real file and
@@ -193,6 +195,8 @@ snapshot; both are queries and have no catalog row. `Core/Sessions/SessionRows` 
   checkout itself or when either is unknown), `host{kind, label, socketKind, attachedClients, terminal}`, `lane{team, lane}`, `launchId`, `startedAt`, `since`,
   `focus`. `focus` is `{method: none, possible: false, why: not-built}` until CO-4a (a stable code; the `FocusSession` catalog row keeps the phase label `pending:CO-4a`). `item` and `instance` come with CA-6.
   `inWorkflow` means "has a Sindri launch" until the launch join exists.
+- **Background work (issue 7029):** `backgroundSince` is on a live `idle` row whose agent ended its turn while its own background work still runs. The agent goes on by itself when that work ends. The field is left out
+  otherwise. It comes from the Stop hook of a Sindri launch, so a session that Sindri did not start never has it. The text says `IDLE · work runs in the background since <time>`.
 - **Launch step:** `launch{instance, state, attempt}` says which workflow instance, Step (state id) and attempt the session's Sindri launch belongs to, so a row reads "on `<instance>` · `<state>`"
   with no second call (`Core/Sessions/SessionLaunchSteps` looks the launch up in the `launches` view). `launch` is null when no launch of Sindri's is known for the session; its members are
   null for an attended (click) launch. For example, a session with no launch row serves `"launch": null`, while one whose launch was a click serves `"launch": {"instance": null, "state": null, "attempt": null}`. A session's `state` is its own and unrelated to `launch.state`.

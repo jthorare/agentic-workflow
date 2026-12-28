@@ -29,6 +29,7 @@ Sindri's handlers (factory addendum §17.27.1). `scripts/install-cs.sh` publishe
   `HttpClient` that never uses a proxy). A service locator outside a Host would fail `ARCH-DI-001`.
 - **Packages.** MIT Avalonia packages only, all `[12.1.6]`: `Avalonia`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`
   (the library), `Avalonia.Desktop` (the head), `Avalonia.Headless` and `Avalonia.Skia` (tests).
+  `Avalonia.Controls.WebView` `[12.1.2]` (the head, for the Workshop) has its own version numbers.
 
 ## U0: theme, ports and preferences (UI spec §14, §15, §18 U0)
 
@@ -755,7 +756,7 @@ and the tests read their expected values from the recorded goldens under `tests/
   The summary line, `stalled` and `rebuilding` banners and the empty sentence are the served ones.
 - **Order (issue 5814).** The API serves `pulse` rows first. Then come the open questions, newest first, the other `colour` rows, the failed
   runs, and the `calm` rows. Failed runs are grouped by workflow: the workflow that failed last comes first, its newest run first. Home heads
-  each group with the workflow and its count, and the Needs-you page groups them under "<workflow> · failed runs".
+  each group with the workflow and its count, under the line that starts the group, and the Needs-you page groups them under "<workflow> · failed runs".
 - **Notices (Home).** A workflow's plain notes are not rows of Needs you and are not in its count, the tray or the badge. They sit in their own
   panel under it (`NoticesViewModel`), newest first, five shown until "all N →". Each names its workflow under the title and has Dismiss. "Clear all N" says how many there are and clears
   every one of them, drawn or not, in one request (`POST /sindri/needs-you/notices/clear`); a note that arrives meanwhile stays. A clear that fails
@@ -773,20 +774,22 @@ and the tests read their expected values from the recorded goldens under `tests/
   empty sentence. Filing a request from the UI is not built; the fixture's `request` verb files one as a session.
 - **Failure and profile rows** open the sheets built by `FailureDetails` and `ProfileDetails` (static builders, computed when the row or its age changes): the served reason sentence (`reason`, as "Why" and "Changed"; the served `label` is the row's secondary line) and CLI, no action the app may
   not take. A profile row with a null subject keys on its own id.
-- **The pulse and Mark all seen.** A new pulse-urgency row tints its row and pulses the header once; a row is seen after 1 s on screen and
+- **The pulse and Mark all read.** A new pulse-urgency row tints its row and pulses the header once; a row is seen after 1 s on screen and
   focused (`HomePage` reports focus in a row to `Seen.Watch`; the tracker's timers hop to the UI thread before anything bound changes), and a row under the pointer
   holds new rows (`NeedsYou.PointerOver`). The pulse moves the row's background between `Brush.AttentionSoft` and `Brush.Surface1`, never its opacity (text
   contrast, WCAG 1.4.3); a failure keeps a steady attention tint, a calm row a subtle `Brush.Surface2` one; a stale row has a muted background; a row that
-  arrives after the first list slides in over 180 ms (never under reduced motion). Mark all seen marks every row and offers Undo for 10 s (it waits while the
-  Undo button has focus or the pointer): the panel header shows "N marked seen · Undo" (the button is named "Undo mark all seen", a plain
+  arrives after the first list slides in over 180 ms (never under reduced motion). Mark all read (`Shift+A`) takes the word "new" off the rows on screen and offers Undo for 5 min (it waits while the
+  Undo button has focus or the pointer): the panel header shows "N marked read · Undo" (the button is named "Undo mark all read", a plain
   tab stop; a polite live region, `NeedsYouSeenLive`, speaks the line once when it is offered; focus on Undo moves on when the offer goes).
+  The button shows only while a row on screen says "new", and N counts the words that go. Failed runs and other colour rows never say "new": a list of only those has no button.
+  No row leaves the list, and nothing is sent to Sindri. The words say "read" because "seen" is what takes a failed run off Home: `POST /sindri/workflow-runs/{run}/seen`, sent when its run page opens (#6591).
   The word "new" shows on any unseen pulse row, with motion or without (reduced motion replaces the pulse with a steady tint and an outline, and the word stays); Settings'
   switch reaches the rows through `ShellViewModel.ApplyAppearance` like the text scale.
 - **A refresh never moves focus.** The Needs-you list holds one `ObservableCollection` that every re-read patches
   in place (`Patch.To`, as U2's queue): a row that stays keeps its view model, so the control with focus is not rebuilt; a row's buttons
   are rebuilt only when the served actions differ. A row that
   clears hands the selection to the next row, and focus follows only when it was in the cleared row or is lost: a refresh never takes focus from the
-  search field, the top bar or Mark all seen. There is one selection on Home: choosing a queue row (click, focus, `J`/`K`) clears the Needs-you
+  search field, the top bar or Mark all read. There is one selection on Home: choosing a queue row (click, focus, `J`/`K`) clears the Needs-you
   selection, and the open-sheet marker (`SheetRowId`) goes when another sheet replaces the row's.
 - **What the Needs-you live region says** (`NeedsYouLive`, one polite region; the flag goes off, the text to its resting word, the flag on, then the
   sentence, so a repeat is spoken again): "N now need you" for each rise in the count (a second rise to the same N speaks again; rows that were
@@ -908,7 +911,7 @@ The list side of the Work page (the board side is the next section) has a **Sind
 
 **Pinned filters and the fold (#5256).** The filter row is the first thing under the Sindri / Linear tabs, and it does not scroll. `ShellViewModel.IsFixedPage` is true on Projects, on Work's board and on Work's Linear view: the shell's `Pages` scroller then stands still and the page gets the window's room. `QueuePage` is a two-row grid: the title with the Board / List switcher, then the board or the list. The list is a two-row grid of its own (tabs, view), and `LinearWorkView` puts `LinearFilterBar` in its first row and the scroller `LinearScroll` in the second, with the strip, the feed's states, the issue rows and Show more inside. The Sindri view scrolls with the page as before. The drop-downs sit in a `WrapPanel`, so a narrow window wraps them onto more lines and never clips a picked value; "Clear filters" keeps the right end of the row. Column 0 of the row is empty: My work and its scope picker go there (#5258). The strip's header is a fold button (`LinearStripToggle`, "▾" open, "▸" folded) with the count, next to "Mark all seen". A fold hides the strip's rows only: the count, "Mark all seen" and a failed read's reason with its button stay. The fold is kept in `PreferencesJson` (`linearUpdatesCollapsed`). With nothing new the card has no fold button. Opening and closing an issue leaves the picks, the scroll position and the fold as they were.
 
-**The issue sheet** (`ViewModels/Linear/LinearIssueSheetViewModel*`, `Views/Linear/LinearIssueSheetView.axaml`) is a sheet kind of its own, `DeepLinkKind.Issue`, opened by `sindri://linear/ENG-12` (the text `linear/ENG-12`; the subject is a team key, a dash and digits). A Work → Linear row, a strip row and a review header's issue chip (`ReviewPageViewModel.OpenIssue`) all open it; Back closes it (or returns along the trail when it was stacked). Its accessible name is "Issue ENG-12" and its edge tab "Reopen issue ENG-12". It reads `GET /sindri/linear/issues/{key}` the moment it opens, from the local store, and again on every event Work → Linear re-reads on. It shows the key, the title, a two-column field grid (state, priority, assignee, cycle, labels, project; a missing value reads "–", an unassigned issue "Unassigned"; state and priority are words), the PR chip ("PR #2071 waiting on you", which opens that PR's review page when the PR is on github.com and is plain text otherwise), the description, the comment box, then the comments as threads. When the read says `write.allowed`, the title, the grid and the description are one form with one Save; otherwise they are text. There is no parent field: the read does not carry one.
+**The issue sheet** (`ViewModels/Linear/LinearIssueSheetViewModel*`, `Views/Linear/LinearIssueSheetView.axaml`) is a sheet kind of its own, `DeepLinkKind.Issue`, opened by `sindri://linear/ENG-12` (the text `linear/ENG-12`; the subject is a team key, a dash and digits). A Work → Linear row, a strip row and a review header's issue chip (`ReviewPageViewModel.OpenIssue`) all open it; Back closes it (or returns along the trail when it was stacked). Its accessible name is "Issue ENG-12" and its edge tab "Reopen issue ENG-12". It reads `GET /sindri/linear/issues/{key}` the moment it opens, from the local store, and again on every event Work → Linear re-reads on. It shows the key, the title, a two-column field grid (state, priority, assignee, cycle, labels, project; a missing value reads "–", an unassigned issue "Unassigned"; state and priority are words), the PR chip ("PR #2071 waiting on you", which opens that PR's review page when the PR is on github.com and is plain text otherwise), the description, the comment box, then the comments as threads. When the read says `write.allowed`, the title, the grid and the description are one form with one Save; otherwise they are text. "Add to board" lists the boards that take a card by hand, and a pick puts the ticket in that board's To Do, or says which column already holds it. There is no parent field: the read does not carry one.
 
 Description and comments are plain text (`LinearText`). Only an http(s) address with a host and no user name is a link, and it opens in the system browser: a bare address shows as written, a named one (`[name](url)`) shows "name (host)" so a name cannot hide where it goes. The host always shows as its punycode (`Uri.IdnHost`), in a bare address too, so a lookalike such as Cyrillic "аpple.com" reads "xn--pple-43d.com". A picture (`![alt](url)`) is never fetched or linked and reads "[image alt from host]". `sindri://` text, `javascript:`, `file:` and other schemes stay as written. A refused launch shows the usual "Couldn't open the link" line.
 
@@ -1077,6 +1080,27 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 **A PR seen before (#6004).** Opening the shown PR again keeps the page. Another PR the server has cached shows at once. Either way a note says it may be old and the newer copy is read behind it. Approve, Request changes, fix tasks, the custom buttons and the chat's Start and Send stay off until a read gives the current head, also while another PR loads and when GitHub can't be reached. A newer read that fails, or that leaving Reviews stopped, keeps the page and offers Reload. A newer read of the same head keeps the chat draft, the folds and the focused line.
 
 **Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.
+
+### The Workshop: a local app's page inside Sindri (#7046)
+
+The palette and System's Workshop link open the page. You type an address, and the app's page shows under it.
+
+- **Addresses.** `LocalAddress` allows `http` and `https` on `localhost`, `127.0.0.1` and `[::1]`. A port alone means `localhost`. The page
+  asks it before every navigation: a link, a redirect, a frame and a new window. It cancels any other address and names the site in one line.
+  Sindri's own address does not open in the Workshop.
+- **Ports.** `IWebEngine` says what to install and opens an `IWebPage`. The tests use `FakeWebEngine`. The desktop head has `SystemWebEngine`,
+  the only code that uses `Avalonia.Controls.WebView`. What the page's scripts send is never read.
+- **Offscreen.** On Linux the engine draws into a picture, so sheets and the palette lie over the page. `aw-ui-driver screenshot` shows that
+  picture black. Use a screen grab for proof.
+- **Failures.** The package reports every load on Linux as a success. `GtkPageSignals` listens to WebKitGTK's own `load-failed` signal.
+- **Threads.** The UI thread waits for GTK's thread at each pointer move and key, inside the package. So GTK's thread must never wait for the UI
+  thread. `GtkPageSignals` answers `decide-policy` on GTK's thread. On Linux nothing subscribes to the package's `NavigationStarted` and
+  `NewWindowRequested`: those wait. `tests/ui-checks/workshop-freeze.sh` goes red when they come back.
+- **Message boxes.** `alert`, `confirm` and `prompt` get the answer Cancel, and one line says so. `window.open` from a script does
+  nothing; a link with a target opens in the same page. A file field opens the computer's file window.
+- **End.** The web page leaves the window when you go to another page, hide the window or quit. Then the engine's processes end. A page still
+  in the window when it closes can crash the app. When you come back, the last address loads again. Cookies and stored data don't survive this.
+- **Needs.** Linux needs WebKitGTK (`libwebkit2gtk-4.1-0` on Ubuntu). Without it the page says so, and the rest of the app works.
 
 ### Desktop app bundle and Linux launcher (#6829)
 

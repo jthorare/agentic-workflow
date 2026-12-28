@@ -32,6 +32,7 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="ReviewsChat">The review chat pane's width and the custom review buttons.</param>
 /// <param name="TourDone">True once the first-run tour was completed or skipped.</param>
 /// <param name="Theme">The colour theme: dark, light or system (#6112).</param>
+/// <param name="ReviewsFindings">The review findings dismissed or posted, per pull request.</param>
 internal sealed record PreferencesFile(
     int Version,
     WindowBounds? Window = null,
@@ -58,4 +59,5 @@ internal sealed record PreferencesFile(
     IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
     ReviewChatPrefs? ReviewsChat = null,
     bool? TourDone = null,
-    string? Theme = null);
+    string? Theme = null,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsFindings = null);

@@ -22,6 +22,9 @@ public static partial class SindriErrors
     /// <summary>SND-REVIEW-006: a fix task's item was created but its thread wasn't posted.</summary>
     public static readonly ErrorDefinition ReviewFixNotPosted = new("SND-REVIEW-006", ErrorKind.Unavailable, "The fix task's item was created but its thread wasn't posted");
 
+    /// <summary>SND-REVIEW-010: a finding wasn't posted on its line.</summary>
+    public static readonly ErrorDefinition ReviewCommentNotPosted = new("SND-REVIEW-010", ErrorKind.Conflict, "The comment wasn't posted");
+
     /// <summary>SND-REVIEW-007: a review route before 'review.login' is set.</summary>
     public static readonly ErrorDefinition ReviewNoLogin = new("SND-REVIEW-007", ErrorKind.Conflict, "Set your GitHub login on the Reviews tab first.");
 

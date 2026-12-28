@@ -42,7 +42,7 @@ internal sealed partial class ShellView
             return true;
         }
 
-        if (IsQuestionMark(e) && e.Source is not TextBox && !shell.Palette.IsOpen)
+        if (IsQuestionMark(e) && !IsTyping(e) && !shell.Palette.IsOpen)
         {
             shell.Shortcuts.Open();
             return true;
@@ -74,7 +74,7 @@ internal sealed partial class ShellView
             return shell.PressQuickAdd();
         }
 
-        return e.KeyModifiers == KeyModifiers.None && e.Source is not TextBox && !shell.IsAgents && !AnyLayerOpen(shell) && shell.PressQuickAdd();
+        return e.KeyModifiers == KeyModifiers.None && !IsTyping(e) && !shell.IsAgents && !AnyLayerOpen(shell) && shell.PressQuickAdd();
     }
 
     private static bool FormOpen(ShellViewModel shell) => shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.Tour.IsOpen;
@@ -104,7 +104,7 @@ internal sealed partial class ShellView
 
     // The Create and New issue forms are modal (L10, §11.2; U5'): ⌘K, ⌘, and ? are swallowed. ? is a character in a field, so it types there.
     private static bool SwallowedByForm(KeyEventArgs e) =>
-        (e.Key is Key.K or Key.OemComma && e.KeyModifiers == _command) || (IsQuestionMark(e) && e.Source is not TextBox);
+        (e.Key is Key.K or Key.OemComma && e.KeyModifiers == _command) || (IsQuestionMark(e) && !IsTyping(e));
     private bool _openingSettings;
 
     // A palette Settings entry shows Settings from the top, as ⌘, does (#3362).
@@ -150,8 +150,10 @@ internal sealed partial class ShellView
     private bool OverlayOpen => Shell is { } shell && (shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Tour.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen);
 
     // `?` is Shift+/ on most layouts; the key symbol says so on the rest.
+#pragma warning disable RS0030 // why: a question mark has a Key of its own, so its symbol is never empty, and the key alone answers too
     private static bool IsQuestionMark(KeyEventArgs e) =>
         e.KeySymbol == "?" || (e.Key == Key.OemQuestion && e.KeyModifiers == KeyModifiers.Shift);
+#pragma warning restore RS0030
 
     // The palette, the ? sheet, the Create form or the Start form opened: remember what had focus and move focus into it. Closed: give focus back to what
     // had it (the ⌘K field, a page), or the ⌘K field when that is gone.
