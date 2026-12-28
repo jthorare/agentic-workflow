@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Read bytes, not characters (#6259): every rule here is ASCII. In a UTF-8 locale macOS awk stops on a byte that is not
+# UTF-8 ("multibyte conversion failure") and macOS grep matches nothing past it, so a command that must be blocked passes.
+export LC_ALL=C
 # HOOK-FAILOPEN: record why this hook is failing open (config/lib/failopen.sh,
 # installed at <hooks>/lib/failopen.sh). Logging only: it runs in a subshell
 # with its output discarded, so it can never change this hook's exit code,
