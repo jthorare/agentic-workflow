@@ -82,6 +82,8 @@
                    IsHitTestVisible="False" Text="{Binding Announcement}" />
         <TextBlock x:Name="PaletteEmpty" DockPanel.Dock="Top" Classes="body subtle" Margin="16,12" Text="{Binding NoMatches}"
                    IsVisible="{Binding IsEmpty}" AutomationProperties.Name="{Binding NoMatches}" />
+        <TextBlock x:Name="PaletteUnread" DockPanel.Dock="Bottom" Classes="caption subtle" Margin="16,8" TextWrapping="Wrap" Text="{Binding Unread}"
+                   IsVisible="{Binding HasUnread}" AutomationProperties.Name="{Binding Unread}" />
         <ScrollViewer x:Name="PaletteScroll" MaxHeight="440" Padding="0,0,0,8">
           <ItemsControl x:Name="PaletteSections" ItemsSource="{Binding Sections}" AutomationProperties.Name="{Binding Title}">
             <ItemsControl.ItemTemplate>

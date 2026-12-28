@@ -1,7 +1,7 @@
 using Aw.Context.Core;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Reviews;
-using Aw.Sindri.Features.LinearIssues;
+using Aw.Sindri.Features;
 using Aw.Sindri.Features.Search;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.LinearIssues;
@@ -31,7 +31,7 @@ public sealed class SearchServiceTests
 
     private async Task<SearchResponse> Search(string? query)
     {
-        var found = await new SearchService(_pulls, _issues).Handle(new SearchRequest(query), Token);
+        var found = await new SearchService(_pulls, new SearchedLinearIssues(_issues)).Handle(new SearchRequest(query), Token);
         Assert.False(found.IsError);
         return found.Value;
     }

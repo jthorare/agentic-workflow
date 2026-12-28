@@ -27,6 +27,12 @@ internal static partial class Labels
     /// <summary>The palette section of the board's cards.</summary>
     internal const string PaletteCards = "Cards";
 
+    /// <summary>The palette's section of pull requests.</summary>
+    internal const string PalettePulls = "Pull requests";
+
+    /// <summary>The palette's section of issues.</summary>
+    internal const string PaletteIssues = "Issues";
+
     /// <summary>The palette's section of live agents.</summary>
     internal const string PaletteAgents = "Agents";
 
@@ -56,6 +62,16 @@ internal static partial class Labels
 
     /// <summary>The shortcuts sheet's closing hint.</summary>
     internal const string EscCloses = "Esc closes";
+
+    /// <summary>The palette's line for sources that could not be read.</summary>
+    /// <param name="sources">Their names.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteUnread(string sources) => "Couldn't read: " + sources;
+
+    /// <summary>The offer when nothing is found.</summary>
+    /// <param name="title">The typed words.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteNewCard(string title) => "Add a card: " + title;
 
     /// <summary>A cli-only entry's status: "Copy: sindri doctor".</summary>
     /// <param name="cli">The catalog's CLI.</param>

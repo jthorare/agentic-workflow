@@ -81,6 +81,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
         {
             Set(ref field, value ?? string.Empty);
             Filter();
+            _ = AskSearch();   // the actions show at once; what Sindri keeps follows
         }
     } = string.Empty;
 
@@ -115,7 +116,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     internal void Open()
     {
         _all ??= Build();
-        _agents = [];   // those of the last open may be gone
+        (_agents, _agentsFailed, _found, _answered) = ([], false, null, string.Empty);   // those of the last open may be gone
         Query = string.Empty;
         IsOpen = true;
         _ = ReadAgents();   // the actions show at once; the agents follow

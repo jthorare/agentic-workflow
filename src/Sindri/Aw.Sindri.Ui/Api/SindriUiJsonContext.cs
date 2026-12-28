@@ -284,4 +284,5 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(RemoteStatusView)), JsonSerializable(typeof(RemoteRevokedView)), JsonSerializable(typeof(BannersView))]
 [JsonSerializable(typeof(Boards.BoardAgentsView))]
 [JsonSerializable(typeof(Boards.BoardBindingFilterView)), JsonSerializable(typeof(Boards.BoardBindingRowView)), JsonSerializable(typeof(Boards.BoardBindingsListView)), JsonSerializable(typeof(Boards.SaveBoardBindingBody)), JsonSerializable(typeof(Boards.SetBoardBindingStateBody)), JsonSerializable(typeof(Boards.SetBoardSettingsBody)), JsonSerializable(typeof(Boards.BoardBindingResult)), JsonSerializable(typeof(Boards.BoardSettingsResult)), JsonSerializable(typeof(Boards.ArchiveBoardBody)), JsonSerializable(typeof(Boards.ArchiveBoardResult))]
+[JsonSerializable(typeof(Search.SearchAnswer))]
 internal sealed partial class SindriUiJsonContext : JsonSerializerContext;

@@ -50,37 +50,47 @@ public sealed class CommandPaletteSearchTests
     [Fact]
     public Task Typed_words_list_pull_requests_and_issues_under_their_own_headings() => UiThread.Run(async () =>
     {
-        _server.Found["retry"] = _retry;
+        _server.Found["zebra"] = _retry;
         var shell = await Shell();
 
-        shell.Palette.Query = "retry";
+        shell.Palette.Query = "zebra";
 
         Assert.Equal(["Pull requests", "Issues"], shell.Palette.Sections.Select(s => s.Heading), StringComparer.Ordinal);
         Assert.Equal(["#12 Retry the upload", "ENG-12 Retry budget"], Labels(shell), StringComparer.Ordinal);
         Assert.Equal(["acme/app", "In Progress"], shell.Palette.Entries.Select(e => e.Key), StringComparer.Ordinal);
     }, Token);
 
-    [Theory]
-    [InlineData("#12 Retry the upload", "acme/app/12")]
-    [InlineData("ENG-12 Retry budget", "ENG-12")]
-    public Task Enter_opens_what_was_found_in_the_app(string label, string subject) => UiThread.Run(async () =>
+    [Fact]
+    public Task Enter_on_a_pull_request_opens_its_review_page() => UiThread.Run(async () =>
     {
-        _server.Found["retry"] = _retry;
+        _server.Found["zebra"] = _retry;
         var shell = await Shell();
-        shell.Palette.Query = "retry";
+        shell.Palette.Query = "zebra";
 
-        await shell.Palette.Run(shell.Palette.Entries.Single(e => string.Equals(e.Label, label, StringComparison.Ordinal)), Token);
+        await shell.Palette.Run(shell.Palette.Entries.Single(e => string.Equals(e.Label, "#12 Retry the upload", StringComparison.Ordinal)), Token);
 
-        Assert.Equal((subject, false), (shell.SheetSubject, shell.Palette.IsOpen));
+        Assert.Equal((PageId.Reviews, true, false), (shell.CurrentPage, shell.IsReviewPageShown, shell.Palette.IsOpen));
+    }, Token);
+
+    [Fact]
+    public Task Enter_on_an_issue_opens_its_sheet() => UiThread.Run(async () =>
+    {
+        _server.Found["zebra"] = _retry;
+        var shell = await Shell();
+        shell.Palette.Query = "zebra";
+
+        await shell.Palette.Run(shell.Palette.Entries.Single(e => string.Equals(e.Label, "ENG-12 Retry budget", StringComparison.Ordinal)), Token);
+
+        Assert.Equal(("ENG-12", false), (shell.SheetSubject, shell.Palette.IsOpen));
     }, Token);
 
     [Fact]
     public Task Slow_answer_for_old_text_is_thrown_away() => UiThread.Run(async () =>
     {
-        _server.Found["retry"] = _retry;
+        _server.Found["zebra"] = _retry;
         var shell = await Shell();
         _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        shell.Palette.Query = "retry";
+        shell.Palette.Query = "zebra";
         var gate = _server.SearchGate;
         _server.SearchGate = null;
 
@@ -110,10 +120,10 @@ public sealed class CommandPaletteSearchTests
     [Fact]
     public Task Source_that_fails_is_named_and_the_rest_shows() => UiThread.Run(async () =>
     {
-        _server.Found["retry"] = _retry with { Issues = [], Failed = ["issues"] };
+        _server.Found["zebra"] = _retry with { Issues = [], Failed = ["issues"] };
         var shell = await Shell();
 
-        shell.Palette.Query = "retry";
+        shell.Palette.Query = "zebra";
 
         Assert.Equal(("Couldn't read: issues", true), (shell.Palette.Unread, shell.Palette.HasUnread));
         Assert.Contains("#12 Retry the upload", Labels(shell), StringComparer.Ordinal);

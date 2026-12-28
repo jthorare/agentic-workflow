@@ -93,6 +93,22 @@ internal sealed partial class ShellViewModel
     // The palette's cards (issue 6445): the ones the board has read, those its filter hides too.
     private List<BoardCardViewModel> HeldCards() => [.. Board.Columns.SelectMany(static column => column.All)];
 
+    private bool HasBoardColumn() => Board.IsEnabled && Board.HasBoard && Board.Columns.Count > 0;
+
+    // The palette's "Add a card": the board's own form, filled and sent, so a refusal stays on the form with the title in it.
+    private void AddPaletteCard(string title)
+    {
+        if (!OpenBoard() || Board.Columns.Count == 0)
+        {
+            return;
+        }
+
+        var column = Board.Columns[0];
+        column.BeginAddCard();
+        column.NewCardTitle = title;
+        _ = Board.SubmitAddCard(column, CancellationToken.None);
+    }
+
     private void OpenHeldCard(BoardCardViewModel card)
     {
         if (OpenBoard())

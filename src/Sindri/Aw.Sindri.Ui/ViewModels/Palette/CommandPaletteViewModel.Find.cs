@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.ViewModels.Board;
 namespace Aw.Sindri.Ui.ViewModels.Palette;
 
 /// <summary>
-/// The command palette (<see cref="CommandPaletteViewModel"/>, continued): what typing finds, the work included (issues 6445, 6088): the cards the board holds and the live agents.
+/// The command palette (<see cref="CommandPaletteViewModel"/>, continued): what typing finds, the work included (issues 6445, 6088): the cards the board holds, the live agents, and the pull requests and issues Sindri keeps (CommandPaletteViewModel.Search.cs).
 /// </summary>
 internal sealed partial class CommandPaletteViewModel
 {
@@ -27,8 +27,8 @@ internal sealed partial class CommandPaletteViewModel
     /// <summary>Shows a card on its board; a card's entry runs it.</summary>
     internal Action<BoardCardViewModel>? OpenCard { get; init; }
 
-    /// <summary>Reads the live sessions, once each time the palette opens; null leaves the Agents section out.</summary>
-    internal Func<Task<IReadOnlyList<SessionRowView>>>? Agents { get; init; }
+    /// <summary>Reads the live sessions, once each time the palette opens (null when the read failed); null leaves the Agents section out.</summary>
+    internal Func<Task<IReadOnlyList<SessionRowView>?>>? Agents { get; init; }
 
     /// <summary>Goes where an agent's entry points.</summary>
     internal Action<DeepLink>? OpenLink { get; init; }
@@ -47,12 +47,18 @@ internal sealed partial class CommandPaletteViewModel
             return;
         }
 
-        _agents = rows;
+        (_agents, _agentsFailed) = (rows ?? [], rows is null);
+        Arrived();
+    }
+
+    // Enter runs what was highlighted before a read landed.
+    private void Arrived()
+    {
         var (held, follows) = (Selected?.Id, FollowsSelection);
         Filter();
         if (Entries.FirstOrDefault(e => string.Equals(e.Id, held, StringComparison.Ordinal)) is { } same)
         {
-            (FollowsSelection, Selected) = (follows, same);   // Enter runs what was highlighted before the read landed
+            (FollowsSelection, Selected) = (follows, same);
             Announce();
         }
     }
@@ -60,22 +66,31 @@ internal sealed partial class CommandPaletteViewModel
     private void Filter()
     {
         _all ??= Build();
-        var query = new string([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
+        var query = Squeezed();
         var matching = _all.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
         Sections = query.Length == 0 ? [.. matching, .. AgentSection(query)] : Found(matching, query);   // why: last, so the agents arriving moves no row
+        if (Sections.Count == 0)
+        {
+            Sections = [.. NewCardSection(query)];
+        }
+
         Entries = [.. Sections.SelectMany(s => s.Entries)];
         OnChanged(nameof(IsEmpty));
+        NameUnread(query);
         FollowsSelection = false;
         Selected = Entries.FirstOrDefault(e => e.IsEnabled);
         Announce();
     }
 
-    // A number, a key or a link wins over words: then the cards lead, whatever else matches.
+    private string Squeezed() => new([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
+
+    // A number, a key or a link wins over words: then the work leads, whatever else matches.
     private List<PaletteSection> Found(IEnumerable<PaletteSection> matching, string query)
     {
         PaletteSection[] cards = [.. CardSection(query)];
+        PaletteSection[] kept = [.. KeptSections(query)];
         var rest = matching.Concat(AgentSection(query));
-        return query.Any(char.IsAsciiDigit) ? [.. cards, .. Ranked(rest, query)] : Ranked(rest.Concat(cards), query);
+        return query.Any(char.IsAsciiDigit) || IsLink(query) ? [.. cards, .. kept, .. Ranked(rest, query)] : Ranked(rest.Concat(cards).Concat(kept), query);
     }
 
     // A typed query puts the best match first: entries by their rank within a section, sections by their best entry (both stable), so
@@ -87,7 +102,11 @@ internal sealed partial class CommandPaletteViewModel
 
     private bool RunsFound(PaletteEntry entry)
     {
-        if (entry.Card is { } card)
+        if (entry.NewCardTitle is { } title)
+        {
+            AddCard?.Invoke(title);
+        }
+        else if (entry.Card is { } card)
         {
             OpenCard?.Invoke(card);   // the page changes before the close, as for a page's entry
         }
@@ -143,8 +162,10 @@ internal sealed partial class CommandPaletteViewModel
 
     // A pasted web address finds by the link alone; anything else by number or key, or by words of the title.
     private static bool Finds(BoardCardViewModel card, string query, string? repo) =>
-        query.StartsWith("https://", StringComparison.Ordinal) || query.StartsWith("http://", StringComparison.Ordinal) ? Linked(card, query, repo)
+        IsLink(query) ? Linked(card, query, repo)
         : (query.Any(char.IsAsciiDigit) && Numbered(card, query)) || (query.Length >= FewestLetters && Holds(card.DisplayTitle, query));
+
+    private static bool IsLink(string query) => query.StartsWith("https://", StringComparison.Ordinal) || query.StartsWith("http://", StringComparison.Ordinal);
 
     private static bool Numbered(BoardCardViewModel card, string query) =>
         card.IssueKey.Contains(query, StringComparison.OrdinalIgnoreCase)
