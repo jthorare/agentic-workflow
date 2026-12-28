@@ -63,11 +63,27 @@ public sealed class AttentionTests
         panel.MarkAllSeen();
 
         Assert.All(panel.Rows, r => Assert.False(r.IsPulsing));
-        Assert.Equal((true, "2 marked seen"), (panel.UndoOffered, panel.UndoText));
+        Assert.Equal((true, "2 marked read"), (panel.UndoOffered, panel.UndoText));
 
         panel.Undo();
         Assert.All(panel.Rows, r => Assert.True(r.IsPulsing));
         Assert.False(panel.UndoOffered);
+    }
+
+    // #6591: "seen" is what takes a failed run off Home (POST /sindri/workflow-runs/{run}/seen). This button only drops the "new" mark, so none of its words say "seen".
+    [Fact]
+    public async Task The_button_that_keeps_every_row_says_read_and_not_seen()
+    {
+        var panel = await Panel();
+        panel.Update([new NeedsYouEntry("run", NeedsYouUrgency.Pulse) { Kind = NeedsYouKinds.RunFailed }, Pulse("question")]);
+
+        panel.MarkAllSeen();
+
+        Assert.Equal(["run", "question"], panel.Rows.Select(r => r.Id));   // no row leaves
+        Assert.Equal(
+            ("Mark all read", "2 marked read", "Undo mark all read"),
+            (Labels.MarkAllSeen, panel.UndoText, Labels.UndoMarkAllSeen));
+        Assert.Contains(("Shift+A", Labels.MarkAllSeen), Labels.FixedKeys);
     }
 
     [Fact]
