@@ -209,7 +209,7 @@ public static partial class SindriErrors
     /// <summary>SND-SESSION-001: one of the collector's sources failed or overran in a pass; a problem row beside a normal list.</summary>
     public static readonly ErrorDefinition SessionSourceFailed = new("SND-SESSION-001", ErrorKind.Unavailable, "A session source failed in the last pass");
 
-    /// <summary>SND-SESSION-002: the session collector can't run here (collector spec CA-5): unsupported-platform, proc-unreadable or disabled.</summary>
+    /// <summary>SND-SESSION-002: the session collector can't run here (collector spec CA-5): unsupported-platform, proc-unreadable or disabled, or has read nothing yet since the start.</summary>
     public static readonly ErrorDefinition SessionsUnavailable = new("SND-SESSION-002", ErrorKind.Unavailable, "The session collector can't run here");
 
     /// <summary>SND-SESSION-003: a test override (AW_SESSIONS_PROC_ROOT, AW_SESSIONS_CLAUDE_DIR) is set in this run; informational, one problem row beside a normal list.</summary>

@@ -81,8 +81,11 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
     /// <summary>"Reading sessions…" until the first answer.</summary>
     public string ReadingText { get; private set => Set(ref field, value); } = Labels.ReadingSessions;
 
-    /// <summary>True until the first answer.</summary>
-    public bool IsReading { get; private set { Set(ref field, value); OnChanged(nameof(ReadingText)); } } = true;
+    /// <summary>True until the first answer, and while the server has not read its list.</summary>
+    public bool IsReading { get; private set { Set(ref field, value); OnChanged(nameof(ReadingText)); OnChanged(nameof(ShowsSkeleton)); } } = true;
+
+    /// <summary>True while reading with no list to show yet.</summary>
+    public bool ShowsSkeleton => IsReading && _list is null;
 
     /// <summary>The line that replaces the list when the collector can't run here (SND-SESSION-002); empty otherwise.</summary>
     public string UnavailableText { get; private set { Set(ref field, value); OnChanged(nameof(IsUnavailable)); OnChanged(nameof(ShowsFilters)); OnChanged(nameof(FiltersEnabled)); } } = string.Empty;
@@ -164,6 +167,10 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         if (list.IsSuccess)
         {
             Show(list.Value);
+        }
+        else if (SessionRefusals.IsNotReadYet(list.Error))
+        {
+            Wait();
         }
         else if (string.Equals(list.Error.Code, "SND-SESSION-002", StringComparison.Ordinal))
         {

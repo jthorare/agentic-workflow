@@ -6216,6 +6216,7 @@ Aw.Sindri.Core.Sessions.StateSource.Record = 1 -> Aw.Sindri.Core.Sessions.StateS
 Aw.Sindri.Core.Sessions.StateSource.Transcript = 3 -> Aw.Sindri.Core.Sessions.StateSource
 Aw.Sindri.Core.Sessions.UnavailableReason
 Aw.Sindri.Core.Sessions.UnavailableReason.Disabled = 2 -> Aw.Sindri.Core.Sessions.UnavailableReason
+Aw.Sindri.Core.Sessions.UnavailableReason.NotReadYet = 3 -> Aw.Sindri.Core.Sessions.UnavailableReason
 Aw.Sindri.Core.Sessions.UnavailableReason.ProcUnreadable = 1 -> Aw.Sindri.Core.Sessions.UnavailableReason
 Aw.Sindri.Core.Sessions.UnavailableReasons
 Aw.Sindri.Core.Sessions.UnavailableReason.UnsupportedPlatform = 0 -> Aw.Sindri.Core.Sessions.UnavailableReason

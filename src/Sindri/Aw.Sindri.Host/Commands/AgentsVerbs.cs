@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.GetSession;
 using Aw.Sindri.Features.ListSessions;
 using Aw.Sindri.Features.ReviveSession;
@@ -46,7 +47,8 @@ internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
         var answer = await client.Get<SessionList>("/sindri/sessions" + query.Value, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
-            return await output.Error(answer.Error).ConfigureAwait(false);
+            var refused = await output.Error(answer.Error).ConfigureAwait(false);
+            return IsNotReadYet(answer.Error) ? 1 : refused;   // why: "not yet", as for a list that may miss sessions, and no refusal
         }
 
         var code = answer.Value.Value.Problems.Count > 0 ? 1 : 0;
@@ -54,6 +56,8 @@ internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
             ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false)
             : await output.Text(AgentsText.Render(answer.Value.Value), code).ConfigureAwait(false);
     }
+
+    private static bool IsNotReadYet(Error error) => UnavailableReasons.TryFrom(error, out var reason) && reason == UnavailableReason.NotReadYet;
 
     private async Task<int> Show(string[] args, bool json, CancellationToken ct)
     {

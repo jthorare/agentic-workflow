@@ -20,6 +20,9 @@ internal static partial class Labels
     /// <summary>The page while the first read is pending.</summary>
     internal const string ReadingSessions = "Reading sessions…";
 
+    /// <summary>The server has not read its list since it started.</summary>
+    internal const string ReadingAgentList = "Reading the agent list…";
+
     /// <summary>The sheet while its first read is pending.</summary>
     internal const string ReadingSession = "Reading the session…";
 

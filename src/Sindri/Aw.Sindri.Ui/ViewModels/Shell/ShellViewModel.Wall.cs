@@ -28,7 +28,7 @@ internal sealed partial class ShellViewModel
     private void InitWall(WindowPorts ports)
     {
         Wall = new LiveWallViewModel(_api, new WallLayoutStore(_store), _clock, ports.Terminal, () => Board.CurrentBoardId());
-        Health.Follow(RefreshWallSessions);
+        Health.FollowOnBeat(RefreshWallSessions);   // why: a list refused right after a restart may be followed by no event
         Board.PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.IsWall), StringComparison.Ordinal))

@@ -40,9 +40,6 @@ internal static class SessionProblems
     internal static SessionProblem LateSince(string source, DateTimeOffset since) =>
         new(source, SindriErrors.SessionSourceFailed.Code, string.Create(CultureInfo.InvariantCulture, $"The {source} source has been too slow since {since.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC"));
 
-    /// <summary>The row a list carries before any pass has finished: it is partial, not "none".</summary>
-    internal static SessionProblem NotReadYet { get; } = new("collector", SindriErrors.SessionSourceFailed.Code, "The agent list hasn't been read yet") { IsOverrun = true };
-
     internal static SessionProblem Overrun { get; } = new("collector", SindriErrors.SessionSourceFailed.Code, "A pass took longer than its 500 ms budget") { IsOverrun = true };
 
     /// <summary>The overruns in a row from which the overrun row names the kept list's age.</summary>

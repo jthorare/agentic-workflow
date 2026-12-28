@@ -7,20 +7,17 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Features.Sessions;
 
 namespace Aw.Sindri.Features.ListSessions;
 
 /// <summary>
 /// The live sessions (collector spec CA-1): the collector's snapshot, trimmed to the caller. A session caller sees only its repo's rows and none of the human-only fields;
-/// the head counts cover what the caller may see, before the request's filters. SND-SESSION-002 replaces the list.
+/// the head counts cover what the caller may see, before the request's filters. SND-SESSION-002 replaces the list, also before the first pass.
 /// </summary>
 internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatalog catalog, SessionCheckouts checkouts, ICallerContextAccessor callers, TimeProvider clock, LaunchFacts launchFacts, ListSessionsBoardScope boardScope)
     : IService<ListSessionsRequest, SessionList>
 {
     internal const string EmptyText = "No agent sessions are running.";
-
-    private const string NotReadText = "The agent list hasn't been read yet.";
 
     public async ValueTask<Result<SessionList>> Handle(ListSessionsRequest request, CancellationToken cancellationToken)
     {
@@ -32,8 +29,8 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
 
         if (snapshot.Current is not { } current)
         {
-            // why: right after a restart an empty list with no problem reads as "nothing runs", and a client clears the rows it has
-            return new SessionList([], [], [SessionProblems.NotReadYet], new SessionCounts(0, 0, 0), NotReadText, clock.GetUtcNow());
+            // why: right after a restart an empty list reads as "nothing runs", and a client clears the rows it has
+            return UnavailableReasons.ToError(UnavailableReason.NotReadYet);
         }
 
         if (SessionRows.Unavailable(current.Problems) is { } unavailable)
