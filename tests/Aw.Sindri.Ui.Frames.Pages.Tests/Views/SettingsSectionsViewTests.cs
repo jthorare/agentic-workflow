@@ -104,7 +104,7 @@ public sealed class SettingsSectionsViewTests : FrameHost
         Assert.Equal((string.Empty, SettingsSection.ThisApp), (settings.Filter, settings.SelectedEntry?.Section));
     });
 
-    private void Press(ShellWindow window, Key key, PhysicalKey physical)
+    private static void Press(ShellWindow window, Key key, PhysicalKey physical)
     {
         window.KeyPress(key, RawInputModifiers.None, physical, keySymbol: null);
         Settle(window);

@@ -86,7 +86,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
         init
         {
             field = value;
-            value?.PropertyChanged += (_, _) => OnChanged(nameof(ShowsRemoteAccess));
+            value?.PropertyChanged += (_, _) => NotifyShown();
         }
     }
 

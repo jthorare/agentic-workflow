@@ -98,7 +98,7 @@ A tool's name is written without the `clawban_` in front.
 | 73 | The board's top line names who waits first | Clawban: `rust/crates/clawban-kit/src/board/next_bar.rs` at `aba9edb` | planned W33 |  |
 | 74 | A card with one status line and one button | Clawban: `rust/crates/clawban-kit/src/board/face.rs` at `aba9edb` | planned W32 |  |
 | 75 | A card glides when an agent moves it | Clawban: `rust/crates/clawban-kit/src/board/flight.rs` at `aba9edb` | planned W37 |  |
-| 76 | Settings with a list of sections and a search | One long page with a search. Clawban: `rust/apps/mac/src/screens/settings/finder.rs` at `aba9edb` | partial, planned W38 | `src/Sindri/Aw.Sindri.Ui/ViewModels/Settings/SettingsViewModel.Filter.cs` |
+| 76 | Settings with a list of sections and a search | A list of sections beside the chosen one; the search finds across all sections and names them. Not yet: a drop-down list below 1000 px, and the found setting lighting up. Clawban: `rust/apps/mac/src/screens/settings/finder.rs` at `aba9edb` | partial, planned W38 | `src/Sindri/Aw.Sindri.Ui/ViewModels/Settings/SettingsViewModel.Sections.cs` |
 | 77 | Dictate a message, and notes of a meeting (Hex) | Clawban: `rust/apps/mac/src/shell/dictation.rs` at `aba9edb` | missing #6106 |  |
 | 78 | Standing instructions, for all and per board | Clawban: `rust/crates/clawban-engine/src/crew/prompts.rs` at `aba9edb` | planned W23 |  |
 | 79 | Missions: plan, approve, build, closing checks | Rules and tables are on main. Clawban: `rust/crates/clawban-domain/src/mission/dispatch.rs` at `aba9edb` | partial, planned L48, planned W26, planned W28, planned W29 | `src/Sindri/Aw.Sindri.Core/Missions/WaveRules.cs` |

@@ -201,7 +201,7 @@ under it (today the ToggleSwitch knob); another stock control with its own trans
 
 ### The Settings filter (#3362)
 
-A filter box sits under the Settings title, up to 480 px wide and on the left. Typing keeps the sections whose text holds every word typed, and hides the others.
+A filter box sits under the Settings title, up to 480 px wide and on the left. Below it a list of the sections stands on the left and the chosen section on the right. Typing shows every section whose text holds every word typed, lists only those, and names them on a "Found in:" line. Down from the box reaches the list, and Enter there or in the box opens the section with the keyboard in it.
 It matches whole sections, not single rows: "reset" keeps the section that has a Reset button.
 
 The sections are the setup checklist, the model, label and product-surface
