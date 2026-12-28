@@ -117,7 +117,8 @@ internal sealed partial class FaultMarkViewModel(ISindriApi api, Func<Uri?> url,
     {
         if (IsMarking)
         {
-            Problem = Problem.Length > 0 ? Problem : why.Length < 0 ? why : string.Empty;
+            Stop();
+            Problem = why;
         }
     }
 

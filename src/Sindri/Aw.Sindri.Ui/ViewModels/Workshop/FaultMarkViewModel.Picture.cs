@@ -55,7 +55,7 @@ internal sealed partial class FaultMarkViewModel
     public string LargeLabel => ShowsLarge ? Labels.FaultPictureSmall : Labels.FaultPictureLarge;
 
     /// <summary>Shows the picture large over the page, or closes that.</summary>
-    internal void ToggleLarge() => ShowsLarge = SendsPicture && ShowsLarge;
+    internal void ToggleLarge() => ShowsLarge = SendsPicture && !ShowsLarge;
 
     /// <summary>Esc: closes the large picture, else turns marking off.</summary>
     internal void Leave()

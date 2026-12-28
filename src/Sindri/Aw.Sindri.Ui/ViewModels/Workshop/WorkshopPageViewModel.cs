@@ -51,7 +51,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     }
 
     /// <summary>True when a part of the shown page can be marked: not while it is on its way, because then nobody sees what a click would hit.</summary>
-    public bool CanMark => IsPageShown && Marking is { CanMark: true };
+    public bool CanMark => IsPageShown && !IsLoading && Marking is { CanMark: true };
 
     /// <summary>The address as typed; it follows the page, unless a person is changing it.</summary>
     public string AddressText { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;

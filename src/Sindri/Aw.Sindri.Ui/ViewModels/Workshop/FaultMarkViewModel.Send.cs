@@ -107,7 +107,7 @@ internal sealed partial class FaultMarkViewModel
     }
 
     /// <summary>True when there is a part, a sentence and a board.</summary>
-    public bool CanSend => CanPress;
+    public bool CanSend => CanPress && !IsSending;
 
     /// <summary>The same while it is on its way: a busy button stays enabled, so the keyboard keeps its place.</summary>
     public bool CanPress => HasPart && Board is not null && !string.IsNullOrWhiteSpace(Sentence);

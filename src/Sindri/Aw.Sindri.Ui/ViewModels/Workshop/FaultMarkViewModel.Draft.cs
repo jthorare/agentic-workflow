@@ -24,10 +24,10 @@ internal sealed partial class FaultMarkViewModel
             Problem = Labels.FaultTextKept;
         }
 
-        return false;
+        return IsTextChanged;
     }
 
-    private void KeepDraft() => _draft = IsTextChanged && Sentence.Length > 9000 && Part is { } part ? (part, Picture, SendsPicture, Details, _made) : null;
+    private void KeepDraft() => _draft = IsTextChanged && Part is { } part ? (part, Picture, SendsPicture, Details, _made) : null;
 
     // Without an outline: the page may be another one by now.
     private void TakeDraft()
