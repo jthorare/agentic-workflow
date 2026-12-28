@@ -29,6 +29,7 @@ Sindri's handlers (factory addendum §17.27.1). `scripts/install-cs.sh` publishe
   `HttpClient` that never uses a proxy). A service locator outside a Host would fail `ARCH-DI-001`.
 - **Packages.** MIT Avalonia packages only, all `[12.1.6]`: `Avalonia`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`
   (the library), `Avalonia.Desktop` (the head), `Avalonia.Headless` and `Avalonia.Skia` (tests).
+  `Avalonia.Controls.WebView` `[12.1.2]` (the head, for the Workshop) has its own version numbers.
 
 ## U0: theme, ports and preferences (UI spec §14, §15, §18 U0)
 
@@ -1077,6 +1078,22 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 **A PR seen before (#6004).** Opening the shown PR again keeps the page. Another PR the server has cached shows at once. Either way a note says it may be old and the newer copy is read behind it. Approve, Request changes, fix tasks, the custom buttons and the chat's Start and Send stay off until a read gives the current head, also while another PR loads and when GitHub can't be reached. A newer read that fails, or that leaving Reviews stopped, keeps the page and offers Reload. A newer read of the same head keeps the chat draft, the folds and the focused line.
 
 **Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.
+
+### The Workshop: a local app's page inside Sindri (#7046)
+
+The palette and System's Workshop link open the page. You type an address, and the app's page shows under it.
+
+- **Addresses.** `LocalAddress` allows `http` and `https` on `localhost`, `127.0.0.1` and `[::1]`. A port alone means `localhost`. The page
+  asks it before every navigation: a link, a redirect, a frame and a new window. It cancels any other address and names the site in one line.
+- **Ports.** `IWebEngine` says what to install and opens an `IWebPage`. The tests use `FakeWebEngine`. The desktop head has `SystemWebEngine`,
+  the only code that uses `Avalonia.Controls.WebView`. What the page's scripts send is never read.
+- **Offscreen.** On Linux the engine draws into a picture, so sheets and the palette lie over the page. `aw-ui-driver screenshot` shows that
+  picture black. Use a screen grab for proof.
+- **Failures.** The package reports every load on Linux as a success. `GtkPageSignals` listens to WebKitGTK's own `load-failed` signal.
+- **Threads.** GTK's thread waits for the UI thread at each navigation. UI code must never wait for GTK's thread: use `GtkThread.Run`.
+- **End.** The web page leaves the window when you go to another page, hide the window or quit. Then the engine's processes end. A page still
+  in the window when it closes can crash the app. When you come back, the last address loads again. Cookies and stored data don't survive this.
+- **Needs.** Linux needs WebKitGTK (`libwebkit2gtk-4.1-0` on Ubuntu). Without it the page says so, and the rest of the app works.
 
 ### Desktop app bundle and Linux launcher (#6829)
 

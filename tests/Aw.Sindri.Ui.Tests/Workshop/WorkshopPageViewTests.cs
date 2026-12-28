@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
@@ -57,6 +56,7 @@ public sealed class WorkshopPageViewTests : FrameHost
     {
         OpenByKeyboard(window);
         Assert.True(Page.Surface.Focus());
+        Page.TakesKeys = false;
 
         window.KeyPress(Key.G, RawInputModifiers.None, PhysicalKey.G, "g");
         window.KeyPress(Key.H, RawInputModifiers.None, PhysicalKey.H, "h");
@@ -65,6 +65,32 @@ public sealed class WorkshopPageViewTests : FrameHost
         Settle(window);
 
         Assert.Equal((PageId.Workshop, false, false), (shell.CurrentPage, shell.QuickAdd.IsOpen, shell.Shortcuts.IsOpen));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task The_palette_opens_from_inside_the_web_page() => OnWorkshop((window, shell) =>
+    {
+        OpenByKeyboard(window);
+        Assert.True(Page.Surface.Focus());
+
+        window.KeyPress(Key.K, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control, PhysicalKey.K, "k");
+        Settle(window);
+
+        Assert.True(shell.Palette.IsOpen);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task F6_leaves_the_web_page() => OnWorkshop((window, _) =>
+    {
+        OpenByKeyboard(window);
+        Assert.True(Page.Surface.Focus());
+
+        window.KeyPress(Key.F6, RawInputModifiers.None, PhysicalKey.F6, keySymbol: null);
+        Settle(window);
+
+        Assert.False(Page.Surface.IsFocused);
         return Task.CompletedTask;
     });
 

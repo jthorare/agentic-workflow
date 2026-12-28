@@ -1,0 +1,147 @@
+using Avalonia.Controls;
+using Avalonia.Platform;
+using Aw.Sindri.Ui.Platform;
+
+namespace Aw.Sindri.Ui.Desktop;
+
+/// <summary>
+/// One page in a <see cref="NativeWebView"/>. On Linux it is drawn offscreen, so Sindri's sheets and menus lie over it, and
+/// <see cref="GtkPageSignals"/> tells how a load ended: the package itself calls every load a success. What the page's scripts send
+/// (WebMessageReceived) is never listened to.
+/// </summary>
+internal sealed class SystemWebPage : IWebPage
+{
+    private readonly NativeWebView _view = new();
+    private readonly Func<Uri, bool> _mayOpen;
+    private Uri? _first;
+    private GtkPageSignals? _signals;
+    private bool _wasShown;
+
+    /// <summary>Makes a page with nothing in it.</summary>
+    /// <param name="mayOpen">Asked before every navigation.</param>
+    internal SystemWebPage(Func<Uri, bool> mayOpen)
+    {
+        _mayOpen = mayOpen;
+        _view.EnvironmentRequested += OnEnvironment;
+        _view.AttachedToVisualTree += (_, _) => _wasShown = true;
+        _view.AdapterCreated += (_, _) => Connect();
+        _view.AdapterDestroyed += (_, _) => _signals = null;
+        _view.NavigationStarted += OnNavigation;
+        _view.NewWindowRequested += OnNewWindow;
+        _view.ProcessTerminated += (_, _) => Tell(new WebPageEventArgs(WebPageStep.Crashed, address: null));
+        if (!OperatingSystem.IsLinux())
+        {
+            _view.NavigationCompleted += OnCompleted;
+        }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<WebPageEventArgs>? Changed;
+
+    /// <inheritdoc />
+    public Control Surface => _view;
+
+    private bool IsReady { get; set; }
+
+    /// <inheritdoc />
+    public void Go(Uri address)
+    {
+        if (!_mayOpen(address))
+        {
+            return;
+        }
+
+        if (IsReady)
+        {
+            _view.Navigate(address);
+        }
+        else
+        {
+            _first = address;   // the engine starts when the surface enters a window
+        }
+    }
+
+    /// <inheritdoc />
+    public void Reload() => _ = _view.Refresh();
+
+    /// <inheritdoc />
+    /// <remarks>On Linux not through the view: its GoBack waits for GTK's thread, which may be waiting for this one.</remarks>
+    public void Back()
+    {
+        if (_signals is { } signals)
+        {
+            signals.Back();
+        }
+        else if (!OperatingSystem.IsLinux())
+        {
+            _ = _view.GoBack();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Forward()
+    {
+        if (_signals is { } signals)
+        {
+            signals.Forward();
+        }
+        else if (!OperatingSystem.IsLinux())
+        {
+            _ = _view.GoForward();
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The view gave its engine to GTK's thread to destroy when it left the window. What that thread runs after it proves it is gone.</remarks>
+    public Task Close()
+    {
+        IsReady = false;
+        return _wasShown && OperatingSystem.IsLinux() ? GtkThread.Run(static () => { }) : Task.CompletedTask;
+    }
+
+    private static void OnEnvironment(object? sender, WebViewEnvironmentRequestedEventArgs e)
+    {
+        if (e is GtkWebViewEnvironmentRequestedEventArgs gtk)
+        {
+            gtk.ExperimentalOffscreen = true;
+            gtk.EphemeralDataManager = true;   // nothing a page stores is written to disk
+        }
+    }
+
+    private void Connect()
+    {
+        if (OperatingSystem.IsLinux() && _view.TryGetPlatformHandle() is IGtkWebViewPlatformHandle { WebKitWebView: not 0 and var page })
+        {
+            _signals = new GtkPageSignals(page, Tell);
+            _signals.Connect();
+        }
+
+        IsReady = true;
+        if (_first is { } address)
+        {
+            _first = null;
+            _view.Navigate(address);
+        }
+    }
+
+    // The engine's thread waits for this answer, so nothing here may wait for that thread.
+    private void OnNavigation(object? sender, WebViewNavigationStartingEventArgs e) => e.Cancel = e.Request is not { } address || !_mayOpen(address);
+
+    // There is one page: a link to a new window opens in it.
+    private void OnNewWindow(object? sender, WebViewNewWindowRequestedEventArgs e)
+    {
+        e.Handled = true;
+        if (e.Request is { } address)
+        {
+            Go(address);
+        }
+    }
+
+    private void OnCompleted(object? sender, WebViewNavigationCompletedEventArgs e)
+    {
+        Tell(new WebPageEventArgs(e.IsSuccess ? WebPageStep.Arrived : WebPageStep.Failed, e.Request) { CanGoBack = _view.CanGoBack, CanGoForward = _view.CanGoForward });
+        Tell(new WebPageEventArgs(WebPageStep.Finished, e.Request));
+    }
+
+    private void Tell(WebPageEventArgs step) => Changed?.Invoke(this, step);
+}

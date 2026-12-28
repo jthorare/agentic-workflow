@@ -50,14 +50,14 @@ public sealed class ShellWorkshopTests
         Assert.True(_engine.Pages[0].IsClosed);
 
         shell.GoTo(PageId.Workshop);
-        shell.WindowShown(false);
+        shell.WindowShown(shown: false);
         Assert.True(_engine.Pages[1].IsClosed);
 
         shell.GoTo(PageId.Home);
         shell.GoTo(PageId.Workshop);
         Assert.Equal(2, _engine.Pages.Count);   // the window is still hidden
 
-        shell.WindowShown(true);
+        shell.WindowShown(shown: true);
         Assert.False(_engine.Pages[2].IsClosed);
     }, Token);
 }

@@ -88,6 +88,13 @@ public sealed partial class SindriApp
         _listener?.Deliver(lifetime.Receive);
         desktop.Exit += (_, _) => lifetime.Dispose();
         WatchForFreezes(desktop, window, shell, platform, clock);
+        window.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Visual.IsVisibleProperty)
+            {
+                shell.WindowShown(window.IsVisible);
+            }
+        };
     }
 
     // Linux .desktop launches pass '%u' as a CLI argument; forward a single sindri:// deep link on cold start too.
@@ -133,10 +140,11 @@ public sealed partial class SindriApp
     }
 
     // Before the app ends: the window's bounds go into the preferences while the window is still open, and the writes
-    // still queued (Settings' too) are what the app waits for, with what was typed on the open card.
+    // still queued (Settings' too) are what the app waits for, with what was typed on the open card. The Workshop's web page
+    // leaves the window here too: one that is still in it when the window closes can crash the app.
     private static Task Settle(ShellWindow window, Preferences preferences, ShellViewModel shell)
     {
         window.RememberBounds();
-        return Task.WhenAll(preferences.Flush(), shell.Board.SaveOpenCard());
+        return Task.WhenAll(preferences.Flush(), shell.Board.SaveOpenCard(), shell.Workshop.Close());
     }
 }

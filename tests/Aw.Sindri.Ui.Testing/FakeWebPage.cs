@@ -26,7 +26,10 @@ internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage
     public bool HoldsOn { get; set; }
 
     /// <summary>Made when a view asks for it, so a test without a UI thread has none.</summary>
-    public Control Surface => _surface ??= new Border { Name = "FakeSurface", Focusable = true };
+    public Control Surface => _surface ??= MakeSurface();
+
+    /// <summary>True, as in a real engine: every key that reaches the page is spent there. False is a page that is not ready yet.</summary>
+    public bool TakesKeys { get; set; } = true;
 
     /// <inheritdoc />
     public void Go(Uri address)
@@ -71,6 +74,13 @@ internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage
     /// <param name="reason">The engine's words for a failure.</param>
     public void Say(WebPageStep step, string? address = null, bool back = false, bool forward = false, string? reason = null) =>
         Changed?.Invoke(this, new WebPageEventArgs(step, address is null ? null : new Uri(address)) { CanGoBack = back, CanGoForward = forward, Reason = reason });
+
+    private Border MakeSurface()
+    {
+        var surface = new Border { Name = "FakeSurface", Focusable = true };
+        surface.KeyDown += (_, e) => e.Handled = TakesKeys;
+        return surface;
+    }
 
     /// <summary>A whole load that went well.</summary>
     /// <param name="address">The address.</param>

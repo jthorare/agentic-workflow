@@ -2,54 +2,211 @@ using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Workshop;
 
-/// <summary>The Workshop page: the page of an app that runs on this computer, inside Sindri.</summary>
-internal sealed class WorkshopPageViewModel : ObservableObject
+/// <summary>
+/// The Workshop page (issue 7046): the page of an app that runs on this computer, inside Sindri. The web page lives only while the
+/// Workshop shows. Leaving it, hiding the window and quitting take it out first and then close it, which ends the engine's processes.
+/// </summary>
+/// <param name="engine">The system's web engine, or null for a head with none.</param>
+/// <param name="clock">Tells when an app has been silent for too long.</param>
+internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProvider clock) : ObservableObject
 {
-    private readonly TimeProvider _clock;
+    private static readonly TimeSpan _silentAfter = TimeSpan.FromSeconds(10);
 
-    internal WorkshopPageViewModel(IWebEngine? engine, TimeProvider clock)
-    {
-        _clock = clock;
-        Missing = engine?.Missing;
-    }
+    // A frame a page makes for itself starts at one of these; neither loads anything.
+    private static readonly string[] _emptyFrames = ["about:blank", "about:srcdoc"];
 
-    public string? Missing { get; }
+    private readonly IWebEngine? _engine = engine;
+    private readonly UiContext _ui = new();
+    private ITimer? _silence;
+    private Task _closing = Task.CompletedTask;
+    private Uri? _address;
+    private string _shownWords = string.Empty;
+    private bool _isShown;
+    private bool _isEnding;
 
-    public string AddressText { get; set; } = string.Empty;
+    /// <summary>Raised when the Workshop shows again.</summary>
+    internal event EventHandler? Shown;
 
-    public IWebPage? Page { get; private set; }
+    /// <summary>The address as typed; it follows the page, unless a person is changing it.</summary>
+    public string AddressText { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
 
-    public string Line { get; private set; } = string.Empty;
+    /// <summary>The open web page, which the view puts in the window; null takes it out.</summary>
+    public IWebPage? Page { get; private set => Set(ref field, value); }
 
+    /// <summary>What to install, or why this app can't show a page; null when it can.</summary>
+    public string? Missing => _engine is null ? Labels.WorkshopNoEngine : _engine.Missing;
+
+    /// <summary>True without a web engine.</summary>
+    public bool IsMissing => Missing is not null;
+
+    /// <summary>True before the first address.</summary>
+    public bool IsEmpty => !IsMissing && !IsFailed && Page is null;
+
+    /// <summary>True while the web page shows, or is on its way.</summary>
+    public bool IsPageShown => Page is not null && !IsFailed;
+
+    /// <summary>True when the page could not load, or stopped.</summary>
+    public bool IsFailed => FailedTitle.Length > 0;
+
+    /// <summary>What went wrong; empty when nothing did.</summary>
     public string FailedTitle { get; private set; } = string.Empty;
 
+    /// <summary>Why, and what to do.</summary>
     public string FailedReason { get; private set; } = string.Empty;
 
+    /// <summary>True while a page is on its way.</summary>
     public bool IsLoading { get; private set; }
 
-    public bool IsMissing { get; private set; }
+    /// <summary>The one line under the address: what loads, or what was refused; empty when there is nothing to say.</summary>
+    public string Line { get; private set => Set(ref field, value); } = string.Empty;
 
-    public bool IsEmpty { get; private set; }
+    /// <summary>True when there is a line.</summary>
+    public bool HasLine => Line.Length > 0;
 
-    public bool IsFailed { get; private set; }
+    /// <summary>True when an address can be opened.</summary>
+    public bool CanOpen => !IsMissing;
 
-    public bool IsPageShown { get; private set; }
+    /// <summary>True while Open is the next step; on a page that failed it is Try again.</summary>
+    public bool IsOpenMain => !IsFailed;
 
-    public bool CanReload { get; private set; }
+    /// <summary>True when there is a page to load again.</summary>
+    public bool CanReload => Page is not null || IsFailed;
 
+    /// <summary>True when there is a page to go back to.</summary>
     public bool CanGoBack { get; private set; }
 
+    /// <summary>True when there is a page to go forward to.</summary>
     public bool CanGoForward { get; private set; }
 
-    internal void Open() => throw new NotSupportedException(_clock.LocalTimeZone.Id);
+    /// <summary>Goes to the typed address, when it is one of this computer.</summary>
+    internal void Open()
+    {
+        if (IsMissing)
+        {
+            return;
+        }
 
-    internal void Reload() => throw new NotSupportedException();
+        if (LocalAddress.Read(AddressText) is not { } address)
+        {
+            Say(Labels.WorkshopNoAddress);
+        }
+        else if (!LocalAddress.IsLocal(address))
+        {
+            Say(Labels.WorkshopElsewhere(address));
+        }
+        else
+        {
+            AddressText = _shownWords = LocalAddress.Words(address);
+            Go(address);
+        }
+    }
 
-    internal void Back() => throw new NotSupportedException();
+    /// <summary>Loads the page again; a page that failed is asked for again from the start.</summary>
+    internal void Reload()
+    {
+        if (IsFailed && _address is { } address)
+        {
+            Go(address);
+        }
+        else
+        {
+            Page?.Reload();
+        }
+    }
 
-    internal void Forward() => throw new NotSupportedException();
+    /// <summary>Goes one page back.</summary>
+    internal void Back() => Page?.Back();
 
-    internal void SetShown(bool shown) => throw new NotSupportedException(shown ? "shown" : "hidden");
+    /// <summary>Goes one page forward.</summary>
+    internal void Forward() => Page?.Forward();
 
-    internal Task Close() => throw new NotSupportedException();
+    /// <summary>Says whether the Workshop shows. Hidden, it holds no web page; shown again, it opens the last address.</summary>
+    /// <param name="shown">Whether it shows.</param>
+    internal void SetShown(bool shown)
+    {
+        if (_isShown == shown || _isEnding)
+        {
+            return;
+        }
+
+        _isShown = shown;
+        if (!shown)
+        {
+            TakeOut();
+            ShowAll();
+        }
+        else if (_address is { } address && !IsMissing)
+        {
+            Go(address);
+        }
+        else
+        {
+            ShowAll();   // the engine may have been installed meanwhile
+        }
+
+        if (shown)
+        {
+            Shown?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Takes the web page out for good, before the window closes.</summary>
+    /// <returns>A task that ends once the engine let every page go. It needs no UI thread.</returns>
+    internal Task Close()
+    {
+        _isEnding = true;
+        TakeOut();
+        ShowAll();
+        return _closing;
+    }
+
+    private void Go(Uri address)
+    {
+        if (_engine is null)
+        {
+            return;
+        }
+
+        _address = address;
+        (FailedTitle, FailedReason) = (string.Empty, string.Empty);
+        Page ??= OpenPage(_engine);
+        Loading(address);
+        ShowAll();
+        Page.Go(address);
+    }
+
+    private IWebPage OpenPage(IWebEngine from)
+    {
+        IWebPage? opened = null;
+        opened = from.Open(address => opened is not null && ReferenceEquals(opened, Page) && MayOpen(address));
+        opened.Changed += OnChanged;
+        return opened;
+    }
+
+    // First out of the window (the view follows Page at once), then closed: an engine that is still in a window when it goes can crash the app.
+    private void TakeOut()
+    {
+        StopWaiting();
+        (IsLoading, CanGoBack, CanGoForward) = (false, false, false);
+        (Line, FailedTitle, FailedReason) = (string.Empty, string.Empty, string.Empty);
+        if (Page is not { } page)
+        {
+            return;
+        }
+
+        page.Changed -= OnChanged;
+        Page = null;
+        _closing = Task.WhenAll(_closing, page.Close());
+    }
+
+    private bool MayOpen(Uri address)
+    {
+        if (LocalAddress.IsLocal(address) || _emptyFrames.Contains(address.AbsoluteUri, StringComparer.Ordinal))
+        {
+            return true;
+        }
+
+        Say(Labels.WorkshopRefused(address));
+        return false;
+    }
 }
