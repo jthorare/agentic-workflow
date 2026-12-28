@@ -63,19 +63,7 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return (ask, ask.Conflict ? new BoardWoken(BoardWakeBranch.Skip, card, "the pull request can't be read now") { AskAgain = true } : null, default);
         }
 
-        var baseSha = ask.BaseSha;
-        if (ask.Conflict)
-        {
-            var head = await ReadBaseHead(link, read.Value.Base, cancellationToken).ConfigureAwait(false);
-            if (head is null)
-            {
-                return (ask, new BoardWoken(BoardWakeBranch.Skip, card, "the pull request's base branch can't be read now") { AskAgain = true }, default);
-            }
-
-            baseSha = head;
-        }
-
-        var now = ask with { BaseSha = baseSha, HeadSeen = true };
+        var now = ask with { HeadSeen = true };
         var why = ask.Conflict ? "the pull request no longer conflicts at this commit" : "the commit is no longer the red head of an open pull request";
         if (MovedOn(ask, read.Value))
         {
@@ -86,6 +74,17 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             }
 
             return (now, new BoardWoken(BoardWakeBranch.Skip, card, why), default);
+        }
+
+        if (ask.Conflict)
+        {
+            var head = await ReadBaseHead(link, read.Value.Base, cancellationToken).ConfigureAwait(false);
+            if (head is null)
+            {
+                return (now, new BoardWoken(BoardWakeBranch.Skip, card, "the pull request's base branch can't be read now") { AskAgain = true }, default);
+            }
+
+            now = now with { BaseSha = head };
         }
 
         // why: read here, before the card's lock

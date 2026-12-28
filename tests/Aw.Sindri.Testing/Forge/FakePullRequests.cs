@@ -455,7 +455,9 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
             return Done<string>(refused);
         }
 
-        return Done(Results.Success(BranchChecks.TryGetValue(branch, out var commits) && commits.Count > 0 ? commits[0].Sha : "base000"));
+        return BranchChecks.TryGetValue(branch, out var commits) && commits.Count > 0
+            ? Done(Results.Success(commits[0].Sha))
+            : Done<string>(SindriErrors.ForgeUnavailable.With($"Unknown branch {branch}"));
     }
 
     /// <inheritdoc />

@@ -284,6 +284,55 @@ public sealed class BoardCardWakerTests
     }
 
     [Fact]
+    public async Task A_newer_conflict_drops_an_older_waiting_conflict_line()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        rig.LiveAgent(card);
+        rig.Agents.Refuses = SindriErrors.WakeAgentUnreachable.With("busy");
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
+
+        _ = await rig.Conflict();
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
+        _ = await rig.Conflict();
+
+        var waiting = (await rig.Wakes.Open(card, rig.Token)).Value;
+        var kept = Assert.Single(waiting);
+        Assert.Equal($"conflict:{BoardWakeRig.Sha}:ba5e222", kept.EventKey);
+    }
+
+    [Fact]
+    public async Task A_closed_pull_request_ends_a_conflict_ask_without_reading_the_base_branch()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        pull.State = PullState.Closed;
+
+        var woken = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Skip, false), (woken.Branch, woken.AskAgain));
+        Assert.DoesNotContain("BranchHead", rig.Forge.Calls);
+    }
+
+    [Fact]
+    public async Task A_conflict_ask_skips_and_asks_again_when_the_base_branch_cannot_be_read()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+
+        var woken = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
+        Assert.Empty((await rig.Wakes.Open(card, rig.Token)).Value);
+    }
+
+    [Fact]
     public async Task A_red_check_run_and_a_conflict_run_that_are_both_open_take_turns()
     {
         using var rig = await BoardWakeRig.Start();
