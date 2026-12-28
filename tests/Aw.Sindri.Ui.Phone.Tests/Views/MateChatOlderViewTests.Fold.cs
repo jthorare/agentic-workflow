@@ -133,7 +133,7 @@ public sealed partial class MateChatOlderViewTests
         var edge = target - talk.Bounds.Y;
         var row = talk.GetRealizedContainers().First(c => c.Bounds.Bottom > edge);
         var (line, share) = (row.DataContext, (edge - row.Bounds.Y) / row.Bounds.Height);
-        window.UpdateLayout();
+        Frame(window);
 
         AssertTrue(window, truth);
         var (after, shareAfter) = Edge(window);
@@ -156,7 +156,7 @@ public sealed partial class MateChatOlderViewTests
 
         var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.Content is "New messages");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        window.UpdateLayout();
+        Frame(window);
 
         Assert.True(AtEnd(Scroll(window)));
         AssertTrue(window, truth);
@@ -173,6 +173,13 @@ public sealed partial class MateChatOlderViewTests
 
         Assert.Equal(20, rows.DesiredSize.Height);
     });
+
+    // why: a layout may move the page, which asks for one more; a frame is drawn after that one, and no posted job runs before it
+    private static void Frame(Window window)
+    {
+        window.UpdateLayout();
+        window.UpdateLayout();
+    }
 
     // Keeps the page as high as it is while the rows change their heights: what they gain, the room under them loses.
     private static void KeepExtent(Window window)
