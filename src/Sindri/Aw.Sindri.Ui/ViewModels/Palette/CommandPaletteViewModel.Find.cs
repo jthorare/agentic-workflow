@@ -75,6 +75,11 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         Entries = [.. Sections.SelectMany(s => s.Entries)];
+        foreach (var entry in Entries)
+        {
+            entry.Mark(query);
+        }
+
         OnChanged(nameof(IsEmpty));
         NameUnread(query);
         FollowsSelection = false;

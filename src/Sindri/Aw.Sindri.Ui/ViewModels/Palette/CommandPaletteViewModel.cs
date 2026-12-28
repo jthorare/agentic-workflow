@@ -56,7 +56,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     public string Title { get; } = Labels.Palette;
 
     /// <summary>The query field's placeholder.</summary>
-    public string Placeholder { get; } = Labels.Search;
+    public string Placeholder { get; } = Labels.PalettePlaceholder;
 
     /// <summary>The line shown when nothing matches.</summary>
     public string NoMatches { get; } = Labels.NoMatches;

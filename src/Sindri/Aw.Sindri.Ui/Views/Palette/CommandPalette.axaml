@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:palette="using:Aw.Sindri.Ui.ViewModels.Palette"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
+             xmlns:palette_views="using:Aw.Sindri.Ui.Views.Palette"
              x:Class="Aw.Sindri.Ui.Views.Palette.CommandPalette"
              x:DataType="palette:CommandPaletteViewModel">
   <!-- The command palette (UI spec §8, prototype.html): a scrim over the window and a Surface3 card with the query field
@@ -144,7 +145,8 @@
                                          Classes.failed="{Binding IsDotFailed}" IsVisible="{Binding HasDot}" VerticalAlignment="Center" Margin="0,0,10,0"
                                          AutomationProperties.AccessibilityView="Raw" />
                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                  <TextBlock Classes="body entry-label" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                  <palette_views:MarkedText Classes="body entry-label" Full="{Binding Title}" Start="{Binding MatchStart}" Length="{Binding MatchLength}"
+                                                            TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding Title}" />
                                   <TextBlock Classes="caption entry-detail" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                               </Grid>

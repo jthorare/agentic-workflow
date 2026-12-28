@@ -17,7 +17,7 @@ internal sealed partial class PaletteEntry
     public bool HasTag => Tag.Length > 0;
 
     /// <summary>The second line: where it is and its state in words; empty for a command.</summary>
-    public string Detail { get; private init; } = string.Empty;
+    public string Detail { get; private set; } = string.Empty;
 
     /// <summary>True when it has a second line.</summary>
     public bool HasDetail => Detail.Length > 0;
@@ -37,7 +37,37 @@ internal sealed partial class PaletteEntry
     /// <summary>For a work row, whether a board card holds it (Ctrl+Enter shows that card); null for a command.</summary>
     internal Func<BoardCardViewModel, bool>? HeldBy { get; private init; }
 
-    private PaletteDot Dot { get; init; }
+    private PaletteDot Dot { get; set; }
+
+    // a pull request's repository, kept for when its tests are said in place of "open"
+    private string Place { get; init; } = string.Empty;
+
+    /// <summary>Where the typed letters start in <see cref="Title"/>.</summary>
+    public int MatchStart { get; private set; }
+
+    /// <summary>How many of them are bold; 0 for none.</summary>
+    public int MatchLength { get; private set; }
+
+    /// <summary>Marks the typed letters in a work row's title. A command matches letter by letter, so none of it is marked.</summary>
+    /// <param name="query">The query, lower case, without spaces.</param>
+    internal void Mark(string query) => (MatchStart, MatchLength) = HasDot ? PaletteMatch.In(Title, query) : (0, 0);
+
+    /// <summary>A pull request a card holds says how its tests went; the search itself knows only that it is open.</summary>
+    /// <param name="cards">The cards the board holds.</param>
+    internal void ShowChecks(IEnumerable<BoardCardViewModel> cards)
+    {
+        var (words, dot) = cards.FirstOrDefault(card => HeldBy?.Invoke(card) == true)?.Checks switch
+        {
+            "pass" => (Labels.PaletteTestsPassed, PaletteDot.Quiet),
+            "fail" => (Labels.PaletteTestsFailed, PaletteDot.Failed),
+            "running" => (Labels.PaletteTestsRunning, PaletteDot.Running),
+            _ => (string.Empty, PaletteDot.Quiet),
+        };
+        if (words.Length > 0)
+        {
+            (Detail, Dot) = (Line(Place, words), dot);
+        }
+    }
 
     // what a screen reader says: the label (it holds a number or key), an agent's program, then the second line
     private string WorkName => string.Join(
