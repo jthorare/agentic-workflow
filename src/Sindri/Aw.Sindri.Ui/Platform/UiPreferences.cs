@@ -181,7 +181,10 @@ internal sealed partial record UiPreferences(
         ClampSeenHeads(ReviewsSeenHeads),
         (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
         TourDone,
-        ClampTheme(Theme));
+        ClampTheme(Theme))
+    {
+        EndedTogetherDismissed = NonBlank(EndedTogetherDismissed),
+    };
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
         window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
@@ -266,7 +269,7 @@ internal sealed partial record UiPreferences(
         && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
         && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
-    private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
+    private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && string.Equals(EndedTogetherDismissed, other.EndedTogetherDismissed, StringComparison.Ordinal) && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
 
     private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
         (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));

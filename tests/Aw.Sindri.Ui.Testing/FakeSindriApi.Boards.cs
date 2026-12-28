@@ -411,6 +411,27 @@ internal sealed partial class FakeSindriApi
         return Wake?.Invoke(body) ?? Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
     }
 
+    internal EndedAgentsView EndedTogether { get; set; } = new();
+
+    internal List<BringAgentsBackBody> BroughtBack { get; } = [];
+
+    internal Error? BringBackProblem { get; set; }
+
+    public Task<Result<EndedAgentsView>> EndedAgents(Uri api, CancellationToken cancellationToken) => Task.FromResult<Result<EndedAgentsView>>(EndedTogether);
+
+    public Task<Result<BringAgentsBackResult>> BringAgentsBack(Uri api, BringAgentsBackBody body, CancellationToken cancellationToken)
+    {
+        if (BringBackProblem is { } problem)
+        {
+            return Task.FromResult<Result<BringAgentsBackResult>>(problem);
+        }
+
+        BroughtBack.Add(body);
+        var cards = EndedTogether.Cards;
+        EndedTogether = new EndedAgentsView();
+        return Task.FromResult<Result<BringAgentsBackResult>>(new BringAgentsBackResult(cards));
+    }
+
     internal List<string> TakenBack { get; } = [];
 
     public string? TakenBackText { get; set; }

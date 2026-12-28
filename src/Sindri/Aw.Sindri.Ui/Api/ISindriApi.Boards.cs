@@ -143,6 +143,19 @@ internal partial interface ISindriApi
     /// <returns>The outcome or an error.</returns>
     public Task<Result<CardWakeResult>> WakeCardAgent(Uri api, CardWakeBody body, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/agents/ended-together: the newest agents that ended together and can come back (issue 7063).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The agents or an error.</returns>
+    public Task<Result<EndedAgentsView>> EndedAgents(Uri api, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/agents/bring-back: brings back those that were at work.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="body">Which agents, by their time.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The cards or an error.</returns>
+    public Task<Result<BringAgentsBackResult>> BringAgentsBack(Uri api, BringAgentsBackBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/agents/wake/cancel: takes back a reply that still waits.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="body">The reply's id.</param>
