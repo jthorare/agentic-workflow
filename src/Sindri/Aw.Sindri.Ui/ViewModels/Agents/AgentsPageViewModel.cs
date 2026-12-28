@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Platform;
@@ -172,7 +173,7 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         {
             Wait();
         }
-        else if (string.Equals(list.Error.Code, "SND-SESSION-002", StringComparison.Ordinal))
+        else if (SaysWhyThereIsNoList(list.Error))
         {
             Unavailable(list.Error.Message);
         }
@@ -187,6 +188,11 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
             OnChanged(nameof(FiltersEnabled));
         }
     }
+
+    // why: a failed source with no list on the page has nothing to mark as out of date, so the fault itself is shown
+    private bool SaysWhyThereIsNoList(Error error) =>
+        string.Equals(error.Code, "SND-SESSION-002", StringComparison.Ordinal)
+        || (_list is null && string.Equals(error.Code, "SND-SESSION-001", StringComparison.Ordinal));
 
     private void Show(SessionList list)
     {

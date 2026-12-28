@@ -72,7 +72,9 @@ internal sealed partial class SessionCollectorHost(
 
         var why = _problem ?? last?.Problems.Select(static p => p.Text).FirstOrDefault() ?? "no scan finished";
         var fault = Core.SindriErrors.SessionSourceFailed.With($"no agent list since the start: {why}");
-        snapshot.Publish((last ?? new SessionSnapshot([], [], [], DateTimeOffset.MinValue)) with { NoListYet = fault });
+        // why: an empty list with no row reads as "everything was looked at", and a terminal would be told its session is gone
+        var unseen = new SessionSnapshot([], [], [new SessionProblem("processes", Core.SindriErrors.SessionSourceFailed.Code, "No scan of the sessions has run since the start")], DateTimeOffset.MinValue);
+        snapshot.Publish((last ?? unseen) with { NoListYet = fault });
     }
 
     /// <summary>Logs the snapshot's problem codes (codes only, never text from a process) when they change, so a run's log shows what the snapshot says.</summary>
