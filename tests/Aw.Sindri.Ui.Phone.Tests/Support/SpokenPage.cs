@@ -62,7 +62,6 @@ internal sealed class SpokenPage : IDisposable
     }
 
     public void Dispose() => _window.Close();
-}
 
     internal static TextBlock Marked(AutomationLiveSetting live)
     {
