@@ -8,6 +8,12 @@ internal sealed partial class PhoneScreens
 {
     private async Task<string?> Remove(Computer computer, bool alsoKey)
     {
+        // First, while the link that can tell it is still up: taking the key off closes it.
+        if (!await Notices.Forget(computer.Id).ConfigureAwait(true))
+        {
+            return PhoneLabels.AddressNotRemoved(computer);
+        }
+
         if (alsoKey && await _session.RemoveKey(computer).ConfigureAwait(true) is { } why)
         {
             return PhoneLabels.KeyNotConfirmed(computer, why);
@@ -30,7 +36,7 @@ internal sealed partial class PhoneScreens
 
     private async Task<string?> Drop(Computer computer)
     {
-        await Notices.Forget(computer.Id).ConfigureAwait(true);
+        _ = await Notices.Forget(computer.Id).ConfigureAwait(true);   // "from this phone only" goes on whatever it answered
         await _session.Disconnect(computer.Id).ConfigureAwait(true);
         try
         {

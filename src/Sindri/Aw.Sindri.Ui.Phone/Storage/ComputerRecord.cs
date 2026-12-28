@@ -15,4 +15,6 @@ internal sealed record ComputerRecord(
     bool PasswordWentOut = false,
     IReadOnlyList<KeyLeft>? KeysElsewhere = null,
     string? PinnedHost = null,
-    bool HasAddress = false);
+    bool WantsNotices = false,
+    bool MayHoldAddress = false,
+    bool AddressConfirmed = false);

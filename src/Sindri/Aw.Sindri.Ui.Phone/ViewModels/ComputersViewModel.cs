@@ -59,7 +59,7 @@ internal sealed class ComputersViewModel : ObservableObject
         private set => Set(ref field, value);
     } = string.Empty;
 
-    /// <summary>Gets whether notifications are on, in a word.</summary>
+    /// <summary>Gets where notifications stand, in a word.</summary>
     public string NoticesLine
     {
         get;
@@ -99,10 +99,10 @@ internal sealed class ComputersViewModel : ObservableObject
     /// <param name="rows">The rows.</param>
     /// <param name="lockLine">When the app locks.</param>
     /// <param name="setAside">The kept file of computers that couldn't be read, or null.</param>
-    /// <param name="notices">Whether notifications are on.</param>
-    internal void Show(IReadOnlyList<ComputerRow> rows, string lockLine, string? setAside, bool notices = false)
+    /// <param name="notices">Where notifications stand, in a word.</param>
+    internal void Show(IReadOnlyList<ComputerRow> rows, string lockLine, string? setAside, string notices = "Off")
     {
-        (Rows, LockLine, NoticesLine) = (rows, lockLine, notices ? "On" : "Off");
+        (Rows, LockLine, NoticesLine) = (rows, lockLine, notices);
         SetAsideLine = setAside is null ? string.Empty : PhoneLabels.SetAside(setAside);
         if (rows.Count == 0)
         {

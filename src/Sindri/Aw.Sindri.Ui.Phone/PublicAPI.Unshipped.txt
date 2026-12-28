@@ -130,10 +130,6 @@ Aw.Sindri.Ui.Phone.Platform.NoticePermission
 Aw.Sindri.Ui.Phone.Platform.NoticePermission.Allowed = 1 -> Aw.Sindri.Ui.Phone.Platform.NoticePermission
 Aw.Sindri.Ui.Phone.Platform.NoticePermission.Denied = 2 -> Aw.Sindri.Ui.Phone.Platform.NoticePermission
 Aw.Sindri.Ui.Phone.Platform.NoticePermission.NotAsked = 0 -> Aw.Sindri.Ui.Phone.Platform.NoticePermission
-Aw.Sindri.Ui.Phone.Platform.PhoneData.Notices.get -> bool
-Aw.Sindri.Ui.Phone.Platform.PhoneData.Notices.init -> void
-Aw.Sindri.Ui.Phone.Platform.SavedComputer.HasAddress.get -> bool
-Aw.Sindri.Ui.Phone.Platform.SavedComputer.HasAddress.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Notices.get -> Aw.Sindri.Ui.Phone.Platform.IPhoneNotices!
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Notices.init -> void
 Aw.Sindri.Ui.Phone.Platform.PushAddress
@@ -150,3 +146,9 @@ override Aw.Sindri.Ui.Phone.Platform.PushAddress.GetHashCode() -> int
 override Aw.Sindri.Ui.Phone.Platform.PushAddress.ToString() -> string!
 static Aw.Sindri.Ui.Phone.Platform.PushAddress.operator !=(Aw.Sindri.Ui.Phone.Platform.PushAddress? left, Aw.Sindri.Ui.Phone.Platform.PushAddress? right) -> bool
 static Aw.Sindri.Ui.Phone.Platform.PushAddress.operator ==(Aw.Sindri.Ui.Phone.Platform.PushAddress? left, Aw.Sindri.Ui.Phone.Platform.PushAddress? right) -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.AddressConfirmed.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.AddressConfirmed.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.MayHoldAddress.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.MayHoldAddress.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.WantsNotices.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.WantsNotices.init -> void

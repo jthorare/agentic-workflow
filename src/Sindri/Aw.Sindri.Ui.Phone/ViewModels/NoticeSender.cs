@@ -7,20 +7,24 @@ using Aw.Sindri.Ui.Phone.Sindri;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
-/// Keeps the computers in step with the switch. A computer hears of it only while the phone is connected to it: at each connect it gets the address as it is
-/// then, so a changed one gets there, and one that holds an address while the switch is off is told to forget it.
+/// Keeps the computers in step with their switches. A computer hears of its switch only while the phone is connected to it: at each connect it gets the address as
+/// it is then, so a changed one gets there, and one that may hold an address while its switch is off is told to forget it.
 /// </summary>
 internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession session)
 {
     private static readonly TimeSpan _apple = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan _leaving = TimeSpan.FromSeconds(5);
     private readonly HashSet<ComputerId> _up = [];
     private readonly Dictionary<ComputerId, NoticeFault> _faults = [];
 
-    /// <summary>Gets or sets who is told that what a computer holds may have changed.</summary>
+    /// <summary>Gets or sets who is told that a switch, or what a computer holds, may have changed.</summary>
     internal Action? Listener { get; set; }
 
-    /// <summary>Gets a value indicating whether the person turned notifications on.</summary>
-    internal bool IsOn => book.Data.Notices;
+    /// <summary>Gets a value indicating whether the phone didn't allow notifications when it was last asked.</summary>
+    internal bool IsRefused { get; private set; }
+
+    /// <summary>Gets a value indicating whether a connected computer didn't get what its switch says.</summary>
+    internal bool CanTryAgain => _faults.Keys.Any(_up.Contains);
 
     /// <summary>Gets what ends when every call made so far has.</summary>
     internal Task Settled { get; private set; } = Task.CompletedTask;
@@ -30,31 +34,39 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
     /// <returns>The fault.</returns>
     internal NoticeFault? FaultOf(ComputerId id) => _faults.TryGetValue(id, out var fault) ? fault : null;
 
-    /// <summary>Tells what the phone allows now.</summary>
-    /// <returns>The permission.</returns>
-    internal Task<NoticePermission> Permission() => ports.Notices.Permission();
-
-    /// <summary>The person turned the switch on: the phone asks, and only a yes turns it on.</summary>
-    /// <returns>The permission after the answer.</returns>
-    internal async Task<NoticePermission> TurnOn()
+    /// <summary>Asks the phone what it allows now, without a question to the person. Once it allows what it refused, the connected computers are told.</summary>
+    /// <returns>Ends when the phone answered.</returns>
+    internal async Task Check()
     {
-        var permission = await ports.Notices.Ask().ConfigureAwait(true);
-        if (permission == NoticePermission.Allowed)
+        var was = IsRefused;
+        await ReadPermission().ConfigureAwait(true);
+        if (was && !IsRefused)
         {
-            book.SetNotices(on: true);
-            await TellAll().ConfigureAwait(true);
+            _ = TellAll();
         }
-
-        return permission;
     }
 
-    /// <summary>The person turned the switch off.</summary>
-    /// <returns>Ends when the connected computer was told.</returns>
-    internal Task TurnOff()
+    /// <summary>The person moved a computer's switch. It is saved at once; a yes from the phone is needed before anything is sent.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <returns>Ends when the phone answered; what goes to the computer ends with <see cref="Settled"/>.</returns>
+    internal async Task Toggle(ComputerId id)
     {
-        book.SetNotices(on: false);
-        _faults.Clear();
-        return TellAll();
+        if (book.Find(id) is not { } saved)
+        {
+            return;
+        }
+
+        var on = !saved.WantsNotices;
+        book.NoteWanted(id, on);
+        _ = _faults.Remove(id);
+        Listener?.Invoke();
+        if (on)
+        {
+            IsRefused = await ports.Notices.Ask().ConfigureAwait(true) == NoticePermission.Denied;
+        }
+
+        _ = Queue(id);
+        Listener?.Invoke();
     }
 
     /// <summary>Tells every connected computer again.</summary>
@@ -63,7 +75,7 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
     {
         foreach (var id in _up)
         {
-            _ = Queue(id, forget: false);
+            _ = Queue(id);
         }
 
         return Settled;
@@ -80,45 +92,80 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
         }
         else if (_up.Add(id))
         {
-            _ = Queue(id, forget: false);
+            _ = Queue(id);
         }
     }
 
-    /// <summary>The computer leaves the list: it is told to forget the address, when it can be reached.</summary>
+    /// <summary>
+    /// The computer is to leave the list: its switch goes off and it is told to forget the address. It waits a few seconds, not for every call before it.
+    /// </summary>
     /// <param name="id">Which computer.</param>
-    /// <returns>Ends when it answered, or at once when it isn't connected.</returns>
-    internal Task Forget(ComputerId id) => Queue(id, forget: true);
+    /// <returns>False when it is connected and may still hold the address.</returns>
+    internal async Task<bool> Forget(ComputerId id)
+    {
+        book.NoteWanted(id, wanted: false);
+        try
+        {
+            await Queue(id).WaitAsync(_leaving, ports.Clock).ConfigureAwait(true);
+        }
+        catch (TimeoutException)
+        {
+            // The answer below says what is known by now.
+        }
+
+        return session.StateOf(id).Phase != LinkPhase.Connected || book.Find(id)?.MayHoldAddress != true;
+    }
 
     // One call after another, so that a late "here it is" can't follow a "forget it".
-    private Task Queue(ComputerId id, bool forget) => Settled = After(Settled, id, forget);
+    private Task Queue(ComputerId id) => Settled = After(Settled, id);
 
-    private async Task After(Task before, ComputerId id, bool forget)
+    private async Task After(Task before, ComputerId id)
     {
         // why: what failed before was thrown to whoever waited for it then; kept, it would stop every later call
         await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-        await Tell(id, forget).ConfigureAwait(true);
+        await Tell(id).ConfigureAwait(true);
     }
 
     // What is wanted is read here, when the call's turn has come.
-    private async Task Tell(ComputerId id, bool forget)
+    private async Task Tell(ComputerId id)
     {
-        var on = IsOn && !forget;
-        if (book.Find(id) is not { } saved || (!on && !saved.HasAddress) || session.StateOf(id) is not { Phase: LinkPhase.Connected, LocalPort: { } port })
+        if (book.Find(id) is not { } saved || session.StateOf(id) is not { Phase: LinkPhase.Connected, LocalPort: { } port })
         {
             return;
         }
 
-        var address = on ? await Address().ConfigureAwait(true) : null;
-        if (on && address is null)
+        if (saved.WantsNotices)
         {
-            _faults[id] = NoticeFault.NoAddress;
+            await Give(id, RemoteSindri.Address(port)).ConfigureAwait(true);
+        }
+        else if (saved.MayHoldAddress)
+        {
+            await Send(id, RemoteSindri.Address(port), address: null).ConfigureAwait(true);
         }
         else
         {
-            await Send(id, RemoteSindri.Address(port), address).ConfigureAwait(true);
+            _ = _faults.Remove(id);
         }
 
         Listener?.Invoke();
+    }
+
+    private async Task Give(ComputerId id, Uri forward)
+    {
+        await ReadPermission().ConfigureAwait(true);
+        if (IsRefused)
+        {
+            return;
+        }
+
+        if (await Address().ConfigureAwait(true) is { } address)
+        {
+            await Send(id, forward, address).ConfigureAwait(true);
+        }
+        else
+        {
+            _faults[id] = NoticeFault.NoAddress;
+        }
     }
 
     private async Task Send(ComputerId id, Uri forward, PushAddress? address)
@@ -142,16 +189,26 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
         // Saved before the call: an answer that gets lost must not leave an address that nobody takes back.
         if (address is not null)
         {
-            book.NoteAddress(id, held: true);
+            book.NoteAddressGoes(id);
         }
 
         var answer = await PushCalls.Send(ports.Sindri ?? RemoteSindri.Shared, forward, credential, address, ports.Clock).ConfigureAwait(true);
-        if (answer == PushAnswer.NoRoute || (answer == PushAnswer.Done && address is null))
+        Note(id, answer, given: address is not null);
+    }
+
+    private void Note(ComputerId id, PushAnswer answer, bool given)
+    {
+        if (answer == PushAnswer.NoRoute || (answer == PushAnswer.Done && !given))
         {
-            book.NoteAddress(id, held: false);
+            book.NoteAddressGone(id);
+        }
+        else
+        {
+            book.NoteAddressConfirmed(id, answer == PushAnswer.Done);
         }
 
-        if (answer == PushAnswer.Done)
+        // A Sindri without the route holds nothing, so there is nothing to take back from it.
+        if (answer == PushAnswer.Done || (answer == PushAnswer.NoRoute && !given))
         {
             _ = _faults.Remove(id);
         }
@@ -161,16 +218,28 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
         }
     }
 
+    private async Task ReadPermission() => IsRefused = await ports.Notices.Permission().ConfigureAwait(true) == NoticePermission.Denied;
+
     private async Task<PushAddress?> Address()
     {
-        using var late = new CancellationTokenSource(_apple, ports.Clock);
+        var asked = ports.Notices.Address(CancellationToken.None);
         try
         {
-            return await ports.Notices.Address(late.Token).ConfigureAwait(true);
+            return await asked.WaitAsync(_apple, ports.Clock).ConfigureAwait(true);
         }
-        catch (OperationCanceledException)
+        catch (TimeoutException)
         {
+            _ = Late(asked);
             return null;
+        }
+    }
+
+    // Apple answered after the wait: the computers are told with what it gave.
+    private async Task Late(Task<PushAddress?> asked)
+    {
+        if (await asked.ConfigureAwait(true) is not null)
+        {
+            await TellAll().ConfigureAwait(true);
         }
     }
 }

@@ -1,53 +1,35 @@
-using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
-/// <summary>The one switch for notifications, what the phone says about it, and where each computer stands.</summary>
+/// <summary>A switch for each computer; while the phone blocks notifications, only that and the way to Settings.</summary>
 internal sealed class NoticesViewModel : ObservableObject
 {
     /// <summary>The screen.</summary>
-    /// <param name="actions">What its buttons do.</param>
-    internal NoticesViewModel(NoticeActions actions)
+    /// <param name="tryAgain">Tells the connected computer again.</param>
+    /// <param name="openSettings">Opens the app's page in the phone's Settings.</param>
+    /// <param name="back">What Computers does.</param>
+    internal NoticesViewModel(Func<Task> tryAgain, Action openSettings, Action back)
     {
-        Toggle = new PhoneCommand(async () =>
-        {
-            if (IsOn)
-            {
-                IsOn = false;
-                await actions.TurnOff().ConfigureAwait(true);
-            }
-            else
-            {
-                var permission = await actions.TurnOn().ConfigureAwait(true);
-                (IsOn, IsRefused) = (permission == NoticePermission.Allowed, permission == NoticePermission.Denied);
-            }
-
-            // Told even when nothing changed: the switch on the screen has moved and must go back.
-            Told();
-        });
-        TryAgain = new PhoneCommand(actions.TryAgain);
-        OpenSettings = new PhoneCommand(actions.OpenSettings);
-        Back = new PhoneCommand(actions.Back);
+        TryAgain = new PhoneCommand(tryAgain);
+        OpenSettings = new PhoneCommand(openSettings);
+        Back = new PhoneCommand(back);
     }
 
-    /// <summary>Gets a value indicating whether notifications are on.</summary>
-    public bool IsOn { get; private set; }
-
-    /// <summary>Gets a value indicating whether the phone doesn't allow them.</summary>
+    /// <summary>Gets a value indicating whether the phone blocks notifications.</summary>
     public bool IsRefused { get; private set; }
 
-    /// <summary>Gets the computers.</summary>
+    /// <summary>Gets the computers; none while the phone blocks notifications.</summary>
     public IReadOnlyList<NoticeRow> Rows { get; private set; } = [];
 
     /// <summary>Gets a value indicating whether there is a computer to show.</summary>
     public bool HasRows => Rows.Count > 0;
 
-    /// <summary>Gets a value indicating whether a computer didn't get what the switch says.</summary>
-    public bool CanTryAgain { get; private set; }
+    /// <summary>Gets a value indicating whether no computer is saved.</summary>
+    public bool IsEmpty => !IsRefused && Rows.Count == 0;
 
-    /// <summary>Gets what the switch does.</summary>
-    public PhoneCommand Toggle { get; }
+    /// <summary>Gets a value indicating whether a computer didn't get what its switch says.</summary>
+    public bool CanTryAgain { get; private set; }
 
     /// <summary>Gets what Try again does.</summary>
     public PhoneCommand TryAgain { get; }
@@ -59,22 +41,16 @@ internal sealed class NoticesViewModel : ObservableObject
     public PhoneCommand Back { get; }
 
     /// <summary>Puts in where things stand.</summary>
-    /// <param name="on">Whether the person turned notifications on.</param>
-    /// <param name="permission">What the phone allows.</param>
+    /// <param name="refused">Whether the phone blocks notifications.</param>
     /// <param name="rows">The computers.</param>
-    /// <param name="canTryAgain">Whether a computer didn't get what the switch says.</param>
-    internal void Show(bool on, NoticePermission permission, IReadOnlyList<NoticeRow> rows, bool canTryAgain = false)
+    /// <param name="canTryAgain">Whether a computer didn't get what its switch says.</param>
+    internal void Show(bool refused, IReadOnlyList<NoticeRow> rows, bool canTryAgain = false)
     {
-        (IsOn, IsRefused, Rows, CanTryAgain) = (on, permission == NoticePermission.Denied, rows, canTryAgain);
-        Told();
-    }
-
-    private void Told()
-    {
-        OnChanged(nameof(IsOn));
+        (IsRefused, Rows, CanTryAgain) = (refused, refused ? [] : rows, !refused && canTryAgain);
         OnChanged(nameof(IsRefused));
         OnChanged(nameof(Rows));
         OnChanged(nameof(HasRows));
+        OnChanged(nameof(IsEmpty));
         OnChanged(nameof(CanTryAgain));
     }
 }

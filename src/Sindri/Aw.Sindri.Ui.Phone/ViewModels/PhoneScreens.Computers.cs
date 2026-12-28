@@ -68,7 +68,10 @@ internal sealed partial class PhoneScreens
         {
             ShowComputers();
             return _session.StopRemoval();
-        }));
+        })
+    {
+        AddressNote = _book.Find(computer.Id)?.MayHoldAddress == true && _session.StateOf(computer.Id).Phase != LinkPhase.Connected ? PhoneLabels.MayStillHold(computer) : null,
+    });
 
     private Task Act(FailureAction action)
     {

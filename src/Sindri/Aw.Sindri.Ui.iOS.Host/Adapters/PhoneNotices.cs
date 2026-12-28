@@ -1,5 +1,6 @@
 using System.Text;
 using Aw.Sindri.Ui.Phone.Platform;
+using ObjCRuntime;
 using UserNotifications;
 
 namespace Aw.Sindri.Ui.iOS.Host.Adapters;
@@ -51,6 +52,6 @@ internal sealed class PhoneNotices : IPhoneNotices
     private static string Service()
     {
         var profile = NSBundle.MainBundle.PathForResource("embedded", "mobileprovision");
-        return ApsEnvironment.Of(profile is null ? null : File.ReadAllText(profile, Encoding.Latin1));
+        return ApsEnvironment.Of(profile is null ? null : File.ReadAllText(profile, Encoding.Latin1), Runtime.Arch == Arch.SIMULATOR);
     }
 }

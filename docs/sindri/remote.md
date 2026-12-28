@@ -151,7 +151,7 @@ A revoke stops new starts of an agent only. A start that is already under way st
 
 A phone that wants notifications gives the computer its Apple address. Nothing sends a notification yet.
 
-The iPhone app has one Notifications switch, off at first. It asks iOS for permission only when the person turns it on. A computer hears of the switch while the phone is connected to it: at each connect it gets the address again, and one that holds an address while the switch is off is told to forget it. A Sindri without these routes is reported on the phone as too old.
+The iPhone app has a Notifications switch for each computer, off at first. It asks iOS for permission only when the person turns one on, and sends nothing while iOS refuses. A computer hears of its switch while the phone is connected to it: at each connect it gets the address again, and one that may hold an address while its switch is off is told to forget it. Removing a computer in the app tells it first; one that is away may still hold the address until a revoke. A Sindri without these routes is reported on the phone as too old.
 
 | Route on the remote port | Body | Answer |
 |---|---|---|

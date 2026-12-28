@@ -12,6 +12,7 @@ internal static class PushCalls
 {
     private static readonly TimeSpan _within = TimeSpan.FromSeconds(10);
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(PushJsonContext.Default);
+    private static readonly JsonSerializerOptions _problems = AwJson.CreateOptions(ForwardedJsonContext.Default);
 
     /// <summary>Sends one call through the forward.</summary>
     /// <param name="sindri">The handler; it stays open.</param>
@@ -39,7 +40,7 @@ internal static class PushCalls
         try
         {
             using var answer = await http.SendAsync(ask, late.Token).ConfigureAwait(false);
-            return Read(answer.StatusCode);
+            return Read(answer.StatusCode, await answer.Content.ReadAsByteArrayAsync(late.Token).ConfigureAwait(false));
         }
         catch (HttpRequestException)
         {
@@ -51,11 +52,15 @@ internal static class PushCalls
         }
     }
 
-    // why 403: a Sindri without the route has no allow-list row for it either, and its gate answers that before routing says 404 or 405.
-    private static PushAnswer Read(HttpStatusCode status) => status switch
+    // why the code of a 403: a Sindri without the route has no allow-list row for it either, and its gate refuses with this one before routing says 404 or 405.
+    private static PushAnswer Read(HttpStatusCode status, byte[] body) => status switch
     {
         HttpStatusCode.NoContent or HttpStatusCode.OK => PushAnswer.Done,
-        HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed => PushAnswer.NoRoute,
+        HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed => PushAnswer.NoRoute,
+        HttpStatusCode.Forbidden when IsClosedRoute(body) => PushAnswer.NoRoute,
         _ => PushAnswer.Failed,
     };
+
+    private static bool IsClosedRoute(byte[] body) =>
+        AwJson.Deserialize<ProblemWire>(body, _problems) is { IsSuccess: true } read && string.Equals(read.Value.Title, "SND-AUTH-002", StringComparison.Ordinal);
 }

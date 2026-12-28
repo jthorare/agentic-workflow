@@ -10,9 +10,15 @@ internal static class ApsEnvironment
 
     /// <summary>Reads the profile's text. A build from the App Store carries no profile, and it uses the production service.</summary>
     /// <param name="profile">The embedded profile, or null when the app has none.</param>
+    /// <param name="simulator">Whether the app runs in a simulator, which uses the sandbox service.</param>
     /// <returns>'sandbox' or 'production'.</returns>
-    internal static string Of(string? profile)
+    internal static string Of(string? profile, bool simulator)
     {
+        if (simulator)
+        {
+            return "sandbox";
+        }
+
         var at = profile?.IndexOf(Key, StringComparison.Ordinal) ?? -1;
         if (at < 0)
         {
