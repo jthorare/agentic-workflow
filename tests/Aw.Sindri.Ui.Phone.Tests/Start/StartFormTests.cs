@@ -1,6 +1,8 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Start;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -41,6 +43,7 @@ public sealed class StartFormTests
             () => "actid000" + (++_ids).ToString(System.Globalization.CultureInfo.InvariantCulture),
             _kept,
             () => _slow.Task,
+            new StillClock(),
             (session, onScreen) => _started.Add((session, onScreen))));
         _ = form.Opened();
         form.Reload.Execute(parameter: null);
@@ -368,6 +371,7 @@ public sealed class StartFormTests
             static () => "actid0001",
             _kept,
             () => _slow.Task,
+            new StillClock(),
             static (_, _) => { }));
 
         form.Reload.Execute(parameter: null);
@@ -375,6 +379,59 @@ public sealed class StartFormTests
         Assert.Equal("Reading what the computer can start...", form.NoForm);
         Assert.True(form.HasStart);
         Assert.False(form.CanStart);
+    }
+
+    [Fact]
+    public void The_time_limit_of_the_call_leaves_the_line_that_it_may_still_be_starting()
+    {
+        var form = Form();
+        form.Go.Execute(parameter: null);
+        _slow.SetResult();
+
+        _answer.SetResult(SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage("127.0.0.1:5000", 120)));
+
+        Assert.Equal(("It may still be starting.", "Check again"), (form.Status, form.ButtonLabel));
+    }
+
+    [Fact]
+    public void A_start_that_was_settled_does_not_come_back_when_a_check_hangs()
+    {
+        var form = Form();
+        form.Go.Execute(parameter: null);
+        _slow.SetResult();
+        var (first, slow) = (_answer, _slow = new());
+        _answer = new();
+        form.Go.Execute(parameter: null);
+
+        first.SetResult(Ok("actid0001"));
+        slow.SetResult();
+
+        Assert.False(form.IsUnsure);
+        Assert.Null(form.Status);
+        Assert.Null(_kept.Sent());
+    }
+
+    [Fact]
+    public void A_kept_start_says_when_it_was_sent_and_can_be_forgotten()
+    {
+        var old = Form();
+        old.Prompt = "fix it";
+        old.Go.Execute(parameter: null);
+        var first = _answer;
+        _answer = new();
+        var form = Form();
+        Assert.Equal("Sent 1 Jan, 00:00. The agent may be running already.", form.SentNote);
+
+        form.Forget.Execute(parameter: null);
+
+        Assert.Equal((false, "Start", "fix it"), (form.IsUnsure, form.ButtonLabel, form.Prompt));
+        Assert.Null(form.SentNote);
+        Assert.Null(_kept.Sent());
+        Assert.True(form.CanStart);
+        first.SetResult(Ok("actid0001"));
+        Assert.Equal("fix it", form.Prompt);
+        form.Go.Execute(parameter: null);
+        Assert.NotEqual(_sent[0].ActId, _sent[^1].ActId);
     }
 
     [Fact]

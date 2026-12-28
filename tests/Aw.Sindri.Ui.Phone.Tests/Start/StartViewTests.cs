@@ -69,7 +69,7 @@ public sealed class StartViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(StartButton(view).IsEffectivelyEnabled);
-        home.Follow(LinkState.Connected);
+        home.Follow(LinkState.Connected(5000));
         Dispatcher.UIThread.RunJobs();
 
         // why: the banner and the greying are the frame's; the form's part is that it is still the same one, with the text in its box
@@ -77,6 +77,35 @@ public sealed class StartViewTests
         Assert.Equal(typed, view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible).Text);
         Assert.True(StartButton(view).IsEffectivelyEnabled);
         window.Close();
+    });
+
+    [Fact]
+    public Task A_new_status_line_is_brought_into_view() => OnUi(() =>
+    {
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, Largest);
+        try
+        {
+            var (window, view, home) = Open("9-start", 381, 678);
+            view.Fit(default, 678 * 0.4);
+            Dispatcher.UIThread.RunJobs();
+            var page = view.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.GetVisualParent() is DockPanel && s.FindAncestorOfType<StartView>() is not null);
+            page.ScrollToEnd();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(page.Offset.Y > 0);
+
+            Assert.IsType<StartViewModel>(home.Sheet!.Model).Go.Execute(parameter: null);
+            Dispatcher.UIThread.RunJobs();
+
+            var line = view.GetVisualDescendants().OfType<TextBlock>().Single(static t => string.Equals(t.Name, "StatusLine", StringComparison.Ordinal));
+            var top = line.TranslatePoint(default, page)!.Value.Y;
+            Assert.True(top >= -0.5 && top < page.Viewport.Height, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the line is at {top} of {page.Viewport.Height}"));
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
     });
 
     private static Button StartButton(PhoneView view) => view.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "StartButton", StringComparison.Ordinal));

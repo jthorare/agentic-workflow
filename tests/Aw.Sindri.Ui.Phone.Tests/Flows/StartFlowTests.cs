@@ -123,17 +123,49 @@ public sealed class StartFlowTests
     });
 
     [Fact]
-    public void A_start_under_way_when_the_app_was_ended_is_checked_with_the_same_start() => _rig.Run(async () =>
+    public void A_start_under_way_when_the_app_was_ended_is_sent_again_with_the_same_key()
+    {
+        byte[] left = [];
+        _rig.Run(async () =>
+        {
+            var (_, _, form) = await Opened();
+            _ = _rig.Sindri.Hold(Post);
+            form.Prompt = "fix it";
+            _ = form.Go.Run();
+            await _rig.Until(() => _rig.Sindri.Sent.Count == 1);
+            left = PhoneStorage.Write(_rig.Store.Data);
+        });
+        var (saved, _) = PhoneStorage.ReadPhone(left);
+        var next = new PhoneRig(saved!.Computers[0]) { Tabs = _rig.Tabs };
+        next.Sindri.On("GET /sindri/sessions", Sessions(tmux: null));
+        next.Sindri.On(LastStart, Choices);
+        next.Sindri.On(Post, Started);
+
+        next.Run(async () =>
+        {
+            var (home, _, form) = await Opened(next);
+            Assert.True(form.IsUnsure);
+            await form.Go.Run();
+            Assert.Null(home.Sheet);
+        });
+
+        Assert.Equal(_rig.Sindri.Sent[0], Assert.Single(next.Sindri.Sent));
+    }
+
+    [Fact]
+    public void A_start_without_an_answer_for_30_seconds_says_it_may_still_be_starting() => _rig.Run(async () =>
     {
         var (_, _, form) = await Opened();
-        _ = _rig.Sindri.Hold(Post);
-        form.Prompt = "fix it";
-        _ = form.Go.Run();
-        await _rig.Until(() => _rig.Store.Data.Computers[0].StartSent is not null);
+        var held = _rig.Sindri.Hold(Post);
+        var start = form.Go.Run();
 
-        var (saved, _) = PhoneStorage.ReadPhone(PhoneStorage.Write(_rig.Store.Data));
+        _rig.Clock.Advance(TimeSpan.FromSeconds(29));
+        Assert.Equal("Starting...", form.Status);
+        _rig.Clock.Advance(TimeSpan.FromSeconds(1));
+        await start;
 
-        Assert.Equal(_rig.Store.Data.Computers[0].StartSent, saved!.Computers[0].StartSent);
+        Assert.Equal("It may still be starting.", form.Status);
+        held.SetResult();
     });
 
     [Fact]
@@ -157,16 +189,17 @@ public sealed class StartFlowTests
         return new Silent();
     }
 
-    private async Task<(HomeViewModel Home, PhoneWallViewModel Wall, StartViewModel Form)> Opened()
+    private async Task<(HomeViewModel Home, PhoneWallViewModel Wall, StartViewModel Form)> Opened(PhoneRig? other = null)
     {
-        await _rig.Paired(PhoneRig.Studio);
-        await _rig.Tap();
-        var home = await _rig.Until<HomeViewModel>();
-        await _rig.Until(() => home.IsLive);
+        var rig = other ?? _rig;
+        await rig.Paired(PhoneRig.Studio);
+        await rig.Tap();
+        var home = await rig.Until<HomeViewModel>();
+        await rig.Until(() => home.IsLive);
         var wall = Assert.IsType<PhoneWallViewModel>(home.Pages[0].Model);
         await wall.StartAgent!.Run();
         var form = Assert.IsType<StartViewModel>(home.Sheet!.Model);
-        await _rig.Until(() => form.HasChoices || form.NoForm is not null);
+        await rig.Until(() => form.HasChoices || form.NoForm is not null);
         return (home, wall, form);
     }
 
