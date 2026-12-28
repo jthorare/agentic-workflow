@@ -224,7 +224,8 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
         {
             if (Find(id) is { } saved && change(saved) is var next && (next != saved || _unsaved))
             {
-                Save(Holding(id, next), mustHold);
+                // why: a mark that already holds was on the disk when it was set, so a write that only catches the disk up may fail
+                Save(Holding(id, next), mustHold && next != saved);
             }
         }
     }
