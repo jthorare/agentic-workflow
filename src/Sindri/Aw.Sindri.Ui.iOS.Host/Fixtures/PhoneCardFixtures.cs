@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -107,17 +108,46 @@ internal static class PhoneCardFixtures
     internal static string Limits(DateTimeOffset now) =>
         $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":"{{{now.AddMinutes(-5):O}}}","windows":[{"name":"5h","usedPct":41,"resetsAt":"{{{now.AddHours(2):O}}}"},{"name":"weekly","usedPct":12,"resetsAt":"{{{now.AddDays(3):O}}}"}]}]}""";
 
-    // only the board's answer holds card_1, so every other answer stays as it is
+    // only the board's answer holds these cards, so every other answer stays as it is
     internal static string Saved(string answer, bool family, bool details)
     {
         const string Card = "\"card\":{\"id\":\"card_1\",";
-        if (details)
-        {
-            answer = answer.Replace(Card, Card + "\"handsOff\":true,\"priority\":\"Urgent\",\"due\":\"2020-01-31\",\"labels\":\"backend, needs a second look before release, export, flaky, docs\",", StringComparison.Ordinal);
-        }
-
+        answer = details ? Detailed(answer) : answer;
         return family
             ? answer.Replace("{" + Card, "{\"partOf\":\"AW-400\",\"subtasks\":{\"done\":2,\"total\":5,\"children\":[]}," + Card, StringComparison.Ordinal)
             : answer;
     }
+
+    // Every way a card says its priority and its due date, against the day of the sample's clock: the board's four cards, four more, and a done one.
+    private static string Detailed(string answer)
+    {
+        var today = DateOnly.FromDateTime(new StillClock().GetUtcNow().UtcDateTime);
+        var yesterday = Day(today.AddDays(-1));
+        answer = With(answer, "card_1", $"\"handsOff\":true,\"priority\":\"Urgent\",\"due\":\"{yesterday}\",\"labels\":\"backend, needs a second look before release, export, flaky, docs\",");
+        answer = With(answer, "card_2", $"\"priority\":\"High\",\"due\":\"{Day(today)}\",");
+        answer = With(answer, "card_3", $"\"priority\":\"Medium\",\"due\":\"{Day(today.AddYears(1).AddDays(14))}\",");
+        answer = With(answer, "card_4", "\"priority\":\"Low\",");
+        string[] more =
+        [
+            Extra("card_5", "In Progress", "Send the invoice mail from the new address column", "\"priority\":\"High priority\",\"due\":\"due yesterday\""),
+            Extra("card_6", "In Progress", "Answer the support page's question about old exports", "\"priority\":\"priority: high\",\"due\":\"due today\""),
+            Extra("card_7", "In Progress", "Write the runbook for a slow bucket", "\"priority\":\"High-priority\""),
+            Extra("card_8", "In Progress", "Tidy the names of the nightly jobs", "\"priority\":\"priority: none\""),
+            Extra("card_9", "Done", "Stop the nightly importer from reading twice", $"\"handsOff\":true,\"priority\":\"Urgent\",\"due\":\"{yesterday}\""),
+        ];
+        return answer
+            .Replace("\"In Review\"]", "\"In Review\",\"Done\"]", StringComparison.Ordinal)
+            .Replace("],\"prOnly\":[]", "," + string.Join(',', more) + "],\"prOnly\":[]", StringComparison.Ordinal);
+    }
+
+    private static string With(string answer, string card, string saved)
+    {
+        var start = $"\"card\":{{\"id\":\"{card}\",";
+        return answer.Replace(start, start + saved, StringComparison.Ordinal);
+    }
+
+    private static string Extra(string id, string column, string title, string saved) =>
+        $$$"""{"card":{"id":"{{{id}}}","column":"{{{column}}}","title":"{{{title}}}","version":1,{{{saved}}}}}""";
+
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

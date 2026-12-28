@@ -163,7 +163,7 @@ internal static class PhoneFixtures
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies, sample.Lanes, sample.Icons) { Family = sample.Family, Details = sample.Details }), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
-        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
+        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, sample.Details ? new StillClock() : TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
         var home = new HomeViewModel(_studio, Wait, Skip, show =>
         {
             shows?.Invoke(show);
@@ -232,7 +232,7 @@ internal static class PhoneFixtures
         // the first card's issue has subtasks and is one itself
         public bool Family { get; init; }
 
-        // the first card is hands-off and has a priority, a due date that has passed and more labels than show
+        // cards with every wording of a priority and a due date, against the day of a clock that stands still
         public bool Details { get; init; }
 
         private string Answer(string path) => (empty, path) switch
