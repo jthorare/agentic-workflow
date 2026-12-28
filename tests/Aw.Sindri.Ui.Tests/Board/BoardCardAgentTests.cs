@@ -1,4 +1,6 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -60,6 +62,43 @@ public sealed class BoardCardAgentTests
 
         var sent = Assert.Single(_server.Woken);
         Assert.Equal(("codex", 0L), (sent.Provider, sent.ExpectSeat));
+    }
+
+    [Fact]
+    public async Task Start_with_a_picked_agent_sends_the_number_of_the_seat_it_read()
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Offer(marked: "claude-code", antigravity: null, seat: 3);
+        await hub.LoadReplies(Token);
+
+        hub.RailAgent = hub.RailAgents.Single(static a => string.Equals(a.Id, "codex", StringComparison.Ordinal));
+        await card.Start(Token);
+
+        var sent = Assert.Single(_server.Woken);
+        Assert.Equal(("codex", 3L), (sent.Provider, sent.ExpectSeat));
+    }
+
+    // the same request keeps its number (else SND-WAKE-005) until the seat shows a newer agent; the next press is a new request with the new number
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(4, false)]
+    public async Task A_press_after_a_lost_answer_repeats_the_request_until_the_number_grows(long now, bool same)
+    {
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Offer(marked: "claude-code", antigravity: null, seat: 3);
+        await hub.LoadReplies(Token);
+        hub.RailAgent = hub.RailAgents.Single(static a => string.Equals(a.Id, "codex", StringComparison.Ordinal));
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(SindriUiErrors.BadStatus.With("/sindri/agents/wake answered 502"));
+        await card.Start(Token);
+        Offer(marked: "claude-code", antigravity: null, seat: now);
+        await hub.LoadReplies(Token);
+
+        await card.Start(Token);
+
+        Assert.Equal((3L, now), (_server.Woken[0].ExpectSeat, _server.Woken[1].ExpectSeat));
+        Assert.Equal(same, string.Equals(_server.Woken[0].RequestId, _server.Woken[1].RequestId, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -164,9 +203,9 @@ public sealed class BoardCardAgentTests
         Assert.Null(sent.ExpectSeat);
     }
 
-    private void Offer(string marked, string? antigravity) => _server.CardReplies = FakeSindriApi.NoAgentRead with
+    private void Offer(string marked, string? antigravity, long seat = 0) => _server.CardReplies = FakeSindriApi.NoAgentRead with
     {
-        Agent = new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake", Choices:
+        Agent = new CardAgentSeatView(Generation: seat, Occupant: "none", State: "none", Route: "wake", Choices:
         [
             new("claude-code", "Claude Code", Picked: string.Equals(marked, "claude-code", StringComparison.Ordinal)),
             new("codex", "Codex", Picked: string.Equals(marked, "codex", StringComparison.Ordinal)),

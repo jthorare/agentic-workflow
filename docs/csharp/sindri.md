@@ -1672,11 +1672,12 @@ first press only accepts the new destination.
 
 ## Waking a card's agent
 
-`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity>] [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
+`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity> [--seat <n>]] [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
 `POST /sindri/agents/wake` send text to the agent that runs for a card, a workflow step's agent too. The agent gets the text now or when its turn ends.
 The command prints `delivered` or `queued` with the card and the request id. The contract is `docs/teams/linux/seams.md`, section 1.
 
 - Repeat a `--request-id` to try again: Sindri never sends the same id twice. Without the flag the command makes an id, and a refusal prints it.
+- `--agent` chooses the agent that starts. The command reads the card's seat first and sends its number, so a card that got another agent meanwhile refuses with `SND-WAKE-004` and starts nothing. `--seat <n>` sends a number you give; add the printed one when you repeat a `--request-id`. `--agent` needs the card: it doesn't work with `--pr`.
 - `sindri board card wake --cancel <uuid>` takes a message back while it waits. Only the owner or the paired phone may do that.
 - `sindri board card agent <card>` (MCP `card_agent_get`) reads who works there, where typed text goes and how many messages wait. It starts nothing. For an idle agent whose own work runs in the background it adds `work runs in the background since <time>` (`backgroundSince` in the JSON).
 - In the app, the Add card form lists the agents under **Add and start** (`GET /sindri/boards/{board}/agents`), with the same lines as an opened card. The agent that a plain Start takes is marked. Change nothing, and the start names no agent. Enter adds the card without a start; the card then keeps the agent you picked, and its next Start takes it (`agent` of `POST /sindri/board-cards/details`, which takes only an agent that the card's own list offers now).
