@@ -29,6 +29,15 @@ public sealed class TurnProgressTests
     }
 
     [Fact]
+    public void A_long_problem_is_cut_and_its_block_still_closes()
+    {
+        var prompt = TurnProgressQuestion.Definition.ToRef(new TurnProgressInput(new string('p', 40_000), "+x")).Prompt;
+
+        Assert.True(prompt.Length < 10_000, $"the prompt is {prompt.Length} chars");
+        Assert.Contains("[truncated 32000 chars]\n</problem>", prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_context_fields_are_optional_and_only_the_given_ones_reach_the_prompt()
     {
         var cli = Cli(ContentClass.Diff).Decides("off-target", 0.9);
