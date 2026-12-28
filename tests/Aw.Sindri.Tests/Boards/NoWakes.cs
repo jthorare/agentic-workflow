@@ -37,6 +37,10 @@ internal sealed class NoWakes : ICardWakes
 
     public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public ValueTask<Result<Unit>> Typing(string request, string launch, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<IReadOnlyList<CardWake>>> TypedSince(DateTimeOffset since, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<IReadOnlyList<CardWake>>> Uncertain(CancellationToken cancellationToken) =>

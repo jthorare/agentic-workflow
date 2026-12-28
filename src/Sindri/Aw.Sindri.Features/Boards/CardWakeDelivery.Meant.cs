@@ -53,8 +53,8 @@ internal sealed partial class CardWakeDelivery
     private async ValueTask<bool> Drawn(LaunchId launch, DateTimeOffset turn, CancellationToken cancellationToken)
     {
         var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
-        var drawn = row is not { IsSuccess: true, Value: { Mode: LaunchMode.Resume, Target.Value: "claude-code" } }
-            || await ports.Terminal.HasDrawn(launch, cancellationToken).ConfigureAwait(false);
+        var other = row is { IsSuccess: true, Value: { } known } && known is not { Mode: LaunchMode.Resume, Target.Value: "claude-code" };   // a row that can't be read may be a resumed one
+        var drawn = other || await ports.Terminal.HasDrawn(launch, cancellationToken).ConfigureAwait(false);
         turns.Ready(launch, drawn || clock.GetUtcNow() - turn < _drawsWithin);
         return drawn;
     }

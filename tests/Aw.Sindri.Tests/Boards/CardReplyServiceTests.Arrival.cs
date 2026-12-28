@@ -266,6 +266,24 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task The_time_a_message_was_typed_stays_over_a_second_try_and_goes_with_a_refusal()
+    {
+        var (w, _) = await Talking();
+        w.Terminal.Next = CardReplySend.Refused;
+        w.EndTurn();
+        await Pass(w);
+        Assert.Null((await w.Wakes.Find(First, Token)).Value!.Typed);
+
+        w.Terminal.Next = CardReplySend.Unchecked;
+        await Pass(w, seconds: 60);
+        var typed = w.Slice.Clock.GetUtcNow();
+        await Pass(w, seconds: 60);
+
+        Assert.Equal([Line, Line, Line], w.Terminal.Sent);
+        Assert.Equal(typed, (await w.Wakes.Find(First, Token)).Value!.Typed);
+    }
+
+    [Fact]
     public async Task The_same_words_from_before_the_message_prove_nothing()
     {
         var (w, talk) = await Talking();

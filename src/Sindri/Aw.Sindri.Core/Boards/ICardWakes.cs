@@ -49,6 +49,19 @@ public interface ICardWakes
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken);
 
+    /// <summary>Notes, right before the first key, the launch a message is typed into and the time. A second try keeps the time of the first.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Typing(string request, string launch, CancellationToken cancellationToken);
+
+    /// <summary>The delivered messages of all cards that were typed since a time, in the order they were typed.</summary>
+    /// <param name="since">The oldest time that counts.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The rows.</returns>
+    public ValueTask<Result<IReadOnlyList<CardWake>>> TypedSince(DateTimeOffset since, CancellationToken cancellationToken);
+
     /// <summary>The cards with a waiting message and none being sent or uncertain.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The cards.</returns>

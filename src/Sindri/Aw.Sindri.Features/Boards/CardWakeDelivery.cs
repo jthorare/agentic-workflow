@@ -185,7 +185,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return taken.IsError ? taken.Error : Unit.Value;
         }
 
-        var aimed = await ports.Wakes.Aim(wake.Request, at.Launch.Value, CancellationToken.None).ConfigureAwait(false);
+        var aimed = await ports.Wakes.Typing(wake.Request, at.Launch.Value, CancellationToken.None).ConfigureAwait(false);
         if (aimed.IsError)
         {
             // why: nothing was typed, so the message goes back to waiting and is not stuck as being sent

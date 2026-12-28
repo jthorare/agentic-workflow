@@ -12,10 +12,10 @@ namespace Aw.Sindri.Infrastructure.Boards;
 
 internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 {
-    private const int Since = 37;   // migrations card_wake_delivery and card_wake_at; an older file lacks the columns read here
+    private const int Since = 38;   // migrations card_wake_delivery, card_wake_at and card_wake_typed; an older file lacks the columns read here
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
-    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at,event_key FROM card_wake ";
+    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at,event_key,typed FROM card_wake ";
 
     public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken)
     {
@@ -73,7 +73,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         RecipeSessions.Write(database, async ValueTask<Result<Unit>> (session, ct) =>
         {
             var back = await RecipeSessions.Execute(session, new SqlStatement(
-                "UPDATE card_wake SET state='waiting', tries=tries+1 WHERE request_id=$request AND state='dispatched'",
+                "UPDATE card_wake SET state='waiting', tries=tries+1, typed=NULL WHERE request_id=$request AND state='dispatched'",
                 c => c.Bind("$request", request)), ct).ConfigureAwait(false);
             return back.IsError ? back.Error : Unit.Value;
         }, cancellationToken);
@@ -91,6 +91,19 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 
     public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken) =>
         Write("UPDATE card_wake SET launch=$value WHERE request_id=$request AND state IN ('waiting','dispatched')", request, launch, cancellationToken);
+
+    public ValueTask<Result<Unit>> Typing(string request, string launch, CancellationToken cancellationToken) =>
+        RecipeSessions.Write(database, async ValueTask<Result<Unit>> (session, ct) =>
+        {
+            var noted = await RecipeSessions.Execute(session, new SqlStatement(
+                "UPDATE card_wake SET launch=$launch, typed=coalesce(typed,$typed) WHERE request_id=$request AND state='dispatched'",
+                c => c.Bind("$launch", launch).Bind("$typed", Stamp(database.Clock.GetUtcNow())).Bind("$request", request)), ct).ConfigureAwait(false);
+            return noted.IsError ? noted.Error : Unit.Value;
+        }, cancellationToken);
+
+    public ValueTask<Result<IReadOnlyList<CardWake>>> TypedSince(DateTimeOffset since, CancellationToken cancellationToken) =>
+        RecipeSessions.Read(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
+            Columns + "WHERE state='delivered' AND typed>=$since ORDER BY typed, seq", c => c.Bind("$since", Stamp(since))), Mapper.Instance, ct), cancellationToken);
 
     public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken) =>
         Write("UPDATE card_wake SET recorded=1 WHERE request_id=$request AND state=$value", request, "delivered", cancellationToken);
@@ -244,9 +257,13 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 Actor = reader.GetString(6),
                 Launch = reader.IsDBNull(7) ? null : reader.GetString(7),
                 Source = reader.GetString(8),
-                At = reader.IsDBNull(9) ? null : DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal),
+                At = Time(reader, 9),
                 EventKey = reader.IsDBNull(10) ? null : reader.GetString(10),
+                Typed = Time(reader, 11),
             };
+
+        private static DateTimeOffset? Time(SqliteDataReader reader, int column) =>
+            reader.IsDBNull(column) ? null : DateTimeOffset.Parse(reader.GetString(column), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
     }
 
     private sealed class CardMapper : IRowMapper<BoardCardId>

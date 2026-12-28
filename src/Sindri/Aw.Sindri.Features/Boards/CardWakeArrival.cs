@@ -69,21 +69,57 @@ internal sealed class CardWakeArrival(CardWakePorts ports, CardReplyTargets targ
         // why: the agent is looked at before its conversation, so a turn that begins in between shows in the conversation
         var untouched = await Untouched(wake, launch, cancellationToken).ConfigureAwait(false);
         var read = session.Value is { } conversation ? await conversations.Read(conversation, after: null, Lines, cancellationToken).ConfigureAwait(false) : null;
-        return read is null ? false : await Judged(wake, read.Lines, untouched, cancellationToken).ConfigureAwait(false);
+        return read is null ? false : await Judged(wake, read, untouched, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<bool>> Judged(CardWake wake, IReadOnlyList<MateLine> lines, bool untouched, CancellationToken cancellationToken)
+    // why: without the time it was typed, an equal line from before could be taken for it, so such a message stays uncertain
+    private async ValueTask<Result<bool>> Judged(CardWake wake, MateTranscript read, bool untouched, CancellationToken cancellationToken)
     {
-        if ((turns.Typed(wake.Request)?.At ?? wake.At) is not { } since)
+        if (wake.Typed is not { } typed)
         {
             return false;
         }
 
-        var said = lines.Where(l => l.At >= since).ToList();
-        return said.Exists(l => l.Yours && Is(l.Text, wake.Payload))
-            ? await Arrived(wake, cancellationToken).ConfigureAwait(false)
-            : Weighed(wake, silent: untouched && said.Count == 0);
+        var said = read.Lines.Where(l => l.At >= typed).ToList();
+        if (!said.Exists(l => Proves(l, wake)))
+        {
+            return Weighed(wake, silent: untouched && said.Count == 0);
+        }
+
+        var used = await Used(wake, read, cancellationToken).ConfigureAwait(false);
+        if (used.IsError)
+        {
+            return used.Error;
+        }
+
+        return said.Exists(l => Proves(l, wake) && !used.Value.Contains(l.Seq)) ? await Arrived(wake, cancellationToken).ConfigureAwait(false) : false;
     }
+
+    // The lines that belong to the messages that were delivered into this conversation: each takes its first one.
+    private async ValueTask<Result<IReadOnlySet<long>>> Used(CardWake wake, MateTranscript read, CancellationToken cancellationToken)
+    {
+        // why: the line of a message from before the lines that were read is not among them, so it would take another message's
+        var since = read.Earlier ? read.Lines.Min(static l => l.At) : DateTimeOffset.UnixEpoch;
+        var delivered = await ports.Wakes.TypedSince(since, cancellationToken).ConfigureAwait(false);
+        var launches = delivered.IsError ? delivered.Error : await targets.Conversation(wake.Launch!, cancellationToken).ConfigureAwait(false);   // why: only a message with a launch is judged
+        if (launches.IsError)
+        {
+            return launches.Error;
+        }
+
+        var used = new HashSet<long>();
+        foreach (var other in delivered.Value.Where(o => o.Launch is { } at && launches.Value.Contains(at)))
+        {
+            if (read.Lines.FirstOrDefault(l => l.At >= other.Typed && !used.Contains(l.Seq) && Proves(l, other)) is { } line)
+            {
+                _ = used.Add(line.Seq);
+            }
+        }
+
+        return Results.Success<IReadOnlySet<long>>(used);
+    }
+
+    private static bool Proves(MateLine line, CardWake wake) => line.Yours && Is(line.Text, wake.Payload);
 
     private async ValueTask<Result<string?>> Session(LaunchId launch, CancellationToken cancellationToken)
     {
