@@ -30,7 +30,7 @@ internal static class WorkshopEnvironment
     /// <returns>All its variables.</returns>
     internal static IReadOnlyDictionary<string, string> Of(IReadOnlyDictionary<string, string> parent, IReadOnlyDictionary<string, string> settings, int? port, string run)
     {
-        var all = parent.ToDictionary(StringComparer.Ordinal);
+        var all = parent.Where(static p => _passed.Contains(p.Key) || p.Key.StartsWith("LC_", StringComparison.Ordinal)).ToDictionary(StringComparer.Ordinal);
         all["HOST"] = "127.0.0.1";   // many dev servers read it; the check of the port is what holds
         foreach (var (name, value) in settings)
         {

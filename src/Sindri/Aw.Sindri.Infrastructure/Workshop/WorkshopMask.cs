@@ -45,7 +45,7 @@ internal sealed partial class WorkshopMask(ITextScrubber scrubber)
                 : Regex.Replace(text, "(?<![A-Za-z0-9_])" + Regex.Escape(value) + "(?![A-Za-z0-9_])", Taken, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         }
 
-        _ = scrubber.Scrub(text);
+        text = scrubber.Scrub(text);
         return text.Length <= MaxLength ? text : text[..MaxLength] + "…";
     }
 
