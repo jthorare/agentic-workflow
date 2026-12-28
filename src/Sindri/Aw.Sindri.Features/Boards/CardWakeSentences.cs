@@ -8,6 +8,7 @@ namespace Aw.Sindri.Features.Boards;
 internal static class CardWakeSentences
 {
     internal const string Waiting = "Your message is waiting and goes in when the agent takes it.";
+    internal const string NoAgent = "Waiting, no agent runs. You can take the message back.";
     internal const string ComesBack = "The agent has ended. It comes back with your message once Sindri has recorded the end.";
     internal const string EndedKept = "The agent has ended and your message is kept. The card says how to go on.";
     internal const string AtTrust = "The agent ended before its first turn, perhaps at Claude Code's question whether to trust the folder. Send a message or press Resume to start it again. Your message waits.";
@@ -48,6 +49,17 @@ internal static class CardWakeSentences
             : named;
     }
 
+    /// <summary>The reply state in which a message that waits with no agent gives the seat's reason, when the seat has one.</summary>
+    // why: the seat knows what keeps the agent away, such as a missing folder, and a person must read it before a press (issue 7026);
+    // while a reply is outstanding or the card refuses more, that repair alone brings no agent back, so the row promises nothing
+    internal static CardReplyState WithReasons(CardReplyState state, CardAgentSeat? seat) =>
+        state is { Waiting: { } waiting, PendingReplyId: null } && seat is { Refusal: null } ? state with { Waiting = [.. waiting.Select(row => row with { Note = Reason(row, seat) })] } : state;
+
+    private static string Reason(CardReplyWaiting row, CardAgentSeat seat) =>
+        string.Equals(row.Note, NoAgent, StringComparison.Ordinal)
+            ? seat.Waiting.FirstOrDefault(w => string.Equals(w.Request, row.ReplyId.Value, StringComparison.Ordinal))?.Note ?? row.Note
+            : row.Note;
+
     // the start of a message, never half of a surrogate pair
     private static string Start(string text) => text.Length <= 80 ? text : text[..(char.IsHighSurrogate(text[79]) ? 79 : 80)];
 
@@ -58,7 +70,7 @@ internal static class CardWakeSentences
             return GivenUp;
         }
 
-        return agentRuns ? Waiting : "Waiting, no agent runs. You can take the message back.";
+        return agentRuns ? Waiting : NoAgent;
     }
 
     private static bool Id(CardWake wake, out BoardReplyId id) => BoardReplyId.TryFrom(wake.Request, out id);

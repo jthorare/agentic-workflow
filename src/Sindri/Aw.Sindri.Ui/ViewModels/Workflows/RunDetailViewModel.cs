@@ -186,7 +186,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         (TriggerText, RevisionText, WhenText, ErrorText, OutputsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         Failure = null;
         ShowResult(run: null, new Dictionary<string, string>(StringComparer.Ordinal));
-        (_rerunnable, _loopOf, _rerunning) = ([], [], false);
+        (_rerunnable, _loopOf, _rerunning, _lastMessages) = ([], [], false, []);
         ClearRerunOf();
         Changed();
     }
@@ -226,6 +226,7 @@ internal sealed partial class RunDetailViewModel(ISindriApi api, TimeProvider cl
         var (types, titles) = (NodeTypes(Shape), NodeTitles(Shape));
         ShowResult(run, types);
         Groups = [.. run.Nodes.GroupBy(n => n.Node, StringComparer.Ordinal).Select(g => new NodeGroupViewModel(g.Key, [.. g], ControlNode, (node, token) => EditStep?.Invoke(node, token) ?? Task.CompletedTask, types.GetValueOrDefault(g.Key, string.Empty), RerunFor(g.Key), AnswerNode).Titled(titles.GetValueOrDefault(g.Key, g.Key)))];
+        ShowLastMessages(types);
         SyncQuestions();
         MarkReused();
         KeepRerunning();

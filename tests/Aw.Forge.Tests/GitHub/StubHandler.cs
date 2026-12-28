@@ -25,6 +25,15 @@ internal sealed class StubHandler : HttpMessageHandler
         return this;
     }
 
+    /// <summary>Answers requests for exactly <paramref name="pathAndQuery"/> with a 200.</summary>
+    internal StubHandler Exactly(HttpMethod method, string pathAndQuery, string body)
+    {
+        _routes.Add(request => request.Method == method && string.Equals(request.RequestUri!.PathAndQuery, pathAndQuery, StringComparison.Ordinal)
+            ? Reply(HttpStatusCode.OK, body, [])
+            : null);
+        return this;
+    }
+
     /// <summary>Answers requests whose path and query start with <paramref name="pathPrefix"/> with raw bytes and a non-JSON content type, as GitHub does for the raw media type.</summary>
     internal StubHandler OnRaw(HttpMethod method, string pathPrefix, byte[] body)
     {

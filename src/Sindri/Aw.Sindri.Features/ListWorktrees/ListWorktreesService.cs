@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.ListWorktrees;
 
 /// <summary>
 /// Lists the tracked worktrees with what the disk says, then the ones nobody tracks: every other worktree git lists for the repo and each folder under its '.claude/worktrees'. A session sees only its own repo.
-/// A person with no repo named sees every repo of the profile, and every repo that has a tracked worktree. Reads only.
+/// A person with no repo named sees every repo of the profile, and every repo that has a tracked worktree; a person may name each of these. Reads only.
 /// Each row also carries what three other sources know (issue 5042): the folder's size from the background measure, the state of the branch's pull request from the stored PR records and the
 /// live session that works in it from the collector's snapshot. None of them can fail the list or make it wait: a source with no answer leaves its field null.
 /// </summary>
@@ -33,7 +33,7 @@ internal sealed partial class ListWorktreesService(
         }
 
         var named = request.Repo ?? caller.Value.Repo?.Value;
-        var repo = named is null ? null : await access.Repo(named, caller.Value, cancellationToken).ConfigureAwait(false);
+        var repo = named is null ? null : await Named(named, caller.Value, cancellationToken).ConfigureAwait(false);
         if (repo is { IsError: true } failed)
         {
             return failed.Error;
@@ -42,6 +42,19 @@ internal sealed partial class ListWorktreesService(
         var others = repo is null && caller.Value.Class == CallerClass.Human ? await access.Repos(cancellationToken).ConfigureAwait(false) : [];
         var (views, unreadRepos, pendingRepos) = await Collect(repo?.Value, others, request, cancellationToken).ConfigureAwait(false);
         return new ListWorktreesResponse(await Filled(views, cancellationToken).ConfigureAwait(false), WorktreeNames.PerRepoCap, unreadRepos, pendingRepos);
+    }
+
+    // A repo of the profile; for a person also one that only a tracked worktree still names (issue 7027): the list without a name shows that tree, and the app reads it by this name before it asks to remove it.
+    private async ValueTask<Result<(string Name, string Root)>> Named(string name, CallerContext caller, CancellationToken cancellationToken)
+    {
+        var repo = await access.Repo(name, caller, cancellationToken).ConfigureAwait(false);
+        if (repo.IsSuccess || caller.Class != CallerClass.Human)
+        {
+            return repo;
+        }
+
+        var tracked = (await registry.List(cancellationToken).ConfigureAwait(false)).FirstOrDefault(w => string.Equals(w.Repo, name, StringComparison.Ordinal));
+        return tracked is null ? repo : (tracked.Repo, tracked.RepoRoot);
     }
 
     // the three fields the registry and git don't know: each from its own source, null when the source has nothing
