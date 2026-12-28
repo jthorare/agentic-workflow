@@ -70,6 +70,7 @@ public sealed partial class LargestTextScrollTests
         var lines = row.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).ToList();
         var summary = ((ListRow)row.DataContext!).Summary;
 
+        Assert.Equal(sample.Row.Contains("Hands-off", StringComparison.Ordinal), summary.Contains("Hands-off", StringComparison.Ordinal));
         if (sample.Row.Length == 0)
         {
             Assert.DoesNotContain("priority", summary, StringComparison.Ordinal);
