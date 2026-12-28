@@ -44,7 +44,7 @@ internal sealed partial class BoardHubViewModel
     public bool ShowReplyInput => ReplyChoices.Count == 0 || _replyDetail?.Reply?.FreeText == true;
 
     /// <summary>True when an uncertain send, or what became of its release, has no box to show in, as under a live terminal (#5956).</summary>
-    public bool ShowReleaseRow => (CanReleaseReply || ReleaseSaid is not null) && !(ShowReply && ShowReplyInput);
+    public bool ShowReleaseRow => (IsReplyUncertain || ReleaseSaid is not null) && !(ShowReply && ShowReplyInput);
 
     /// <summary>What became of the release, else the server's words about the uncertain send.</summary>
     public string ReleaseText => ReleaseSaid ?? BoardText.Clean(_replyDetail?.Reply?.Reason ?? string.Empty);

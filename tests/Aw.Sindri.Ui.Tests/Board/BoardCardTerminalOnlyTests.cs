@@ -163,6 +163,23 @@ public sealed class BoardCardTerminalOnlyTests
     }
 
     [Theory]
+    [InlineData("Waiting, no agent runs. You can take the message back.", "card-reply-folder-before")]
+    [InlineData("The folder /src/trips is missing, so put it back and the agent comes back by itself. Your message waits.", "card-reply-folder")]
+    public Task A_message_that_waits_with_no_agent_shows_its_whole_reason(string note, string frame)
+    {
+        var reply = Reply("terminal") with
+        {
+            Reply = new CardReplyStateView("unavailable", Target: "tok-w", Reason: "No agent of this card is running.", CanWait: true, Waiting: [new CardReplyWaitingView("id-1", note, "carry on with the fix", "owner")]),
+        };
+
+        return OnPanel(Quiet, reply, frame, (_, panel, _) =>
+        {
+            Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, note, StringComparison.Ordinal) && t.TextWrapping == Avalonia.Media.TextWrapping.Wrap);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public Task A_refused_release_says_why_under_a_live_terminal(bool gone)
@@ -202,6 +219,40 @@ public sealed class BoardCardTerminalOnlyTests
 
             Assert.True(Named<Grid>(panel, "DetailReleaseRow").IsEffectivelyVisible);
         });
+
+    [Theory]
+    [InlineData(true, "DetailReleaseOnly")]
+    [InlineData(false, "DetailReplyRelease")]
+    public Task Until_the_server_answers_the_release_button_stays_and_is_off(bool live, string name)
+    {
+        const string why = "Sindri did not answer";
+        var reply = Reply("terminal") with
+        {
+            Reply = new CardReplyStateView("uncertain", PendingReplyId: "req_1", Reason: "A message may not have arrived."),
+        };
+        _server.ReleaseError = new Error("SND-UI-002", ErrorKind.Unavailable, why);
+
+        return OnPanel(live ? Live : Quiet, reply, frame: null, (window, panel, _) =>
+        {
+            Named<Button>(panel, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));   // refused at once
+            Settle(window);
+            _server.ReleaseGate = new TaskCompletionSource();
+
+            Named<Button>(panel, name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+
+            var button = Named<Button>(panel, name);
+            Assert.Equal((true, false), (button.IsEffectivelyVisible, button.IsEffectivelyEnabled));
+            if (live)
+            {
+                Assert.DoesNotContain(RowTexts(panel), static t => t.Contains(why, StringComparison.Ordinal));   // the last try's refusal is gone
+            }
+
+            _server.ReleaseGate.SetResult();
+            Settle(window);
+            return Task.CompletedTask;
+        });
+    }
 
     private static IEnumerable<string> RowTexts(Control panel) =>
         Named<Grid>(panel, "DetailReleaseRow").GetVisualDescendants().OfType<TextBlock>().Select(static t => t.Text ?? string.Empty);

@@ -11,9 +11,9 @@ internal sealed partial class GitHubForge
     // Every item of one list of the pull (inline comments, reviews, top-level comments), or an error: never the first pages alone.
     // A thread's root is an inline comment and Reply looks for its marker in these lists, so a list cut short would drop threads
     // or post a reply twice without a word.
-    private async ValueTask<Result<IReadOnlyList<JsonElement>>> Whole(ForgeRef pull, string path, string what, CancellationToken cancellationToken)
+    private static async ValueTask<Result<IReadOnlyList<JsonElement>>> Whole(GitHubApi api, ForgeRef pull, string path, string what, CancellationToken cancellationToken)
     {
-        var pages = await _api.Pages(pull.Host, path + "?per_page=100", GitHubObservation.PageLimit, static _ => false, cancellationToken).ConfigureAwait(false);
+        var pages = await api.Pages(pull.Host, path + "?per_page=100", GitHubObservation.PageLimit, static _ => false, cancellationToken).ConfigureAwait(false);
         if (pages.IsError)
         {
             return pages.Error;
@@ -24,14 +24,14 @@ internal sealed partial class GitHubForge
             : Results.Success<IReadOnlyList<JsonElement>>([.. pages.Value.Replies.SelectMany(static r => r.Body.Items())]);
     }
 
-    private ValueTask<Result<IReadOnlyList<JsonElement>>> InlineComments(ForgeRef pull, CancellationToken cancellationToken) =>
-        Whole(pull, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/comments"), "inline comments", cancellationToken);
+    private static ValueTask<Result<IReadOnlyList<JsonElement>>> InlineComments(GitHubApi api, ForgeRef pull, CancellationToken cancellationToken) =>
+        Whole(api, pull, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/comments"), "inline comments", cancellationToken);
 
     private ValueTask<Result<IReadOnlyList<JsonElement>>> Reviews(ForgeRef pull, CancellationToken cancellationToken) =>
-        Whole(pull, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/reviews"), "reviews", cancellationToken);
+        Whole(_api, pull, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/reviews"), "reviews", cancellationToken);
 
-    private ValueTask<Result<IReadOnlyList<JsonElement>>> TopLevelComments(ForgeRef pull, CancellationToken cancellationToken) =>
-        Whole(pull, Inv.S($"{RepoPath(pull)}/issues/{pull.Number}/comments"), "top-level comments", cancellationToken);
+    private static ValueTask<Result<IReadOnlyList<JsonElement>>> TopLevelComments(GitHubApi api, ForgeRef pull, CancellationToken cancellationToken) =>
+        Whole(api, pull, Inv.S($"{RepoPath(pull)}/issues/{pull.Number}/comments"), "top-level comments", cancellationToken);
 
     // The resolved and outdated flag of every review thread, keyed by its root comment (issue 5444). It reads every page of the
     // connection; a page that fails, a cursor that is missing or repeats and pages past the limit are errors, because a thread
