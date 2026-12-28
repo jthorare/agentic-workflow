@@ -109,13 +109,14 @@ public sealed class AgentStepRebuildTests
     private static async Task<(string Arguments, string Permissions)> Started(StepArgs step)
     {
         using var home = new TempHome();
+        var work = Directory.CreateDirectory(Path.Combine(home.Path, "work")).FullName;   // why: the settings of two starts are compared, so the work folder gets a parent no other test writes into
         var host = new FakeSessionHost();
         var launcher = new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => host, new FakeTerminalViewer(), new LauncherOptions(home.Path) { SindriHome = home.Path }, new FakeTimeProvider(KnownInstants.Epoch))
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             MemoryWait = static (_, _) => ValueTask.FromResult<Error?>(null),
         });
-        var request = A.LaunchRequest().InDirectory(home.Path).InWorktree(home.Path).Unattended(step).Resuming(_session).Build() with { ByPerson = true };
+        var request = A.LaunchRequest().InDirectory(work).InWorktree(work).Unattended(step).Resuming(_session).Build() with { ByPerson = true };
 
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(request, Token));
 

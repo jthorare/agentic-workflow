@@ -772,6 +772,8 @@ Aw.Sindri.Core.Boards.ICardLaunchNames
 Aw.Sindri.Core.Boards.ICardLaunchNames.Of(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.BoardCardRow!>! cards, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlySet<string!>!>!>
 Aw.Sindri.Core.Boards.BoardCardView.AgentEnded.get -> bool
 Aw.Sindri.Core.Boards.BoardCardView.AgentEnded.init -> void
+Aw.Sindri.Core.Boards.BoardCardView.ResumeRefusal.get -> Aw.Sindri.Core.Boards.CardSeatRefusal?
+Aw.Sindri.Core.Boards.BoardCardView.ResumeRefusal.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingCard
 Aw.Sindri.Core.WaitingNotices.WaitingCard.WaitingCard(Aw.Sindri.Core.Ids.BoardCardId Card, string! Title, Aw.Sindri.Core.Ids.BoardId BoardId, string! Board) -> void
 Aw.Sindri.Core.WaitingNotices.WaitingCard.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Title, out Aw.Sindri.Core.Ids.BoardId BoardId, out string! Board) -> void
