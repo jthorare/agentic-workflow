@@ -82,11 +82,14 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel, handledEventsToo: true);   // why: the next tap or swipe takes the words away
         View = layout;
         FitWhenItChanges();
-        _retry.Click += (_, _) =>
-        {
-            _hangUp();   // a stream that waits to ask again ends, and the new one dials at once
-            Streaming = Stream();
-        };
+        _retry.Click += (_, _) => Redial();
+        Streaming = Stream();
+    }
+
+    // why: a stream that waits to ask again ends, and the new one dials at once
+    private void Redial()
+    {
+        _hangUp();
         Streaming = Stream();
     }
 
