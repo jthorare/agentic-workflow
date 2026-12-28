@@ -83,6 +83,22 @@ public sealed class CommandPaletteSearchTests
     }, Token);
 
     [Fact]
+    public Task Text_over_the_limit_offers_no_card_and_says_why_nothing_was_searched() => UiThread.Run(async () =>
+    {
+        const string why = "Too long to search: 500 characters at most";
+        var shell = await Shell();
+
+        await Typed(shell, new string('a', 501));
+
+        Assert.Empty(Shown(shell));
+        Assert.Equal((true, why, why), (shell.Palette.IsEmpty, shell.Palette.NoMatches, shell.Palette.Announcement));
+
+        await Typed(shell, "zebra");
+
+        Assert.Equal("Nothing matches", shell.Palette.NoMatches);
+    }, Token);
+
+    [Fact]
     public Task Enter_on_a_pull_request_opens_its_review_page() => UiThread.Run(async () =>
     {
         _server.Found["zebra"] = _retry;
