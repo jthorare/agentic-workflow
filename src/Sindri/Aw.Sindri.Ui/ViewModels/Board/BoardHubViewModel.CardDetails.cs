@@ -6,13 +6,16 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>Saving what a person typed in the card's detail fields (issue 5808).</summary>
 internal sealed partial class BoardHubViewModel
 {
+    // how long a quit waits for the save on its way: less than AppLifetime.SettleWithin, so what waits is still sent
+    private static readonly TimeSpan _olderSaveWait = TimeSpan.FromMilliseconds(700);
+
     // the cards with a save on its way
     private readonly HashSet<BoardCardViewModel> _saving = [];
 
     /// <summary>
     /// Sends what is typed on the open card, and what waits behind a save, as the app ends, where a focused field never loses focus. It waits for no
     /// UI-thread continuation, so the OS shutdown handler can block on it. A PR-only card with no stored card is left. What waits goes after the save
-    /// on its way, within the quit's time limit (<c>AppLifetime.SettleWithin</c>).
+    /// on its way has answered, or after <see cref="_olderSaveWait"/>, so it is not lost with the app.
     /// </summary>
     internal Task SaveOpenCard()
     {
@@ -39,7 +42,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        await older.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        _ = await Task.WhenAny(older, Task.Delay(_olderSaveWait, _clock, CancellationToken.None)).ConfigureAwait(false);
         await Task.WhenAll(bodies.Select(body => _api.SetBoardCardDetails(url, body, CancellationToken.None))).ConfigureAwait(false);
     }
 

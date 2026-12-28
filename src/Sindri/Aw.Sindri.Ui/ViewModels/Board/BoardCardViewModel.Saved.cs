@@ -116,35 +116,42 @@ internal sealed partial class BoardCardViewModel
         var was = _saved;
         _saved = served;
         IsDrawing = true;
-        if ((_waiting?.Notes ?? Sending?.Notes) is null && string.Equals(Notes, was.Notes, StringComparison.Ordinal))
+        try
         {
-            Notes = served.Notes;
+            if ((_waiting?.Notes ?? Sending?.Notes) is null && string.Equals(Notes, was.Notes, StringComparison.Ordinal))
+            {
+                Notes = served.Notes;
+            }
+
+            if ((_waiting?.Priority ?? Sending?.Priority) is null && string.Equals(Priority, was.Priority, StringComparison.Ordinal))
+            {
+                Priority = served.Priority;
+            }
+
+            if ((_waiting?.Due ?? Sending?.Due) is null && string.Equals(DueText, was.Due, StringComparison.Ordinal))
+            {
+                DueText = served.Due;
+            }
+
+            if ((_waiting?.Labels ?? Sending?.Labels) is null && string.Equals(LabelsText, was.Labels, StringComparison.Ordinal))
+            {
+                LabelsText = served.Labels;
+            }
+
+            IsTitleFromIssue = string.Equals(row.Source?.Kind, "linear", StringComparison.Ordinal);
+            var title = BoardText.Clean(row.Title);
+            if ((_waiting?.Title ?? Sending?.Title) is null && string.Equals(TitleText, _savedTitle, StringComparison.Ordinal))
+            {
+                TitleText = title;
+            }
+
+            _savedTitle = title;
+        }
+        finally
+        {
+            IsDrawing = false;
         }
 
-        if ((_waiting?.Priority ?? Sending?.Priority) is null && string.Equals(Priority, was.Priority, StringComparison.Ordinal))
-        {
-            Priority = served.Priority;
-        }
-
-        if ((_waiting?.Due ?? Sending?.Due) is null && string.Equals(DueText, was.Due, StringComparison.Ordinal))
-        {
-            DueText = served.Due;
-        }
-
-        if ((_waiting?.Labels ?? Sending?.Labels) is null && string.Equals(LabelsText, was.Labels, StringComparison.Ordinal))
-        {
-            LabelsText = served.Labels;
-        }
-
-        IsTitleFromIssue = string.Equals(row.Source?.Kind, "linear", StringComparison.Ordinal);
-        var title = BoardText.Clean(row.Title);
-        if ((_waiting?.Title ?? Sending?.Title) is null && string.Equals(TitleText, _savedTitle, StringComparison.Ordinal))
-        {
-            TitleText = title;
-        }
-
-        _savedTitle = title;
-        IsDrawing = false;
         NotesStateChanged();
     }
 
