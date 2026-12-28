@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -23,7 +24,7 @@ public sealed class PhoneWallAsksTests
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    // why: the line lies over the terminal's top. A line that took height would give the computer's window other rows at each question
+    // why: the line's place is always there, or each question would give the computer's window other rows
     [Theory]
     [InlineData(381, 678, 1)]
     [InlineData(381, 678, Largest)]
@@ -39,11 +40,9 @@ public sealed class PhoneWallAsksTests
 
         wall.Sessions = [Waiting(quiet[0]), quiet[1]];
         await wall.Read();
-        var line = Assert.Single(Lines(wall.Window));
+        _ = Assert.Single(Lines(wall.Window));
         Assert.Equal(room, Room(wall));
         Assert.Equal([size], Sizes(wall), StringComparer.Ordinal);
-        var covered = wall.Area(line).Bottom - wall.Area(wall.Panes()[0]).Top;
-        Assert.True(covered <= room / 2, string.Create(CultureInfo.InvariantCulture, $"the line covers {covered} of {room}"));
         FrameFile.Save(wall.Window, string.Create(CultureInfo.InvariantCulture, $"phone-wall-asks-{width}-{text * 10:0}"));
 
         wall.Sessions = quiet;
@@ -71,24 +70,58 @@ public sealed class PhoneWallAsksTests
         Assert.Equal(Sizes(quiet), Sizes(asking), StringComparer.Ordinal);
     });
 
-    // why: the line must not lie over what is being typed at
-    [Fact]
-    public Task While_the_terminal_is_typed_in_the_line_is_away() => WallScreen.OnUi(1, async () =>
+    // why: what the terminal says about itself, and its "Retry", stand at its top
+    [Theory]
+    [InlineData(381, 1, null, null)]
+    [InlineData(866, Largest, null, null)]
+    [InlineData(381, 1, """{"t":"ready","readOnly":true}""", "View only. Type into this one on the computer.")]
+    [InlineData(381, Largest, """{"t":"ready","readOnly":true}""", "View only. Type into this one on the computer.")]
+    [InlineData(381, 1, null, "Retry")]
+    [InlineData(381, Largest, null, "Retry")]
+    public Task The_line_never_lies_over_the_terminal(int width, double text, string? says, string? shows) => WallScreen.OnUi(text, async () =>
     {
-        using var wall = await WallScreen.Show(40, 381);
+        using var wall = await WallScreen.Show(40, width);
         wall.Sessions = [Waiting(wall.Sessions[0]), wall.Sessions[1]];
         await wall.Read();
+        if (says is not null)
+        {
+            wall.Links["a"].Say(says);
+        }
+        else if (shows is not null)
+        {
+            wall.Links["a"].Close(4016);   // the session is gone: the words and "Retry" come
+        }
 
-        _ = wall.Window.GetVisualDescendants().OfType<TextBox>().First(static b => b.IsEffectivelyVisible).Focus();
+        for (var i = 0; i < 500 && shows is not null && !Says(wall.Window, shows); i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(2, Cancel);
+        }
+
+        Assert.True(shows is null || Says(wall.Window, shows), "the terminal never said it");
+        var line = wall.Area(Assert.Single(Lines(wall.Window)));
+        var screen = wall.Area(wall.Window.GetVisualDescendants().OfType<ContentControl>().First(static c => c.IsEffectivelyVisible && c.Classes.Contains("screen")));
+        Assert.True(line.Height > 0 && line.Bottom <= screen.Top + 0.5, $"the line stands at {line}, the terminal at {screen}");
+    });
+
+    // why: the question may be answered while the computer can't be read
+    [Fact]
+    public Task A_failed_read_drops_the_line() => WallScreen.OnUi(1, async () =>
+    {
+        using var screen = await Show(Session("asking", "approval", "Bash", "acme/shop"));
+
+        screen.Failing = true;
+        await screen.Wall.Refresh(Cancel);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Empty(Lines(wall.Window));
+        Assert.Empty(Lines(screen.Window));
     });
 
     [Theory]
-    [InlineData("approval", "Bash", "acme/shop", "shop · Approve Bash?", "In shop. Waits for your approval: Bash")]
+    [InlineData("approval", "Bash", "acme/shop", "Approve Bash? · shop", "In shop. Waits for your approval: Bash")]
+    [InlineData("approval", "AskUserQuestion", null, "Answer a question", "Waits for your answer")]
     [InlineData("approval", null, null, "Needs your approval", "Waits for your approval")]
-    [InlineData("input", null, "shop", "shop · Answer a question", "In shop. Waits for your answer")]
+    [InlineData("input", null, "shop", "Answer a question · shop", "In shop. Waits for your answer")]
     [InlineData("auth", null, null, "Sign in", "Waits for a sign-in")]
     [InlineData("something-new", null, null, "Needs you", "Waits for you")]
     public Task The_line_and_what_a_screen_reader_says(string reason, string? tool, string? repo, string shown, string spoken) => WallScreen.OnUi(1, async () =>
@@ -97,6 +130,7 @@ public sealed class PhoneWallAsksTests
 
         var line = Assert.Single(Lines(screen.Window));
         Assert.Equal((shown, spoken), (line.Text, AutomationProperties.GetName(line)));
+        Assert.Equal((TextWrapping.NoWrap, TextTrimming.CharacterEllipsis), (line.TextWrapping, line.TextTrimming));
     });
 
     // why: an older Sindri says "asking" and nothing about it, and a session that runs waits for nothing
@@ -149,6 +183,10 @@ public sealed class PhoneWallAsksTests
     private static SessionRowView Waiting(SessionRowView session) =>
         session with { State = "asking", Asking = new SessionAskingView("approval", "mcp__sample_server__export_the_orders_of_the_day", DateTimeOffset.UnixEpoch), Repo = "acme/shop" };
 
+    private static bool Says(Window window, string words) =>
+        window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.Ordinal))
+        || window.GetVisualDescendants().OfType<Button>().Any(b => b.IsEffectivelyVisible && string.Equals(b.Content as string, words, StringComparison.Ordinal));
+
     private static List<TextBlock> Lines(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && t.Classes.Contains("asks"))];
 
@@ -162,10 +200,14 @@ public sealed class PhoneWallAsksTests
         internal Screen(SessionRowView session)
         {
             Wall = new PhoneWallViewModel(
-                _ => Task.FromResult<Result<SessionList>>(new SessionList([session], [], [], new SessionListCounts(1, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+                _ => Task.FromResult<Result<SessionList>>(Failing
+                    ? new Error("SND-CLI-001", ErrorKind.Unavailable, "not running")
+                    : new SessionList([session], [], [], new SessionListCounts(1, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
                 static _ => new NoTerminal());
             Window = new Window { Width = 381, Height = 678, Content = new PhoneWallView { DataContext = Wall } };
         }
+
+        internal bool Failing { get; set; }
 
         internal Window Window { get; }
 

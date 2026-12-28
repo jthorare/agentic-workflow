@@ -24,11 +24,13 @@ internal sealed class WallScreen : IDisposable
     {
         var frame = """{"t":"frame","seq":1,"rows":[""" + '"' + new string('g', columns) + '"'
             + """],"cursor":{"x":0,"y":0},"w":""" + columns.ToString(System.Globalization.CultureInfo.InvariantCulture) + ""","h":1,"inMode":0,"alt":0,"dead":0}""";
-        foreach (var terminals in Computers.Values)
+        foreach (var (name, terminals) in Computers)
         {
             for (var i = 0; i < 4; i++)
             {
-                terminals.Add().Say(frame);
+                var link = terminals.Add();
+                link.Say(frame);
+                _ = Links.TryAdd(name, link);
             }
         }
 
@@ -40,6 +42,9 @@ internal sealed class WallScreen : IDisposable
     }
 
     internal Window Window { get; }
+
+    /// <summary>The first link of each session, which its pane dials first.</summary>
+    internal Dictionary<string, FakeTerminals.FakeLink> Links { get; } = new(StringComparer.Ordinal);
 
     /// <summary>What the next read says.</summary>
     internal SessionRowView[] Sessions { get; set; }
