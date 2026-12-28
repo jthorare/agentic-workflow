@@ -69,6 +69,19 @@ internal sealed partial class ShellViewModel
         return ReviewPage.Open(url, _linkedReview.Repo, _linkedReview.Number, cancellationToken);
     }
 
+    // Leaving Reviews, for Settings too, ends the reads and the watch; coming back to an open review page asks whether its review still runs.
+    private void TurnReviewPage(PageId to)
+    {
+        if (IsReviews)
+        {
+            ReviewPage.Cancel();
+        }
+        else if (to == PageId.Reviews && ReviewPageOpen)
+        {
+            ReviewPage.Return();
+        }
+    }
+
     /// <summary>Closes the review page; the Reviews list shows again.</summary>
     internal void CloseReviewPage()
     {

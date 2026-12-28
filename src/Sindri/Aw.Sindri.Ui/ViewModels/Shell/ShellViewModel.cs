@@ -268,6 +268,7 @@ internal sealed partial class ShellViewModel : ObservableObject
             return;
         }
 
+        TurnReviewPage(page);
         if (page == PageId.Settings)
         {
             _beforeSettings = CurrentPage;
@@ -276,10 +277,6 @@ internal sealed partial class ShellViewModel : ObservableObject
         {
             LinearConnection.Leave();   // the click's own "Saved." goes with the page, so the next open shows what is true then
             RemoteAccess.Leave();
-        }
-        else if (CurrentPage == PageId.Reviews)
-        {
-            ReviewPage.Cancel();   // leaving Reviews aborts any slow in-flight PR fetch instead of holding navigation or mutating later
         }
 
         CurrentPage = page;
