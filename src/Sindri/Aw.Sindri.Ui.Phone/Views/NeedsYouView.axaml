@@ -58,7 +58,14 @@
         <TextBlock Classes="phone-text" Text="Decisions and approvals from your agents show here." />
       </StackPanel>
       <v:PickList DataContext="{Binding Panes}" x:DataType="vm:ListDetail" IsVisible="{Binding IsSplit}" />
-      <ItemsControl x:Name="Stacked" ItemsSource="{Binding Panes.Stacked}" ItemTemplate="{StaticResource Card}" />
+      <!-- A card is tall, so they are built four at a time. -->
+      <v:NearItems x:Name="Stacked" Step="4" Source="{Binding Panes.Stacked}" AllRows="{DynamicResource Phone.ReadsAloud}" ItemTemplate="{StaticResource Card}">
+        <v:NearItems.ItemsPanel>
+          <ItemsPanelTemplate>
+            <v:ChatRows />
+          </ItemsPanelTemplate>
+        </v:NearItems.ItemsPanel>
+      </v:NearItems>
     </StackPanel>
   </ScrollViewer>
   <ScrollViewer x:Name="Side" Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
