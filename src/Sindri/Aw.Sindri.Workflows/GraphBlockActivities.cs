@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Graph.Loops;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Resources;
 using Temporalio.Activities;
-using Temporalio.Exceptions;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
 
@@ -23,7 +22,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="redactor">Scrubs a block's output, error and raw model text before they are cut and stored; null uses the default rules.</param>
 /// <param name="clock">Drives the activity heartbeat timer while a block runs; null uses <see cref="TimeProvider.System"/>.</param>
 /// <param name="views">Runs a block again when the views were behind; null (a test rig without views) runs it once.</param>
-internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowRunStore runs, IWorkflowStore workflows, IResourceProvisioner? provisioner = null, IRedactor? redactor = null, TimeProvider? clock = null, ViewsCatchUp? views = null)
+internal sealed partial class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowRunStore runs, IWorkflowStore workflows, IResourceProvisioner? provisioner = null, IRedactor? redactor = null, TimeProvider? clock = null, ViewsCatchUp? views = null)
 {
     private readonly GraphResourceEnsurer _resources = new(provisioner, workflows);
 
@@ -36,58 +35,17 @@ internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowR
     public async Task<GraphBlockOutcome> RunBlockAsync(WorkflowRunId run, NodeId node, int itemIndex)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(itemIndex);
-        var cancel = ActivityExecutionContext.Current.CancellationToken;
-        var row = GraphFailures.Value(await runs.Get(run, cancel).ConfigureAwait(false));
-        var spec = GraphFailures.Value(await workflows.GetRevision(row.WorkflowId, row.Revision, cancel).ConfigureAwait(false)).Spec;
-        var graphNode = spec.Nodes.FirstOrDefault(n => n.Id == node) ?? throw new ApplicationFailureException($"the spec has no node '{node.Value}'", nonRetryable: true);
-        if (blocks.Find(graphNode.Type) is not { } block)
-        {
-            return Failed(input: null, SindriErrors.GraphUnknownBlock.With($"this build has no block '{graphNode.Type}'"));
-        }
-
-        // why: a node reads index 0 rows and its own item's rows only, so a loop of N items reads O(N) rows in all, not O(N squared)
-        var nodeRuns = GraphFailures.Value(await runs.NodeRunsForItem(run, itemIndex, cancel).ConfigureAwait(false));
-        var (loop, loopFailure) = itemIndex > 0 ? Loop(new GraphNodeScope(row, spec, nodeRuns, loop: null), spec, node, itemIndex) : (null, null);
-        if (loopFailure is not null)
-        {
-            return loopFailure;
-        }
-
-        var scope = new GraphNodeScope(row, spec, nodeRuns, loop);
-        var config = GraphConfig.Interpolate(graphNode.Config, scope.Lookup);
-        if (Cut(scope, config) is { } cutConfig)
-        {
-            return cutConfig;   // why: the config read an output the store cut at 64 KB; the block never runs on a partial value
-        }
-
-        if (Continued(scope, config) is { } continuedConfig)
-        {
-            return continuedConfig;   // why: the config read a node that failed and continued (#3235); the block never runs on a value that is not there
-        }
-
-        return await Execute(row, spec, new Prepared(graphNode, block, scope, config), itemIndex, cancel).ConfigureAwait(false);
+        var activity = ActivityExecutionContext.Current;
+        // why: a block may have effects, so it never runs twice; up to here nothing had any, so a stop leaves the step for the next start (issue 7119)
+        var (refused, ready) = await StoppedBeforeStart.Before(activity, () => Prepare(run, node, itemIndex, activity.CancellationToken)).ConfigureAwait(false);
+        // why: Prepare gives exactly one of the two
+        return ready is null ? refused! : await Execute(ready, activity.CancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<GraphBlockOutcome> Execute(WorkflowRun row, GraphSpec spec, Prepared node, int itemIndex, CancellationToken cancel)
+    private async Task<GraphBlockOutcome> Execute(Ready ready, CancellationToken cancel)
     {
-        var (graphNode, block, scope, config) = (node.Node, node.Block, node.Scope, node.Config);
-        // why: idempotent, so it runs before every node and the activity keeps no state across a retry; each call is a workflow read plus one ledger upsert transaction (a 20-node run makes 20), acceptable because a graph declares no disk, so a repeat changes no data and creates no files
-        var test = string.Equals(row.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
-        var ensured = test ? ProvisionedResources.None : await _resources.Ensure(row.WorkflowId, spec, cancel).ConfigureAwait(false);   // why: a test run creates no folder
-        if (ensured.IsError)
-        {
-            return Failed(config, ensured.Error);
-        }
-
-        var context = new BlockContext(row.Id, graphNode.Id, config, (JsonObject)graphNode.Config.DeepClone(), scope.Lookup)
-        {
-            Peek = scope.Peek,
-            Resources = ensured.Value.Env,
-            // why: a loop item's batch is a child workflow of the run, so its question names the workflow that waits and the item (items count from 1; 0 is a node outside a loop)
-            Item = itemIndex > 0 ? itemIndex : null,
-            BatchWorkflow = itemIndex > 0 ? ActivityExecutionContext.Current.Info.WorkflowId : null,
-        };
-        CommandReceiptScope.Enter(row.Id, graphNode.Id, itemIndex);
+        var ((graphNode, block, scope, config), context, itemIndex, test) = ready;
+        CommandReceiptScope.Enter(context.RunId, graphNode.Id, itemIndex);
         var result = await ActivityHeartbeat.Run(ct => Walk(block, context, test, ct), cancel, clock).ConfigureAwait(false);   // a condition reads its references inside Execute
         if (Cut(scope, config) is { } cutAfter)
         {
@@ -162,8 +120,6 @@ internal sealed class GraphBlockActivities(GraphBlockRegistry blocks, IWorkflowR
         var scrubbed = (redactor ?? Redactor.Default).Scrub(text);
         return scrubbed.IsBlocked ? StoredJson.BlockedMarker : scrubbed.Text;
     }
-
-    private sealed record Prepared(GraphNode Node, IGraphBlock Block, GraphNodeScope Scope, JsonObject Config);
 
     /// <summary>
     /// Runs the after-success step of every block whose node succeeded, once the whole run has succeeded ('only_new' records its keys here). A run that failed or was cancelled never gets here,

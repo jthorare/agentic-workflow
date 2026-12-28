@@ -53,6 +53,10 @@ internal sealed class PauseInterceptor(HeldLease held) : IWorkerInterceptor
                 {
                     return await base.ExecuteActivityAsync(input).ConfigureAwait(false);
                 }
+                catch (Exception) when (records && StoppedBeforeStart.Met(activity))
+                {
+                    throw StoppedBeforeStart.Failure();   // why: a record may be written twice, so one that the stop cut is asked for again
+                }
                 catch (Exception e) when (records && held.IsPaused && e is not OperationCanceledException)
                 {
                     // why: the pause began under this record, so it was refused; the next round waits
@@ -79,7 +83,7 @@ internal sealed class PauseInterceptor(HeldLease held) : IWorkerInterceptor
                 await (activity.Info.IsLocal ? held.WhenResumed(bound.Token) : ActivityHeartbeat.Run(Resumed, bound.Token)).ConfigureAwait(false);
                 return;
             }
-            catch (OperationCanceledException) when (activity.WorkerShutdownToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (StoppedBeforeStart.Met(activity))
             {
                 throw StoppedBeforeStart.Failure();
             }

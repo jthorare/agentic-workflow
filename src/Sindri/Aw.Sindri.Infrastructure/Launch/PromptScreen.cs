@@ -32,6 +32,15 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
         return new PromptScreen(text, ByHand(text.AsSpan(from, length), styles.AsSpan(from, length)), Named(rows[box.End..]));
     }
 
+    /// <summary>A capture's text with every dim character blanked.</summary>
+    /// <param name="styled">The captured text with its escape sequences.</param>
+    /// <returns>Row by row as long as <see cref="Text"/>.</returns>
+    internal static string Undimmed(string styled)
+    {
+        var (text, styles) = Unstyle(styled);
+        return new string([.. text.Select((c, i) => styles[i] == Dim && c != '\n' ? ' ' : c)]);
+    }
+
     private static PromptMode Named(string[] below)
     {
         if (below.Any(static r => r.Contains("-- INSERT --", StringComparison.Ordinal)))
