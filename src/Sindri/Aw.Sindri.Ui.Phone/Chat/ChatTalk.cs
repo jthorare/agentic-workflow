@@ -192,6 +192,7 @@ internal sealed partial class ChatTalk : ObservableObject
         }
 
         var bubble = ChatBubble.Mine(ChatBubble.NewId(_clock), ChatWords.OneLine(Draft).Trim(), _clock, Again, Forget);
+        bubble.After = _after ?? 0;
         _lines.Hold(bubble);
         // why: only what is on its way is kept, and clearing the box saves
         bubble.Say(ChatWords.Sending);

@@ -113,8 +113,7 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
 
     private ChatBubble Older(MateMessageView message)
     {
-        // why: the same words from before the first try are another message
-        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || _open.FindLast(b => message.At >= b.Tried - ChatBubble.Skew && b.Is(message)) is not { } mine)
+        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || _open.FindLast(b => b.Is(message)) is not { } mine)
         {
             return new ChatBubble(message, clock);
         }

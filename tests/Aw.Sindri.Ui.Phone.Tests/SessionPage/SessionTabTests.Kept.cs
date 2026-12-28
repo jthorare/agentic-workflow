@@ -228,11 +228,12 @@ public sealed partial class SessionTabTests
         _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
         await Say(page, "go on");
         _ = Assert.Single(_computer.Kept!.Messages);
-        _computer.Older = new MateMessagesView("a", "idle", [Said(2, "you", "go on") with { At = _clock.GetUtcNow() }]);
+        _computer.Older = new MateMessagesView("a", "idle", [Said(12, "you", "go on") with { At = _clock.GetUtcNow() }]);
+        page.Dispose();
+        _computer.Now = new SessionRead(new MateMessagesView("a", "idle", [Said(20, "mate", "Much later.")], Earlier: true));
 
-        await page.Chat.LoadOlder();
+        await Page().Chat.LoadOlder();
 
         Assert.Empty(_computer.Kept!.Messages);
-        Assert.Null(page.BoxLine);
     });
 }
