@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.Api.Boards;
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>Pure column-aware resolver for Clawban-style Quick Actions on stored board cards.</summary>
-internal static class BoardCardQuickActionResolver
+internal static partial class BoardCardQuickActionResolver
 {
     internal const string DraftsDefaultWorkflow = "stage-drafts-review-3x";
     internal const string InReviewDefaultWorkflow = "stage-in-review-champion";
@@ -25,6 +25,11 @@ internal static class BoardCardQuickActionResolver
             return null;
         }
 
+        return FinishColumn(card, context.Columns) is { } finish ? MoveAction($"Move to {finish}", finish) : ResolveUnfinished(card, context);
+    }
+
+    private static BoardCardQuickAction? ResolveUnfinished(BoardCardViewModel card, BoardCardQuickActionContext context)
+    {
         // why: an agent that ended is brought back before the work moves anywhere (issue 6774)
         if (card.AgentEnded)
         {
@@ -32,6 +37,11 @@ internal static class BoardCardQuickActionResolver
         }
 
         var boundSlug = ActiveEnterWorkflow(card.Column, context.Bindings);
+        if (card.IsPrMerged && IsFinished(card, context.Columns))
+        {
+            return ResolveDonePrimary(card, boundSlug, context);
+        }
+
         var nextColumn = NextOffer(card, context.Columns);
         var primary = card.Column switch
         {
@@ -87,7 +97,8 @@ internal static class BoardCardQuickActionResolver
         var items = new List<BoardCardQuickAction>();
         var boundSlug = ActiveEnterWorkflow(card.Column, context.Bindings);
 
-        AddAdvanceMenuItem(items, card.Column, context.Columns);
+        AddAdvanceMenuItem(items, card, context.Columns);
+        AddResumeMenuItem(items, card, context.Columns);
         AddWorkflowMenuItems(items, card.Column, boundSlug);
         AddHandsOffMenuItem(items, card);
         AddRexMenuItem(items, card);
@@ -168,9 +179,9 @@ internal static class BoardCardQuickActionResolver
             : null;
     }
 
-    private static void AddAdvanceMenuItem(List<BoardCardQuickAction> items, string column, IReadOnlyList<string> columns)
+    private static void AddAdvanceMenuItem(List<BoardCardQuickAction> items, BoardCardViewModel card, IReadOnlyList<string> columns)
     {
-        if (NextColumn(column, columns) is { } target && !string.Equals(target, column, StringComparison.OrdinalIgnoreCase))
+        if (MenuColumn(card, columns) is { } target && !string.Equals(target, card.Column, StringComparison.OrdinalIgnoreCase))
         {
             items.Add(MoveAction($"Move to {target}", target));
         }
