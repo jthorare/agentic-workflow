@@ -129,9 +129,11 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         PaletteSection pulls = new(Labels.PalettePulls, [.. found.PullRequests.Select(PaletteEntry.ForPull)]);
+        // why: the cards' tests are from the last board read, so they are said only while that read is kept current
+        var held = BoardIsCurrent?.Invoke() == true ? Cards?.Invoke() ?? [] : [];
         foreach (var pull in pulls.Entries)
         {
-            pull.ShowChecks(Cards?.Invoke() ?? []);
+            pull.ShowChecks(held);
         }
 
         PaletteSection issues = new(Labels.PaletteIssues, [.. found.Issues.Select(PaletteEntry.ForIssue)]);

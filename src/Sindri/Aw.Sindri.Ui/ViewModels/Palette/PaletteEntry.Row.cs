@@ -56,13 +56,13 @@ internal sealed partial class PaletteEntry
     /// <param name="cards">The cards the board holds.</param>
     internal void ShowChecks(IEnumerable<BoardCardViewModel> cards)
     {
-        var (words, dot) = cards.FirstOrDefault(card => HeldBy?.Invoke(card) == true)?.Checks switch
-        {
-            "pass" => (Labels.PaletteTestsPassed, PaletteDot.Quiet),
-            "fail" => (Labels.PaletteTestsFailed, PaletteDot.Failed),
-            "running" => (Labels.PaletteTestsRunning, PaletteDot.Running),
-            _ => (string.Empty, PaletteDot.Quiet),
-        };
+        // several cards may hold it: a failure on any of them is said first, then a run
+        var checks = cards.Where(card => HeldBy?.Invoke(card) == true).Select(static card => card.Checks).ToHashSet(StringComparer.Ordinal);
+        var (words, dot) =
+            checks.Contains("fail") ? (Labels.PaletteTestsFailed, PaletteDot.Failed)
+            : checks.Contains("running") ? (Labels.PaletteTestsRunning, PaletteDot.Running)
+            : checks.Contains("pass") ? (Labels.PaletteTestsPassed, PaletteDot.Quiet)
+            : (string.Empty, PaletteDot.Quiet);
         if (words.Length > 0)
         {
             (Detail, Dot) = (Line(Place, words), dot);

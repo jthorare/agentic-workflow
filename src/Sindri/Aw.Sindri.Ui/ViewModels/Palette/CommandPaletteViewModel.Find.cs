@@ -24,6 +24,9 @@ internal sealed partial class CommandPaletteViewModel
     /// <summary>The board's repository ('owner/name'), whose issues its 'GH-' cards are; null before a board was read.</summary>
     internal Func<string?>? BoardRepo { get; init; }
 
+    /// <summary>True while the board is on screen and its last read worked; null or false leaves a pull request's tests out.</summary>
+    internal Func<bool>? BoardIsCurrent { get; init; }
+
     /// <summary>Shows a card on its board; a card's entry runs it.</summary>
     internal Action<BoardCardViewModel>? OpenCard { get; init; }
 
@@ -193,8 +196,11 @@ internal sealed partial class CommandPaletteViewModel
 
         return card.DisplayIssueTag.StartsWith('#')
             ? Under(path, BoardText.GitHubLink(repo + card.DisplayIssueTag, "issues"))
-            : path.Contains("/issue/" + card.IssueKey + "/", StringComparison.OrdinalIgnoreCase);
+            : OnTracker(path) && path.Contains("/issue/" + card.IssueKey + "/", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool OnTracker(string path) =>
+        Uri.TryCreate(path, UriKind.Absolute, out var uri) && string.Equals(uri.IdnHost, "linear.app", StringComparison.OrdinalIgnoreCase);
 
     private static bool Under(string path, Uri? page) =>
         page is not null && path.StartsWith(page.AbsoluteUri.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase);
