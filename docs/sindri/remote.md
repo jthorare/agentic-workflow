@@ -165,7 +165,7 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - The chat with the Mate: read what you and the Mate said, and send it a message. These routes refuse every agent session.
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
-- Start an agent: pick a repo of the profile and an agent, and send its first prompt (`POST /sindri/sessions`). The agent runs without permission prompts. The answer holds no tmux socket or pane. `GET /sindri/sessions/last-start` names the repos and agents, with no folders.
+- Start an agent: pick a repo of the profile and an agent, and send its first prompt (`POST /sindri/sessions`). The agent runs without permission prompts. The answer holds no tmux socket or pane, and a start error holds no folder. `GET /sindri/sessions/last-start` names the repos and agents, with no folders.
 - The app's shell: ping, status, the event stream, the command catalog.
 
 Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.

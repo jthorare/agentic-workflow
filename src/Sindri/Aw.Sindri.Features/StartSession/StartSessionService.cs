@@ -44,9 +44,29 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
         }
 
         using var hold = await book.Enter(request.ActId, cancellationToken).ConfigureAwait(false);
-        return book.InMemory(request.ActId) is { } first
-            ? Answer(actId, first.Pane)   // a replay after a 2xx: the first result, nothing started
-            : await Start(request, actId, cancellationToken).ConfigureAwait(false);
+        if (book.InMemory(request.ActId) is { } first)
+        {
+            return Answer(actId, first.Pane);   // a replay after a 2xx: the first result, nothing started
+        }
+
+        var started = await Start(request, actId, cancellationToken).ConfigureAwait(false);
+        return started.IsError ? ForCaller(started.Error, request.Repo) : started;
+    }
+
+    // why: the folder-gone message and git's and tmux's lines say folders of this computer; a paired device gets the code and plain words
+    private Error ForCaller(Error error, RepoName repo)
+    {
+        if (callers.Current is not { Class: CallerClass.RemoteHuman } || !error.Message.Contains('/', StringComparison.Ordinal))
+        {
+            return error;
+        }
+
+        if (error.Code == SindriErrors.AgentRepoUnusable.Code)
+        {
+            return SindriErrors.AgentRepoUnusable.With($"{repo.Value} can't be used; check it on the computer");
+        }
+
+        return error.Code == SindriErrors.AgentStartFailed.Code ? SindriErrors.AgentStartFailed.With("the session could not be started; see Sindri on the computer") : error;
     }
 
     private async ValueTask<Result<StartedSession>> Start(StartSessionRequest request, string actId, CancellationToken cancellationToken)
