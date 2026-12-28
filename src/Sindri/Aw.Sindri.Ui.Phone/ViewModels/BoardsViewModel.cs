@@ -146,7 +146,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         ShowPill(_board);
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
         Columns = [.. columns.Select(c => new PhoneChoice(
-            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+            string.Create(CultureInfo.InvariantCulture, $"{c} {CountIn(c)}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
         Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
         ShowCards(Listed());
         Panes.Update();

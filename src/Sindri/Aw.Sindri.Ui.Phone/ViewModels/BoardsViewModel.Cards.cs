@@ -26,6 +26,12 @@ internal sealed partial class BoardsViewModel
             .Select(c => Built(new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [] })),
     ];
 
+    // why: a column's button says only a number. Building every card's words for it cost the whole board at each read and each tap
+    private int CountIn(string column) =>
+        (_board?.Cards?.Count(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)) ?? 0)
+        + (_board?.PrOnly?.Count(c => string.Equals(c.Column, column, StringComparison.Ordinal)) ?? 0)
+        + (_board?.SessionOnly?.Count(c => string.Equals(c.Column, column, StringComparison.Ordinal)) ?? 0);
+
     private CardFacts Stored(BoardCardView card) => WithRun(
         new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), ChipsOf(card))
         {
