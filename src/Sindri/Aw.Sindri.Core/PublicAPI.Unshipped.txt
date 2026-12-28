@@ -33977,7 +33977,7 @@ Aw.Sindri.Core.Setup.IRepoCheckouts.Reach(string! path) -> Aw.Sindri.Core.Setup.
 Aw.Sindri.Core.Mate.ISessionReceiptStore
 Aw.Sindri.Core.Mate.ISessionTyping
 Aw.Sindri.Core.Mate.ISessionTyping.IsThere(string! tmuxSession, int pid, long startTicks, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
-Aw.Sindri.Core.Mate.ISessionTyping.Send(string! tmuxSession, int pid, long startTicks, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>
+Aw.Sindri.Core.Mate.ISessionTyping.Send(string! tmuxSession, int pid, long startTicks, bool codex, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>
 static readonly Aw.Sindri.Core.SindriErrors.SessionCannotSend -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SessionConversationChanged -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SessionAsking -> Aw.Kernel.ErrorDefinition!
@@ -34029,6 +34029,8 @@ static Aw.Sindri.Core.Mate.ChatOnce.TypedNothing(Aw.Sindri.Core.Mate.MateSend se
 static Aw.Sindri.Core.Mate.ChatOnce.Word(Aw.Sindri.Core.Mate.MateSend? outcome) -> string!
 Aw.Sindri.Core.Mate.ChatText
 const Aw.Sindri.Core.Mate.ChatText.Max = 4000 -> int
+const Aw.Sindri.Core.Mate.ChatText.Ending = "exit and quit on their own would end the agent; nothing was typed (fix: say it in a sentence, or use its terminal)" -> string!
+static Aw.Sindri.Core.Mate.ChatText.EndsAgent(string? text) -> bool
 static Aw.Sindri.Core.Mate.ChatText.IsCommand(string? text) -> bool
 static Aw.Sindri.Core.Mate.ChatText.IsOneLine(string? text) -> bool
 Aw.Sindri.Core.Mate.ChatPage

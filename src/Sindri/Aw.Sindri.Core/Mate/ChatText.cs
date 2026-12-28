@@ -16,6 +16,17 @@ public static class ChatText
         return first is '/' or '!';
     }
 
+    /// <summary>What a refusal of <see cref="EndsAgent"/> says.</summary>
+    public const string Ending = "exit and quit on their own would end the agent; nothing was typed (fix: say it in a sentence, or use its terminal)";
+
+    // why: Claude Code ends on either word alone
+    /// <summary>Whether the text is only the word that ends the agent.</summary>
+    public static bool EndsAgent(string? text)
+    {
+        var word = string.Concat((text ?? string.Empty).Where(static c => !char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format)).Trim();
+        return word.Equals("exit", StringComparison.OrdinalIgnoreCase) || word.Equals("quit", StringComparison.OrdinalIgnoreCase);
+    }
+
     // why: only as the first key in an empty box, so a space before it makes it text
     /// <summary>Whether the text is one line a chat may send.</summary>
     public static bool IsOneLine(string? text) =>

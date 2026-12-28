@@ -29,6 +29,11 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return SindriErrors.InvalidInput.With("commands that start with / or ! only work in the terminal; nothing was typed");
         }
 
+        if (ChatText.EndsAgent(request.Text))
+        {
+            return SindriErrors.InvalidInput.With(ChatText.Ending);
+        }
+
         if (!MateMessageId.TryFrom(request.Message, out var message) || !ChatText.IsOneLine(request.Text) || string.IsNullOrEmpty(request.Conversation))
         {
             return SindriErrors.InvalidInput.With($"a message to the Mate needs a lower-case UUID version 7, the conversation, and one line of 1 to {ChatText.Max} characters without control characters");
@@ -99,7 +104,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
     // why: the receipt stays, so a repeat of the id reads the same sentence and types nothing
     private static Result<MessageMateResponse> Answer(MateMessageId message, string word) =>
         string.Equals(word, ChatOnce.NotEntered, StringComparison.Ordinal)
-            ? SindriErrors.WakeNotEntered.With("Your text stands in the Mate's input box. Sindri did not press Enter, because it can't tell the box from a question. Open the Mate's terminal and press Enter yourself.")
+            ? SindriErrors.WakeNotEntered.With(MatePromptRefusals.NotEntered)
             : new MessageMateResponse(message, word);
 
     private static Error NothingTyped(MateSend send)

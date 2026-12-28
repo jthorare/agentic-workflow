@@ -252,7 +252,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             }
 
             var now = clock.GetUtcNow();
-            return turns.Due(launch, now, now) && await Free(launch, took: false, cancellationToken).ConfigureAwait(false) ? now : null;
+            return turns.Due(launch, now, now) && await MayType(launch, took: false, cancellationToken).ConfigureAwait(false) ? now : null;
         }
 
         if ((ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is not { } turn || !turns.Due(launch, turn, clock.GetUtcNow()))
@@ -261,10 +261,10 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         }
 
         // the message before began no turn that was reported, so only an empty box says that the agent waits for text
-        return await Free(launch, turns.Took(launch, turn), cancellationToken).ConfigureAwait(false) ? turn : null;
+        return await MayType(launch, turns.Took(launch, turn), cancellationToken).ConfigureAwait(false) ? turn : null;
     }
 
-    private async ValueTask<bool> Free(LaunchId launch, bool took, CancellationToken cancellationToken) =>
+    private async ValueTask<bool> MayType(LaunchId launch, bool took, CancellationToken cancellationToken) =>
         (!took && !turns.HoldsText(launch)) || await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false);
 
     // why: no cancellation from here on: a caller that stops must not turn a delivery into an unknown one
@@ -287,6 +287,6 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return unknown.IsError ? unknown.Error : SindriErrors.WakeUncertainEarlier.With("Typing a card's message failed (fix: look at the terminal, then release it): " + e.Message);
         }
 
-        return await Ended(wake, at, typed).ConfigureAwait(false);
+        return await AfterTyped(wake, at, typed).ConfigureAwait(false);
     }
 }

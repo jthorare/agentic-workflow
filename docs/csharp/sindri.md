@@ -1494,18 +1494,18 @@ A card's agent asks the Mate one question with `mate_ask` (`sindri mate ask <car
 - **The text:** from the agent's transcript, as plain text. Control characters go first, then secrets, then the start of a text over 20,000 characters (`cut`).
 - **Sending once:** `id` is a UUID version 7. The receipt is saved in `<home>/mate/messages.json` (mode 0600, no text) before the first key. A repeat of an id answers the saved outcome while its receipt is kept, and it never types.
 - **Outcomes:** `delivered` (the input box showed the message, and Enter took it away), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it. When the text surely stands there without Enter, the answer is `SND-WAKE-020` and says so, also for a repeat of the id.
-- **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters. A text that starts with `/` or `!` is refused: such commands only work in the terminal. For Claude Code, `?` as the first character is refused too, because it opens the help.
+- **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters. A text that starts with `/` or `!` is refused: such commands only work in the terminal. `exit` or `quit` alone (any case) is refused too, because it ends the agent. For Claude Code, `?` as the first character is refused too, because it opens the help.
 
 ### The chat with any other session (issue 7040)
 
 The owner reads and writes a session with `GET` and `POST /sindri/sessions/{provider}/{id}/messages`. The shapes are the Mate's chat's. The rules for the text, the receipt and older messages are the same too.
 
-- **Who:** only the owner. Both services refuse every agent session. A paired device can't reach these routes yet.
+- **Who:** only the owner. Both services refuse every agent session. A paired device reaches both routes until it is revoked, and the ledger's `command.handled` row of each send names it.
 - **Read:** `?after=&before=&conversation=` gives `{conversation, state, messages: [{seq, from, at, text, cut}], earlier, more, continues, canSend, before?}`. `from` is `you` or `agent`. `state` is `idle`, `working`, `asking`, `unknown` or `ended`.
 - **Which transcripts:** Claude Code and Codex, for a live session or one that ended in the last 10 minutes. `conversation` is null for other agents, and while the transcript isn't there.
 - **`canSend`:** true only for a live session on Sindri's own tmux server whose process is in the pane. It is false for Rex, for your own tmux, for an agent that another one started in the same terminal, and for the Mate.
 - **Send:** `{id, text, conversation}` answers `{id, outcome}`. A repeat of an id answers the same and never types. The receipts are in `<home>/sessions/messages.json`.
-- **Never a blind Enter:** Sindri types nothing when the screen shows a question (`SND-CHAT-003`), a draft (`SND-CHAT-008`) or no input box it can read (`SND-CHAT-007`). It sends Enter only when the box shows the text. A box without a frame must show exactly that text, over the model (the first part of the footer) it had before. In every other case it sends no Enter and answers `uncertain`, and the text can stay in the box.
+- **Never a blind Enter:** Sindri types nothing when the screen shows a question or the session is reported as `asking` (`SND-CHAT-003`), a draft (`SND-CHAT-008`) or no input box it can read (`SND-CHAT-007`). It sends Enter only when the box shows the text. A box without a frame is read for Codex only; any other agent gets `SND-CHAT-007` there. It must show exactly that text, over the model (the first part of the footer) it had before. In every other case it sends no Enter and answers `uncertain`, and the text can stay in the box.
 
 ### Watching for events (issue 5730)
 

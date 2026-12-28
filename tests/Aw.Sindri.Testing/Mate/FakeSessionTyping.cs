@@ -21,7 +21,7 @@ public sealed class FakeSessionTyping : ISessionTyping
     public ValueTask<bool> IsThere(string tmuxSession, int pid, long startTicks, CancellationToken cancellationToken) => ValueTask.FromResult(Holds(tmuxSession, pid));
 
     /// <inheritdoc/>
-    public ValueTask<MateSend> Send(string tmuxSession, int pid, long startTicks, string line, CancellationToken cancellationToken)
+    public ValueTask<MateSend> Send(string tmuxSession, int pid, long startTicks, bool codex, string line, CancellationToken cancellationToken)
     {
         Before?.Invoke();
         if (!Holds(tmuxSession, pid))

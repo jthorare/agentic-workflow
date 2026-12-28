@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Types a card's message into an agent's terminal: every message and reply of a card goes through here.</summary>
 internal sealed class CardTerminal(ICardReplyTerminal terminal, CardReplyTargets targets, CardWakeTurns turns)
 {
-    /// <summary>Whether the agent's input box can be seen and is empty.</summary>
+    /// <summary>Whether the agent's input box can be seen and is empty. An empty box also ends the wait for a text that stood there without Enter.</summary>
     internal async ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken)
     {
         var empty = await terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false);

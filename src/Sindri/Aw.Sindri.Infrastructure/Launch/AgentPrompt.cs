@@ -40,7 +40,7 @@ internal static class AgentPrompt
 
     // why: what was already said has the same mark as Codex's box, so a box must show first
     private static bool DraftsInCodex(string screen, string styled) =>
-        AgentInputBox.Shows(screen, before: null, "x") is not null && AgentInputBox.HoldsCodexDraft(screen, PromptScreen.Undimmed(styled));
+        AgentInputBox.ShowsBox(screen) && AgentInputBox.HoldsCodexDraft(screen, PromptScreen.Undimmed(styled));
 
     /// <summary>Waits until the input box shows the line.</summary>
     /// <param name="terminal">The agent's terminal.</param>
@@ -65,7 +65,8 @@ internal static class AgentPrompt
                 return false;
             }
 
-            shows = terminal.Careful is { } careful ? careful.Shows(styled, line) : AgentInputBox.Shows(screen, before, line);
+            // why: nothing says here which agent it is, and no readable box means Enter, so every box without a frame is checked like Codex's
+            shows = terminal.Careful is { } careful ? careful.Shows(styled, line) : AgentInputBox.Shows(screen, before, line, codex: true);
             if (shows is null && !boxed)
             {
                 return null;

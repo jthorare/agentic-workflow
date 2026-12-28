@@ -4,7 +4,8 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// The careful way of typing, for the chat with any other session (issue 7040): an ordinary session asks for permissions often, so nothing is typed into a screen without a
 /// readable input box, and Enter goes only into a box that shows the line.
 /// </summary>
-internal sealed class CarefulTyping
+/// <param name="codex">Whether the agent is Codex.</param>
+internal sealed class CarefulTyping(bool codex)
 {
     private string? _before;
 
@@ -20,7 +21,7 @@ internal sealed class CarefulTyping
     internal bool Refuses(string? styled)
     {
         _before = Plain(styled);
-        Unreadable = _before is null || (AgentInputBox.Shows(_before, before: null, "x") is null && !AgentInputBox.AsksToPick(_before));
+        Unreadable = _before is null || (AgentInputBox.Shows(_before, before: null, "x", codex) is null && !AgentInputBox.AsksToPick(_before));
         Draft = _before is not null && AgentInputBox.HoldsCodexDraft(_before, PromptScreen.Undimmed(styled!));   // why: _before is null when styled is
         return Unreadable;
     }
@@ -29,7 +30,7 @@ internal sealed class CarefulTyping
     /// <param name="styled">The screen with its styles, or null when it can't be read.</param>
     /// <param name="line">The text that was typed.</param>
     /// <returns>False in every doubt.</returns>
-    internal bool Shows(string? styled, string line) => Plain(styled) is { } screen && AgentInputBox.Shows(screen, _before, line) == true;
+    internal bool Shows(string? styled, string line) => Plain(styled) is { } screen && AgentInputBox.Shows(screen, _before, line, codex) == true;
 
     private static string? Plain(string? styled) => styled is null ? null : PromptScreen.Read(styled).Text;
 }

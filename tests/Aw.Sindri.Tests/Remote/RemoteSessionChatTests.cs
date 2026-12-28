@@ -72,6 +72,18 @@ public sealed class RemoteSessionChatTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_closed_route_is_refused_with_a_list_that_names_the_mate_and_the_chats()
+    {
+        var (_, credential) = await _host.Device();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/sindri/profile");
+        request.Headers.Add("Authorization", "Bearer " + credential);
+
+        using var answer = await _host.Remote.SendAsync(request, Token);
+
+        Assert.Contains("the Mate and the chat with agents", await answer.Content.ReadAsStringAsync(Token), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task After_a_revoke_the_device_neither_reads_nor_sends()
     {
         var (id, credential) = await _host.Device();

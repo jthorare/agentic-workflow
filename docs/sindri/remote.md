@@ -163,11 +163,12 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - The wall: the sessions and each session's terminal.
 - The Mate: whether it runs and which session to open, and start or restart it. The phone asks "are you sure" before it replaces a Mate. The answer holds no port, tmux socket or attach command. `GET /sindri/mate/events` stays closed.
 - The chat with the Mate: read what you and the Mate said, and send it a message. These routes refuse every agent session.
+- The chat with any other agent: read what you and a Claude Code or Codex agent said, and send it one message (`GET` and `POST /sindri/sessions/{provider}/{id}/messages`). The agent may run without permission prompts, so a message can make it do anything it can do. A revoke stops new reads and sends; it does not undo a message that was sent. These routes refuse every agent session.
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
 - The app's shell: ping, status, the event stream, the command catalog.
 
-Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.
+Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and the Messages page (`/sindri/messages`, its conversations and their connection). The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.
 
 ### High-risk questions
 
