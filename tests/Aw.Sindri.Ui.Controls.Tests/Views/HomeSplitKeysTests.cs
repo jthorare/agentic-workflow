@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -48,6 +49,15 @@ public sealed class HomeSplitKeysTests : IDisposable
 
                     Press(window, Key.OemCloseBrackets);
                     Assert.Equal(HomeSplit.Messages, shell.HomeRows.Split);
+
+                    Press(window, Key.D1);
+                    var filter = window.GetVisualDescendants().OfType<ComboBox>().First(static c => c.IsEffectivelyVisible && c.DataContext is HomeRowFilter);
+                    Assert.True(filter.Focus(NavigationMethod.Tab));
+                    filter.IsDropDownOpen = true;
+                    Dispatcher.UIThread.RunJobs();
+                    Press(window, Key.D2);
+                    Press(window, Key.OemCloseBrackets);
+                    Assert.Equal(HomeSplit.All, shell.HomeRows.Split);
                 }
                 finally
                 {
