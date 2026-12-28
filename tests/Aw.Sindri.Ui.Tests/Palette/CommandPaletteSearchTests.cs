@@ -264,6 +264,42 @@ public sealed class CommandPaletteSearchTests
     }, Token);
 
     [Fact]
+    public Task A_selected_found_row_stays_when_the_agents_arrive() => UiThread.Run(async () =>
+    {
+        _server.Found["private"] = new SearchAnswer([new SearchPull("acme/app", 12, "Keep it private", Url: null)], [], []);
+        var shell = await Shell();
+        shell.Palette.Close();
+        _server.SessionsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        shell.Palette.Open();
+        await Typed(shell, "private");
+        var before = shell.Palette.Selected?.Id;
+
+        _server.SessionsGate.SetResult();
+        await Until(() => Shown(shell).Contains("private title", StringComparer.Ordinal));
+
+        Assert.Equal(("pull:acme/app#12", "pull:acme/app#12"), (before, shell.Palette.Selected?.Id));
+    }, Token);
+
+    [Fact]
+    public Task A_found_row_chosen_with_the_arrows_is_held_when_the_answer_lands() => UiThread.Run(async () =>
+    {
+        SearchIssue longer = new("ENG-120", "Retry budget", "Todo", Url: null), exact = new("ENG-12", "Retry budget", "Todo", Url: null);
+        _server.Found["eng-1"] = new SearchAnswer([], [longer, exact], []);
+        _server.Found["eng-12"] = new SearchAnswer([], [exact, longer], []);
+        var shell = await Shell();
+        await Typed(shell, "eng-1");
+        _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Typed(shell, "eng-12");
+
+        shell.Palette.Move(1);
+        _server.SearchGate.SetResult();
+        await Until(() => _server.SearchesAnswered == 2);
+        await Task.Delay(5, Token);
+
+        Assert.Equal("issue:ENG-120", shell.Palette.Selected?.Id);
+    }, Token);
+
+    [Fact]
     public Task Source_that_fails_is_named_and_the_rest_shows() => UiThread.Run(async () =>
     {
         _server.Found["zebra"] = _retry with { Issues = [], Failed = ["issues"] };
