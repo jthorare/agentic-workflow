@@ -42,6 +42,10 @@ internal sealed partial class GraphIterationWorkflow
             var first = RunWorkflowWait.Stopped(e) ? await WaitPass(node, item).ConfigureAwait(true) : null;
             return await RunWorkflowWait.Passes(first, () => WaitPass(node, item)).ConfigureAwait(true);
         }
+        catch (ActivityFailureException e) when (CommandGateCut.Applies(node, e))
+        {
+            return CommandGateCut.Outcome();
+        }
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {
             return new GraphBlockOutcome(NodeRunStatus.Failed, Input: null, Output: null, [], e.InnerException?.Message ?? e.Message);

@@ -72,16 +72,17 @@ public sealed class CommandGateCutTests
     [Workflow]
     private sealed class CutGate
     {
+        private readonly GraphNode _node = new(NodeId.From("gate"), "command_gate", Title: null, [], OnFailure: null);
+
         [WorkflowRun]
         public async Task<string> Run()
         {
-            var node = new GraphNode(NodeId.From("gate"), "command_gate", Title: null, [], OnFailure: null);
             try
             {
                 _ = await Workflow.ExecuteActivityAsync((HangingCommand a) => a.Command(), new ActivityOptions { StartToCloseTimeout = TimeSpan.FromSeconds(2), RetryPolicy = new() { MaximumAttempts = 1 } });
                 return "ended";
             }
-            catch (ActivityFailureException e) when (CommandGateCut.Applies(node, e))
+            catch (ActivityFailureException e) when (CommandGateCut.Applies(_node, e))
             {
                 var cut = CommandGateCut.Outcome();
                 return $"{cut.Status}|{string.Join(',', cut.Taken)}|{cut.Output}";

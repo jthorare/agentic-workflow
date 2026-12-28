@@ -1,11 +1,34 @@
+using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Runs;
 using Temporalio.Exceptions;
+using Temporalio.Workflows;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
 
+/// <summary>
+/// A 'command_gate' step that was cut at its time limit, mostly because the computer slept (issue 6979). The step leaves by 'failed' with 'interrupted' true,
+/// so that a graph can tell this from a command that failed. The command is not started again: it may still be running.
+/// </summary>
 internal static class CommandGateCut
 {
-    internal static bool Applies(GraphNode node, ActivityFailureException failure) => false;
+    /// <summary>The name of the Temporal patch: a run that was cut before this failed, and replays so.</summary>
+    internal const string Patch = "graph-command-gate-cut-1";
 
-    internal static GraphBlockOutcome Outcome() => throw new NotSupportedException();
+    /// <summary>Whether this failure is a cut 'command_gate' step.</summary>
+    /// <param name="node">The node.</param>
+    /// <param name="failure">The activity's failure.</param>
+    /// <returns>True when the node leaves by 'failed' for it.</returns>
+    // why: the patch is asked for only after a cut, so the history of a run without one stays as it was
+    internal static bool Applies(GraphNode node, ActivityFailureException failure) =>
+        failure.InnerException is TimeoutFailureException && string.Equals(node.Type, CommandGateBlock.TypeName, StringComparison.Ordinal) && Workflow.Patched(Patch);
+
+    /// <summary>The node's outcome.</summary>
+    /// <returns>Leaves by 'failed'.</returns>
+    internal static GraphBlockOutcome Outcome()
+    {
+        var output = new JsonObject(CommandGateBlock.CutOutputs());
+        return new GraphBlockOutcome(NodeRunStatus.Succeeded, Input: null, output.ToJsonString(), ["failed"], Error: null);
+    }
 }

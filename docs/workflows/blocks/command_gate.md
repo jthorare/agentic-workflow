@@ -24,8 +24,13 @@ A `low` command runs at once. A `high` command runs only when the `ask_owner` st
 | `stdout` | string | The last 40,000 characters of standard output. A cut one starts with `(cut) `. |
 | `stderr` | string | The last 8,000 characters of standard error. A cut one starts with `(cut) `. |
 | `reason` | string | Why it failed or was refused. Empty on success. |
+| `interrupted` | boolean | True when the step was cut at its one-hour limit, mostly because the computer slept. |
 
-Branches: `succeeded` (exit code 0), `failed` (any other end, a timeout included) and `refused` (a high-risk command without a yes from a person or an agent session). A missing program or folder fails the node with the reason.
+Branches: `succeeded` (exit code 0), `failed` (any other end, a timeout or a cut step included) and `refused` (a high-risk command without a yes from a person or an agent session). A missing program or folder fails the node with the reason.
+
+## A sleep of the computer
+
+The step is cut one hour after it began, by the clock, and a sleep of the computer counts. The step then leaves by `failed` with `interrupted` true and `executed` true. The command may not be over: it may still be running, so a graph that tries again checks that first. To try again, branch on `{{apply.interrupted}}` to a second `command_gate` step.
 
 ## Trust
 
