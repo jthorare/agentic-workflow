@@ -39,9 +39,17 @@ internal static class RemoteSindri
 
     // why: only a call that reached nothing or passed its deadline is worded here, told by its code, because its own text names an address and a port.
     // What Sindri itself refused stays as it said it.
-    private static Error Away(Error error, string? computer) => string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
-        ? SindriUiErrors.Unreachable.With($"{computer ?? "Your computer"} can't be reached right now.")
-        : error;
+    // A passed deadline reads the same and stays told apart by its kind: a start that passed it may still be going.
+    private static Error Away(Error error, string? computer)
+    {
+        if (!string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal))
+        {
+            return error;
+        }
+
+        var away = SindriUiErrors.Unreachable.With($"{computer ?? "Your computer"} can't be reached right now.");
+        return SindriUiErrors.IsDeadline(error) ? new Error(away.Code, ErrorKind.Timeout, away.Message) : away;
+    }
 
     /// <summary>The live terminal's socket, with this phone's credential on the upgrade.</summary>
     internal static ITerminalConnector Terminals(ILinkSecrets secrets, ComputerId computer) => new WebSocketTerminalConnector(new Credential(secrets, computer, unreadIsIo: false), onUpgrade: true);

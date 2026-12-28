@@ -19,6 +19,22 @@
   <x:Double x:Key="Phone.Size.Terminal">11</x:Double>
   <!-- The most a typed answer grows before it scrolls. -->
   <x:Double x:Key="Phone.Size.AnswerBox">120</x:Double>
+  <!-- What a finger needs, and the gaps and edges of a form. -->
+  <x:Double x:Key="Phone.Tap">44</x:Double>
+  <x:Double x:Key="Phone.Icon">14</x:Double>
+  <!-- What keeps a button at a row's end off the edge. -->
+  <Thickness x:Key="Phone.Row.End">0,0,8,0</Thickness>
+  <x:Double x:Key="Phone.Form.Gap">8</x:Double>
+  <Thickness x:Key="Phone.Form.Notice">0,8</Thickness>
+  <Thickness x:Key="Phone.Form.Inset">16,8</Thickness>
+  <!-- A switch with no words still keeps their gap at its end; this takes it back, so that it ends where a row's arrow ends. -->
+  <Thickness x:Key="Phone.Switch.End">0,0,-12,0</Thickness>
+  <!-- Where a page's "Back" or cross starts: where the cards under it start. -->
+  <Thickness x:Key="Phone.Head.Inset">16,0,0,0</Thickness>
+  <!-- A box for a few lines of prose, and the main button of an empty page. -->
+  <x:Double x:Key="Phone.Prose.MinHeight">88</x:Double>
+  <x:Double x:Key="Phone.Prose.MaxHeight">196</x:Double>
+  <x:Double x:Key="Phone.Button.MinWidth">240</x:Double>
   <!-- A switch's pill is 20 high: this much over and under it makes the switch 44, what a finger needs, with the pill in its middle. -->
   <GridLength x:Key="ToggleSwitchPreContentMargin">12</GridLength>
   <GridLength x:Key="ToggleSwitchPostContentMargin">12</GridLength>
