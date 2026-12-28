@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Platform;
@@ -58,8 +59,10 @@ public sealed class PhoneApp : Application
     /// <returns>Ends when the link was told.</returns>
     public Task Return() => _phone?.Return() ?? Task.CompletedTask;
 
-    /// <summary>Gets the colour behind every screen, for what a head draws itself.</summary>
-    internal Color Canvas => TryGetResource("Color.Canvas", ActualThemeVariant, out var found) && found is Color color ? color : Colors.Black;
+    /// <summary>The colour behind every screen in one look, for what a head draws itself.</summary>
+    /// <param name="look">Light or dark.</param>
+    /// <returns>The canvas colour.</returns>
+    internal Color CanvasOf(ThemeVariant look) => TryGetResource("Color.Canvas", look, out var found) && found is Color color ? color : Colors.Black;
 
     /// <summary>Asks for a frame of what the app shows now.</summary>
     /// <returns>Ends when that frame has been drawn. It fails when there is no view to draw.</returns>

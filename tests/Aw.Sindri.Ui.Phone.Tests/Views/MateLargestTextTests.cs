@@ -194,7 +194,7 @@ public sealed class MateLargestTextTests
 
         Assert.False(button.IsEffectivelyEnabled);
         Assert.Equal(1, button.Opacity);
-        Assert.True(view.TryFindResource("Brush.InkTertiary", view.ActualThemeVariant, out var ink));
+        Assert.True(view.TryFindResource("Brush.InkSubtle", view.ActualThemeVariant, out var ink));
         Assert.Equal(Colour(ink as IBrush), Colour(button.GetVisualDescendants().OfType<ContentPresenter>().First().Foreground));
         window.Close();
     });
