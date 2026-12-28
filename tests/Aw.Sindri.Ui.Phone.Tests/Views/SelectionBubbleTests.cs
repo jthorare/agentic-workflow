@@ -129,6 +129,60 @@ public sealed class SelectionBubbleTests
         window.Close();
     });
 
+    // The Duo closed and open (issue 6939): the tap goes to the other box too, with the caret where the finger is.
+    [Theory]
+    [InlineData(381, 678)]
+    [InlineData(866, 669)]
+    public Task A_tap_on_another_box_moves_there_at_once(double width, double height) => OnUi(() =>
+    {
+        var (window, view) = Open("2-add-computer", width, height);
+        var boxes = window.GetVisualDescendants().OfType<TextBox>().Where(static b => b.IsEffectivelyVisible).ToList();
+        var (first, second) = (boxes[0], boxes[1]);
+        var bubble = Assert.IsType<PopupFlyoutBase>(first.ContextFlyout, exactMatch: false);
+        var mode = bubble.ShowMode;
+        // why: the phone's own mode; headless counts as a desktop, where the bubble would take the focus
+        bubble.ShowMode = FlyoutShowMode.Transient;
+        (first.Text, second.Text) = (Typed, "abcdef");
+        _ = first.Focus();
+        view.Fit(default, height * 0.4);
+        Fingers.Draw(window);
+        (first.SelectionStart, first.SelectionEnd) = (0, 6);
+        first.RaiseEvent(new ContextRequestedEventArgs());
+        Fingers.Draw(window);
+        Assert.Equal((true, "please", true), (first.IsFocused, first.SelectedText, bubble.IsOpen));
+
+        // why: left of the first letter
+        Touch(window, second.TranslatePoint(new Point(3, second.Bounds.Height / 2), window)!.Value);
+        Fingers.Draw(window);
+        window.KeyTextInput("x");
+
+        Assert.Equal((true, false, Typed, "xabcdef"), (second.IsFocused, bubble.IsOpen, first.Text, second.Text));
+        bubble.ShowMode = mode;
+        window.Close();
+    });
+
+    // why: only a box gets that tap. "Send" acts at once, so the tap that closes the bubble presses nothing, and one beside the controls
+    // leaves the keyboard up
+    [Theory]
+    [InlineData(381, 678, true)]
+    [InlineData(381, 678, false)]
+    [InlineData(866, 669, true)]
+    [InlineData(866, 669, false)]
+    public Task A_tap_on_anything_else_only_closes_the_bubble(double width, double height, bool send) => OnUi(() =>
+    {
+        var (window, box) = Selected(width, height);
+        var clicks = 0;
+        window.AddHandler(Button.ClickEvent, (_, _) => clicks++);
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && Equals(b.Content, "Send"));
+        Assert.True(button.IsEffectivelyEnabled);
+
+        Touch(window, send ? Fingers.Middle(window, button) : new Point(width / 2, 30));
+        Fingers.Draw(window);
+
+        Assert.Equal((0, true, false, "please"), (clicks, box.IsFocused, box.ContextFlyout!.IsOpen, box.SelectedText));
+        window.Close();
+    });
+
     // The card's reply box with the keyboard up and its first word taken by a double tap: two handles and the bubble.
     private static (Window Window, TextBox Box) Selected(double width, double height)
     {
