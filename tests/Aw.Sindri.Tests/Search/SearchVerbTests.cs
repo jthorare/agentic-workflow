@@ -1,4 +1,5 @@
 using System.Net;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
@@ -70,7 +71,7 @@ public sealed class SearchVerbTests : IDisposable
         Assert.Empty(api.Calls);
     }
 
-    private async Task<int> Run(RoutedApi api, bool terminal, string[] args, Aw.Kernel.Error? down = null)
+    private async Task<int> Run(RoutedApi api, bool terminal, string[] args, Error? down = null)
     {
         using var client = new ControlPlaneClient(_probe, SliceHarness.Json, handler: api);
         var verb = new SearchVerb(client, new Output(_out, _error, SliceHarness.Json), _ => Task.FromResult(down), () => terminal);
