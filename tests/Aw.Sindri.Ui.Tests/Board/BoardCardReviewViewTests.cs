@@ -8,8 +8,10 @@ using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Tests.ReviewPage;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Tests.Board;
@@ -20,6 +22,8 @@ namespace Aw.Sindri.Ui.Tests.Board;
 public sealed class BoardCardReviewViewTests : FrameHost
 {
     private static readonly BoardCardView _login = BoardSamples.Card("crd_1", "In Review", "Fix the login", BoardSamples.Pr(42));
+
+    private static readonly BoardCardView _reviewed = BoardSamples.Card("crd_3", "In Review", "Page the order list", BoardSamples.Pr(2071, "Page the order list") with { Pr = "acme/api#2071" });
 
     private static readonly BoardCardView _export = BoardSamples.Card("crd_2", "In Review", "Export the list", BoardSamples.Pr(43, "Export the list"));
 
@@ -42,6 +46,25 @@ public sealed class BoardCardReviewViewTests : FrameHost
         await Until(window, () => shell.IsBoardShown);
 
         Assert.Equal((PageId.Work, "crd_2", false), (shell.CurrentPage, shell.Board.SelectedCard?.Id, shell.IsReviewPageShown));
+    });
+
+    [Fact]
+    public Task Esc_leads_to_the_card_as_Back_does() => OnBoard([_login, _reviewed], async (window, shell) =>
+    {
+        // the commit that the served Reviews list has for this pull request
+        ReviewFindingsRun.Serve(Server, "succeeded", head: new string('a', 40), findings: [ReviewFindingsRun.Finding("src/a.cs", 1, "issue", "Wrong"), ReviewFindingsRun.Finding("src/a.cs", 2, "issue", "Wrong")]);
+        await shell.Board.Refresh(shell.Health.ApiUrl()!, Token);
+        await Until(window, () => string.Equals(ReviewOf(window, "crd_3").Content as string, "Review · 2 findings", StringComparison.Ordinal));
+        FrameFile.Save(window, "card-review-button");
+        Click(window, ReviewOf(window, "crd_3"));
+        await Until(window, () => shell.IsReviewPageShown && shell.ReviewPage.State == ReviewPageState.Ready);
+        FrameFile.Save(window, "card-review-page");
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        await Until(window, () => !shell.IsReviewPageShown);
+
+        Assert.Equal((PageId.Work, true, "crd_3"), (shell.CurrentPage, shell.IsBoardShown, shell.Board.SelectedCard?.Id));
     });
 
     [Fact]
@@ -68,7 +91,6 @@ public sealed class BoardCardReviewViewTests : FrameHost
         Click(window, ReviewOf(window, "crd_1"));
         await Until(window, () => shell.IsReviewPageShown);
         var fromCard = shell.ReviewPage.BackText;
-        FrameFile.Save(window, "card-review-page");
 
         shell.Navigate(DeepLink.ForReview("acme/api", 2071));
         var fromLink = shell.ReviewPage.BackText;
