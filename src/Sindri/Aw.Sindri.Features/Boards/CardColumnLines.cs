@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Boards;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A column's waiting line belongs to one stay of its card in one column (issue 6782): it is dropped when that stay is over or the card is hands-off.</summary>
-internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, ICardWakes wakes, IBoardCards cards, ICardWakeHistory history, CardColumnStarts? starts = null, CardColumnRule? rule = null)
+internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, ICardWakes wakes, IBoardCards cards, ICardWakeHistory history, CardColumnRule rule, CardColumnStarts? starts = null)
 {
     /// <summary>The source of a column's message in the card's queue.</summary>
     internal const string Source = "column";
@@ -74,11 +74,6 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     /// <summary>The waiting line as the column's rule reads now; null when it was taken back because the rule sends nothing.</summary>
     internal async ValueTask<Result<CardWake?>> Current(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {
-        if (rule is null)
-        {
-            return wake;
-        }
-
         var now = await rule.Now(card, cancellationToken).ConfigureAwait(false);
         if (now.IsError)
         {

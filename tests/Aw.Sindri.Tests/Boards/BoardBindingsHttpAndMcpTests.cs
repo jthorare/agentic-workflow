@@ -6,6 +6,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
@@ -209,6 +210,17 @@ public sealed class BoardBindingsHttpAndMcpTests
         {
             _ = (await workflows.Activate(wfId, 1, ct)).Value;
         }
+    }
+
+    // why: the registrations are one long line that two changes of one day edit; one that is lost in a merge must show
+    [Fact(Timeout = 60_000)]
+    public async Task The_host_builds_a_columns_waiting_line_with_the_rule_it_is_read_by()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct, pump: false);
+        await using var scope = world.Host.App.Services.CreateAsyncScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<CardColumnLines>());
     }
 
     private sealed class OneSkill : IAgentSkills
