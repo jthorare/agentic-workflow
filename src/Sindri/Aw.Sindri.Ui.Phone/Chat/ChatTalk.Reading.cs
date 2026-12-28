@@ -11,6 +11,12 @@ internal sealed partial class ChatTalk
     {
         var read = await _read(_after, _conversation, stop).ConfigureAwait(true);
         stop.ThrowIfCancellationRequested();
+        // why: a line in this answer may belong to the message on its way, which can't claim it yet. The next read brings it again, and Post reads right after
+        if (_sending)
+        {
+            return false;
+        }
+
         if (read.IsError)
         {
             Status = "Couldn't read the chat: " + UntrustedText.Line(read.Error.Message);

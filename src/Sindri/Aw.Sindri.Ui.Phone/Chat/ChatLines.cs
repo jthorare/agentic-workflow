@@ -79,9 +79,10 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         return after;
     }
 
+    // why: with the same words twice, the line goes to the delivered one first: the other may be lost and must keep its retry
     private void Add(MateMessageView message)
     {
-        if (string.Equals(message.From, "you", StringComparison.Ordinal) && _open.Find(b => b.Is(message)) is { } mine)
+        if (string.Equals(message.From, "you", StringComparison.Ordinal) && (_open.Find(b => b.IsDelivered && b.Is(message)) ?? _open.Find(b => b.Is(message))) is { } mine)
         {
             var (from, to) = (All.IndexOf(mine), All.IndexOf(_open[0]));
             if (from != to)
@@ -113,8 +114,7 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
 
     private ChatBubble Older(MateMessageView message)
     {
-        // why: the same words from before the first try are another message
-        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || _open.FindLast(b => message.At >= b.Tried - ChatBubble.Skew && b.Is(message)) is not { } mine)
+        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || (_open.FindLast(b => b.IsDelivered && b.Is(message)) ?? _open.FindLast(b => b.Is(message))) is not { } mine)
         {
             return new ChatBubble(message, clock);
         }
@@ -136,16 +136,26 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         }
     }
 
-    /// <summary>The other side started a new conversation. Nobody will see there whether an open message reached the old one.</summary>
+    /// <summary>
+    /// The other side started a new conversation. Nobody will see there whether an open message reached the old one. A refused one was never typed, so it stays
+    /// open below the divider, with its retry.
+    /// </summary>
     internal void Leave()
     {
-        foreach (var bubble in _open)
+        foreach (var bubble in _open.ToArray())
         {
+            if (bubble.Id is null)
+            {
+                // why: the open ones stand at the end of the lines
+                All.Move(All.IndexOf(bubble), All.Count - 1);
+                continue;
+            }
+
             bubble.Say(subject.Lost, doubtful: true);
+            _ = _open.Remove(bubble);
         }
 
-        _open.Clear();
-        if (All.Count > 0)
+        if (All.Count > _open.Count)
         {
             Divide(ChatWords.NewConversation);
         }

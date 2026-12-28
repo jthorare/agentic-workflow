@@ -7,4 +7,5 @@ namespace Aw.Sindri.Ui.Phone.Chat;
 /// <param name="Mark">What became of it, or null while it was on its way.</param>
 /// <param name="CanRetry">Whether a tap sends it again.</param>
 /// <param name="GivenUp">Whether the computer once couldn't tell whether it arrived, so it may be taken away.</param>
-internal sealed record KeptMessage(string? Id, string Text, DateTimeOffset Tried, string? Mark, bool CanRetry, bool GivenUp = false);
+/// <param name="After">The place of the last message the transcript held at the first try; null when an older app kept it.</param>
+internal sealed record KeptMessage(string? Id, string Text, DateTimeOffset Tried, string? Mark, bool CanRetry, bool GivenUp = false, long? After = null);
