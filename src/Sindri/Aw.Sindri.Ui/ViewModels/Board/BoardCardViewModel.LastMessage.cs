@@ -3,7 +3,7 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>What the card's agent step said last (<see cref="BoardCardViewModel"/>, continued; issue 6762).</summary>
 internal sealed partial class BoardCardViewModel
 {
-    /// <summary>The message of the run's agent step that ended last; null while an agent step runs and when none ended.</summary>
+    /// <summary>The message of the run's agent step that ended last; null until one has ended.</summary>
     public StepMessageViewModel? LastMessage { get; internal set { Set(ref field, value); OnChanged(nameof(HasLastMessage)); } }
 
     /// <summary>True when the card offers the message.</summary>

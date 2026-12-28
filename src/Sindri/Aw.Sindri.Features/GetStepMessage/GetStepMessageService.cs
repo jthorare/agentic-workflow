@@ -33,7 +33,6 @@ internal sealed class GetStepMessageService(IWorkflowRunStore runs, IWorkflowSto
     public async ValueTask<Result<GetStepMessageResponse>> Handle(GetStepMessageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        _ = folders;
         var run = await runs.Get(request.Run, cancellationToken).ConfigureAwait(false);
         if (run.IsError)
         {
@@ -55,13 +54,13 @@ internal sealed class GetStepMessageService(IWorkflowRunStore runs, IWorkflowSto
     {
         var agents = spec.Nodes.Where(static n => _agentTypes.Contains(n.Type)).ToDictionary(static n => n.Id, StepTitle.Of);
         var steps = rows.Where(r => agents.ContainsKey(r.NodeId) && IsAsked(request, r)).ToList();
-        if (steps.Exists(static r => r.Status is NodeRunStatus.Running or NodeRunStatus.Waiting))
+        var step = steps.Where(static r => r.Status is NodeRunStatus.Succeeded or NodeRunStatus.Failed or NodeRunStatus.Cancelled).MaxBy(static r => r.EndedAt ?? DateTimeOffset.MinValue);
+        if (step is not null)
         {
-            return new GetStepMessageResponse(StepMessageStates.Running);
+            return await Read(run, spec, step, agents[step.NodeId], cancellationToken).ConfigureAwait(false);
         }
 
-        var step = steps.Where(static r => r.Status is NodeRunStatus.Succeeded or NodeRunStatus.Failed or NodeRunStatus.Cancelled).MaxBy(static r => r.EndedAt ?? DateTimeOffset.MinValue);
-        return step is null ? _none : await Read(run, spec, step, agents[step.NodeId], cancellationToken).ConfigureAwait(false);
+        return steps.Exists(static r => r.Status is NodeRunStatus.Running or NodeRunStatus.Waiting) ? new GetStepMessageResponse(StepMessageStates.Running) : _none;
     }
 
     private static bool IsAsked(GetStepMessageRequest request, NodeRun row) => request.Node is not { } node || (row.NodeId == node && row.ItemIndex == request.Item);
@@ -83,15 +82,30 @@ internal sealed class GetStepMessageService(IWorkflowRunStore runs, IWorkflowSto
             return refused;
         }
 
-        var answer = new GetStepMessageResponse(StepMessageStates.Unrecorded, step.NodeId, step.ItemIndex, title);
-        if (launch?.ResumableId is not { } session)
+        return await Said(new GetStepMessageResponse(StepMessageStates.Unrecorded, step.NodeId, step.ItemIndex, title), launch, step.StartedAt, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a session id alone does not say whose conversation it is. One counts as the step's only when it began in the step's own work folder after the step started; what a transcript doesn't say counts as no
+    private async ValueTask<GetStepMessageResponse> Said(GetStepMessageResponse unrecorded, LaunchRow? launch, DateTimeOffset? started, CancellationToken cancellationToken)
+    {
+        if (launch is not { ResumableId: { } session, Folder: { } folder })
         {
-            return answer;
+            return unrecorded;
         }
 
-        return (await conversations.Read(session.Value, cancellationToken).ConfigureAwait(false))?.Text is { Length: > 0 } text
-            ? answer with { State = StepMessageStates.Said, Text = text, Cut = text.Length > IAgentLastMessage.MaxCharacters }
-            : answer with { State = StepMessageStates.Missing };
+        if (await conversations.Read(session.Value, cancellationToken).ConfigureAwait(false) is not { } conversation)
+        {
+            return unrecorded with { State = StepMessageStates.Missing };
+        }
+
+        if (conversation.Folder is not { } began || !folders.Same(folder, began) || !(conversation.BeganAt >= started))
+        {
+            return unrecorded;
+        }
+
+        return conversation.Text is { Length: > 0 } text
+            ? unrecorded with { State = StepMessageStates.Said, Text = text, Cut = text.Length > IAgentLastMessage.MaxCharacters }
+            : unrecorded with { State = StepMessageStates.Missing };
     }
 
     // The run whose agent did the step: a re-run copies the steps before the chosen one from its source, which may be a re-run too.

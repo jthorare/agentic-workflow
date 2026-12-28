@@ -120,17 +120,19 @@ A run that ended can start again from one of its steps. The steps before it keep
 
 ## An agent step's last message (#6762)
 
-`GET /sindri/workflow-runs/{run}/last-message` answers what an agent step (`run_agent` or `run_skill`) said last. With `node` (and `item` in a `for_each`) it answers that step. Without them it answers the agent step that ended last. The answer holds `state`, `node`, `item`, `title`, `text` and `cut`.
+`GET /sindri/workflow-runs/{run}/last-message` answers what an agent step (`run_agent` or `run_skill`) said last. With `node` (and `item` in a `for_each`) it answers that step. Without them it answers the agent step that ended last, also while a later step runs. The answer holds `state`, `node`, `item`, `title`, `text` and `cut`.
 
 | `state` | Meaning |
 |---|---|
 | `said` | `text` is the message, with secrets removed. `cut` is true when it was longer than 20,000 characters: only its end is there. |
 | `missing` | Sindri knows the conversation and found no message. The agent wrote none, or its file is no longer on this computer. |
-| `unrecorded` | Sindri has no session id for the step's launch. Some agents report none. |
-| `running` | An agent step that was asked for still runs or waits. Nothing is read. |
+| `unrecorded` | Sindri has no session id for the step's launch, or the conversation is not known to be the step's own (see below). |
+| `running` | The agent step that was asked for still runs or waits, or one does and none has ended. Nothing is read. |
 | `none` | No such agent step has ended. |
 
 - **Which conversation.** The session id comes from the step's newest launch in the `launches` view, as Sindri chose it or the session host reported it. A `sessionId` in the step's output is never read. A step that a re-run copied answers from the run it ran in.
+- **Whose conversation.** It counts as the step's own only when it began in the folder Sindri started the agent in, at or after the step's start. Links in both paths are resolved first. What a transcript does not say counts as no, so the answer is `unrecorded`. Cursor's transcripts name no folder, so a Cursor step always answers `unrecorded`. Antigravity names the folder in its summary database and gives times in whole seconds.
+- **Which text.** The text after the agent's last tool use. When it wrote nothing after it, the text before it. The question on a card's reply uses the same reader.
 - **Who reads it.** A person and the Mate read every step. An agent session reads only a step whose agent started in the session's repo; any other step is `SND-AUTH-002`. An agent gets `title` and `text` fenced as untrusted. The route is closed to a paired device.
 - **In the app.** The run page shows "Its last message" on each ended agent step: the last one is read at once, the others at a press. The open card shows a "Last message" button beside its run, which opens the text over the panel. Both draw plain text, without Markdown or links.
 

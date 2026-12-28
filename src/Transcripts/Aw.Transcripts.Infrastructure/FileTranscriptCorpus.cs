@@ -3,7 +3,6 @@ using Aw.Transcripts.Core;
 using Aw.Transcripts.Core.Ports;
 using Aw.Transcripts.Core.Refs;
 using Aw.Transcripts.Core.Sessions;
-using Aw.Transcripts.Core.Turns;
 using Aw.Transcripts.Infrastructure.Files;
 using Aw.Transcripts.Infrastructure.Reading;
 using Aw.Transcripts.Infrastructure.Repos;
@@ -75,7 +74,18 @@ internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, Transcr
         }
 
         var read = await reader.Read(file, cancellationToken, tailBytes: TailBytes).ConfigureAwait(false);
-        return read.IsError ? null : new AgentReply(TurnAssembler.Assemble(file.SessionOf(), read.Value.Entries).LastOrDefault(static t => t.Role == TurnRole.Assistant)?.Text, read.Value.Cwd, read.Value.First);
+        if (read is { IsSuccess: true, Value.IsTail: true } && LastMessage.Of(read.Value.Entries) is null)
+        {
+            read = await reader.Read(file, cancellationToken).ConfigureAwait(false);   // why: one tool result can be longer than the tail, and the message stands before it
+        }
+
+        if (read.IsError)
+        {
+            return null;
+        }
+
+        var start = read.Value.IsTail ? await reader.ReadStart(file, TailBytes, cancellationToken).ConfigureAwait(false) : read;
+        return start.IsError ? null : new AgentReply(LastMessage.Of(read.Value.Entries), start.Value.Cwd, start.Value.First);
     }
 
     private TranscriptSession Session(TranscriptFile file, ParsedFile parsed, int humanTurns, IReadOnlyList<TranscriptFile> all)
