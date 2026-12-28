@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Launch.Usage;
@@ -57,6 +58,24 @@ public sealed class AgentSwitchSignalsTests
 
         Assert.Equal(expected, limits.Stopped("/work/wt", DateTimeOffset.UnixEpoch));
         Assert.False(limits.Stopped("/work/other", DateTimeOffset.UnixEpoch));
+    }
+
+    [Fact]
+    public async Task A_codex_turn_says_its_session_when_the_limit_was_and_whose_account_it_is()
+    {
+        using var home = new TempHome();
+        var own = Path.Combine(home.Path, "own");
+        var separate = Path.Combine(home.Path, "separate");
+        _ = Directory.CreateDirectory(own);
+        _ = Directory.CreateDirectory(separate);
+        const string Hit = """{"timestamp":"2026-10-19T21:05:00Z","type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"usage_limit_exceeded"}}}""";
+        await File.WriteAllTextAsync(Path.Combine(own, "rollout-a.jsonl"), """{"type":"session_meta","payload":{"id":"a","cwd":"/work/a"}}""" + "\n" + Hit + "\n", Token);
+        await File.WriteAllTextAsync(Path.Combine(separate, "rollout-b.jsonl"), """{"type":"session_meta","payload":{"id":"b","cwd":"/work/b"}}""" + "\n" + Hit + "\n", Token);
+
+        var turns = new CodexLimits([own, separate]).Turns(new HashSet<string>(StringComparer.Ordinal) { "/work/a", "/work/b" }, DateTimeOffset.UnixEpoch);
+
+        var at = new DateTimeOffset(2026, 10, 19, 21, 5, 0, TimeSpan.Zero);
+        Assert.Equal([new CodexTurn("a", "/work/a", at, OwnAccount: true), new CodexTurn("b", "/work/b", at, OwnAccount: false)], turns.OrderBy(static t => t.SessionId, StringComparer.Ordinal));
     }
 
     private static AgentSwitchSignals Signals(FakeLaunchFiles files, string? setting = null) =>

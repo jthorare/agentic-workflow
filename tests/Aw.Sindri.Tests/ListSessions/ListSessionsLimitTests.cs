@@ -11,6 +11,8 @@ namespace Aw.Sindri.Tests.ListSessions;
 /// <summary>A session Sindri launched that stopped on a usage limit says so on its row (issue 5953).</summary>
 public sealed class ListSessionsLimitTests
 {
+    private static readonly DateTimeOffset _limitedAt = SessionData.T0.AddSeconds(30);
+
     private readonly SessionsRig _r = new();
     private readonly LaunchId _launch = LaunchId.From(SessionsRig.Launch);
 
@@ -32,6 +34,7 @@ public sealed class ListSessionsLimitTests
         var after = await List();
 
         Assert.All(before.Sessions, static s => Assert.Null(s.LimitedSince));
+        Assert.All(after.Sessions, static s => Assert.False(s.LimitOnOwnAccount));
         Assert.Equal([null, null, DateTimeOffset.UnixEpoch], after.Sessions.Select(static s => s.LimitedSince));
     }
 
@@ -39,31 +42,100 @@ public sealed class ListSessionsLimitTests
     [InlineData("codex", true, true)]
     [InlineData("codex", false, false)]
     [InlineData("claude-code", true, false)]
-    public async Task A_launched_Codex_session_stopped_on_its_limit_says_it_from_its_records(string agent, bool stopped, bool limited)
+    public async Task A_launched_Codex_session_stopped_on_its_limit_says_when_the_limit_was(string agent, bool stopped, bool limited)
     {
-        _r.Files.Notes[_launch] = new LaunchSessionNote(agent, "/work/tree", SessionData.T0);
+        Note(agent);
         _ = _r.Publish(SessionsRig.Three);
         using var human = _r.Human();
 
-        var row = (await List(new Limits(stopped))).Sessions[2];
+        var row = (await List(new Limits(Turn("any", stopped, own: true)))).Sessions[2];
 
-        Assert.Equal(limited ? (DateTimeOffset?)row.Since : null, row.LimitedSince);
+        Assert.Equal(limited ? (DateTimeOffset?)_limitedAt : null, row.LimitedSince);
+        Assert.Equal(limited, row.LimitOnOwnAccount);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_Codex_session_that_is_at_work_is_not_read_as_stopped()
+    public async Task A_stop_of_another_account_is_not_said_to_be_on_the_owners()
     {
-        _r.Files.Notes[_launch] = new LaunchSessionNote("codex", "/work/tree", SessionData.T0);
+        Note("codex");
+        _ = _r.Publish(SessionsRig.Three);
+        using var human = _r.Human();
+
+        var row = (await List(new Limits(Turn("any", stopped: true, own: false)))).Sessions[2];
+
+        Assert.Equal((_limitedAt, false), (row.LimitedSince, row.LimitOnOwnAccount));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task A_session_whose_id_is_known_reads_only_its_own_records(bool ownStopped, bool limited)
+    {
+        Note("codex");
+        _ = _r.Publish([SessionsRig.Codex() with { LaunchId = _launch, State = SessionState.Idle }]);
+        using var human = _r.Human();
+
+        var codex = new Limits(Turn("another", stopped: true, own: true), Turn(SessionsRig.CodexId, ownStopped, own: true));
+        var row = Assert.Single((await List(codex)).Sessions);
+
+        Assert.Equal(limited, row.LimitedSince is not null);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_records_are_scanned_once_for_a_list()
+    {
+        var second = LaunchId.From("LCH-" + new string('b', 32));
+        Note("codex");
+        _r.Files.Notes[second] = new LaunchSessionNote("codex", "/work/tree", SessionData.T0);
+        _ = _r.Publish([SessionsRig.Cursor(), SessionsRig.Codex() with { LaunchId = second, State = SessionState.Idle }]);
+        using var human = _r.Human();
+        var codex = new Limits(Turn("any", stopped: true, own: true));
+
+        _ = await List(codex);
+
+        Assert.Equal(1, codex.Scans);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_that_is_at_work_is_not_listed_as_stopped()
+    {
+        Note("codex");
+        _r.Files.HitLimit(_launch);
         _ = _r.Publish([SessionsRig.Cursor() with { State = SessionState.Running }]);
         using var human = _r.Human();
 
-        var row = Assert.Single((await List(new Limits(Stops: true))).Sessions);
+        var row = Assert.Single((await List(new Limits(Turn("any", stopped: true, own: true)))).Sessions);
 
         Assert.Null(row.LimitedSince);
     }
 
-    private sealed record Limits(bool Stops) : ICodexLimits
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_Claude_session_that_ended_a_turn_after_the_limit_went_on()
     {
-        public bool Stopped(string worktree, DateTimeOffset since) => Stops && string.Equals(worktree, "/work/tree", StringComparison.Ordinal) && since == SessionData.T0;
+        _r.Files.HitLimit(_launch);
+        _r.Files.EndTurn(_launch, DateTimeOffset.UnixEpoch.AddMinutes(1));
+        _ = _r.Publish(SessionsRig.Three);
+        using var human = _r.Human();
+
+        var list = await List();
+
+        Assert.All(list.Sessions, static s => Assert.Null(s.LimitedSince));
+    }
+
+    private void Note(string agent) => _r.Files.Notes[_launch] = new LaunchSessionNote(agent, "/work/tree", SessionData.T0);
+
+    private static CodexTurn Turn(string session, bool stopped, bool own) => new(session, "/work/tree", stopped ? _limitedAt : null, own);
+
+    private sealed class Limits(params CodexTurn[] turns) : ICodexLimits
+    {
+        public int Scans { get; private set; }
+
+        public bool Stopped(string worktree, DateTimeOffset since) => Turns(new HashSet<string>(StringComparer.Ordinal) { worktree }, since) is [{ LimitedAt: not null }, ..];
+
+        public IReadOnlyList<CodexTurn> Turns(IReadOnlySet<string> worktrees, DateTimeOffset since)
+        {
+            Scans++;
+            return [.. turns.Where(t => worktrees.Contains(t.Worktree))];
+        }
     }
 }

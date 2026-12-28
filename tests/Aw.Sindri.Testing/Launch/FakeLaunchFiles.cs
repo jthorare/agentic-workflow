@@ -35,6 +35,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly List<LaunchId> _swept = [];
     private readonly HashSet<LaunchId> _homes = [];
     private readonly HashSet<LaunchId> _limited = [];
+    private readonly Dictionary<LaunchId, LaunchSessionNote> _notes = [];
     private readonly HashSet<LaunchId> _switches = [];
     private Tuple<DateTimeOffset, Action>? _afterTurnRead;
 
@@ -101,10 +102,10 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     public void HitLimit(LaunchId launch) => _limited.Add(launch);
 
     /// <summary>The notes a test put there: a node launch's agent and worktree.</summary>
-    public Dictionary<LaunchId, LaunchSessionNote> Notes { get; } = [];
+    public IDictionary<LaunchId, LaunchSessionNote> Notes => _notes;
 
     /// <inheritdoc/>
-    public LaunchSessionNote? SessionNote(LaunchId launch) => Notes.GetValueOrDefault(launch);
+    public LaunchSessionNote? SessionNote(LaunchId launch) => _notes.GetValueOrDefault(launch);
 
     /// <inheritdoc/>
     public DateTimeOffset? TurnLimitAt(LaunchId launch) => _limited.Contains(launch) ? DateTimeOffset.UnixEpoch : null;

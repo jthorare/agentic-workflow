@@ -45,8 +45,8 @@ public sealed class UsageSessionFlowTests : IDisposable
         Route,
         $$$"""{"sessions":[{{{string.Join(',', rows)}}}],"recentlyEnded":[],"problems":[],"counts":{"live":1,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-10-19T21:10:00Z"}""");
 
-    private static string Session(string provider, string label, string? title, string? limitedSince) =>
-        $$$"""{"ref":"{{{provider}}}/abc","provider":"{{{provider}}}","providerLabel":"{{{label}}}","id":"abc","idKnown":true,"state":"idle","asking":null,"stateSource":"hook","estimated":false,"repo":"shop","worktree":".claude/worktrees/export","host":{"kind":"tmux","label":"tmux","socketKind":null,"attachedClients":0,"terminal":null,"session":null,"pane":null,"socket":null},"lane":null,"launchId":null,"startedAt":null,"since":"2026-10-19T20:00:00Z","focus":{"method":"none","possible":false,"why":null},"title":{{{(title is null ? "null" : "\"" + title + "\"")}}},"pid":null{{{(limitedSince is null ? string.Empty : ",\"limitedSince\":\"" + limitedSince + "\"")}}}}""";
+    private static string Session(string provider, string label, string? title, string? limitedSince, bool own = true) =>
+        $$$"""{"ref":"{{{provider}}}/abc","provider":"{{{provider}}}","providerLabel":"{{{label}}}","id":"abc","idKnown":true,"state":"idle","asking":null,"stateSource":"hook","estimated":false,"repo":"shop","worktree":".claude/worktrees/export","host":{"kind":"tmux","label":"tmux","socketKind":null,"attachedClients":0,"terminal":null,"session":null,"pane":null,"socket":null},"lane":null,"launchId":null,"startedAt":null,"since":"2026-10-19T20:00:00Z","focus":{"method":"none","possible":false,"why":null},"title":{{{(title is null ? "null" : "\"" + title + "\"")}}},"pid":null{{{(limitedSince is null ? string.Empty : ",\"limitedSince\":\"" + limitedSince + "\"" + (own ? ",\"limitOnOwnAccount\":true" : string.Empty))}}}}""";
 
     private void CodexLeft(string observedAt) => _sindri.On(
         "GET /sindri/usage-limits",
@@ -86,6 +86,43 @@ public sealed class UsageSessionFlowTests : IDisposable
         await _tab.Load();
 
         Assert.EndsWith("resets today 4:00 PM (as of 12:00 PM)", Assert.Single(_tab.Stops).Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_window_that_started_over_since_the_stop_is_said_and_not_the_next_windows_reset()
+    {
+        _sindri.On(
+            "GET /sindri/usage-limits",
+            """{"providers":[{"provider":"codex","state":"ok","observedAt":"2026-10-19T21:05:00Z","windows":[{"name":"weekly","usedPct":40,"resetsAt":"2026-10-22T16:00:00Z"},{"name":"5h","usedPct":null,"resetsAt":"2026-10-19T21:08:00Z"}]}]}""");
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+
+        await _tab.Load();
+
+        Assert.Equal("Since 2:05 PM. 5 hours: Reset at 2:08 PM. Not read since.", Assert.Single(_tab.Stops).Detail);
+    }
+
+    [Fact]
+    public async Task A_window_that_is_still_full_is_said_over_one_that_started_over()
+    {
+        _sindri.On(
+            "GET /sindri/usage-limits",
+            """{"providers":[{"provider":"codex","state":"ok","observedAt":"2026-10-19T21:05:00Z","windows":[{"name":"weekly","usedPct":100,"resetsAt":"2026-10-22T16:00:00Z"},{"name":"5h","usedPct":null,"resetsAt":"2026-10-19T21:08:00Z"}]}]}""");
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+
+        await _tab.Load();
+
+        Assert.Equal("Since 2:05 PM. Week: 100% used, resets Thu 9:00 AM", Assert.Single(_tab.Stops).Detail);
+    }
+
+    [Fact]
+    public async Task A_session_of_another_sign_in_gets_no_figure_of_the_owners()
+    {
+        CodexLeft("2026-10-19T21:05:00Z");
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z", own: false));
+
+        await _tab.Load();
+
+        Assert.Equal("Since 2:05 PM", Assert.Single(_tab.Stops).Detail);
     }
 
     [Fact]
