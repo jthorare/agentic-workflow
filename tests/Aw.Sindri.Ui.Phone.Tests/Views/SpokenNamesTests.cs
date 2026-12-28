@@ -53,7 +53,7 @@ public sealed class SpokenNamesTests
     [Theory]
     [InlineData("9-mate", "Message Mate")]
     [InlineData("9b-mate-restart", "Keep it")]
-    [InlineData("9e-mate-asks", "Terminal")]
+    [InlineData("9e-mate-asks", "Open terminal")]
     [InlineData("9f-mate-not-arrived", "Try again, and close the old branch")]
     [InlineData("9k-mate-long-message", "Show all, ")]
     public Task Every_control_of_the_chat_has_a_name_of_its_own(string fixture, string expected) => Walk(fixture, open: false, expected);
@@ -90,6 +90,42 @@ public sealed class SpokenNamesTests
         lines.Hold(ChatBubble.Mine("2", text + "2", clock, static _ => Task.CompletedTask));
 
         Assert.NotEqual(lines.Open[0].RetryName, lines.Open[1].RetryName);
+    }
+
+    [Fact]
+    public void A_messages_start_is_worked_out_once_and_from_a_line_cut_short()
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+
+        // one letter as a person sees it, a thousand characters long
+        var bubble = ChatBubble.Mine("1", "a" + new string('\u0301', 1000), clock, static _ => Task.CompletedTask);
+
+        var opening = bubble.Opening;
+
+        Assert.Same(opening, bubble.Opening);
+        Assert.InRange(opening.Length, 1, 400);
+    }
+
+    [Fact]
+    public async Task A_card_replaced_while_a_finger_holds_the_list_is_numbered_when_it_is_drawn()
+    {
+        using var sindri = new CannedSindri();
+        using var http = new HttpClient(sindri);
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var api = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
+        var tab = new NeedsYouViewModel(api, static () => RemoteSindri.Address(5000), new FakeAppLock(), clock);
+        const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
+        var (first, second) = (Asked("12", "Ship the release?"), Asked("13", "Ship the release?"));
+        sindri.On("GET /sindri/decisions", $$"""{"decisions":[],"empty":null,"asOf":{{AsOf}}}""");
+        sindri.On("GET /sindri/needs-you", $$"""{"rows":[{{first}},{{second}}],"empty":null,"asOf":{{AsOf}}}""");
+        await tab.Load();
+        tab.Hold(on: true);
+        sindri.On("GET /sindri/needs-you", $$"""{"rows":[{{first}},{{second.Replace("\"no\"", "\"later\"", StringComparison.Ordinal)}}],"empty":null,"asOf":{{AsOf}}}""");
+        await tab.Load();
+
+        tab.Hold(on: false);
+
+        Assert.Equal(["Ship the release?, 1", "Ship the release?, 2"], tab.Cards.Select(static c => c.About.Text), StringComparer.Ordinal);
     }
 
     [Fact]
