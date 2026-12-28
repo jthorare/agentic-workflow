@@ -11,6 +11,22 @@ internal static partial class Labels
     /// <summary>The heading of the rows that move without the owner.</summary>
     internal const string HomeMovingGroup = "Moving";
 
+    /// <summary>The folded head of Moving: what moves, each kind that has a line (home spec §6.2).</summary>
+    /// <param name="agents">Lines an agent moves.</param>
+    /// <param name="runs">Lines CI moves.</param>
+    /// <param name="others">Every other line.</param>
+    /// <returns>The head's words.</returns>
+    internal static string HomeMovingSummary(int agents, int runs, int others) =>
+        $"{HomeMovingGroup}: {string.Join(", ", new[] { Counted(agents, "agent"), Counted(runs, "CI run"), Counted(others, "other") }.OfType<string>())}";
+
+    /// <summary>The line after Moving's last shown one.</summary>
+    /// <param name="total">All of Moving's lines.</param>
+    /// <returns>The line.</returns>
+    internal static string HomeShowAllInAgents(int total) => string.Create(CultureInfo.InvariantCulture, $"Show all {total} in Agents");
+
+    private static string? Counted(int count, string word) =>
+        count == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{count} {word}{(count == 1 ? string.Empty : "s")}");
+
     /// <summary>The tab of every kind.</summary>
     internal const string HomeTabAll = "All";
 
