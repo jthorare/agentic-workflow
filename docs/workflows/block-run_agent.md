@@ -10,7 +10,7 @@ Group: AI. Type: `run_agent`. Start one agent session that works in a repo and r
 | `prompt` | text | yes | What to do. It may hold references. |
 | `readOnlyRepos` | list of text | no | Repos the agent may read and never write. Not with agent `codex`, `antigravity` or `agy`. |
 | `agent` | text | no | `claude-code`, `codex`, `cursor`, `antigravity` or `agy` (alias for `antigravity`). Left out or empty: the profile's `workflow.agent.target`. The editor offers a list whose first line, "The order decides", is the empty value. The check names an agent that Sindri doesn't know, and the name stays in the file. |
-| `model` | text | no | The model the agent starts with, such as `claude-opus-5-6`. Name the `agent` too, because a model belongs to one agent. Sindri keeps any name and does not check it: another computer may know it. Left out or empty: the model that Sindri picks, or the agent's own default. A step that moves to another agent drops it. |
+| `model` | text | no | The model the agent starts with, such as `claude-opus-5-6`. Name the `agent` too, because a model belongs to one agent. Sindri keeps an unknown name and does not check it: another computer may know it. A name that starts with `-` or holds a line break is refused. A named model skips Sindri's model pick, with its cap, floor and pin (`workflow.agent.pick`). Left out or empty: the model that Sindri picks, or the agent's own default. A step that moves to another agent drops it. |
 | `effort` | text | no | Kept in the file. It does nothing yet. |
 | `outputs` | object | no | The fields the agent reports, by name, each with a type. |
 | `timeout` | text | no | How long the node may run, such as `45m`. A whole number and `m`, `h` or `d`. Default `2h`. |

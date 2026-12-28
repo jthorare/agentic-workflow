@@ -73,11 +73,13 @@ public sealed class RunAgentModelTests
     }
 
     [Theory]
-    [InlineData("model")]
-    [InlineData("effort")]
-    public void A_control_character_is_refused_by_the_check_and_at_the_launch(string field)
+    [InlineData("model", "one\ntwo")]
+    [InlineData("model", "--an-option")]
+    [InlineData("effort", "one\ntwo")]
+    [InlineData("effort", "-x")]
+    public void A_name_that_cannot_be_one_argument_is_refused_by_the_check_and_at_the_launch(string field, string name)
     {
-        var config = Config((field, "one\ntwo"));
+        var config = Config((field, name));
 
         Assert.True(RunAgentConfig.Parse(config).IsError);
         Assert.Contains(Problems(config), p => string.Equals(p.Field, field, StringComparison.Ordinal));

@@ -80,7 +80,7 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent == "agy" ? "antigravity" : agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall, allowPush) { Model = Named(config["model"]), Effort = Named(config["effort"]) };
     }
 
-    /// <summary>Problems in a node's config that the field types can't express: a bad agent, a control character in the model or effort, a bad output name or type, a reserved name, a bad duration.</summary>
+    /// <summary>Problems in a node's config that the field types can't express: a bad agent, a model or effort that can't be one argument, a bad output name or type, a reserved name, a bad duration.</summary>
     /// <param name="config">The node's config, as written.</param>
     /// <returns>One problem per field: the field's name and what to change.</returns>
     public static IReadOnlyList<(string Field, string Problem)> Problems(JsonObject config)
@@ -117,9 +117,9 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
         return problems;
     }
 
-    // why: both go to the agent as an argument of its own, so a line break or another control character is a typing fault; any other name is kept, since another computer may know it
+    // why: a name goes to the agent as one argument, so a leading '-' would read as an option (the launch refuses it too, SND-REQ-001); any other name is kept, since another computer may know it
     private static IEnumerable<(string Field, string Problem)> NameProblems(JsonObject config) =>
-        _names.Where(name => Text(config[name]) is { } text && text.Any(char.IsControl)).Select(static name => (name, "holds a line break or another control character; remove it"));
+        _names.Where(name => Text(config[name]) is { } text && (text.StartsWith('-') || text.Any(char.IsControl))).Select(static name => (name, "starts with '-' or holds a line break or another control character; write only the name"));
 
     private static string? AllowPushProblem(JsonNode? node) =>
         node is not null && node.GetValueKind() is not (System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False)
