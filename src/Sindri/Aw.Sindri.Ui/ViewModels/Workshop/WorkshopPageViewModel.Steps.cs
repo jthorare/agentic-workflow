@@ -18,6 +18,7 @@ internal sealed partial class WorkshopPageViewModel
     {
         if (e.Step is WebPageStep.Refused or WebPageStep.BoxRefused)
         {
+            Say(e.Step == WebPageStep.BoxRefused ? Labels.WorkshopBox : Refusal(e.Address));
             return;
         }
 
@@ -32,6 +33,13 @@ internal sealed partial class WorkshopPageViewModel
 
         ShowAll();
     }
+
+    private string Refusal(Uri? address) => address switch
+    {
+        null => Labels.WorkshopUnreadable,
+        _ when IsOwn(address) => Labels.WorkshopOwn,
+        _ => Labels.WorkshopRefused(address),
+    };
 
     private void Came(WebPageEventArgs e)
     {

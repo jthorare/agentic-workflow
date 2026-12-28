@@ -7,7 +7,8 @@ public interface IWebEngine
     public string? Missing { get; }
 
     /// <summary>Opens a page with nothing in it yet.</summary>
-    /// <param name="mayOpen">Asked on the UI thread before every navigation: the first one, a redirect, a link, a frame and a new window. False cancels it.</param>
+    /// <param name="mayOpen">Asked before every navigation: the first one, a redirect, a link, a frame and a new window. False cancels it,
+    /// and the page tells <see cref="WebPageStep.Refused"/>. The engine asks on a thread of its own, so it only answers: it changes nothing and waits for nothing.</param>
     /// <returns>The page, which the caller closes.</returns>
     public IWebPage Open(Func<Uri, bool> mayOpen);
 }

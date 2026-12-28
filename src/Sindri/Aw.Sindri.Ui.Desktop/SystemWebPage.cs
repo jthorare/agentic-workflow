@@ -6,8 +6,8 @@ namespace Aw.Sindri.Ui.Desktop;
 
 /// <summary>
 /// One page in a <see cref="NativeWebView"/>. On Linux it is drawn offscreen, so Sindri's sheets and menus lie over it, and
-/// <see cref="GtkPageSignals"/> tells how a load ended: the package itself calls every load a success. What the page's scripts send
-/// (WebMessageReceived) is never listened to.
+/// <see cref="GtkPageSignals"/> decides where the page may go and tells how a load ended: the package itself calls every load a success.
+/// What the page's scripts send (WebMessageReceived) is never listened to.
 /// </summary>
 internal sealed class SystemWebPage : IWebPage
 {
@@ -18,7 +18,7 @@ internal sealed class SystemWebPage : IWebPage
     private bool _wasShown;
 
     /// <summary>Makes a page with nothing in it.</summary>
-    /// <param name="mayOpen">Asked before every navigation.</param>
+    /// <param name="mayOpen">Asked before every navigation, on Linux on GTK's thread.</param>
     internal SystemWebPage(Func<Uri, bool> mayOpen)
     {
         _mayOpen = mayOpen;
@@ -26,11 +26,12 @@ internal sealed class SystemWebPage : IWebPage
         _view.AttachedToVisualTree += (_, _) => _wasShown = true;
         _view.AdapterCreated += (_, _) => Connect();
         _view.AdapterDestroyed += (_, _) => _signals = null;
-        _view.NavigationStarted += OnNavigation;
-        _view.NewWindowRequested += OnNewWindow;
         _view.ProcessTerminated += (_, _) => Tell(new WebPageEventArgs(WebPageStep.Crashed, address: null));
         if (!OperatingSystem.IsLinux())
         {
+            // On Linux these two make GTK's thread wait for the UI thread, which freezes the app: GtkPageSignals answers there.
+            _view.NavigationStarted += OnNavigation;
+            _view.NewWindowRequested += OnNewWindow;
             _view.NavigationCompleted += OnCompleted;
         }
     }
@@ -48,6 +49,7 @@ internal sealed class SystemWebPage : IWebPage
     {
         if (!_mayOpen(address))
         {
+            Tell(new WebPageEventArgs(WebPageStep.Refused, address));
             return;
         }
 
@@ -112,7 +114,7 @@ internal sealed class SystemWebPage : IWebPage
     {
         if (OperatingSystem.IsLinux() && _view.TryGetPlatformHandle() is IGtkWebViewPlatformHandle { WebKitWebView: not 0 and var page })
         {
-            _signals = new GtkPageSignals(page, Tell);
+            _signals = new GtkPageSignals(page, _mayOpen, Tell);
             _signals.Connect();
         }
 
@@ -124,8 +126,14 @@ internal sealed class SystemWebPage : IWebPage
         }
     }
 
-    // The engine's thread waits for this answer, so nothing here may wait for that thread.
-    private void OnNavigation(object? sender, WebViewNavigationStartingEventArgs e) => e.Cancel = e.Request is not { } address || !_mayOpen(address);
+    private void OnNavigation(object? sender, WebViewNavigationStartingEventArgs e)
+    {
+        e.Cancel = e.Request is not { } address || !_mayOpen(address);
+        if (e.Cancel)
+        {
+            Tell(new WebPageEventArgs(WebPageStep.Refused, e.Request));
+        }
+    }
 
     // There is one page: a link to a new window opens in it.
     private void OnNewWindow(object? sender, WebViewNewWindowRequestedEventArgs e)

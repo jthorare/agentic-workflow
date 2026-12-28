@@ -33,9 +33,17 @@ for _ in $(seq 1 50); do [ -s "$OUT/site.port" ] && break; sleep 0.1; done
 PORT="$(cat "$OUT/site.port")"; [ -n "$PORT" ] || setup_fail "the page's server never started (see $OUT/site.log)"
 
 URL="$(jq -r .url "$AW_UI_DRIVER_DIR/driver.json")"; TOKEN="$(cat "$AW_UI_DRIVER_DIR/driver.token")"
-call() { curl -sf -m "${3:-10}" -H "X-Ui-Driver-Token: $TOKEN" -H 'Content-Type: application/json' -d "$2" "$URL/v1/$1"; }
+# ask <what> <verb> <body>: no answer in 10 s is the freeze; an answer that is no 200 is a broken check, never a freeze.
+ask() {
+  local code rc
+  code="$(curl -s -m 10 -o "$OUT/answer.json" -w '%{http_code}' -H "X-Ui-Driver-Token: $TOKEN" -H 'Content-Type: application/json' -d "$3" "$URL/v1/$2")"; rc=$?
+  [ "$rc" -ne 28 ] || fail "round $round: the app froze (no answer to $1 in 10 s)"
+  [ "$rc" -eq 0 ] || fail "round $round: the app is gone (curl $rc at $1)"
+  [ "$code" = 200 ] || setup_fail "$1 was refused ($code): $(head -c 300 "$OUT/answer.json")"
+}
 FIELD='"selector":{"name":"Address of an app on this computer"}'
 SURFACE='"selector":{"name":"The app'"'"'s page"}'
+WEB='"selector":{"type":"NativeWebView"}'
 
 "$DRIVER" wait-for --text Skip --state visible --wait-ms 15000 >/dev/null 2>&1 && "$DRIVER" click --text Skip >/dev/null 2>&1   # the first-run tour lies over a fresh home
 sleep 1
@@ -46,16 +54,15 @@ sleep 1
 "$DRIVER" wait-for --name "Address of an app on this computer" --state visible --wait-ms 20000 >/dev/null 2>&1 || setup_fail "the Workshop never opened"
 
 for round in $(seq 1 "${ROUNDS:-5}"); do
-  call type "{$FIELD,\"text\":\"localhost:$PORT\",\"replace\":true}" >/dev/null || fail "round $round: the app no longer takes an address"
-  call key "{$FIELD,\"chord\":\"Enter\"}" >/dev/null || fail "round $round: the app no longer takes Enter"
+  ask "an address" type "{$FIELD,\"text\":\"localhost:$PORT\",\"replace\":true}"
+  ask "Enter" key "{$FIELD,\"chord\":\"Enter\"}"
   "$DRIVER" wait-for --name "The app's page" --state visible --wait-ms 20000 >/dev/null 2>&1 || setup_fail "no web page (is WebKitGTK installed?)"
   sleep 1
-  call click "{$SURFACE}" >/dev/null || fail "round $round: the app froze (no answer to a click in 10 s)"   # the keys go to the web page
   end=$((SECONDS + 8))
   while [ "$SECONDS" -lt "$end" ]; do
-    call hover "{$SURFACE}" 10 >/dev/null || fail "round $round: the app froze (no answer to a pointer move in 10 s)"
-    call key '{"chord":"A"}' 10 >/dev/null || fail "round $round: the app froze (no answer to a key in 10 s)"
-    call hover "{$FIELD}" 10 >/dev/null || fail "round $round: the app froze (no answer to a pointer move in 10 s)"
+    ask "a pointer move" hover "{$SURFACE}"
+    ask "a key" key "{$WEB,\"chord\":\"A\"}"
+    ask "a pointer move" hover "{$FIELD}"
   done
 done
 echo "PASS: the app answered through ${ROUNDS:-5} rounds of loading frames, moves and keys"

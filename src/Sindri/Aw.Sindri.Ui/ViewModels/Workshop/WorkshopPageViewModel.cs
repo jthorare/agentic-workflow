@@ -22,11 +22,15 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     private Task _closing = Task.CompletedTask;
     private Uri? _address;
     private string _shownWords = string.Empty;
+    private volatile int _remotePort;
     private bool _isShown;
     private bool _isEnding;
 
     /// <summary>Raised when the Workshop shows again.</summary>
     internal event EventHandler? Shown;
+
+    /// <summary>Raised before an address opens: the time to say which ports are Sindri's own.</summary>
+    internal event EventHandler? Opening;
 
     /// <summary>The address as typed; it follows the page, unless a person is changing it.</summary>
     public string AddressText { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
@@ -151,9 +155,18 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         }
     }
 
-    /// <summary>Says which port the running Sindri opens for other computers; it is no app to show here either.</summary>
+    /// <summary>Says which port the running Sindri opens for other computers. It is no app to show here either, so a page that shows it goes.</summary>
     /// <param name="port">The port.</param>
-    internal void SetRemotePort(int port) => throw new NotSupportedException($"{sindri is null}, {port.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+    internal void SetRemotePort(int port)
+    {
+        _remotePort = port;
+        if (Page is not null && _address is { } address && IsOwn(address))
+        {
+            TakeOut();
+            ShowAll();
+            Say(Labels.WorkshopOwn);
+        }
+    }
 
     /// <summary>Takes the web page out for good, before the window closes.</summary>
     /// <returns>A task that ends once the engine let every page go. It needs no UI thread.</returns>
@@ -169,6 +182,14 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     {
         if (_engine is null)
         {
+            return;
+        }
+
+        Opening?.Invoke(this, EventArgs.Empty);
+        if (IsOwn(address))
+        {
+            ShowAll();
+            Say(Labels.WorkshopOwn);
             return;
         }
 
@@ -204,14 +225,8 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         _closing = Task.WhenAll(_closing, page.Close());
     }
 
-    private bool MayOpen(Uri address)
-    {
-        if (LocalAddress.IsLocal(address) || _emptyFrames.Contains(address.AbsoluteUri, StringComparer.Ordinal))
-        {
-            return true;
-        }
+    // The engine asks on a thread of its own: this only reads.
+    private bool MayOpen(Uri address) => (LocalAddress.IsLocal(address) && !IsOwn(address)) || _emptyFrames.Contains(address.AbsoluteUri, StringComparer.Ordinal);
 
-        Say(Labels.WorkshopRefused(address));
-        return false;
-    }
+    private bool IsOwn(Uri address) => LocalAddress.IsLocal(address) && (address.Port == _remotePort || address.Port == sindri?.Invoke()?.Port);
 }

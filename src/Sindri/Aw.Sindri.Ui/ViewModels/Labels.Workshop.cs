@@ -51,6 +51,15 @@ internal static partial class Labels
     /// <summary>A typed text that is no address.</summary>
     internal const string WorkshopNoAddress = "Type an address, such as localhost:5173.";
 
+    /// <summary>The address of the running Sindri, typed or wanted by a page.</summary>
+    internal const string WorkshopOwn = "That address is Sindri itself. The Workshop shows other apps.";
+
+    /// <summary>A page that wants to go to an address that is none.</summary>
+    internal const string WorkshopUnreadable = "The page wanted to open an address that Sindri can't read.";
+
+    /// <summary>A page that calls alert, confirm or prompt.</summary>
+    internal const string WorkshopBox = "The page wanted to show a message box. The Workshop doesn't show those, so the page got the answer Cancel.";
+
     /// <summary>A page whose process ended.</summary>
     internal const string WorkshopCrashedTitle = "The page stopped";
 

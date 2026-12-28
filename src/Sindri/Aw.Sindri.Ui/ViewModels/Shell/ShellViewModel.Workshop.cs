@@ -27,7 +27,8 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Workshop))]
     private void InitWorkshop(IWebEngine? engine)
     {
-        Workshop = new WorkshopPageViewModel(engine, _clock);
+        Workshop = new WorkshopPageViewModel(engine, _clock, () => Health.ApiUrl());
+        Workshop.Opening += (_, _) => _ = ReadRemotePort(CancellationToken.None);
         PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(IsWorkshop), StringComparison.Ordinal))
@@ -35,6 +36,21 @@ internal sealed partial class ShellViewModel
                 ShowWorkshop();
             }
         };
+    }
+
+    // Read at each address that opens: the port can change while Sindri runs. What can't be read leaves the last port known.
+    private async Task ReadRemotePort(CancellationToken cancellationToken)
+    {
+        if (Health.ApiUrl() is not { } url)
+        {
+            return;
+        }
+
+        var status = await _api.RemoteStatus(url, cancellationToken).ConfigureAwait(true);
+        if (!status.IsError)
+        {
+            Workshop.SetRemotePort(status.Value.RemotePort);
+        }
     }
 
     private void ShowWorkshop() => Workshop.SetShown(IsWorkshop && _windowShown);

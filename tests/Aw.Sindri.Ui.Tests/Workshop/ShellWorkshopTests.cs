@@ -68,7 +68,12 @@ public sealed class ShellWorkshopTests
     {
         _server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, """{"enabled":true,"listening":true,"closedReason":null,"remotePort":7423,"tunnel":"","devices":[]}""");
         var shell = await OnWorkshop();
-        await shell.Health.Refresh(Token);
+        _ = shell.Run(Token);
+        for (var i = 0; i < 400 && shell.Health.ApiUrl() is null; i++)
+        {
+            await Task.Delay(25, Token);
+        }
+
         var own = Assert.IsType<Uri>(shell.Health.ApiUrl()).Port;
 
         foreach (var port in new[] { own, 7423 })

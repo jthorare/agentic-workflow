@@ -24,6 +24,12 @@ internal static partial class WebKitGtk
     internal delegate int LoadFailed(nint page, int step, nint address, nint error, nint data);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    internal delegate int PolicyAsked(nint page, nint decision, int type, nint data);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    internal delegate int BoxAsked(nint page, nint box, nint data);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void Destroyed(nint data, nint closure);
 
     /// <summary>The engine's library names, in the order Avalonia's web view tries them: both must load the same one.</summary>
@@ -43,6 +49,33 @@ internal static partial class WebKitGtk
 
     [LibraryImport(Library, EntryPoint = "webkit_web_view_go_forward")]
     internal static partial void GoForward(nint page);
+
+    [LibraryImport(Library, EntryPoint = "webkit_web_view_load_uri")]
+    internal static partial void Load(nint page, nint address);
+
+    [LibraryImport(Library, EntryPoint = "webkit_navigation_policy_decision_get_navigation_action")]
+    internal static partial nint Action(nint decision);
+
+    [LibraryImport(Library, EntryPoint = "webkit_navigation_action_get_request")]
+    internal static partial nint Request(nint action);
+
+    [LibraryImport(Library, EntryPoint = "webkit_uri_request_get_uri")]
+    internal static partial nint RequestAddress(nint request);
+
+    [LibraryImport(Library, EntryPoint = "webkit_policy_decision_ignore")]
+    internal static partial void Ignore(nint decision);
+
+    [LibraryImport(Library, EntryPoint = "webkit_script_dialog_get_dialog_type")]
+    internal static partial int BoxType(nint box);
+
+    [LibraryImport(Library, EntryPoint = "webkit_script_dialog_confirm_set_confirmed")]
+    internal static partial void Confirm(nint box, int confirmed);
+
+    [LibraryImport(GObject, EntryPoint = "g_signal_connect_data", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial nuint Connect(nint page, string signal, PolicyAsked handler, nint data, Destroyed destroyed, int flags);
+
+    [LibraryImport(GObject, EntryPoint = "g_signal_connect_data", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial nuint Connect(nint page, string signal, BoxAsked handler, nint data, Destroyed destroyed, int flags);
 
     [LibraryImport(GObject, EntryPoint = "g_signal_connect_data", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial nuint Connect(nint page, string signal, LoadChanged handler, nint data, Destroyed destroyed, int flags);

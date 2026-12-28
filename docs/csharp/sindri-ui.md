@@ -1085,12 +1085,17 @@ The palette and System's Workshop link open the page. You type an address, and t
 
 - **Addresses.** `LocalAddress` allows `http` and `https` on `localhost`, `127.0.0.1` and `[::1]`. A port alone means `localhost`. The page
   asks it before every navigation: a link, a redirect, a frame and a new window. It cancels any other address and names the site in one line.
+  Both ports of the running Sindri are refused too.
 - **Ports.** `IWebEngine` says what to install and opens an `IWebPage`. The tests use `FakeWebEngine`. The desktop head has `SystemWebEngine`,
   the only code that uses `Avalonia.Controls.WebView`. What the page's scripts send is never read.
 - **Offscreen.** On Linux the engine draws into a picture, so sheets and the palette lie over the page. `aw-ui-driver screenshot` shows that
   picture black. Use a screen grab for proof.
 - **Failures.** The package reports every load on Linux as a success. `GtkPageSignals` listens to WebKitGTK's own `load-failed` signal.
-- **Threads.** GTK's thread waits for the UI thread at each navigation. UI code must never wait for GTK's thread: use `GtkThread.Run`.
+- **Threads.** The UI thread waits for GTK's thread at each pointer move and key, inside the package. So GTK's thread must never wait for the UI
+  thread. `GtkPageSignals` answers `decide-policy` on GTK's thread. On Linux nothing subscribes to the package's `NavigationStarted` and
+  `NewWindowRequested`: those wait. `tests/ui-checks/workshop-freeze.sh` goes red when they come back.
+- **Message boxes.** `alert`, `confirm` and `prompt` get the answer Cancel, and one line says so. `window.open` from a script does
+  nothing; a link with a target opens in the same page. A file field opens the computer's file window.
 - **End.** The web page leaves the window when you go to another page, hide the window or quit. Then the engine's processes end. A page still
   in the window when it closes can crash the app. When you come back, the last address loads again. Cookies and stored data don't survive this.
 - **Needs.** Linux needs WebKitGTK (`libwebkit2gtk-4.1-0` on Ubuntu). Without it the page says so, and the rest of the app works.

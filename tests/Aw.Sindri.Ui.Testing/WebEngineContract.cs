@@ -43,9 +43,13 @@ public abstract class WebEngineContract
             return false;
         });
 
+        List<WebPageEventArgs> told = [];
+        page.Changed += (_, e) => told.Add(e);
+
         page.Go(new Uri("http://example.test/"));
 
         Expect.True(asked.Count == 1);
+        Expect.True(told is [{ Step: WebPageStep.Refused, Address.Host: "example.test" }]);
         await page.Close().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
     });
 }
