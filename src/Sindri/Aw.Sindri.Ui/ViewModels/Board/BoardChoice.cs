@@ -10,7 +10,13 @@ internal sealed class BoardChoice(string id) : ObservableObject
     public string Id { get; } = id;
 
     /// <summary>The board's name, cleaned; with its repo when another board has the same name.</summary>
-    public string Name { get; set => Set(ref field, value); } = string.Empty;
+    public string Name { get; set { Set(ref field, value); OnChanged(nameof(DisplayName)); } } = string.Empty;
+
+    /// <summary>The board's icon, cleaned; empty when none is set.</summary>
+    public string Icon { get; set { Set(ref field, value); OnChanged(nameof(DisplayName)); } } = string.Empty;
+
+    /// <summary>The icon and the name, or the name alone.</summary>
+    public string DisplayName => Icon.Length > 0 ? $"{Icon} {Name}" : Name;
 
     /// <summary>The board's GitHub repo, or empty for a local board.</summary>
     public string Repo { get; set => Set(ref field, value); } = string.Empty;

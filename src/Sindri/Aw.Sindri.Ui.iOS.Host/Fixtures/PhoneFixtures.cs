@@ -38,6 +38,9 @@ internal static class PhoneFixtures
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["6b-boards-left-behind"] = () => PhoneCardFixtures.LeftBehind(Home(LinkState.Connected(7415))),
+        ["6c-boards-icons"] = () => Home(LinkState.Connected(7415), sample: new Sample(Icons: true)),
+        ["6d-boards-family"] = () => Home(LinkState.Connected(7415), sample: new Sample(Family: true)),
+        ["6e-boards-details"] = () => Home(LinkState.Connected(7415), sample: new Sample(Details: true, Replies: PhoneCardFixtures.Terminal)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
         ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)),
         ["7d-needs-you-refused"] = () => PhoneQuestionFixtures.Refused(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)), "That question has changed. Read it again, then answer."),
@@ -142,7 +145,7 @@ internal static class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up");
+    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool Icons = false, bool Family = false, bool Details = false);
 
     // A page over the tabs.
     private static HomeViewModel Over(PhonePage page)
@@ -168,7 +171,7 @@ internal static class PhoneFixtures
     {
         sample ??= new Sample();
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
-        var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies, sample.Lanes)), new NoToken(), TimeProvider.System);
+        var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies, sample.Lanes, sample.Icons) { Family = sample.Family, Details = sample.Details }), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
         var home = new HomeViewModel(_studio, Wait, Skip, show =>
@@ -226,7 +229,7 @@ internal static class PhoneFixtures
     }
 
     // Sindri's answers to the tabs, with made-up cards like the mockups'.
-    private sealed class Canned(bool empty, bool offers, string replies, string lanes) : HttpMessageHandler
+    private sealed class Canned(bool empty, bool offers, string replies, string lanes, bool icons) : HttpMessageHandler
     {
         private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
@@ -235,6 +238,12 @@ internal static class PhoneFixtures
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(request.RequestUri?.AbsolutePath.EndsWith("/reply", StringComparison.Ordinal) == true ? HttpStatusCode.BadRequest : HttpStatusCode.OK) { Content = new StringContent(Answer(request.RequestUri?.AbsolutePath ?? string.Empty), Encoding.UTF8, "application/json") });
+
+        // the first card's issue has subtasks and is one itself
+        public bool Family { get; init; }
+
+        // the first card is hands-off and has a priority, a due date that has passed and more labels than show
+        public bool Details { get; init; }
 
         private string Answer(string path) => (empty, path) switch
         {
@@ -247,9 +256,13 @@ internal static class PhoneFixtures
             (_, "/sindri/agents/wake/cancel") => PhoneCardFixtures.Cancelled,
             (_, "/sindri/agents/wake") => PhoneSeatFixtures.Woke,
             _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
+            // a wide emoji, two letters, a board without an icon, and two boards of one long name that their repos tell apart
+            (_, "/sindri/boards") when icons => """{"boards":[{"id":"brd_1","name":"Sprint","icon":"\ud83d\ude80"},{"id":"brd_2","name":"Payments and billing follow-ups","repo":"acme-platform-engineering/payments-and-billing-service","icon":"QA"},{"id":"brd_3","name":"Payments and billing follow-ups","repo":"acme/shop"}]}""",
             (_, "/sindri/needs-you") when offers => PhoneQuestionFixtures.Offers(AsOf),
-            _ => Body(path),
+            _ => Shown(path),
         };
+
+        private string Shown(string path) => PhoneCardFixtures.Saved(Body(path), Family, Details);
 
         private static string Card(string id, string title, string key, string pr, string ci) =>
             $$$"""{"card":{"id":"{{{id}}}","column":"In Progress","title":"{{{title}}}","issueKey":"{{{key}}}","version":1},{{{PhoneCardFixtures.RunOf(id)}}}"pr":{"pr":"{{{pr}}}","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"{{{ci}}}","radar":{{{(string.Equals(id, "card_1", StringComparison.Ordinal) ? "\"ready_merge\"" : "null")}}},"conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}""";

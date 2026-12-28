@@ -106,4 +106,18 @@ internal static class PhoneCardFixtures
     // why: times are taken from now, so the frame shows a fresh figure with a reset still to come
     internal static string Limits(DateTimeOffset now) =>
         $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":"{{{now.AddMinutes(-5):O}}}","windows":[{"name":"5h","usedPct":41,"resetsAt":"{{{now.AddHours(2):O}}}"},{"name":"weekly","usedPct":12,"resetsAt":"{{{now.AddDays(3):O}}}"}]}]}""";
+
+    // only the board's answer holds card_1, so every other answer stays as it is
+    internal static string Saved(string answer, bool family, bool details)
+    {
+        const string Card = "\"card\":{\"id\":\"card_1\",";
+        if (details)
+        {
+            answer = answer.Replace(Card, Card + "\"handsOff\":true,\"priority\":\"Urgent\",\"due\":\"2020-01-31\",\"labels\":\"backend, needs a second look before release, export, flaky, docs\",", StringComparison.Ordinal);
+        }
+
+        return family
+            ? answer.Replace("{" + Card, "{\"partOf\":\"AW-400\",\"subtasks\":{\"done\":2,\"total\":5,\"children\":[]}," + Card, StringComparison.Ordinal)
+            : answer;
+    }
 }

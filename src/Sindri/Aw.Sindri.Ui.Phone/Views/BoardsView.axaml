@@ -13,7 +13,7 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PhoneChoice">
-                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" AutomationProperties.Name="{Binding Spoken}" Command="{Binding Open}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -53,9 +53,12 @@
   <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
   <v:TapNoteView DataContext="{Binding Refused}" />
   <!-- The gap keeps the list's scroll bar off the card beside it. -->
-  <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8" RowDefinitions="Auto,*">
+  <Grid x:Name="Sides" ColumnDefinitions="2*,3*" ColumnSpacing="8" RowDefinitions="Auto,*">
+  <!-- Tall pills scroll on their own, so that the list under them keeps its room. -->
   <Panel x:Name="SplitPills" Grid.ColumnSpan="2">
-    <ContentControl Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+    <ScrollViewer x:Name="PillScroll" HorizontalScrollBarVisibility="Disabled" MaxHeight="{Binding #Sides.Bounds.Height, Converter={x:Static v:BoardsView.PillRoom}}">
+      <ContentControl Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+    </ScrollViewer>
   </Panel>
   <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
     <StackPanel Margin="16,0,16,16" Spacing="12">

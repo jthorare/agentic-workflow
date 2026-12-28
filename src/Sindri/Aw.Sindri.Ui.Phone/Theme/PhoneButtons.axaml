@@ -93,9 +93,10 @@
   <Style Selector="Button.phone.row TextBlock"><Setter Property="TextAlignment" Value="Left" /></Style>
   <Style Selector="Button.phone.pill">
     <Setter Property="MinHeight" Value="44" />
-    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="Padding" Value="14,6" />
     <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+    <!-- Half of the 44 of one line. A fixed radius: with Radius.Pill the border of a pill of several lines crosses its words. -->
+    <Setter Property="CornerRadius" Value="22" />
     <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
   </Style>
