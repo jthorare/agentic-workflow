@@ -18,6 +18,9 @@ internal sealed record PhoneTabContext(
     /// <summary>Gets the folder that keeps what was typed into chats and not sent, or null on a phone that keeps none.</summary>
     public string? ChatFolder { get; init; }
 
+    /// <summary>Gets what has VoiceOver speak a sentence once.</summary>
+    public Action<string> Announce { get; init; } = static _ => { };
+
     /// <summary>Gets the way to a question in Needs You.</summary>
     public NeedsYouDoor NeedsYou { get; } = new();
 }

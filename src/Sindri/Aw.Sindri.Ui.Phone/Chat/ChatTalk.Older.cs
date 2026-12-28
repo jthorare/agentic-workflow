@@ -26,6 +26,9 @@ internal sealed partial class ChatTalk
     /// <summary>Gets what reads the messages before a place; null leaves older messages to the computer.</summary>
     internal Func<long, string, CancellationToken, Task<Result<MateMessagesView>>>? ReadOlder { get; init; }
 
+    /// <summary>Gets or sets what has VoiceOver speak what a read that a person asked for has brought.</summary>
+    internal Action<string>? Announce { get; set; }
+
     /// <summary>Gets the line above the first message when older ones can't be shown, or null.</summary>
     public string? Start { get; private set => Set(ref field, value); }
 
@@ -69,6 +72,14 @@ internal sealed partial class ChatTalk
             await done.CancelAsync().ConfigureAwait(true);
             await slow.ConfigureAwait(true);
         }
+    }
+
+    /// <summary>A person asked for older messages by a press, not by scrolling: reads them.</summary>
+    /// <returns>When the answer is in.</returns>
+    internal Task LoadAsked()
+    {
+        AllowOlder();
+        return LoadOlder();
     }
 
     /// <summary>A person pressed the note or scrolled again, so a read that failed is tried once more.</summary>

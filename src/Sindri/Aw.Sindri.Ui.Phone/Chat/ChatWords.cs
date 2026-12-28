@@ -21,6 +21,7 @@ internal static partial class ChatWords
 
     /// <summary>After many empty answers in a row a press or the next scroll reads on.</summary>
     internal const string OlderPaused = "Load older messages";
+    internal const string NoOlder = "No older messages";
     internal const string NotSent = "Not sent: ";
     internal const string Nothing = "Nothing said yet.";
     internal const string TryRefused = "This try was refused: ";

@@ -37,6 +37,11 @@ internal sealed class PhoneSystem : IPhoneSystem
         UIApplication.SharedApplication.OpenUrl(settings, new UIApplicationOpenUrlOptions(), completion: null);
     }
 
+    /// <inheritdoc />
+    public void Announce(string words)
+    {
+    }
+
     // iOS tells the path at the start and on each change of it, also one that changes nothing for a tunnel.
     private void Changed(NWPath path)
     {
