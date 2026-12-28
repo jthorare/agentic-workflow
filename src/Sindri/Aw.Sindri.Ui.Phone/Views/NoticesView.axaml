@@ -35,6 +35,7 @@
         </Border>
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding HasRows}" Text="The text goes through Apple. It only says how many questions wait. It never names a repo, a card or the question." />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding HasRows}" Text="A question you answer within 20 seconds sends nothing." />
+        <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding HasRows}" Text="A Focus mode can keep the phone silent, unless you allow Sindri in it. Needs You still lists what waits." />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" Text="Add a computer to get notifications from it." />
         <Button Classes="phone nav" Content="Try again" Command="{Binding TryAgain}" IsVisible="{Binding CanTryAgain}" />
       </StackPanel>
