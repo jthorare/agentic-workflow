@@ -1,1 +1,55 @@
 #nullable enable
+Aw.Sindri.Core.PhonePush.IPhonePush
+Aw.Sindri.Core.PhonePush.IPhonePush.Send(Aw.Sindri.Core.PhonePush.PushAddress! address, Aw.Sindri.Core.PhonePush.PushNote! note, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.PhonePush.PushOutcome!>
+Aw.Sindri.Core.PhonePush.PushEnvironment
+Aw.Sindri.Core.PhonePush.PushEnvironment.Sandbox = 0 -> Aw.Sindri.Core.PhonePush.PushEnvironment
+Aw.Sindri.Core.PhonePush.PushEnvironment.Production = 1 -> Aw.Sindri.Core.PhonePush.PushEnvironment
+Aw.Sindri.Core.PhonePush.PushResult
+Aw.Sindri.Core.PhonePush.PushResult.Sent = 0 -> Aw.Sindri.Core.PhonePush.PushResult
+Aw.Sindri.Core.PhonePush.PushResult.Gone = 1 -> Aw.Sindri.Core.PhonePush.PushResult
+Aw.Sindri.Core.PhonePush.PushResult.Failed = 2 -> Aw.Sindri.Core.PhonePush.PushResult
+Aw.Sindri.Core.PhonePush.PushResult.Off = 3 -> Aw.Sindri.Core.PhonePush.PushResult
+Aw.Sindri.Core.PhonePush.PushAddress
+Aw.Sindri.Core.PhonePush.PushAddress.<Clone>$() -> Aw.Sindri.Core.PhonePush.PushAddress!
+Aw.Sindri.Core.PhonePush.PushAddress.Deconstruct(out string! DeviceToken, out Aw.Sindri.Core.PhonePush.PushEnvironment Environment) -> void
+Aw.Sindri.Core.PhonePush.PushAddress.Equals(Aw.Sindri.Core.PhonePush.PushAddress? other) -> bool
+Aw.Sindri.Core.PhonePush.PushAddress.PushAddress(string! DeviceToken, Aw.Sindri.Core.PhonePush.PushEnvironment Environment) -> void
+override Aw.Sindri.Core.PhonePush.PushAddress.Equals(object? obj) -> bool
+override Aw.Sindri.Core.PhonePush.PushAddress.GetHashCode() -> int
+override Aw.Sindri.Core.PhonePush.PushAddress.ToString() -> string!
+static Aw.Sindri.Core.PhonePush.PushAddress.operator !=(Aw.Sindri.Core.PhonePush.PushAddress? left, Aw.Sindri.Core.PhonePush.PushAddress? right) -> bool
+static Aw.Sindri.Core.PhonePush.PushAddress.operator ==(Aw.Sindri.Core.PhonePush.PushAddress? left, Aw.Sindri.Core.PhonePush.PushAddress? right) -> bool
+Aw.Sindri.Core.PhonePush.PushAddress.DeviceToken.get -> string!
+Aw.Sindri.Core.PhonePush.PushAddress.DeviceToken.init -> void
+Aw.Sindri.Core.PhonePush.PushAddress.Environment.get -> Aw.Sindri.Core.PhonePush.PushEnvironment
+Aw.Sindri.Core.PhonePush.PushAddress.Environment.init -> void
+Aw.Sindri.Core.PhonePush.PushNote
+Aw.Sindri.Core.PhonePush.PushNote.<Clone>$() -> Aw.Sindri.Core.PhonePush.PushNote!
+Aw.Sindri.Core.PhonePush.PushNote.Deconstruct(out int Waiting, out string! Tap) -> void
+Aw.Sindri.Core.PhonePush.PushNote.Equals(Aw.Sindri.Core.PhonePush.PushNote? other) -> bool
+Aw.Sindri.Core.PhonePush.PushNote.PushNote(int Waiting, string! Tap) -> void
+override Aw.Sindri.Core.PhonePush.PushNote.Equals(object? obj) -> bool
+override Aw.Sindri.Core.PhonePush.PushNote.GetHashCode() -> int
+override Aw.Sindri.Core.PhonePush.PushNote.ToString() -> string!
+static Aw.Sindri.Core.PhonePush.PushNote.operator !=(Aw.Sindri.Core.PhonePush.PushNote? left, Aw.Sindri.Core.PhonePush.PushNote? right) -> bool
+static Aw.Sindri.Core.PhonePush.PushNote.operator ==(Aw.Sindri.Core.PhonePush.PushNote? left, Aw.Sindri.Core.PhonePush.PushNote? right) -> bool
+Aw.Sindri.Core.PhonePush.PushNote.Waiting.get -> int
+Aw.Sindri.Core.PhonePush.PushNote.Waiting.init -> void
+Aw.Sindri.Core.PhonePush.PushNote.Tap.get -> string!
+Aw.Sindri.Core.PhonePush.PushNote.Tap.init -> void
+Aw.Sindri.Core.PhonePush.PushOutcome
+Aw.Sindri.Core.PhonePush.PushOutcome.<Clone>$() -> Aw.Sindri.Core.PhonePush.PushOutcome!
+Aw.Sindri.Core.PhonePush.PushOutcome.Deconstruct(out Aw.Sindri.Core.PhonePush.PushResult Result, out string? Reason, out System.DateTimeOffset? GoneSince) -> void
+Aw.Sindri.Core.PhonePush.PushOutcome.Equals(Aw.Sindri.Core.PhonePush.PushOutcome? other) -> bool
+Aw.Sindri.Core.PhonePush.PushOutcome.PushOutcome(Aw.Sindri.Core.PhonePush.PushResult Result, string? Reason = null, System.DateTimeOffset? GoneSince = null) -> void
+override Aw.Sindri.Core.PhonePush.PushOutcome.Equals(object? obj) -> bool
+override Aw.Sindri.Core.PhonePush.PushOutcome.GetHashCode() -> int
+override Aw.Sindri.Core.PhonePush.PushOutcome.ToString() -> string!
+static Aw.Sindri.Core.PhonePush.PushOutcome.operator !=(Aw.Sindri.Core.PhonePush.PushOutcome? left, Aw.Sindri.Core.PhonePush.PushOutcome? right) -> bool
+static Aw.Sindri.Core.PhonePush.PushOutcome.operator ==(Aw.Sindri.Core.PhonePush.PushOutcome? left, Aw.Sindri.Core.PhonePush.PushOutcome? right) -> bool
+Aw.Sindri.Core.PhonePush.PushOutcome.Result.get -> Aw.Sindri.Core.PhonePush.PushResult
+Aw.Sindri.Core.PhonePush.PushOutcome.Result.init -> void
+Aw.Sindri.Core.PhonePush.PushOutcome.Reason.get -> string?
+Aw.Sindri.Core.PhonePush.PushOutcome.Reason.init -> void
+Aw.Sindri.Core.PhonePush.PushOutcome.GoneSince.get -> System.DateTimeOffset?
+Aw.Sindri.Core.PhonePush.PushOutcome.GoneSince.init -> void

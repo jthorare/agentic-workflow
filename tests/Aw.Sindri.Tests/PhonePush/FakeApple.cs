@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
-using Aw.Sindri.Host.Server;
+using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.PhonePush;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;

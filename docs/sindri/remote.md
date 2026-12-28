@@ -212,6 +212,17 @@ A computer that sleeps can't answer a phone. So Sindri keeps this computer from 
 - `sindri remote status` has a `sleep:` line while the port is open. `--json` has `sleep`: `kept-awake`, `switched-off`, `on-battery`, `no-tool` or `not-held` (the system refused the request, or Sindri has not asked yet).
 - `sindri doctor` has a `remote:sleep` row when the computer may sleep.
 
+## Notifications to the phone
+
+Sindri does not send notifications yet. The part that talks to Apple is in place, and nothing calls it.
+
+A computer that should send them needs two files in the `apns` folder of the Sindri home:
+
+1. `key.p8`: the key you make in your Apple developer account. Run `chmod 600` on it. Sindri refuses a key that others can use.
+2. `key.json`: `{"keyId":"...","teamId":"...","topic":"<the app's bundle id>"}`.
+
+A notification says only how many questions wait. It names no repo, card, computer or question. Sindri tries a busy Apple again for 10 minutes. `sindri doctor` has a `remote:push` row: off (no key), on, or why the last notification did not get through.
+
 ## Starting serve over ssh
 
 `sindri --headless` works from an ssh login.
