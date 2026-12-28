@@ -149,6 +149,7 @@ internal static class PhoneFixtures
     {
         Action<PhonePage>? show = null;
         var home = Home(LinkState.Connected(7415), shows: s => show = s);
+        // why: the home screen hands its way to show a page to the pages as it is made, above
         show!(page);
         return home;
     }

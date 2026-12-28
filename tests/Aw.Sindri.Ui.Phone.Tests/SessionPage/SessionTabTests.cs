@@ -1,10 +1,10 @@
+using Avalonia.Headless;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.SessionPage;
-using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 using static Aw.Sindri.Ui.Phone.Tests.SessionPage.FakeSession;
@@ -12,14 +12,14 @@ using static Aw.Sindri.Ui.Phone.Tests.SessionPage.FakeSession;
 namespace Aw.Sindri.Ui.Phone.Tests.SessionPage;
 
 /// <summary>The page of one agent's session (issue 7040): what shows in each state, and that text that was not sent stays and never leaves by itself.</summary>
-[Lane(TestLane.Unit)]
+[Lane(TestLane.Integration)]
 public sealed class SessionTabTests
 {
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly FakeSession _computer = new();
 
     [Fact]
-    public void Closed_it_is_the_chat_and_the_terminal_is_one_tap_away() => UiPump.Run(async () =>
+    public Task Closed_it_is_the_chat_and_the_terminal_is_one_tap_away() => OnUi(async () =>
     {
         var page = Page();
 
@@ -35,7 +35,7 @@ public sealed class SessionTabTests
     });
 
     [Fact]
-    public void Open_both_stand_side_by_side_without_a_switch() => UiPump.Run(async () =>
+    public Task Open_both_stand_side_by_side_without_a_switch() => OnUi(async () =>
     {
         var page = Page();
 
@@ -51,7 +51,7 @@ public sealed class SessionTabTests
     [Theory]
     [InlineData("antigravity")]
     [InlineData("cursor")]
-    public void An_agent_without_a_transcript_is_its_terminal_alone(string provider) => UiPump.Run(async () =>
+    public Task An_agent_without_a_transcript_is_its_terminal_alone(string provider) => OnUi(async () =>
     {
         var page = Page(provider);
 
@@ -61,7 +61,7 @@ public sealed class SessionTabTests
     });
 
     [Fact]
-    public void Before_the_agent_has_started_the_terminal_shows_and_the_chat_comes_by_itself() => UiPump.Run(async () =>
+    public Task Before_the_agent_has_started_the_terminal_shows_and_the_chat_comes_by_itself() => OnUi(async () =>
     {
         _computer.Now = NoChat();
         var page = Page();
@@ -77,19 +77,19 @@ public sealed class SessionTabTests
     });
 
     [Fact]
-    public void A_question_of_the_agent_turns_send_off() => UiPump.Run(async () =>
+    public Task A_question_of_the_agent_turns_send_off() => OnUi(async () =>
     {
         _computer.Now = View("asking", Said(1, "mate", "Push?"));
         var page = Page();
         page.Chat.Draft = "yes";
 
         Assert.False(page.Chat.CanSend);
-        Assert.True(page is { OffersTerminal: true, ChatLeads: "asks" });
+        Assert.Equal((true, "asks"), (page.OffersTerminal, page.ChatLeads));
         await Task.CompletedTask;
     });
 
     [Fact]
-    public void A_session_that_takes_no_messages_is_read_only() => UiPump.Run(async () =>
+    public Task A_session_that_takes_no_messages_is_read_only() => OnUi(async () =>
     {
         _computer.Now = new SessionRead(new MateMessagesView("a", "idle", [Said(1, "mate", "Ready.")]), CanSend: false);
         var page = Page();
@@ -100,18 +100,18 @@ public sealed class SessionTabTests
     });
 
     [Fact]
-    public void An_ended_session_keeps_its_messages_and_loses_the_box() => UiPump.Run(async () =>
+    public Task An_ended_session_keeps_its_messages_and_loses_the_box() => OnUi(async () =>
     {
         var page = Page();
         _computer.Now = View("ended");
         await Pass(5);
 
         Assert.True(page is { ShowsChat: true, ShowsBox: false });
-        Assert.Single(page.Chat.Lines);
+        _ = Assert.Single(page.Chat.Lines);
     });
 
     [Fact]
-    public void Away_says_from_when_and_dims_the_messages() => UiPump.Run(async () =>
+    public Task Away_says_from_when_and_dims_the_messages() => OnUi(async () =>
     {
         _clock.SetLocalTimeZone(TimeZoneInfo.Utc);
         var page = Page();
@@ -124,7 +124,7 @@ public sealed class SessionTabTests
     });
 
     [Fact]
-    public void A_message_that_waits_for_the_agent_is_counted() => UiPump.Run(async () =>
+    public Task A_message_that_waits_for_the_agent_is_counted() => OnUi(async () =>
     {
         _computer.Now = View("working", Said(1, "mate", "On it."));
         var page = Page();
@@ -134,9 +134,9 @@ public sealed class SessionTabTests
     });
 
     [Fact]
-    public void A_refused_text_goes_back_into_the_box_with_the_reason() => UiPump.Run(async () =>
+    public Task A_refused_text_goes_back_into_the_box_with_the_reason() => OnUi(async () =>
     {
-        _computer.Answer = static _ => new Error("SND-MATE-013", ErrorKind.Refused, "the box holds another text");
+        _computer.Answer = static _ => new Error("SND-MATE-013", ErrorKind.Conflict, "the box holds another text");
         var page = Page();
 
         await Say(page, "go on");
@@ -149,7 +149,7 @@ public sealed class SessionTabTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void An_unclear_one_says_so_and_a_tap_sends_the_same_id(bool lost) => UiPump.Run(async () =>
+    public Task An_unclear_one_says_so_and_a_tap_sends_the_same_id(bool lost) => OnUi(async () =>
     {
         _computer.Answer = lost ? static _ => SindriUiErrors.Unreachable.With("the link dropped") : static b => new MateMessageResult(b.Id, "uncertain");
         var page = Page();
@@ -159,7 +159,7 @@ public sealed class SessionTabTests
         Assert.Contains("May have arrived", bubble.Caption, StringComparison.Ordinal);
         Assert.Equal("1 message may have arrived", page.BoxLine);
         await Pass(60);
-        Assert.Single(_computer.Sent);
+        _ = Assert.Single(_computer.Sent);
 
         await bubble.Retry.Run();
 
@@ -168,7 +168,7 @@ public sealed class SessionTabTests
     });
 
     [Fact]
-    public void Typed_text_is_there_again_after_the_app_ended() => UiPump.Run(async () =>
+    public Task Typed_text_is_there_again_after_the_app_ended() => OnUi(async () =>
     {
         Page().Chat.Draft = "half a sentence";
 
@@ -180,7 +180,7 @@ public sealed class SessionTabTests
     });
 
     [Fact]
-    public void A_message_on_its_way_when_the_app_ended_waits_for_a_tap() => UiPump.Run(async () =>
+    public Task A_message_on_its_way_when_the_app_ended_waits_for_a_tap() => OnUi(async () =>
     {
         _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
         // why: history holds the same words from long before, which must not count as this message
@@ -192,13 +192,13 @@ public sealed class SessionTabTests
 
         var bubble = again.Chat.Lines.OfType<ChatBubble>().Last();
         Assert.Contains("May have arrived", bubble.Caption, StringComparison.Ordinal);
-        Assert.Single(_computer.Sent);
+        _ = Assert.Single(_computer.Sent);
         await bubble.Retry.Run();
         Assert.Equal(_computer.Sent[0].Id, _computer.Sent[1].Id);
     });
 
     [Fact]
-    public void A_kept_message_that_the_transcript_holds_is_done() => UiPump.Run(async () =>
+    public Task A_kept_message_that_the_transcript_holds_is_done() => OnUi(async () =>
     {
         _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
         await Say(Page(), "go on");
@@ -206,9 +206,18 @@ public sealed class SessionTabTests
 
         var again = Page();
 
-        Assert.Single(again.Chat.Lines);
+        _ = Assert.Single(again.Chat.Lines);
         Assert.Empty(_computer.Kept!.Messages);
     });
+
+    // why: the fake terminal's screen is a control, which only the UI thread of the headless tests may make
+    private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SessionTabTests).Assembly).Dispatch(
+        async () =>
+        {
+            await body().ConfigureAwait(true);
+            return true;
+        },
+        TestContext.Current.CancellationToken);
 
     private static async Task Say(SessionTab page, string text)
     {

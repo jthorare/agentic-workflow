@@ -10,7 +10,7 @@ public sealed class ChatFileTests : IDisposable
 {
     private static readonly KeptChat _chat = new("half", "a", "a", [new("id-1", "go on", DateTimeOffset.UnixEpoch, "May have arrived", CanRetry: true)]);
 
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "aw-chat-" + Guid.NewGuid().ToString("N"));
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "aw-chat-" + RealTime.NewGuid().ToString("N"));
 
     [Fact]
     public void A_second_start_reads_what_the_first_saved_and_each_chat_has_its_own()
@@ -29,7 +29,7 @@ public sealed class ChatFileTests : IDisposable
         var file = new ChatFile(_folder, "s1");
         file.Save(_chat);
 
-        file.Save(new KeptChat(string.Empty, null, "a", []));
+        file.Save(new KeptChat(string.Empty, TypedFor: null, "a", []));
 
         Assert.Empty(Directory.GetFiles(_folder));
     }

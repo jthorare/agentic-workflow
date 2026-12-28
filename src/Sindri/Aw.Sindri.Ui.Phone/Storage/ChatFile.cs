@@ -1,7 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Aw.Kernel;
+using Aw.Kernel.Json;
 using Aw.Sindri.Ui.Phone.Chat;
 
 namespace Aw.Sindri.Ui.Phone.Storage;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Ui.Phone.Storage;
 /// <summary>One chat's unsent text, in a file of its own.</summary>
 /// <param name="folder">The folder of all of them.</param>
 /// <param name="chat">What names this chat: the computer, the agent and the session.</param>
+[SuppressMessage("Design", "MA0182", Justification = "The way to a session page, card 11 of issue 7040, makes one.")]
 internal sealed class ChatFile(string folder, string chat) : IChatMemory
 {
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(StorageJsonContext.Default);

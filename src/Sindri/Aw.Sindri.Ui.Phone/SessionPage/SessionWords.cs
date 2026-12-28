@@ -23,7 +23,7 @@ internal static class SessionWords
         TapAgain: "This session has a new conversation. Tap Send again to send this to it.",
         Lost: Lost,
         LookThere: LookThere,
-        PlaceRefused: "SND-MATE-014")
+        PlaceRefused: "SND-CHAT-006")
     {
         RetriesUncertain = true,
     };

@@ -26,17 +26,17 @@ internal static class SessionFixtures
     /// <returns>The screens.</returns>
     internal static Dictionary<string, Func<object>> Screens(Func<PhonePage, HomeViewModel> shows) => new(StringComparer.Ordinal)
     {
-        ["12-session-chat"] = () => Screen(shows, "idle"),
-        ["12b-session-terminal"] = () => Screen(shows, "idle", then: static (_, tab) => tab.OpenTerminal.Execute(parameter: null)),
-        ["12c-session-asks"] = () => Screen(shows, "asking"),
-        ["12d-session-read-only"] = () => Screen(shows, "idle", canSend: false),
-        ["12e-session-ended"] = () => Screen(shows, "ended"),
-        ["12f-session-away"] = () => Screen(shows, "idle", then: static (home, _) => home.Follow(Aw.RemoteLink.Core.LinkState.Reconnecting(1))),
-        ["12g-session-starting"] = () => Screen(shows, "unknown", conversation: null),
-        ["12h-session-no-chat"] = () => Screen(shows, "idle", provider: "cursor"),
-        ["12i-session-may-have-arrived"] = () => Screen(shows, "idle", then: static (_, tab) => Say(tab, "and close the old branch")),
-        ["12j-session-refused"] = () => Screen(shows, "idle", refuses: true, then: static (_, tab) => Say(tab, "and close the old branch")),
-        ["12k-session-waiting"] = () => Screen(shows, "working", delivers: true, then: static (_, tab) => Say(tab, "then run the tests")),
+        ["12-session-chat"] = () => Screen(shows, new("idle")),
+        ["12b-session-terminal"] = () => Screen(shows, new("idle"), then: static (_, tab) => tab.OpenTerminal.Execute(parameter: null)),
+        ["12c-session-asks"] = () => Screen(shows, new("asking")),
+        ["12d-session-read-only"] = () => Screen(shows, new("idle", CanSend: false)),
+        ["12e-session-ended"] = () => Screen(shows, new("ended")),
+        ["12f-session-away"] = () => Screen(shows, new("idle"), then: static (home, _) => home.Follow(Aw.RemoteLink.Core.LinkState.Reconnecting(1))),
+        ["12g-session-starting"] = () => Screen(shows, new("unknown", Conversation: null)),
+        ["12h-session-no-chat"] = () => Screen(shows, new("idle", Provider: "cursor")),
+        ["12i-session-may-have-arrived"] = () => Screen(shows, new("idle"), then: static (_, tab) => Say(tab, "and close the old branch")),
+        ["12j-session-refused"] = () => Screen(shows, new("idle", Refuses: true), then: static (_, tab) => Say(tab, "and close the old branch")),
+        ["12k-session-waiting"] = () => Screen(shows, new("working", Delivers: true), then: static (_, tab) => Say(tab, "then run the tests")),
     };
 
     private static void Say(SessionTab tab, string text)
@@ -45,17 +45,19 @@ internal static class SessionFixtures
         tab.Chat.Send.Execute(parameter: null);
     }
 
-    private static HomeViewModel Screen(
-        Func<PhonePage, HomeViewModel> shows, string state, string? conversation = "a", bool canSend = true, string provider = "claude-code",
-        bool refuses = false, bool delivers = false, Action<HomeViewModel, SessionTab>? then = null)
+    private static HomeViewModel Screen(Func<PhonePage, HomeViewModel> shows, Sample sample, Action<HomeViewModel, SessionTab>? then = null)
     {
-        var view = new SessionRead(new MateMessagesView(conversation, state, conversation is null ? [] : _talk), canSend);
+        var view = new SessionRead(new MateMessagesView(sample.Conversation, sample.State, sample.Conversation is null ? [] : _talk), sample.CanSend);
+#pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var tab = new SessionTab(
-            new WallTarget(provider, "api"), new Canned(view, refuses, delivers), static () => WallFixtures.Open(columns: 40, state: null), new Nothing(), new StillClock());
+            new WallTarget(sample.Provider, "api"), new Canned(view, sample.Refuses, sample.Delivers), static () => WallFixtures.Open(columns: 40, state: null), new Nothing(), new StillClock());
+#pragma warning restore CA2000
         var home = shows(new PhonePage(Title, tab, static () => new SessionPageView()));
         then?.Invoke(home, tab);
         return home;
     }
+
+    private sealed record Sample(string State, string? Conversation = "a", bool CanSend = true, string Provider = "claude-code", bool Refuses = false, bool Delivers = false);
 
     private sealed class Nothing : IChatMemory
     {
@@ -77,7 +79,7 @@ internal static class SessionFixtures
         {
             if (refuses)
             {
-                return Task.FromResult<Result<MateMessageResult>>(new Error("SND-MATE-013", ErrorKind.Refused, "the box on the computer holds another text"));
+                return Task.FromResult<Result<MateMessageResult>>(new Error("SND-MATE-013", ErrorKind.Conflict, "the box on the computer holds another text"));
             }
 
             return Task.FromResult(delivers

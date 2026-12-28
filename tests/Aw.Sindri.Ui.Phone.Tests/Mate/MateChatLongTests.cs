@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
+using Aw.Sindri.Ui.Phone.Mate;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
@@ -72,7 +73,7 @@ public sealed class MateChatLongTests
 
     private ChatLines Lines(int count)
     {
-        var lines = new ChatLines(_clock, Aw.Sindri.Ui.Phone.Mate.MateChatWords.Subject);
+        var lines = new ChatLines(_clock, MateChatWords.Subject);
         _ = lines.Take([.. Enumerable.Range(1, count).Select(static i => new MateMessageView(i, "mate", KnownInstants.Epoch, Text(i)))], after: null);
         return lines;
     }

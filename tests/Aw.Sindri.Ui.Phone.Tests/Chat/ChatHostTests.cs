@@ -16,7 +16,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Chat;
 [Trait("Lane", "integration")]
 public sealed class ChatHostTests
 {
-    private static readonly ChatSubject _other = new("Message the builder", "The builder is asking", null, "Waiting for the builder", "No chat here",
+    private static readonly ChatSubject _other = new("Message the builder", "The builder is asking", Working: null, "Waiting for the builder", "No chat here",
         "A new conversation", "Maybe there", "Look at it", "SND-X-001");
 
     [Fact]
@@ -25,7 +25,7 @@ public sealed class ChatHostTests
         var (window, chat) = Show(new Page(ShowsBox: false, OffersTerminal: true, AskingIsMain: true), "asking");
 
         var button = Assert.Single(Buttons(window, "Open terminal"));
-        Assert.Contains("primary", button.Classes);
+        Assert.Contains("primary", button.Classes, StringComparer.Ordinal);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), static b => b.IsEffectivelyVisible);
         chat.Shown(on: false);
         window.Close();

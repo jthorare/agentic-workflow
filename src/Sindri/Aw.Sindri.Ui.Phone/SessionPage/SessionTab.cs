@@ -15,21 +15,24 @@ namespace Aw.Sindri.Ui.Phone.SessionPage;
 /// The page of one agent's session: its chat and its terminal. On the closed phone one covers the other; on the open one they stand side by side. A session without
 /// a chat, or before its chat is there, is its terminal. Only what a person sees reads or streams.
 /// </summary>
-internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHost, IDisposable
+internal sealed class SessionTab : ObservableObject, IPhoneTab, IChatHost, IDisposable
 {
     private readonly Func<IWallTerminal> _open;
     private readonly TimeProvider _clock;
     private readonly bool _keepsTalk;
 
     private IWallTerminal? _terminal;
-    private object? _tools;
     private bool _on;
     private bool _wasOn;
     private bool _wantsTerminal;
     private bool _answered;
-    private bool _ended;
-    private bool _takes = true;
     private DateTimeOffset? _readAt;
+
+    private object? TerminalTools { get; set; }
+
+    private bool SourceTakes { get; set; } = true;
+
+    private bool Ended { get; set; }
 
     /// <summary>The page over its ports.</summary>
     /// <param name="target">The session.</param>
@@ -41,7 +44,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     {
         (_open, _clock) = (open, clock);
         // why: only these two write a transcript that Sindri reads
-        _keepsTalk = target.Provider is "claude-code" or "codex";
+        _keepsTalk = string.Equals(target.Provider, "claude-code", StringComparison.Ordinal) || string.Equals(target.Provider, "codex", StringComparison.Ordinal);
         Chat = new ChatTalk((after, conversation, cancellationToken) => Read(source, after, conversation, cancellationToken), source.Send, clock, SessionWords.Subject)
         {
             ReadOlder = source.ReadOlder,
@@ -71,7 +74,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     public Control? Screen { get; private set => Set(ref field, value); }
 
     /// <inheritdoc />
-    public object? Tools => ShowsTerminal ? _tools : null;
+    public object? Tools => ShowsTerminal ? TerminalTools : null;
 
     /// <summary>Gets or sets a value indicating whether chat and terminal have room side by side; the view sets it.</summary>
     public bool IsWide
@@ -144,7 +147,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
         }
     }
 
-    private bool Takes => _takes && !_ended;
+    private bool Takes => SourceTakes && !Ended;
 
     private bool HasTalk => _keepsTalk && (Chat.HasChat || Chat.Lines.Count > 0 || Chat.Draft.Length > 0);
 
@@ -195,7 +198,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
             return read.Error;
         }
 
-        (_takes, _ended, _readAt) = (read.Value.CanSend, string.Equals(read.Value.Chat.State, "ended", StringComparison.Ordinal), _clock.GetUtcNow());
+        (SourceTakes, Ended, _readAt) = (read.Value.CanSend, string.Equals(read.Value.Chat.State, "ended", StringComparison.Ordinal), _clock.GetUtcNow());
         return read.Value.Chat;
     }
 
@@ -233,7 +236,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
             if (_terminal is null)
             {
                 _terminal = _open();
-                (_tools, Screen) = (_terminal.TakeTools(), _terminal.View);
+                (TerminalTools, Screen) = (_terminal.TakeTools(), _terminal.View);
             }
 
             return;
@@ -244,7 +247,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
         // why: a page that is only away keeps its last picture
         if (!ShowsTerminal)
         {
-            (_tools, Screen) = (null, null);
+            (TerminalTools, Screen) = (null, null);
         }
     }
 
