@@ -31,8 +31,13 @@ internal static class HomeScope
     internal static string DefaultIn(string stateDirectory, string? accountHome)
     {
         var own = Path.Combine(stateDirectory, "sindri-app");
-        _ = accountHome;
-        return own;
+        if (accountHome is null)
+        {
+            return own;
+        }
+
+        var installed = Path.Combine(accountHome, ".agentic-workflow", "sindri-app");
+        return Directory.Exists(installed) && !string.Equals(RealPath.Normal(installed), RealPath.Normal(own), StringComparison.Ordinal) ? installed : own;
     }
 
     /// <summary>What a name of <paramref name="home"/> ends with, given which home is the default one.</summary>
