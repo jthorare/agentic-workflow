@@ -90,6 +90,8 @@ check "the helper's shim gives a full path, so a file that sources it may end it
 tmux kill-server; ttmux kill-server')" "0:0"
 check "a kill-server waiver needs its reason" "$(at scripts/a.sh 'tmux_ kill-server  # tmux-isolation: ok')" "1:1"
 check "a kill-server waiver with a reason is allowed" "$(at scripts/a.sh 'tmux_ kill-server  # tmux-isolation: ok (tmux_ gives -S "$SOCK")')" "0:0"
+check "a comment behind a command that names kill-server is skipped" "$(at scripts/a.sh 'tmux -L t1 ls   # never kill-server here')" "0:0"
+check "a line that both rules hit is reported once" "$(at scripts/tests/a.test.sh 'tmux kill-server')" "1:1"
 check "a comment that names kill-server is skipped" "$(at scripts/a.sh '# never tmux kill-server here')" "0:0"
 # an ignored nested directory is not scanned inside a git checkout; outside one, .claude/worktrees is skipped
 G="$(mktemp -d)"; N="$(mktemp -d)"; trap 'rm -rf "$W" "$G" "$N"' EXIT

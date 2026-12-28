@@ -12,6 +12,13 @@
 #          Comment lines are skipped. A tmux-isolation waiver needs a reason on the same line.
 #   C#:    a Process start of the program "tmux" (FileName = "tmux", ProcessStartInfo("tmux"), Process.Start("tmux", CommandRequest(["tmux")
 #          is a violation unless the line has `"-L"` or the waiver comment `// tmux-isolation: ok`.
+#
+# Second rule (#7062), for every text file under scripts/, tests/ and skills/: kill-server names its server by a full socket path
+# (`tmux -S "$dir/t.sock" kill-server`). By name (-L), a TMUX_TMPDIR whose folder is missing makes tmux use /tmp without a word, and
+# there the same name is the server that holds every agent's terminal. Each command of a line counts by itself. Allowed: -S with a
+# path that starts with / $ ~ or a quote (Python and C#: the argument "-S" before "kill-server"), never one that ends in
+# /sindri-launch or /default; a file that sources scripts/test-tmux.sh (its shim gives the full path); a waiver with its reason,
+# `tmux-isolation: ok (<reason>)`. Comment lines are skipped. In C# only a call that runs tmux counts, in Markdown only a line that names tmux.
 # Usage: scripts/ci/tmux-isolation.sh [--root DIR]   prints file:line: text for each violation; exit 0 clean, 1 violations, 2 usage.
 set -uo pipefail
 
@@ -34,13 +41,20 @@ git_top="$(git -C "$ROOT" rev-parse --show-toplevel 2> /dev/null || true)"
 if [ -n "$git_top" ] && [ "$(cd "$git_top" && pwd -P)" = "$(pwd -P)" ]; then
   listing="$(git ls-files --cached --others --exclude-standard 2> /dev/null | sort -u)"
 else
-  listing="$(find . \( -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name obj -o -name bin \) -prune -o -type f \( -name '*.sh' -o -name '*.cs' \) -print 2> /dev/null | sed 's|^\./||' | sort -u)"
+  listing="$(find . \( -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name obj -o -name bin \) -prune -o -type f -print 2> /dev/null | sed 's|^\./||' | sort -u)"
 fi
 files="$(grep -E '(\.test\.sh$|^tests/.*\.sh$)' <<< "$listing")"
 cs_files="$(grep -E '^tests/.*\.cs$' <<< "$listing")"
 
 violations=0
-report() { printf '%s:%s: %s\n' "$1" "$2" "$3"; violations=$((violations + 1)); }
+seen=" "   # both rules can hit one line: it is reported once
+report() {
+  case "$seen" in *" $1:$2 "*) return 0 ;; esac
+  seen="$seen$1:$2 "
+  printf '%s:%s: %s\n' "$1" "$2" "$3"; violations=$((violations + 1))
+}
+# with_word <word>: the files of stdin that hold the word, so the loops below read only those, and of them only the lines with it.
+with_word() { tr '\n' '\0' | xargs -0 grep -lI -e "$1" /dev/null 2> /dev/null; }
 
 # A command position: line start or after ; & | ( ` $( or { ; then an optional keyword (if while until ! then do else elif time), wrappers
 # (env command exec sudo xargs nohup, timeout with its duration), and VAR=value prefixes; then tmux itself.
@@ -50,29 +64,53 @@ while IFS= read -r f; do
   [ -n "$f" ] && [ -f "$f" ] && [ "$f" != "$SELF" ] && [ "$f" != "$SELF_TEST" ] || continue
   # A file that sources the helper gets the shim: plain tmux in it is private by construction.
   if grep -Eq '^[[:space:]]*(\.|source)[[:space:]]+.*test-tmux\.sh' "$f"; then continue; fi
-  n=0
-  while IFS= read -r line || [ -n "$line" ]; do
-    n=$((n + 1))
+  while IFS= read -r hit; do
+    n="${hit%%:*}"; line="${hit#*:}"
     case "$line" in [[:space:]]*'#'*|'#'*) continue ;; esac
     [[ "$line" =~ $CMDPOS ]] || continue
     case "$line" in *'tmux-isolation: ok'*|*' -L '*|*' -S '*|*AW_TMUX*) continue ;; esac
     report "$f" "$n" "$line"
-  done < "$f"
-done <<< "$files"
+  done <<< "$(grep -n 'tmux' "$f")"
+done <<< "$(with_word tmux <<< "$files")"
 
 while IFS= read -r f; do
   [ -n "$f" ] && [ -f "$f" ] || continue
-  n=0
-  while IFS= read -r line || [ -n "$line" ]; do
-    n=$((n + 1))
+  while IFS= read -r hit; do
+    n="${hit%%:*}"; line="${hit#*:}"
     [[ "$line" =~ (FileName[[:space:]]*=[[:space:]]*\"tmux\"|ProcessStartInfo\(\"tmux\"|Process\.Start\(\"tmux\"|CommandRequest\(\[\"tmux\") ]] || continue
     case "$line" in *'tmux-isolation: ok'*|*'"-L"'*) continue ;; esac
     report "$f" "$n" "$line"
-  done < "$f"
-done <<< "$cs_files"
+  done <<< "$(grep -n 'tmux' "$f")"
+done <<< "$(with_word tmux <<< "$cs_files")"
+
+# kills <segment>: 0 when it sends kill-server without a full socket path.
+SOCKET_ARG='(-S[[:space:]]*["'"'"']?[/$~]|["'"'"']-S["'"'"'][[:space:]]*,).*kill-server'
+SHARED_ARG='-S["'"'"',[:space:]]*[^[:space:]]*/(sindri-launch|default)["'"'"']?[,[:space:]].*kill-server'
+CS_CALL='(Run|Exec|Tmux|Start|Info|Kill)[A-Za-z]*\(.*"kill-server"'
+kills() {
+  [[ "$1" =~ (^|[^A-Za-z0-9_-])kill-server($|[^A-Za-z0-9_-]) ]] || return 1
+  [[ "$1" =~ $SHARED_ARG ]] && return 0
+  ! [[ "$1" =~ $SOCKET_ARG ]]
+}
+while IFS= read -r f; do
+  [ -n "$f" ] && [ -f "$f" ] && [ "$f" != "$SELF" ] && [ "$f" != "$SELF_TEST" ] || continue
+  if grep -Eq '^[[:space:]]*(\.|source)[[:space:]]+.*test-tmux\.sh' "$f"; then continue; fi
+  while IFS= read -r hit; do
+    n="${hit%%:*}"; line="${hit#*:}"
+    [[ "$line" =~ tmux-isolation:\ ok\ \([^\)] ]] && continue
+    case "$f" in
+      *.md) case "$line" in *tmux*) ;; *) continue ;; esac ;;
+      *.cs) [[ "$line" =~ ^[[:space:]]*// ]] && continue; [[ "$line" =~ $CS_CALL ]] || continue ;;
+      *) line="${line%%[[:space:]]# *}"; [[ "$line" =~ ^[[:space:]]*# ]] && continue ;;   # a comment at the end of the line runs nothing
+    esac
+    while IFS= read -r part; do
+      if kills "$part"; then report "$f" "$n" "$line"; break; fi
+    done <<< "$(awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }' <<< "$line")"
+  done <<< "$(grep -nI 'kill-server' "$f")"
+done <<< "$(grep -E '^(scripts|tests|skills)/' <<< "$listing" | with_word kill-server)"
 
 if [ "$violations" -gt 0 ]; then
-  echo "tmux-isolation: $violations tmux call(s) in tests could reach the live server: source scripts/test-tmux.sh and use ttmux, name a private socket with -L, or go through AW_TMUX" >&2
+  echo "tmux-isolation: $violations tmux call(s) could reach the live server: source scripts/test-tmux.sh and use ttmux, name a private socket with -L, or go through AW_TMUX; kill-server needs a full socket path (tmux -S <dir>/t.sock)" >&2
   exit 1
 fi
 echo "tmux-isolation: ok"
