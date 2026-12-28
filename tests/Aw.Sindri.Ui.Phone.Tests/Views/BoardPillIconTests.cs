@@ -40,14 +40,14 @@ public sealed class BoardPillIconTests : IDisposable
     [InlineData("\U0001F680", "\U0001F680 Sprint")]
     [InlineData("QA", "QA Sprint")]
     [InlineData("\U0001F468\u200D\U0001F469\u200D\U0001F467", "\U0001F468\u200D\U0001F469\u200D\U0001F467 Sprint")]
-    public Task The_icon_stands_before_the_name_and_only_the_name_is_spoken(string icon, string drawn) => OnUi(async () =>
+    public Task The_icon_stands_before_the_name_and_is_not_spoken(string icon, string drawn) => OnUi(async () =>
     {
         Boards(Row("brd_1", "Sprint", icon), Row("brd_2", "Later", icon: null));
 
         var pills = await Pills();
 
         Assert.Equal([drawn, "Later"], pills.Select(static p => p.Content as string ?? string.Empty), StringComparer.Ordinal);
-        Assert.Equal(["Sprint", "Later"], pills.Select(static p => AutomationProperties.GetName(p) ?? string.Empty), StringComparer.Ordinal);
+        Assert.Equal(["Sprint, selected", "Later"], pills.Select(static p => AutomationProperties.GetName(p) ?? string.Empty), StringComparer.Ordinal);
     });
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class BoardPillIconTests : IDisposable
 
         var pills = await Pills();
 
-        Assert.Equal(["Sprint, A", "Sprint, B"], pills.Select(static p => AutomationProperties.GetName(p) ?? string.Empty), StringComparer.Ordinal);
+        Assert.Equal(["Sprint, A, selected", "Sprint, B"], pills.Select(static p => AutomationProperties.GetName(p) ?? string.Empty), StringComparer.Ordinal);
     });
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class BoardPillIconTests : IDisposable
 
         string[] said = ["Sprint \u00B7 acme/shop", "Sprint \u00B7 acme/site", "Later"];
         Assert.Equal(said, Drawn(pills), StringComparer.Ordinal);
-        Assert.Equal(said, Spoken(pills), StringComparer.Ordinal);
+        Assert.Equal(["Sprint \u00B7 acme/shop, selected", "Sprint \u00B7 acme/site", "Later"], Spoken(pills), StringComparer.Ordinal);
     });
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class BoardPillIconTests : IDisposable
         var pills = await Pills();
 
         Assert.Equal(["A Sprint \u00B7 acme/shop", "B Sprint \u00B7 acme/site"], Drawn(pills), StringComparer.Ordinal);
-        Assert.Equal(["Sprint \u00B7 acme/shop, A", "Sprint \u00B7 acme/site, B"], Spoken(pills), StringComparer.Ordinal);
+        Assert.Equal(["Sprint \u00B7 acme/shop, A, selected", "Sprint \u00B7 acme/site, B"], Spoken(pills), StringComparer.Ordinal);
     });
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class BoardPillIconTests : IDisposable
         var pills = await Pills();
 
         Assert.Equal(["Sprint", "Later"], Drawn(pills), StringComparer.Ordinal);
-        Assert.Equal(["Sprint", "Later"], Spoken(pills), StringComparer.Ordinal);
+        Assert.Equal(["Sprint, selected", "Later"], Spoken(pills), StringComparer.Ordinal);
     });
 
     [Fact]
@@ -125,7 +125,30 @@ public sealed class BoardPillIconTests : IDisposable
         var pills = await Pills();
 
         Assert.Equal([drawn, "Later"], Drawn(pills), StringComparer.Ordinal);
-        Assert.Equal(["Sprint", "Later"], Spoken(pills), StringComparer.Ordinal);
+        Assert.Equal(["Sprint, selected", "Later"], Spoken(pills), StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task The_picked_board_and_the_picked_column_are_said_as_selected() => OnUi(async () =>
+    {
+        Boards(Row("brd_1", "Sprint", icon: null), Row("brd_2", "Later", icon: null));
+
+        var pills = await Pills(columns: true);
+
+        Assert.Equal(["Sprint, selected", "Later", "To Do 0, selected"], Spoken(pills), StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task The_open_PRs_left_behind_pill_is_said_as_selected_and_no_column_pill_is() => OnUi(async () =>
+    {
+        _sindri.On("GET /sindri/boards/brd_1", """{"boards":null,"board":{"board":{"id":"brd_1","name":"Sprint","columns":["To Do"]},"cards":[],"prOnly":[{"column":"To Do","pr":{"pr":"o/r#4","title":"Old one","author":null,"url":null,"draft":false,"review":null,"ci":null,"conflict":null,"updatedAt":"2026-01-01T00:00:00Z","radar":"stale_idle"}}],"leftBehind":1}}""");
+        Boards(Row("brd_1", "Sprint", icon: null));
+        await _tab.Load();
+
+        await _tab.LeftBehind!.Open.Run();
+        var pills = await Pills(columns: true);
+
+        Assert.Equal(["To Do 1", "PRs left behind 1, selected"], Spoken(pills), StringComparer.Ordinal);
     });
 
     private static IEnumerable<string> Drawn(List<Button> pills) => pills.Select(static p => p.Content as string ?? string.Empty);
@@ -147,14 +170,15 @@ public sealed class BoardPillIconTests : IDisposable
 
     private void Boards(params string[] rows) => _sindri.On("GET /sindri/boards", $$"""{"boards":[{{string.Join(',', rows)}}]}""");
 
-    private async Task<List<Button>> Pills()
+    // the board pills, and with columns the column pills too
+    private async Task<List<Button>> Pills(bool columns = false)
     {
         await _tab.Load();
         var window = new Window { Width = 381, Height = 678, Content = new BoardsView { DataContext = _tab } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var pills = window.GetVisualDescendants().OfType<Button>()
-            .Where(static b => b.IsEffectivelyVisible && b.DataContext is PhoneChoice && b.Content is string label && !label.EndsWith(" 0", StringComparison.Ordinal))
+            .Where(b => b.IsEffectivelyVisible && b.DataContext is PhoneChoice && b.Content is string label && (columns || !label.EndsWith(" 0", StringComparison.Ordinal)))
             .ToList();
         window.Close();
         return pills;

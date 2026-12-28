@@ -22,7 +22,7 @@ internal static class CardSaved
         List<PhoneChip> chips = [];
         if (card.HandsOff)
         {
-            chips.Add(new(DesktopWords.BoardHandsOffTag, done ? PhoneTone.Neutral : PhoneTone.Warning));
+            chips.Add(new(DesktopWords.BoardHandsOffTag, done ? PhoneTone.Neutral : PhoneTone.Warning) { InRow = !done });
         }
 
         if (BoardText.Clean(card.Priority) is { Length: > 0 } priority && !IsNone(priority))
@@ -49,14 +49,18 @@ internal static class CardSaved
         return string.Join(", ", new[] { count, parent }.OfType<string>()) is { Length: > 0 } said ? said : null;
     }
 
-    private static bool IsNone(string priority) =>
-        string.Equals(priority, "None", StringComparison.OrdinalIgnoreCase) || string.Equals(priority, "No priority", StringComparison.OrdinalIgnoreCase);
+    // "None", "No priority" and "priority: none" all say there is none
+    private static bool IsNone(string priority) => LevelOf(priority.ToLowerInvariant()) is "none" or "no";
+
+    // why: "priority: high" and "high-priority" say "high" too, while "not high" and "highway" don't
+    private static string LevelOf(string words) => string.Join(' ', words.Replace(':', ' ').Replace('-', ' ')
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Where(static w => !string.Equals(w, "priority", StringComparison.Ordinal)));
 
     private static PhoneChip PriorityOf(string priority, bool done)
     {
         var words = priority.ToLowerInvariant();
-        var level = words.EndsWith(" priority", StringComparison.Ordinal) ? words[..^" priority".Length] : words;
-        var tone = level switch
+        var tone = LevelOf(words) switch
         {
             _ when done => PhoneTone.Neutral,
             "urgent" => PhoneTone.Error,
