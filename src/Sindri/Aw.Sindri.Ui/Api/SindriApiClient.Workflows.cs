@@ -52,6 +52,14 @@ internal sealed partial class SindriApiClient
         Get<WorkflowRunView>(api, WorkflowRoutes.Run(runId), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<StepMessageView>> LastStepMessage(Uri api, string runId, CancellationToken cancellationToken) =>
+        Get<StepMessageView>(api, WorkflowRoutes.LastMessage(runId), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<StepMessageView>> StepMessage(Uri api, string runId, string node, int item, CancellationToken cancellationToken) =>
+        Get<StepMessageView>(api, WorkflowRoutes.LastMessage(runId, node, item), cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken) =>
         StartWorkflowRun(api, slug, payloadJson: null, cancellationToken);
 
