@@ -73,7 +73,7 @@ public sealed class AskMateTests
 
         var second = await _world.Ask(AskMateWorld.CardAgent()).Handle(new AskMateRequest(Id(2), AskMateWorld.CardId, "Second question", TimeoutSeconds: 0), Token);
 
-        Assert.Equal("SND-MATE-015", second.Error.Code);
+        Assert.Equal("SND-MATE-016", second.Error.Code);
     }
 
     [Fact]

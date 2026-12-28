@@ -43,6 +43,10 @@ public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices de
     public BlockGroup Group => BlockGroup.Outputs;
 
     /// <inheritdoc />
+    // why: a step knows what its command does ('terraform plan' changes nothing), so it may say less than the block's 'once' (teams seam 5)
+    public bool AllowsEffect(string effect) => GraphEffect.IsKnown(effect);
+
+    /// <inheritdoc />
     public bool IsTrigger => false;
 
     /// <inheritdoc />

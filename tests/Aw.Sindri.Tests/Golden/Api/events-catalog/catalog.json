@@ -43,6 +43,13 @@
       ]
     },
     {
+      "type": "board.card.agent.stopped",
+      "keyShape": "board.card.agent.stopped:<card>:<launch>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.archive.set",
       "keyShape": "board.card:<card>:v<version>",
       "invalidates": [
@@ -136,6 +143,13 @@
     {
       "type": "board.card.updated",
       "keyShape": "board.card.updated:<card>:<textHash>:<afterSeq>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.column.rule.saved",
+      "keyShape": "board.column.rule.saved:<binding>:r<revision>",
       "invalidates": [
         "boards"
       ]

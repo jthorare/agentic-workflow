@@ -456,7 +456,7 @@ public sealed class AgentsPageViewModelTests
         var page = await _f.Shown(Token);
 
         Assert.True(page.HasColumns);
-        Assert.Equal(("Status", "Agent", "Where it runs", "What it is doing", "For"), (page.Columns.Status, page.Columns.Agent, page.Columns.Where, page.Columns.Doing, page.Columns.For));
+        Assert.Equal(("Status", "Agent", "Where it runs", "What it is doing", "Age"), (page.Columns.Status, page.Columns.Agent, page.Columns.Where, page.Columns.Doing, page.Columns.For));
 
         _f.Serve("empty");
         var empty = await _f.Shown(Token);

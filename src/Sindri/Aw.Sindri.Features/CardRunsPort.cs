@@ -24,9 +24,15 @@ internal sealed class CardRunsPort(IWorkflowRunStore runs, CancelWorkflowRunServ
             : Results.Success<IReadOnlyList<WorkflowRun>>([.. flight.Value.Where(r => CardBoundRun.CardOf(r.Trigger) is { } bound && bound == card)]);
     }
 
-    public async ValueTask<Result<Unit>> Cancel(WorkflowRunId run, string by, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Cancel(WorkflowRunId run, string by, CancellationToken cancellationToken) =>
+        Send(new CancelWorkflowRunRequest(run, by), cancellationToken);
+
+    public ValueTask<Result<Unit>> CancelQueued(WorkflowRunId run, string by, CancellationToken cancellationToken) =>
+        Send(new CancelWorkflowRunRequest(run, by) { QueuedOnly = true }, cancellationToken);
+
+    private async ValueTask<Result<Unit>> Send(CancelWorkflowRunRequest request, CancellationToken cancellationToken)
     {
-        var cancelled = await cancel.Handle(new CancelWorkflowRunRequest(run, by), cancellationToken).ConfigureAwait(false);
+        var cancelled = await cancel.Handle(request, cancellationToken).ConfigureAwait(false);
         // why: a run that ended on its own between the read and the cancel is as stopped as a cancelled one
         return cancelled.IsError && !string.Equals(cancelled.Error.Code, SindriErrors.GraphRunEnded.Code, StringComparison.Ordinal) ? cancelled.Error : Unit.Value;
     }

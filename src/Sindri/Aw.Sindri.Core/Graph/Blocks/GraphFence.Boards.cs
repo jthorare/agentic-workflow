@@ -15,6 +15,11 @@ public static partial class GraphFence
     /// <returns>The fenced port.</returns>
     public static IBoardWakePort BoardWake(IBoardWakePort live) => new FencedBoardWake(live);
 
+    /// <summary>Wraps the draft pull request port: a test run pushes nothing and opens no pull request.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IDraftPullPort DraftPull(IDraftPullPort live) => new FencedDraftPull(live);
+
     private sealed class FencedBoardWrites(IBoardWritePort live) : IBoardWritePort
     {
         public ValueTask<Result<BoardMade>> CreateBoard(BoardToCreate board, CancellationToken cancellationToken)

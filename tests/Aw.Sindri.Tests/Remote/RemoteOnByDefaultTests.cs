@@ -98,6 +98,7 @@ public sealed class RemoteOnByDefaultTests
         Assert.Equal(HttpStatusCode.OK, ping.Status);
         Assert.Equal((true, false, port), (status.GetProperty("enabled").GetBoolean(), status.GetProperty("listening").GetBoolean(), status.GetProperty("remotePort").GetInt32()));
         Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"another program holds 127.0.0.1:{port}"), status.GetProperty("closedReason").GetString(), StringComparison.Ordinal);
+        Assert.False(status.TryGetProperty("closedCode", out _));   // it stays closed, so it is not opening
     }
 
     [Fact]

@@ -33,6 +33,11 @@ internal sealed class HomeViewModel : ObservableObject
                 {
                     OnChanged(nameof(Tabs));
                 }
+
+                if (string.Equals(e.PropertyName, nameof(IPhoneTab.Tools), StringComparison.Ordinal))
+                {
+                    OnChanged(nameof(HasTools));
+                }
             };
         }
 
@@ -117,6 +122,7 @@ internal sealed class HomeViewModel : ObservableObject
 
             OnChanged(nameof(Tabs));
             OnChanged(nameof(Title));
+            OnChanged(nameof(HasTools));
             Tell();
             Refresh();
         }
@@ -127,6 +133,9 @@ internal sealed class HomeViewModel : ObservableObject
 
     /// <summary>Gets the tab's title.</summary>
     public string Title => Tab;
+
+    /// <summary>Gets a value indicating whether the tab that shows has buttons for the row of its name.</summary>
+    public bool HasTools => Shown?.Model.Tools is not null;
 
     /// <summary>Gets a value indicating whether the link is up.</summary>
     public bool IsLive => _state.Phase == LinkPhase.Connected;

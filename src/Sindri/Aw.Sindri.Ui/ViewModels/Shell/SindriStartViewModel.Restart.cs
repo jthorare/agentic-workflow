@@ -32,6 +32,9 @@ internal sealed partial class SindriStartViewModel
     /// <summary>Why the last restart didn't happen, or empty.</summary>
     public string RestartProblem { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>Says that there is no Sindri to ask for a restart, and names the command that does it.</summary>
+    public void NoAddressToRestart() => RestartProblem = Labels.RestartNoAddress;
+
     /// <summary>Restarts a Sindri that answers but can't be read.</summary>
     /// <param name="stop">Asks the running one to stop for a restart.</param>
     /// <returns>A task that ends when the new one was started, or the restart failed.</returns>

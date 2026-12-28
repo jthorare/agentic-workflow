@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Profile;
 
@@ -10,6 +11,11 @@ internal static class WorktreeRules
         if (worktrees?.Strategy is { } strategy && strategy is not (WorktreeSettings.GitWorktree or WorktreeSettings.Clove))
         {
             return Invalid("worktrees.strategy", $"'{strategy}' is not {WorktreeSettings.GitWorktree} or {WorktreeSettings.Clove}");
+        }
+
+        if (worktrees?.KeepAfterRun is { } wait && !RecipeDuration.TryFrom(wait, out _))
+        {
+            return Invalid("worktrees.keep_after_run", $"'{wait}' is not a duration ('90m', '24h', '2d')");
         }
 
         return worktrees?.Root is { } root && !IsRoot(root)

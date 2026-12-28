@@ -151,6 +151,16 @@ internal sealed partial class BoardView
         return first?.Focus(NavigationMethod.Tab) == true;
     }
 
+    // why: a narrow line leaves the box off, so the menu puts it back; posted, because the closing menu takes the focus back first
+    private void OnFilterCards(object? sender, RoutedEventArgs e) => Dispatcher.UIThread.Post(
+        () =>
+        {
+            BoardFilterBox.IsVisible = true;
+            _ = BoardFilterBox.Focus(NavigationMethod.Tab);
+            FitTopLine();
+        },
+        DispatcherPriority.Background);
+
     private void OnMore(object? sender, RoutedEventArgs e) => Hub?.ShowNextWaiting();
 
     private void OnConnect(object? sender, RoutedEventArgs e) => _ = Hub?.PressConnect(CancellationToken.None);

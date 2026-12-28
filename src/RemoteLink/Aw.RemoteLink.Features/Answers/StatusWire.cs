@@ -7,4 +7,5 @@ namespace Aw.RemoteLink.Features.Answers;
 /// <param name="ClosedReason">Why remote access is on but not listening, or null.</param>
 /// <param name="RemotePort">The remote port, or null.</param>
 /// <param name="InstallId">The install id text, or null.</param>
-internal sealed record StatusWire(bool Running, bool? Enabled = null, bool Listening = false, string? ClosedReason = null, int? RemotePort = null, string? InstallId = null);
+/// <param name="ClosedCode">The error code of why it is not listening, or null; an older Sindri sends none.</param>
+internal sealed record StatusWire(bool Running, bool? Enabled = null, bool Listening = false, string? ClosedReason = null, int? RemotePort = null, string? InstallId = null, string? ClosedCode = null);

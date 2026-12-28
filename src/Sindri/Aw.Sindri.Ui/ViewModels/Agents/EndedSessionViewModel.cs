@@ -33,6 +33,12 @@ internal sealed class EndedSessionViewModel : ObservableObject
     /// <summary>The provider and title.</summary>
     public string TitleText { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>The provider and its dot: the part of the title that a narrow list leaves out.</summary>
+    public string ProviderPrefix { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The title without the provider.</summary>
+    public string NameText { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>The status word of a session that ended.</summary>
     public string StatusText { get; } = Labels.EndedStatus;
 
@@ -70,7 +76,9 @@ internal sealed class EndedSessionViewModel : ObservableObject
         Ref = ended.Session.Ref;
         Key = "ended/" + ended.Session.Ref;
         var id8 = ShortId.Of(ended.Session.Id);
-        TitleText = ended.Session.ProviderLabel + " · " + (ended.Session.Title is { Length: > 0 } title ? title : ended.Session.Repo is { Length: > 0 } repo ? repo + "/" + id8 : id8);
+        ProviderPrefix = ended.Session.ProviderLabel + " · ";
+        NameText = ended.Session.Title is { Length: > 0 } title ? title : ended.Session.Repo is { Length: > 0 } repo ? repo + "/" + id8 : id8;
+        TitleText = ProviderPrefix + NameText;
         RepoText = ended.Session.Repo is { Length: > 0 } name ? name : Labels.EmptyCell;
         EndedText = Labels.EndedAgo(_clock.GetUtcNow() - ended.EndedAt);
         var command = Command(ended.Resume, ended.Cwd);

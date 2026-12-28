@@ -8,10 +8,11 @@ internal sealed class RunRowViewModel : ObservableObject
 {
     private readonly WorkflowRunRowView _row;
     private readonly TimeProvider _clock;
+    private readonly string _workflowName;
 
-    internal RunRowViewModel(WorkflowRunRowView row, TimeProvider clock)
+    internal RunRowViewModel(WorkflowRunRowView row, TimeProvider clock, string workflowName = "")
     {
-        (_row, _clock) = (row, clock);
+        (_row, _clock, _workflowName) = (row, clock, workflowName);
         (Id, Status) = (row.Id, row.Status);
         (Tone, ChipWord, ChipGlyph, ChipToneWord, var undone) = RunStatus.Chip(row.Status, row.Outcome);
         TriggerText = Labels.WfTriggerWord(row.Trigger);
@@ -37,10 +38,10 @@ internal sealed class RunRowViewModel : ObservableObject
         WhenText = Labels.WfRunWhen(live, at, _clock);
         TimeText = Labels.WfRunTime(_row.StartedAt, _clock);   // under a day the age, past it the day and time like WhenText (#3305)
         var local = TimeZoneInfo.ConvertTime(_row.StartedAt, _clock.LocalTimeZone);
-        TimeTip = Labels.WfDayTime(local, seconds: true) + "\n" + Labels.WfExactAge(_clock.GetUtcNow() - _row.StartedAt);
+        TimeTip = Labels.WfDayTime(local, seconds: true) + "\n" + Labels.WfExactAge(_clock.GetUtcNow() - _row.StartedAt) + "\n" + Id;   // the id stays reachable here: the row's name no longer says it (#3360)
         if (!DidNotStart)
         {
-            var name = Labels.WfRunRowName(Id, ChipWord.ToLowerInvariant(), TriggerText.ToLowerInvariant(), WhenText, ErrorText);
+            var name = Labels.WfRunRowName(_workflowName, WhenText, ChipWord.ToLowerInvariant(), TriggerText.ToLowerInvariant(), ErrorText);
             Name = HasSubject ? SubjectText + ", " + name : name;
         }
     }
@@ -49,7 +50,7 @@ internal sealed class RunRowViewModel : ObservableObject
     private static string ResultOf(WorkflowRunRowView row, string word) =>
         string.Equals(row.Status, "failed", StringComparison.Ordinal) && row.FailureSentence is { Length: > 0 } sentence
             ? sentence
-            : row.Result ?? row.Error ?? (string.Equals(row.Status, "starting", StringComparison.Ordinal) ? word : string.Empty);
+            : row.Result is { } result ? RunResult.ListResult(result) : row.Error ?? (string.Equals(row.Status, "starting", StringComparison.Ordinal) ? word : string.Empty);
 
     /// <summary>True when this Starting placeholder waited 10 s and no run row came: it says the run did not start and offers Retry.</summary>
     public bool DidNotStart { get; private set { Set(ref field, value); OnChanged(nameof(IsShownStatus)); } }
@@ -72,7 +73,7 @@ internal sealed class RunRowViewModel : ObservableObject
     internal void MarkDidNotStart()
     {
         DidNotStart = true;
-        Name = Labels.WfRunRowName(Id, Labels.WfRunDidNotStart.TrimEnd('.').ToLowerInvariant(), string.Empty, string.Empty, string.Empty);
+        Name = Labels.WfRunRowName(_workflowName, WhenText, Labels.WfRunDidNotStart.TrimEnd('.').ToLowerInvariant(), string.Empty, string.Empty);
     }
 
     /// <summary>The run's id.</summary>

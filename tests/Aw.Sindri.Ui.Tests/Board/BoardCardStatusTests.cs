@@ -53,6 +53,23 @@ public sealed class BoardCardStatusTests
     }
 
     [Fact]
+    public async Task The_card_the_live_list_and_the_panel_say_the_same_words_while_background_work_runs()
+    {
+        var hub = await Shown(Card("In Progress", Status("Running", "quiet", "Running · work runs in the background", TimeSpan.FromMinutes(20.5))));
+
+        var card = Drawn(hub);
+        const string Said = "Running · work runs in the background · 20 min";
+        var row = Assert.Single(hub.SidebarAgents);
+        Assert.Equal((Said, Said, Said), (card.CardLine, row.StatusText, card.DetailAgentStatus));
+        Assert.Equal((false, false, false), (card.IsActive, card.IsWaiting, row.IsRunning));
+
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        hub.TickRunProgress();
+
+        Assert.Equal("Running · work runs in the background · 22 min", Assert.Single(hub.SidebarAgents).StatusText);
+    }
+
+    [Fact]
     public async Task The_card_is_not_read_out_twice_for_one_run()
     {
         var run = new BoardCardRunSummaryView("build@1:1", "build", "running", Error: null, BoardSamples.Noon);
@@ -151,7 +168,7 @@ public sealed class BoardCardStatusTests
         var started = new TaskCompletionSource<Error?>();
         var card = new BoardCardViewModel(
             Card("To Do", Status("Stopped", "failed", "Stopped · Build failed")) with { Sessions = [], LatestRun = Run("failed") },
-            new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(result: null), new FakeLauncher().OpenUri, Clock: _clock) { StartCard = (_, _) => started.Task });
+            new BoardCardPorts(static (_, _) => Task.FromResult<Error?>(result: null), new FakeLauncher().OpenUri, Clock: _clock) { StartCard = (_, _, _) => started.Task });
 
         var start = card.Start(Token);
         var during = (card.StatusWord, card.CardLine, card.IsActive, card.IsFailed, card.IsLineQuiet);
@@ -219,6 +236,21 @@ public sealed class BoardCardStatusTests
 
         Assert.Equal([nameof(card.CardLine)], raised, StringComparer.Ordinal);
         Assert.Equal("Working · 3 min", card.CardLine);
+    }
+
+    [Fact]
+    public async Task A_tick_moves_the_panels_words_too_while_background_work_runs()
+    {
+        var hub = await Shown(Card("In Progress", Status("Running", "quiet", "Running · work runs in the background", TimeSpan.FromMinutes(2))));
+        var card = Drawn(hub);
+        var raised = new List<string?>();
+        card.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        hub.TickRunProgress();
+
+        Assert.Equal([nameof(card.CardLine), nameof(card.DetailAgentStatus)], raised, StringComparer.Ordinal);
+        Assert.Equal("Running · work runs in the background · 3 min", card.DetailAgentStatus);
     }
 
     [Fact]

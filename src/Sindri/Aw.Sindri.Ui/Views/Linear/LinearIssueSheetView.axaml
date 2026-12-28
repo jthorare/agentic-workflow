@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
              xmlns:views="using:Aw.Sindri.Ui.Views.Linear"
              x:Class="Aw.Sindri.Ui.Views.Linear.LinearIssueSheetView"
@@ -19,12 +20,15 @@
         <TextBlock Classes="body" Text="{Binding ProblemText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
       </Border>
       <Button x:Name="IssueOpenInLinear" Content="{Binding OpenInLinearText}" IsVisible="{Binding CanOpenInLinear}" HorizontalAlignment="Left" Click="OnOpenInLinear" AutomationProperties.Name="{Binding OpenInLinearText}" />
+      <Button x:Name="IssueReadRetry" Content="{Binding RetryText}" IsVisible="{Binding CanRetryRead}" HorizontalAlignment="Left" Click="OnRetryRead" AutomationProperties.Name="{Binding RetryText}" AutomationProperties.HelpText="{Binding ProblemText}" />
     </StackPanel>
 
-    <Border x:Name="IssueNote" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-            AutomationProperties.Name="{Binding Note}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-      <TextBlock Classes="body muted" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-    </Border>
+    <Grid x:Name="IssueNoteBar" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.XS}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <Border x:Name="IssueNote" Grid.Column="0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Note}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+        <TextBlock Classes="body muted" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+      </Border>
+      <controls:BusyButton x:Name="IssueNoteRetry" Grid.Column="1" Content="{Binding RetryText}" IsVisible="{Binding CanRetryNote}" IsBusy="{Binding IsRetryingRead}" VerticalAlignment="Center" Click="OnRetryRead" AutomationProperties.Name="{Binding RetryText}" AutomationProperties.HelpText="{Binding Note}" />
+    </Grid>
 
     <StackPanel x:Name="IssueBody" Spacing="{StaticResource Space.MD}" IsVisible="{Binding IsShown}">
       <Border x:Name="IssueWriteBanner" Classes="card" IsVisible="{Binding HasWriteBanner}">
@@ -94,7 +98,7 @@
         <TextBox x:Name="IssueTitleBox" Text="{Binding TitleField.Text}" IsEnabled="{Binding TitleField.IsEnabled}" TextWrapping="Wrap" AutomationProperties.Name="{Binding TitleField.Name}" />
       </StackPanel>
 
-      <Border x:Name="IssueTitle" IsVisible="{Binding !CanEdit}" AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+      <Border x:Name="IssueTitle" IsVisible="{Binding !CanEdit}" Focusable="True" AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
       </Border>
 

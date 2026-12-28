@@ -22,7 +22,7 @@ internal sealed partial class ReviewPageViewModel
             return;
         }
 
-        Dispose();
+        StopRead();   // the findings watch goes on: the button stays off while a review runs
         var read = ++_reads;
         ShowsRetry = false;
         var load = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

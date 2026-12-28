@@ -62,6 +62,7 @@ internal static class BoardWorkingSessions
     private static bool IsNamedAfter(BoardCardRow card, ObservedSession session) =>
         BoardLiveSessionMetadata.MatchCardByIssueKey([card], BoardLiveSessionMetadata.ExtractIssueKey(session, worktree: null), session, worktree: null) is not null;
 
-    private static string[] Names(ObservedSession session) =>
+    /// <summary>The names one session goes by.</summary>
+    public static string[] Names(ObservedSession session) =>
         session.LaunchId is { } launch ? [session.Ref.Id.Value, LaunchSessionName.For(launch)] : [session.Ref.Id.Value];
 }

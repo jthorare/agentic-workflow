@@ -79,6 +79,18 @@ public sealed class BoardNumbersTests
     }
 
     [Fact]
+    public async Task A_merge_written_twice_counts_once()
+    {
+        var w = await Week.Start();
+        await w.Add(1);
+        await w.Move(1, Done);
+        await w.Closed(1, at: null);
+        await w.Closed(1, at: DateTimeOffset.UnixEpoch);
+
+        Assert.Equal(1, (await w.Read()).Numbers.Finished);
+    }
+
+    [Fact]
     public async Task A_card_rescued_twice_counts_once()
     {
         var w = await Week.Start();
@@ -447,6 +459,9 @@ public sealed class BoardNumbersTests
         }
 
         public Task HandsOff(int card) => Record(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(Card(card), HandsOff: true, 4));
+
+        public Task Closed(int card, DateTimeOffset? at) =>
+            Record(EventTypes.BoardPrClosed, new BoardPrClosed(Inv($"acme/app#{card}"), Merged: true, BoardPrCloseReason.Binding, []) { At = at });
 
         public Task Merged(int card) => Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/app", card, "merged", Inv($"d{card}"), "merged"));
 

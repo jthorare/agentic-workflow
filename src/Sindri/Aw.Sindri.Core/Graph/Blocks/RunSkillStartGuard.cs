@@ -3,7 +3,7 @@ using Aw.Sindri.Core.Commands;
 namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
-/// Which callers may start a run of a workflow with a sensitive step (#4915, D7: a draft, a pushing 'run_skill' or 'run_agent', a 'command_gate', 'linear_move_state' or merging 'meta_gate_run' node).
+/// Which callers may start a run of a workflow with a sensitive step (#4915, D7: a draft, a pushing 'run_skill' or 'run_agent', an 'open_draft_pr', a 'command_gate', 'linear_move_state' or merging 'meta_gate_run' node).
 /// A person and an agent session may start any of them; only Sindri's own services are limited.
 /// </summary>
 public static class RunSkillStartGuard
@@ -28,7 +28,7 @@ public static class RunSkillStartGuard
             return draftRefused;
         }
 
-        return CommandGateRefusal(spec) ?? PushingAgentRefusal(spec) ?? SkillRefusal(spec, draft, pushes);
+        return CommandGateRefusal(spec) ?? PushingAgentRefusal(spec) ?? DraftPullRefusal(spec) ?? SkillRefusal(spec, draft, pushes);
     }
 
     /// <summary>Why <paramref name="caller"/> may not activate a revision with this spec, or null when it may: only a person or an agent session activates a workflow that holds a 'command_gate' node, because the engine then starts it with no caller.</summary>
@@ -50,6 +50,12 @@ public static class RunSkillStartGuard
     private static string? PushingAgentRefusal(GraphSpec spec) =>
         spec.Nodes.Any(static n => string.Equals(n.Type, "run_agent", StringComparison.Ordinal) && RunAgentConfig.AllowsPush(n.Config))
             ? "a run_agent step has allowPush enabled, so a service may not start a run of this workflow"
+            : null;
+
+    // why: the block pushes a branch and opens a pull request with the owner's login, as a pushing agent step does
+    private static string? DraftPullRefusal(GraphSpec spec) =>
+        spec.Nodes.Any(static n => string.Equals(n.Type, OpenDraftPrBlock.TypeName, StringComparison.Ordinal))
+            ? "an open_draft_pr step pushes a branch and opens a pull request, so a service may not start a run of this workflow"
             : null;
 
     private static string? SkillRefusal(GraphSpec spec, bool draft, Func<string, bool> pushes)

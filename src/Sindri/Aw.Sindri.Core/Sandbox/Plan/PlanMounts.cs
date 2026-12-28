@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox.Credentials;
 
@@ -44,6 +45,7 @@ internal static class PlanMounts
         AddLaunchFiles(m, c);
         AddSkillState(m, c);
         AddResourceState(m, c);
+        AddAttachments(m, c);
         AddWritable(m, c);
         m.AddRange(c.OwnerDenied().Select(d => new PlanMount(d.Path, PlanMountKind.Deny, Reason: d.Reason)));
         return m;
@@ -197,7 +199,7 @@ internal static class PlanMounts
         m.Add(new PlanMount(c.RunArea + "/sandbox-plan.json", PlanMountKind.ReadOnly, Reason: "the value-free summary 'sandbox explain' reads"));
     }
 
-    // A skill block's AW_DIR is the repo's folder of skill results and plans, and bugfix-state keeps its own folder for the same repo beside the others (S-0 item 7); both are made, never skipped.
+    // A skill's state folders (SkillLaunchEnv.StateFoldersOf, the list its result paths are checked against) are made, never skipped.
     private static void AddSkillState(List<PlanMount> m, PlanContext c)
     {
         if (c.ToolkitFolder is { } toolkit)
@@ -218,8 +220,10 @@ internal static class PlanMounts
             return;
         }
 
-        Beneath(m, new PlanMount(directory, PlanMountKind.ReadWrite, Reason: "the skill's results and plans for this repo ($AW_DIR)"));
-        Beneath(m, new PlanMount($"{c.StateDir}/bugfix/{directory[(directory.LastIndexOf('/') + 1)..]}", PlanMountKind.ReadWrite, Reason: "bugfix-state's own folder for this repo"));
+        foreach (var (path, reason) in SkillLaunchEnv.StateFoldersOf(directory, c.StateDir))
+        {
+            Beneath(m, new PlanMount(path, PlanMountKind.ReadWrite, Reason: reason));
+        }
     }
 
     // PR 14: the owner's resource folder, read-write at its own path. Like the skill folders it goes above the masks over its parent (a resource lives under Sindri's home).
@@ -228,6 +232,15 @@ internal static class PlanMounts
         foreach (var resource in c.Request.ResourceMounts ?? [])
         {
             Beneath(m, new PlanMount(resource.HostPath.TrimEnd('/'), PlanMountKind.State, Reason: $"the {resource.Name} folder of this run's owner"));
+        }
+    }
+
+    // Like the resource folders it goes above the mask over Sindri's home, so this one folder shows and every other owner's stays hidden.
+    private static void AddAttachments(List<PlanMount> m, PlanContext c)
+    {
+        if (c.Request.Attachments is { } folder)
+        {
+            Beneath(m, new PlanMount(folder.TrimEnd('/'), PlanMountKind.ReadOnly, Reason: "the files a person gave this agent", Optional: true));
         }
     }
 

@@ -7,4 +7,17 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Node">The node; an earlier run's answer for the same commit is read from its row.</param>
 /// <param name="Pr">The pull request, as <see cref="Boards.BoardPr"/> writes it ('owner/repo#42').</param>
 /// <param name="HeadSha">The commit its checks ran on.</param>
-public sealed record BoardWakeAsk(WorkflowRunId Run, NodeId Node, string Pr, string HeadSha);
+public sealed record BoardWakeAsk(WorkflowRunId Run, NodeId Node, string Pr, string HeadSha)
+{
+    /// <summary>True when the pull request conflicts with its base; false for red checks.</summary>
+    public bool Conflict { get; init; }
+
+    /// <summary>The tip of the base branch of a conflict, so a conflict with a newer base is told again.</summary>
+    public string? BaseSha { get; init; }
+
+    /// <summary>True when the forge just said that <see cref="HeadSha"/> is the pull request's head, so a line about another head is old.</summary>
+    public bool HeadSeen { get; init; }
+
+    /// <summary>One message per card and key.</summary>
+    public string EventKey => Conflict ? $"conflict:{HeadSha}:{BaseSha}" : "checks:" + HeadSha;
+}

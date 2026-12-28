@@ -8,7 +8,7 @@
   <!-- Right Card Detail & Live Chat Side Rail (Clawban parity):
        Clicking a card with a live session opens the interactive agent chat right in the side rail (with any waiting question highlighted above it),
        while keeping card actions in the header and full metadata/notes one click away via the Terminal | Details toggle. -->
-  <Border x:Name="BoardCardDetailRoot" Classes="board-detail-panel" Classes.chat-open="{Binding HasDetailChat}" Classes.asking="{Binding SelectedCard.IsAskingAdvance}" IsVisible="{Binding HasSelectedCard}"
+  <Border x:Name="BoardCardDetailRoot" Classes="board-detail-panel" Classes.chat-open="{Binding HasRailScreen}" Classes.asking="{Binding SelectedCard.IsAskingAdvance}" IsVisible="{Binding HasSelectedCard}"
           AutomationProperties.Name="{Binding SelectedCard.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Pane">
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
       <!-- Fixed Header: IssueKey + Title + Close + Workflow Run Chip + Action Bar + Terminal | Details Toggle -->
@@ -29,7 +29,7 @@
 
         <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
         <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
             <Border x:Name="DetailRunChip" Classes="status-chip"
                     Classes.running="{Binding IsRunChipRunning}"
                     Classes.waiting="{Binding IsRunChipWaiting}"
@@ -40,7 +40,9 @@
                     ToolTip.Tip="{Binding LatestRunTooltip}">
               <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" />
             </Border>
-            <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="1" Classes="accent-link"
+            <Button x:Name="DetailRunStepsToggle" Grid.Column="1" Classes="accent-link" Content="{Binding StepsToggleText}" Click="OnToggleRunSteps" IsVisible="{Binding HasRunSteps}"
+                    Padding="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding StepsToggleName}" />
+            <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="2" Classes="accent-link"
                     Content="{Binding OpenWorkflowRunText}" Click="OnOpenWorkflowRun"
                     IsEnabled="{Binding CanOpenWorkflowRun}" Padding="4,2" VerticalAlignment="Center"
                     ToolTip.Tip="{Binding OpenWorkflowRunTip}"
@@ -48,7 +50,10 @@
           </Grid>
 
           <SelectableTextBlock x:Name="DetailOutcome" Classes="caption" Text="{Binding OutcomeText}" IsVisible="{Binding HasOutcomeText}" TextWrapping="Wrap" />
-          <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" IsVisible="{Binding HasStopDetail}" TextWrapping="Wrap" />
+          <!-- a long reason scrolls here, so it never takes the terminal's height (issue 6809) -->
+          <ScrollViewer x:Name="DetailStopScroll" MaxHeight="76" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasStopDetail}">
+            <SelectableTextBlock x:Name="DetailStopReason" Classes="caption" Classes.error="{Binding IsRunChipFailed}" Text="{Binding StopDetail}" TextWrapping="Wrap" Margin="0,0,10,0" />
+          </ScrollViewer>
 
           <!-- A failed run: finish the cut-off step on its saved branch, or start it over -->
           <StackPanel x:Name="DetailRerun" Spacing="4" IsVisible="{Binding CanRerun}">
@@ -61,41 +66,43 @@
             <TextBlock x:Name="DetailRerunStatus" Classes="caption subtle" Text="{Binding RerunStatusText}" IsVisible="{Binding IsRerunning}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
           </StackPanel>
 
-          <!-- Compact Step Progress Strip (completed / active / pending nodes with durations) -->
-          <Border x:Name="DetailRunProgressStrip" Classes="board-run-progress" IsVisible="{Binding HasRunSteps}">
+          <!-- The current or failed step of a live run; the whole list once opened, in a height of its own (issue 6809) -->
+          <Border x:Name="DetailRunProgressStrip" Classes="board-run-progress" IsVisible="{Binding HasShownRunSteps}">
             <StackPanel Spacing="6">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding StepsOpen}">
                 <TextBlock x:Name="DetailRunProgressHeader" Classes="eyebrow subtle" Text="{Binding RunProgressHeader}" VerticalAlignment="Center" />
                 <TextBlock x:Name="DetailRunActivityText" Grid.Column="1" Classes="caption mono board-run-activity"
                            Classes.stale="{Binding IsRunActivityStale}"
                            Text="{Binding RunActivityText}" IsVisible="{Binding HasRunActivity}" VerticalAlignment="Center" />
               </Grid>
-              <ItemsControl x:Name="DetailRunSteps" ItemsSource="{Binding RunSteps}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="board:BoardRunStepViewModel">
-                    <Border Classes="board-run-step"
-                            Classes.ok="{Binding IsSucceeded}"
-                            Classes.running="{Binding IsRunning}"
-                            Classes.waiting="{Binding IsWaiting}"
-                            Classes.attention="{Binding IsStale}"
-                            Classes.error="{Binding IsFailed}"
-                            Classes.pending="{Binding IsPending}"
-                            ToolTip.Tip="{Binding Tooltip}"
-                            AutomationProperties.Name="{Binding AccessibleName}"
-                            AutomationProperties.AccessibilityView="Control"
-                            AutomationProperties.ControlTypeOverride="Text">
-                      <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Classes="board-run-step-glyph" Text="{Binding Glyph}" AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock Classes="board-run-step-label" Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock Classes="board-run-step-dur mono" Text="{Binding DurationText}" IsVisible="{Binding HasDuration}" AutomationProperties.AccessibilityView="Raw" />
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <ScrollViewer x:Name="DetailRunStepsScroll" MaxHeight="96" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="DetailRunSteps" ItemsSource="{Binding ShownRunSteps}" Margin="0,0,10,0">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="board:BoardRunStepViewModel">
+                      <Border Classes="board-run-step"
+                              Classes.ok="{Binding IsSucceeded}"
+                              Classes.running="{Binding IsRunning}"
+                              Classes.waiting="{Binding IsWaiting}"
+                              Classes.attention="{Binding IsStale}"
+                              Classes.error="{Binding IsFailed}"
+                              Classes.pending="{Binding IsPending}"
+                              ToolTip.Tip="{Binding Tooltip}"
+                              AutomationProperties.Name="{Binding AccessibleName}"
+                              AutomationProperties.AccessibilityView="Control"
+                              AutomationProperties.ControlTypeOverride="Text">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Classes="board-run-step-glyph" Text="{Binding Glyph}" AutomationProperties.AccessibilityView="Raw" />
+                          <TextBlock Classes="board-run-step-label" Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw" />
+                          <TextBlock Classes="board-run-step-dur mono" Text="{Binding DurationText}" IsVisible="{Binding HasDuration}" AutomationProperties.AccessibilityView="Raw" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
             </StackPanel>
           </Border>
 
@@ -112,7 +119,7 @@
                     IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="DetailQuickActionButton" Classes="board-qa-primary" Click="OnQuickActionPrimary"
-                        IsVisible="{Binding HasPrimaryQuickAction}" IsEnabled="{Binding CanRunPrimaryQuickAction}"
+                        IsVisible="{Binding ShowPanelPrimary}" IsEnabled="{Binding CanRunPrimaryQuickAction}"
                         ToolTip.Tip="{Binding PrimaryQuickActionTip}" ToolTip.ShowOnDisabled="True"
                         AutomationProperties.Name="{Binding PrimaryQuickActionName}"
                         AutomationProperties.HelpText="{Binding PrimaryQuickActionTip}">
@@ -122,21 +129,19 @@
                     <TextBlock Text="{Binding PrimaryQuickActionDisplayText}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
-                <Border Classes="board-qa-sep" IsVisible="{Binding HasPrimaryQuickAction}" />
-                <Button x:Name="DetailQuickActionMenuButton" Classes="board-qa-menu" Content="▾" Click="OnQuickActionMenu"
+                <Border Classes="board-qa-sep" IsVisible="{Binding ShowPanelPrimary}" />
+                <Button x:Name="DetailQuickActionMenuButton" Classes="board-qa-menu" Content="{Binding PanelMenuText}" Click="OnQuickActionMenu"
                         IsEnabled="{Binding CanOpenQuickActionMenu}"
                         ToolTip.Tip="{Binding QuickActionMenuTip}" ToolTip.ShowOnDisabled="True"
                         AutomationProperties.Name="{Binding QuickActionMenuName}" />
               </StackPanel>
             </Border>
-            <Button Classes="board-btn-primary" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
+            <Button Classes="board-btn-rex" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
                     ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding OpenInRexText}" />
             <Button Classes="board-btn-rex" Click="OnPeek" IsVisible="{Binding CanPeek}" Margin="0,0,6,4"
                     AutomationProperties.Name="{Binding PeekName}">
               <TextBlock Text="{Binding PeekText}" />
             </Button>
-            <Button Classes="board-btn-primary" Content="{Binding StartText}" Click="OnStart" IsVisible="{Binding ShowStart}" Margin="0,0,6,4"
-                    AutomationProperties.Name="{Binding StartName}" />
           </WrapPanel>
 
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasDetailChat}" VerticalAlignment="Top">
@@ -150,13 +155,14 @@
         <StackPanel Spacing="2" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
           <boardViews:BoardAdvanceQuestion x:Name="DetailAdvanceQuestion" Margin="0,0,0,4" />
           <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
-          <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+          <TextBlock x:Name="DetailStartLine" Classes="caption subtle" Text="{Binding StartLine}" IsVisible="{Binding HasStartLine}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="caption" Classes.error="{Binding IsNoteError}" Classes.subtle="{Binding !IsNoteError}" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
         </StackPanel>
         <boardViews:BoardDecisionView x:Name="DetailDecision" DataContext="{Binding Decision}" x:DataType="board:CardDecisionViewModel" IsVisible="{Binding IsShown}" />
       </StackPanel>
 
       <!-- Main Body: Live Agent Chat (default when card has a live session) -->
-      <Grid x:Name="DetailChatSection" Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding ShowDetailChat}">
+      <Grid x:Name="DetailChatSection" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" IsVisible="{Binding ShowDetailChat}">
         <Border x:Name="DetailWaitingBanner" Grid.Row="0" Classes="board-detail-waiting" IsVisible="{Binding SelectedCard.HasWaitingQuestion}">
           <StackPanel Spacing="4">
             <TextBlock Classes="eyebrow" Foreground="{DynamicResource Brush.Attention}" Text="⏳ WAITING FOR YOUR ANSWER" />
@@ -166,7 +172,32 @@
         <TextBlock x:Name="DetailChatStatus" Grid.Row="1" Classes="caption subtle" Text="{Binding DetailChatStatusText}" IsVisible="{Binding HasDetailChatStatus}" TextTrimming="CharacterEllipsis" />
         <!-- No MinHeight here (#6533): a child taller than its row is drawn centred on it, so a 200 px floor drew the terminal over the status line when the header above was tall.
              The terminal takes the room that is left and fits its rows to it. -->
-        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" />
+        <!-- No app-wide focus ring here: its own frame says whether typing goes in, and the ring stayed blue while it could not. -->
+        <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Classes="one-line-end focus-bound" Classes.unconnected="{Binding !IsAttached}" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" FocusAdorner="{x:Null}" />
+        <!-- No screen is known: an empty terminal, with Start or Resume in it (issue 6774) -->
+        <Border x:Name="DetailRailEmpty" Grid.Row="2" IsVisible="{Binding ShowRailEmpty}" Background="{StaticResource Brush.Canvas}"
+                BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="6" Padding="16">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="8" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <TextBlock x:Name="DetailRailTitle" Classes="body-strong" Text="{Binding RailTitle}" TextWrapping="Wrap" TextAlignment="Center" />
+              <TextBlock x:Name="DetailRailBody" Classes="caption subtle" Text="{Binding RailBody}" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding ShowRailBody}" />
+              <StackPanel Spacing="4" IsVisible="{Binding ShowRailRepo}">
+                <TextBlock Classes="caption" Text="{Binding RailRepoTitle}" TextWrapping="Wrap" TextAlignment="Center" />
+                <ComboBox x:Name="DetailRailRepo" HorizontalAlignment="Center" MinWidth="200" ItemsSource="{Binding RailRepos}" SelectedItem="{Binding RailRepo, Mode=TwoWay}"
+                          AutomationProperties.Name="Repository" />
+              </StackPanel>
+              <Button x:Name="DetailRailButton" Classes="board-btn-primary" HorizontalAlignment="Center" Content="{Binding RailButtonText}" Click="OnRail"
+                      IsVisible="{Binding ShowRailButton}" IsEnabled="{Binding SelectedCard.CanStart}" AutomationProperties.Name="{Binding RailButtonText}" />
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <Border x:Name="DetailRailBar" Grid.Row="3" IsVisible="{Binding ShowRailBar}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="caption subtle" Text="{Binding RailBarText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button x:Name="DetailRailResume" Grid.Column="1" Classes="board-btn-primary" Content="{Binding RailButtonText}" Click="OnRail"
+                    IsVisible="{Binding ShowRailResume}" IsEnabled="{Binding SelectedCard.CanStart}" AutomationProperties.Name="{Binding RailButtonText}" />
+          </Grid>
+        </Border>
       </Grid>
 
       <!-- Main Body: Card Metadata, Hands-off, Notes, and Agent/PR Summary -->
@@ -235,6 +266,7 @@
           <!-- PULL REQUEST: only for a card that has none yet -->
           <StackPanel x:Name="DetailPrSection" Spacing="6" DataContext="{Binding $parent[UserControl].DataContext}" x:DataType="board:BoardHubViewModel" IsVisible="{Binding ShowLinkPr}">
             <TextBlock Classes="eyebrow subtle" Text="{Binding DetailPrTitle}" />
+            <TextBlock x:Name="DetailPrSkipped" Classes="board-card-status waiting" Text="{Binding PullsSkipped}" IsVisible="{Binding HasPullsSkipped}" TextWrapping="Wrap" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
               <TextBox x:Name="DetailPrBox" Text="{Binding PrDraft, Mode=TwoWay}" IsReadOnly="{Binding IsSendingPr}" PlaceholderText="{Binding DetailPrPrompt}" KeyDown="OnPrKeyDown" AutomationProperties.Name="{Binding DetailPrName}" />
               <Button x:Name="DetailPrLink" Grid.Column="1" Content="{Binding DetailPrLinkText}" Click="OnLinkPr" IsEnabled="{Binding CanLinkPr}" />

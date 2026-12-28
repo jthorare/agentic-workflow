@@ -21,6 +21,8 @@ internal sealed partial class BoardCardViewModel
         _worktrees = card.Worktrees ?? [];
         (_working, _prMerged, _ranAgent) = (card.WorkingSessions, card.PrMerged, card.HadAgent);
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
+        ForgetEndOnceRunning();
+        ReadEnd(card.AgentEnded);
     }
 
     /// <summary>Draws a PR-only card as it is served now, in place like a stored one.</summary>
@@ -180,7 +182,7 @@ internal sealed partial class BoardCardViewModel
             return IsAtWork ? $"Agent working · {Labels.BoardSessions(SessionCount)}" : Labels.BoardSessions(SessionCount);
         }
 
-        return _pr is null ? string.Empty : _pr.Draft ? $"Draft PR {PrNumberText}" : $"PR {PrNumberText} open";
+        return _pr is null ? string.Empty : IsCheckNotRun ? $"{PrCiLabel} · {PrNumberText}" : _pr.Draft ? $"Draft PR {PrNumberText}" : $"PR {PrNumberText} open";
     }
 
     private string SessionStatusLine()
@@ -198,12 +200,6 @@ internal sealed partial class BoardCardViewModel
 
     /// <summary>The popover's link button.</summary>
     public string OpenLinkText => Labels.BoardOpenOnGithub;
-
-    /// <summary>The Start button label.</summary>
-    public string StartText => Labels.BoardStartCard;
-
-    /// <summary>The Start button accessible name.</summary>
-    public string StartName => Labels.BoardStartCardName;
 
     /// <summary>The Peek button label.</summary>
     public string PeekText => Labels.BoardPeek;
@@ -255,7 +251,8 @@ internal sealed partial class BoardCardViewModel
 
     private void AddSessionChips(List<BoardChip> chips)
     {
-        var (label, tone) = IsWaiting ? (Labels.BoardSessionWaiting, BoardTone.Waiting)
+        var (label, tone) = SaysEnded ? (Labels.BoardSessionEnded, BoardTone.Neutral)
+            : IsWaiting ? (Labels.BoardSessionWaiting, BoardTone.Waiting)
             : IsActive ? (Labels.BoardSessionRunning, BoardTone.Running)
             : (Labels.BoardSessionIdle, BoardTone.Neutral);
         chips.Add(new BoardChip(label, tone));
@@ -288,7 +285,7 @@ internal sealed partial class BoardCardViewModel
             chips.Add(new BoardChip(review, pr.Review switch { "approved" => BoardTone.Ok, "waiting" or "changes_requested" => BoardTone.Waiting, _ => BoardTone.Neutral }));
         }
 
-        chips.Add(new BoardChip(Labels.BoardCi(pr.Ci), pr.Ci switch { "pass" => BoardTone.Ok, "fail" => BoardTone.Error, "running" => BoardTone.Running, _ => BoardTone.Neutral }));
+        chips.Add(new BoardChip(Labels.BoardCi(pr.Ci, BoardText.Clean(pr.NotRun)), pr.Ci switch { "pass" => BoardTone.Ok, "fail" => BoardTone.Error, "running" => BoardTone.Running, _ => BoardTone.Neutral }));
         if (pr.Conflict == true && !string.Equals(Bucket?.Key, "conflicts_idle", StringComparison.Ordinal))
         {
             chips.Add(new BoardChip(Labels.BoardBucketConflicts, BoardTone.Error, StateGlyph.Warning));

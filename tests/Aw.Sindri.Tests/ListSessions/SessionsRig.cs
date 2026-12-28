@@ -30,6 +30,10 @@ internal sealed class SessionsRig
 
     public SliceHarness Base { get; } = new();
 
+    public FakeRepoLocator Locator { get; } = new();
+
+    public SessionCheckouts Checkouts => new(Base.Profiles, Locator);
+
     /// <summary>The 'launches' view the session reads look launches up in; fold a launch into it with <see cref="LaunchFolds"/>.</summary>
     public ViewsHarness Launches { get; } = new();
 

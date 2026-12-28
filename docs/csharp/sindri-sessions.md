@@ -188,8 +188,9 @@ snapshot; both are queries and have no catalog row. `Core/Sessions/SessionRows` 
   `title`, `pid`, `host.session`, `host.pane`, `recentlyEnded[].resume`, `cwd`, `host.socket` and `stateHistory` are null for it. The 404 of `GetSession` is the same for an unknown ref
   and one in another repo.
 - **Board filter (issue 5537):** `?board=<id>` keeps the sessions on one board, by the rule `Core/Boards/BoardSessionScope`, the same one the Rex Wall sync uses. A repo's default board (id `repo:owner:name`, no Linear project) holds every live session of its repo. A Linear-project or custom board holds only sessions linked to one of its open cards, by card id, by the card's PR or by the card's issue key (the `session_links` view); a repo match alone never puts a session there. An unknown board is `SND-BOARD-404`. The Work -> Wall asks with the picked board and applies no rule of its own.
-- **Row:** `ref`, `provider`, `providerLabel`, `id`, `idKnown`, `state`, `asking`, `stateSource` (`none`, `record`, `hook`, `transcript`), `estimated`, `repo`, `worktree` (the directory
-  below the repo's checkout in the approved profile, else null), `host{kind, label, socketKind, attachedClients, terminal}`, `lane{team, lane}`, `launchId`, `startedAt`, `since`,
+- **Row:** `ref`, `provider`, `providerLabel`, `id`, `idKnown`, `state`, `asking`, `stateSource` (`none`, `record`, `hook`, `transcript`), `estimated`, `repo`, `worktree` (the path
+  from the repo's checkout in the approved profile to the session's directory, both with `~` expanded and links followed, so it can start with `..`; null in the
+  checkout itself or when either is unknown), `host{kind, label, socketKind, attachedClients, terminal}`, `lane{team, lane}`, `launchId`, `startedAt`, `since`,
   `focus`. `focus` is `{method: none, possible: false, why: not-built}` until CO-4a (a stable code; the `FocusSession` catalog row keeps the phase label `pending:CO-4a`). `item` and `instance` come with CA-6.
   `inWorkflow` means "has a Sindri launch" until the launch join exists.
 - **Launch step:** `launch{instance, state, attempt}` says which workflow instance, Step (state id) and attempt the session's Sindri launch belongs to, so a row reads "on `<instance>` · `<state>`"
