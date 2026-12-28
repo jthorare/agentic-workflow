@@ -105,11 +105,25 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     /// <summary>True when the row's actions show (not while it asks).</summary>
     public bool ShowActions => !IsConfirming;
 
-    /// <summary>The summary assistive tech reads for the row: name, repo, kind, each state that holds, the PR, the size and the path.</summary>
+    /// <summary>Which row of the list this is ("12 of 410"), for a screen reader; empty until the page has placed it.</summary>
+    internal string Place
+    {
+        get;
+        set
+        {
+            if (!string.Equals(field, value, StringComparison.Ordinal))
+            {
+                field = value;
+                OnChanged(nameof(AccessibleName));
+            }
+        }
+    } = string.Empty;
+
+    /// <summary>The summary assistive tech reads for the row: name, repo, kind, each state that holds, the PR, the size, the path and its place in the list.</summary>
     public string AccessibleName => string.Join(", ", ((string[])
     [
         TitleText, RepoText, KindText, IsDirty ? DirtyText : string.Empty, IsMissing ? Labels.WorktreeMissing : string.Empty,
-        IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, ReadText, PathText,
+        IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, ReadText, PathText, Place,
     ]).Where(static part => part.Length > 0));
 
     /// <summary>The state badge's words: "Being removed", or "Not read in time" for a worktree the server could not read, which counts as having changes.</summary>

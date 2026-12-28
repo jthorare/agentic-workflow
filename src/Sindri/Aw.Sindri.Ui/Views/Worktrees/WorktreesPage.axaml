@@ -107,9 +107,9 @@
           <Button x:Name="WorktreesReadAgain" Content="{Binding RetryText}" Click="OnRetry" AutomationProperties.Name="{Binding RetryText}" />
         </WrapPanel>
 
-        <!-- Only the rows near the viewport are built, half a viewport each way so Tab finds the next one (#7118): 410 rows took seconds to build. WorktreesPage.Rows.cs keeps the Tab order and the focused row. -->
-        <ItemsControl x:Name="WorktreeRows" ItemsSource="{Binding Rows}" KeyboardNavigation.TabNavigation="Local"
-                      ContainerPrepared="OnRowPrepared" ContainerIndexChanged="OnRowIndexChanged" GotFocus="OnRowFocused">
+        <!-- Only the rows near the viewport are built, half a viewport more each way (#7118): 410 rows took seconds to build. WorktreesPage.Rows.cs builds the row Tab goes to and keeps the Tab order and the focused row. -->
+        <ItemsControl x:Name="WorktreeRows" ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding RowsName}" KeyboardNavigation.TabNavigation="Local"
+                      ContainerPrepared="OnRowPrepared" ContainerIndexChanged="OnRowIndexChanged" GotFocus="OnRowFocused" KeyDown="OnRowsKeyDown">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><VirtualizingStackPanel CacheLength="0.5" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>

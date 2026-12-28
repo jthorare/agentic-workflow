@@ -4,7 +4,6 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
@@ -88,8 +87,10 @@ public sealed class WorktreesKeyboardTests : FrameHost
         return passed;
     }
 
+    // why 896: at that height Tab got stuck with every CacheLength tried, 0.5, 1 and 2 (the most the panel takes), so a higher number can't make this green
     [Theory]
     [InlineData(900, 600)]
+    [InlineData(1200, 896)]
     [InlineData(1200, 900)]
     [InlineData(1440, 900)]
     [InlineData(1920, 1400)]

@@ -228,47 +228,6 @@ internal sealed partial class WorktreesPageViewModel : ObservableObject
         }
     }
 
-    // why: a new row object means new controls, and building those for a few hundred rows held the UI thread for seconds and lost the press under the pointer (#7118).
-    // So a worktree that is still listed keeps its row, and with it an open question; only what came, went or moved changes the collection.
-    private void ShowRows(IReadOnlyList<WorktreeView> worktrees)
-    {
-        var listed = worktrees.Select(static w => (w.WorktreeId, w.Path)).ToHashSet();
-        for (var i = Rows.Count - 1; i >= 0; i--)
-        {
-            if (!listed.Contains((Rows[i].View.WorktreeId, Rows[i].View.Path)))
-            {
-                Rows.RemoveAt(i);
-            }
-        }
-
-        for (var i = 0; i < worktrees.Count; i++)
-        {
-            var at = i;
-            while (at < Rows.Count && !Rows[at].IsFor(worktrees[i]))
-            {
-                at++;
-            }
-
-            if (at == Rows.Count)
-            {
-                Rows.Insert(i, Row(worktrees[i]));
-                continue;
-            }
-
-            if (at != i)
-            {
-                Rows.Move(at, i);
-            }
-
-            Rows[i].Update(worktrees[i]);
-        }
-
-        while (Rows.Count > worktrees.Count)
-        {
-            Rows.RemoveAt(Rows.Count - 1);
-        }
-    }
-
     private WorktreeRowViewModel Row(WorktreeView worktree) => new(worktree, Remove, session => OpenSession?.Invoke(session), Ask, _clock.LocalTimeZone);
 
     private void ShowSummary(WorktreeList list)

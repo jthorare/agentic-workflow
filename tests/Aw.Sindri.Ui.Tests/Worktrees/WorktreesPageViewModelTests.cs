@@ -129,7 +129,7 @@ public sealed class WorktreesPageViewModelTests
 
         var row = Assert.Single((await Shown()).Rows);
 
-        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, PR open, 1.2 MB, /wt/boards/ui", row.AccessibleName);
+        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, PR open, 1.2 MB, /wt/boards/ui, 1 of 1", row.AccessibleName);
         Assert.Equal((true, "PR open", true, "1.2 MB"), (row.HasPr, row.PrText, row.HasSize, row.SizeText));
     }
 
