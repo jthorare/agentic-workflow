@@ -32,6 +32,7 @@ public sealed class ReviewFindingViewTests : FrameHost
     public Task The_comment_is_shown_and_Edit_Dismiss_Undo_and_Post_are_bound() => OnUi(async () =>
     {
         var window = await OnFinding();
+        Assert.True(Visible(window, "ReviewFindingComment"), "the comment to post is not on screen");
         Assert.Equal(Comment, Named<TextBlock>(window, "ReviewFindingComment").Text);
 
         Click(window, "ReviewFindingEdit");
