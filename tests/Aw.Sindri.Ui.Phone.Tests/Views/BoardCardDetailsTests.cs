@@ -53,6 +53,7 @@ public sealed class BoardCardDetailsTests : IDisposable
     [InlineData("To Do", ""","handsOff":true """, "Hands-off")]
     [InlineData("Done", ""","handsOff":true """, "Hands-off")]
     [InlineData("To Do", ""","due":"Due: yesterday" """, "Overdue: yesterday")]
+    [InlineData("To Do", ""","due":"due 2000-01-01" """, "Overdue: 2000-01-01")]
     public Task The_card_says_what_was_saved_on_it(string column, string fields, string said) => OnUi(async () =>
     {
         Card(column, fields);
