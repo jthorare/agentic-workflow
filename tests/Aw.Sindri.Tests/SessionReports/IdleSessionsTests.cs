@@ -378,6 +378,33 @@ public sealed class IdleSessionsTests
         Expect.Equal((0, 1), (_nudges.Sent.Count, ended));
     }
 
+    // why: the hook file is newer than Claude's own record in a long turn, so what it says after a summary decides whether the agent is ended (issue 7003)
+    [Theory]
+    [InlineData(HookState.Running, 0)]
+    [InlineData(HookState.Idle, 1)]
+    public async Task A_long_turn_whose_hook_file_still_says_running_is_never_ended_as_idle(HookState file, int ended)
+    {
+        await _s.Started(instance: _step);
+        var id = SessionId.From("aaaaaaaa-0000-4000-8000-000000000010");
+        var collector = new CollectorHarness();
+        _ = collector.Fake.With(Proc(10, 1, "claude", argv0: "claude"), new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_SINDRI_LAUNCH"] = A.FirstLaunchId.Value }, cwd: "/w/api");
+        _ = collector.Records.With(new ClaudeRecord(10, "100") { Session = id, Kind = "interactive", Cwd = "/w/api", Status = "busy", StatusUpdatedAt = _s.Now - TimeSpan.FromMinutes(5) });
+        _ = collector.Fleet.With(new FleetStateFile(AgentId.From("claude-code"), id, file, _s.Now));
+        _ = await collector.Pass();
+        var read = collector.Snapshot.Current!;
+
+        var swept = 0;
+        foreach (var wait in (TimeSpan[])[TimeSpan.FromMinutes(11), TimeSpan.FromMinutes(11)])
+        {
+            _s.Views.Slice.Clock.Advance(wait);
+            _s.Liveness.Beat(A.FirstLaunchId, _s.Now);
+            _snapshot.Publish(read with { ObservedAt = _s.Now });   // every later pass looks like this one
+            swept += await Sweeper().Sweep(Token);
+        }
+
+        Expect.Equal((A.FirstLaunchId, ended), (Assert.Single(read.Sessions).LaunchId, swept));
+    }
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
