@@ -70,6 +70,8 @@ public sealed partial class StopRollTests
             var finger = window.TouchBegin(from);
             for (var step = 1; step <= 10; step++)
             {
+                // why: headless stamps each move with the real clock, and moves of the same millisecond have no speed
+                RealTime.Sleep(TimeSpan.FromMilliseconds(4));
                 window.TouchMove(finger, from + new Vector(0, 10 * step));
             }
 

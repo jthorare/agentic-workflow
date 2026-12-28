@@ -132,10 +132,8 @@ public sealed partial class StopRollTests
 
                 if (page)
                 {
-                    phone.View.Slot.Content = new TextBlock { Text = "next page" };
-
-                    // the old page leaves the tree with the next layout
-                    phone.Window.UpdateLayout();
+                    // taken out of the tree at once, as with a page that is closed
+                    _ = ((Panel)button.Parent!).Children.Remove(button);
                 }
                 else
                 {
