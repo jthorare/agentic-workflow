@@ -137,33 +137,25 @@ internal sealed partial class OwnerCopyCredentialSource
     }
 
     // 'relative' is below the opened login folder; every folder on the way is opened from it.
-    private void TryDeleteFile(OpenedFolder login, string relative)
+    private void TryDeleteFile(OpenedFolder login, string relative) => TryDeleteBelow(login, relative.Split('/'), relative);
+
+    private void TryDeleteBelow(OpenedFolder folder, ReadOnlySpan<string> parts, string relative)
     {
-        var parts = relative.Split('/');
-        var opened = new List<OpenedFolder>();
-        try
+        if (parts.Length > 1)
         {
-            var folder = login;
-            foreach (var part in parts[..^1])
+            using var child = folder.Child(parts[0]);
+            if (child is not null)   // not there, or a link: nothing is deleted through it
             {
-                if (folder.Child(part) is not { } child)
-                {
-                    return;   // not there, or a link: nothing is deleted through it
-                }
-
-                opened.Add(child);
-                folder = child;
+                TryDeleteBelow(child, parts[1..], relative);
             }
 
-            BeforeDelete?.Invoke(relative);
-            if (folder.DeleteFile(parts[^1]) is var error and not 0 and not NotFound)
-            {
-                LogFailed(Log, "deleting", parts[^1], "errno " + error.ToString(CultureInfo.InvariantCulture));   // the sweep tries again
-            }
+            return;
         }
-        finally
+
+        BeforeDelete?.Invoke(relative);
+        if (folder.DeleteFile(parts[0]) is var error and not 0 and not NotFound)
         {
-            opened.ForEach(static child => child.Dispose());
+            LogFailed(Log, "deleting", parts[0], "errno " + error.ToString(CultureInfo.InvariantCulture));   // the sweep tries again
         }
     }
 
@@ -188,12 +180,11 @@ internal sealed partial class OwnerCopyCredentialSource
         try
         {
             var emptied = true;
-            foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }))
+            foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = FileAttributes.None, IgnoreInaccessible = false }))
             {
                 if (entry is DirectoryInfo { LinkTarget: null })
                 {
-                    using var child = folder.Child(entry.Name);
-                    emptied &= child is not null && TryEmpty(child, entry.FullName) && folder.DeleteFolder(entry.Name) == 0;
+                    emptied &= TryRemoveFolder(folder, entry.Name, entry.FullName);
                 }
                 else
                 {
@@ -208,6 +199,12 @@ internal sealed partial class OwnerCopyCredentialSource
             LogFailed(Log, "removing", "login", e.GetType().Name);
             return false;
         }
+    }
+
+    private bool TryRemoveFolder(OpenedFolder parent, string name, string path)
+    {
+        using var child = parent.Child(name);
+        return child is not null && TryEmpty(child, path) && parent.DeleteFolder(name) == 0;
     }
 
     // A copy with no mark is as old as its folder, never old at once.

@@ -9,7 +9,10 @@ internal sealed partial class OpenedFolder : SafeHandleMinusOneIsInvalid
     private const string Library = "libc";
 
     // why: Libc's static constructor sets the assembly's resolver for "libc"
-    static OpenedFolder() => Locks.Libc.EnsureResolver();
+    static OpenedFolder()
+    {
+        Locks.Libc.EnsureResolver();
+    }
 
     public OpenedFolder()
         : base(ownsHandle: true)
