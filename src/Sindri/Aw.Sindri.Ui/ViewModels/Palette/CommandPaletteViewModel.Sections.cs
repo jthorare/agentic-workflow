@@ -53,7 +53,7 @@ internal sealed partial class CommandPaletteViewModel
 
     private static string AgentsHeading(string query) => query.Length == 0 ? Labels.PaletteAgentsAtWork : Labels.PaletteAgents;
 
-    // each source that failed stands where its rows would, after the work that was found
+    // each source that failed stands where its rows would, after the work that was found; agents still on their way are said while there is no row
     private IReadOnlyList<PaletteSection> WithUnread(IReadOnlyList<PaletteSection> sections, string query)
     {
         var failed = Kept(query)?.Failed ?? [];
@@ -61,6 +61,10 @@ internal sealed partial class CommandPaletteViewModel
         if (_agentsFailed)
         {
             unread.Add(new(AgentsHeading(query), []) { Note = Labels.PaletteAgentsUnread });
+        }
+        else if (NothingFound(sections) && AwaitsAgents(query))
+        {
+            unread.Add(new(AgentsHeading(query), []) { Note = Labels.PaletteAgentsAwaited });
         }
 
         if (failed.Contains("pull requests", StringComparer.Ordinal))
@@ -83,6 +87,11 @@ internal sealed partial class CommandPaletteViewModel
         all.InsertRange(after < 0 ? all.Count : after + 1, unread);
         return all;
     }
+
+    private static bool NothingFound(IReadOnlyList<PaletteSection> sections) => sections.All(static s => s.Entries.All(static e => e.IsOffer));
+
+    // a button that is not selected is heard by its name all the same
+    private string Unchosen() => string.Concat(Entries.Where(static e => e.IsOffer).Select(static e => ". " + e.Name));
 
     // in a group of its own at the end, so it moves no other row; Filter never selects it by itself
     private IReadOnlyList<PaletteSection> WithAnotherCard(IReadOnlyList<PaletteSection> sections, string query)

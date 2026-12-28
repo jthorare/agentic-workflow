@@ -103,6 +103,9 @@ internal static partial class Labels
     /// <summary>The agents' group when they could not be read.</summary>
     internal const string PaletteAgentsUnread = "The agents couldn't be read, so they are missing here.";
 
+    /// <summary>The agents' group while they are read and no row shows.</summary>
+    internal const string PaletteAgentsAwaited = "Still looking through the agents";
+
     /// <summary>The pull requests' group when they could not be read.</summary>
     internal const string PalettePullsUnread = "The pull requests couldn't be read, so they are missing here.";
 

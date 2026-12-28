@@ -106,12 +106,121 @@ public sealed partial class CommandPaletteSearchTests
         _server.SessionsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         shell.Palette.Open();
         await Typed(shell, repo);
-        Assert.Equal("newcard", shell.Palette.Selected?.Id);
+        Assert.Equal((0, false), (shell.Palette.Entries.Count, shell.Palette.IsEmpty));   // and no "Nothing matches" yet
 
         _server.SessionsGate.SetResult();
         await Until(() => shell.Palette.Entries.Any(e => e.Id.StartsWith("agent:", StringComparison.Ordinal)));
 
         Assert.StartsWith("agent:", shell.Palette.Selected?.Id, StringComparison.Ordinal);
+    }, Token);
+
+    // opens the palette over a read of the agents that the test ends, and types
+    private async Task<ShellViewModel> TypedWhileTheAgentsAreRead(string query)
+    {
+        var shell = await Shell();
+        shell.Palette.Close();
+        _server.SessionsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        shell.Palette.Open();
+        await Typed(shell, query);
+        return shell;
+    }
+
+    [Fact]
+    public Task The_button_waits_for_the_agents_and_shows_when_none_matches() => UiThread.Run(async () =>
+    {
+        var shell = await TypedWhileTheAgentsAreRead("Zebra crossing");
+        Assert.Empty(shell.Palette.Entries);
+        Assert.Equal([("Agents", "Still looking through the agents")], Notes(shell));
+        Assert.EndsWith("Still looking through the agents", shell.Palette.Announcement, StringComparison.Ordinal);
+
+        _server.SessionsGate!.SetResult();
+        await Until(() => shell.Palette.Entries.Any(e => e.IsOffer));
+
+        Assert.Empty(Notes(shell));
+        Assert.Same(Assert.Single(shell.Palette.Entries), shell.Palette.Selected);
+    }, Token);
+
+    [Fact]
+    public Task A_slow_read_shows_the_button_unselected_and_the_arrows_choose_it() => UiThread.Run(async () =>
+    {
+        var shell = await TypedWhileTheAgentsAreRead("Zebra crossing");
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await Until(() => shell.Palette.Entries.Any(e => e.IsOffer));
+
+        var offer = Assert.Single(shell.Palette.Entries);
+        Assert.Null(shell.Palette.Selected);
+        Assert.Equal([("Agents", "Still looking through the agents")], Notes(shell));
+        Assert.Equal("Add", shell.Palette.Sections.Single(s => s.Entries.Count > 0).Heading);   // not yet "Nothing has this name."
+        Assert.Contains(offer.Name, shell.Palette.Announcement, StringComparison.Ordinal);
+        shell.Palette.Move(1);
+        Assert.Same(Assert.Single(shell.Palette.Entries), shell.Palette.Selected);
+    }, Token);
+
+    [Fact]
+    public Task An_agent_that_arrives_after_the_button_is_shown_and_selected() => UiThread.Run(async () =>
+    {
+        var sessions = await _server.Sessions(new Uri("http://127.0.0.1:1"), new SessionQuery(), Token);
+        var shell = await TypedWhileTheAgentsAreRead(sessions.Value.Sessions.First(s => s.Repo is not null).Repo!);
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await Until(() => shell.Palette.Entries.Any(e => e.IsOffer));
+
+        _server.SessionsGate!.SetResult();
+        await Until(() => shell.Palette.Entries.Any(e => e.Id.StartsWith("agent:", StringComparison.Ordinal)));
+
+        Assert.StartsWith("agent:", shell.Palette.Selected?.Id, StringComparison.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task An_offer_chosen_with_the_arrows_stays_an_offer_when_an_agent_matches() => UiThread.Run(async () =>
+    {
+        var sessions = await _server.Sessions(new Uri("http://127.0.0.1:1"), new SessionQuery(), Token);
+        var shell = await TypedWhileTheAgentsAreRead(sessions.Value.Sessions.First(s => s.Repo is not null).Repo!);
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await Until(() => shell.Palette.Entries.Any(e => e.IsOffer));
+        shell.Palette.Move(1);
+
+        _server.SessionsGate!.SetResult();
+        await Until(() => shell.Palette.Entries.Any(e => e.Id.StartsWith("agent:", StringComparison.Ordinal)));
+
+        Assert.NotNull(shell.Palette.Selected?.NewCardTitle);
+    }, Token);
+
+    [Fact]
+    public Task Two_seconds_change_nothing_while_rows_show() => UiThread.Run(async () =>
+    {
+        var shell = await TypedWhileTheAgentsAreRead("Rate limit");
+        var rows = shell.Palette.Entries;
+        Assert.NotEmpty(rows);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await Task.Delay(20, Token);   // the palette's wait ends on the next turn
+
+        Assert.Same(rows, shell.Palette.Entries);
+        _server.SessionsGate!.SetResult();
+    }, Token);
+
+    [Fact]
+    public Task A_read_of_the_agents_that_fails_leaves_the_button_unselected() => UiThread.Run(async () =>
+    {
+        _server.SessionAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.ServiceUnavailable, "SND-HTTP-503", "not ready");
+        var shell = await TypedWhileTheAgentsAreRead("Zebra crossing");
+        Assert.Equal((0, false), (shell.Palette.Entries.Count, shell.Palette.IsEmpty));
+
+        _server.SessionsGate!.SetResult();
+        await Until(() => Notes(shell).Any(n => string.Equals(n.Note, Labels.PaletteAgentsUnread, StringComparison.Ordinal)));
+
+        Assert.True(Assert.Single(shell.Palette.Entries).IsOffer);
+        Assert.Null(shell.Palette.Selected);
+    }, Token);
+
+    [Fact]
+    public Task A_pasted_link_does_not_wait_for_the_agents() => UiThread.Run(async () =>
+    {
+        var shell = await TypedWhileTheAgentsAreRead("https://github.com/acme/app/pull/999");
+
+        Assert.Equal((0, true), (shell.Palette.Entries.Count, shell.Palette.IsEmpty));
+        _server.SessionsGate!.SetResult();
     }, Token);
 
     [Fact]

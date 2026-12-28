@@ -15,8 +15,15 @@ internal sealed partial class CommandPaletteViewModel
     // why: fewer letters would list half the board over the commands
     private const int FewestLetters = 3;
 
+    // why: a read slower than this no longer holds the button back; it shows, and only the arrows or a click choose it
+    private static readonly TimeSpan _agentsPatience = TimeSpan.FromSeconds(2);
+
     private IReadOnlyList<SessionRowView> _agents = [];
     private int _agentReads;
+
+    // true while the read of this open is on its way, and once it has been for too long; the client's own deadline ends a read that hangs
+    private bool _agentsReading;
+    private bool _agentsSlow;
 
     /// <summary>The cards the board holds now; null leaves the Cards section out.</summary>
     internal Func<IReadOnlyList<BoardCardViewModel>>? Cards { get; init; }
@@ -44,7 +51,26 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         var read = ++_agentReads;
-        var rows = await Agents().ConfigureAwait(true);
+        (_agentsReading, _agentsSlow) = (true, false);
+        IReadOnlyList<SessionRowView>? rows;
+        try
+        {
+            var reading = Agents();
+            if (!reading.IsCompleted)
+            {
+                _ = StopHolding(read);
+            }
+
+            rows = await reading.ConfigureAwait(true);
+        }
+        finally
+        {
+            if (read == _agentReads)
+            {
+                _agentsReading = false;
+            }
+        }
+
         if (read != _agentReads || !IsOpen)
         {
             return;
@@ -54,17 +80,51 @@ internal sealed partial class CommandPaletteViewModel
         Arrived(answered: false);
     }
 
+    private async Task StopHolding(int read)
+    {
+        if (Clock is not { } clock)
+        {
+            return;
+        }
+
+        await Task.Delay(_agentsPatience, clock).ConfigureAwait(true);
+        if (read == _agentReads && _agentsReading && IsOpen)
+        {
+            _agentsSlow = true;
+
+            // why: filtering again drops a notice and scrolls to the top, and with rows showing there is nothing to add
+            if (Entries.Count == 0)
+            {
+                Arrived(answered: false);
+            }
+        }
+    }
+
+    // the typed words might still name an agent
+    private bool AgentsUnknown => _agentsReading || _agentsFailed;
+
+    // the agents still on their way could match these words, so "nothing found" is not yet known; a link names no agent
+    private bool AwaitsAgents(string query) => _agentsReading && query.Length >= FewestLetters && !IsLink(query);
+
     // Enter runs what was highlighted before a read landed. When a search answered, a found pull request or issue is held only if the arrows chose it: the answer may rank another one first.
     private void Arrived(bool answered)
     {
         var (held, follows) = (Selected, FollowsSelection);
         Filter();
-        if ((!answered || follows || held?.IsFound != true) && Entries.FirstOrDefault(e => string.Equals(e.Id, held?.Id, StringComparison.Ordinal)) is { } same)
+
+        // why: an offer the arrows chose must not turn into another row under Enter: the offer that replaces it, else nothing
+        var offered = follows && held?.NewCardTitle is not null;
+        var same = Successor(held, offered);
+        if (offered || (same is not null && (!answered || follows || held?.IsFound != true)))
         {
             (FollowsSelection, Selected) = (follows, same);
             Announce();
         }
     }
+
+    // the row that stands where the held one did: for an offer the offer that replaces it, else the row of the same id
+    private PaletteEntry? Successor(PaletteEntry? held, bool offered) =>
+        Entries.FirstOrDefault(e => offered ? e.NewCardTitle is not null : string.Equals(e.Id, held?.Id, StringComparison.Ordinal));
 
     private void Filter()
     {
