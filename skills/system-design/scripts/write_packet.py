@@ -99,7 +99,14 @@ def parse_cards(paths):
             line = s.group(1).strip() if s else ""
             change = "" if line.startswith("#") else line
         name = os.path.basename(p)
-        list_hit = re.search(r"^needs:[ \t]*(?:#.*)?\n([ \t]+-[^\n]*)", fm, re.M)
+        for line in fm.splitlines():
+            if re.match(r"needs[ \t]*:", line, re.I) and not line.startswith("needs:"):
+                sys.exit(f"{name}: needs: {line.strip()} (write numbers: 1, 2)")
+        list_hit = re.search(
+            r"^needs:[^\n]*\n(?:[ \t]*(?:#[^\n]*)?\n)*([ \t]+[^ \t\n#][^\n]*|-[^\n]*)",
+            fm,
+            re.M,
+        )
         if list_hit:
             sys.exit(f"{name}: needs: {list_hit.group(1).strip()} (write numbers: 1, 2)")
         needs_raw = fm_val("needs").strip("[] ")
@@ -109,6 +116,7 @@ def parse_cards(paths):
                 if not re.fullmatch(r"#?\d+", part):
                     sys.exit(f"{name}: needs: {needs_raw} (write numbers: 1, 2)")
                 needs.append(int(part.lstrip("#")))
+        needs = list(dict.fromkeys(needs))
         cards.append({"pr": p, "number": n, "title": title, "change": change, "needs": needs})
     by_num = {c["number"]: c for c in cards}
     for c in cards:

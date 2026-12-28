@@ -69,6 +69,23 @@ public sealed class BoardCardMergedViewTests
         Assert.Contains("move-card crd_1|Done", _server.BoardCallLog, StringComparer.Ordinal);
     });
 
+    [Fact]
+    public Task A_merged_card_with_the_agent_list_keeps_move_to_done_as_its_one_filled_button() => OnBoard(Merged(handsOff: false, ended: true), seat: new CardAgentSeatView(
+        Occupant: "none", State: "ended", Route: "wake", Choices: [new("claude-code", "Claude Code", Picked: true), new("codex", "Codex")]), body: async (window, hub) =>
+    {
+        hub.SelectCard(hub.Columns.SelectMany(static c => c.All).Single());
+        await hub.LoadReplies(Token);
+        Settle(window);
+        FrameFile.Save(window, "merged-card-agent-list");
+        var panel = window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Single();
+
+        Assert.True(panel.GetVisualDescendants().OfType<ComboBox>().Single(static b => string.Equals(b.Name, "DetailRailAgent", StringComparison.Ordinal)).IsEffectivelyVisible);
+        var rail = panel.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "DetailRailButton", StringComparison.Ordinal));
+        Assert.Equal((true, false), (rail.IsEffectivelyVisible, IsFilled(rail)));
+        Assert.Equal(Finish, Offered(panel));
+        Assert.DoesNotContain(panel.GetVisualDescendants().OfType<Button>(), b => b != Primary(panel).Single() && b.IsEffectivelyVisible && IsFilled(b));
+    });
+
     private static IEnumerable<Button> Primary(Control within) =>
         within.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("board-qa-primary"));
 
@@ -84,12 +101,12 @@ public sealed class BoardCardMergedViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private async Task OnBoard(BoardCardView card, Func<Window, BoardHubViewModel, Task> body) =>
+    private async Task OnBoard(BoardCardView card, Func<Window, BoardHubViewModel, Task> body, CardAgentSeatView? seat = null) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardMergedViewTests).Assembly).Dispatch(async () =>
         {
             var board = BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github);
             _server.SeedBoards(board with { Board = board.Board with { Columns = ["To Do", "In Progress", "Done"] } });
-            _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = new CardAgentSeatView(State: card.AgentEnded ? "ended" : "working", Resumable: true) };
+            _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = seat ?? new CardAgentSeatView(State: card.AgentEnded ? "ended" : "working", Resumable: true) };
             using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
             await hub.Refresh(_url, Token);
             var window = new Window { Content = new BoardView { DataContext = hub }, Width = 1500, Height = 800 };
