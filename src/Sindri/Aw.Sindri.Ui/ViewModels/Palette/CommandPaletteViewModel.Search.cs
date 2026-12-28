@@ -144,10 +144,10 @@ internal sealed partial class CommandPaletteViewModel
         query.Equals(key, StringComparison.OrdinalIgnoreCase)
         || (IsLink(query) && (query.Split('?', '#')[0].TrimEnd('/') + "/").Contains("/issue/" + key + "/", StringComparison.OrdinalIgnoreCase));
 
-    // only once Sindri has answered and read everything: offered earlier, the card would hold the selection when the results land
+    // only once Sindri and the agents have answered: offered earlier, the card would be what a quick Enter adds although work matches a moment later
     private IEnumerable<PaletteSection> NewCardSection(string query)
     {
-        if (query.Length < FewestLetters || IsLink(query) || Waiting(query) || _agentsFailed || Kept(query)?.Failed.Count > 0 || CardBoard?.Invoke() is not { } board)
+        if (query.Length < FewestLetters || IsLink(query) || Waiting(query) || AwaitsAgents(query) || _agentsFailed || Kept(query)?.Failed.Count > 0 || CardBoard?.Invoke() is not { } board)
         {
             return [];
         }

@@ -18,6 +18,9 @@ internal sealed partial class CommandPaletteViewModel
     private IReadOnlyList<SessionRowView> _agents = [];
     private int _agentReads;
 
+    // true while the read of this open is on its way; the client's own deadline ends a read that hangs
+    private bool _agentsReading;
+
     /// <summary>The cards the board holds now; null leaves the Cards section out.</summary>
     internal Func<IReadOnlyList<BoardCardViewModel>>? Cards { get; init; }
 
@@ -44,15 +47,19 @@ internal sealed partial class CommandPaletteViewModel
         }
 
         var read = ++_agentReads;
+        _agentsReading = true;
         var rows = await Agents().ConfigureAwait(true);
         if (read != _agentReads || !IsOpen)
         {
             return;
         }
 
-        (_agents, _agentsFailed) = (rows ?? [], rows is null);
+        (_agents, _agentsFailed, _agentsReading) = (rows ?? [], rows is null, false);
         Arrived(answered: false);
     }
+
+    // the agents still on their way could match these words, so "nothing found" is not yet known
+    private bool AwaitsAgents(string query) => _agentsReading && query.Length >= FewestLetters;
 
     // Enter runs what was highlighted before a read landed. When a search answered, a found pull request or issue is held only if the arrows chose it: the answer may rank another one first.
     private void Arrived(bool answered)

@@ -98,7 +98,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     public bool IsAnnouncing { get; private set => Set(ref field, value); } = true;
 
     /// <summary>True when nothing matches the query.</summary>
-    public bool IsEmpty => Entries.Count == 0 && !Waiting(Squeezed());
+    public bool IsEmpty => Entries.Count == 0 && !Waiting(Squeezed()) && !AwaitsAgents(Squeezed());
 
     /// <summary>The selected entry (Enter runs it), or null when nothing that runs matches.</summary>
     public PaletteEntry? Selected
