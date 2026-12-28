@@ -13,6 +13,8 @@ internal sealed partial class ShellViewModel
     // A read stops after this many pages: the API pages by 60, and a cursor that never ends must not hold the follower.
     private const int MaxHomePages = 40;
 
+    private bool _homeRowsWereShown;
+
     /// <summary>Home's rows.</summary>
     public HomeRowsViewModel HomeRows { get; } = new();
 
@@ -38,6 +40,19 @@ internal sealed partial class ShellViewModel
         if (rows && Health.ApiUrl() is { } url)
         {
             await ReadHomeRows(url, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    // why: a lane's reset time comes with no event, and its words change with the time (issue 5962); a page not shown is read when it is opened
+    private bool IsHomeRowsBehind() => IsHomeRowsShown && HomeRows.IsResetBehind(_clock.GetLocalNow(), _clock.LocalTimeZone);
+
+    private void ReadHomeRowsOnOpen()
+    {
+        var opened = IsHomeRowsShown && !_homeRowsWereShown;
+        _homeRowsWereShown = IsHomeRowsShown;
+        if (opened && IsHomeRowsBehind() && Health.ApiUrl() is { } url)
+        {
+            _ = ReadHomeRows(url, CancellationToken.None);
         }
     }
 

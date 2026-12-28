@@ -102,8 +102,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         WireQuickAddToasts();
         InitLinear();
         Health.Follow(ReadQueue);
-        // why: a lane's reset time comes with no event, and "today" turns into another word; only a limited row has either (issue 5962)
-        Health.FollowOnBeat(ReadHomeRows, () => HomeRows.HasLimitedRow);
+        Health.FollowOnBeat(ReadHomeRows, IsHomeRowsBehind);
         Health.Follow(RefreshOpenSheet);
         FollowSystemCards();
     }
