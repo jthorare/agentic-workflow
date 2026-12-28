@@ -56,7 +56,7 @@ public sealed class LinearSubtaskStoreTests : IDisposable
         var one = (await store.Titles(1, Audience("linear:team-a"), Ct)).Value;
         var unseen = (await store.Titles(10, Audience("linear:team-b"), Ct)).Value;
 
-        Assert.Equal(["ENG-1", "ENG-2", "ENG-3"], all.Select(static t => t.Identifier).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(["ENG-2", "ENG-1", "ENG-3"], all.Select(static t => t.Identifier), StringComparer.Ordinal);   // newest update first
         Assert.Equal(all[0], Assert.Single(one));
         Assert.Empty(unseen);
     }
@@ -66,10 +66,10 @@ public sealed class LinearSubtaskStoreTests : IDisposable
     private async Task Seed()
     {
         var store = new SqliteRecordStore(_world.Database, [new LinearRowWriter(new FakeTimeProvider(RecordSamples.Now))]);
-        var fields = Fields(Ada, Todo);
+        var fields = Fields(Ada, Todo, RecordSamples.Now.AddHours(-1));
         _ = (await store.Commit(RecordSamples.Batch(RecordSamples.Linear, 1,
             Write(Rows(fields)),
-            Write(Rows(fields with { Identifier = "ENG-2", ParentId = ExternalId.From(Parent), StateType = "completed" }), key: First),
-            Write(Rows(fields with { Identifier = "ENG-3", ParentId = ExternalId.From(Parent), StateType = "canceled" }), key: Second)), Ct)).Value;
+            Write(Rows(fields with { Identifier = "ENG-2", ParentId = ExternalId.From(Parent), StateType = "completed", UpdatedAt = RecordSamples.Now }), key: First),
+            Write(Rows(fields with { Identifier = "ENG-3", ParentId = ExternalId.From(Parent), StateType = "canceled", UpdatedAt = RecordSamples.Now.AddHours(-2) }), key: Second)), Ct)).Value;
     }
 }

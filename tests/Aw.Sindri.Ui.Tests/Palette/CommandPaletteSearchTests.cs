@@ -1,4 +1,5 @@
 using System.Net;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Search;
 using Aw.Sindri.Ui.Navigation;
@@ -145,9 +146,44 @@ public sealed class CommandPaletteSearchTests
         var shell = await Shell();
         await Typed(shell, "zebra");
 
-        shell.Palette.Query = "zebras";
+        shell.Palette.Query = "retry";
+        var narrowed = Shown(shell);
+        shell.Palette.Query = "retry the";
 
+        Assert.Contains("#12 Retry the upload", narrowed, StringComparer.Ordinal);
         Assert.Contains("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
+        Assert.DoesNotContain("ENG-12 Retry budget", Shown(shell), StringComparer.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task An_old_row_that_does_not_match_the_new_text_is_not_selected() => UiThread.Run(async () =>
+    {
+        _server.Found["zebra"] = _retry with { Failed = ["issues"] };
+        var shell = await Shell();
+        await Typed(shell, "zebra");
+
+        shell.Palette.Query = "eng-55";
+
+        Assert.NotEqual("#12 Retry the upload", shell.Palette.Selected?.Label);
+        Assert.DoesNotContain("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
+        Assert.False(shell.Palette.HasUnread);
+    }, Token);
+
+    [Fact]
+    public Task A_refused_title_is_named_on_the_form_that_holds_a_draft() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        var column = shell.Board.Columns[0];
+        column.BeginAddCard();
+        column.NewCardTitle = "half typed";
+        await Typed(shell, "zebra crossing");
+        _server.BoardWriteError = new Error("SND-BOARD-500", ErrorKind.Conflict, "add refused");
+
+        await shell.Palette.Run(Assert.Single(shell.Palette.Entries), Token);
+        await Until(() => shell.Board.Columns[0].AddProblem.Length > 0);
+
+        Assert.Equal("half typed", shell.Board.Columns[0].NewCardTitle);
+        Assert.Contains("zebra crossing", shell.Board.Columns[0].AddProblem, StringComparison.Ordinal);
     }, Token);
 
     [Fact]
