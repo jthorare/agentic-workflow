@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Host.Listeners;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 
@@ -127,7 +128,7 @@ internal sealed partial class ExecutorService(IServiceProvider services, Executo
 
     private async Task Listen(X509Certificate2 server, ExecutorSessions sessions, ExecutorMcp mcp)
     {
-        var builder = LoopbackBinding.CreateBuilder();
+        var builder = LoopbackBuilder.Create();
         _ = builder.WebHost.ConfigureKestrel(k =>
         {
             k.Limits.MaxRequestBodySize = MaxBody;

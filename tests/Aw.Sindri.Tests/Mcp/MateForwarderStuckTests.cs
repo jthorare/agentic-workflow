@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Host;
+using Aw.Sindri.Host.Listeners;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -32,7 +33,7 @@ public sealed class MateForwarderStuckTests(PlainMcpHost plain) : IClassFixture<
                     _ = late.TrySetResult();
                 }
 
-                return LoopbackBinding.CreateBuilder();
+                return LoopbackBuilder.Create();
             },
         };
         try

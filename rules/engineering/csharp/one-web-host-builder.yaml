@@ -2,7 +2,7 @@ schemaVersion: 1
 id: engineering.csharp.one-web-host-builder
 kind: engineering
 section: "4b.6"
-text: "Production code makes a web host's builder only through LoopbackBinding.CreateBuilder: WebApplication.CreateBuilder, CreateSlimBuilder and Create are banned everywhere else."
+text: "Production code makes a web host's builder only through LoopbackBuilder.Create: WebApplication.CreateBuilder, CreateSlimBuilder and Create are banned everywhere else."
 why: "Without options the builder takes the working directory as its content root and watches every folder below it: serve started in a home folder was stuck for minutes (issues 2930 and 7149)."
 select:
   languages: [csharp]

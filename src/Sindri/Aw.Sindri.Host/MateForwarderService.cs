@@ -2,6 +2,7 @@ using System.Net;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Host.Listeners;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Features;
@@ -31,7 +32,7 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
     internal static TimeSpan StartLimit { get; } = TimeSpan.FromSeconds(20);
 
     /// <summary>Makes the listener's builder; a test puts one here that gets stuck.</summary>
-    internal Func<WebApplicationBuilder> NewBuilder { get; init; } = LoopbackBinding.CreateBuilder;
+    internal Func<WebApplicationBuilder> NewBuilder { get; init; } = LoopbackBuilder.Create;
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

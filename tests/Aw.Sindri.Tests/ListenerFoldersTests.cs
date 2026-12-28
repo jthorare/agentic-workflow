@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Executor;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Sindri.Tests.Views;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -67,6 +68,7 @@ public sealed class ListenerFoldersTests
         await using var app = LoopbackBinding.Build([], n => string.Equals(n, "AW_SINDRI_HOME", StringComparison.Ordinal) ? home.Path : null, RealTime.Clock);
         _ = Pipeline.Configure(app);
         await app.StartAsync(ct);
+        await BuiltViews.Wait(app.Services, ct);
         var folder = Environment.CurrentDirectory;
         Environment.CurrentDirectory = many.Path;
         try
