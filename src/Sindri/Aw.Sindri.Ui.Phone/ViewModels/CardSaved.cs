@@ -33,6 +33,16 @@ internal static class CardSaved
         return chips;
     }
 
+    /// <summary>What VoiceOver says of the subtask line: "2 of 5 done" can stand right above "Step 3 of 6", so it names the subtasks.</summary>
+    /// <param name="card">The card as the board gives it.</param>
+    /// <returns>The words, or null when the card has no such line.</returns>
+    internal static string? Spoken(BoardCardView card)
+    {
+        var count = card.Subtasks is { Total: > 0 } subtasks ? string.Create(CultureInfo.InvariantCulture, $"{subtasks.Done} of {subtasks.Total} subtasks done") : null;
+        var parent = BoardText.Clean(card.PartOf) is { Length: > 0 } key ? (count is null ? "Part of " : "part of ") + key : null;
+        return string.Join(", ", new[] { count, parent }.OfType<string>()) is { Length: > 0 } said ? said : null;
+    }
+
     private static PhoneChip PriorityOf(string priority, bool done)
     {
         var tone = priority.ToUpperInvariant() switch

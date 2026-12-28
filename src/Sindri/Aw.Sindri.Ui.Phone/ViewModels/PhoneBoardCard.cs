@@ -51,6 +51,9 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets the card's subtasks and parent issue in words, as the desktop says them, or null.</summary>
     public string? Family => Facts.Family;
 
+    /// <summary>Gets what VoiceOver says of that line, or null.</summary>
+    public string? FamilySpoken => Facts.FamilySpoken;
+
     /// <summary>Gets the columns it can move to; none for a card that Sindri only shows.</summary>
     public IReadOnlyList<PhoneChoice> Moves { get; private set; }
 
@@ -108,7 +111,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         }
 
         ShowLinks();
-        Tell(nameof(Title), nameof(Line), nameof(Family));
+        Tell(nameof(Title), nameof(Line), nameof(Family), nameof(FamilySpoken));
         if (!ReferenceEquals(Facts.Chips, old.Chips))
         {
             Tell(nameof(Chips));
