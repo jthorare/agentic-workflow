@@ -141,13 +141,19 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
                 return dropped.IsError ? dropped.Error : false;
             }
 
-            var typed = await Typed(now, wake, cancellationToken).ConfigureAwait(false);
+            var current = await lines.Current(now, wake, cancellationToken).ConfigureAwait(false);
+            if (current.IsError || current.Value is not { } line)
+            {
+                return current.IsError ? current.Error : false;
+            }
+
+            var typed = await Typed(now, line, cancellationToken).ConfigureAwait(false);
             if (typed.IsError || typed.Value)
             {
                 return typed;
             }
 
-            var started = await lines.Start(now, wake, cancellationToken).ConfigureAwait(false);
+            var started = await lines.Start(now, line, cancellationToken).ConfigureAwait(false);
             return started.IsError ? started.Error : false;
         }
 

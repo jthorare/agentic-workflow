@@ -33,8 +33,37 @@ public sealed class ClaudeSkillsTests : IDisposable
         Assert.Equal(["older", "prChampion", "renamed", "tool:plug"], listed.Select(static s => s.Name), StringComparer.Ordinal);
         Assert.Equal(["", "Gets a pull request ready", "Folded words", ""], listed.Select(static s => s.Description), StringComparer.Ordinal);
 
-        // why: what the screen offers is what a save accepts
-        Assert.All(listed, s => Assert.True(skills.Installed(s.Name, [Project], sandboxed: false), s.Name));
+        // why: what the screen offers, under each of its names, is what a save accepts
+        Assert.Equal(["", "", "folder", "plug"], listed.Select(static s => string.Join(',', s.Aliases!)), StringComparer.Ordinal);
+        Assert.All(listed.SelectMany(static s => s.Aliases!.Append(s.Name)), n => Assert.True(skills.Installed(n, [Project], sandboxed: false), n));
+    }
+
+    [Fact]
+    public void Of_two_skills_with_one_name_the_persons_own_is_listed()
+    {
+        Write(Config, "skills/same/SKILL.md", "---\ndescription: home\n---\n");
+        Write(Project, ".claude/skills/same/SKILL.md", "---\ndescription: repo\n---\n");
+
+        var listed = Assert.Single(new ClaudeSkills(Config, sandboxConfig: null).List([Project]));
+
+        Assert.Equal(("same", "home"), (listed.Name, listed.Description));
+    }
+
+    [Fact]
+    public void One_skill_that_cant_be_read_leaves_the_others_listed()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs a Unix file mode");
+        Write(Config, "skills/fine/SKILL.md", "# x");
+        Write(Config, "skills/locked/SKILL.md", "# x");
+        var locked = Path.Combine(Config, "skills/locked/SKILL.md");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.None);
+        }
+
+        var listed = new ClaudeSkills(Config, sandboxConfig: null).List([Project]);
+
+        Assert.Equal(["fine"], listed.Select(static s => s.Name), StringComparer.Ordinal);
     }
 
     [Theory]

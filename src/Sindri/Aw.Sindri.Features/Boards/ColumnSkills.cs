@@ -86,7 +86,7 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
         return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, line.Value));
     }
 
-    // a line that was kept and not typed: dropped when the card moved on, else the same line again
+    // a line that was kept and not typed: dropped when the card or the rule moved on, else the line as the rule reads now
     private async ValueTask<Result<NewCardWake?>> Waiting(BoardCardDetail card, ColumnSkill skill, CardWake known, CancellationToken cancellationToken)
     {
         var dropped = await lines.Dropped(card, known, cancellationToken).ConfigureAwait(false);
@@ -95,7 +95,8 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
             return dropped.IsError ? dropped.Error : Results.Success<NewCardWake?>(value: null);
         }
 
-        return New(card, skill, known.Request, (known.Hash, known.Payload));
+        var current = await lines.Current(card, known, cancellationToken).ConfigureAwait(false);
+        return current.IsError || current.Value is not { } now ? (current.IsError ? current.Error : Results.Success<NewCardWake?>(value: null)) : New(card, skill, now.Request, (now.Hash, now.Payload));
     }
 
     // why: the hash of a column's message is the stay in the column it was sent for

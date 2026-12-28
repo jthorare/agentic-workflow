@@ -15,7 +15,6 @@ namespace Aw.Sindri.Infrastructure.Launch;
 internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgentSkills
 {
     private const string Claude = ".claude";
-    private const int DescriptionMax = 200;
 
     internal static ClaudeSkills For(string? sindriHome, Func<string, string?> environment) =>
         new(
@@ -43,9 +42,13 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
         ArgumentNullException.ThrowIfNull(projects);
         var project = projects.FirstOrDefault(Directory.Exists);
         var own = project is null ? Found(config) : Found(config).Concat(Found(Path.Combine(project, Claude)));
-        var plugged = Plugins(config, project).SelectMany(static p => Found(p.Folder).Select(s => s with { Name = p.Name + ":" + s.Name }));
-        return [.. own.Concat(plugged).DistinctBy(static s => s.Name, StringComparer.Ordinal).OrderBy(static s => s.Name, StringComparer.Ordinal)
-            .Select(static s => new InstalledSkill(s.Name, Described(s.File)))];
+        var named = own.Select(static s => (s.Name, s.File, Also: new[] { s.Folder }));
+        var plugged = Plugins(config, project).SelectMany(static p => Found(p.Folder)
+            .Select(s => (Name: p.Name + ":" + s.Name, s.File, Also: new[] { s.Name, s.Folder, p.Name + ":" + s.Folder })));
+
+        // why: the first of two with one name is the one Claude Code runs, the person's own before the repository's; every other name Installed takes is an alias
+        return [.. named.Concat(plugged).GroupBy(static s => s.Name, StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal)
+            .Select(static g => new InstalledSkill(g.Key, Described(g.First().File), [.. g.SelectMany(static s => s.Also).Where(a => !string.Equals(a, g.Key, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal)]))];
     }
 
     private static bool Has(string root, string name) =>
@@ -87,7 +90,7 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
                 said = next is [' ', ..] ? next.Trim() : string.Empty;
             }
 
-            return said[..Math.Min(said.Length, DescriptionMax)];
+            return said;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -98,7 +101,18 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
     private static IEnumerable<string> Entries(string folder, Func<string, IEnumerable<string>> list) => Directory.Exists(folder) ? list(folder) : [];
 
     // why: a skill that says 'user-invocable: false' does not run when its name is typed
-    private static bool Typable(string file) => !string.Equals(Front(file, "user-invocable"), "false", StringComparison.OrdinalIgnoreCase);
+    // A file that can't be read can't run either; only that one leaves the list
+    private static bool Typable(string file)
+    {
+        try
+        {
+            return !string.Equals(Front(file, "user-invocable"), "false", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     // a value of the front matter, or null
     private static string? Front(string file, string key)

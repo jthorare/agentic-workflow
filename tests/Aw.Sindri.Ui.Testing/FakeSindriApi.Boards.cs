@@ -48,6 +48,15 @@ internal sealed partial class FakeSindriApi
     /// <summary>Whether ColumnSkills says that the board's repo has no checkout here.</summary>
     public bool SkillsNoCopy { get; set; }
 
+    /// <summary>The repo ColumnSkills names when it has a checkout; null for a board without one.</summary>
+    public string? SkillsRepo { get; set; } = "acme/app";
+
+    /// <summary>What ColumnSkills answers instead of a list, or null.</summary>
+    public Error? ColumnSkillsError { get; set; }
+
+    /// <summary>The other names a listed skill runs under.</summary>
+    public Dictionary<string, string[]> SkillAliases { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The skills ColumnSkills lists.</summary>
     public IReadOnlyList<string> InstalledSkills { get; set; } = ["prChampion", "review"];
 
@@ -584,7 +593,11 @@ internal sealed partial class FakeSindriApi
 
         return NotReceived<ColumnSkillChoicesView>(api) is { } unanswered
             ? Held(call, unanswered)
-            : Held<ColumnSkillChoicesView>(call, new ColumnSkillChoicesView([.. InstalledSkills.Select(static s => new InstalledSkillView(s, "What " + s + " does"))], NoCopy: SkillsNoCopy));
+            : ColumnSkillsError is { } refused ? Held<ColumnSkillChoicesView>(call, refused)
+            : Held<ColumnSkillChoicesView>(call, new ColumnSkillChoicesView(
+                [.. InstalledSkills.Select(s => new InstalledSkillView(s, "What " + s + " does", SkillAliases.GetValueOrDefault(s)))],
+                SkillsNoCopy ? null : SkillsRepo,
+                SkillsNoCopy));
     }
 
     public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken)

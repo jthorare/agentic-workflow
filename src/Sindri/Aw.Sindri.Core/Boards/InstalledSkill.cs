@@ -3,4 +3,4 @@ namespace Aw.Sindri.Core.Boards;
 /// <summary>A skill a person can type, as its file says.</summary>
 /// <param name="Name">What is typed after '/'.</param>
 /// <param name="Description">Its one-line description; empty when the file has none on one line.</param>
-public sealed record InstalledSkill(string Name, string Description);
+public sealed record InstalledSkill(string Name, string Description, IReadOnlyList<string>? Aliases = null);

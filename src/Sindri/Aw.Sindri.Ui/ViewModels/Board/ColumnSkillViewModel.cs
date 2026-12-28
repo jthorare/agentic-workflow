@@ -21,8 +21,16 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
     /// <summary>The choice that <see cref="Chosen"/> names, for the list.</summary>
     public InstalledSkillView? Picked
     {
-        get => Choices.FirstOrDefault(c => string.Equals(c.Name, Chosen, StringComparison.Ordinal));
-        set => Chosen = value?.Name;
+        get => Find(Choices, Chosen);
+
+        // why: the list shows a held alias as its skill; writing that entry back must not rename what the rule holds
+        set
+        {
+            if (value is null || !ReferenceEquals(value, Find(Choices, Chosen)))
+            {
+                Chosen = value?.Name;
+            }
+        }
     }
 
     /// <summary>What can be typed after the skill's name, in the order of the server's words.</summary>
@@ -148,21 +156,45 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
         }
     }
 
+    /// <summary>Empties the list while it is read, so nothing from before can be saved.</summary>
+    internal void Reading()
+    {
+        Patch.To(Choices, []);
+        Chosen = null;
+        ValueIndex = 0;
+        Note = "Loading the skills...";
+    }
+
     /// <summary>Fills the list, and picks what the column has now.</summary>
-    internal void Offer(IReadOnlyList<InstalledSkillView> offered, bool noCopy)
+    internal void Offer(IReadOnlyList<InstalledSkillView> offered, string? repo, bool noCopy)
     {
         var held = Editable();
 
         // why: a saved skill that is gone stays in the list and says so, instead of an empty choice
-        var gone = held is not null && !offered.Any(o => string.Equals(o.Name, held.Skill, StringComparison.Ordinal)) ? held.Skill : null;
+        var gone = held is not null && Find(offered, held.Skill) is null ? held.Skill : null;
         Patch.To(Choices, gone is null ? [.. offered] : [new InstalledSkillView(gone, "Not installed here."), .. offered]);
         Chosen = held?.Skill;
         OnChanged(nameof(Picked));
         ValueIndex = Math.Max(0, Array.IndexOf(_inputs, held?.Input ?? _inputs[0]));
-        Note = noCopy ? "This computer has no copy of the board's repository, so only your own skills are listed."
-            : offered.Count == 0 ? "This repository has no skills."
-            : string.Empty;
+        Note = Listed(repo, noCopy, offered.Count > 0);
     }
+
+    // what is in the list, when that is not the person's skills with the board's repository's
+    private static string Listed(string? repo, bool noCopy, bool any) => (noCopy, repo, any) switch
+    {
+        (true, _, true) => "This computer has no copy of the board's repository, so only your own skills are listed.",
+        (true, _, false) => "This computer has no copy of the board's repository, and you have no skills of your own.",
+        (false, null, true) => "This board has no repository, so only your own skills are listed.",
+        (false, null, false) => "This board has no repository, and you have no skills of your own.",
+        (false, _, false) => "Neither you nor this repository has a skill.",
+        _ => string.Empty,
+    };
+
+    // the entry that runs under a name: by its own name first, then by one of its other names, as the server's check does
+    private static InstalledSkillView? Find(IReadOnlyCollection<InstalledSkillView> list, string? name) =>
+        name is null ? null
+            : list.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal))
+                ?? list.FirstOrDefault(c => c.Aliases?.Contains(name, StringComparer.Ordinal) == true);
 
     private string? Runs() => Chosen is { } chosen
         ? $"When a card enters {Column.Name}, its agent runs /{BoardText.Clean(chosen)}{_typed[Math.Clamp(ValueIndex, 0, _typed.Length - 1)]}."

@@ -48,15 +48,63 @@ public sealed class BoardColumnSkillTests
         Assert.Equal("/prChampion", column.Skill.Badge);
     });
 
-    [Fact]
-    public Task With_no_installed_skill_the_flyout_says_so() => OnBoard([], async (_, hub) =>
+    [Theory]
+    [InlineData("acme/app", false, "Neither you nor this repository has a skill.")]
+    [InlineData(null, false, "This board has no repository, and you have no skills of your own.")]
+    [InlineData("acme/app", true, "This computer has no copy of the board's repository, and you have no skills of your own.")]
+    public Task With_no_installed_skill_the_flyout_says_so(string? repo, bool noCopy, string says) => OnBoard([], async (_, hub) =>
     {
         _server.InstalledSkills = [];
+        _server.SkillsRepo = repo;
+        _server.SkillsNoCopy = noCopy;
         var column = Column(hub);
 
         await hub.OpenColumnSkillAsync(column, Token);
 
-        Assert.Equal(("This repository has no skills.", false), (column.Skill.Note, column.Skill.CanSave));
+        Assert.Equal((says, false), (column.Skill.Note, column.Skill.CanSave));
+    });
+
+    [Fact]
+    public Task A_board_without_a_repository_says_whose_skills_are_listed() => OnBoard([], async (_, hub) =>
+    {
+        _server.SkillsRepo = null;
+        var column = Column(hub);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal("This board has no repository, so only your own skills are listed.", column.Skill.Note);
+    });
+
+    [Fact]
+    public Task While_the_list_is_read_and_after_it_failed_nothing_can_be_saved() => OnBoard([Rule("review")], async (_, hub) =>
+    {
+        var column = Column(hub);
+        await hub.OpenColumnSkillAsync(column, Token);
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall("column-skills brd_qa", answer.Task);
+        _server.ColumnSkillsError = new Error("SND-CLI-003", ErrorKind.Invalid, "no answer");
+
+        var opening = hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal(("Loading the skills...", 0, null, false), (column.Skill.Note, column.Skill.Choices.Count, column.Skill.Chosen, column.Skill.CanSave));
+        answer.SetResult();
+        await opening;
+        Assert.Contains("no answer", column.Skill.Note, StringComparison.Ordinal);
+        Assert.Equal((0, null, false), (column.Skill.Choices.Count, column.Skill.Chosen, column.Skill.CanSave));
+    });
+
+    [Fact]
+    public Task A_rule_that_holds_another_name_of_a_skill_shows_that_skill_and_keeps_the_name() => OnBoard([Rule("plug")], async (_, hub) =>
+    {
+        _server.InstalledSkills = ["review", "tool:plug"];
+        _server.SkillAliases["tool:plug"] = ["plug"];
+        var column = Column(hub);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal(("tool:plug", "plug", 2), (column.Skill.Picked?.Name, column.Skill.Chosen, column.Skill.Choices.Count));
+        await hub.SaveColumnSkillAsync(column, Token);
+        Assert.Contains($"save-binding brd_qa|{Doing}|enter|/plug:none", _server.BoardCallLog, StringComparer.Ordinal);
     });
 
     [Fact]

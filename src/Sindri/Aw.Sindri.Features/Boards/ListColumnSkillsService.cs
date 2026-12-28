@@ -15,6 +15,8 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class ListColumnSkillsService(ColumnSkillCheck check, IAgentSkills skills, ITextScrubber scrubber, ICallerContextAccessor callers)
     : IService<ListColumnSkillsRequest, ListColumnSkillsResponse>
 {
+    private const int DescriptionMax = 200;
+
     public async ValueTask<Result<ListColumnSkillsResponse>> Handle(ListColumnSkillsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -30,7 +32,10 @@ internal sealed class ListColumnSkillsService(ColumnSkillCheck check, IAgentSkil
         }
 
         var (repo, checkouts) = found.Value;
-        var listed = skills.List(checkouts).Where(static s => ColumnSkillLine.Name.IsMatch(s.Name)).Select(s => s with { Description = scrubber.Scrub(s.Description) }).ToList();
+        var listed = skills.List(checkouts).Where(static s => ColumnSkillLine.Name.IsMatch(s.Name)).Select(s => s with { Description = Short(scrubber.Scrub(s.Description)) }).ToList();
         return new ListColumnSkillsResponse(listed, checkouts.Count > 0 ? repo : null, repo is not null && checkouts.Count == 0);
     }
+
+    // why: cut after the scrub, so a secret that crosses the cut is still seen whole
+    private static string Short(string text) => text[..Math.Min(text.Length, DescriptionMax)];
 }

@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Boards;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A column's waiting line belongs to one stay of its card in one column (issue 6782): it is dropped when that stay is over or the card is hands-off.</summary>
-internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, ICardWakes wakes, IBoardCards cards, ICardWakeHistory history, CardColumnStarts? starts = null)
+internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, ICardWakes wakes, IBoardCards cards, ICardWakeHistory history, CardColumnStarts? starts = null, CardColumnRule? rule = null)
 {
     /// <summary>The source of a column's message in the card's queue.</summary>
     internal const string Source = "column";
@@ -57,6 +57,35 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
         return !card.Card.HandsOff && !card.Card.Archived && string.Equals(stamp.Value, wake.Hash, StringComparison.Ordinal)
             ? false
             : await Drop(wake, MovedOn, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The waiting line as the column's rule reads now; null when it was taken back because the rule sends nothing.</summary>
+    internal async ValueTask<Result<CardWake?>> Current(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    {
+        if (rule is null)
+        {
+            return wake;
+        }
+
+        var now = await rule.Now(card, cancellationToken).ConfigureAwait(false);
+        if (now.IsError)
+        {
+            return now.Error;
+        }
+
+        if (now.Value.Line is not { } line)
+        {
+            var dropped = await Drop(wake, now.Value.Why, cancellationToken).ConfigureAwait(false);
+            return dropped.IsError ? dropped.Error : Results.Success<CardWake?>(value: null);
+        }
+
+        if (string.Equals(line, wake.Payload, StringComparison.Ordinal))
+        {
+            return wake;
+        }
+
+        var reworded = await wakes.Reword(wake.Request, line, cancellationToken).ConfigureAwait(false);
+        return reworded.IsError ? reworded.Error : wake with { Payload = line };
     }
 
     /// <summary>Runs <paramref name="type"/> under the card's lock, with the card as it is now, unless the line is dropped first. True when it typed.</summary>

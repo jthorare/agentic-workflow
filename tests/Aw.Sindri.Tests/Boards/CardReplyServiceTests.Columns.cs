@@ -287,6 +287,50 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal("The column does not try again by itself. Move the card out of the column and back.", Assert.Single(seen.Waiting).Note);
     }
 
+    [Theory]
+    [InlineData("review", false, "/review")]
+    [InlineData(null, false, "removed")]
+    [InlineData("prChampion", true, "paused")]
+    public async Task A_waiting_line_is_typed_as_the_columns_rule_reads_now(string? skill, bool paused, string expected)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        _ = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+        Rule(card, skill, paused: paused);
+
+        w.Files.EndTurn(launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        if (expected.StartsWith('/'))
+        {
+            Assert.Equal([expected], w.Terminal.Sent);
+            Assert.Equal(expected, Assert.Single(w.Files.SindriLines).Line);
+            return;
+        }
+
+        Assert.Empty(w.Terminal.Sent);
+        var said = (await w.Ledger.ReadAfter(0, 1000, Token)).Value
+            .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardCardReplied, StringComparison.Ordinal))
+            .Select(e => w.Slice.Events.Payload<BoardCardReplied>(e).Value.Text);
+        Assert.Contains(said, t => t.StartsWith("Not sent: " + Line42, StringComparison.Ordinal) && t.Contains(expected, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_line_kept_for_the_first_agent_starts_it_with_the_skill_the_column_has_now()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = OpenRun(w, card);
+        _ = await columns.Send(Champion(Entry), Token);
+        Rule(card, "review");
+
+        card.Views.Runs.Clear();
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal("/review", Assert.Single(await Requests(w)).Say);
+    }
+
     [Fact]
     public async Task A_line_waits_while_a_run_is_open_and_then_goes_to_the_cards_own_agent_only()
     {
@@ -586,7 +630,20 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         var card = await Never.Start(w, title: title, pr: "acme/app#42");
+        Rule(card, "prChampion", ColumnSkillInput.Pull);
         return (w, card, card.Columns());
+    }
+
+    // the rule of the card's column as it reads now; none when 'skill' is null
+    private static void Rule(Never card, string? skill, ColumnSkillInput input = ColumnSkillInput.None, bool paused = false)
+    {
+        card.Views.Bindings.Clear();
+        if (skill is not null)
+        {
+            card.Views.Bindings.Add(new BoardBindingRow(BoardBindingId.From("bnd-1"), card.Cards.Card.Board, "Doing", "enter", ActionName: null, Filter: null, Workflow: null,
+                WorkflowRevision: 0, SpecHash: null, Repo: null, InputMap: null, OutcomeDestination: null, paused, Disabled: false, Revision: 1, KnownInstants.Epoch)
+            { Skills = [new BoardColumnSkill(skill, input)] });
+        }
     }
 
     // the first line starts the card's agent; the launch then runs and takes lines
@@ -606,7 +663,7 @@ public sealed partial class CardReplyServiceTests
 
     private sealed class Skills : IAgentSkills
     {
-        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) => string.Equals(skill, "prChampion", StringComparison.Ordinal);
+        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) => skill is "prChampion" or "review";
 
         public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("prChampion", "Gets a pull request ready")];
     }

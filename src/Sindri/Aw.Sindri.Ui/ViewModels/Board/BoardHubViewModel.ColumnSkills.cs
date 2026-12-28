@@ -11,12 +11,12 @@ internal sealed partial class BoardHubViewModel
     internal async Task OpenColumnSkillAsync(BoardColumnViewModel column, CancellationToken cancellationToken)
     {
         var skill = column.Skill;
-        skill.Note = string.Empty;
         if (_board is not { } board || _url is not { } url)
         {
             return;
         }
 
+        skill.Reading();
         var listed = await _api.ColumnSkills(url, board, cancellationToken).ConfigureAwait(true);
         if (listed.IsError)
         {
@@ -24,7 +24,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        skill.Offer(listed.Value.Skills ?? [], listed.Value.NoCopy);
+        skill.Offer(listed.Value.Skills ?? [], listed.Value.Repo, listed.Value.NoCopy);
     }
 
     /// <summary>Saves the chosen skill as the column's one skill.</summary>

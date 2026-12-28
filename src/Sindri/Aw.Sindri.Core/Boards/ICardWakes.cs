@@ -42,6 +42,13 @@ public interface ICardWakes
     /// <returns>The message, or null when it may not go.</returns>
     public ValueTask<Result<CardWake?>> Next(BoardCardId card, string request, CancellationToken cancellationToken);
 
+    /// <summary>Gives a waiting message another text. One that is not waiting keeps its text.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="payload">The new text.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Nothing.</returns>
+    public ValueTask<Result<Unit>> Reword(string request, string payload, CancellationToken cancellationToken);
+
     /// <summary>Notes the launch a message that waits or is being sent goes to.</summary>
     /// <param name="request">The message's request id.</param>
     /// <param name="launch">The launch.</param>
