@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
@@ -118,6 +119,12 @@ internal sealed class MessageSessionService(SessionSeats seats, ISessionTyping t
         if (send == MateSend.Asking)
         {
             return SindriErrors.SessionAsking.With("nothing was typed (fix: answer in its terminal)");
+        }
+
+        if (send is MateSend.Draft or MateSend.NoLetters)
+        {
+            var (error, sent) = send == MateSend.Draft ? (SindriErrors.SessionDraft, CardReplySend.Draft) : (SindriErrors.SessionNoLetters, CardReplySend.NoLetters);
+            return error.With(CardReplyRefusals.Reason(sent)!);
         }
 
         return send == MateSend.Unreadable

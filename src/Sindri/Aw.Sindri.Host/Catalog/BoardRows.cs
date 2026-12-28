@@ -42,6 +42,7 @@ internal static class BoardRows
         Card("SetBoardCardDetails", typeof(SetBoardCardDetailsRequest), "/sindri/board-cards/details", "sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]"),
         Card("SetBoardCardHandsOff", typeof(SetBoardCardHandsOffRequest), "/sindri/board-cards/hands-off", "sindri board card hands-off <card> [--on] [--off] [--version <n>]"),
         Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
+        Card("FinishColumnSkill", typeof(FinishColumnSkillRequest), "/sindri/board-cards/finish-skill", "sindri"),
         Card("ReplyToCard", typeof(ReplyToCardRequest), "/sindri/boards/cards/{card}/reply", "sindri board card reply <card> [--text <text>] [--reply-id <uuid>] [--json]"),
         Card("ReleaseCardReply", typeof(ReleaseCardReplyRequest), "/sindri/boards/cards/{card}/reply/release", "sindri board card reply <card> --release <uuid> [--json]"),
         new(ActionId.From("SetStandingInstructions"), typeof(SetStandingInstructionsRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],

@@ -107,6 +107,11 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return SindriErrors.MateChatUnavailable.With("the Mate hasn't reported its start yet; nothing was typed (fix: open the Mate's terminal and see what it is waiting for)");
         }
 
+        if (MatePromptRefusals.Of(send) is { } prompt)
+        {
+            return prompt;
+        }
+
         return SindriErrors.MateChatUnavailable.With("its terminal takes no input, or the Mate was just replaced; nothing was typed (fix: try again)");
     }
 }

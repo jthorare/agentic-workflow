@@ -18,12 +18,14 @@ internal sealed partial class WallPaneCard : UserControl
     internal static readonly RoutedEvent<RoutedEventArgs> ZoomRequestedEvent =
         RoutedEvent.Register<WallPaneCard, RoutedEventArgs>(nameof(ZoomRequested), RoutingStrategies.Bubble);
 
+    private readonly TerminalTyping _typing;
     private WallPaneCardViewModel? _bound;
     private bool _wasVisible;
 
     public WallPaneCard()
     {
         InitializeComponent();
+        _typing = new TerminalTyping(this, DispatchPaneKey);
         DataContextChanged += (_, _) => Rebind();
         DetachedFromVisualTree += (_, _) => UnsubscribeFrame();
         AttachedToVisualTree += (_, _) => SubscribeFrame();
@@ -150,8 +152,7 @@ internal sealed partial class WallPaneCard : UserControl
                 e.Handled = true;
                 break;
             case TerminalKeyRoute.Pane:
-                e.Handled = true;
-                DispatchPaneKey(name, e.KeySymbol);
+                _typing.Take(e, name);
                 break;
             case TerminalKeyRoute.Page:
             default:

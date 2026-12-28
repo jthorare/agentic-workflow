@@ -10,11 +10,12 @@ namespace Aw.Sindri.Tests.Mate;
 
 /// <summary>Typing into a Mate that runs in Rex (issue 5668), against a made-up `rex`: a real one was never tried.</summary>
 [Lane(TestLane.Integration)]
-public sealed class MateTerminalRexTests : IDisposable
+public sealed partial class MateTerminalRexTests : IDisposable
 {
     private const string Rule = "\u2500\u2500\u2500\u2500";
-    private const string Empty = "\u001b[2mdone\u001b[0m\n" + Rule + "\n\u001b[1m\u276F\u001b[0m \n" + Rule + "\n";
-    private const string Holding = "done\n" + Rule + "\n\u276F hello Mate\n" + Rule + "\n";
+    private const string Empty = "\u001b[2mdone\u001b[0m\n" + Rule + "\n\u001b[1m\u276F\u001b[0m \n" + Rule + "\n  -- INSERT --\n";
+    private const string Holding = "done\n" + Rule + "\n\u276F hello Mate\n" + Rule + "\n  -- INSERT --\n";
+    private const string Normal = "done\n" + Rule + "\n\u276F \n" + Rule + "\n  auto mode on\n";
     private const string Question = "Which one?\n\u001b[36m\u276F 1. Yes\u001b[0m\n  2. No\n";
     private const string NoBox = "some other screen\n";
 
@@ -62,6 +63,30 @@ public sealed class MateTerminalRexTests : IDisposable
     [InlineData(NoBox, MateSend.Sent)]
     [InlineData(null, MateSend.Sent)]
     public async Task A_box_that_holds_the_text_or_cannot_be_read_is_never_called_delivered(string? after, MateSend expected) => Assert.Equal(expected, await Send(Empty, Holding, after));
+
+    // why: in vim's normal mode the letters are commands, so the text never stands in the box (issue 7089)
+    [Fact]
+    public async Task A_mate_in_vims_normal_mode_is_put_into_insert_mode_first()
+    {
+        Assert.Equal(MateSend.Delivered, await Send(Normal, Empty, Holding, Empty));
+
+        Assert.Equal(["capture", "send", "capture", "send", "capture", "send-key", "capture"], Verbs, StringComparer.Ordinal);
+        Assert.Equal(("i", "hello Mate"), (_rex.Inputs[1], _rex.Inputs[3]));
+    }
+
+    [Fact]
+    public async Task A_draft_in_the_box_gets_nothing_typed()
+    {
+        Assert.Equal(MateSend.Draft, await Send(Holding));
+        Assert.Equal(["capture"], Verbs, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_text_that_never_shows_in_the_box_gets_no_enter()
+    {
+        Assert.Equal(MateSend.Uncertain, await Send(Empty, Empty, Empty, Empty, Empty));
+        Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
+    }
 
     [Fact]
     public async Task A_question_with_numbered_answers_gets_nothing_typed()
@@ -126,45 +151,9 @@ public sealed class MateTerminalRexTests : IDisposable
             }
         };
 
-        Assert.Equal(MateSend.Uncertain, await Send(Empty));
+        Assert.Equal(MateSend.Uncertain, await Send(Empty, Holding));
         Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
     }
-
-    // why: the agent can ask for a permission while the text waits for its Enter, and the Enter would answer it (issue 7040)
-    [Fact]
-    public async Task A_question_that_appears_in_the_pause_gets_no_enter()
-    {
-        Assert.Equal(MateSend.Uncertain, await Send(Empty, Question));
-        Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
-    }
-
-    // why: the Mate keeps sending when the second look can't be had, as it did before
-    [Fact]
-    public async Task A_screen_that_cant_be_read_in_the_pause_still_gets_enter()
-    {
-        Assert.Equal(MateSend.Delivered, await Send(Empty, null, Empty));
-        Assert.Contains("send-key", Verbs, StringComparer.Ordinal);
-    }
-
-    // why: a Codex box without a rule shows a numbered answer like a list to pick from
-    [Fact]
-    public async Task A_numbered_answer_in_an_unframed_box_gets_enter()
-    {
-        Assert.Equal(MateSend.Sent, await Type("1. yes 2. no", Unframed(string.Empty), Unframed("1. yes 2. no"), Unframed(string.Empty)));
-        Assert.Contains("send-key", Verbs, StringComparer.Ordinal);
-    }
-
-    // why: the list's first option reads like the text that was typed
-    [Fact]
-    public async Task A_question_over_a_numbered_answer_gets_no_enter()
-    {
-        const string asked = "  Do you want to proceed?\n\u203a 1. Yes\n\n  Runs the command\n  2. No\n";
-
-        Assert.Equal(MateSend.Uncertain, await Type("1. Yes", Unframed(string.Empty), asked));
-        Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
-    }
-
-    private static string Unframed(string text) => "\u203a " + text + "\n\n  model \u00b7 dir\n";
 
     private static Dictionary<string, string> InBlock(string block) => new(StringComparer.Ordinal) { ["REX_BLOCK"] = block };
 

@@ -1,0 +1,42 @@
+namespace Aw.Sindri.Infrastructure.Launch;
+
+// Codex sometimes draws its input box without a rule (issue 7040).
+internal static partial class AgentInputBox
+{
+    private const int MaxFooterRows = 3;
+
+    /// <summary>Like <see cref="Holds"/>, also for a box without a rule, which must show exactly the line over the footer it had before.</summary>
+    /// <param name="screen">The captured pane text.</param>
+    /// <param name="before">The screen before the text was typed, when it could be read.</param>
+    /// <param name="line">The text that was typed.</param>
+    /// <returns>Null when no box can be read.</returns>
+    internal static bool? Shows(string screen, string? before, string line) =>
+        Holds(screen, line) ?? (Unframed(screen) is null ? null : IsOurs(screen, before, line));
+
+    // why: a list has the same mark as a box without a rule; only exactly our text (or a long paste's stand-in) over the unchanged footer is ours
+    private static bool IsOurs(string screen, string? before, string typed) =>
+        before is not null && Unframed(screen) is { } now && Unframed(before) is { } then
+        && (string.Equals(now.Text, Squeeze(typed), StringComparison.Ordinal) || now.Text.Contains("[Pasted", StringComparison.Ordinal))
+        && now.Footer.Length > 0 && string.Equals(now.Footer, then.Footer, StringComparison.Ordinal);
+
+    // why: what was already said has the same mark; a box has only its own wrapped rows and a short footer below it, all indented
+    private static (string Text, string Footer)? Unframed(string screen)
+    {
+        var rows = screen.Split('\n');
+        var start = Array.FindLastIndex(rows, IsPrompt);
+        if (start < 0)
+        {
+            return null;
+        }
+
+        var below = rows[(start + 1)..];
+        var wrapped = below.TakeWhile(static row => !string.IsNullOrWhiteSpace(row)).Count();
+        var footer = below.Skip(wrapped).Where(static row => !string.IsNullOrWhiteSpace(row)).Select(static row => row.TrimEnd()).ToArray();
+        if (footer.Length > MaxFooterRows || below.Any(static row => !string.IsNullOrWhiteSpace(row) && !row.StartsWith(' ')))
+        {
+            return null;
+        }
+
+        return (Squeeze(rows[start][1..] + string.Concat(below.Take(wrapped))), string.Join('\n', footer));
+    }
+}

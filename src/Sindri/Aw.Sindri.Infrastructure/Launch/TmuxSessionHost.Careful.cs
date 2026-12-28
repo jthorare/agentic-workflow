@@ -1,0 +1,28 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
+
+namespace Aw.Sindri.Infrastructure.Launch;
+
+internal sealed partial class TmuxSessionHost
+{
+    // Types like SendReply, the careful way. It never presses Escape.
+    internal async ValueTask<CardReplySend> SendCarefully(HostRef host, string line, CarefulTyping careful, Func<ValueTask<bool>> mayType, CancellationToken cancellationToken)
+    {
+        using var keyboard = await Keyboard(host, cancellationToken).ConfigureAwait(false);
+        if (await Input(host, cancellationToken).ConfigureAwait(false) != TerminalInput.Ready)
+        {
+            return CardReplySend.Refused;
+        }
+
+        var prompt = Prompt(host, mayType, _notKnown, cancellationToken) with { Careful = careful };
+        var sent = await TypeThenEnter(line, prompt, cancellationToken).ConfigureAwait(false);
+        return sent.Sent == CardReplySend.Sent ? await ReadBack(host, line, sent.Shown, cancellationToken).ConfigureAwait(false) : sent.Sent;
+    }
+
+    // why: the careful way looks at the screen first
+    private static async ValueTask<CardReplySend?> Hindrance(PromptTerminal prompt)
+    {
+        var screen = await prompt.Screen().ConfigureAwait(false);
+        return prompt.Careful?.Refuses(screen) == true ? CardReplySend.Refused : await AgentPrompt.Hindrance(prompt, screen).ConfigureAwait(false);
+    }
+}

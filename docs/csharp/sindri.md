@@ -984,6 +984,8 @@ A title that is only an issue key or an issue link makes the card of that issue,
 2. The card was removed, or cleanup archived it: it comes back in the column you typed in.
 3. The board has no card: Sindri adds one. When no tracker gives a title within 3 seconds, the card keeps the text you pasted.
 
+In the app's add box you can write on after an issue link, on the same line or below it. The link makes the issue's card, and your text goes into its notes. A link further on in the text changes nothing.
+
 A new or returning card of a closed issue goes hands-off, as after a restore, so cleanup leaves it on the board.
 
 ### Remove from board and restore
@@ -1322,6 +1324,8 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-CHAT-005` | `sessions/messages.json` can't be read or saved, so nothing was typed (503) |
 | `SND-CHAT-006` | The place in `before` is not one in the transcript, or the transcript can't be read (409; ask again without `before`) |
 | `SND-CHAT-007` | Sindri can't read the agent's screen right now; nothing was sent (try again) |
+| `SND-CHAT-008` | A draft stands in the agent's input box; nothing was typed (409; send or clear it in its terminal) |
+| `SND-CHAT-009` | The agent's prompt reads letters as commands (vim keys) and did not go back to text; nothing was typed (409) |
 | `SND-SESSION-002` | The session collector can't run here; the `detail` is `unsupported-platform`, `proc-unreadable` or `disabled`, and only these replace the list (collector CO-2a; the routes `GET /sessions` and `GET /sessions/{provider}/{id}` answer it, CO-3) |
 | `SND-SESSION-003` | A test override (`AW_SESSIONS_PROC_ROOT`, `AW_SESSIONS_CLAUDE_DIR`) is set in this run: informational, one problem row beside a normal list; pruning of hook files is off and focus answers `copy` (collector CO-2a) |
 | `SND-SESSION-404` | No live session has that ref or it has ended (the same answer for both; collector CA-5, CO-3) |
@@ -1461,7 +1465,7 @@ A card's agent asks the Mate one question with `mate_ask` (`sindri mate ask <car
 - **An older Sindri** ignores `before` and answers with the newest messages. A client stops when a message's `seq` is not lower than the `before` it sent.
 - **The text:** from the agent's transcript, as plain text. Control characters go first, then secrets, then the start of a text over 20,000 characters (`cut`).
 - **Sending once:** `id` is a UUID version 7. The receipt is saved in `<home>/mate/messages.json` (mode 0600, no text) before the first key. A repeat of an id answers the saved outcome while its receipt is kept, and it never types.
-- **Outcomes:** `delivered` (the message left the input box), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it.
+- **Outcomes:** `delivered` (the input box showed the message, and Enter took it away), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it.
 - **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters. A text that starts with `/` or `!` is refused: such commands only work in the terminal. For Claude Code, `?` as the first character is refused too, because it opens the help.
 
 ### The chat with any other session (issue 7040)
@@ -1473,7 +1477,7 @@ The owner reads and writes a session with `GET` and `POST /sindri/sessions/{prov
 - **Which transcripts:** Claude Code and Codex, for a live session or one that ended in the last 10 minutes. `conversation` is null for other agents, and while the transcript isn't there.
 - **`canSend`:** true only for a live session on Sindri's own tmux server whose process is in the pane. It is false for Rex, for your own tmux, for an agent that another one started in the same terminal, and for the Mate.
 - **Send:** `{id, text, conversation}` answers `{id, outcome}`. A repeat of an id answers the same and never types. The receipts are in `<home>/sessions/messages.json`.
-- **Never an answer:** Sindri types nothing when the screen shows a question (`SND-CHAT-003`) or can't be read (`SND-CHAT-007`). It reads the screen again after the pause, right before Enter. When a question is there, or the input box no longer shows the text, it sends no Enter and answers `uncertain`; the text can stay in the box. A question that appears in the milliseconds after that last read can still get the Enter. Card replies, the Mate and nudges stop for a question too, but keep typing into a screen that can't be read, as before.
+- **Never a blind Enter:** Sindri types nothing when the screen shows a question (`SND-CHAT-003`), a draft (`SND-CHAT-008`) or no input box it can read (`SND-CHAT-007`). It sends Enter only when the box shows the text. A box without a frame must show exactly that text, over the footer it had before. In every other case it sends no Enter and answers `uncertain`, and the text can stay in the box. Card replies, the Mate and nudges keep typing into a screen that can't be read.
 
 ### Watching for events (issue 5730)
 
@@ -1619,6 +1623,15 @@ A send is reserved in the ledger before it leaves and recorded once it arrived, 
 destination until someone checks the conversation and runs `sindri board card reply <card> --release <uuid>` (or presses "Release after checking").
 `sindri board card show <card>` lists the delivered replies and where the next one would go.
 
+Before Sindri types a line to Claude Code, it reads the screen (issue 7089). The same steps hold for a card's reply, a wake, a reminder, a workflow's line and the Mate:
+
+1. A draft in the input box stops the send. Sindri types nothing, says so and leaves the draft alone. A prompt that Claude only suggests, in dim text, is no draft.
+2. The prompt can use vim keys. In visual mode Sindri presses Escape, but only when the agent has reported the end of its turn, because Escape stops a running turn. Without that report, and for the Mate, it types nothing and says so. Then it types `i` where no `-- INSERT --` shows, and takes the letter out again when it was text.
+3. Sindri types the line and looks for it in the input box. When the line isn't there, Sindri presses no Enter and the delivery is unknown.
+4. After Enter the line must be gone from the box. Only then the message is `delivered`.
+
+When a delivered message begins no turn, the card's next message goes in after 30 seconds.
+
 In the app, typed text is meant for the destination the box showed (#5942). When another agent or question takes over before Send, the box says so, and the
 first press only accepts the new destination.
 
@@ -1630,7 +1643,7 @@ The command prints `delivered` or `queued` with the card and the request id. The
 
 - Repeat a `--request-id` to try again: Sindri never sends the same id twice. Without the flag the command makes an id, and a refusal prints it.
 - `sindri board card wake --cancel <uuid>` takes a message back while it waits. Only the owner or the paired phone may do that.
-- `sindri board card agent <card>` (MCP `card_agent_get`) reads who works there, where typed text goes and how many messages wait. It starts nothing.
+- `sindri board card agent <card>` (MCP `card_agent_get`) reads who works there, where typed text goes and how many messages wait. It starts nothing. For an idle agent whose own work runs in the background it adds `work runs in the background since <time>` (`backgroundSince` in the JSON).
 - A card that never had an agent gets one: Claude Code, in a worktree of its own, with the card and your text as its first message. Two calls at the same moment start one agent.
 - A card whose agent ended (exit, ended by a person, its limit, a stop by Sindri, as idle, or a loss that a later scan confirms) resumes the same conversation. When that conversation is gone, a new agent starts. While the resume starts, the card reads `starting`.
 - The last workflow step's agent goes on once the card's runs are over, in the step's worktree, as a session of the card. The finished run stays as it is. It can't go on when that worktree was removed.

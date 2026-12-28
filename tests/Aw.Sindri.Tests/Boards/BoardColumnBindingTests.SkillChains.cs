@@ -33,7 +33,9 @@ public sealed partial class BoardColumnBindingTests
         }
 
         Assert.Equal(5, rig.Columns.Sent.Count);
-        Assert.Null((await rig.Harness.Detail(card)).Card.AutoMove);
+        var shown = (await rig.Harness.Detail(card)).Card.AutoMove;
+        Assert.Equal("column-skill", shown?.Reason);   // the column's line, never ChainStopped
+        Assert.Equal("1 of 1: review", shown?.Text);
     }
 
     [Fact, Trait("Lane", "unit")]

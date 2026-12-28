@@ -70,7 +70,7 @@ internal static class ChatOnce
     /// <summary>Whether the outcome means that nothing was typed.</summary>
     /// <param name="send">The outcome.</param>
     /// <returns>True when so.</returns>
-    internal static bool TypedNothing(MateSend send) => send is MateSend.Refused or MateSend.Asking or MateSend.Starting or MateSend.Unreadable;
+    internal static bool TypedNothing(MateSend send) => send is MateSend.Refused or MateSend.Asking or MateSend.Starting or MateSend.Unreadable or MateSend.Draft or MateSend.NoLetters;
 
     /// <summary>The word of an outcome.</summary>
     /// <param name="outcome">The outcome; null while it is typed.</param>

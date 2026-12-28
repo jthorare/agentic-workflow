@@ -1,8 +1,31 @@
 namespace Aw.Sindri.Infrastructure.Launch;
 
-/// <summary>Asks for the careful way of typing (the chat with any other session, issue 7040), and says afterwards why nothing was typed.</summary>
+/// <summary>
+/// The careful way of typing, for the chat with any other session (issue 7040): an ordinary session asks for permissions often, so nothing is typed into a screen without a
+/// readable input box, and Enter goes only into a box that shows the line.
+/// </summary>
 internal sealed class CarefulTyping
 {
-    /// <summary>True: the screen couldn't be read, so nothing was typed.</summary>
-    public bool Unreadable { get; set; }
+    private string? _before;
+
+    /// <summary>True: no input box could be read, so nothing was typed.</summary>
+    public bool Unreadable { get; private set; }
+
+    /// <summary>Looks at the screen before the first key, and keeps it.</summary>
+    /// <param name="styled">The screen with its styles, or null when it can't be read.</param>
+    /// <returns>True when nothing may be typed. A list to pick from is left to the question check, which says so.</returns>
+    internal bool Refuses(string? styled)
+    {
+        _before = Plain(styled);
+        Unreadable = _before is null || (AgentInputBox.Shows(_before, before: null, "x") is null && !AgentInputBox.AsksToPick(_before));
+        return Unreadable;
+    }
+
+    /// <summary>Whether the box surely shows the line.</summary>
+    /// <param name="styled">The screen with its styles, or null when it can't be read.</param>
+    /// <param name="line">The text that was typed.</param>
+    /// <returns>False in every doubt.</returns>
+    internal bool Shows(string? styled, string line) => Plain(styled) is { } screen && AgentInputBox.Shows(screen, _before, line) == true;
+
+    private static string? Plain(string? styled) => styled is null ? null : PromptScreen.Read(styled).Text;
 }

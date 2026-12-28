@@ -6,8 +6,8 @@ using HostKind = Aw.Sindri.Core.Launch.HostKind;
 
 namespace Aw.Sindri.Tests.Mate;
 
-/// <summary>Codex sometimes draws its input box without a rule, where a numbered answer looks like a list to pick from (issue 7040).</summary>
-public sealed partial class MateTerminalTmuxTests
+// Codex sometimes draws its input box without a rule, where a numbered answer looks like a list to pick from.
+public sealed partial class SessionTypingScreenTests
 {
     private const string Ask = "  Do you want to proceed?\n\u203a 1. Yes";
     private const string Long = "1. yes, and please also run the integration lane for the shop before you merge it";
@@ -18,7 +18,7 @@ public sealed partial class MateTerminalTmuxTests
     [InlineData(true)]
     public async Task A_numbered_answer_in_an_unframed_box_is_submitted(bool chat)
     {
-        var host = Host("7", shownAfterText: Unframed("1. yes 2. no"), shownBefore: Unframed(string.Empty));
+        var host = Host(shownAfterText: Unframed("1. yes 2. no"), shownBefore: Unframed(string.Empty));
 
         await TypeInto(host, chat, "1. yes 2. no");
 
@@ -31,7 +31,7 @@ public sealed partial class MateTerminalTmuxTests
     public async Task A_long_numbered_answer_that_wraps_is_still_ours(bool chat)
     {
         var wrapped = Unframed("1. yes, and please also run the integration\n  lane for the shop before you merge it");
-        var host = Host("7", shownAfterText: wrapped, shownBefore: Unframed(string.Empty));
+        var host = Host(shownAfterText: wrapped, shownBefore: Unframed(string.Empty));
 
         await TypeInto(host, chat, Long);
 
@@ -52,7 +52,7 @@ public sealed partial class MateTerminalTmuxTests
     [InlineData(true, "")]
     public async Task A_question_over_a_numbered_answer_gets_no_enter(bool chat, string rest)
     {
-        var host = Host("7", shownAfterText: Ask + rest, shownBefore: Unframed(string.Empty));
+        var host = Host(shownAfterText: Ask + rest, shownBefore: Unframed(string.Empty));
 
         await TypeInto(host, chat, "1. Yes");
 
@@ -66,7 +66,7 @@ public sealed partial class MateTerminalTmuxTests
     [InlineData("")]
     public async Task A_list_without_numbers_that_holds_the_text_gets_no_enter(string rest)
     {
-        var host = Host("7", shownAfterText: "  Continue?\n\u276F Yes" + rest, shownBefore: Unframed(string.Empty));
+        var host = Host(shownAfterText: "  Continue?\n\u276F Yes" + rest, shownBefore: Unframed(string.Empty));
 
         await TypeInto(host, chat: true, "Yes");
 
@@ -79,7 +79,7 @@ public sealed partial class MateTerminalTmuxTests
     [InlineData(true)]
     public async Task An_empty_footer_does_not_make_a_numbered_line_ours(bool chat)
     {
-        var host = Host("7", shownAfterText: Ask, shownBefore: "\u203a \n");
+        var host = Host(shownAfterText: Ask, shownBefore: "\u203a \n");
 
         await TypeInto(host, chat, "1. Yes");
 
@@ -92,7 +92,7 @@ public sealed partial class MateTerminalTmuxTests
     [InlineData("\u203a hello\n\n  one\n  two\n  three\n  four\n")]
     public async Task An_old_message_is_not_taken_for_the_input_box(string screen)
     {
-        var typing = new SessionTyping(Host("7", shownBefore: screen), _processes);
+        var typing = new SessionTyping(Host(shownBefore: screen), _processes);
 
         Assert.Equal(MateSend.Unreadable, await typing.Send("sindri-acme", 7, 100, "hello", TestContext.Current.CancellationToken));
         Assert.Empty(Keys());

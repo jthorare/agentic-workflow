@@ -172,9 +172,12 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     {
         var shown = Path.Combine(_tmux.Scratch, "screen");
         File.WriteAllText(shown, screen);
+        var after = Path.Combine(_tmux.Scratch, "after");
+        File.WriteAllText(after, screen);
         var log = Path.Combine(_tmux.Scratch, "calls");
         var script = Path.Combine(_tmux.Scratch, "fake-tmux");
-        _ = ExecutableScript.Write(script, "printf '%s\\n' \"$*\" >> '" + log + "'\ncase \" $* \" in *\" display-message \"*) echo '0 0';; *\" capture-pane \"*) cat '" + shown + "';; esac\n");
+        _ = ExecutableScript.Write(script, "printf '%s\\n' \"$*\" >> '" + log + "'\ncase \" $* \" in *\" display-message \"*) echo '0 0';; *\" capture-pane \"*) cat '" + shown + "';; "
+            + "*\" -l \"*) for last; do :; done; printf '\u2500\u2500\u2500\\n\u203A %s\\n\u2500\u2500\u2500\\n' \"$last\" > '" + shown + "';; *\" Enter \"*) cp '" + after + "' '" + shown + "';; esac\n");
         return (new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch"), _clock), log);
     }
 

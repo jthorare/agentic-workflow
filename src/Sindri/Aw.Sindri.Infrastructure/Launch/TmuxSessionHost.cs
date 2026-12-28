@@ -136,12 +136,13 @@ internal sealed partial class TmuxSessionHost(TmuxHostOptions options, TimeProvi
     /// <param name="host">The session.</param>
     /// <param name="text">One line, typed literally.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>True when tmux took both keys; false when the session is gone or tmux could not be asked.</returns>
-    internal async ValueTask<bool> SendLine(HostRef host, string text, CancellationToken cancellationToken)
+    /// <param name="idle">Whether the agent's turn is known to be over; without it no Escape is pressed.</param>
+    /// <returns>True when tmux took both keys; false when the session is gone, its prompt took no text or tmux could not be asked.</returns>
+    internal async ValueTask<bool> SendLine(HostRef host, string text, CancellationToken cancellationToken, Func<bool>? idle = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         using var keyboard = await Keyboard(host, cancellationToken).ConfigureAwait(false);
-        var sent = await TypeThenEnter(host, text, _always, careful: null, cancellationToken).ConfigureAwait(false);
+        var (sent, _) = await TypeThenEnter(text, Prompt(host, _always, idle ?? _notKnown, cancellationToken), cancellationToken).ConfigureAwait(false);
         if (sent == CardReplySend.Unknown)
         {
             cancellationToken.ThrowIfCancellationRequested();

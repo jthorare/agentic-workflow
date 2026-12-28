@@ -107,6 +107,21 @@ public sealed class MessageSessionTests
     }
 
     [Theory]
+    [InlineData(MateSend.Draft, "SND-CHAT-008", "A draft stands in the agent's input box")]
+    [InlineData(MateSend.NoLetters, "SND-CHAT-009", "vim keys")]
+    public async Task What_stands_in_the_prompt_is_said_and_the_id_stays_free(MateSend outcome, string code, string said)
+    {
+        _world.Typing.Answer = outcome;
+
+        var refused = await _world.Send(1, "hello");
+        _world.Typing.Answer = MateSend.Delivered;
+
+        Assert.Equal(code, refused.Error.Code);
+        Assert.Contains(said, refused.Error.Message, StringComparison.Ordinal);
+        Assert.Equal("delivered", (await _world.Send(1, "hello")).Value.Outcome);
+    }
+
+    [Theory]
     [InlineData("default")]
     [InlineData("team")]
     public async Task Nothing_is_typed_into_a_terminal_that_isnt_sindris(string socket)

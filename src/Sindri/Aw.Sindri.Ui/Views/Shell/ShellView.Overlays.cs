@@ -150,8 +150,10 @@ internal sealed partial class ShellView
     private bool OverlayOpen => Shell is { } shell && (shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Tour.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen);
 
     // `?` is Shift+/ on most layouts; the key symbol says so on the rest.
+#pragma warning disable RS0030 // why: a question mark has a Key of its own, so its symbol is never empty, and the key alone answers too
     private static bool IsQuestionMark(KeyEventArgs e) =>
         e.KeySymbol == "?" || (e.Key == Key.OemQuestion && e.KeyModifiers == KeyModifiers.Shift);
+#pragma warning restore RS0030
 
     // The palette, the ? sheet, the Create form or the Start form opened: remember what had focus and move focus into it. Closed: give focus back to what
     // had it (the ⌘K field, a page), or the ⌘K field when that is gone.
