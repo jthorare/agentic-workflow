@@ -1,9 +1,6 @@
-using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
-using HostKind = Aw.Sindri.Core.Launch.HostKind;
 
 namespace Aw.Sindri.Infrastructure.Sessions;
 
@@ -21,7 +18,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
 {
     // why: an agent reads an Enter right after typed text as part of a paste, and submits nothing
     private static readonly TimeSpan _submitPause = TimeSpan.FromMilliseconds(500);
-    private static readonly HostRef _session = new(HostKind.Tmux, MateSession.Name);
+    private readonly SessionTyping _own = new(tmux, processes);
 
     public async ValueTask<bool> IsThere(MateTarget target, CancellationToken cancellationToken)
     {
@@ -33,7 +30,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
                 && processes.Environment(target.Pid).TryGetValue("REX_BLOCK", out var inside) && string.Equals(inside, block.Block, StringComparison.Ordinal);
         }
 
-        return await tmux.PanePid(_session, cancellationToken).ConfigureAwait(false) is { } pane && PreviewRules.InPane(target.Pid, target.StartTicks, pane, Table(cancellationToken));
+        return await _own.IsThere(MateSession.Name, target.Pid, target.StartTicks, cancellationToken).ConfigureAwait(false);
     }
 
     public async ValueTask<MateSend> Send(MateTarget target, string line, CancellationToken cancellationToken)
@@ -46,15 +43,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
 
         return target.Rex is { } block
             ? await ToRex(target, block, line, cancellationToken).ConfigureAwait(false)
-            : await tmux.SendReply(_session, line, cancellationToken, () => IsThere(target, cancellationToken)).ConfigureAwait(false) switch
-            {
-                CardReplySend.Refused => MateSend.Refused,
-                CardReplySend.Asking => MateSend.Asking,
-                CardReplySend.Sent => MateSend.Delivered,
-                CardReplySend.Unchecked => MateSend.Sent,
-                CardReplySend.Unknown => MateSend.Uncertain,
-                _ => MateSend.Uncertain,
-            };
+            : await _own.Send(MateSession.Name, target.Pid, target.StartTicks, line, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<MateSend> ToRex(MateTarget target, MateRexBlock block, string line, CancellationToken cancellationToken)

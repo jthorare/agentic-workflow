@@ -1,0 +1,34 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Infrastructure.Launch;
+using HostKind = Aw.Sindri.Core.Launch.HostKind;
+
+namespace Aw.Sindri.Infrastructure.Sessions;
+
+/// <summary>
+/// Types into a session on Sindri's own tmux server the way a card reply is typed, under the same lock of its pane. It asks right before the text and before Enter
+/// whether the meant process is still there, and types nothing when the screen shows that Enter would pick an option.
+/// </summary>
+/// <param name="tmux">The tmux host.</param>
+/// <param name="processes">The processes that run now.</param>
+internal sealed class SessionTyping(TmuxSessionHost tmux, IProcessTable processes) : ISessionTyping
+{
+    public async ValueTask<bool> IsThere(string tmuxSession, int pid, long startTicks, CancellationToken cancellationToken) =>
+        await tmux.PanePid(Host(tmuxSession), cancellationToken).ConfigureAwait(false) is { } pane
+        && PreviewRules.InPane(pid, startTicks, pane, processes.Read(cancellationToken) is { IsSuccess: true } read ? read.Value : []);
+
+    public async ValueTask<MateSend> Send(string tmuxSession, int pid, long startTicks, string line, CancellationToken cancellationToken) =>
+        await tmux.SendReply(Host(tmuxSession), line, cancellationToken, () => IsThere(tmuxSession, pid, startTicks, cancellationToken)).ConfigureAwait(false) switch
+        {
+            CardReplySend.Refused => MateSend.Refused,
+            CardReplySend.Asking => MateSend.Asking,
+            CardReplySend.Sent => MateSend.Delivered,
+            CardReplySend.Unchecked => MateSend.Sent,
+            CardReplySend.Unknown => MateSend.Uncertain,
+            _ => MateSend.Uncertain,
+        };
+
+    private static HostRef Host(string tmuxSession) => new(HostKind.Tmux, tmuxSession);
+}

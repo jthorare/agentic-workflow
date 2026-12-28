@@ -1307,6 +1307,12 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MSG-030` | A pasted token is not a User OAuth Token: a bot (`xoxb-`), app-level (`xapp-`) or cookie (`xoxc-`) token, or anything not `xoxp-`, refused by prefix before any call; also Slack's `not_allowed_token_type` (400, CLI exit 2) |
 | `SND-MSG-033` | Slack could not be reached (no network, DNS, a timeout); nothing was read (503, CLI exit 1). A redirect, an HTTP 5xx or a reply that is not Slack's JSON is `SND-CONN-012` |
 | `SND-SESSION-001` | One of the session collector's sources failed, a source's read ran past its share of the pass ("The tmux source was too slow in the last pass"), or a pass overran its 500 ms budget: a problem row beside a normal list, never an exception message (collector CO-2a). In a pass where a source fails or is late, a session keeps what the same process (pid and start time) had from that source: its id, directory, environment and tmux pane (#6542). A pane is kept only under the same tmux server process. A tmux server's socket path is read once for each server process, on its own part of the pass budget. An empty environment, directory or list of open files does not replace a kept one, since macOS answers a failed `lsof` or `sysctl` with nothing. A terminal opens, types and resizes only on the tmux server the scan saw the session under; another server on the same socket answers "gone". A state from `claude-records` or `fleet-states` counts only in the pass that read it: the idle sweep never acts on a kept one. A session that is missing after a late `tmux`, `unix-sockets`, `open-files` or process read is "can't tell yet", not gone. A tmux that answers is believed at once, and nothing is kept for a process that left the process table. A failed source is a health problem; a slow read is listed and leaves the health as it was (#4603) until the source is late on three passes in a row (6 s at the 2 s pass): then its row reads "The tmux source has been too slow since 2026-11-30 14:03:07 UTC" and is a health problem. One on-time read starts the count again (#4649) |
+| `SND-CHAT-001` | Nothing can be typed into the session: it ended, has no chat, runs outside Sindri's own tmux server, or its terminal takes no input (503) |
+| `SND-CHAT-002` | The message or the place belongs to another conversation than the session has now (409) |
+| `SND-CHAT-003` | The agent shows a list to pick from, so nothing was typed (409; answer in its terminal) |
+| `SND-CHAT-004` | The message id was used for another message, or is too old (409; send with a new id) |
+| `SND-CHAT-005` | `sessions/messages.json` can't be read or saved, so nothing was typed (503) |
+| `SND-CHAT-006` | The place in `before` is not one in the transcript, or the transcript can't be read (409; ask again without `before`) |
 | `SND-SESSION-002` | The session collector can't run here; the `detail` is `unsupported-platform`, `proc-unreadable` or `disabled`, and only these replace the list (collector CO-2a; the routes `GET /sessions` and `GET /sessions/{provider}/{id}` answer it, CO-3) |
 | `SND-SESSION-003` | A test override (`AW_SESSIONS_PROC_ROOT`, `AW_SESSIONS_CLAUDE_DIR`) is set in this run: informational, one problem row beside a normal list; pruning of hook files is off and focus answers `copy` (collector CO-2a) |
 | `SND-SESSION-404` | No live session has that ref or it has ended (the same answer for both; collector CA-5, CO-3) |
@@ -1448,6 +1454,16 @@ A card's agent asks the Mate one question with `mate_ask` (`sindri mate ask <car
 - **Sending once:** `id` is a UUID version 7. The receipt is saved in `<home>/mate/messages.json` (mode 0600, no text) before the first key. A repeat of an id answers the saved outcome while its receipt is kept, and it never types.
 - **Outcomes:** `delivered` (the message left the input box), `sent` (typed, but the box could not be read back) or `uncertain` (it may have arrived). After `uncertain`, look in the terminal first: the text can still stand in the input box, and the next message would be added to it.
 - **Limits:** 500 receipts stay. An id at or below the youngest removed one is refused, so an old message is never typed twice. A text is one line of at most 4,000 characters. A text that starts with `/` or `!` is refused: such commands only work in the terminal. For Claude Code, `?` as the first character is refused too, because it opens the help.
+
+### The chat with any other session (issue 7040)
+
+The owner reads and writes a session with `GET` and `POST /sindri/sessions/{provider}/{id}/messages`. The shapes are the Mate's chat's. The rules for the text, the receipt and older messages are the same too.
+
+- **Who:** only the owner. Both services refuse every agent session. A paired device can't reach these routes yet.
+- **Read:** `?after=&before=&conversation=` gives `{conversation, state, messages: [{seq, from, at, text, cut}], earlier, more, continues, canSend, before?}`. `from` is `you` or `agent`. `state` is `idle`, `working`, `asking`, `unknown` or `ended`.
+- **Which transcripts:** Claude Code and Codex, for a live session or one that ended in the last 10 minutes. `conversation` is null for other agents, and while the transcript isn't there.
+- **`canSend`:** true only for a live session on Sindri's own tmux server whose process is in the pane. It is false for Rex, for your own tmux, for an agent that another one started in the same terminal, and for the Mate.
+- **Send:** `{id, text, conversation}` answers `{id, outcome}`. A repeat of an id answers the same and never types. The receipts are in `<home>/sessions/messages.json`.
 
 ### Watching for events (issue 5730)
 

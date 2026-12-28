@@ -66,7 +66,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddSingleton<ICardAgentLinks>(static sp => new CardAgentLinks(sp.GetRequiredService<IBoardWritePort>(), (checkout, ct) => RepoOfScoped(sp, checkout, ct), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<CardAgentLinks>>()))
             .AddBoardReads()
             .AddTrackerPorts()
-            .AddMateSlices()
+            .AddMateSlices().AddSessionChat()
             .AddCollisionRadarAndSweep();
     }
 
@@ -94,6 +94,15 @@ internal static class BoardsServiceCollectionExtensions
             .AddSingleton<Mate.MateAskGate>().AddScoped<Mate.MateAskRights>().AddScoped<IValidator<Mate.GetMateAskRequest>, AcceptAllValidator<Mate.GetMateAskRequest>>().AddQuery<Mate.GetMateAskRequest, Mate.MateAskView, Mate.GetMateAskService>()   // card agents asking the home Mate (issue 6109)
             .AddScoped<IValidator<Mate.AskMateRequest>, AcceptAllValidator<Mate.AskMateRequest>>().AddUngatedCommand<Mate.AskMateRequest, Mate.MateAskView, Mate.AskMateService>().AddScoped<IValidator<Mate.AnswerMateAskRequest>, AcceptAllValidator<Mate.AnswerMateAskRequest>>().AddCommand<Mate.AnswerMateAskRequest, Mate.MateAskView, Mate.AnswerMateAskService>()
             .AddScoped<IValidator<Mate.RestartMateRequest>, AcceptAllValidator<Mate.RestartMateRequest>>().AddUngatedCommand<Mate.RestartMateRequest, Mate.MateStatus, Mate.RestartMateService>();   // a restart takes seconds and a paired phone can ask for one; the service runs them one at a time itself
+
+    /// <summary>The owner's chat with any other agent session (issue 7040).</summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same collection.</returns>
+    private static IServiceCollection AddSessionChat(this IServiceCollection services) =>
+        services
+            .AddSingleton<SessionChat.SessionSeats>()
+            .AddScoped<IValidator<SessionChat.GetSessionMessagesRequest>, AcceptAllValidator<SessionChat.GetSessionMessagesRequest>>().AddQuery<SessionChat.GetSessionMessagesRequest, SessionChat.GetSessionMessagesResponse, SessionChat.GetSessionMessagesService>()
+            .AddScoped<IValidator<SessionChat.MessageSessionRequest>, AcceptAllValidator<SessionChat.MessageSessionRequest>>().AddUngatedCommand<SessionChat.MessageSessionRequest, SessionChat.MessageSessionResponse, SessionChat.MessageSessionService>();   // as a message to the Mate: the service sends one at a time itself
 
     /// <summary>The settle and Linear state ports, then the Linear sync and its service, which registers before the collision radar.</summary>
     /// <param name="services">The service collection.</param>

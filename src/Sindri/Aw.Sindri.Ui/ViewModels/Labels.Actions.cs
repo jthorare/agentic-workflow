@@ -92,6 +92,7 @@ internal static partial class Labels
         ["MintGatewayToken"] = "Mint a gateway token",
         ["BindAgent"] = "Bind this agent to its work",
         ["MessageMate"] = "Send the Mate a message",
+        ["MessageSession"] = "Send an agent a message",
         ["AskMate"] = "Ask the Mate a question",
         ["AnswerMateAsk"] = "Answer a question to the Mate",
         ["RestartMate"] = "Start or restart the Centralized Mate",

@@ -39,4 +39,5 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(WaitForWorkflowRunRequest)), JsonSerializable(typeof(WaitForWorkflowRunResponse))]   // issue 6379: workflow_wait
 [JsonSerializable(typeof(Mcp.WorkflowCallAnswer))]   // issue 6774: workflow_call
 [JsonSerializable(typeof(BoardCardAgentStopped))]   // issue 6086: the card's agent stopped for a workflow step
+[JsonSerializable(typeof(Features.SessionChat.GetSessionMessagesResponse)), JsonSerializable(typeof(Features.SessionChat.MessageSessionResponse)), JsonSerializable(typeof(SessionChatEndpoints.MessageSessionBody))]   // the chat with any other session (issue 7040)
 internal sealed partial class SindriEngineJsonContext : JsonSerializerContext;
