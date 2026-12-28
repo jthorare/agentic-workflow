@@ -48,6 +48,51 @@ public sealed class BoardAddCardTests
         Assert.Empty(_server.Woken);
     });
 
+    // issue 7036: the server makes the issue's card only of a title that is nothing but the link
+    [Theory]
+    [InlineData("https://github.com/acme/app/issues/12 Change only the read.", "https://github.com/acme/app/issues/12", "Change only the read.")]
+    [InlineData("https://github.com/Acme/App/issues/12/  Change only the read.\nNot the rule.", "https://github.com/Acme/App/issues/12/", "Change only the read.\nNot the rule.")]
+    [InlineData("https://linear.app/acme/issue/AW-12/fix-the-login Change only the read.", "https://linear.app/acme/issue/AW-12/fix-the-login", "Change only the read.")]
+    public Task A_text_that_begins_with_an_issue_link_is_that_issue_and_the_rest_its_notes(string text, string title, string notes) => OnBoard(async (window, hub) =>
+    {
+        _ = Draft(window, hub, text);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal(title, Assert.Single(_server.AddedCards).Title);
+        Assert.Equal(notes, Assert.Single(_server.DetailSaves).Notes);
+    });
+
+    [Fact]
+    public Task A_long_sentence_after_an_issue_link_is_whole_in_the_notes_without_the_link() => OnBoard(async (window, hub) =>
+    {
+        const string Link = "https://github.com/acme/app/issues/12";
+        var sentence = string.Join(' ', Enumerable.Repeat("gate", 80));
+        _ = Draft(window, hub, Link + " " + sentence);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal((Link, sentence), (Assert.Single(_server.AddedCards).Title, Assert.Single(_server.DetailSaves).Notes));
+    });
+
+    [Theory]
+    [InlineData("Look at https://github.com/acme/app/issues/12 again")]
+    [InlineData("https://github.com/acme/lib/issues/12 Change only the read.")]
+    [InlineData("https://github.com/acme/app/pull/12 Change only the read.")]
+    [InlineData("https://github.com/acme/app/issues/12")]
+    public Task Any_other_line_with_a_link_stays_the_title(string text) => OnBoard(async (window, hub) =>
+    {
+        _ = Draft(window, hub, text);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal(text, Assert.Single(_server.AddedCards).Title);
+        Assert.Empty(_server.DetailSaves);
+    });
+
     [Fact]
     public Task Shift_and_Enter_makes_a_new_line_and_adds_nothing() => OnBoard((window, hub) =>
     {
