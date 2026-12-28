@@ -1061,6 +1061,7 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 - **Formats with Linux tests** (`Aw.Sindri.Ui.Phone/Storage`): the file, the keychain entry, the ssh form of the public key and of a signature.
 - **Public repo**: the bundle id is the placeholder `com.example.sindri`. A release passes `-p:ApplicationId=...`. The repo names no team, certificate or profile.
 - **One screen with made-up data**: in a Debug build, `AW_PHONE_FIXTURE=5.1-wrong-password` shows that screen. The names are in `Fixtures/PhoneFixtures.cs`. A name that no screen has leaves the app as it is. `AW_UI_DRIVER=1` starts the UI driver. A Release build compiles neither (`scripts/tests/ios-project.test.sh`).
+- **How fast typing is**: `scripts/phone-key-times.sh` taps one key 100 times in the `sindri-mac Duo` simulator, into a pane that runs `cat`. It prints p50 and p95 from the key to the picture and to the paint. It uses the desktop app's probe (`AW_SINDRI_TERMINAL_LATENCY`, `TerminalLatency`). The phone adds a second file, `<file>.frame`, with the times to the picture (`KeyTimes`). Neither file holds the typed text.
 
 ### Centralized Mate drawer (Boards PR 8)
 

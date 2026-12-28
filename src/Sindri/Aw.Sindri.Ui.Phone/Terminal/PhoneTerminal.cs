@@ -38,6 +38,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private readonly TimeProvider _clock;
     private readonly TerminalTyping _typing;
     private readonly TerminalHistory _history;
+    private readonly KeyTimes _times;
     private readonly Button _type;
     private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false };
     private readonly WrapPanel _buttons;
@@ -46,10 +47,11 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
     private bool _resizable = true;   // false once the computer says this session keeps its size: "Fit to phone" would do nothing
 
-    internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
+    internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null, KeyTimes? times = null)
     {
+        _times = times ?? KeyTimes.App();
         (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
-        _typing = new TerminalTyping(Say, GoLive, _closed.Token);
+        _typing = new TerminalTyping(Say, Typed, _closed.Token);
         Keyboard = new TerminalKeyboard(_typing.Input.Box);
         _type = Keyboard.Button;
         AutomationProperties.SetName(_fit, "Fit to phone");
@@ -164,10 +166,16 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Say(words);
     }
 
-    private void GoLive() => _history.GoLive();
+    // A key, a text or a paste is about to go out.
+    private void Typed()
+    {
+        _times.Typed();
+        _history.GoLive();
+    }
 
     private void Draw(TerminalGrid grid, int older)
     {
+        _times.Drawn(grid);
         _history.Drawn(grid, older);
         (_grid, _pane.Dimmed) = (grid, false);
         Room();
@@ -201,6 +209,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private void Off()
     {
         _typing.Use(link: null);
+        _times.Forget();
         _history.Reset();
         _fitted = default;
         _fit.IsChecked = _type.IsEnabled = _fit.IsEnabled = false;
