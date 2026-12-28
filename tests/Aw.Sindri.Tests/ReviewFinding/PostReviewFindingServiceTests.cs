@@ -10,7 +10,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features;
-using Aw.Sindri.Features.PostReviewFinding;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;

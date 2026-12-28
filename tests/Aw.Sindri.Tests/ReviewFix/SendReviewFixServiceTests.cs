@@ -9,7 +9,6 @@ using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features;
-using Aw.Sindri.Features.SendReviewFix;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
 using Microsoft.Extensions.Logging.Abstractions;

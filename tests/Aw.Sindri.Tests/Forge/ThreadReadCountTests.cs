@@ -5,7 +5,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features;
-using Aw.Sindri.Features.GetReviewPage;
 using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Features.SendReviewFix;
 using Aw.Sindri.Infrastructure.Reviews;
