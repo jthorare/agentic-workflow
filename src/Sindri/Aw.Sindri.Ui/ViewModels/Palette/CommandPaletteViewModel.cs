@@ -59,7 +59,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     public string Placeholder { get; } = Labels.Search;
 
     /// <summary>The line shown when nothing matches.</summary>
-    public string NoMatches { get; } = Labels.NoMatches;
+    public string NoMatches => Squeezed().Length > LongestSearch ? Labels.PaletteTooLong : Labels.NoMatches;
 
     /// <summary>What Enter does with a ready command: the one place the palette's run policy is decided (U1 finding F2).</summary>
     internal PaletteRunPolicy RunPolicy { get; set; } = PaletteRunPolicy.StayOpen;
@@ -258,7 +258,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     private string Describe()
     {
         var runs = Counted();
-        return IsEmpty ? Labels.NoMatches
+        return IsEmpty ? NoMatches
             : Selected is { } selected ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{selected.Name}, {runs.IndexOf(selected) + 1} of {runs.Count}")
             : Labels.Palette;
     }

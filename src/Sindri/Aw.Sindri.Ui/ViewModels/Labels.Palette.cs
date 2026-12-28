@@ -51,6 +51,9 @@ internal static partial class Labels
     /// <summary>The palette's line when nothing matches.</summary>
     internal const string NoMatches = "Nothing matches";
 
+    /// <summary>The palette's line for a text Sindri does not take: nothing was searched.</summary>
+    internal const string PaletteTooLong = "Too long to search: 500 characters at most";
+
     /// <summary>The views banner's live text while the views rebuild (the sentence on screen carries a moving cursor).</summary>
     internal const string ViewsRebuilding = "Refreshing the lists";
 
