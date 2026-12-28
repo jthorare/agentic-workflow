@@ -1,6 +1,5 @@
-using Aw.Sindri.Core.Mate;
 
-namespace Aw.Sindri.Core.Sessions;
+namespace Aw.Sindri.Core.Mate;
 
 /// <summary>Types into an agent that runs in a session on Sindri's own tmux server (issue 7040).</summary>
 public interface ISessionTyping

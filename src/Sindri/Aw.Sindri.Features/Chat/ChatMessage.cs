@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Features.Chat;
 
 /// <summary>One message of a conversation with an agent.</summary>
 /// <param name="Seq">Its place: it never changes, and a later message has a higher one.</param>

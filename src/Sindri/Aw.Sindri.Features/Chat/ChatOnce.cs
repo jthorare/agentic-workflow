@@ -2,7 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
 
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Features.Chat;
 
 /// <summary>
 /// Types a message at most once (issue 5668): the receipt is saved before the first key, so a repeat of the id never types again, also after Sindri stopped in

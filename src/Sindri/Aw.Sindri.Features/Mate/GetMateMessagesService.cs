@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Features.Chat;
 
 namespace Aw.Sindri.Features.Mate;
 

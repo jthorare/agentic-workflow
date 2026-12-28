@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Features.Chat;
 
 /// <summary>What a chat may type into an agent's terminal (issue 5668).</summary>
 internal static class ChatText

@@ -1,6 +1,6 @@
 using Aw.Sindri.Core.Sessions;
 
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Features.Chat;
 
 /// <summary>Which observed sessions have a chat (issue 5668): Claude Code and Codex, once their session id is known.</summary>
 internal static class ChatAgents

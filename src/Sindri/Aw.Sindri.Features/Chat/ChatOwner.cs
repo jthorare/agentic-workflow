@@ -2,7 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Features.Chat;
 
 /// <summary>
 /// Who may use a chat with an agent (issues 5668, 7040): the owner, at the computer or on a paired device. The authorization table gives agent sessions the owner's commands,

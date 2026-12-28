@@ -3,7 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
 
-namespace Aw.Sindri.Features;
+namespace Aw.Sindri.Features.Chat;
 
 /// <summary>One part of a conversation as a chat reads it (issues 5668, 6039, 6936): the newest lines, those after a place, or older ones.</summary>
 internal static class ChatPage
