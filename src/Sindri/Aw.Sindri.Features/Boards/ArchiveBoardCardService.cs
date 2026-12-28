@@ -53,16 +53,9 @@ internal sealed class ArchiveBoardCardService(IBoardCards cards, ICardAutomation
                 return refused;
             }
 
-            var active = await runs.Active(card, cancellationToken).ConfigureAwait(false);
-            if (active.IsError)
+            if (await RunRefusal(caller, card, cancellationToken).ConfigureAwait(false) is { } running)
             {
-                return active.Error;
-            }
-
-            if (active.Value.Count > 0)
-            {
-                var named = string.Join(", ", active.Value.Select(static r => r.Id.Value));
-                return SindriErrors.CardConflict.With($"The card {card.Value} has an active run ({named}). Wait for it or cancel it (sindri wf cancel <run>), then remove the card.");
+                return running;
             }
         }
         else
@@ -83,6 +76,36 @@ internal sealed class ArchiveBoardCardService(IBoardCards cards, ICardAutomation
         }
 
         return BoardCardCalls.Answer(caller, written);
+    }
+
+    // drops the card's waiting run, then refuses the removal when another run is still there
+    private async ValueTask<Error?> RunRefusal(CallerContext caller, BoardCardId card, CancellationToken cancellationToken)
+    {
+        // why: a run that only waits has started nothing, so it goes with the card as it does on a move
+        var waiting = await runs.Active(card, cancellationToken).ConfigureAwait(false);
+        if (waiting.IsError)
+        {
+            return waiting.Error;
+        }
+
+        foreach (var run in waiting.Value.Where(static r => r.Status == WorkflowRunStatus.Queued && BoardRunOrigin.EnteredColumn(r.Trigger) is not null))
+        {
+            _ = await runs.CancelQueued(run.Id, caller.Actor, cancellationToken).ConfigureAwait(false);
+        }
+
+        var active = await runs.Active(card, cancellationToken).ConfigureAwait(false);
+        if (active.IsError)
+        {
+            return active.Error;
+        }
+
+        if (active.Value.Count == 0)
+        {
+            return null;
+        }
+
+        var named = string.Join(", ", active.Value.Select(static r => r.Id.Value));
+        return SindriErrors.CardConflict.With($"The card {card.Value} has an active run ({named}). Wait for it or cancel it (sindri wf cancel <run>), then remove the card.");
     }
 
     // why: an agent must not take its own work off the board; only a session Sindri launched says which agent it is

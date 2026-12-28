@@ -6,6 +6,6 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
-    public void Version_is_61() =>
-        Assert.Equal(61, ViewSchema.Version);   // the binding row carries the skills of a column (#6774); 60: the launch row names the launch a wake continued (#6752); 59: the needs-you kind gains agent-back (#6571); 58: the launch row carries the folder the session opened in, so resume starts there (#6425); the launch row's step carries its for_each item (#6368); the needs-you row's highRisk field (issue 5561); it carries a workflow question's choices, whether it takes text and which question it shows (#5869)
+    public void Version_is_62() =>
+        Assert.Equal(62, ViewSchema.Version);   // the board-cards row carries the agent chosen for the card (#6916); 61: the binding row carries the skills of a column (#6774); 60: the launch row names the launch a wake continued (#6752); 59: the needs-you kind gains agent-back (#6571); 58: the launch row carries the folder the session opened in, so resume starts there (#6425); the launch row's step carries its for_each item (#6368); the needs-you row's highRisk field (issue 5561); it carries a workflow question's choices, whether it takes text and which question it shows (#5869)
 }

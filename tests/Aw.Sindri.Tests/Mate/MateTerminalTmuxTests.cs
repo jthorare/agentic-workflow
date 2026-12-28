@@ -25,6 +25,18 @@ public sealed class MateTerminalTmuxTests : IDisposable
 
     public void Dispose() => _tmux.Dispose();
 
+    [Fact(Timeout = 30_000)]
+    public async Task Sindri_types_to_the_mate_only_after_it_has_started()
+    {
+        var start = new FakeMateStart { Awaited = true };
+        var terminal = Terminal("7", start: start);
+
+        Assert.Equal(MateSend.Starting, await terminal.Send(_mate, "hello", TestContext.Current.CancellationToken));
+        Assert.Empty(Keys());
+        start.Reported = true;
+        Assert.Equal(MateSend.Delivered, await terminal.Send(_mate, "hello", TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task The_mate_in_the_pane_gets_the_text_and_enter()
     {
@@ -66,7 +78,7 @@ public sealed class MateTerminalTmuxTests : IDisposable
 
     private string[] Keys() => File.Exists(Log) ? [.. File.ReadAllLines(Log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))] : [];
 
-    private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0")
+    private MateTerminal Terminal(string pane, string? afterText = null, string dead = "0", FakeMateStart? start = null)
     {
         File.WriteAllText(Pane, pane);
         var script = Path.Combine(_tmux.Scratch, "fake-tmux");
@@ -84,6 +96,6 @@ public sealed class MateTerminalTmuxTests : IDisposable
             "",
         ];
         _ = ExecutableScript.Write(script, string.Join('\n', lines));
-        return new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch")), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System);
+        return new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch")), new RexCli(new FakeToolRunner(ToolRun.TimedOut), static _ => null, []), _processes, TimeProvider.System, start ?? new FakeMateStart());
     }
 }

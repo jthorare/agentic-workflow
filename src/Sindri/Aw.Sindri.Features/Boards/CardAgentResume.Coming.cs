@@ -163,7 +163,7 @@ internal sealed partial class CardAgentResume
             return new CardConversation(last.Id.Value, Gone: null);
         }
 
-        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) || !string.IsNullOrEmpty(last.Step.Run)
+        return last.ResumableId is null || !string.IsNullOrEmpty(last.Step.Run)
             ? null
             : new CardConversation(last.Id.Value, last);
     }
@@ -198,7 +198,7 @@ internal sealed partial class CardAgentResume
             return Results.Success<(string, string)?>(value: null);
         }
 
-        var claude = string.Equals(newest.Target.Value, Agent, StringComparison.Ordinal);
+        var claude = string.Equals(newest.Target.Value, CardAgents.Claude, StringComparison.Ordinal);
         var why = !claude ? $"This step ran in {newest.Target.Value} and can't come back."
             : newest.ResumableId is null ? "Sindri has no record of this step's conversation, so it can't come back."
             : null;

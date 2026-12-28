@@ -3,6 +3,8 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Setup;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -197,6 +199,7 @@ public sealed class CardWaitingReadTests
         GoldenHost.Start(temporary: true, Token, ItemScenarios.ProfileYaml, extra: services =>
         {
             _ = services.Replace(ServiceDescriptor.Singleton<ILaunchFiles>(files));
+            _ = services.Replace(ServiceDescriptor.Singleton<IRepoCheckouts>(new FakeRepoCheckouts()));   // why: the golden profile's repo paths are invented, and a resume waits while its folder is missing (#6964)
             _ = services.Replace(ServiceDescriptor.Singleton<ICardReplyTerminal>(new BoardWriteScenarios.OpenTerminal(CardReplySend.Sent)));
         });
 

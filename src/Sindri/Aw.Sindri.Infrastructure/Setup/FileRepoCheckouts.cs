@@ -20,4 +20,29 @@ internal sealed class FileRepoCheckouts : IRepoCheckouts
         var git = Path.Combine(path, ".git");
         return Directory.Exists(git) || File.Exists(git) ? RepoCheckout.Checkout : RepoCheckout.PlainFolder;
     }
+
+    public FolderReach Reach(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        try
+        {
+            // why: Directory.Exists says 'no' for a folder behind one that may not be entered, so the folder is asked and listed
+            if (!File.GetAttributes(path).HasFlag(FileAttributes.Directory))
+            {
+                return FolderReach.Gone;
+            }
+
+            using var entries = Directory.EnumerateFileSystemEntries(path).GetEnumerator();
+            _ = entries.MoveNext();
+            return FolderReach.Present;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return FolderReach.Gone;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return FolderReach.Unreadable;
+        }
+    }
 }

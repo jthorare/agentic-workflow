@@ -58,6 +58,79 @@ public sealed class CardGatePromotedCancelTests
         Assert.Equal(WorkflowRunStatus.Running, (await runs.Get(queued.Id, Token)).Value.Status);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("todo", true)]
+    [InlineData("Doing", false)]
+    public async Task A_waiting_run_is_worked_only_while_its_card_is_still_in_the_column(string enteredColumn, bool starts)
+    {
+        var harness = new SliceHarness();
+        _ = await harness.HoldLease();
+        var runs = new InMemoryWorkflowRunStore(harness.Clock);
+        var launcher = new FakeGraphRunLauncher();
+        var card = BoardCardId.From("crd_left_column");
+        var trigger = "{\"kind\":\"board_binding\",\"event\":\"enter\",\"column\":\"" + enteredColumn + "\",\"cardId\":\"" + card.Value + "\",\"payload\":{\"cardId\":\"" + card.Value + "\"}}";
+        var queued = QueuedRun(card, harness.Clock.GetUtcNow()) with { Trigger = trigger };
+        _ = (await runs.Insert(queued, Token)).Value;
+        using var starter = new GraphRunStarter(runs, launcher, new GraphMirror(harness.Store, harness.Held, harness.Events), harness.Clock, NullLogger<GraphRunStarter>.Instance, HealthyGate(card, harness.Clock.GetUtcNow()));
+
+        _ = (await starter.StartNextQueued(_workflow, Token)).Value;
+
+        Assert.Equal(starts ? 1 : 0, launcher.Launched.Count);
+        Assert.Equal(starts ? WorkflowRunStatus.Running : WorkflowRunStatus.Cancelled, (await runs.Get(queued.Id, Token)).Value.Status);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_archived_card_s_waiting_run_is_not_worked_and_the_next_in_line_starts()
+    {
+        var harness = new SliceHarness();
+        _ = await harness.HoldLease();
+        var runs = new InMemoryWorkflowRunStore(harness.Clock);
+        var launcher = new FakeGraphRunLauncher();
+        var at = harness.Clock.GetUtcNow();
+        var gate = new FakeCardAutomationGate();
+        var waiting = new List<WorkflowRun>();
+        foreach (var (occurrence, name, archived) in new[] { (1, "crd_archived", true), (2, "crd_next", false) })
+        {
+            var card = BoardCardId.From(name);
+            gate.Put(new BoardCardRow(card, _board, "todo", "Card", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, at) { Archived = archived });
+            var trigger = "{\"kind\":\"board_binding\",\"event\":\"enter\",\"column\":\"todo\",\"cardId\":\"" + name + "\",\"payload\":{\"cardId\":\"" + name + "\"}}";
+            var run = QueuedRun(card, at.AddSeconds(occurrence)) with { Id = WorkflowRunId.Of(_slug, 1, occurrence), Trigger = trigger };
+            waiting.Add((await runs.Insert(run, Token)).Value);
+        }
+
+        using var starter = new GraphRunStarter(runs, launcher, new GraphMirror(harness.Store, harness.Held, harness.Events), harness.Clock, NullLogger<GraphRunStarter>.Instance, gate);
+
+        _ = (await starter.StartNextQueued(_workflow, Token)).Value;
+
+        Assert.Equal(waiting[1].Id, Assert.Single(launcher.Launched).Id);
+        Assert.Equal(WorkflowRunStatus.Cancelled, (await runs.Get(waiting[0].Id, Token)).Value.Status);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_waiting_run_of_a_paused_rule_is_not_worked(bool paused)
+    {
+        var harness = new SliceHarness();
+        _ = await harness.HoldLease();
+        var runs = new InMemoryWorkflowRunStore(harness.Clock);
+        var launcher = new FakeGraphRunLauncher();
+        var card = BoardCardId.From("crd_paused_rule");
+        var trigger = "{\"kind\":\"board_binding\",\"bindingId\":\"bnd_1\",\"event\":\"enter\",\"column\":\"todo\",\"cardId\":\"" + card.Value + "\",\"payload\":{\"cardId\":\"" + card.Value + "\"}}";
+        var queued = QueuedRun(card, harness.Clock.GetUtcNow()) with { Trigger = trigger };
+        _ = (await runs.Insert(queued, Token)).Value;
+        using var starter = new GraphRunStarter(runs, launcher, new GraphMirror(harness.Store, harness.Held, harness.Events), harness.Clock, NullLogger<GraphRunStarter>.Instance, HealthyGate(card, harness.Clock.GetUtcNow()), new Rule(paused));
+
+        _ = (await starter.StartNextQueued(_workflow, Token)).Value;
+
+        Assert.Equal(paused ? 0 : 1, launcher.Launched.Count);
+    }
+
+    private sealed class Rule(bool stopped) : IColumnRuleState
+    {
+        public ValueTask<Result<bool>> Refuse(WorkflowRun run, CancellationToken cancellationToken) => ValueTask.FromResult<Result<bool>>(stopped);
+    }
+
     private static WorkflowRun QueuedRun(BoardCardId card, DateTimeOffset startedAt) =>
         new(WorkflowRunId.Of(_slug, 1, 1), _workflow, 1, CardGateRig.Trigger(card), WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, startedAt, EndedAt: null);
 

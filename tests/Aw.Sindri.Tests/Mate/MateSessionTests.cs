@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
@@ -17,7 +18,7 @@ namespace Aw.Sindri.Tests.Mate;
 /// </summary>
 public sealed class MateSessionTests : IDisposable
 {
-    private static readonly AgentEntry _claude = new(AgentId.From("claude-code"), Label: "Claude Code", Bin: "claude", ProcessName: "claude", Transcripts: null, Resume: null);
+    private static readonly AgentEntry _claude = new(AgentId.From("claude-code"), Label: "Claude Code", Bin: "claude", ProcessName: "claude", Transcripts: null, Resume: null) { PolicyForm = PolicyForm.ClaudeSettingsFile };
     private readonly string _home = Directory.CreateTempSubdirectory("aw-mate-").FullName;
     private readonly FakeSessionHost _host = new() { AnswersPresence = true };
     private readonly FakeEnvironment _environment = new();
@@ -66,6 +67,55 @@ public sealed class MateSessionTests : IDisposable
         var argv = session.Argv.ToList();
         Assert.Contains("--strict-mcp-config", argv, StringComparer.Ordinal);
         Assert.DoesNotContain("--tools", argv, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_old_start_report_is_gone_before_the_mate_starts_with_the_hook()
+    {
+        var report = Path.Combine(_home, "mate", "started");
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(report)!);
+        await File.WriteAllTextAsync(report, "", TestContext.Current.CancellationToken);
+        var thereAtStart = true;
+        _host.Starting = _ => thereAtStart = File.Exists(report);
+
+        _ = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
+
+        Assert.False(thereAtStart);
+        Assert.Contains("--settings", Assert.Single(_host.Started).Argv, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_start_that_cannot_note_its_report_fails()
+    {
+        _ = Directory.CreateDirectory(Path.Combine(_home, "mate", "start-hook"));   // nothing can be written over it
+
+        var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SindriErrors.MateStartFailed.Code, started.Error.Code);
+        Assert.DoesNotContain(_home, started.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_host.Started);
+        Assert.Null(_launch.Current);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_start_refused_because_the_session_exists_keeps_the_report_of_the_mate_before() =>
+        Assert.True(await ReportIsThereAfter(KernelErrors.Conflict.With("made up")));
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_start_that_timed_out_leaves_the_report_deleted() =>
+        Assert.False(await ReportIsThereAfter(SindriErrors.LaunchTimedOut.With("made up")));
+
+    private async Task<bool> ReportIsThereAfter(Error refused)
+    {
+        _ = Directory.CreateDirectory(Path.Combine(_home, "mate"));
+        await File.WriteAllTextAsync(Path.Combine(_home, "mate", "start-hook"), "", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_home, "mate", "started"), "", TestContext.Current.CancellationToken);
+        _host.FailNextStart(refused);
+
+        var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
+
+        Assert.True(started.IsError);
+        return File.Exists(Path.Combine(_home, "mate", "started"));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -134,7 +184,7 @@ public sealed class MateSessionTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task A_failed_start_forgets_the_launch_so_no_secret_stays_open()
     {
-        _host.FailNextStart(Core.SindriErrors.LaunchTimedOut.With("tmux is down"));
+        _host.FailNextStart(SindriErrors.LaunchTimedOut.With("tmux is down"));
 
         var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
 
