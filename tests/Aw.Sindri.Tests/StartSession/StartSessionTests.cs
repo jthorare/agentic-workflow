@@ -216,7 +216,7 @@ public sealed class StartSessionTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task Start_when_the_pane_cannot_be_found_removes_the_session_and_the_worktree()
     {
-        _r.Host.PaneLookupFails = true;
+        _r.Host.Starting = _ => _r.Host.PaneLookupFails = true;   // tmux stops answering once it has the session
 
         var failed = await _r.Service().Handle(Request(), Token);
 

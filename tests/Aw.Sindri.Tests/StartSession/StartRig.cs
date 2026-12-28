@@ -4,6 +4,7 @@ using Aw.Sindri.Features.StartSession;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Server;
 using Aw.Sindri.Tests.Sessions;
 
 namespace Aw.Sindri.Tests.StartSession;
@@ -47,6 +48,8 @@ internal sealed class StartRig : IDisposable
 
     public FakeShutdown Shutdown { get; } = new();
 
+    public ListLogger<StartRecord> RecordLog { get; } = new();
+
     public IAgentCatalog Catalog { get; set; } = new AgentCatalog(SessionData.Agents);
 
     public StartedSessions Book => field ??= new(Base.Store, Base.Events);
@@ -56,11 +59,12 @@ internal sealed class StartRig : IDisposable
     /// <summary>The service as a later process has it: the same ledger and host, nothing in memory.</summary>
     public StartSessionService Restarted() => Service(new StartedSessions(Base.Store, Base.Events));
 
-    private StartSessionService Service(IStartedSessions book) =>
+    /// <summary>The service over another book, for one whose ledger can't be read.</summary>
+    public StartSessionService Service(IStartedSessions book) =>
         new(
             new StartPreflight(Base.Profiles, Catalog, Checks, Host),
             new DetachedStart(new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock), Host, Shutdown, Base.Clock),
-            new StartRecord(Choices, Base.Store, Base.Held, Base.Events, Gate),
+            new StartRecord(Choices, Base.Store, Base.Held, Base.Events, Gate, RecordLog),
             Host, Host, book, Base.Callers);
 
     public Features.RemoveSessionWorktree.RemoveSessionWorktreeService RemoveService() => new(Book, Worktrees, Base.Callers, Host, new OpenGate(), Removals);
