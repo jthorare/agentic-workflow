@@ -67,9 +67,9 @@ public sealed partial class CommandPaletteSearchTests
 
         await Typed(shell, "zebra");
 
-        Assert.Equal(["Pull requests", "Issues"], shell.Palette.Sections.Select(s => s.Heading), StringComparer.Ordinal);
-        Assert.Equal(["#12 Retry the upload", "ENG-12 Retry budget"], Shown(shell), StringComparer.Ordinal);
-        Assert.Equal(["#12", "ENG-12"], shell.Palette.Entries.Select(e => e.Tag), StringComparer.Ordinal);
+        Assert.Equal(["Pull requests", "Issues", "Add"], shell.Palette.Sections.Select(s => s.Heading), StringComparer.Ordinal);
+        Assert.Equal(["#12 Retry the upload", "ENG-12 Retry budget", "Add a card \"zebra\""], Shown(shell), StringComparer.Ordinal);
+        Assert.Equal(["#12", "ENG-12"], shell.Palette.Entries.Take(2).Select(e => e.Tag), StringComparer.Ordinal);
     }, Token);
 
     [Fact]
@@ -167,7 +167,7 @@ public sealed partial class CommandPaletteSearchTests
 
         Assert.NotEqual("#12 Retry the upload", shell.Palette.Selected?.Label);
         Assert.DoesNotContain("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
-        Assert.False(shell.Palette.HasUnread);
+        Assert.DoesNotContain(shell.Palette.Sections, s => s.HasNote);
     }, Token);
 
     [Fact]
@@ -308,7 +308,7 @@ public sealed partial class CommandPaletteSearchTests
 
         await Typed(shell, "zebra");
 
-        Assert.Equal(("Couldn't read: issues", true), (shell.Palette.Unread, shell.Palette.HasUnread));
+        Assert.Equal([("Issues", Labels.PaletteIssuesUnread)], Notes(shell));
         Assert.Contains("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
     }, Token);
 
@@ -320,7 +320,7 @@ public sealed partial class CommandPaletteSearchTests
 
         await Typed(shell, "export");
 
-        Assert.Equal("Couldn't read: pull requests, issues", shell.Palette.Unread);
+        Assert.Equal([("Pull requests", Labels.PalettePullsUnread), ("Issues", Labels.PaletteIssuesUnread)], Notes(shell));
         Assert.Contains("#4469 Rate limit the export", Shown(shell), StringComparer.Ordinal);
     }, Token);
 
@@ -330,9 +330,9 @@ public sealed partial class CommandPaletteSearchTests
         _server.SessionAnswer = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-HTTP-503", "not ready");
 
         var shell = await Shell();
-        await Until(() => shell.Palette.HasUnread);
+        await Until(() => Notes(shell).Count > 0);
 
-        Assert.Equal("Couldn't read: agents", shell.Palette.Unread);
+        Assert.Equal([("Agents at work", Labels.PaletteAgentsUnread)], Notes(shell));
     }, Token);
 
     [Fact]

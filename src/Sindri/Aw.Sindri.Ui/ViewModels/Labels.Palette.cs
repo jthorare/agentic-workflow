@@ -20,6 +20,7 @@ internal static partial class Labels
 
     /// <summary>The palette's section of catalog actions.</summary>
     internal const string PaletteActions = "Actions";
+    internal const string PaletteAddHeading = "Add";
 
     /// <summary>The palette's section of pages.</summary>
     internal const string PaletteGoTo = "Go to";
@@ -96,6 +97,43 @@ internal static partial class Labels
     /// <summary>One whose checks run.</summary>
     internal const string PaletteTestsRunning = "tests running";
 
+    /// <summary>The agents' heading while nothing is typed.</summary>
+    internal const string PaletteAgentsAtWork = "Agents at work";
+
+    /// <summary>The agents' group when they could not be read.</summary>
+    internal const string PaletteAgentsUnread = "The agents couldn't be read, so they are missing here.";
+
+    /// <summary>The pull requests' group when they could not be read.</summary>
+    internal const string PalettePullsUnread = "The pull requests couldn't be read, so they are missing here.";
+
+    /// <summary>The issues' group when they could not be read. The search reads what Sindri keeps, so it does not blame the tracker.</summary>
+    internal const string PaletteIssuesUnread = "The issues couldn't be read, so they are missing here.";
+
+    /// <summary>The button when nothing has the typed name.</summary>
+    internal const string PaletteAddWithTitle = "Add a card with this title";
+
+    /// <summary>A card's step on an agent's row.</summary>
+    /// <param name="step">The step.</param>
+    /// <param name="steps">Of how many.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteStep(int step, int steps) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"step {step} of {steps}");
+
+    /// <summary>The offer under found rows.</summary>
+    /// <param name="title">The typed words.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteAddNamed(string title) => "Add a card \"" + title + "\"";
+
+    /// <summary>Where that card would go.</summary>
+    /// <param name="board">The board's name.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteOnBoard(string board) => "On the board " + board;
+
+    /// <summary>What a screen reader says of the button.</summary>
+    /// <param name="board">The board's name.</param>
+    /// <param name="title">The typed words.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteAddSpoken(string board, string title) => PaletteAddWithTitle + ": " + title + ", on the board " + board;
+
     /// <summary>A ready entry's status.</summary>
     internal const string Ready = "ready";
 
@@ -119,11 +157,6 @@ internal static partial class Labels
 
     /// <summary>The shortcuts sheet's closing hint.</summary>
     internal const string EscCloses = "Esc closes";
-
-    /// <summary>The palette's line for sources that could not be read.</summary>
-    /// <param name="sources">Their names.</param>
-    /// <returns>The words.</returns>
-    internal static string PaletteUnread(string sources) => "Couldn't read: " + sources;
 
     /// <summary>The offer when nothing is found.</summary>
     /// <param name="board">The board's name.</param>

@@ -68,6 +68,23 @@
     <Style Selector="Button.palette-entry TextBlock.entry-detail">
       <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
     </Style>
+    <!-- The one button, when nothing has the typed name. -->
+    <Style Selector="Button.palette-entry.offer">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="16,4" />
+    </Style>
+    <Style Selector="Button.palette-entry.offer /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="Button.palette-entry.offer.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Ink}" />
+    </Style>
+    <Style Selector="Button.palette-entry.offer TextBlock.entry-label">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
+    </Style>
     <!-- A pending entry is disabled, but its phase is information: it keeps InkSubtle, never the disabled ink. -->
     <Style Selector="Button.palette-entry:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
@@ -100,8 +117,6 @@
                    IsHitTestVisible="False" Text="{Binding Announcement}" />
         <TextBlock x:Name="PaletteEmpty" DockPanel.Dock="Top" Classes="body subtle" Margin="16,12" Text="{Binding NoMatches}"
                    IsVisible="{Binding IsEmpty}" AutomationProperties.Name="{Binding NoMatches}" />
-        <TextBlock x:Name="PaletteUnread" DockPanel.Dock="Bottom" Classes="caption subtle" Margin="16,8" TextWrapping="Wrap" Text="{Binding Unread}"
-                   IsVisible="{Binding HasUnread}" AutomationProperties.Name="{Binding Unread}" />
         <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="16,8">
           <ItemsControl x:Name="PaletteKeys" ItemsSource="{Binding Keys}" AutomationProperties.Name="{Binding KeyHints}">
             <ItemsControl.ItemsPanel>
@@ -129,10 +144,12 @@
               <DataTemplate x:DataType="palette:PaletteSection">
                 <StackPanel>
                   <TextBlock Classes="eyebrow subtle palette-heading" Text="{Binding Heading}" AutomationProperties.Name="{Binding Heading}" />
+                  <TextBlock Classes="caption subtle palette-note" Margin="16,4" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}"
+                             AutomationProperties.Name="{Binding Note}" />
                   <ItemsControl ItemsSource="{Binding Entries}" AutomationProperties.Name="{Binding Heading}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="palette:PaletteEntry">
-                        <Button Classes="palette-entry" Classes.selected="{Binding IsSelected}" IsEnabled="{Binding IsEnabled}"
+                        <Button Classes="palette-entry" Classes.selected="{Binding IsSelected}" Classes.offer="{Binding IsOffer}" IsEnabled="{Binding IsEnabled}"
                                 Focusable="False" Click="OnEntry" AutomationProperties.Name="{Binding Name}" AutomationProperties.AutomationId="{Binding AutomationId}">
                           <!-- A ready command run from here shows §4.1's lifecycle in place (U1 F2): a spinner beside the
                                kept label while sending, the outcome or Sindri's code as the status, the detail under it. -->
@@ -144,6 +161,8 @@
                                 <Ellipse Grid.Column="1" Classes="palette-dot" Classes.running="{Binding IsDotRunning}" Classes.waiting="{Binding IsDotWaiting}"
                                          Classes.failed="{Binding IsDotFailed}" IsVisible="{Binding HasDot}" VerticalAlignment="Center" Margin="0,0,10,0"
                                          AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Grid.Column="1" Classes="body subtle" Text="+" IsVisible="{Binding HasPlus}" Margin="0,0,10,0" VerticalAlignment="Center"
+                                           AutomationProperties.AccessibilityView="Raw" />
                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                   <palette_views:MarkedText Classes="body entry-label" Full="{Binding Title}" Start="{Binding MatchStart}" Length="{Binding MatchLength}"
                                                             TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding Title}" />
