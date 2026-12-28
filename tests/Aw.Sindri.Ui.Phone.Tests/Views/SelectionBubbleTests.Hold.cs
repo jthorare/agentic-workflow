@@ -8,7 +8,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Phone.Tests.Support;
-using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -25,7 +24,7 @@ public sealed partial class SelectionBubbleTests
     [InlineData(866, 669, "The computer's password", true)]
     public Task A_long_press_in_another_box_leaves_only_its_selection(double width, double height, string other, bool closeFirst) => OnUi(() =>
     {
-        var (window, first, second) = Picked(width, height, other);
+        var (window, first, second, bubble, mode) = Picked(width, height, other);
         if (closeFirst)
         {
             // why: beside the controls, so the tap only closes the bubble
@@ -37,10 +36,11 @@ public sealed partial class SelectionBubbleTests
         Fingers.Draw(window);
         Hold(window, Word(window, second));
 
-        var bubble = Assert.IsType<PopupFlyoutBase>(second.ContextFlyout, exactMatch: false);
+        Assert.Same(bubble, second.ContextFlyout);
         Assert.Equal((true, "please", true, 2), (second.IsFocused, second.SelectedText, first.SelectionStart == first.SelectionEnd, Handles(window).Count));
         Assert.Equal((true, second), (bubble.IsOpen, bubble.Target));
         bubble.Hide();
+        bubble.ShowMode = mode;
         window.Close();
     });
 
@@ -49,7 +49,7 @@ public sealed partial class SelectionBubbleTests
     [InlineData(866, 669)]
     public Task The_bubble_after_a_long_press_cuts_and_pastes_in_its_own_box(double width, double height) => OnUi(() =>
     {
-        var (window, first, second) = Picked(width, height, "Host");
+        var (window, first, second, bubble, mode) = Picked(width, height, "Host");
         var third = Named(window, "User");
         third.Text = string.Empty;
         Touch(window, new Point(width / 2, 30));
@@ -65,6 +65,7 @@ public sealed partial class SelectionBubbleTests
         Press(window, "Paste");
 
         Assert.Equal((Typed, string.Empty, "please"), (first.Text, second.Text ?? string.Empty, third.Text));
+        bubble.ShowMode = mode;
         window.Close();
     });
 
@@ -84,10 +85,14 @@ public sealed partial class SelectionBubbleTests
     });
 
     // The add-computer form with the keyboard up and the first word of "Name" taken by a double tap.
-    private static (Window Window, TextBox First, TextBox Second) Picked(double width, double height, string other)
+    private static (Window Window, TextBox First, TextBox Second, PopupFlyoutBase Bubble, FlyoutShowMode Mode) Picked(double width, double height, string other)
     {
         var (window, view) = Open("2-add-computer", width, height);
         var (first, second) = (Named(window, "Name"), Named(window, other));
+        var bubble = Assert.IsType<PopupFlyoutBase>(first.ContextFlyout, exactMatch: false);
+        var mode = bubble.ShowMode;
+        // why: the phone's own mode; headless counts as a desktop, where the bubble would take the focus
+        bubble.ShowMode = FlyoutShowMode.Transient;
         (first.Text, second.Text) = (Typed, "please");
         _ = first.Focus();
         view.Fit(default, height * 0.4);
@@ -97,7 +102,7 @@ public sealed partial class SelectionBubbleTests
         Touch(window, word);
         Fingers.Draw(window);
         Assert.Equal(("please", 2), (first.SelectedText, Handles(window).Count));
-        return (window, first, second);
+        return (window, first, second, bubble, mode);
     }
 
     private static TextBox Named(Window window, string name) =>
