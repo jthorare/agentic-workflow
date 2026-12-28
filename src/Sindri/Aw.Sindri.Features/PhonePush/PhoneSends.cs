@@ -12,13 +12,17 @@ namespace Aw.Sindri.Features.PhonePush;
 /// <param name="store">The paired devices and their addresses.</param>
 /// <param name="push">Sends to one phone.</param>
 /// <param name="clock">Says which devices are live.</param>
+/// <param name="connections">Says that an off is under way, or ended without a record of it.</param>
 /// <param name="log">Says why a send broke.</param>
-internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush push, TimeProvider clock, ILogger<PhoneSends> log) : IWaitingTeller, IDisposable
+internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush push, TimeProvider clock, RemoteConnections connections, ILogger<PhoneSends> log)
+    : IWaitingTeller, IPhoneSends, IDisposable
 {
     private readonly SemaphoreSlim _turn = new(1, 1);
 
     // the newest send to each address, by Apple's token
     private readonly Dictionary<string, (CancellationTokenSource Stop, Task Done)> _sends = new(StringComparer.Ordinal);
+
+    private int _told;   // the count the phones got last
 
     /// <summary>Starts a send of the count of all that waits to each live phone, unless remote access is off.</summary>
     /// <param name="batch">What waits.</param>
@@ -30,7 +34,14 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
         await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!await On(cancellationToken).ConfigureAwait(false) || await Live(cancellationToken).ConfigureAwait(false) is not { Count: > 0 } live)
+            var on = await On(cancellationToken).ConfigureAwait(false);
+            if (await Live(cancellationToken).ConfigureAwait(false) is not { } live)
+            {
+                return;
+            }
+
+            push.Keep(live);   // why: a phone past its 30 days is in no revoke, and doctor must stop warning about it
+            if (!on || live.Count == 0)
             {
                 return;
             }
@@ -42,7 +53,9 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
                 return;
             }
 
-            var note = new PushNote(batch.Total, install.Value);
+            // why: a total that misses the asking agents may be too small, and it replaces the count on the phone
+            _told = batch.Partial ? Math.Max(batch.Total, _told) : batch.Total;
+            var note = new PushNote(_told, install.Value);
             foreach (var address in live)
             {
                 Start(address, note);
@@ -54,9 +67,7 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
         }
     }
 
-    /// <summary>After a device or its address changed: ends the sends to addresses that are out of use and drops what is kept about them.</summary>
-    /// <param name="cancellationToken">Cancels the reads.</param>
-    /// <returns>Done, once those sends ended.</returns>
+    /// <inheritdoc/>
     public async ValueTask Refresh(CancellationToken cancellationToken)
     {
         await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -77,9 +88,8 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
         }
     }
 
-    /// <summary>Ends every open send: remote access goes off.</summary>
-    /// <returns>Done, once they ended.</returns>
-    public async ValueTask StopAll()
+    /// <inheritdoc/>
+    public async Task StopAll()
     {
         await _turn.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
@@ -161,7 +171,7 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
     private async ValueTask<bool> On(CancellationToken cancellationToken)
     {
         var state = await store.State(cancellationToken).ConfigureAwait(false);
-        return state.IsSuccess && state.Value.Enabled;
+        return !connections.Off && state.IsSuccess && state.Value.Enabled;
     }
 
     // each address once, of devices that may connect now; null when the store can't be read

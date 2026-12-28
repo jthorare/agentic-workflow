@@ -21,6 +21,9 @@ public sealed class FakePhonePush : IPhonePush
     /// <summary>Gets or sets a value indicating whether the next send stays open until it is cancelled.</summary>
     public bool HoldsNext { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the next send breaks.</summary>
+    public bool ThrowsNext { get; set; }
+
     /// <summary>Gets the addresses the last <see cref="Keep"/> named; null before the first.</summary>
     public IReadOnlyCollection<PushAddress>? Kept { get; private set; }
 
@@ -43,6 +46,12 @@ public sealed class FakePhonePush : IPhonePush
 
         var number = note.Waiting.ToString(CultureInfo.InvariantCulture);
         _events.Add("send " + number);
+        if (ThrowsNext)
+        {
+            ThrowsNext = false;
+            throw new InvalidOperationException("the send broke");
+        }
+
         if (HoldsNext)
         {
             HoldsNext = false;

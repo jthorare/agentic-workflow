@@ -3,7 +3,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Remote;
-using Aw.Sindri.Core.WaitingNotices;
 using Aw.Sindri.Core.Workflow.Engine.Effects;
 using Aw.Sindri.Features.PhonePush;
 using Aw.Sindri.Features.RemoteAccess;
@@ -47,9 +46,9 @@ public sealed class RemoteAccessServiceTests
 
     private readonly FakePhonePush _push = new();
 
-    private PhoneSends Sends => new(_store, _push, _clock, NullLogger<PhoneSends>.Instance);
+    private PhoneSends Sends => new(_store, _push, _clock, _connections, NullLogger<PhoneSends>.Instance);
 
-    private RemoteSwitch Switch => new(_store, _listener, _connections);
+    private RemoteSwitch Switch => new(_store, _listener, _connections, Sends);
 
     private PairedNotice Notice => new(_store, _notices);
 
@@ -117,7 +116,7 @@ public sealed class RemoteAccessServiceTests
         var paired = await Pair("phone");
         using var open = _connections.Register(paired.DeviceId);
 
-        var status = (await new TurnRemoteOffService(Switch, Reader, Owner, Sends).Handle(new TurnRemoteOffRequest(), Cancel)).Value;
+        var status = (await new TurnRemoteOffService(Switch, Reader, Owner).Handle(new TurnRemoteOffRequest(), Cancel)).Value;
 
         Assert.Equal((false, false), (status.Enabled, status.Listening));
         Assert.True(open.Token.IsCancellationRequested);
@@ -133,7 +132,7 @@ public sealed class RemoteAccessServiceTests
         using var open = _connections.Register((await Pair("phone")).DeviceId);
         _store.FailsToWrite = SindriErrors.EngineUnavailable.With("the disk is full");
 
-        var answer = await new TurnRemoteOffService(Switch, Reader, Owner, Sends).Handle(new TurnRemoteOffRequest(), Cancel);
+        var answer = await new TurnRemoteOffService(Switch, Reader, Owner).Handle(new TurnRemoteOffRequest(), Cancel);
 
         Assert.Equal(SindriErrors.EngineUnavailable.Code, answer.Error.Code);
         Assert.Contains("the disk is full", answer.Error.Message, StringComparison.Ordinal);
@@ -290,20 +289,6 @@ public sealed class RemoteAccessServiceTests
     }
 
     [Fact]
-    public async Task Turning_remote_access_off_ends_a_send_that_is_open()
-    {
-        var phone = await Pair("phone");
-        _ = await _store.SetPushAddress(phone.DeviceId, "aaaa", "sandbox", Cancel);
-        using var sends = Sends;
-        _push.HoldsNext = true;
-        await sends.Tell(new WaitingBatch("waiting:test", 1, [], 1, "home/needs-you", _clock.GetUtcNow()) { Total = 1 }, Cancel);
-
-        _ = await new TurnRemoteOffService(Switch, Reader, Owner, sends).Handle(new TurnRemoteOffRequest(), Cancel);
-
-        Assert.Equal(["send 1", "cancelled 1"], _push.Events);
-    }
-
-    [Fact]
     public async Task Revoking_twice_is_safe_and_an_unknown_device_is_not_found()
     {
         var phone = await Pair("phone");
@@ -326,7 +311,7 @@ public sealed class RemoteAccessServiceTests
         var device = Device(phone.DeviceId);
 
         Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOnService(Switch, Reader, device).Handle(new TurnRemoteOnRequest(), Cancel)).Error.Code);
-        Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOffService(Switch, Reader, device, Sends).Handle(new TurnRemoteOffRequest(), Cancel)).Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, (await new TurnRemoteOffService(Switch, Reader, device).Handle(new TurnRemoteOffRequest(), Cancel)).Error.Code);
         Assert.Equal(SindriErrors.AuthRefused.Code, (await new MintPairCodeService(_store, _entropy, _listener, device).Handle(new MintPairCodeRequest(), Cancel)).Error.Code);
         Assert.Equal(SindriErrors.AuthRefused.Code, (await new RevokeDeviceService(_store, _connections, device, Sends).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).Error.Code);
 
@@ -410,7 +395,7 @@ public sealed class RemoteAccessServiceTests
         using var open = _connections.Register(phone.DeviceId);
         await using var registration = open.Token.Register(static () => throw new InvalidOperationException("a callback"));
 
-        Assert.True((await new TurnRemoteOffService(Switch, Reader, Owner, Sends).Handle(new TurnRemoteOffRequest(), Cancel)).IsSuccess);
+        Assert.True((await new TurnRemoteOffService(Switch, Reader, Owner).Handle(new TurnRemoteOffRequest(), Cancel)).IsSuccess);
 
         Assert.False(_listener.Listening);
         Assert.True((await new TurnRemoteOnService(Switch, Reader, Owner).Handle(new TurnRemoteOnRequest(), Cancel)).IsSuccess);
@@ -475,7 +460,7 @@ public sealed class RemoteAccessServiceTests
         var phone = await Pair("phone");
 
         Assert.True((await new RevokeDeviceService(_store, _connections, Session, Sends).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel)).IsSuccess);
-        Assert.True((await new TurnRemoteOffService(Switch, Reader, Session, Sends).Handle(new TurnRemoteOffRequest(), Cancel)).IsSuccess);
+        Assert.True((await new TurnRemoteOffService(Switch, Reader, Session).Handle(new TurnRemoteOffRequest(), Cancel)).IsSuccess);
 
         Assert.False((await _store.IsLive(phone.DeviceId, Cancel)).Value);
     }

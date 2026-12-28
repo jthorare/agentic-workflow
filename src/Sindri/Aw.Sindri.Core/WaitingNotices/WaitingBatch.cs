@@ -12,4 +12,7 @@ public sealed record WaitingBatch(string Identity, int Count, IReadOnlyList<stri
 {
     /// <summary>Gets how many things wait now, the ones told before included; <see cref="Count"/> holds the new ones only.</summary>
     public int Total { get; init; }
+
+    /// <summary>Gets a value indicating whether <see cref="Total"/> misses the asking agents, because they could not be read.</summary>
+    public bool Partial { get; init; }
 }

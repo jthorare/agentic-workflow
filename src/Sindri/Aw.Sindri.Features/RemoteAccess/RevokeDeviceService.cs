@@ -1,8 +1,8 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Core.Remote;
-using Aw.Sindri.Features.PhonePush;
 
 namespace Aw.Sindri.Features.RemoteAccess;
 
@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// <param name="connections">The open remote connections.</param>
 /// <param name="callers">The current caller.</param>
 /// <param name="sends">Drops what is kept about the device's address.</param>
-internal sealed class RevokeDeviceService(IPairedDeviceStore store, RemoteConnections connections, ICallerContextAccessor callers, PhoneSends sends) : IService<RevokeDeviceRequest, RevokeDeviceResponse>
+internal sealed class RevokeDeviceService(IPairedDeviceStore store, RemoteConnections connections, ICallerContextAccessor callers, IPhoneSends sends) : IService<RevokeDeviceRequest, RevokeDeviceResponse>
 {
     public async ValueTask<Result<RevokeDeviceResponse>> Handle(RevokeDeviceRequest request, CancellationToken cancellationToken)
     {

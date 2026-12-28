@@ -23,6 +23,9 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <summary>When set, the on or off state can't be written: SetEnabled answers this error and changes nothing.</summary>
     public Error? FailsToWrite { get; set; }
 
+    /// <summary>Runs when SetEnabled is called: a test sees what was done before the record.</summary>
+    public Action? Writing { get; set; }
+
     /// <summary>When set, FindByToken answers this error.</summary>
     public Error? FailsToFind { get; set; }
 
@@ -55,6 +58,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <inheritdoc/>
     public ValueTask<Result<RemoteState>> SetEnabled(bool enabled, string actor, CancellationToken cancellationToken)
     {
+        Writing?.Invoke();
         if (FailsToWrite is { } error)
         {
             return ValueTask.FromResult<Result<RemoteState>>(error);
