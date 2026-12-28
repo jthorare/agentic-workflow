@@ -11,7 +11,7 @@ internal static class MacLsof
     /// <param name="output">lsof's output.</param>
     /// <returns>The absolute path, or null.</returns>
     internal static string? Cwd(string output) =>
-        Records(output).Select(static r => r.Name).FirstOrDefault(static n => n is { Length: > 0 } && n[0] == '/') is { } name ? LsofText.Decode(name) : null;
+        Records(output).Select(static r => r.Name).FirstOrDefault(static n => n is { Length: > 0 } && n[0] == '/');
 
     /// <summary>The working folder of every process in "lsof -a -u UID -d cwd -F pcn".</summary>
     /// <param name="output">lsof's output.</param>
@@ -102,7 +102,7 @@ internal static class MacLsof
                     device = line[1..];
                     break;
                 case 'n':
-                    name = line[1..];
+                    name = LsofText.Decode(line[1..]);
                     break;
                 default:
                     break;
