@@ -13,6 +13,9 @@ internal sealed partial class TmuxTerminalPaneSource
 {
     private sealed partial class PaneStream
     {
+        private const string FactsFormat = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag} #{destroy-unattached},#{exit-unattached} #{pane_id}";
+        private readonly string[] _factsCall = ["display-message", "-p", "-t", target.Pane, FactsFormat];
+
         /// <summary>
         /// The cursor, size and mode facts of the pane, or null when tmux or the pane is gone. A pane id is unique only while its tmux server lives: a server that was
         /// restarted on the same socket gives the id to another pane. So the first answer's server pid ('#{pid}') is kept, and an answer from another server is "gone":
@@ -21,14 +24,13 @@ internal sealed partial class TmuxTerminalPaneSource
         /// </summary>
         internal async ValueTask<PaneFacts?> Facts(CancellationToken cancellationToken)
         {
-            const string format = "#{cursor_x} #{cursor_y} #{pane_width} #{pane_height} #{pane_in_mode} #{alternate_on} #{pane_dead} #{history_size} #{history_limit} #{pid} #{mouse_any_flag} #{mouse_sgr_flag} #{destroy-unattached},#{exit-unattached} #{pane_id}";
-            var run = await Call(["display-message", "-p", "-t", target.Pane, format], stdin: null, cancellationToken).ConfigureAwait(false);
-            if (run.ExitCode != 0)
-            {
-                return null;
-            }
+            var run = await Call(_factsCall, stdin: null, cancellationToken).ConfigureAwait(false);
+            return run.ExitCode == 0 ? Read(run.Output) : null;
+        }
 
-            var parts = Extras(run.Output.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        private PaneFacts? Read(string line)
+        {
+            var parts = Extras(line.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             if (parts.Length < 10 || !parts.All(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
             {
                 return null;
@@ -148,6 +150,22 @@ internal sealed partial class TmuxTerminalPaneSource
         private async Task<TmuxOutput> Run(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken) =>
             await ViaClient(args, stdin, cancellationToken).ConfigureAwait(false) ?? await Spawn(args, stdin, cancellationToken).ConfigureAwait(false);
 
+        /// <summary>Reads that belong together, as one tmux command: the pane prints nothing between them. The answers follow each other in the output.</summary>
+        private async ValueTask<TmuxOutput> Together(IReadOnlyList<IReadOnlyList<string>> reads, CancellationToken cancellationToken)
+        {
+            if (Refused(reads))
+            {
+                return new TmuxOutput(2, string.Empty);
+            }
+
+            var run = await Piped(reads, cancellationToken).ConfigureAwait(false) ?? await Spawned(Joined(reads), stdin: null, cancellationToken).ConfigureAwait(false);
+            Volatile.Write(ref _unanswered, run.ExitCode is TimedOut or NotStarted);
+            return run;
+        }
+
+        private bool Refused(IReadOnlyList<IReadOnlyList<string>> calls) =>
+            calls.Any(call => TmuxAllowlist.Check(target.Foreign ? TmuxList.Foreign : TmuxList.Launch, call).IsError);
+
         // keys and a paste are the person's own input: it goes to the live screen, never to copy mode (the wheel asks tmux itself, and leaves it)
         private IReadOnlyList<IReadOnlyList<string>> Calls(IReadOnlyList<string> args) =>
             string.Equals(args[0], "send-keys", StringComparison.Ordinal) || string.Equals(args[0], "paste-buffer", StringComparison.Ordinal) ? [TmuxControlCommand.LeaveMode(target.Pane), args] : [args];
@@ -156,8 +174,7 @@ internal sealed partial class TmuxTerminalPaneSource
         private async ValueTask<TmuxOutput?> ViaClient(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
             var calls = Calls(args);
-            var list = target.Foreign ? TmuxList.Foreign : TmuxList.Launch;
-            if (calls.Any(call => TmuxAllowlist.Check(list, call).IsError))
+            if (Refused(calls))
             {
                 return new TmuxOutput(2, string.Empty);
             }
@@ -167,12 +184,12 @@ internal sealed partial class TmuxTerminalPaneSource
                 : null;
         }
 
-        // one tmux command: ';' as its own argument joins the two, so nothing comes between them
-        private Task<TmuxOutput> Spawn(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
-        {
-            var calls = Calls(args);
-            return Spawned([.. calls[0], .. calls.Skip(1).SelectMany(static call => (string[])[";", .. call])], stdin, cancellationToken);
-        }
+        private Task<TmuxOutput> Spawn(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken) =>
+            Spawned(Joined(Calls(args)), stdin, cancellationToken);
+
+        // one tmux command: ';' as its own argument joins the calls, so nothing comes between them
+        private static IReadOnlyList<string> Joined(IReadOnlyList<IReadOnlyList<string>> calls) =>
+            [.. calls[0], .. calls.Skip(1).SelectMany(static call => (string[])[";", .. call])];
 
         private async Task<TmuxOutput> Spawned(IReadOnlyList<string> args, string? stdin, CancellationToken cancellationToken)
         {
@@ -244,6 +261,9 @@ internal sealed partial class TmuxTerminalPaneSource
     private sealed record PaneFacts(int CursorX, int CursorY, int Width, int Height, bool InMode, bool Alt, bool Dead, int Hist, int Limit, bool MouseAny = false, bool MouseSgr = false)
     {
         public string Signature => string.Create(CultureInfo.InvariantCulture, $"|{CursorX},{CursorY},{Width},{Height},{InMode},{Alt},{Dead}");
+
+        /// <summary>Whether a scrolled capture's row numbers mean other rows than they did at <paramref name="earlier"/>.</summary>
+        public bool Moved(PaneFacts earlier) => Hist != earlier.Hist || Alt != earlier.Alt || Height != earlier.Height;
     }
 
     private readonly record struct TmuxOutput(int ExitCode, string Output);

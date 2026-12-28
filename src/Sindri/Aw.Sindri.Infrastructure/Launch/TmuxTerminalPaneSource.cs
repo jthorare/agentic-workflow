@@ -117,7 +117,7 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
                     yield break;
                 }
 
-                var (rows, back, hist) = shown;
+                (facts, var rows, var back, var hist) = shown;
                 var signature = string.Join('\n', rows) + facts.Signature + "|" + back.ToString(CultureInfo.InvariantCulture) + "," + hist.ToString(CultureInfo.InvariantCulture);
                 var step = TerminalPoll.Next((PaneAttention)Volatile.Read(ref _attention), changed: !string.Equals(signature, last, StringComparison.Ordinal));
                 if (step.Emit)
@@ -138,33 +138,6 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
         // why: a paused pane stays paused, whatever the tick
         private TimeSpan UntilNext(TerminalPollStep step) => step.Wait is { } rate ? tick ?? rate : Timeout.InfiniteTimeSpan;
-
-        /// <summary>
-        /// The rows this capture shows, with its offset and history size, or null when tmux refused it. With a full history it also captures the rows above
-        /// the view and holds the view on the last capture's rows by content (issue 3829): no match keeps the offset and sends what is there.
-        /// </summary>
-        private async ValueTask<(List<string> Rows, int Back, int Hist)?> Capture(PaneFacts facts, CancellationToken cancellationToken)
-        {
-            var (back, hist, extra) = View(facts);
-            string[] captureArgs = back == 0
-                ? ["capture-pane", "-e", "-p", "-t", target.Pane]
-                : [
-                    "capture-pane", "-e", "-p", "-t", target.Pane,
-                    "-S", (-(back + extra)).ToString(CultureInfo.InvariantCulture),
-                    "-E", (facts.Height - 1 - back).ToString(CultureInfo.InvariantCulture),
-                ];
-            var captured = await Call(captureArgs, stdin: null, cancellationToken).ConfigureAwait(false);
-            if (captured.ExitCode != 0)
-            {
-                return null;
-            }
-
-            var all = Rows(captured.Output, facts.Height + extra);
-            var shift = extra > 0 && _seen is { } seen && seen.Count == facts.Height ? ScrollbackShift.Find(seen, all, extra) ?? 0 : 0;
-            var rows = all.GetRange(extra - shift, all.Count - extra);
-            _seen = rows;
-            return (rows, Hold(back, shift), hist);
-        }
 
         public async ValueTask<Result<Unit>> SendKey(string key, CancellationToken cancellationToken)
         {
@@ -252,6 +225,11 @@ internal sealed partial class TmuxTerminalPaneSource(TmuxHostOptions options, IT
 
                 _back = Math.Clamp(_back, 0, hist);
                 _hist = hist;
+                if (anchored)
+                {
+                    _seenBack = _back;   // the last capture's rows moved too: a second read for the same frame still knows where they are
+                }
+
                 return (_back, hist, anchored ? ScrollbackShift.Extra(_back, hist, facts.Limit, facts.Height) : 0);
             }
         }

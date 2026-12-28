@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -108,23 +107,23 @@ public sealed class TmuxScrollRaceTests : IDisposable
 
         // Only a scrolled capture has '-S'. The wrapper gets '-L <socket>' first. Ten typed Enters are twenty rows (the echo and what cat prints); it waits until tmux counts them.
         var script = Path.Combine(_tmux.Scratch, "tmux-race.sh");
-        _ = ExecutableScript.Write(script, $$"""
-            hist() { tmux "$sockflag" "$sock" display-message -p -t {{Session}} '#{history_size}'; }
-            sockflag=$1; sock=$2
-            case " $* " in
-              *" capture-pane "*" -S "*)
-                left=$(cat '{{Races}}' 2>/dev/null || echo 0)
-                if [ "$left" -gt 0 ]; then
-                  echo $((left - 1)) > '{{Races}}'
-                  want=$(($(hist) + 20))
-                  tmux "$sockflag" "$sock" send-keys -t {{Session}} Enter Enter Enter Enter Enter Enter Enter Enter Enter Enter
-                  while [ "$(hist)" -lt "$want" ]; do sleep 0.01; done
-                fi
-                ;;
-            esac
-            exec tmux "$@"
-
-            """);
+        _ = ExecutableScript.Write(script, string.Join(
+            "\n",
+            $$"""hist() { tmux "$sockflag" "$sock" display-message -p -t {{Session}} '#{history_size}'; }""",
+            "sockflag=$1; sock=$2",
+            """case " $* " in""",
+            """  *" capture-pane "*" -S "*)""",
+            $$"""    left=$(cat '{{Races}}' 2>/dev/null || echo 0)""",
+            """    if [ "$left" -gt 0 ]; then""",
+            $$"""      echo $((left - 1)) > '{{Races}}'""",
+            "      want=$(($(hist) + 20))",
+            $$"""      tmux "$sockflag" "$sock" send-keys -t {{Session}} Enter Enter Enter Enter Enter Enter Enter Enter Enter Enter""",
+            """      while [ "$(hist)" -lt "$want" ]; do sleep 0.01; done""",
+            "    fi",
+            "    ;;",
+            "esac",
+            "exec tmux \"$@\"",
+            string.Empty));
         var target = new TerminalTarget(_tmux.Options.Socket, SocketIsPath: false, Session, Session, Foreign: false);
         return new TmuxTerminalPaneSource(_tmux.Options with { Executable = script }, new OneTarget(target), clients: 0);   // no control client: each call is a spawn the wrapper sees
     }
