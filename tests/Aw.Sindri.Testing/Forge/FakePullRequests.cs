@@ -21,6 +21,15 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets or sets an error that Find, Open, Update and PushBranch answer when set.</summary>
     public Error? Failure { get; set; }
 
+    /// <summary>Gets or sets what <see cref="SubmitReview"/> answers after it has posted: the review arrived and its answer was lost.</summary>
+    public Error? ReviewAnswerLost { get; set; }
+
+    /// <summary>Gets or sets what a <see cref="SubmitReview"/> waits for before it reads and posts.</summary>
+    public TaskCompletionSource? ReviewGate { get; set; }
+
+    /// <summary>Gets how many <see cref="SubmitReview"/> calls have arrived.</summary>
+    public int ReviewsEntered { get; private set; }
+
     /// <summary>Gets or sets an error that <see cref="Get"/> answers when set (the forge is unreachable).</summary>
     public Error? GetFailure { get; set; }
 
@@ -608,13 +617,21 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken)
+    public async ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(review);
         Calls.Add("SubmitReview");
-        return Done(Locate(review.Link).Map(p =>
+        ReviewsEntered++;
+        // why: the real forge reads and then writes, so what was read before the wait is what the post goes by
+        var seen = Locate(review.Link) is { IsSuccess: true } at && at.Value.Reviews.ContainsKey(review.Marker);
+        if (ReviewGate is { } gate)
         {
-            if (p.Reviews.ContainsKey(review.Marker))
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await Done(Locate(review.Link).Map(p =>
+        {
+            if (seen)
             {
                 return PullReviewOutcome.AlreadyDelivered;
             }
@@ -633,7 +650,7 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
             var key = string.Create(CultureInfo.InvariantCulture, $"review-{p.Reviews.Count}");
             p.Threads.Add(new PullThread(key, PullCommentKind.Review, "sindri", "MEMBER", IsBot: false, Resolved: false, Outdated: false, Path: null, review.Body, [review.Marker], new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero).AddMinutes(p.Threads.Count), Line: null, EditedAt: null, $"{p.Link}#{key}"));
             return PullReviewOutcome.Posted;
-        }));
+        }).Bind(outcome => ReviewAnswerLost is { } lost && outcome == PullReviewOutcome.Posted ? (Result<PullReviewOutcome>)lost : outcome)).ConfigureAwait(false);
     }
 
     // why: the same sets the forge's check summary uses (GitHubForge.Summarise); Sindri's testing project can't reference the forge package, so they are repeated here.

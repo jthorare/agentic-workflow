@@ -397,8 +397,25 @@ internal sealed partial class FakeSindriApi
 
     internal Error? ReplyError { get; set; }
 
-    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
+    /// <summary>The uncertain sends that were freed.</summary>
+    internal List<string> ReleasedReplies { get; } = [];
+
+    /// <summary>Refuses a release when set.</summary>
+    internal Error? ReleaseError { get; set; }
+
+    /// <summary>When set, a release waits for it.</summary>
+    internal TaskCompletionSource? ReleaseGate { get; set; }
+
+    public async Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken)
+    {
+        ReleasedReplies.Add(body.ReplyId);
+        if (ReleaseGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return ReleaseError is { } refused ? refused : new CardReplyResult(body.ReplyId, "released");
+    }
 
     internal List<CardWakeBody> Woken { get; } = [];
 
@@ -424,6 +441,18 @@ internal sealed partial class FakeSindriApi
     {
         Merged.Add(body);
         return Task.FromResult<Result<CardMergeResult>>(new CardMergeResult(body.Pull, body.Head, MergeAlready));
+    }
+
+    /// <summary>The pictures kept for a card, in order.</summary>
+    internal List<(string Card, byte[] Png)> KeptPictures { get; } = [];
+
+    /// <summary>When set, <see cref="KeepCardPicture"/> answers this refusal.</summary>
+    public Error? PictureError { get; set; }
+
+    public Task<Result<CardPictureKeptView>> KeepCardPicture(Uri api, string card, byte[] png, CancellationToken cancellationToken)
+    {
+        KeptPictures.Add((card, png));
+        return Task.FromResult<Result<CardPictureKeptView>>(PictureError is { } refused ? refused : new CardPictureKeptView($"/kept/{card}/page.png"));
     }
 
     internal List<string> TakenBack { get; } = [];

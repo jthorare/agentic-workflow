@@ -149,6 +149,14 @@ internal partial interface ISindriApi
     /// <summary>The owner's press on Merge.</summary>
     public Task<Result<CardMergeResult>> MergeBoardCard(Uri api, CardMergeBody body, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/attachments: keeps a picture where the agent of a card can read it.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="png">The PNG file, at most 20 MB.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Where it is kept or an error.</returns>
+    public Task<Result<CardPictureKeptView>> KeepCardPicture(Uri api, string card, byte[] png, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/agents/wake/cancel: takes back a reply that still waits.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="body">The reply's id.</param>

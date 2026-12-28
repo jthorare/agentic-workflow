@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:workshop="using:Aw.Sindri.Ui.ViewModels.Workshop"
+             x:Class="Aw.Sindri.Ui.Views.Workshop.MarkLayer"
+             x:DataType="workshop:FaultMarkViewModel"
+             IsVisible="{Binding IsMarking}" Focusable="True" Cursor="Cross" ClipToBounds="True">
+  <!-- Lies over the running page while a person marks a fault (issue 7048). It takes every press, so the page gets none. -->
+  <Canvas Background="Transparent">
+    <Border x:Name="MarkOutline" IsVisible="False" IsHitTestVisible="False" BorderThickness="2" CornerRadius="{StaticResource Radius.XS}"
+            BorderBrush="{DynamicResource Brush.Error}" Background="{DynamicResource Brush.Status.Error.Bg}" />
+  </Canvas>
+</UserControl>

@@ -24,4 +24,5 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Boards.FinishColumnSkillRequest)), JsonSerializable(typeof(Features.Boards.FinishColumnSkillResponse))]
 [JsonSerializable(typeof(Features.Instructions.SetStandingInstructionsRequest)), JsonSerializable(typeof(Features.Instructions.SetStandingInstructionsResponse)), JsonSerializable(typeof(Features.Instructions.GetStandingInstructionsResponse))]   // the owner's standing instructions (#6089)
 [JsonSerializable(typeof(Features.Mate.MateAskView)), JsonSerializable(typeof(MateEndpoints.AskMateBody)), JsonSerializable(typeof(MateEndpoints.AnswerMateAskBody))]   // card agents asking the home Mate (#6109)
+[JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingRequest)), JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingResponse)), JsonSerializable(typeof(ReviewFindingBody))]   // #6742: post one finding
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

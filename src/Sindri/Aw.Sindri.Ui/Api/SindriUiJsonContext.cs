@@ -104,6 +104,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.SetBoardCardDetailsBody))]
 [JsonSerializable(typeof(Boards.SetBoardCardArchivedBody))]
 [JsonSerializable(typeof(Boards.BoardCardChangedResult))]
+[JsonSerializable(typeof(Boards.KeepCardPictureBody))]   // the picture of a marked fault (issue 7048)
+[JsonSerializable(typeof(Boards.CardPictureKeptView))]
 [JsonSerializable(typeof(Boards.CardReplyDetailView))]
 [JsonSerializable(typeof(Boards.CardReplyBody))]
 [JsonSerializable(typeof(Boards.CardReplyReleaseBody))]
@@ -210,6 +212,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Reviews.ReviewPage))]
 [JsonSerializable(typeof(Reviews.ReviewFixSend))]
 [JsonSerializable(typeof(Reviews.ReviewFixSent))]
+[JsonSerializable(typeof(Reviews.ReviewFindingSend))]
+[JsonSerializable(typeof(Reviews.ReviewFindingPosted))]
 [JsonSerializable(typeof(Reviews.ReviewActionSend))]
 [JsonSerializable(typeof(Reviews.ReviewActionRan))]
 [JsonSerializable(typeof(Reviews.ReviewActionWorkflowPayload))]

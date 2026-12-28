@@ -230,7 +230,7 @@ internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPull
         return answer.IsError ? answer.Error : answer.Value;
     }
 
-    private static string Key(string pr) => $"{EventTypes.BoardPrClosed}:{pr}:merged";
+    internal static string Key(string pr) => $"{EventTypes.BoardPrClosed}:{pr}:merged";
 
     private async ValueTask<Result<Unit>> Keep(BoardPrClosed answer, string key, CancellationToken cancellationToken)
     {

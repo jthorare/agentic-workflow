@@ -41,6 +41,9 @@ internal static class BoardRoutes
 
     internal static string CardMergeLook(string card) => $"{CardDetail(card)}/merge";
 
+    /// <summary>POST /sindri/attachments: keeps a file for an agent.</summary>
+    internal const string Attachments = "/sindri/attachments";
+
     internal const string Wake = "/sindri/agents/wake";
 
     internal const string WakeCancel = "/sindri/agents/wake/cancel";
