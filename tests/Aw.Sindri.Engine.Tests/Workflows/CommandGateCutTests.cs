@@ -82,7 +82,7 @@ public sealed class CommandGateCutTests
                 _ = await Workflow.ExecuteActivityAsync((HangingCommand a) => a.Command(), new ActivityOptions { StartToCloseTimeout = TimeSpan.FromSeconds(2), RetryPolicy = new() { MaximumAttempts = 1 } });
                 return "ended";
             }
-            catch (ActivityFailureException e) when (CommandGateCut.Applies(_node, e))
+            catch (ActivityFailureException e) when (CommandGateCut.Applies(_node, 0, e))
             {
                 var cut = CommandGateCut.Outcome();
                 return $"{cut.Status}|{string.Join(',', cut.Taken)}|{cut.Output}";

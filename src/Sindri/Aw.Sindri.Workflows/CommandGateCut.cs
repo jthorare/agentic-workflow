@@ -13,16 +13,17 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// </summary>
 internal static class CommandGateCut
 {
-    /// <summary>The name of the Temporal patch: a run that was cut before this failed, and replays so.</summary>
+    /// <summary>The first part of the Temporal patch id, one id per node and item: a step that was cut before this failed, and replays so.</summary>
     internal const string Patch = "graph-command-gate-cut-1";
 
     /// <summary>Whether this failure is a cut 'command_gate' step.</summary>
     /// <param name="node">The node.</param>
+    /// <param name="item">The loop item, 0 outside a loop.</param>
     /// <param name="failure">The activity's failure.</param>
     /// <returns>True when the node leaves by 'failed' for it.</returns>
     // why: the patch is asked for only after a cut, so the history of a run without one stays as it was
-    internal static bool Applies(GraphNode node, ActivityFailureException failure) =>
-        failure.InnerException is TimeoutFailureException && string.Equals(node.Type, CommandGateBlock.TypeName, StringComparison.Ordinal) && Workflow.Patched(Patch);
+    internal static bool Applies(GraphNode node, int item, ActivityFailureException failure) =>
+        failure.InnerException is TimeoutFailureException && string.Equals(node.Type, CommandGateBlock.TypeName, StringComparison.Ordinal) && Workflow.Patched(RunWorkflowWait.PatchOf(Patch, node, item));
 
     /// <summary>The node's outcome.</summary>
     /// <returns>Leaves by 'failed'.</returns>
