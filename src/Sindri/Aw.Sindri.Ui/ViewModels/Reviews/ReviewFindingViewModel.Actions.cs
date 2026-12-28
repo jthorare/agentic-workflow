@@ -17,7 +17,7 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
         get;
         set
         {
-            _ = Set(ref field, value);
+            Set(ref field, value);
             OnChanged(nameof(ShowsDraft));
         }
     } = ReviewMentions.Quoted(string.IsNullOrWhiteSpace(comment) ? reason : comment);

@@ -12,9 +12,9 @@ internal static partial class ReviewMentions
     internal static string Quoted(string text)
     {
         // why: a backtick with no partner could pair with ours and leave the mention outside; a longer run of them can't
-        var matches = Pattern().Matches(text);
+        var matches = Pattern.Matches(text);
         var mark = new string('`', matches.Any(static m => m.Groups["stray"].Success) ? matches.Max(static m => m.Groups["stray"].Length) + 1 : 1);
-        return Pattern().Replace(text, found => found.Groups["name"].Success ? Code(text, found, mark) : found.Value);
+        return Pattern.Replace(text, found => found.Groups["name"].Success ? Code(text, found, mark) : found.Value);
     }
 
     private static string Code(string text, Match found, string mark)
@@ -27,5 +27,5 @@ internal static partial class ReviewMentions
 
     // a fence or a code span first, so what it holds is kept; then a backtick run with no partner; then a mention
     [GeneratedRegex(@"~~~[\s\S]*?~~~|(?<ticks>(?<!`)`+(?!`))[\s\S]*?(?<!`)\k<ticks>(?!`)|(?<stray>`+)|(?<![A-Za-z0-9./])@(?<name>[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]*[A-Za-z0-9_-])?)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Pattern();
+    private static partial Regex Pattern { get; }
 }
