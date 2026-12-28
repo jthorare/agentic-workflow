@@ -485,6 +485,8 @@ public sealed partial class BoardCardRailTests
         FrameFile.Save(window, "rail-agent-codex");
         Named<ComboBox>(panel, "DetailRailAgent").IsDropDownOpen = true;
         await Until(window, () => Named<ComboBox>(panel, "DetailRailAgent").IsDropDownOpen);
+        var missing = Named<ComboBox>(panel, "DetailRailAgent").ContainerFromIndex(2)!;
+        Assert.False(missing.IsEffectivelyEnabled);
         FrameFile.Save(window, "rail-agent-list");
         Named<ComboBox>(panel, "DetailRailAgent").IsDropDownOpen = false;
         Press(Named<Button>(panel, "DetailRailButton"));

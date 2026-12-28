@@ -540,7 +540,8 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var first = await Never.Start(w, agent: AgentId.From("codex"));
+        var first = await Never.Start(w);
+        first.Cards.Card = first.Cards.Card with { Agent = "codex" };
 
         _ = first.Waker();
 
@@ -549,6 +550,24 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(
             [new CardSeatChoice(AgentId.From("claude-code"), "Claude Code", Picked: false), new CardSeatChoice(AgentId.From("codex"), "Codex", Picked: true), new CardSeatChoice(AgentId.From("antigravity"), "Antigravity", Picked: false)],
             seat.Choices!);
+    }
+
+    // why: the mark in the list and a start with nothing chosen read one rule, CardAgents.Of
+    [Theory]
+    [InlineData(null)]
+    [InlineData("codex")]
+    public async Task A_start_with_nothing_chosen_takes_the_marked_agent(string? cards)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        first.Cards.Card = first.Cards.Card with { Agent = cards };
+        var waker = first.Waker();
+        var marked = (await first.Seat()).Value.Choices!.Single(static c => c.Picked).Id;
+
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+
+        Assert.Equal(marked, Assert.Single(await Requests(w)).Target);
     }
 
     [Theory]

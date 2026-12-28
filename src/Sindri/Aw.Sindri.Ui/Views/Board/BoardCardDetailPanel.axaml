@@ -191,7 +191,7 @@
                           AutomationProperties.Name="Agent">
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="board:RailAgentChoice">
-                      <TextBlock Text="{Binding Label}" />
+                      <TextBlock Text="{Binding Label}" Classes.subtle="{Binding !Enabled}" />
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                   <ComboBox.ItemContainerTheme>
