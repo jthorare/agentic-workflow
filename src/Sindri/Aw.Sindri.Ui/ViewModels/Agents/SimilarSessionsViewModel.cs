@@ -62,7 +62,12 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
     internal void Take(IReadOnlyList<ComposedBoardView> boards, IReadOnlyList<SessionRowView> live, IReadOnlyList<string>? failed = null, bool partial = false)
     {
         _boards = [.. boards, .. _boards.Where(b => failed?.Contains(b.Board.Id, StringComparer.Ordinal) == true)];
-        _live = partial ? [.. live, .. _live.Where(old => !live.Any(fresh => string.Equals(fresh.Ref, old.Ref, StringComparison.Ordinal)))] : live;
+        foreach (var renamed in live.Where(fresh => _live.Any(old => _said.Contains(old.Ref) && IsSame(old, fresh))))
+        {
+            _ = _said.Add(renamed.Ref);   // the same session under its own id now: it was said already
+        }
+
+        _live = partial ? [.. live, .. _live.Where(old => !live.Any(fresh => IsSame(old, fresh)))] : live;
         Draw();
         if (string.Equals(_text, _stable, StringComparison.Ordinal))
         {
@@ -84,6 +89,12 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
 
     /// <summary>Says every row not said yet: the person has left the box they were typing in.</summary>
     internal void SayAll() => Say(Rows);
+
+    // a session Sindri started is listed as its tmux session 'sindri-<act>' until the provider's own id is known
+    private static bool IsSame(SessionRowView old, SessionRowView fresh) =>
+        string.Equals(old.Ref, fresh.Ref, StringComparison.Ordinal)
+        || (string.Equals(old.Provider, fresh.Provider, StringComparison.Ordinal)
+            && (string.Equals(old.Id, fresh.Host.Session, StringComparison.Ordinal) || (old.LaunchId is { } launch && string.Equals(launch, fresh.LaunchId, StringComparison.Ordinal))));
 
     private IReadOnlyList<SimilarSessionRow> Find(string text) => SimilarSessions.Find(TicketRefs.Find(text), _repo, _boards, _live);
 
