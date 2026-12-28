@@ -352,7 +352,8 @@ public sealed class SessionTabTests
 
         var page = Page();
 
-        Assert.True(page is { ShowsChat: false, ShowsTerminal: true, OffersChat: false, ShowsSwitch: false, Line: "Not from this phone." });
+        Assert.True(page is { ShowsChat: false, ShowsTerminal: true, OffersChat: false, ShowsSwitch: false });
+        Assert.Equal("Not from this phone.", page.Line);
         await Pass(60);
         Assert.Equal("Not from this phone.", page.Line);
     });

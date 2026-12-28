@@ -27,7 +27,10 @@ public sealed class SessionWayInTests : IDisposable
     private readonly List<PhonePage> _shown = [];
     private readonly HttpClient _http;
 
-    public SessionWayInTests() => _http = new HttpClient(_sindri);
+    public SessionWayInTests()
+    {
+        _http = new HttpClient(_sindri);
+    }
 
     [Fact]
     public Task Typed_text_stays_on_the_phone_for_that_computer_and_session_alone() => OnUi(async () =>

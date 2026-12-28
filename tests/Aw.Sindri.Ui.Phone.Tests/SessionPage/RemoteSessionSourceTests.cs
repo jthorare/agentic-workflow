@@ -20,7 +20,7 @@ public sealed class RemoteSessionSourceTests : IDisposable
 
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
-    private readonly ISessionSource _source;
+    private readonly RemoteSessionSource _source;
 
     public RemoteSessionSourceTests()
     {
@@ -37,8 +37,8 @@ public sealed class RemoteSessionSourceTests : IDisposable
         var read = (await _source.Read(3, "a b", TestContext.Current.CancellationToken)).Value;
 
         Assert.Equal("?after=3&conversation=a%20b", Assert.Single(_sindri.Queries));
-        Assert.Equal((false, (string?)null), (read.CanSend, read.Closed));
-        Assert.Equal(("a", "working", true, true, (long?)4), (read.Chat.Conversation, read.Chat.State, read.Chat.Earlier, read.Chat.Continues, read.Chat.Before));
+        Assert.Equal((false, null), (read.CanSend, read.Closed));
+        Assert.Equal(("a", "working", true, true, 4), (read.Chat.Conversation, read.Chat.State, read.Chat.Earlier, read.Chat.Continues, read.Chat.Before));
         Assert.Equal("Ready.", Assert.Single(read.Chat.Messages).Text);
     }
 
@@ -75,7 +75,7 @@ public sealed class RemoteSessionSourceTests : IDisposable
         var read = (await _source.Read(after: null, conversation: null, TestContext.Current.CancellationToken)).Value;
 
         Assert.Equal("Sindri on the computer doesn't give this phone the chat yet. Use the terminal.", read.Closed);
-        Assert.Equal((false, (string?)null), (read.CanSend, read.Chat.Conversation));
+        Assert.Equal((false, null), (read.CanSend, read.Chat.Conversation));
     }
 
     [Fact]

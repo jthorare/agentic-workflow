@@ -12,10 +12,12 @@ namespace Aw.Sindri.Ui.Phone.SessionPage;
 /// <param name="target">The session.</param>
 internal sealed class RemoteSessionSource(SindriApiClient api, Func<Uri> address, WallTarget target) : ISessionSource
 {
+    private readonly SessionKey _key = new(target.Provider, target.Id);
+
     /// <inheritdoc />
     public async Task<Result<SessionRead>> Read(long? after, string? conversation, CancellationToken cancellationToken)
     {
-        var read = await api.GetSessionMessages(address(), target.Provider, target.Id, after, conversation, cancellationToken).ConfigureAwait(false);
+        var read = await api.GetSessionMessages(address(), _key, after, conversation, cancellationToken).ConfigureAwait(false);
         if (!read.IsError)
         {
             return new SessionRead(Chat(read.Value), read.Value.CanSend);
@@ -30,13 +32,13 @@ internal sealed class RemoteSessionSource(SindriApiClient api, Func<Uri> address
     /// <inheritdoc />
     public async Task<Result<MateMessagesView>> ReadOlder(long before, string conversation, CancellationToken cancellationToken)
     {
-        var read = await api.GetOlderSessionMessages(address(), target.Provider, target.Id, before, conversation, cancellationToken).ConfigureAwait(false);
+        var read = await api.GetOlderSessionMessages(address(), _key, before, conversation, cancellationToken).ConfigureAwait(false);
         return read.IsError ? read.Error : Chat(read.Value);
     }
 
     /// <inheritdoc />
     public Task<Result<MateMessageResult>> Send(MateMessageBody body, CancellationToken cancellationToken) =>
-        api.MessageSession(address(), target.Provider, target.Id, body, cancellationToken);
+        api.MessageSession(address(), _key, body, cancellationToken);
 
     private static MateMessagesView Chat(SessionMessagesView view) =>
         new(view.Conversation, view.State, view.Messages, view.Earlier, view.More, view.Continues, view.Before);

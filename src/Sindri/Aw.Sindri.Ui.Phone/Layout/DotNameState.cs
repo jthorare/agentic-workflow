@@ -11,7 +11,10 @@ internal sealed class DotNameState : Panel
     private const double Gap = 6;
     private const double LeastName = 80;
 
-    public DotNameState() => ClipToBounds = true;
+    public DotNameState()
+    {
+        ClipToBounds = true;
+    }
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)

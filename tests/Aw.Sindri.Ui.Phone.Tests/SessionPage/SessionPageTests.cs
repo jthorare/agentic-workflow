@@ -91,7 +91,7 @@ public sealed class SessionPageTests
         page.Chat.Send.Execute(parameter: null);
         Dispatcher.UIThread.RunJobs();
 
-        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.Content is "Dismiss");
+        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Dismiss", StringComparison.Ordinal));
         Assert.True(button.Bounds.Height >= 44 && button.Bounds.Right <= width, button.Bounds.ToString());
         window.Close();
     });
