@@ -5,6 +5,7 @@ using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Storage;
@@ -13,6 +14,37 @@ namespace Aw.Sindri.Ui.Phone.Tests.Storage;
 public sealed class PhoneStorageTests
 {
     private static readonly HostKeyPin _pin = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8");
+
+    [Fact]
+    public void A_file_from_before_notifications_reads_with_every_switch_off()
+    {
+        var read = PhoneStorage.ReadPhone("{\"computers\":[{\"id\":\"studio\",\"name\":\"studio-mac\",\"host\":\"studio-mac.local\",\"user\":\"joi\",\"port\":22,\"hasKey\":true,\"lastConnected\":null,\"keyMayBeThere\":true,\"passwordWentOut\":false,\"keysElsewhere\":[],\"pinnedHost\":null}],\"lockOn\":true,\"lockAfterSeconds\":300,\"setAside\":null,\"version\":1}"u8);
+
+        Assert.True(read.Whole);
+        var saved = Assert.Single(read.Data!.Computers);
+        Assert.Equal((false, false, false), (saved.WantsNotices, saved.MayHoldAddress, saved.AddressConfirmed));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Another_machine_or_install_under_the_same_entry_holds_no_address(bool machine)
+    {
+        var store = new InMemoryPhoneStore { Data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { WantsNotices = true, MayHoldAddress = true, AddressConfirmed = true }] } };
+        var book = new PhoneBook(store);
+
+        if (machine)
+        {
+            book.NoteNewMachine(PhoneRig.Studio.Id, fingerprint: null);
+        }
+        else
+        {
+            book.NoteNewInstall(PhoneRig.Studio.Id, new InstallChange(Was: null, Now: null));
+        }
+
+        var saved = store.Data.Computers[0];
+        Assert.Equal((true, false, false), (saved.WantsNotices, saved.MayHoldAddress, saved.AddressConfirmed));
+    }
 
     [Fact]
     public void Each_computers_switch_and_what_it_holds_are_kept()

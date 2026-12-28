@@ -8,12 +8,41 @@ internal sealed partial class PhoneScreens
 {
     private async Task<string?> Remove(Computer computer, bool alsoKey)
     {
+        var wanted = _book.Find(computer.Id)?.WantsNotices == true;
+
         // First, while the link that can tell it is still up: taking the key off closes it.
-        if (!await Notices.Forget(computer.Id).ConfigureAwait(true))
+        var (stopped, forgotten) = await ForgetAddress(computer).ConfigureAwait(true);
+        if (!stopped && !forgotten)
         {
             return PhoneLabels.AddressNotRemoved(computer);
         }
 
+        var why = stopped ? KeyRemovalText.Stopped : await TakeOff(computer, alsoKey).ConfigureAwait(true);
+        if (why is not null && wanted)
+        {
+            Notices.Restore(computer.Id);   // it stays in the list, so its switch is as the person left it
+        }
+
+        return why;
+    }
+
+    // Stopped when the person went back, or the app locked, while the computer was being told.
+    private async Task<(bool Stopped, bool Forgotten)> ForgetAddress(Computer computer)
+    {
+        var removal = _session.BeginRemoval(computer);
+        try
+        {
+            var forgotten = await Notices.Forget(computer.Id).ConfigureAwait(true);
+            return (removal.Stopped, forgotten);
+        }
+        finally
+        {
+            _session.EndRemoval(removal);
+        }
+    }
+
+    private async Task<string?> TakeOff(Computer computer, bool alsoKey)
+    {
         if (alsoKey && await _session.RemoveKey(computer).ConfigureAwait(true) is { } why)
         {
             return PhoneLabels.KeyNotConfirmed(computer, why);
@@ -36,7 +65,12 @@ internal sealed partial class PhoneScreens
 
     private async Task<string?> Drop(Computer computer)
     {
-        _ = await Notices.Forget(computer.Id).ConfigureAwait(true);   // "from this phone only" goes on whatever it answered
+        // "From this phone only" goes on whatever the computer answered.
+        if ((await ForgetAddress(computer).ConfigureAwait(true)).Stopped)
+        {
+            return KeyRemovalText.Stopped;
+        }
+
         await _session.Disconnect(computer.Id).ConfigureAwait(true);
         var install = await PairedWith(computer.Id).ConfigureAwait(true);   // read before it goes
         try

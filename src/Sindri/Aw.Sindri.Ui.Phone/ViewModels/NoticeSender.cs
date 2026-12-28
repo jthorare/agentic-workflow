@@ -116,6 +116,15 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
         return session.StateOf(id).Phase != LinkPhase.Connected || book.Find(id)?.MayHoldAddress != true;
     }
 
+    /// <summary>The computer stays after all: its switch goes back on.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void Restore(ComputerId id)
+    {
+        book.NoteWanted(id, wanted: true);
+        _ = Queue(id);
+        Listener?.Invoke();
+    }
+
     // One call after another, so that a late "here it is" can't follow a "forget it".
     private Task Queue(ComputerId id) => Settled = After(Settled, id);
 

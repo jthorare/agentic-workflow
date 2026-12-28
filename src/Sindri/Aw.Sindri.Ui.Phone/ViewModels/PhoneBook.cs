@@ -72,7 +72,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
-        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null });
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false });
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>
@@ -90,7 +90,8 @@ internal sealed class PhoneBook(IPhoneStore store)
     internal void NoteNewInstall(ComputerId id, InstallChange change) => Change(id, saved =>
     {
         var next = change.Was is { } was ? With(saved, OnInstall(saved, was)) : saved;
-        return change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
+        next = change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
+        return next with { MayHoldAddress = false, AddressConfirmed = false };
     });
 
     /// <summary>The computer itself said that this phone's key is gone.</summary>

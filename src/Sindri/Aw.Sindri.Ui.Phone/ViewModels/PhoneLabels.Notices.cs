@@ -32,7 +32,8 @@ internal static partial class PhoneLabels
     internal static string AddressNotRemoved(Computer computer)
     {
         ArgumentNullException.ThrowIfNull(computer);
-        return $"{computer.Name} didn't say that it forgot this phone's address for notifications, so it stays in the list.";
+        return $"{computer.Name} didn't say that it forgot this phone's address for notifications, so it stays in the list, with its notifications off. "
+            + "If you remove it from this phone only, the address may stay on it until you run 'sindri remote revoke' there.";
     }
 
     /// <summary>A tapped notification came from a computer that was removed.</summary>
