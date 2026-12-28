@@ -3177,6 +3177,24 @@
       "confirm": null
     },
     {
+      "action": "SetBoardLayout",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/layout",
+      "cli": "sindri board layout <board> [--name <name>] [--icon <icon>] [--clear-icon]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetBoardMergePermission",
       "class": "desk",
       "allowedCallers": [
