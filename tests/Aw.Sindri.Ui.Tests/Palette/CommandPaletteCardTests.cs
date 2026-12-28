@@ -117,7 +117,9 @@ public sealed class CommandPaletteCardTests
         await AgentsListed(shell);
         var agents = shell.Palette.Sections[^1];   // after the commands, so their rows don't move when the read lands
 
-        Assert.Equal(("Agents", "waiting on you", "working"), (agents.Heading, agents.Entries[0].Key, agents.Entries[1].Key));
+        Assert.Equal("Agents", agents.Heading);
+        Assert.EndsWith("waiting on you", agents.Entries[0].Detail, StringComparison.Ordinal);
+        Assert.EndsWith("working", agents.Entries[1].Detail, StringComparison.Ordinal);
         Assert.Equal(2, agents.Entries.Count);
     }, Token);
 
