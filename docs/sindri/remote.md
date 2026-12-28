@@ -163,6 +163,7 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - The wall: the sessions and each session's terminal.
 - The Mate: whether it runs and which session to open, and start or restart it. The phone asks "are you sure" before it replaces a Mate. The answer holds no port, tmux socket or attach command. `GET /sindri/mate/events` stays closed.
 - The chat with the Mate: read what you and the Mate said, and send it a message. These routes refuse every agent session.
+- The chat with any other agent: read what you and a Claude Code or Codex agent said, and send it one message (`GET` and `POST /sindri/sessions/{provider}/{id}/messages`). The agent may run without permission prompts, so a message can make it do anything it can do. A revoke stops new reads and sends; it does not undo a message that was sent. These routes refuse every agent session.
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
 - The app's shell: ping, status, the event stream, the command catalog.

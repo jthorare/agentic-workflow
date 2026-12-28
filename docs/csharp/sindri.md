@@ -1500,7 +1500,7 @@ A card's agent asks the Mate one question with `mate_ask` (`sindri mate ask <car
 
 The owner reads and writes a session with `GET` and `POST /sindri/sessions/{provider}/{id}/messages`. The shapes are the Mate's chat's. The rules for the text, the receipt and older messages are the same too.
 
-- **Who:** only the owner. Both services refuse every agent session. A paired device can't reach these routes yet.
+- **Who:** only the owner. Both services refuse every agent session. A paired device reaches both routes until it is revoked, and the ledger's `command.handled` row of each send names it.
 - **Read:** `?after=&before=&conversation=` gives `{conversation, state, messages: [{seq, from, at, text, cut}], earlier, more, continues, canSend, before?}`. `from` is `you` or `agent`. `state` is `idle`, `working`, `asking`, `unknown` or `ended`.
 - **Which transcripts:** Claude Code and Codex, for a live session or one that ended in the last 10 minutes. `conversation` is null for other agents, and while the transcript isn't there.
 - **`canSend`:** true only for a live session on Sindri's own tmux server whose process is in the pane. It is false for Rex, for your own tmux, for an agent that another one started in the same terminal, and for the Mate.

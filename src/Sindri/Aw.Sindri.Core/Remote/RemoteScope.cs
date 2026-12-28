@@ -4,7 +4,7 @@ namespace Aw.Sindri.Core.Remote;
 
 /// <summary>
 /// What a paired device may do (boards PR 13, D10; issue 5561): two allow lists, so a command or a route added later is closed to a paired device until
-/// someone adds it here. The set is the spec's: Boards, NeedsYou, the Wall with its terminals, the Mate, the open-PR radar and Linear edits, plus what the shell of
+/// someone adds it here. The set is the spec's: Boards, NeedsYou, the Wall with its terminals, the Mate, the open-PR radar, Linear edits and the chat with any agent session (issue 7040), plus what the shell of
 /// the app reads (ping, status, events, the catalog). Never on a list: pairing and revoking devices, turning remote access on or off, restart and stop, the
 /// profile, connections and their keys, setup, the ledger route, MCP, the sandbox, toolkits, workflows and their runs, todos and messages.
 /// </summary>
@@ -24,6 +24,8 @@ public static class RemoteScope
         "RestartMate",
         // the owner's messages to the Mate (issue 5668), typed into its terminal
         "MessageMate",
+        // the owner's messages to any other agent (issue 7040): typed into its terminal, never into a question or a draft
+        "MessageSession",
         // Linear edits
         "ActLinearTriage", "ChangeLinearIssue", "ChangeLinearProject", "CommentLinearIssue", "CreateLinearIssue", "CreateLinearProject", "PostLinearProjectUpdate",
     };
@@ -41,6 +43,8 @@ public static class RemoteScope
         "/sindri/usage-limits",
         // the wall: sessions and a session's terminal (a WebSocket; typing there is a shell on the host)
         "/sindri/sessions", "/sindri/sessions/last-start", "/sindri/sessions/{}/{}", "/sindri/sessions/{}/{}/terminal",
+        // the chat with any agent: what was said in its conversation (issue 7040)
+        "/sindri/sessions/{}/{}/messages",
         // whether the Mate runs. Its watch (/sindri/mate/events) saves progress when read, so it stays closed
         "/sindri/mate", "/sindri/mate/messages",
         // the open-PR radar
