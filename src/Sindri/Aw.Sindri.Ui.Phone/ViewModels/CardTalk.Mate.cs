@@ -65,6 +65,7 @@ internal sealed partial class CardTalk
     {
         _ = _try.For(body.Text, ToMate);
         (Note, IsSending) = (null, true);
+        Store();
         try
         {
             var woke = await _api.WakeCardAgent(_address(), body, CancellationToken.None).ConfigureAwait(true);
@@ -78,6 +79,7 @@ internal sealed partial class CardTalk
         finally
         {
             IsSending = false;
+            Store();
         }
     }
 

@@ -43,7 +43,6 @@ internal sealed partial class CardTalk : ObservableObject
     /// <param name="memory">What the box keeps over a restart, or null.</param>
     internal CardTalk(ISindriApi api, Func<Uri> address, string card, TimeProvider clock, ICardMemory? memory = null)
     {
-        _ = memory;
         (_api, _address, _card, _clock) = (api, address, card, clock);
         Send = new PhoneCommand(Press);
         AskRelease = new PhoneCommand(() => Ask(Place.Pending));
@@ -55,6 +54,7 @@ internal sealed partial class CardTalk : ObservableObject
             _whole = true;
             ShowSaid();
         });
+        Restore(memory);
     }
 
     /// <summary>Gets or sets the text being typed.</summary>
@@ -69,6 +69,7 @@ internal sealed partial class CardTalk : ObservableObject
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
             Note = Draft.Length > 0 && (Is(Note, CardLabels.Delivered) || Is(Note, CardLabels.Sent)) ? null : Note;
             OnChanged(nameof(CanSend));
+            Store();
         }
     } = string.Empty;
 
@@ -159,6 +160,7 @@ internal sealed partial class CardTalk : ObservableObject
         {
             Status = CardLabels.NotRead(BoardText.Clean(read.Error.Message));
             Draw();
+            Store();
             return;
         }
 
@@ -177,6 +179,7 @@ internal sealed partial class CardTalk : ObservableObject
         _aim.Shows(Aimed, Draft.Length > 0);
         DropStaleAsk();
         Show();
+        Store();
         await Confirm(_read).ConfigureAwait(true);
     }
 
@@ -245,6 +248,7 @@ internal sealed partial class CardTalk : ObservableObject
         var id = _try.For(text, target);
         var body = First(new CardReplyBody(id, text, card.Version, target, CardReplyTry.Accepts));
         (Note, IsSending) = (null, true);
+        Store();
         try
         {
             var sent = await _api.ReplyToCard(_address(), _card, body, CancellationToken.None).ConfigureAwait(true);
@@ -262,6 +266,7 @@ internal sealed partial class CardTalk : ObservableObject
         finally
         {
             IsSending = false;
+            Store();
         }
     }
 
