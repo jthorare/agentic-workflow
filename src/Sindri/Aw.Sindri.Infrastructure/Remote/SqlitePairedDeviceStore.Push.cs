@@ -5,7 +5,7 @@ using Aw.Sindri.Infrastructure.Ledger;
 
 namespace Aw.Sindri.Infrastructure.Remote;
 
-/// <summary>The address Apple reaches a device at (the two columns of 'paired_devices' its own migration added). A revoke empties them in the store's other part.</summary>
+/// <summary>The address Apple reaches a device at (the columns of 'paired_devices' its own migration added). A revoke empties them in the store's other part.</summary>
 internal sealed partial class SqlitePairedDeviceStore
 {
     public ValueTask<Result<bool>> SetPushAddress(DeviceId id, string token, string environment, CancellationToken cancellationToken)
