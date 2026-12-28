@@ -105,11 +105,11 @@ internal sealed partial class ShellView : UserControl
         // Esc with a chord waiting is spent on cancelling it: whatever Esc would close stays open.
         e.Handled = RegionStep(e.Key, e.KeyModifiers, OperatingSystem.IsMacOS()) is { } step ? CycleRegion(back: step < 0)
             : e.Key == Key.Escape ? chordWaiting || Escape()
-            : PasteKey(e) || RowKeys(e) || OpenByKey(e) || (!OverlayOpen && PageKey(e));
+            : RowKeys(e) || OpenByKey(e) || (!OverlayOpen && PageKey(e));
     }
 
-    // The Live Wall chords, Todo panel's keys, and Tab out of the open row.
-    private bool RowKeys(KeyEventArgs e) => WallKey(e) || TodoKey(e) || TabOutOfOpenRow(e);
+    // A pasted link, the Live Wall chords, Todo panel's keys, and Tab out of the open row.
+    private bool RowKeys(KeyEventArgs e) => PasteKey(e) || WallKey(e) || TodoKey(e) || TabOutOfOpenRow(e);
 
     // A chord's keys are the plain letters and '.'; a modifier pressed alone is part of typing a key, not another key.
     private static bool IsChordStep(KeyEventArgs e) =>
