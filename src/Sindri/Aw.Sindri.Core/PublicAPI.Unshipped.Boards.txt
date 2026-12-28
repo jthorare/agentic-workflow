@@ -368,10 +368,10 @@ Aw.Sindri.Core.Ids.MergeRequestId.ToString(System.IFormatProvider? provider) -> 
 Aw.Sindri.Core.Boards.MergeGesture
 Aw.Sindri.Core.Boards.MergeGesture.Press = 0 -> Aw.Sindri.Core.Boards.MergeGesture
 Aw.Sindri.Core.Boards.MergeGesture.Drag = 1 -> Aw.Sindri.Core.Boards.MergeGesture
-Aw.Sindri.Core.Boards.MergeAllowance
-Aw.Sindri.Core.Boards.MergeAllowance.Press = 0 -> Aw.Sindri.Core.Boards.MergeAllowance
-Aw.Sindri.Core.Boards.MergeAllowance.Drag = 1 -> Aw.Sindri.Core.Boards.MergeAllowance
-Aw.Sindri.Core.Boards.MergeAllowance.Permission = 2 -> Aw.Sindri.Core.Boards.MergeAllowance
+Aw.Sindri.Core.Events.MergeAllowance
+Aw.Sindri.Core.Events.MergeAllowance.Press = 0 -> Aw.Sindri.Core.Events.MergeAllowance
+Aw.Sindri.Core.Events.MergeAllowance.Drag = 1 -> Aw.Sindri.Core.Events.MergeAllowance
+Aw.Sindri.Core.Events.MergeAllowance.Permission = 2 -> Aw.Sindri.Core.Events.MergeAllowance
 Aw.Sindri.Core.Boards.MergeReason.Details.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Boards.MergeReason.Details.init -> void
 Aw.Sindri.Core.Boards.MergeReason.MergeReason(string! Code, string! Reason, System.Collections.Generic.IReadOnlyList<string!>? Details = null) -> void

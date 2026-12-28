@@ -33859,14 +33859,14 @@ static Aw.Sindri.Core.Launch.SessionMarks.Of(System.Collections.Generic.IReadOnl
 const Aw.Sindri.Core.Events.EventTypes.BoardCardMerged = "board.card.merged" -> string!
 Aw.Sindri.Core.Events.BoardCardMerged
 Aw.Sindri.Core.Events.BoardCardMerged.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardMerged!
-Aw.Sindri.Core.Events.BoardCardMerged.BoardCardMerged(Aw.Sindri.Core.Ids.BoardCardId Card, string! Pr, string! Head, Aw.Sindri.Core.Boards.MergeAllowance How, string! By, System.DateTimeOffset At, bool WithoutReview) -> void
+Aw.Sindri.Core.Events.BoardCardMerged.BoardCardMerged(Aw.Sindri.Core.Ids.BoardCardId Card, string! Pr, string! Head, Aw.Sindri.Core.Events.MergeAllowance How, string! By, System.DateTimeOffset At, bool WithoutReview) -> void
 Aw.Sindri.Core.Events.BoardCardMerged.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Events.BoardCardMerged.Card.init -> void
 Aw.Sindri.Core.Events.BoardCardMerged.Pr.get -> string!
 Aw.Sindri.Core.Events.BoardCardMerged.Pr.init -> void
 Aw.Sindri.Core.Events.BoardCardMerged.Head.get -> string!
 Aw.Sindri.Core.Events.BoardCardMerged.Head.init -> void
-Aw.Sindri.Core.Events.BoardCardMerged.How.get -> Aw.Sindri.Core.Boards.MergeAllowance
+Aw.Sindri.Core.Events.BoardCardMerged.How.get -> Aw.Sindri.Core.Events.MergeAllowance
 Aw.Sindri.Core.Events.BoardCardMerged.How.init -> void
 Aw.Sindri.Core.Events.BoardCardMerged.By.get -> string!
 Aw.Sindri.Core.Events.BoardCardMerged.By.init -> void
@@ -33874,7 +33874,7 @@ Aw.Sindri.Core.Events.BoardCardMerged.At.get -> System.DateTimeOffset
 Aw.Sindri.Core.Events.BoardCardMerged.At.init -> void
 Aw.Sindri.Core.Events.BoardCardMerged.WithoutReview.get -> bool
 Aw.Sindri.Core.Events.BoardCardMerged.WithoutReview.init -> void
-Aw.Sindri.Core.Events.BoardCardMerged.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Pr, out string! Head, out Aw.Sindri.Core.Boards.MergeAllowance How, out string! By, out System.DateTimeOffset At, out bool WithoutReview) -> void
+Aw.Sindri.Core.Events.BoardCardMerged.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Pr, out string! Head, out Aw.Sindri.Core.Events.MergeAllowance How, out string! By, out System.DateTimeOffset At, out bool WithoutReview) -> void
 Aw.Sindri.Core.Events.BoardCardMerged.Equals(Aw.Sindri.Core.Events.BoardCardMerged? other) -> bool
 override Aw.Sindri.Core.Events.BoardCardMerged.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.BoardCardMerged.GetHashCode() -> int
@@ -33883,14 +33883,14 @@ static Aw.Sindri.Core.Events.BoardCardMerged.operator !=(Aw.Sindri.Core.Events.B
 static Aw.Sindri.Core.Events.BoardCardMerged.operator ==(Aw.Sindri.Core.Events.BoardCardMerged? left, Aw.Sindri.Core.Events.BoardCardMerged? right) -> bool
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardMergeUnanswered!
-Aw.Sindri.Core.Events.BoardCardMergeUnanswered.BoardCardMergeUnanswered(Aw.Sindri.Core.Ids.BoardCardId Card, string! Pr, string! Head, Aw.Sindri.Core.Boards.MergeAllowance How, string! By, System.DateTimeOffset At, bool WithoutReview) -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.BoardCardMergeUnanswered(Aw.Sindri.Core.Ids.BoardCardId Card, string! Pr, string! Head, Aw.Sindri.Core.Events.MergeAllowance How, string! By, System.DateTimeOffset At, bool WithoutReview) -> void
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Card.init -> void
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Pr.get -> string!
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Pr.init -> void
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Head.get -> string!
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Head.init -> void
-Aw.Sindri.Core.Events.BoardCardMergeUnanswered.How.get -> Aw.Sindri.Core.Boards.MergeAllowance
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.How.get -> Aw.Sindri.Core.Events.MergeAllowance
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.How.init -> void
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.By.get -> string!
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.By.init -> void
@@ -33898,7 +33898,7 @@ Aw.Sindri.Core.Events.BoardCardMergeUnanswered.At.get -> System.DateTimeOffset
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.At.init -> void
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.WithoutReview.get -> bool
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.WithoutReview.init -> void
-Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Pr, out string! Head, out Aw.Sindri.Core.Boards.MergeAllowance How, out string! By, out System.DateTimeOffset At, out bool WithoutReview) -> void
+Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Pr, out string! Head, out Aw.Sindri.Core.Events.MergeAllowance How, out string! By, out System.DateTimeOffset At, out bool WithoutReview) -> void
 Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Equals(Aw.Sindri.Core.Events.BoardCardMergeUnanswered? other) -> bool
 override Aw.Sindri.Core.Events.BoardCardMergeUnanswered.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.BoardCardMergeUnanswered.GetHashCode() -> int

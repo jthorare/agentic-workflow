@@ -35,7 +35,7 @@ Aw.Sindri.Features.Boards.GetBoardNumbersRequest.GetBoardNumbersRequest(string! 
 Aw.Sindri.Features.Boards.GetBoardNumbersRequest.Since.get -> string!
 Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.get -> bool
 Aw.Sindri.Features.GetReviewPage.GetReviewPageRequest.Cached.init -> void
-Aw.Sindri.Features.Boards.MergeAllowedBy.How.get -> Aw.Sindri.Core.Boards.MergeAllowance
+Aw.Sindri.Features.Boards.MergeAllowedBy.How.get -> Aw.Sindri.Core.Events.MergeAllowance
 Aw.Sindri.Features.Boards.MergeAllowedBy.How.init -> void
 Aw.Sindri.Features.Boards.MergeAllowedBy.At.get -> System.DateTimeOffset
 Aw.Sindri.Features.Boards.MergeAllowedBy.Actor.get -> string!
@@ -49,7 +49,7 @@ override Aw.Sindri.Features.Boards.MergeAllowedBy.GetHashCode() -> int
 override Aw.Sindri.Features.Boards.MergeAllowedBy.Equals(object? obj) -> bool
 Aw.Sindri.Features.Boards.MergeAllowedBy.Equals(Aw.Sindri.Features.Boards.MergeAllowedBy? other) -> bool
 Aw.Sindri.Features.Boards.MergeAllowedBy.<Clone>$() -> Aw.Sindri.Features.Boards.MergeAllowedBy!
-Aw.Sindri.Features.Boards.MergeAllowedBy.Deconstruct(out Aw.Sindri.Core.Boards.MergeAllowance How, out string! Actor, out System.DateTimeOffset At) -> void
+Aw.Sindri.Features.Boards.MergeAllowedBy.Deconstruct(out Aw.Sindri.Core.Events.MergeAllowance How, out string! Actor, out System.DateTimeOffset At) -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.Head.get -> string!
 Aw.Sindri.Features.Boards.MergeCardRequest.Head.init -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.Card.get -> string?
@@ -139,7 +139,7 @@ Aw.Sindri.Features.Boards.SetCardMergePermissionRequest.SetCardMergePermissionRe
 Aw.Sindri.Features.Boards.SetBoardMergePermissionResponse.SetBoardMergePermissionResponse(string! Board, Aw.Sindri.Core.Boards.BoardMergeRule Permission) -> void
 Aw.Sindri.Features.Boards.SetBoardMergePermissionRequest.SetBoardMergePermissionRequest(string! Board, Aw.Sindri.Core.Boards.BoardMergeRule Permission) -> void
 Aw.Sindri.Features.Boards.MergeCardResponse.MergeCardResponse(string! Pull, string! Head, Aw.Sindri.Features.Boards.MergeAllowedBy! AllowedBy, string? Card = null) -> void
-Aw.Sindri.Features.Boards.MergeAllowedBy.MergeAllowedBy(Aw.Sindri.Core.Boards.MergeAllowance How, string! Actor, System.DateTimeOffset At) -> void
+Aw.Sindri.Features.Boards.MergeAllowedBy.MergeAllowedBy(Aw.Sindri.Core.Events.MergeAllowance How, string! Actor, System.DateTimeOffset At) -> void
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Merge.get -> Aw.Sindri.Core.Boards.CardMergeRule?
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Merge.init -> void
 Aw.Sindri.Features.Boards.MergeCardRequest.RequestId.get -> Aw.Sindri.Core.Ids.MergeRequestId
