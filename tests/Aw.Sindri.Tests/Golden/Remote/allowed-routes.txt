@@ -30,6 +30,7 @@ GET /sindri/reviews/{}/{}/{}
 GET /sindri/sessions
 GET /sindri/sessions/last-start
 GET /sindri/sessions/{}/{}
+GET /sindri/sessions/{}/{}/messages
 GET /sindri/sessions/{}/{}/terminal
 GET /sindri/status
 GET /sindri/usage-limits
@@ -58,4 +59,5 @@ POST /sindri/linear/triage/{}/act
 POST /sindri/mate/messages
 POST /sindri/mate/restart
 POST /sindri/rex/focus
+POST /sindri/sessions/{}/{}/messages
 POST /sindri/workflow-runs/{}/nodes/{}/answer
