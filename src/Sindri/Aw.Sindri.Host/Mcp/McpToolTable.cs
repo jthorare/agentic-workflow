@@ -176,7 +176,12 @@ internal static class McpToolTable
 
     private static CallToolResult? RepoMissing(string tool, IServiceProvider services) =>
         _repoScoped.Contains(tool) && services.GetRequiredService<ICallerContextAccessor>().Current?.Repo is null
-            ? McpResults.Failure(services, ContextErrors.McpRepoMissing.With(
-                "the call has no X-Sindri-Repo header, so it has no repo scope (fix: run 'sindri mcp register' in the work repo and use that registration)"))
+            ? McpResults.Failure(services, ContextErrors.McpRepoMissing.With(NoRepo(tool, services)))
             : null;
+
+    // why: the Mate runs in no work repo, so registering one would not help it
+    private static string NoRepo(string tool, IServiceProvider services) =>
+        string.Equals(tool, WorkSearchTool.Name, StringComparison.Ordinal) && McpEndpointKinds.Of(services) == McpEndpointKind.Mate
+            ? "work_search reads one repo's records and the Mate runs in none (fix: use board_pr_radar or board_get)"
+            : "the call has no X-Sindri-Repo header, so it has no repo scope (fix: run 'sindri mcp register' in the work repo and use that registration)";
 }

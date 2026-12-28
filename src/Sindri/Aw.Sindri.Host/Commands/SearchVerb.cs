@@ -27,6 +27,11 @@ internal sealed class SearchVerb(ControlPlaneClient client, Output output, Func<
             return await output.Error(SindriErrors.InvalidInput.With(Usage)).ConfigureAwait(false);
         }
 
+        if (line.Words.Length > SearchRequest.LongestQ)
+        {
+            return await output.Error(SindriErrors.InvalidInput.With(SearchRequest.TooLong)).ConfigureAwait(false);
+        }
+
         var down = ensureRunning is null ? null : await ensureRunning(ct).ConfigureAwait(false);
         if (down is not null)
         {

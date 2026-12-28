@@ -19,7 +19,6 @@ namespace Aw.Sindri.Features.Search;
 internal sealed class SearchService(IReviewFacts pulls, ISearchedIssues issues, ICallerContextAccessor callers, IApprovedProfile profile) : IService<SearchRequest, SearchResponse>
 {
     private const int PerKind = 8;
-    private const int LongestQuery = 500;
 
     // why: cut here, before a session's fence goes around a title, so a later line limit never cuts the fence's end off
     private const int LongestTitle = 300;
@@ -27,9 +26,9 @@ internal sealed class SearchService(IReviewFacts pulls, ISearchedIssues issues, 
     public async ValueTask<Result<SearchResponse>> Handle(SearchRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Q is { Length: > LongestQuery })
+        if (request.Q is { Length: > SearchRequest.LongestQ })
         {
-            return SindriErrors.InvalidInput.With("the text to search for can have at most 500 characters");
+            return SindriErrors.InvalidInput.With(SearchRequest.TooLong);
         }
 
         if (SearchWords.Of(request.Q) is not { } words)
@@ -61,7 +60,7 @@ internal sealed class SearchService(IReviewFacts pulls, ISearchedIssues issues, 
     // why: a session reads its own repo's records only, so without one of the profile's repos every search would come back empty
     private async ValueTask<Error?> Outside(CancellationToken cancellationToken)
     {
-        if (callers.Current is not { Class: CallerClass.Session, IsMate: false } session)
+        if (callers.Current is not { Class: CallerClass.Session } session)
         {
             return null;
         }
