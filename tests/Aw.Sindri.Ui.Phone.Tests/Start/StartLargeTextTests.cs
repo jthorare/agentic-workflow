@@ -62,6 +62,9 @@ public sealed class StartLargeTextTests
         Dispatcher.UIThread.RunJobs();
         Assert.True(choice.Bounds.Height >= 44, string.Create(CultureInfo.InvariantCulture, $"the switch is {choice.Bounds.Height} high"));
 
+        var pill = choice.GetVisualDescendants().OfType<Control>().Single(static c => string.Equals(c.Name, "SwitchKnobBounds", StringComparison.Ordinal));
+        Assert.Equal(choice.Bounds.Height / 2, pill.TranslatePoint(new Point(0, pill.Bounds.Height / 2), choice)!.Value.Y, 0.5);
+
         // why: a hit is found in what was last drawn
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
