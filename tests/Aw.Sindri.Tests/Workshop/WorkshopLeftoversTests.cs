@@ -69,6 +69,7 @@ public sealed class WorkshopLeftoversTests
         _ = await runner.Recover(TestContext.Current.CancellationToken);
 
         Assert.Equal(WorkshopRunState.StillRunning, Assert.Single(runner.List()).State);
+        Assert.Contains(new WorkshopRunProcess(11, 6), Assert.Single(records.Read()).Processes);
     }
 
     [Theory]

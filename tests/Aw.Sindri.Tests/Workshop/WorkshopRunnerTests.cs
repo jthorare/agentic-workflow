@@ -242,6 +242,19 @@ public sealed class WorkshopRunnerTests
     }
 
     [Fact]
+    public async Task A_ready_path_that_answers_with_an_error_says_what_it_answered()
+    {
+        await using var rig = new RunnerRig();
+        var runner = rig.Runner(ready: TimeSpan.FromSeconds(3));
+        var run = rig.Start(runner, RunnerRig.Server() with { Ready = "/missing" });
+
+        var over = await RunnerRig.Over(runner, run.Id);
+
+        Assert.Equal(WorkshopRunState.Failed, over.State);
+        Assert.Contains("still answers with 404", over.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_output_of_every_step_is_cleaned_from_the_first_one_on()
     {
         await using var rig = new RunnerRig();
