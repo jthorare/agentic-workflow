@@ -25,6 +25,12 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
     /// <summary>The agents a node may name.</summary>
     public static IReadOnlyList<string> Agents { get; } = ["claude-code", "codex", "cursor", "antigravity", "agy"];
 
+    /// <summary>The model the node names, or null: then the launch picks one as for a node with none. A name this computer doesn't know is kept.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>The effort the node names, or null. It is kept and nothing reads it yet.</summary>
+    public string? Effort { get; init; }
+
     /// <summary>How long a node runs when its config gives no 'timeout'.</summary>
     public static TimeSpan DefaultTimeout { get; } = TimeSpan.FromHours(2);
 
