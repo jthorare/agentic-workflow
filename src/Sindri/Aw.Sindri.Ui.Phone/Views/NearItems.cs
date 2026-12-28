@@ -29,6 +29,7 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     private int _size;
     private bool _wanting;
     private bool _changed;
+    private bool _stale;
 
     public NearItems()
     {
@@ -71,6 +72,7 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     internal void Sync()
     {
         Passes++;
+        DropGone();
         var count = 0;
         var needed = 0;
         foreach (var item in _items ?? [])
@@ -128,6 +130,11 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     {
         if (!ReferenceEquals(items, _items))
         {
+            if (_stale)
+            {
+                Sync();   // why: what left the old list goes before the new one is compared with what is built
+            }
+
             (_items as INotifyCollectionChanged)?.CollectionChanged -= OnItems;
             _items = items;
             (_items as INotifyCollectionChanged)?.CollectionChanged += OnItems;
@@ -147,12 +154,41 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
             Dispatcher.UIThread.Post(Changed);
         }
 
-        Sync();
+        // why: a read changes the list one item at a time, and going through it after each one costs the square of its length
+        _stale = true;
+        if (_items is { Count: 0 })
+        {
+            (_size, _place) = (Step, null);   // why: all items left, so what comes next is another list, also within one read
+        }
+    }
+
+    // why: an item that left and has a new one of the same key must not stand in for it
+    private void DropGone()
+    {
+        if (!_stale)
+        {
+            return;
+        }
+
+        _stale = false;
+        var there = new HashSet<object>(_items ?? [], ReferenceEqualityComparer.Instance);
+        for (var i = _built.Count - 1; i >= 0; i--)
+        {
+            if (!there.Contains(_built[i]))
+            {
+                _built.RemoveAt(i);
+            }
+        }
     }
 
     private void Changed()
     {
         _changed = false;
+        if (_stale)
+        {
+            Sync();
+        }
+
         UpdateLayout();
         Stay();
         Want();
