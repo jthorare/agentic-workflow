@@ -407,6 +407,19 @@ public sealed class HomeRowsPageTests
     });
 
     [Fact]
+    public Task A_focused_row_that_moves_to_Needs_you_keeps_the_focus() => OnUi(() =>
+    {
+        var (_, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        home.FocusRows();
+        Settle(_windows[0]);
+        Press(Key.End, PhysicalKey.End);
+
+        Read(home, HomePages.Row("a"), HomePages.Row("m"));
+
+        Assert.Equal("m", FocusedKey());
+    });
+
+    [Fact]
     public Task A_focused_Minion_tab_that_leaves_gives_focus_to_All() => OnUi(() =>
     {
         var (page, home) = Show(HomePages.Of(HomePages.Row("a")), HomePages.Now);
