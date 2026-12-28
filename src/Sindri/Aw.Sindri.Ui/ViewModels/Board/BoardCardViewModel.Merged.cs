@@ -3,8 +3,11 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>The main button of a card whose pull request is merged (<see cref="BoardCardViewModel"/>, continued; issue 7012).</summary>
 internal sealed partial class BoardCardViewModel
 {
-    /// <summary>True while the main button moves merged work to the finished column; the rail's Start or Resume is then not the filled one.</summary>
-    public bool OffersFinish => IsPrMerged && PrimaryQuickAction?.Kind == BoardCardQuickActionKind.MoveToColumn;
+    /// <summary>True when the rail's Start or Resume is not the filled button: the card is finished, or its main button finishes it.</summary>
+    public bool IsRailSecond => OffersFinish || BoardCardQuickActionResolver.IsFinished(this, _quickActionContext.Columns);
+
+    // the main button moves merged work to the finished column
+    private bool OffersFinish => IsPrMerged && PrimaryQuickAction?.Kind == BoardCardQuickActionKind.MoveToColumn;
 
     /// <summary>True while Hands-off pauses the main button; it never pauses the move of merged work, which only a person's press makes.</summary>
     public bool IsQuickActionPaused => IsHandsOff && !OffersFinish;
