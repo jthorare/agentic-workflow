@@ -21,6 +21,7 @@ internal static class StartWords
     internal const string Unsure = "Not sure it started.";
     internal const string Checking = "Checking...";
     internal const string MayBeStarting = "It may still be starting.";
+    internal const string Ended = "The agent this start made has ended, so nothing new was started. Forget this start to start a new agent.";
 
     internal static string Sent(DateTimeOffset at) =>
         string.Create(CultureInfo.InvariantCulture, $"Sent {at:d MMM, HH:mm}. The agent may be running already.");

@@ -103,8 +103,8 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     /// <summary>Gets a value indicating whether there are repos and agents to pick from.</summary>
     public bool HasChoices => _repos.Count > 0 && _agents.Count > 0;
 
-    /// <summary>Gets a value indicating whether there is a button: not on a computer that can't be asked.</summary>
-    public bool HasStart => HasChoices || IsUnsure || string.Equals(NoForm, StartWords.Reading, StringComparison.Ordinal);
+    /// <summary>Gets a value indicating whether there is a button: not on a computer that can't be asked, or when asking again changes nothing.</summary>
+    public bool HasStart => !_ended && (HasChoices || IsUnsure || string.Equals(NoForm, StartWords.Reading, StringComparison.Ordinal));
 
     /// <summary>Gets a value indicating whether the read failed or named no repo, so it can be tried again.</summary>
     public bool Unread { get; private set; }
@@ -132,7 +132,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     public bool CanEdit => !IsStarting && !IsUnsure;
 
     /// <summary>Gets a value indicating whether a tap on the button does something.</summary>
-    public bool CanStart => !IsStarting && (IsUnsure || (HasChoices && _repo is not null && _agent is { Installed: true, SignedIn: true }));
+    public bool CanStart => !IsStarting && !_ended && (IsUnsure || (HasChoices && _repo is not null && _agent is { Installed: true, SignedIn: true }));
 
     /// <summary>Gets the button's words.</summary>
     public string ButtonLabel => IsUnsure ? StartWords.CheckAgain : StartWords.Start;

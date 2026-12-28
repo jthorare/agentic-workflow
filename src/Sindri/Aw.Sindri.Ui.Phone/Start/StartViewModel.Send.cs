@@ -13,6 +13,7 @@ internal sealed partial class StartViewModel
     private StartAgentRequest? _lost;   // sent, and nothing final heard of it
     private DateTimeOffset _sentAt;
     private int _attempt;
+    private bool _ended;   // the computer says that the agent of the kept start is over: the same key gets that answer each time
 
     /// <summary>Gets a value indicating whether a start is under way.</summary>
     public bool IsStarting { get; private set; }
@@ -30,7 +31,7 @@ internal sealed partial class StartViewModel
     public bool CanForget => IsUnsure && !IsStarting;
 
     /// <summary>Gets when the start that is not settled was sent, and what that means; null when there is none.</summary>
-    public string? SentNote => CanForget ? StartWords.Sent(TimeZoneInfo.ConvertTime(_sentAt, _ports.Clock.LocalTimeZone)) : null;
+    public string? SentNote => CanForget && !_ended ? StartWords.Sent(TimeZoneInfo.ConvertTime(_sentAt, _ports.Clock.LocalTimeZone)) : null;
 
     // why: the words stay; only the key goes, so the next Start is a new one, and a late answer of this one changes nothing
     private void Drop()
@@ -41,7 +42,7 @@ internal sealed partial class StartViewModel
         }
 
         _ports.Prompt.Keep(null);
-        (_lost, Status, _actId, _attempt) = (null, null, _ports.NewActId(), _attempt + 1);
+        (_lost, _ended, Status, _actId, _attempt) = (null, false, null, _ports.NewActId(), _attempt + 1);
         Changed();
     }
 
@@ -130,7 +131,7 @@ internal sealed partial class StartViewModel
             Prompt = string.Empty;
         }
 
-        (_lost, _picked, Status, _actId) = (null, false, null, _ports.NewActId());
+        (_lost, _ended, _picked, Status, _actId) = (null, false, false, null, _ports.NewActId());
         Changed();
 
         // why: the answer to a phone names no host; the computer names the session after the key
@@ -144,7 +145,9 @@ internal sealed partial class StartViewModel
         var lost = error.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
         if (lost || checking)
         {
-            (_lost, Status) = (request, LostWords(request, lost, error));
+            // why: an older Sindri has no such code; its refusal is read like any other refused check
+            _ended = string.Equals(error.Code, "SND-AGENT-021", StringComparison.Ordinal);
+            (_lost, Status) = (request, _ended ? StartWords.Ended : LostWords(request, lost, error));
             Changed();
             return;
         }
