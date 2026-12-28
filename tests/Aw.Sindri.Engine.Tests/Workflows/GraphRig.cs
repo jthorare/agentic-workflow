@@ -41,6 +41,9 @@ internal sealed partial class GraphRig : IAsyncDisposable
     private readonly InMemorySindriStore _ledger;
     private readonly SindriTimeSkippingServer _server;
 
+    /// <summary>What 'run_workflow' calls through: a test answers a wait itself to stand for a long one.</summary>
+    public RigCalls Calls { get; }
+
     private GraphRig(SindriTimeSkippingServer server, RigLog log, IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null, Action<TemporalWorkerOptions>? moreActivities = null)
     {
         _server = server;
@@ -68,7 +71,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         // why: the real wait polls on a clock; the fake one never moves while a node waits, so the caller gets the system clock
         var caller = new GraphWorkflowCaller(Workflows, Runs, starter, new InMemoryProfiles(), TimeProvider.System);
         Seen = new GraphTestBlocks.MemorySeen();
-        var registry = Registry(caller, clock, forEachLimits, moreBlocks);
+        var registry = Registry(Calls = new RigCalls(caller), clock, forEachLimits, moreBlocks);
         var options = new TemporalWorkerOptions(_taskQueue) { LoggerFactory = _log }
             .AddWorkflow<GraphWorkflow>()
             .AddWorkflow<GraphIterationWorkflow>()
@@ -85,7 +88,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
     }
 
     // why: a rig given its own blocks brings its own 'prompt'; the bare rig runs one over Model so the budget tests can count tokens (#3805)
-    private GraphBlockRegistry Registry(GraphWorkflowCaller caller, FakeTimeProvider clock, ForEachLimits? forEachLimits, IReadOnlyList<IGraphBlock>? moreBlocks) =>
+    private GraphBlockRegistry Registry(IGraphCallPort caller, FakeTimeProvider clock, ForEachLimits? forEachLimits, IReadOnlyList<IGraphBlock>? moreBlocks) =>
         new([new ManualBlock(), new ConditionBlock(), new ForEachBlock(forEachLimits is { } limits ? new FixedForEachLimits(limits) : new DefaultForEachLimits()), new CollectBlock(), new OnlyNewBlock(GraphFence.Seen(Seen)), new RunWorkflowBlock(caller), new WorkflowCallTrigger(), new WaitBlock(clock), new ScheduleOnceBlock(clock), new AskOwnerBlock(GraphFence.Question(Questions), clock), new NotifyBlock(GraphFence.Notify(Ports)), new CreateItemBlock(GraphFence.CreateItem(Ports)), .. Blocks.All(), .. moreBlocks ?? [new PromptBlock(Model)]]);
 
     public InMemoryWorkflowRunStore Runs { get; }
