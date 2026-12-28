@@ -3,17 +3,17 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Views;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
 /// <summary>
-/// The chat with the Mate. It follows new messages while a person is at the end. Further up, the message at the top stays there, whatever is added, taken away or folded,
+/// A chat with an agent. It follows new messages while a person is at the end. Further up, the message at the top stays there, whatever is added, taken away or folded,
 /// and a button says that there are new ones.
 /// </summary>
-internal sealed partial class MateChatView : UserControl, ChatRows.IReader
+internal sealed partial class ChatView : UserControl, ChatRows.IReader
 {
     private const double Widest = 600;
     private const double Share = 0.82;
@@ -25,24 +25,33 @@ internal sealed partial class MateChatView : UserControl, ChatRows.IReader
 
     private readonly AvaloniaLauncher _browser;
     private bool _follows = true;
-    private MateChat? _chat;
+    private ChatTalk? _chat;
     private Place? _reading;
     private double? _placed;
 
-    public MateChatView()
+    public static readonly StyledProperty<IChatHost?> HostProperty = AvaloniaProperty.Register<ChatView, IChatHost?>(nameof(Host));
+
+    public ChatView()
     {
         InitializeComponent();
-        MateCopy.Attach(this);
+        ChatCopy.Attach(this);
         _browser = new AvaloniaLauncher(() => TopLevel.GetTopLevel(this));
         SizeChanged += (_, e) => Fit(e.NewSize);
-        DataContextChanged += (_, _) => Watch(DataContext as MateChat);
-        AttachedToVisualTree += (_, _) => Watch(DataContext as MateChat);
+        DataContextChanged += (_, _) => Watch(DataContext as ChatTalk);
+        AttachedToVisualTree += (_, _) => Watch(DataContext as ChatTalk);
         DetachedFromVisualTree += (_, _) => Watch(chat: null);
         Scroll.ScrollChanged += OnScroll;
         Message.TextChanged += (_, _) => Flatten();
         Message.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         Scroll.AddHandler(PointerPressedEvent, (_, _) => Again(), RoutingStrategies.Tunnel);
         Scroll.AddHandler(PointerWheelChangedEvent, (_, _) => Again(), RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>Gets or sets the page around the chat; without one the box shows and no terminal is offered.</summary>
+    public IChatHost? Host
+    {
+        get => GetValue(HostProperty);
+        set => SetValue(HostProperty, value);
     }
 
     /// <inheritdoc />
@@ -52,9 +61,9 @@ internal sealed partial class MateChatView : UserControl, ChatRows.IReader
         if (double.IsFinite(availableSize.Width))
         {
             var width = Math.Min(Widest, Math.Floor(availableSize.Width * Share));
-            if (!this.TryFindResource("Mate.BubbleWidth", out var now) || now is not double was || Math.Abs(was - width) > Near)
+            if (!this.TryFindResource("Chat.BubbleWidth", out var now) || now is not double was || Math.Abs(was - width) > Near)
             {
-                Resources["Mate.BubbleWidth"] = width;
+                Resources["Chat.BubbleWidth"] = width;
             }
         }
 
@@ -67,7 +76,7 @@ internal sealed partial class MateChatView : UserControl, ChatRows.IReader
     private void Fit(Size room) => Message.MaxHeight = Math.Clamp(room.Height / 2, LowestBox, TallestBox);
 
     // why: the chat outlives this view, so the view lets go of it when it leaves the screen
-    private void Watch(MateChat? chat)
+    private void Watch(ChatTalk? chat)
     {
         _chat?.Lines.CollectionChanged -= OnLines;
         _chat?.OlderFound -= OnOlderFound;
@@ -148,13 +157,13 @@ internal sealed partial class MateChatView : UserControl, ChatRows.IReader
             : null;
     }
 
-    // why: the Mate's terminal takes one line, so a break shows as the space it is sent as
+    // why: the terminal takes one line, so a break shows as the space it is sent as
     private void Flatten()
     {
         var (typed, caret) = (Message.Text ?? string.Empty, Message.CaretIndex);
-        if (MateChatWords.OneLine(typed) is var line && !string.Equals(line, typed, StringComparison.Ordinal))
+        if (ChatWords.OneLine(typed) is var line && !string.Equals(line, typed, StringComparison.Ordinal))
         {
-            var before = MateChatWords.OneLine(typed[..Math.Min(caret, typed.Length)]).Length;
+            var before = ChatWords.OneLine(typed[..Math.Min(caret, typed.Length)]).Length;
             Message.Text = line;
             Message.CaretIndex = before;
         }
@@ -162,7 +171,7 @@ internal sealed partial class MateChatView : UserControl, ChatRows.IReader
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && DataContext is MateChat chat)
+        if (e.Key == Key.Enter && DataContext is ChatTalk chat)
         {
             e.Handled = true;
             _follows = true;
@@ -182,7 +191,7 @@ internal sealed partial class MateChatView : UserControl, ChatRows.IReader
     // why: the rest opens below what is being read, so the page must not move, not even to follow the end
     private void OnShowAll(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: MateBubble bubble })
+        if (sender is Button { DataContext: ChatBubble bubble })
         {
             (_follows, _reading) = (false, null);
             bubble.ShowAll.Execute(parameter: null);

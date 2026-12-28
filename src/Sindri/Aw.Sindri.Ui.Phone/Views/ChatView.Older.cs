@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Chat;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
@@ -9,12 +9,12 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// Builds the end of the chat and adds older rows near the top (issue 6039). Rows come in one job with the offset's correction, so no frame shows them out of place,
 /// and a finger's scroll, which only adds to the offset, goes on.
 /// </content>
-internal sealed partial class MateChatView
+internal sealed partial class ChatView
 {
     private const int First = 30;
     private const int Step = 20;
 
-    private MateTail? _tail;
+    private ChatTail? _tail;
     private bool _wanting;
 
     /// <inheritdoc />
@@ -23,10 +23,10 @@ internal sealed partial class MateChatView
     // near the top from further up, or a chat that doesn't fill two screens, as short messages on the open phone
     private bool IsNearTop => (!_follows && Scroll.Offset.Y < Scroll.Viewport.Height) || Scroll.Extent.Height < 2 * Scroll.Viewport.Height;
 
-    private void Build(MateChat? chat)
+    private void Build(ChatTalk? chat)
     {
         _tail?.Detach();
-        _tail = chat is null ? null : new MateTail(chat.Lines, () => _follows, First);
+        _tail = chat is null ? null : new ChatTail(chat.Lines, () => _follows, First);
         Talk.ItemsSource = _tail;
         Want();
     }

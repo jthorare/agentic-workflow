@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
@@ -16,15 +17,15 @@ public sealed class MateChatOlderTests
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly List<(long Before, string Conversation)> _asked = [];
     private readonly Queue<Task<Result<MateMessagesView>>> _pages = [];
-    private readonly MateChat _chat;
+    private readonly ChatTalk _chat;
     private Result<MateMessagesView> _view = Newest(101, 150);
 
     public MateChatOlderTests()
     {
-        _chat = new MateChat(
+        _chat = new ChatTalk(
             (_, _, _) => Task.FromResult(_view),
             static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-            _clock)
+            _clock, MateChatWords.Subject)
         {
             ReadOlder = (before, conversation, _) =>
             {
@@ -120,7 +121,7 @@ public sealed class MateChatOlderTests
 
         _ = Assert.Single(_asked);
         Assert.Equal(Numbers(101, 150), Said(), StringComparer.Ordinal);
-        Assert.Equal((MateChatWords.Older, null), (_chat.Start, _chat.OlderNote));
+        Assert.Equal((ChatWords.Older, null), (_chat.Start, _chat.OlderNote));
         _chat.Shown(on: false);
     });
 
@@ -135,7 +136,7 @@ public sealed class MateChatOlderTests
         await _chat.LoadOlder();
 
         _ = Assert.Single(_asked);
-        Assert.Equal((MateChatWords.Older, null), (_chat.Start, _chat.OlderNote));
+        Assert.Equal((ChatWords.Older, null), (_chat.Start, _chat.OlderNote));
         _chat.Shown(on: false);
     });
 
@@ -147,7 +148,7 @@ public sealed class MateChatOlderTests
 
         await _chat.LoadOlder();
         await _chat.LoadOlder();
-        Assert.Equal((1, MateChatWords.OlderFailed), (_asked.Count, _chat.OlderNote));
+        Assert.Equal((1, ChatWords.OlderFailed), (_asked.Count, _chat.OlderNote));
 
         _chat.AllowOlder();
         Answer(Page(1, 100));
@@ -171,7 +172,7 @@ public sealed class MateChatOlderTests
 
         _clock.Advance(TimeSpan.FromMilliseconds(milliseconds));
         await Pass();
-        Assert.Equal(shows ? MateChatWords.LoadingOlder : null, _chat.OlderNote);
+        Assert.Equal(shows ? ChatWords.LoadingOlder : null, _chat.OlderNote);
 
         late.SetResult(Page(1, 100));
         await loading;
@@ -240,7 +241,7 @@ public sealed class MateChatOlderTests
         await Pass();
 
         Assert.Equal(["message 60", .. Numbers(101, 152), "message 60"], Said(), StringComparer.Ordinal);
-        Assert.Contains("Sent", _chat.Lines.OfType<MateBubble>().Last().Caption, StringComparison.Ordinal);
+        Assert.Contains("Sent", _chat.Lines.OfType<ChatBubble>().Last().Caption, StringComparison.Ordinal);
         _chat.Shown(on: false);
     });
 
@@ -261,7 +262,7 @@ public sealed class MateChatOlderTests
 
         Assert.Equal(9, _asked.Count);
         Assert.Equal(Numbers(121, 620), Said(), StringComparer.Ordinal);
-        Assert.Equal(MateChatWords.Older, _chat.Start);
+        Assert.Equal(ChatWords.Older, _chat.Start);
         _chat.Shown(on: false);
     });
 
@@ -275,7 +276,7 @@ public sealed class MateChatOlderTests
 
     private static IEnumerable<string> Numbers(int from, int to) => Messages(from, to).Select(static m => m.Text);
 
-    private IEnumerable<string> Said() => _chat.Lines.OfType<MateBubble>().Select(static b => b.Text);
+    private IEnumerable<string> Said() => _chat.Lines.OfType<ChatBubble>().Select(static b => b.Text);
 
     private void Answer(Result<MateMessagesView> page) => _pages.Enqueue(Task.FromResult(page));
 

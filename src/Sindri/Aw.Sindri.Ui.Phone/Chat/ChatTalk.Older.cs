@@ -1,13 +1,11 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
-namespace Aw.Sindri.Ui.Phone.Mate;
+namespace Aw.Sindri.Ui.Phone.Chat;
 
 /// <content>Reads back to the start of the conversation (issue 6039).</content>
-internal sealed partial class MateChat
+internal sealed partial class ChatTalk
 {
-    private const string PlaceRefused = "SND-MATE-014";
-
     // a page can be empty, because Sindri reads only so much of the transcript at once
     private const int MostEmpty = 10;
 
@@ -43,7 +41,7 @@ internal sealed partial class MateChat
     }
 
     /// <summary>Gets a value indicating whether the note waits for the next scroll, after a failed read or many empty pages.</summary>
-    public bool HasOlderFailed => Is(OlderNote, MateChatWords.OlderFailed) || Is(OlderNote, MateChatWords.OlderPaused);
+    public bool HasOlderFailed => Is(OlderNote, ChatWords.OlderFailed) || Is(OlderNote, ChatWords.OlderPaused);
 
     private bool HasMore => _earlier || _lines.LetGo;
 
@@ -87,7 +85,7 @@ internal sealed partial class MateChat
         await Task.Delay(_slow, _clock, done).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (!done.IsCancellationRequested)
         {
-            OlderNote = MateChatWords.LoadingOlder;
+            OlderNote = ChatWords.LoadingOlder;
         }
     }
 
@@ -102,7 +100,7 @@ internal sealed partial class MateChat
             }
 
             var got = await read(place, conversation, CancellationToken.None).ConfigureAwait(true);
-            // why: the chat left the screen, or the Mate started again meanwhile
+            // why: the chat left the screen, or the other side started again meanwhile
             if (_running is null || !Is(_conversation, conversation) || _place != place)
             {
                 OlderNote = null;
@@ -123,7 +121,7 @@ internal sealed partial class MateChat
         }
 
         _waits = true;
-        OlderNote = MateChatWords.OlderPaused;
+        OlderNote = ChatWords.OlderPaused;
     }
 
     // True when the page brought messages.
@@ -136,6 +134,9 @@ internal sealed partial class MateChat
         if (goesBack)
         {
             _lines.Prepend(messages);
+            // why: an older message can be one that was in doubt
+            DropStaleReason();
+            Keep();
         }
 
         TellStart();
@@ -144,14 +145,14 @@ internal sealed partial class MateChat
 
     private void Fail(Error error)
     {
-        if (Is(error.Code, PlaceRefused))
+        if (Is(error.Code, Subject.PlaceRefused))
         {
             (_place, OlderNote) = (null, null);
             TellStart();
             return;
         }
 
-        (_waits, OlderNote) = (true, MateChatWords.OlderFailed);
+        (_waits, OlderNote) = (true, ChatWords.OlderFailed);
     }
 
     // The first answer of a conversation that has older messages says where they are asked, also when it holds none.
@@ -169,5 +170,5 @@ internal sealed partial class MateChat
     // why: the lines of the conversation before stand above the new one's, so nothing older can go on top
     private void ForgetPlace() => (_place, _began, _waits, OlderNote) = (null, false, false, null);
 
-    private void TellStart() => Start = HasMore && !CanAsk ? MateChatWords.Older : null;
+    private void TellStart() => Start = HasMore && !CanAsk ? Subject.Older : null;
 }

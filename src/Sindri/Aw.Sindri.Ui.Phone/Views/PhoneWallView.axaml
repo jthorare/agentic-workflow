@@ -39,12 +39,19 @@
             <Border Classes="pane" Classes.typed="{Binding IsTyped}">
               <DockPanel>
                 <l:NameAndTools DockPanel.Dock="Top" Margin="12,0,8,0" MinHeight="44">
-                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                  <l:DotNameState>
                     <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                              Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
-                    <TextBlock Grid.Column="1" Classes="name" VerticalAlignment="Center" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="2" Classes="state" VerticalAlignment="Center" Text="{Binding State}" />
-                  </Grid>
+                    <TextBlock Classes="name" VerticalAlignment="Center" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="state" VerticalAlignment="Center" Text="{Binding State}" />
+                  </l:DotNameState>
+                  <Panel Classes="terminal-tools beside" VerticalAlignment="Center">
+                    <!-- A drawing, so that the session's name keeps the room a word would take. -->
+                    <Button Width="44" MinHeight="44" Padding="0" Command="{Binding Chat}" IsVisible="{Binding Chat, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Chat with {0}'}">
+                      <Path Width="16" Height="16" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" StrokeJoin="Round" StrokeLineCap="Round" />
+                    </Button>
+                  </Panel>
                   <ContentControl Content="{Binding Tools}" />
                 </l:NameAndTools>
                 <ContentControl Content="{Binding View}" Margin="12,0,8,0" />
