@@ -14,8 +14,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// Ends a coast that starts against the finger, in every scroller of the phone app (#6900). Avalonia 12.1.4 and 12.1.6 fit a curve to the last
 /// move times, and after a hard brake the speed it reads there can point backwards. A class handler runs before the handlers that move a
 /// page, so not one frame of such a coast is seen.
-/// It also knows which scrollers still roll, so that the finger that stops one presses nothing (#6938). The terminal's own roll into older
-/// lines, which a recognizer on a panel runs, is left out: its touches are as before.
+/// It also knows which scrollers still roll, so that the finger that stops one presses nothing (#6938).
 /// </summary>
 internal static class CoastGuard
 {
@@ -59,7 +58,7 @@ internal static class CoastGuard
     internal static bool Stops(PointerPressedEventArgs e)
     {
         var after = _stopper is not null;
-        var list = e.Pointer.Type == PointerType.Mouse ? null : (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ScrollContentPresenter>()
+        var list = e.Pointer.Type == PointerType.Mouse ? null : (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<InputElement>()
             .FirstOrDefault(static at => _drags.TryGetValue(at, out var drag) && drag.Rolls(at));
         (_stopper, _held) = (list is null ? null : e.Pointer, list);
         if (list is not null)
@@ -169,9 +168,15 @@ internal static class CoastGuard
 
         // why: the way Avalonia itself slows a coast down. A direction of a scroller counts while the list, or one around it that takes the coast over,
         // has room that way: nothing moves at an end, however fast the finger was
-        internal bool Rolls(ScrollContentPresenter list)
+        internal bool Rolls(InputElement list)
         {
             var left = Math.Pow(ScrollGestureRecognizer.InertialResistance, Clock.GetElapsedTime(Since).TotalSeconds);
+            // a recognizer of the app's own, as the terminal's, moves what no offset shows: only its end says that it stands
+            if (list is not ScrollContentPresenter)
+            {
+                return Speed.Length * left > Standing;
+            }
+
             return list.GetSelfAndVisualAncestors().OfType<ScrollContentPresenter>().Any(at => new Vector(
                 Room(Speed.X, at.Offset.X, at.Extent.Width - at.Viewport.Width),
                 Room(Speed.Y, at.Offset.Y, at.Extent.Height - at.Viewport.Height)).Length * left > Standing);
