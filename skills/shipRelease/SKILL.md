@@ -52,12 +52,12 @@ Fetch the latest from origin and check for an open PR. With an open PR, merge th
 
 ```bash
 git fetch origin &&
-open_prs="$(gh pr list --head {branch} --base {base} --state open --json number,url)" &&
-if [ "$open_prs" = "[]" ]; then
-  git rebase origin/{base}
-else
-  git merge --no-edit origin/{base}
-fi
+open_prs="$(gh pr list --head {branch} --state open --json number,url,baseRefName)" &&
+case "$open_prs" in
+  "[]") git rebase origin/{base} ;;
+  *'"baseRefName":"{base}"'*) git merge --no-edit origin/{base} ;;
+  *) echo "The open PR has another base: $open_prs" >&2; false ;;
+esac
 ```
 
 A PR means the branch is already on origin. A rebase rewrites those commits, and origin then rejects the plain push in Step 5. A merge keeps them, so the push fast-forwards and the review comments keep their commits.
@@ -66,6 +66,7 @@ A non-zero exit **stops** the release:
 
 - **Conflicts:** name the conflicted files (`git diff --name-only --diff-filter=U`) and leave them as they are. Do **not** attempt to auto-resolve conflicts. Tell the user:
   > "{Merge | Rebase} conflicts detected in {files}. Resolve them manually, then run `/shipRelease` again. To back out: `git {merge | rebase} --abort`."
+- **The open PR has another base** (a stacked PR): nothing was changed. Name that base and tell the user to run `/shipRelease --base <that base>`.
 - **`git fetch` or `gh` failed:** report the error. Never guess that no PR is open.
 
 ## Steps 3 to 4.5 in one subagent
@@ -134,11 +135,11 @@ Push the branch to origin:
 git push origin {branch}
 ```
 
-If the push fails (e.g., rejected due to non-fast-forward), report the error and stop. Never force the push: a rejection here means that origin has commits this branch lacks.
+If the push fails (e.g., rejected due to non-fast-forward), report the error and stop. Never force the push: origin has commits that this branch lacks, from someone else or from before a rebase.
 
 ## Step 6: Open PR
 
-**Duplicate check first.** If a PR already exists for this branch, keep its number and URL for the report, skip creation and leave its draft state as it is:
+**Duplicate check first.** If a PR already exists for this branch, keep its number and URL for the report, skip creation and leave its draft state as it is in this step. Still pick the evidence pack below, because Step 6.5 and Step 7 read it:
 ```bash
 gh pr list --head {branch} --base {base} --json number,url
 ```
@@ -166,7 +167,7 @@ Create the PR with `gh pr create --base {base} --head {branch} --title "{branch}
 
 Unless the run has `--no-champion`, **Spawn a subagent** (tier: default) whose brief is **Invoke skill `prChampion`** with args `<pr> --ready`. It reviews once, marks the PR ready, then watches CI, review bots, threads and conflicts until all four HEAD gates hold. It never merges.
 
-- A PR opened as a draft under the draft-only rule (Step 6) gets no `--ready`. It stays a draft, and the subagent reports `held as draft`. Say why in the report.
+- A draft under the draft-only rule (Step 6) gets no `--ready`: one opened by this run, or one that was already open while this run's pack is missing or FAIL. It stays a draft, and the subagent reports `held as draft`. Say why in the report.
 - The subagent answers with one line: `merge-ready at <sha>`, `held as draft at <sha>`, or a blocker with what is open. Read nothing else from it.
 - Then read Sindri's readiness decision once and put its line in the report: `bash "$SHARED_DIR/scripts/readiness-observe.sh" "<pr url>" "$AW_DIR/releases/<pr>-readiness.json"`. It prints `readiness (observe): held at <sha>: <codes>`, `ready at <sha>` or `unavailable (...)`. It is observe only. It never changes the draft-only rule, the champion's `--ready` or the go-on rule below. Acting on it waits for the project proof reader and a pilot (issue 5222).
 - Go on to Step 7 only after `merge-ready at <sha>` (or `held as draft`). A blocker or a timeout stops the release here: report the subagent's lines and skip Step 7.
@@ -257,7 +258,8 @@ Print a summary to the user:
 Release shipped!
   Branch:  {branch} → {base}
   Tests:   passed
-  PR:      {url}
+  PR:      #{number} {url}
+  Tip:     {tip sha}
   Deploy:  {chained via /landAndDeploy --wait --chained-from-ship | skipped (--no-deploy)}
   Docs:    {updated | deferred to canary chain | skipped}
   Report:  {handed to /landAndDeploy via .pending-ship.json | $AW_DIR/releases/{ISO-date}-{tip-short-sha}/ship.md}

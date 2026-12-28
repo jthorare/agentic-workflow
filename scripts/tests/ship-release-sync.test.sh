@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # skills/shipRelease/SKILL.md, Step 2 (Sync) and Step 5 (Push): the commands are read out of the skill and run against a
 # scratch bare remote whose main moved after the branch was pushed. With an open PR the skill merges main, so the plain
-# push fast-forwards; with none it rebases. A conflict, or a gh that can't answer, stops with a non-zero exit.
+# push fast-forwards; with none it rebases. A conflict, a PR on another base, a failed fetch or a gh that can't answer
+# stops with a non-zero exit.
 # Runs on bash 3.2 (the macos-15 runner).
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -27,7 +28,7 @@ printf '%s\n' "$GH_PRS"
 STUB
 chmod +x "$BIN/gh"
 export PATH="$BIN:$PATH" GH_CALLS="$T/gh-calls.txt"
-OPEN_PR='[{"number":7,"url":"https://github.com/acme/widgets/pull/7"}]'
+OPEN_PR='[{"number":7,"url":"https://github.com/acme/widgets/pull/7","baseRefName":"main"}]'
 
 # The first bash block under a heading, with the skill's placeholders filled in.
 block() {
@@ -68,7 +69,7 @@ expect "open PR: the remote branch is at the local head" \
   "$(git -C "$T/open/origin.git" rev-parse feat/x)" "$(git -C "$T/open/work" rev-parse HEAD)"
 git -C "$T/open/work" merge-base --is-ancestor "$before" HEAD; expect "open PR: the reviewed commit is still in the branch" "$?" "0"
 git -C "$T/open/work" merge-base --is-ancestor origin/main HEAD; expect "open PR: main is in the branch" "$?" "0"
-has "open PR: gh was asked for this branch and base, open only" "$(cat "$GH_CALLS")" "pr list --head feat/x --base main --state open"
+has "open PR: gh was asked for this branch, open only" "$(cat "$GH_CALLS")" "pr list --head feat/x --state open"
 
 # --- no PR: rebase, as before ---
 world "$T/none" c.txt
@@ -82,6 +83,28 @@ GH_PRS="$OPEN_PR" run "$T/conflict" "$T/sync.sh"; code=$?
 if [ "$code" -ne 0 ]; then ok "conflict: sync exits non-zero"; else bad "conflict: sync exits non-zero"; fi
 expect "conflict: the file is still unmerged (nothing resolved it)" "$(git -C "$T/conflict/work" diff --name-only --diff-filter=U)" "b.txt"
 if git -C "$T/conflict/work" rev-parse -q --verify MERGE_HEAD > /dev/null; then ok "conflict: it was a merge"; else bad "conflict: it was a merge"; fi
+
+world "$T/rebase" b.txt
+GH_PRS='[]' run "$T/rebase" "$T/sync.sh"; code=$?
+if [ "$code" -ne 0 ]; then ok "rebase conflict: sync exits non-zero"; else bad "rebase conflict: sync exits non-zero"; fi
+expect "rebase conflict: the file is still unmerged" "$(git -C "$T/rebase/work" diff --name-only --diff-filter=U)" "b.txt"
+
+# --- an open PR on another base: neither, the branch is stacked on something else ---
+world "$T/stacked" c.txt
+before="$(git -C "$T/stacked/work" rev-parse HEAD)"
+GH_PRS='[{"number":8,"url":"https://github.com/acme/widgets/pull/8","baseRefName":"feat/a"}]' run "$T/stacked" "$T/sync.sh"; code=$?
+if [ "$code" -ne 0 ]; then ok "other base: sync exits non-zero"; else bad "other base: sync exits non-zero"; fi
+expect "other base: the branch did not move" "$(git -C "$T/stacked/work" rev-parse HEAD)" "$before"
+has "other base: the message names the PR's base" "$(cat "$T/stacked/out")" "feat/a"
+
+# --- the fetch fails: a stale origin/main is never merged or rebased on ---
+world "$T/nofetch" c.txt
+git -C "$T/nofetch/work" fetch -q origin
+git -C "$T/nofetch/work" remote set-url origin "$T/gone.git"
+before="$(git -C "$T/nofetch/work" rev-parse HEAD)"
+GH_PRS="$OPEN_PR" run "$T/nofetch" "$T/sync.sh"; code=$?
+if [ "$code" -ne 0 ]; then ok "fetch fails: sync exits non-zero"; else bad "fetch fails: sync exits non-zero"; fi
+expect "fetch fails: the branch did not move" "$(git -C "$T/nofetch/work" rev-parse HEAD)" "$before"
 
 # --- gh can't answer: neither merge nor rebase on a guess ---
 world "$T/nogh" c.txt
