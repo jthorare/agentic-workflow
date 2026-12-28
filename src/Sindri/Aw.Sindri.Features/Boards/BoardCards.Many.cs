@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Several new cards in one call (issue 6102). Everything a card can be refused for is checked before the first write. A card's source is made of the call's key and its
-/// title, and a call writes a card's notes once, so a second delivery changes nothing a person has changed since.
+/// title, and a call writes notes only to a card that has none, once, so a second delivery changes nothing a person has changed since.
 /// </summary>
 internal sealed partial class BoardCards : IBoardCardBatches
 {
@@ -46,14 +46,21 @@ internal sealed partial class BoardCards : IBoardCardBatches
             var before = seen.GetValueOrDefault(title);
             seen[title] = before + 1;
             var source = BoardCardIds.Local(string.Create(CultureInfo.InvariantCulture, $"add-many:{key}\n{before}\n{title}"));
-            var written = await AddOne(new BoardCardUpsert(board, source, title, Column: request.Column), card.Notes, grant, cancellationToken).ConfigureAwait(false);
+            var written = await AddOne(new BoardCardUpsert(board, source, title, Column: request.Column), cancellationToken).ConfigureAwait(false);
             if (written.IsError)
             {
                 return Partly(written.Error, added.Count, request.Cards.Count);
             }
 
-            sequence = Math.Max(sequence, written.Value.Sequence);
-            added.Add(written.Value.Card);
+            var (row, at, isNew) = written.Value;
+            added.Add(new AddedBoardCard(row.Id, isNew));
+            var noted = await FirstNotes(row, isNew, card.Notes, grant, cancellationToken).ConfigureAwait(false);
+            if (noted.IsError)
+            {
+                return Partly(noted.Error, added.Count, request.Cards.Count);
+            }
+
+            sequence = Math.Max(sequence, Math.Max(at, noted.Value));
         }
 
         return (sequence, added);
@@ -85,10 +92,10 @@ internal sealed partial class BoardCards : IBoardCardBatches
     private static Error Partly(Error error, int done, int all) =>
         done == 0
             ? error
-            : error with { Message = string.Create(CultureInfo.InvariantCulture, $"{error.Message}. {done} of {all} cards are on the board; send the same call with the same key to add the rest") };
+            : error with { Message = string.Create(CultureInfo.InvariantCulture, $"{error.Message}. {done} of {all} cards are on the board; send the same call with the same key to finish") };
 
     // why: a card that exists is not upserted: that would take back a title a person has changed since
-    private async ValueTask<Result<(long Sequence, AddedBoardCard Card)>> AddOne(BoardCardUpsert upsert, string? notes, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<(BoardCardRow Row, long Sequence, bool Added)>> AddOne(BoardCardUpsert upsert, CancellationToken cancellationToken)
     {
         var id = BoardCardIds.For(upsert.Board, upsert.Source);
         var found = await Fresh<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
@@ -97,32 +104,25 @@ internal sealed partial class BoardCards : IBoardCardBatches
             return found.Error;
         }
 
-        var (row, sequence, added) = (found.Value, 0L, false);
-        if (row is null)
+        if (found.Value is { } there)
         {
-            var written = await Upsert(upsert, cancellationToken).ConfigureAwait(false);
-            if (written.IsError)
-            {
-                return written.Error;
-            }
-
-            (row, sequence, added) = (written.Value.Card, written.Value.Sequence ?? 0, written.Value.Changed);
+            return (there, 0L, false);
         }
 
-        if (row.Archived || string.IsNullOrWhiteSpace(notes))
-        {
-            return (sequence, new AddedBoardCard(id, added));
-        }
-
-        var noted = await FirstNotes(id, notes, grant, cancellationToken).ConfigureAwait(false);
-        return noted.IsError ? noted.Error : (Math.Max(sequence, noted.Value), new AddedBoardCard(id, added));
+        var written = await Upsert(upsert, cancellationToken).ConfigureAwait(false);
+        return written.IsError ? written.Error : (written.Value.Card, written.Value.Sequence ?? 0, written.Value.Changed);
     }
 
-    // keyed by the card alone: the notes a card was added with are recorded once, whatever was written to it later
-    private async ValueTask<Result<long>> FirstNotes(BoardCardId card, string notes, LeaseGrant grant, CancellationToken cancellationToken)
+    // why: a card that was there keeps the notes it has. The key is the card alone, so what a call wrote once is never written again, also after a person cleared it
+    private async ValueTask<Result<long>> FirstNotes(BoardCardRow card, bool isNew, string? notes, LeaseGrant grant, CancellationToken cancellationToken)
     {
-        var set = new BoardCardDetailsSet(card, scrubber.Scrub(notes.Trim()), Priority: null, Due: null, Labels: null);
-        var entry = events.Entry(EventTypes.BoardCardDetailsSet, set, $"{EventTypes.BoardCardDetailsSet}:{card.Value}:added");
+        if (card.Archived || string.IsNullOrWhiteSpace(notes) || (!isNew && card.Notes is not null))
+        {
+            return 0L;
+        }
+
+        var set = new BoardCardDetailsSet(card.Id, scrubber.Scrub(notes.Trim()), Priority: null, Due: null, Labels: null);
+        var entry = events.Entry(EventTypes.BoardCardDetailsSet, set, $"{EventTypes.BoardCardDetailsSet}:{card.Id.Value}:added");
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : appended.Value.AlreadyRecorded ? 0L : appended.Value.Sequence;
     }

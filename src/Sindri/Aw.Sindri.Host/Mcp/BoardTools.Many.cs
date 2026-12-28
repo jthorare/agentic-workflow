@@ -19,7 +19,7 @@ internal static partial class BoardTools
     private static Tool CardAddManyTool => new()
     {
         Name = CardAddMany,
-        Description = "Add up to 50 cards to a Sindri board in one call, each with a title and notes. One card that is refused refuses the whole call: the answer names it by its place in the list and no card is added. Send the same key with the same titles again and nothing is added twice. A title is taken as it is: an issue key in it brings no issue in.",
+        Description = "Add up to 50 cards to a Sindri board in one call, each with a title and notes. One card that is refused refuses the whole call: the answer names it by its place in the list and no card is added. Send the same key with the same titles again and nothing is added twice. A repeat never changes notes that are there. A title is taken as it is: an issue key in it brings no issue in.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["board"] = BoardIdProp,

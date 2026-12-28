@@ -1009,9 +1009,9 @@ MCP gives an agent the same card work as a person, apart from the one removal ab
 An agent adds 1 to 50 cards with MCP `board_card_add_many` (`POST /sindri/board-cards/many`; there is no CLI verb). Each card has a title and, if it likes, notes. The call takes a `key` of its own and, if it likes, a `column`.
 
 - All or none: every card is checked before the first write. One refused card refuses the call, and the answer names it by its place in the list (`card 2: ...`).
-- The same key with the same titles adds nothing twice. It also changes nothing on a card that is there: not the title, not notes written since, and a removed card stays removed.
+- The same key with the same titles adds nothing twice. On a card that is there it changes no title and never changes notes that are there, and a removed card stays removed. It writes notes to such a card only when the card has none and no call with this key wrote them before.
 - A title is taken as it is. An issue key in it brings no issue in.
-- If the store fails on the way, the cards before it stay. The error says how many, and the same call adds the rest.
+- If the store fails on the way, the cards before it stay. The error says how many are on the board, and the same call finishes.
 
 The answer holds each card's id and whether this call added it.
 
