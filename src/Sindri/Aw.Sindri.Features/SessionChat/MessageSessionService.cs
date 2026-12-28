@@ -124,6 +124,7 @@ internal sealed class MessageSessionService(SessionSeats seats, ISessionTyping t
         if (send is MateSend.Draft or MateSend.NoLetters)
         {
             var (error, sent) = send == MateSend.Draft ? (SindriErrors.SessionDraft, CardReplySend.Draft) : (SindriErrors.SessionNoLetters, CardReplySend.NoLetters);
+            // why: Reason has a sentence for both of these results
             return error.With(CardReplyRefusals.Reason(sent)!);
         }
 
