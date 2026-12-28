@@ -36,9 +36,9 @@ internal sealed partial class BoardHubViewModel
 
     internal Task SetIconAsync(string? icon, CancellationToken cancellationToken)
     {
-        var clean = BoardText.Clean(icon);
+        var clean = BoardText.CleanIcon(icon);
         return SaveIdentityAsync(new SetBoardLayoutBody(Icon: clean.Length > 0 ? clean : null, SetIcon: true), "set the board icon",
-            updated => { DraftIcon = BoardText.Clean(updated.Icon); return DraftIcon.Length > 0 ? Labels.BoardSettingsIconSaved : Labels.BoardSettingsIconCleared; }, cancellationToken);
+            updated => { DraftIcon = BoardText.CleanIcon(updated.Icon); return DraftIcon.Length > 0 ? Labels.BoardSettingsIconSaved : Labels.BoardSettingsIconCleared; }, cancellationToken);
     }
 
     internal Task SaveNameAsync(CancellationToken cancellationToken)
@@ -65,13 +65,19 @@ internal sealed partial class BoardHubViewModel
         try
         {
             var updated = await _api.SetBoardLayout(url, boardId, body, cancellationToken).ConfigureAwait(true);
+            // why: another board may have been picked while this one saved: nothing said about this one goes in its fields
+            var stillShown = string.Equals(_board, boardId, StringComparison.Ordinal);
             if (updated.IsError)
             {
-                NameError = Labels.BoardActionFailed(action, updated.Error);
+                NameError = stillShown ? Labels.BoardActionFailed(action, updated.Error) : NameError;
                 return;
             }
 
-            SettingsStatus = updated.Value.Board is { } row ? okText(row) : string.Empty;
+            if (stillShown)
+            {
+                SettingsStatus = updated.Value.Board is { } row ? okText(row) : string.Empty;
+            }
+
             await Refresh(url, cancellationToken).ConfigureAwait(true);
         }
         finally

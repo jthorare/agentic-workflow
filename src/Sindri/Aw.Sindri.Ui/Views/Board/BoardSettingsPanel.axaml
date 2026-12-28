@@ -33,7 +33,7 @@
                         IsEnabled="{Binding CanSaveLayout}" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsNameSave}" />
               </Grid>
               <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.BoardSettingsIconTitle}" />
-              <ItemsControl x:Name="SettingsIconChoices" ItemsSource="{Binding IconChoices}">
+              <ItemsControl x:Name="SettingsIconChoices" ItemsSource="{Binding IconChoices}" IsEnabled="{Binding CanSaveLayout}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>

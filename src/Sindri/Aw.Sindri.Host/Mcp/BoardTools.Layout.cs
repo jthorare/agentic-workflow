@@ -20,8 +20,8 @@ internal static partial class BoardTools
     private static Tool SetIconTool { get; } = new()
     {
         Name = SetIcon,
-        Description = "Set or clear a Sindri board's icon (an emoji or short symbol, up to 16 characters; omit or pass empty string to clear).",
-        InputSchema = ContextTools.Schema(new JsonObject { ["board"] = BoardIdProp, ["icon"] = ContextTools.Property("string", "Emoji or short symbol up to 16 characters; omit or pass empty string to clear") }, required: ["board"]),
+        Description = "Set or clear a Sindri board's icon (an emoji or short symbol, up to 4 characters or emoji; omit or pass empty string to clear).",
+        InputSchema = ContextTools.Schema(new JsonObject { ["board"] = BoardIdProp, ["icon"] = ContextTools.Property("string", "Emoji or short symbol up to 4 characters or emoji; omit or pass empty string to clear") }, required: ["board"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
@@ -29,7 +29,7 @@ internal static partial class BoardTools
     {
         Name = LayoutUpdate,
         Description = "Rename a Sindri board.",
-        InputSchema = ContextTools.Schema(new JsonObject { ["board"] = BoardIdProp, ["name"] = ContextTools.Property("string", "The board's new name") }, required: ["board"]),
+        InputSchema = ContextTools.Schema(new JsonObject { ["board"] = BoardIdProp, ["name"] = ContextTools.Property("string", "The board's new name") }, required: ["board", "name"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
@@ -47,7 +47,7 @@ internal static partial class BoardTools
     {
         var refused = McpArguments.Only(LayoutUpdate, arguments, "board", "name");
         var board = McpArguments.RequiredString(LayoutUpdate, arguments, "board", "brd_0123456789abcdef");
-        var name = McpArguments.OptionalString(LayoutUpdate, arguments, "name");
+        var name = McpArguments.RequiredString(LayoutUpdate, arguments, "name", "Platform");
         return McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(name)) is { } error
             ? ValueTask.FromResult(McpResults.Failure(services, error))
             : WriteLayout(services, new SetBoardLayoutRequest(board.Value, Name: name.Value), ct);

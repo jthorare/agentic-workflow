@@ -14,8 +14,6 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubber scrubber, ICallerContextAccessor callers, TimeProvider clock)
     : IService<SetBoardLayoutRequest, BoardSettingsResponse>
 {
-    private const int MaxIcon = 16;
-
     public async ValueTask<Result<BoardSettingsResponse>> Handle(SetBoardLayoutRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -52,13 +50,16 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
         return free.IsError ? free.Error : Results.Success<string?>(name);
     }
 
-    // why: Linear triage finds its board by the name 'Triage', so a renamed one would be made a second time, without its workflows
+    // why: Linear triage takes the oldest open board named 'Triage' of any repo, so no other board may take the name, and the one that has it keeps it
     private static Error? Reserved(BoardRow board, string name)
     {
         var wasTriage = string.Equals(board.Name, TriageBoardIntake.BoardName, StringComparison.OrdinalIgnoreCase);
         var isTriage = string.Equals(name, TriageBoardIntake.BoardName, StringComparison.OrdinalIgnoreCase);
-        if (wasTriage && !isTriage) { return SindriErrors.InvalidInput.With("Linear triage finds this board by its name, so it stays Triage"); }
-        return isTriage && board.Assignee is not null ? SindriErrors.InvalidInput.With("Triage receives intake; pick another name for the Assigned to me board") : null;
+        if (wasTriage == isTriage) { return null; }
+        if (wasTriage) { return SindriErrors.InvalidInput.With("Linear triage finds this board by its name, so it stays Triage"); }
+        return SindriErrors.InvalidInput.With(board.Assignee is null
+            ? "Linear triage puts new issues on the board named Triage; pick another name"
+            : "Triage receives intake; pick another name for the Assigned to me board");
     }
 
     private Result<string?> CleanIcon(string? raw)
@@ -66,8 +67,8 @@ internal sealed class SetBoardLayoutService(BoardBindings bindings, ITextScrubbe
         var trimmed = raw?.Trim();
         if (string.IsNullOrEmpty(trimmed)) { return Results.Success<string?>(value: null); }
         var clean = scrubber.Scrub(trimmed).Trim();
-        return clean.Length is > 0 and <= MaxIcon && !clean.Any(char.IsControl)
+        return BoardIconText.IsUsable(clean)
             ? Results.Success<string?>(clean)
-            : SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"a board icon is at most {MaxIcon} characters on one line"));
+            : SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"a board icon is at most {BoardIconText.MaxElements} visible characters or emoji on one line"));
     }
 }

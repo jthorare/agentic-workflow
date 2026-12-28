@@ -141,6 +141,7 @@ internal sealed partial class SindriApiClient
     public Task<Result<BoardSettingsResult>> SetBoardLayout(Uri api, string board, SetBoardLayoutBody body, CancellationToken cancellationToken) =>
         Call<BoardSettingsResult>(api, HttpMethod.Post, BoardRoutes.Layout(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 
+    /// <inheritdoc />
     public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken) =>
         Call<BoardSettingsResult>(api, HttpMethod.Post, BoardRoutes.Settings(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new SetBoardSettingsBody(autoMove), Json)));
 
