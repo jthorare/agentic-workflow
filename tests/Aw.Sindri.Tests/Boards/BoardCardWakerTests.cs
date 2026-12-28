@@ -288,8 +288,8 @@ public sealed class BoardCardWakerTests
     {
         using var rig = await BoardWakeRig.Start();
         var card = await rig.Card();
-        rig.LiveAgent(card);
-        rig.Agents.Refuses = SindriErrors.WakeAgentUnreachable.With("busy");
+        rig.Live.HasAgent = true;
+        rig.Live.Refusal = SindriErrors.WakeAgentUnreachable.With("busy");
         var pull = rig.OnForge();
         pull.Mergeable = false;
         rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
@@ -298,7 +298,7 @@ public sealed class BoardCardWakerTests
         rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
         _ = await rig.Conflict();
 
-        var waiting = (await rig.Wakes.Open(card, rig.Token)).Value;
+        var waiting = (await rig.Wakes.Open(card, TestContext.Current.CancellationToken)).Value;
         var kept = Assert.Single(waiting);
         Assert.Equal($"conflict:{BoardWakeRig.Sha}:ba5e222", kept.EventKey);
     }
@@ -315,7 +315,7 @@ public sealed class BoardCardWakerTests
         var woken = await rig.Conflict();
 
         Assert.Equal((BoardWakeBranch.Skip, false), (woken.Branch, woken.AskAgain));
-        Assert.DoesNotContain("BranchHead", rig.Forge.Calls);
+        Assert.DoesNotContain("BranchHead", rig.Forge.Calls, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -329,7 +329,7 @@ public sealed class BoardCardWakerTests
         var woken = await rig.Conflict();
 
         Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
-        Assert.Empty((await rig.Wakes.Open(card, rig.Token)).Value);
+        Assert.Empty((await rig.Wakes.Open(card, TestContext.Current.CancellationToken)).Value);
     }
 
     [Fact]
