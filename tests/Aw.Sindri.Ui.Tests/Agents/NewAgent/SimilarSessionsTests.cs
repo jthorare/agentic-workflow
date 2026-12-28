@@ -32,6 +32,8 @@ public sealed class SimilarSessionsTests
     [InlineData("fix the utf-8 bug", "")]
     [InlineData("colour &#12; and a/b12", "")]
     [InlineData("#999", "")]
+    [InlineData("continue on fix/GH-12", "")]
+    [InlineData("#\uff11\uff12", "")]
     public void A_reference_in_the_text_finds_the_sessions_on_it(string text, string expected) =>
         Assert.Equal(expected, string.Join(',', Form(text, "sindri").Rows.Select(r => r.Ref)));
 
@@ -43,7 +45,7 @@ public sealed class SimilarSessionsTests
     public void A_session_that_is_no_longer_live_is_not_named()
     {
         var similar = new SimilarSessionsViewModel();
-        similar.Take([_board], []);
+        similar.Take([_board], [Session("s3", launch: null)]);
         similar.Check("#12", "sindri");
 
         Assert.False(similar.HasRows);
@@ -69,11 +71,81 @@ public sealed class SimilarSessionsTests
     }
 
     [Fact]
+    public void A_clone_under_another_folder_name_matches_through_its_sessions_on_the_repos_board()
+    {
+        var similar = new SimilarSessionsViewModel();
+        similar.Take([_board], [Session("s1", launch: null, repo: "sindri-work")]);
+        similar.Check("#12", "sindri-work");
+
+        Assert.Equal("claude-code/s1", Assert.Single(similar.Rows).Ref);
+    }
+
+    [Fact]
+    public void A_bare_number_names_nothing_when_two_owners_have_that_repo_name_and_no_session_tells_them_apart()
+    {
+        var similar = new SimilarSessionsViewModel();
+        similar.Take([Repo("o", "s1"), Repo("me", "s2")], [Session("s1", launch: null, repo: "x"), Session("s2", launch: null, repo: "x")]);
+        similar.Check("#12", "sindri");
+        var bare = similar.Rows.Count;
+        similar.Check("me/sindri#12", "sindri");
+
+        Assert.Equal((0, "claude-code/s2"), (bare, Assert.Single(similar.Rows).Ref));
+    }
+
+    [Fact]
+    public void A_card_key_with_its_own_repo_is_matched()
+    {
+        var board = new ComposedBoardView(_board.Board, [new BoardCardView(new BoardCardRowView("c1", "In Progress", "one", IssueKey: "o/sindri#77"), Sessions: ["s1"])], [], LeftBehind: 0);
+        var similar = new SimilarSessionsViewModel();
+        similar.Take([board], _live);
+        similar.Check("#77", "sindri");
+
+        Assert.Equal("claude-code/s1", Assert.Single(similar.Rows).Ref);
+    }
+
+    [Fact]
+    public void A_changed_ticket_changes_the_warning_and_a_typed_key_in_small_letters_counts()
+    {
+        var form = NewForm();
+        form.Similar.Take([_board], _live);
+        form.Ticket = "gh-12";
+        var first = Assert.Single(form.Similar.Rows).Ref;
+        form.Ticket = "abc-7";
+
+        Assert.Equal(("claude-code/s1", "claude-code/s2"), (first, Assert.Single(form.Similar.Rows).Ref));
+    }
+
+    [Fact]
+    public void Opening_again_drops_the_old_list_and_asks_for_a_new_one()
+    {
+        var form = NewForm();
+        form.Similar.Take([_board], _live);
+        form.Prompt = "#12";
+        var asked = 0;
+        form.SimilarStale += (_, _) => asked++;
+        form.Close();
+
+        form.Open();
+
+        Assert.Equal((false, 1), (form.Similar.HasRows, asked));
+    }
+
+    [Fact]
+    public async Task A_background_start_asks_for_a_new_list()
+    {
+        var form = NewForm();
+        var asked = 0;
+        form.SimilarStale += (_, _) => asked++;
+
+        await form.Start(background: true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, asked);
+    }
+
+    [Fact]
     public void One_press_on_a_row_closes_the_form_keeps_the_text_and_asks_for_that_session()
     {
-        var form = new NewAgentFormViewModel(
-            () => new Uri("http://127.0.0.1:7480"), new FakeNewAgentRoute(), new FakeClipboard(), [new RepoChoice("sindri", Onboarded: true)], new NewAgentDefaults(Repo: null, Agent: null), () => "act000001");
-        form.Open();
+        var form = NewForm();
         form.Similar.Take([_board], _live);
         form.Prompt = "fix #12";
         DeepLink? asked = null;
@@ -84,6 +156,20 @@ public sealed class SimilarSessionsTests
         Assert.Equal((false, "fix #12", new DeepLink(DeepLinkKind.Session, "claude-code/s1")), (form.IsOpen, form.Prompt, asked));
     }
 
+    private static NewAgentFormViewModel NewForm()
+    {
+        var form = new NewAgentFormViewModel(
+            () => new Uri("http://127.0.0.1:7480"), new FakeNewAgentRoute(), new FakeClipboard(), [new RepoChoice("sindri", Onboarded: true)], new NewAgentDefaults(Repo: null, Agent: null), () => "act000001");
+        form.Open();
+        return form;
+    }
+
+    private static ComposedBoardView Repo(string owner, string session) => new(
+        new BoardRowView("repo:" + owner + ":sindri", "sindri", [], Repo: owner + "/sindri"),
+        [new BoardCardView(new BoardCardRowView("c" + owner, "In Progress", "one", IssueKey: "GH-12"), Sessions: [session])],
+        [],
+        LeftBehind: 0);
+
     private static SimilarSessionsViewModel Form(string text, string repo)
     {
         var similar = new SimilarSessionsViewModel();
@@ -92,8 +178,8 @@ public sealed class SimilarSessionsTests
         return similar;
     }
 
-    private static SessionRowView Session(string id, string? launch) => new(
-        "claude-code/" + id, "claude-code", "Claude Code", id, IdKnown: true, "running", Asking: null, StateSource: "hook", Estimated: false, Repo: "sindri", Worktree: null,
+    private static SessionRowView Session(string id, string? launch, string repo = "sindri") => new(
+        "claude-code/" + id, "claude-code", "Claude Code", id, IdKnown: true, "running", Asking: null, StateSource: "hook", Estimated: false, Repo: repo, Worktree: null,
         new SessionHostView("tmux", "tmux", SocketKind: "default", AttachedClients: 0, Terminal: null, Session: "x", Pane: "%1", Socket: "default"),
         Lane: null, LaunchId: launch, StartedAt: null, Since: default, new SessionFocusView("none", Possible: false, Why: null), Title: "title " + id, Pid: null);
 }

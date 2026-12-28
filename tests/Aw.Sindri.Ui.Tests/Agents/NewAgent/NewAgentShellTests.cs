@@ -128,6 +128,25 @@ public sealed class NewAgentShellTests
         Assert.Equal((false, new DeepLink(DeepLinkKind.Session, running.Ref)), (shell.NewAgent.IsOpen, shell.SheetLink));
     }, Token);
 
+    [Fact]
+    public Task A_failed_setup_read_still_reads_the_running_sessions_6113() => UiThread.Run(async () =>
+    {
+        var shell = await OnAgents();
+        var running = shell.Agents.Groups.SelectMany(g => g.Rows).First();
+        _server.SeedBoards(new ComposedBoardView(
+            new BoardRowView("repo:o:sindri", "sindri", [], Repo: "o/sindri"),
+            [new BoardCardView(new BoardCardRowView("c1", "In Progress", "one", IssueKey: "ABC-7"), Sessions: [running.Row.Id])],
+            [],
+            LeftBehind: 0));
+        _server.SetupAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.InternalServerError, "SND-SETUP-001", "the setup read failed");
+        shell.NewAgent.Prompt = "take ABC-7";
+
+        await shell.OpenNewAgent(Token);
+        await ShellWait.Until(shell, () => shell.NewAgent.Similar.HasRows, Token);
+
+        Assert.Equal(running.Ref, Assert.Single(shell.NewAgent.Similar.Rows).Ref);
+    }, Token);
+
     // The first row becomes the started session: its address, id and tmux session name.
     private static void Retarget(System.Text.Json.Nodes.JsonObject list, string reference, string id, string act)
     {
