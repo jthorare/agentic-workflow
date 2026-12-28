@@ -59,6 +59,11 @@ internal sealed partial class SettingsView
     // A section that never showed has no controls to read, so a search starts by laying every one out; further letters only read.
     private void GatherShownText(SettingsViewModel settings)
     {
+        if (settings.Searching)
+        {
+            Unlight();
+        }
+
         if (!settings.Searching)
         {
             _wordsRead = false;
@@ -153,6 +158,7 @@ internal sealed partial class SettingsView
             return false;
         }
 
+        var words = TypedWords();
         _settings.Open(section);
         Dispatcher.UIThread.Post(
             () =>
@@ -160,6 +166,7 @@ internal sealed partial class SettingsView
                 var target = SettingsBody.GetVisualDescendants().OfType<InputElement>()
                     .FirstOrDefault(static c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled) ?? SelectedRow();
                 _ = target?.Focus(NavigationMethod.Tab);
+                Light(words);
             },
             DispatcherPriority.Loaded);
         return true;
