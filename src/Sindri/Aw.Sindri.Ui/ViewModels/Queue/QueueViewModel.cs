@@ -136,24 +136,14 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         Rest();
         if (ReferenceEquals(answer.Value, _answered))
         {
-            // The same view as the last read: the rows stand as they are and only their ages move on. What is missing is still made
-            // good: a catalog that came late gives the rows their actions, and a closed read that failed is asked for again.
-            if (ReferenceEquals(catalog.Listed, _shownCatalog))
-            {
-                Reage();
-            }
-            else
-            {
-                Show();
-            }
-
-            IsLoading = false;
-            await LearnClosed(url, cancellationToken).ConfigureAwait(true);
-            return;
+            Again();
+        }
+        else
+        {
+            _answered = answer.Value;
+            Apply(Hold(answer.Value));
         }
 
-        _answered = answer.Value;
-        Apply(Hold(answer.Value));
         IsLoading = false;   // after the rows are there: a waiter on the end of loading finds them
         await LearnClosed(url, cancellationToken).ConfigureAwait(true);
     }
@@ -186,16 +176,6 @@ internal sealed partial class QueueViewModel(ISindriApi api, CatalogViewModel ca
         {
             _spoken = null;
             Say(text);
-        }
-    }
-
-    // A row's age counts to now, so it moves on although the view didn't; a row raises a change only when its words change.
-    private void Reage()
-    {
-        var now = clock.GetUtcNow();
-        foreach (var row in _rows.Values)
-        {
-            row.Reage(now);
         }
     }
 

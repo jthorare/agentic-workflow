@@ -73,4 +73,28 @@ internal sealed partial class QueueViewModel
     // After a refresh: learn whether there is anything closed, so the fold is hidden when there is not.
     private Task LearnClosed(Uri url, CancellationToken cancellationToken) =>
         _closedRead && _closedAt == _idsVersion ? Task.CompletedTask : ReadClosed(url, cancellationToken);
+
+    // The same view as the last read: the rows stand as they are and only their ages move on. A catalog that came late
+    // still gives the rows their actions.
+    private void Again()
+    {
+        if (ReferenceEquals(catalog.Listed, _shownCatalog))
+        {
+            Reage();
+        }
+        else
+        {
+            Show();
+        }
+    }
+
+    // A row's age counts to now, so it moves on although the view didn't; a row raises a change only when its words change.
+    private void Reage()
+    {
+        var now = clock.GetUtcNow();
+        foreach (var row in _rows.Values)
+        {
+            row.Reage(now);
+        }
+    }
 }
