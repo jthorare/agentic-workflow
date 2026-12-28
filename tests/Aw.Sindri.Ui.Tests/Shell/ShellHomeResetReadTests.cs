@@ -22,11 +22,19 @@ public sealed class ShellHomeResetReadTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static RouteAnswer Limited(string lanes, string? resetsAt) => new(
-        HttpStatusCode.OK,
-        """{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":1,"moving":0,"snoozed":0,"done":0},"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","lastGoodRead":null,"state":\"""" + lanes + """
-            \"}],"needsYou":[{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit","facts":[],"waitsOn":"you","since":"2026-10-11T11:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"home-lanes","readAt":"2026-10-11T11:00:00Z","connection":null}
-            """ + (resetsAt is null ? string.Empty : ",\"resetsAt\":\"" + resetsAt + "\"") + "}]}");
+    private static RouteAnswer Limited(string lanes, string? resetsAt)
+    {
+        var reset = resetsAt is null ? string.Empty : ",\"resetsAt\":\"" + resetsAt + "\"";
+        return new(
+            HttpStatusCode.OK,
+            $$$"""
+            {"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":1,"moving":0,"snoozed":0,"done":0},
+            "moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","lastGoodRead":null,"state":"{{{lanes}}}"}],
+            "needsYou":[{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit","facts":[],"waitsOn":"you",
+            "since":"2026-10-11T11:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,
+            "actions":["open-session"],"source":{"name":"home-lanes","readAt":"2026-10-11T11:00:00Z","connection":null}{{{reset}}}}]}
+            """);
+    }
 
     private async Task<ShellViewModel> Connected()
     {
