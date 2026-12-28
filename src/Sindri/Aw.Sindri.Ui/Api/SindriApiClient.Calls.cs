@@ -196,12 +196,7 @@ internal sealed partial class SindriApiClient
     {
         var (_, content, tagged) = options;
         using var request = await Request(method, url, after, cancellationToken).ConfigureAwait(false);
-        if (options.IfNoneMatch is not null)
-        {
-            _ = request.Headers.TryAddWithoutValidation("If-None-Match", options.IfNoneMatch);
-        }
-
-        if (options.Content is { } content)
+        if (content is not null)
         {
             // A command's JSON body (CreateItem, CloseItem); a retry after a stale token sends it again, unchanged.
             request.Content = new ByteArrayContent(content) { Headers = { ContentType = new("application/json") } };
