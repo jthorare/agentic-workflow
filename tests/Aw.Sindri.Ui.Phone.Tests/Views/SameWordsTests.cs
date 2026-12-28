@@ -52,13 +52,18 @@ public sealed class SameWordsTests
             static t => t.IsEffectivelyVisible && string.Equals(t.Text, "Can't reach studio-mac. Tap it to try again.", StringComparison.Ordinal)));
 
     [Fact]
-    public Task The_terminal_s_chat_button_is_a_phone_button_of_a_finger_s_size() => WallScreen.OnUi(1, static async () =>
+    public Task The_three_buttons_on_a_session_s_row_fade_when_pressed() => WallScreen.OnUi(1, static async () =>
     {
         using var wall = await WallScreen.Show(40, 381);
         var chat = wall.Window.GetVisualDescendants().OfType<Button>().First(static b => b.IsEffectivelyVisible && AutomationProperties.GetName(b)?.StartsWith("Chat with ", StringComparison.Ordinal) == true);
 
-        Assert.Contains("phone", chat.Classes);
-        Assert.Equal(new Size(44, 44), chat.Bounds.Size);
+        foreach (var button in (Button[])[chat, wall.Buttons("Type")[0], wall.Buttons("Fit to phone")[0]])
+        {
+            ((IPseudoClasses)button.Classes).Set(":pressed", true);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(0.7, button.Opacity, 0.001);
+        }
     });
 
     // every row of a page draws the one arrow, so the page has one of each
@@ -78,9 +83,15 @@ public sealed class SameWordsTests
             view.Slot.Content = PhoneFixtures.Make(name);
             var window = new Window { Width = 381, Height = 678, Content = view };
             window.Show();
-            Dispatcher.UIThread.RunJobs();
-            body(window);
-            window.Close();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                body(window);
+            }
+            finally
+            {
+                window.Close();
+            }
         }
         finally
         {
