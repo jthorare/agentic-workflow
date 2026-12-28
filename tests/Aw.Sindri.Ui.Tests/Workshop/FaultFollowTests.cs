@@ -110,10 +110,24 @@ public sealed class FaultFollowTests
         Answers(PartAnswers.PayButton.Replace("\"top\":0.5", "\"top\":0.4", StringComparison.Ordinal).Replace("Pay now", "Pay in 3", StringComparison.Ordinal), view: 0);
         await Later();
         Assert.Equal(_there with { Top = 0.4 }, Place(_marking.Outline));
+        Assert.Equal("(0.300000, 0.500000, {\"id\":\"pay\",\"testId\":\"pay-now\"})", _page.Asked[^1]);
 
         Answers(PartAnswers.Named("Something else"), view: 0);
         await Later();
         Assert.Equal((true, details, false), (_marking.HasPart, _marking.Details, _marking.Outline.HasValue));
+    }
+
+    [Fact]
+    public async Task What_a_page_calls_its_part_stays_a_text_in_the_next_question()
+    {
+        Answers(PartAnswers.PayButton.Replace("\"pay\"", PartAnswers.Quoted("\"}); steal(\"</script>"), StringComparison.Ordinal), view: 0);
+        await _marking.Start(Token);
+        Assert.True(await _marking.Mark(0.3, 0.5, Token));
+
+        await Later();
+
+        Assert.DoesNotContain("steal(\"", _page.Scripts[^1], StringComparison.Ordinal);
+        Assert.Contains("\\u0022});", _page.Scripts[^1], StringComparison.Ordinal);
     }
 
     [Fact]

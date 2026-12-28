@@ -202,3 +202,14 @@ test("another address of the page is another view, and only a number of it leave
   assert.equal(typeof view("#/cart").view, "number");
   assert.ok(!JSON.stringify(view("#/cart")).includes("cart"));
 });
+
+test("a marked part is found again by its id or test id where it stands now, and only when no other part has them", () => {
+  const again = (mark, ...elements) => JSON.parse(run(`0.05, 0.05, ${JSON.stringify(mark)}`, "", ...elements));
+  const row = (top, name) => h("button", { "data-testid": "row", box: [0, top, 60, 30] }, name);
+  const moved = [h("p", { box: [0, 20, 300, 60] }, "Where it stood"), h("button", { id: "pay", "data-testid": "pay-now", box: [0, 300, 60, 30] }, "Pay")];
+  assert.equal(again({ id: "pay", testId: "pay-now" }, ...moved).name, "Pay");
+  assert.equal(again({ id: "pay", testId: "" }, ...moved).tag, "p");
+  assert.equal(again({ id: "", testId: "row" }, row(20, "One"), row(300, "Two")).name, "One");
+  assert.equal(again({ id: "", testId: "row" }, h("p", { box: [0, 20, 300, 60] }, "Text"), row(300, "Two")).name, "Two");
+  assert.equal(again({ id: "far", testId: "" }, moved[0], h("button", { id: "far", box: [0, 2000, 60, 30] }, "Out of view")).tag, "p");
+});
