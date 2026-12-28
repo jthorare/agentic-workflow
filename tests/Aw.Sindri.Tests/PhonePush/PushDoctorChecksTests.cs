@@ -74,7 +74,7 @@ public sealed class PushDoctorChecksTests
         var row = await Row(folder);
 
         Assert.Contains(cause, row.Fix, StringComparison.Ordinal);
-        Assert.Equal(string.Equals(reason, "InvalidProviderToken", StringComparison.Ordinal), row.Fix?.Contains("keyId", StringComparison.Ordinal));
+        Assert.Equal(string.Equals(reason, "InvalidProviderToken", StringComparison.Ordinal), row.Fix?.Contains("keyId", StringComparison.Ordinal) == true);
     }
 
     [Fact]

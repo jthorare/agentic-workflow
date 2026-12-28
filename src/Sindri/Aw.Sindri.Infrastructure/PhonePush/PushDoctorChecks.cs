@@ -20,7 +20,7 @@ internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refu
 
     private const string Busy = "nothing to change: Apple was busy, and the next notification tries again";
 
-    private const string Environment = "the key is for one of Apple's two services only: make a key in the Apple developer account that allows both";
+    private const string OneService = "the key is for one of Apple's two services only: make a key in the Apple developer account that allows both";
 
     // why: the reason is Apple's word or ours, and each has its own cause; a word that isn't here has no known one
     private static readonly FrozenDictionary<string, string> _fixes = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -35,8 +35,8 @@ internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refu
         ["InvalidProviderToken"] = Account,
         ["MissingProviderToken"] = Account,
         ["ExpiredProviderToken"] = Account,
-        ["BadEnvironmentKeyInToken"] = Environment,
-        ["BadEnvironmentKeyIdInToken"] = Environment,
+        ["BadEnvironmentKeyInToken"] = OneService,
+        ["BadEnvironmentKeyIdInToken"] = OneService,
         ["TooManyRequests"] = Busy,
         ["TooManyProviderTokenUpdates"] = Busy,
         ["InternalServerError"] = Busy,

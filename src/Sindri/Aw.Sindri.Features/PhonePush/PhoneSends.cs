@@ -136,7 +136,7 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
         {
             // a newer count, a revoke or an off took its place
         }
-        catch (Exception e) when (e is not OperationCanceledException)   // boundary: nobody awaits a send for its result
+        catch (Exception e) when (e is not OperationCanceledException || !stop.IsCancellationRequested)   // boundary: nobody awaits a send for its result
         {
             LogFailed(log, e.GetType().Name);   // why no message: it may name the request's path, which holds the address
         }

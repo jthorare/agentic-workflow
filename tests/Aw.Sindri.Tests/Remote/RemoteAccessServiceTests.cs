@@ -286,7 +286,7 @@ public sealed class RemoteAccessServiceTests
 
         _ = await new RevokeDeviceService(_store, _connections, Owner, Sends).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel);
 
-        Assert.Equal(["bbbb"], _push.Kept?.Select(static a => a.DeviceToken));
+        Assert.Equal("bbbb", Assert.Single(_push.Kept!).DeviceToken);
     }
 
     [Fact]
