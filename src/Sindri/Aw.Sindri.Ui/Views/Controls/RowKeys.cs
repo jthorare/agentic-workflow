@@ -221,6 +221,12 @@ internal static partial class RowKeys
             return;
         }
 
+        if (e.Key is Key.Space or Key.Enter && list is IRowKeyTarget target && target.TryToggle(current))
+        {
+            e.Handled = true;   // a head has no peek and nothing to open
+            return;
+        }
+
         if (e.Key == Key.Space)
         {
             SpaceDown(list, current);
