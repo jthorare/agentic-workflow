@@ -74,7 +74,7 @@ public interface IContextMap : IScopeProposals
     /// <returns>What the pass did, or null when there is no store file yet.</returns>
     public ValueTask<Result<StoreUpkeep?>> Upkeep(CancellationToken cancellationToken);
 
-    /// <summary>The 'context-purge' service's work: deletes expired exports and retained versions beyond the newest 100.</summary>
+    /// <summary>The 'context-purge' service's work: deletes expired exports and the retained versions nothing needs.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>What was removed.</returns>
     public ValueTask<Result<PurgeReport>> PurgeExpired(CancellationToken cancellationToken);

@@ -34,19 +34,21 @@ public sealed class PurgeMapTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Purge_keeps_every_version_that_was_current_within_the_eval_window_even_past_the_newest_100()
+    public async Task Purge_keeps_one_version_a_day_within_the_eval_window_past_the_newest_retained()
     {
         var imports = MapRetention.RetainedVersions + 10;
         for (var i = 0; i < imports; i++)
         {
             _ = await _world.ImportFixture();
-            _world.Clock.Advance(TimeSpan.FromHours(12));
+            _world.Clock.Advance(TimeSpan.FromHours(12));   // two a day, from noon
         }
 
         var report = (await _world.Map.PurgeExpired(MapWorld.None)).Value;
 
-        Assert.Equal(0, report.Versions);
-        Assert.Equal(imports, (await _world.Store.Versions(MapWorld.None)).Value.Count);
+        // v1..v9 are past the newest retained; of each day's pair the later one stays: v2, v4, v6 and v8 go
+        Assert.Equal(4, report.Versions);
+        var kept = (await _world.Store.Versions(MapWorld.None)).Value.Select(static v => v.Number).Order();
+        Assert.Equal([1, 3, 5, 7, .. Enumerable.Range(9, imports - 8)], kept);
         Assert.Equal(MapHealthState.Ok, (await _world.Map.CheckRetention(MapWorld.None)).Value.State);
     }
 
@@ -84,23 +86,24 @@ public sealed class PurgeMapTests : IDisposable
 
         var report = (await _world.Map.PurgeExpired(MapWorld.None)).Value;
 
-        Assert.Equal(0, report.Versions);
-        Assert.Equal(MapRetention.RetainedVersions + 3, (await _world.Store.Versions(MapWorld.None)).Value.Count);
+        // v2 was replaced within a minute, on the same day, so only it goes; v1 was current for 100 days and stays
+        Assert.Equal(1, report.Versions);
+        Assert.Contains((await _world.Store.Versions(MapWorld.None)).Value, static v => v.Number == 1);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Retention_health_ok_text_does_not_claim_at_most_100_versions_when_the_eval_window_keeps_more()
+    public async Task Retention_health_ok_text_does_not_claim_a_fixed_number_of_versions_when_the_eval_window_keeps_more()
     {
         for (var i = 0; i < MapRetention.RetainedVersions + 10; i++)
         {
             _ = await _world.ImportFixture();
-            _world.Clock.Advance(TimeSpan.FromHours(12));
+            _world.Clock.Advance(TimeSpan.FromDays(1));
         }
 
         var health = (await _world.Map.CheckRetention(MapWorld.None)).Value;
 
         Assert.Equal(MapHealthState.Ok, health.State);
-        Assert.DoesNotContain("at most 10", health.Detail, StringComparison.Ordinal);   // every version is kept: each was current within the 90-day window
+        Assert.DoesNotContain("at most 10", health.Detail, StringComparison.Ordinal);   // every version is kept: one a day inside the window
         Assert.Contains("90-day", health.Detail, StringComparison.Ordinal);
     }
 

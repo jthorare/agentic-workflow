@@ -20,9 +20,10 @@ public static class MapRetention
     public static TimeSpan EvalWindow { get; } = TimeSpan.FromDays(90);
 
     /// <summary>
-    /// The retained versions that nothing needs: beyond the newest <see cref="RetainedVersions"/> and not read by an as-of lookup
-    /// inside <see cref="EvalWindow"/>. A version is read for the dates from its own creation until its successor's, so one
-    /// stays while its successor was created within the window.
+    /// The retained versions that nothing needs: beyond the newest <see cref="RetainedVersions"/> and either not read by an as-of
+    /// lookup inside <see cref="EvalWindow"/> or replaced on the day it was made. A version is read for the dates from its own
+    /// creation until its successor's, so one stays while its successor was created within the window. Inside the window one
+    /// version a day (UTC) is enough: without that, a repo published many times a day fills the disk (#7277).
     /// </summary>
     /// <param name="versions">Every version.</param>
     /// <param name="now">The time now.</param>
@@ -35,7 +36,8 @@ public static class MapRetention
         return
         [
             .. readable.Select((v, i) => (Version: v, Next: i + 1 < readable.Count ? readable[i + 1] : null))
-                .Where(x => surplus.Contains(x.Version.Number) && x.Next is not null && x.Next.Created < windowStart)
+                .Where(x => surplus.Contains(x.Version.Number) && x.Next is not null
+                    && (x.Next.Created < windowStart || x.Next.Created.UtcDateTime.Date == x.Version.Created.UtcDateTime.Date))
                 .Select(x => x.Version.Number),
         ];
     }

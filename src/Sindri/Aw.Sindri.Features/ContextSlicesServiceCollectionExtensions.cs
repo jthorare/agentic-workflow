@@ -56,6 +56,7 @@ internal static class ContextSlicesServiceCollectionExtensions
             .AddScoped<IScopeProposals>(static sp => sp.GetRequiredService<IContextEngine>())
             .AddScoped<IScheduledService, ContextDocsRefreshService>()
             .AddScoped<IScheduledService, ContextPurgeService>()
+            .AddSingleton(ContextPurgeService.BuiltIn)
             .AddScoped<IScheduledService, ContextRebuildService>()
             .AddScoped<IScheduledService, ContextSyncService>()
             .AddScoped<IScheduledService, ContextSyncGapsService>()

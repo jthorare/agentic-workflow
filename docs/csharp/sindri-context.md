@@ -235,7 +235,7 @@ Spec Phase 2 and §7 (D14: one scrubber). The profile's `context.scrub.extraPatt
 - **The map's text.** Graph answers (show, neighbors, path, and the query's graph, affects, decisions and code
   sections) clean every label, wording and quote through `MapText` (S-3b). Human map text is stored as written in the
   owner-only `context.db` and cleaned on every answer; map status carries no map text. The export is the owner's raw
-  round-trip copy (0600, purged after 14 days by `context-purge` when that service is enabled; doctor `context:retention` warns otherwise) and is deliberately not scrubbed (spec §7 "Stored text").
+  round-trip copy (0600, purged after 14 days by the daily `context-purge` service; doctor `context:retention` warns otherwise) and is deliberately not scrubbed (spec §7 "Stored text").
 - **Not here: telemetry.** Telemetry's redactor stays `Redactor.Default`: log lines and spans carry codes, counts and hashes,
   never record or query text (§7), and the telemetry redactor is fixed at start while the profile changes at run time.
 
@@ -277,8 +277,8 @@ counts); the scheduled service `ContextPurgeService` (`context-purge`); doctor r
 types are in `SindriJsonContext`; the reader and the exports folder take its `JsonSerializerOptions`.
 
 **Version retention (`MapRetention.ExcessVersions(versions, now)`).** The purge deletes a `Retained` version only when it is
-beyond the newest 100 retained **and** its successor (the next Current-or-Retained version by number) was created more than
-90 days ago. A version is what an as-of read (`AsOfMapBuilder.Authored`, newest Current-or-Retained created at or before a
+beyond the newest 10 retained **and** its successor (the next Current-or-Retained version by number) was either created more
+than 90 days ago or on the same UTC day as the version itself (so inside the window one version a day stays, #7277). A version is what an as-of read (`AsOfMapBuilder.Authored`, newest Current-or-Retained created at or before a
 sample's date) returns for the dates from its own creation to its successor's, and the backtest's eval window is 90 days (the
 eval cache and report expiry), so a version replaced inside the window may still be read. No migration: `map_version.created`
 is enough. `CheckRetention` counts the same set.
