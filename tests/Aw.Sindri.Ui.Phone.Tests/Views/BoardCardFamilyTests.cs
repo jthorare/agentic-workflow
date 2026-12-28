@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -58,6 +59,34 @@ public sealed class BoardCardFamilyTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         Assert.Contains("3 of 5 done", Shown(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(""","subtasks":{"done":2,"total":5,"children":[]},"partOf":"AW-400" """, "2 of 5 subtasks done, part of AW-400")]
+    [InlineData(""","subtasks":{"done":2,"total":5,"children":[]}""", "2 of 5 subtasks done")]
+    [InlineData(""","partOf":"AW-400" """, "Part of AW-400")]
+    public Task VoiceOver_says_that_the_count_is_of_subtasks(string family, string spoken) => OnUi(async () =>
+    {
+        Card(family);
+
+        var window = await Open();
+
+        var names = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => AutomationProperties.GetName(t) ?? string.Empty);
+        Assert.Contains(spoken, names, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(""","subtasks":{"done":0,"total":0,"children":[]}""")]
+    public Task A_card_with_nothing_to_count_and_no_parent_has_no_line(string family) => OnUi(async () =>
+    {
+        Card(family);
+
+        var window = await Open();
+
+        Assert.Null(_tab.Cards[0].Family);
         window.Close();
     });
 

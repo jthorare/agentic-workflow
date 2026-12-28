@@ -32,4 +32,24 @@ public sealed partial class LargestTextScrollTests
 
         window.Close();
     });
+
+    [Fact]
+    public Task The_closed_phone_shows_the_whole_subtask_line_of_an_opened_card() => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("6d-boards-family", open: false);
+        var row = view.GetVisualDescendants().OfType<Button>().First(static b => b.IsEffectivelyVisible && b.DataContext is ListRow);
+        row.Command!.Execute(row.CommandParameter);
+        Settle();
+
+        var words = First(view, "2 of 5 done \u00B7 Part of AW-400");
+        words.BringIntoView();
+        Settle();
+        FrameFile.Save(window, "phone-card-family-largest");
+
+        var area = Area(words, window);
+        Assert.True(words.TextLayout.TextLines.Sum(static line => line.Length) >= words.Text!.Length, $"words are left out of '{words.Text}'");
+        Assert.True(area.Left >= -Edge && area.Right <= window.ClientSize.Width + Edge, $"'{words.Text}' is at {area}");
+        Assert.True(Seen(words, window).Height >= words.Bounds.Height - Edge, $"'{words.Text}' shows {Seen(words, window)}");
+        window.Close();
+    });
 }
