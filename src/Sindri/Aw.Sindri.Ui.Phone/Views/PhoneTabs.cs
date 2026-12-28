@@ -25,8 +25,10 @@ internal static class PhoneTabs
     private static BoardsViewModel Boards(PhoneTabContext context)
     {
         Func<WallTarget, IWallTerminal>? open = null;
-        void Terminal(string title, WallTarget target) => context.Show(new PhonePage(
-            title, new TerminalSheet(() => (open ??= PhoneTerminal.For(context))(target)), static () => new TerminalSheetView()));
+        // why: the session's page holds its terminal too, so only a session without a chat opens the terminal alone
+        void Terminal(string title, WallTarget target) => context.Show(target.HasChat
+            ? new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())
+            : new PhonePage(title, new TerminalSheet(() => (open ??= PhoneTerminal.For(context))(target)), static () => new TerminalSheetView()));
         return new(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou), context.Clock);
     }
 }
