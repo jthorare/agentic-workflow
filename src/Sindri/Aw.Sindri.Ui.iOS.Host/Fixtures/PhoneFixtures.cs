@@ -15,7 +15,7 @@ internal static class PhoneFixtures
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample)))), StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))), StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
@@ -53,6 +53,7 @@ internal static class PhoneFixtures
         ["8i-terminal-view-only"] = static () => CardTerminal("Retry the order export when the bucket is slow", state: "view-only"),
         ["8c-live-wall-away"] = static () => WallFixtures.Away(Home(LinkState.Connected(7415), "Wall")),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
+        ["8j-live-wall-empty"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Empty: true)),
         ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
         ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true)),
         ["10c-usage-unread"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true, Lanes: "unavailable")),
@@ -144,6 +145,16 @@ internal static class PhoneFixtures
     // What the made-up computer answers.
     private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up");
 
+    // A page over the Wall.
+    private static HomeViewModel Over(PhonePage page)
+    {
+        Action<PhonePage>? show = null;
+        var home = Home(LinkState.Connected(7415), "Wall", shows: s => show = s);
+        // why: as below
+        show!(page);
+        return home;
+    }
+
     // A card's terminal, over the tabs.
     private static HomeViewModel CardTerminal(string title, int columns = 40, string? state = null)
     {
@@ -186,7 +197,7 @@ internal static class PhoneFixtures
     // The tabs that would reach the computer draw made-up data instead.
     private static IPhoneTab? SampleTab(string label, PhoneTabContext context, Sample sample) => label switch
     {
-        "Wall" => WallFixtures.Tab(context, sample.Older),
+        "Wall" => PhoneTabs.Offer(WallFixtures.Tab(context, sample.Older, sample.Empty), context),
         "Mate" => MateFixtures.Tab(sample.Mate),
         _ => null,
     };

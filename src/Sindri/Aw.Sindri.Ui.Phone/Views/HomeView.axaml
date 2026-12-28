@@ -5,8 +5,27 @@
              xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.HomeView"
              x:DataType="vm:HomeViewModel"
+             xmlns:s="using:Aw.Sindri.Ui.Phone.Start"
              ClipToBounds="False">
+  <UserControl.DataTemplates>
+    <!-- What the Wall puts on the row of its name. -->
+    <DataTemplate x:DataType="s:StartOffer">
+      <Button Classes="phone small" MinWidth="{DynamicResource Phone.Tap}" HorizontalContentAlignment="Center" Command="{Binding Open}" AutomationProperties.Name="Start an agent">
+        <Path Width="18" Height="18" Stretch="Uniform" Stroke="{DynamicResource Brush.Link}" StrokeThickness="2" StrokeLineCap="Round" Data="M9,2 V16 M2,9 H16" />
+      </Button>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <UserControl.Styles>
+    <Style Selector="Path.cross">
+      <Setter Property="Stroke" Value="{DynamicResource Brush.Link}" />
+      <Setter Property="StrokeThickness" Value="2" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="Width" Value="{DynamicResource Phone.Icon}" />
+      <Setter Property="Height" Value="{DynamicResource Phone.Icon}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <!-- The keyboard leaves little room, and the tabs can wait until it closes. -->
     <Style Selector="v|PhoneView.typing Panel.tabs">
       <Setter Property="IsVisible" Value="False" />
@@ -129,8 +148,11 @@
       <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
         <!-- A terminal's buttons take the row's end: the name grows less there, and "Back" may show its arrow. -->
         <l:BackAndName Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <Button Classes="phone small" Command="{Binding CloseSheet}" AutomationProperties.Name="Back">
-            <l:BackFace />
+          <Button Classes="phone small" Command="{Binding CloseSheet}" AutomationProperties.Name="{Binding Sheet.Leave}">
+            <Panel>
+              <l:BackFace IsVisible="{Binding !Sheet.Closes}" />
+              <Path Classes="cross" IsVisible="{Binding Sheet.Closes}" Data="{StaticResource Icon.Close}" />
+            </Panel>
           </Button>
           <TextBlock Classes="phone-title" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Sheet.Label}" />
         </l:BackAndName>

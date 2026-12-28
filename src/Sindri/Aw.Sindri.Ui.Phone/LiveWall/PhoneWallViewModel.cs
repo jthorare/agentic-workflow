@@ -62,7 +62,15 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     public ObservableCollection<WallPane> Panes { get; } = [];
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
-    public string Message { get; private set => Set(ref field, value); } = string.Empty;
+    public string Message
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(OffersStart));
+        }
+    } = string.Empty;
 
     /// <inheritdoc />
     public void Shown(bool on)
@@ -169,6 +177,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             return;
         }
 
+        FollowStarted(read.Value.Sessions);
         _sessions = KeepingEnded(read.Value.Sessions);
         Message = _sessions.Count == 0 ? NoSessions : string.Empty;
         if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))

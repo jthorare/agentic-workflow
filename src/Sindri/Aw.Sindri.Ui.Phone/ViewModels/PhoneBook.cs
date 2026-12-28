@@ -95,6 +95,11 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     internal void NoteKeyOff(ComputerId id) => Change(id, static saved => saved with { HasKey = false, KeyMayBeThere = false });
 
+    /// <summary>Saves what is typed in the form that starts an agent on a computer.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="text">The text; an empty one forgets it.</param>
+    internal void NoteStartPrompt(ComputerId id, string text) => Change(id, saved => saved with { StartPrompt = text.Length == 0 ? null : text });
+
     /// <summary>Saves that the phone is connected to a computer.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="now">The wall clock.</param>

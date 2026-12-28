@@ -1,0 +1,198 @@
+using System.Security.Cryptography;
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
+
+namespace Aw.Sindri.Ui.Phone.Start;
+
+/// <summary>
+/// The form that starts an agent on the computer: prompt, repo, agent, worktree and Start. One of them lasts as long as the computer's tabs, so Back
+/// keeps what was typed, a start under way and a start whose answer was lost. Disposing only says that it left the screen.
+/// </summary>
+internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDisposable
+{
+    internal const int MaxPrompt = 8000;
+
+    private readonly StartPorts _ports;
+    private IReadOnlyList<StartRepoView> _repos = [];
+    private IReadOnlyList<StartAgentView> _agents = [];
+    private StartRepoView? _repo;
+    private StartAgentView? _agent;
+    private int? _listed;   // the row whose list is open
+    private bool _picked;   // by hand, since the last start: the last start's choices no longer lead
+    private bool _read;
+    private string _prompt;
+    private bool _open;
+
+    /// <summary>A form over one computer.</summary>
+    /// <param name="ports">What it needs.</param>
+    internal StartViewModel(StartPorts ports)
+    {
+        _ports = ports;
+        _actId = ports.NewActId();
+        _prompt = ports.Prompt.Read();
+        Reload = new PhoneCommand(Read);
+        Go = new PhoneCommand(Send);
+    }
+
+    /// <summary>The form of the connected computer.</summary>
+    /// <param name="context">What a tab of that computer gets.</param>
+    /// <param name="started">A start was answered.</param>
+    /// <returns>The form.</returns>
+    internal static StartViewModel For(PhoneTabContext context, Action<string, bool> started) => new(new StartPorts(
+        token => context.Api.LastStart(context.Address(), token),
+
+        // why: no token: leaving the form or the app must not cancel a start on the computer
+        request => context.Api.Start(context.Address(), request, CancellationToken.None),
+        static () => RandomNumberGenerator.GetHexString(16, lowercase: true),
+        context.Prompt,
+        started));
+
+    /// <inheritdoc />
+    public PhoneCommand Reload { get; }
+
+    /// <summary>Gets what Start, or "Check again", does.</summary>
+    public PhoneCommand Go { get; }
+
+    /// <summary>Gets or sets the first prompt; it may be empty.</summary>
+    public string Prompt
+    {
+        get => _prompt;
+        set
+        {
+            var text = value ?? string.Empty;
+            if (!string.Equals(_prompt, text, StringComparison.Ordinal))
+            {
+                Set(ref _prompt, text);
+                _ports.Prompt.Write(text);
+            }
+        }
+    }
+
+    /// <summary>Gets or sets a value indicating whether the agent gets its own worktree.</summary>
+    public bool Worktree { get; set => Set(ref field, value); }
+
+    /// <summary>Gets the repos.</summary>
+    public IReadOnlyList<StartChoice> Repos => Rows.Count > 0 ? Rows[0].Choices : [];
+
+    /// <summary>Gets the agents; one that isn't ready says why.</summary>
+    public IReadOnlyList<StartChoice> Agents => Rows.Count > 1 ? Rows[1].Choices : [];
+
+    /// <summary>Gets the card's rows that open a list: the repo's and the agent's.</summary>
+    public IReadOnlyList<StartRow> Rows { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets why there is nothing to pick from, or null.</summary>
+    public string? NoForm { get; private set; }
+
+    /// <summary>Gets a value indicating whether there are repos and agents to pick from.</summary>
+    public bool HasChoices => _repos.Count > 0 && _agents.Count > 0;
+
+    /// <summary>Gets a value indicating whether there is a button to tap: not on a computer that can't be asked.</summary>
+    public bool HasStart => HasChoices || IsUnsure;
+
+    /// <summary>Gets a value indicating whether the read failed, so it can be tried again.</summary>
+    public bool Unread { get; private set; }
+
+    /// <summary>Gets the note on the picked repo, or null.</summary>
+    public string? RepoNote => _repo is { Onboarded: false } ? StartWords.NotOnboarded : null;
+
+    /// <summary>Gets why the picked agent can't be started, or null.</summary>
+    public string? AgentNote => _agent switch
+    {
+        { Installed: false } agent => StartWords.NotInstalled(agent.Label),
+        { SignedIn: false } agent => StartWords.NotSignedIn(agent.Label),
+        _ => null,
+    };
+
+    /// <summary>Gets the command to run on the computer for the picked agent, or null.</summary>
+    public string? Command => AgentNote is not null && _agent?.SignInCommand is { Length: > 0 } command ? command : null;
+
+    /// <summary>Gets a value indicating whether the form can be changed.</summary>
+    public bool CanEdit => !IsStarting && !IsUnsure;
+
+    /// <summary>Gets a value indicating whether a tap on the button does something.</summary>
+    public bool CanStart => !IsStarting && (IsUnsure || (HasChoices && _repo is not null && _agent is { Installed: true, SignedIn: true }));
+
+    /// <summary>Gets the button's words.</summary>
+    public string ButtonLabel => IsUnsure ? StartWords.CheckAgain : StartWords.Start;
+
+    /// <summary>The form came onto the screen.</summary>
+    /// <returns>The form.</returns>
+    internal StartViewModel Opened()
+    {
+        _open = true;
+        return this;
+    }
+
+    /// <summary>The form left the screen; what it holds stays.</summary>
+    public void Dispose() => _open = false;
+
+    private async Task Read()
+    {
+        var read = await _ports.Read(CancellationToken.None).ConfigureAwait(true);
+        Unread = read.IsError && !_read;
+        if (read.IsError)
+        {
+            NoForm = _read ? NoForm : StartWords.Unread(read.Error);   // what was read before stays
+        }
+        else
+        {
+            Take(read.Value);
+        }
+
+        Changed();
+    }
+
+    private void Take(AgentLastStartView view)
+    {
+        var older = view.Repos is null || view.Agents is null;
+        _read = true;
+        (_repos, _agents) = (view.Repos ?? [], view.Agents ?? []);
+        NoForm = older ? StartWords.Older : _repos.Count == 0 ? StartWords.NoRepo : null;
+        var repo = _picked ? _repo?.Name : view.Repo;
+        var agent = _picked ? _agent?.Id : view.Agent;
+        _repo = _repos.FirstOrDefault(r => string.Equals(r.Name, repo, StringComparison.Ordinal)) ?? (_repos.Count > 0 ? _repos[0] : null);
+        _agent = _agents.FirstOrDefault(a => string.Equals(a.Id, agent, StringComparison.Ordinal))
+            ?? _agents.FirstOrDefault(static a => a is { Installed: true, SignedIn: true }) ?? (_agents.Count > 0 ? _agents[0] : null);
+        Draw();
+    }
+
+    private void Draw()
+    {
+        IReadOnlyList<StartChoice> repos = [.. _repos.Select(r => new StartChoice(
+            r.Name, Reason: null, string.Equals(r.Name, _repo?.Name, StringComparison.Ordinal), new PhoneCommand(() => Pick(r, _agent))))];
+        IReadOnlyList<StartChoice> agents = [.. _agents.Select(a => new StartChoice(
+            a.Label, StartWords.NotReady(a), string.Equals(a.Id, _agent?.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(_repo, a))))];
+        Rows =
+        [
+            new(StartWords.Repo, _repo?.Name ?? string.Empty, _listed == 0, new PhoneCommand(() => Toggle(0)), repos),
+            new(StartWords.Agent, _agent?.Label ?? string.Empty, _listed == 1, new PhoneCommand(() => Toggle(1)), agents),
+        ];
+    }
+
+    // one list at a time
+    private void Toggle(int row)
+    {
+        _listed = _listed == row || !CanEdit ? null : row;
+        Draw();
+    }
+
+    private void Pick(StartRepoView? repo, StartAgentView? agent)
+    {
+        if (CanEdit)
+        {
+            (_repo, _agent, _picked, _listed, Status) = (repo, agent, true, null, null);
+            Draw();
+            Changed();
+        }
+    }
+
+    private void Changed()
+    {
+        foreach (var name in (string[])[nameof(NoForm), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel)])
+        {
+            OnChanged(name);
+        }
+    }
+}

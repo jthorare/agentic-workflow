@@ -1,0 +1,52 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Sessions;
+
+namespace Aw.Sindri.Ui.Phone.Start;
+
+/// <summary>What the start form says.</summary>
+internal static class StartWords
+{
+    internal const string Title = "New agent";
+    internal const string Repo = "Repo";
+    internal const string Agent = "Agent";
+    internal const string Start = "Start";
+    internal const string CheckAgain = "Check again";
+    internal const string Reading = "Reading what the computer can start...";
+    internal const string Older = "Update Sindri on the computer to start agents from here.";
+    internal const string NoRepo = "Sindri knows no repo yet. Add one on the computer.";
+    internal const string NotOnboarded = "Sindri hasn't finished setting up this repo. You can still start.";
+    internal const string Starting = "Starting...";
+    internal const string MakingWorktree = "Making the worktree...";
+    internal const string Unsure = "Not sure it started.";
+    internal const string Checking = "Checking...";
+
+    internal static string Unread(Error error) => "Couldn't read what the computer can start: " + error.Message;
+
+    internal static string NotInstalled(string agent) => agent + " isn't installed on the computer.";
+
+    internal static string NotSignedIn(string agent) => agent + " isn't signed in on the computer.";
+
+    /// <summary>Says under an agent's name why it can't be started.</summary>
+    /// <param name="agent">The agent.</param>
+    /// <returns>The words, or null when it is ready.</returns>
+    internal static string? NotReady(StartAgentView agent) => agent switch
+    {
+        { Installed: false } => "Not installed on the computer",
+        { SignedIn: false } => "Not signed in on the computer",
+        _ => null,
+    };
+
+    /// <summary>Says in plain words why the computer didn't start the agent.</summary>
+    /// <param name="error">The refusal.</param>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>The words.</returns>
+    internal static string Refused(Error error, string agent) => error.Code switch
+    {
+        "SND-AGENT-012" => "The computer no longer has that repo. Pick another one.",
+        "SND-AGENT-013" => agent + " isn't ready on the computer. Sign in there, then start again.",
+        "SND-AGENT-014" => "The computer couldn't start it. Check tmux and the repo there, then try again.",
+        "SND-AGENT-017" => "The prompt is longer than 8,000 characters. Shorten it.",
+        "SND-AUTH-002" => "Sindri on the computer doesn't let this phone start agents.",
+        _ => "The computer didn't start it: " + error.Message,
+    };
+}

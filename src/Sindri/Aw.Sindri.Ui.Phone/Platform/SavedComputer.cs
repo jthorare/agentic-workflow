@@ -25,4 +25,7 @@ public sealed record SavedComputer(Computer Computer, bool HasKey = false, DateT
 
     /// <summary>Gets a value indicating whether a password went to the computer that answers here, and it hasn't proven since that it is the right one.</summary>
     public bool PasswordWentOut { get; init; }
+
+    /// <summary>Gets what is typed in the form that starts an agent there and not yet sent, or null.</summary>
+    public string? StartPrompt { get; init; }
 }
