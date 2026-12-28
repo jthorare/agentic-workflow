@@ -58,7 +58,8 @@ PY
 
 start_server() { # $1 = mode (ok|err)
   stop_server
-  SRV="$WORK/srv-$1-$RANDOM"; mkdir -p "$SRV"
+  # A new folder each time: in a reused one, the round before's port and inflight pass for this round's (#7042).
+  SRV="$(mktemp -d "$WORK/srv-$1-XXXXXX")"
   python3 "$FAKE" "$SRV" "$WORK/pub.pem" "$1" 2>"$SRV/stderr" &
   SERVER_PID=$!
   # Up to 30 s: a cold CI runner's first python3 start can take several seconds.
