@@ -20,17 +20,27 @@ public sealed partial class PrReviewReportBlock
                 break;
             }
 
-            if (ConfigValues.Text(entry["path"]) is not { } path || !shown.Contains(path) || !seen.Add(path))
+            if (Reason(entry, shown, seen) is { } reason)
             {
-                continue;
-            }
-
-            if (entry["why"] is JsonValue said && said.TryGetValue<string>(out var words) && !string.IsNullOrWhiteSpace(words))
-            {
-                reasons.Add(new Why(path, Short(words, MaxReasonCharacters)));
+                reasons.Add(reason);
             }
         }
 
         return reasons.Count > 0 ? reasons : null;
+    }
+
+    private Why? Reason(JsonObject entry, HashSet<string> shown, HashSet<string> seen)
+    {
+        if (ConfigValues.Text(entry["path"]) is not { } path || !shown.Contains(path) || !seen.Add(path))
+        {
+            return null;
+        }
+
+        if (entry["why"] is not JsonValue said || !said.TryGetValue<string>(out var words) || string.IsNullOrWhiteSpace(words))
+        {
+            return null;
+        }
+
+        return new Why(path, Short(words, MaxReasonCharacters));
     }
 }

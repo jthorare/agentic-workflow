@@ -135,16 +135,9 @@ public sealed partial class PrReviewReportBlock(IPullRequests pulls, ITextScrubb
     private static Review Smaller(Review review, Func<Review, bool> tooBig)
     {
         var listed = review.Findings.Take(MaxFindings).ToList();
-        var said = review with { Findings = listed, More = review.Findings.Count - listed.Count };
-        if (said.Reasons is { Count: > 0 } existing)
-        {
-            var reasons = existing.ToList();
-            while (reasons.Count > 0 && tooBig(said))
-            {
-                reasons.RemoveAt(reasons.Count - 1);
-                said = said with { Reasons = reasons.Count > 0 ? reasons : null };
-            }
-        }
+        var said = DropReasons(
+            review with { Findings = listed, More = review.Findings.Count - listed.Count },
+            tooBig);
 
         for (var i = listed.Count - 1; i >= 0 && tooBig(said); i--)
         {
@@ -165,6 +158,23 @@ public sealed partial class PrReviewReportBlock(IPullRequests pulls, ITextScrubb
         {
             listed.RemoveAt(listed.Count - 1);
             said = said with { More = said.More + 1 };
+        }
+
+        return said;
+    }
+
+    private static Review DropReasons(Review said, Func<Review, bool> tooBig)
+    {
+        if (said.Reasons is not { Count: > 0 } existing)
+        {
+            return said;
+        }
+
+        var reasons = existing.ToList();
+        while (reasons.Count > 0 && tooBig(said))
+        {
+            reasons.RemoveAt(reasons.Count - 1);
+            said = said with { Reasons = reasons.Count > 0 ? reasons : null };
         }
 
         return said;
