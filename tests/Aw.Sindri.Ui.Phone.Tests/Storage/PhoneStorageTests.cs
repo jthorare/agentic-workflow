@@ -1,3 +1,4 @@
+using System.Text;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
@@ -6,7 +7,6 @@ using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
-using System.Text;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Storage;
 
