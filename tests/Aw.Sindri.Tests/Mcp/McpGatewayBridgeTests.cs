@@ -98,7 +98,7 @@ public sealed class McpGatewayBridgeTests
     public async Task A_changed_tool_list_is_announced_after_the_client_initialized()
     {
         var tools = "[]";
-        var server = new FakeSindri { Delay = TimeSpan.FromMilliseconds(300), Reply = r => Json(r.Method == "initialize" ? """{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}""" : """{"jsonrpc":"2.0","id":"x","result":{"tools":""" + tools + "}}") };
+        var server = new FakeSindri { Reply = r => Json(r.Method == "initialize" ? """{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}""" : """{"jsonrpc":"2.0","id":"x","result":{"tools":""" + tools + "}}") };
         var input = new ChannelReader();
         using var output = new SharedWriter();
         var bridge = Bridge(server);
