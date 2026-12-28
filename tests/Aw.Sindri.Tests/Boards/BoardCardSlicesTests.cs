@@ -42,14 +42,14 @@ public sealed class BoardCardSlicesTests
         public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Unit.Value));
     }
 
-    private static GetBoardCardService Read(BoardCardsHarness h, ICardWakes? wakes = null)
+    private static GetBoardCardService Read(BoardCardsHarness h, ICardWakes? wakes = null, ICardSeats? seats = null)
     {
         var none = new NoCardReplies();
         var views = h.Boards.Views.Views;
         var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none, new FakeLaunchFiles());
         var composer = new OpenPrBoardComposer(views, new FakeReviewFacts(), new NoSummaries(), h.Boards.Slice.Profiles, h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
         var boards = new BoardReading(views, composer, new CardStatuses(new InMemorySessionSnapshot(), h.Boards.Slice.Clock));
-        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards, new NoCardSeat(), Microsoft.Extensions.Logging.Abstractions.NullLogger<GetBoardCardService>.Instance);
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards, seats ?? new NoCardSeat(), Microsoft.Extensions.Logging.Abstractions.NullLogger<GetBoardCardService>.Instance);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -68,6 +68,26 @@ public sealed class BoardCardSlicesTests
 
         var waiting = Assert.Single(read.Value.Reply!.Waiting!);   // why: a person's read holds the reply state, and one message waits
         Assert.Equal("11111111-1111-4111-8111-111111111111", waiting.ReplyId.Value);
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("The folder /src/app is missing, so put it back and the agent comes back by itself. Your message waits.", "The folder /src/app is missing, so put it back and the agent comes back by itself. Your message waits.")]
+    [InlineData(null, "Waiting, no agent runs. You can take the message back.")]
+    public async Task A_waiting_message_says_what_holds_its_agent_back(string? held, string note)
+    {
+        using var home = new TempHome();
+        using var database = new LedgerDatabase(new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml")), new FakeTimeProvider(KnownInstants.Epoch));
+        var queue = new SqliteCardWakes(database);
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "held"), Token)).Value.Card.Id;
+        const string message = "11111111-1111-4111-8111-111111111111";
+        Assert.True((await queue.Add(new NewCardWake(card, message, "h", "go on", "owner"), Token)).IsSuccess);
+        await h.Boards.CatchUp();
+
+        var read = await Read(h, queue, new EndedSeat(message, held)).Handle(new GetBoardCardRequest(card.Value), Token);
+
+        Assert.Equal(note, Assert.Single(read.Value.Reply!.Waiting!).Note);   // why: a person's read holds the reply state, and one message waits
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -223,7 +243,14 @@ public sealed class BoardCardSlicesTests
     {
         var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal)).ToList();
 
-        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
+        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard", "FinishColumnSkill"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
         Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
+    }
+
+    /// <summary>The seat of an ended agent with one waiting message, and what holds it.</summary>
+    private sealed class EndedSeat(string message, string? held) : ICardSeats
+    {
+        public ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<CardAgentSeat>>(new CardAgentSeat(Generation: 0, "none", "ended", "wake", Resumable: true, Queued: 1, [new CardWaitingMessage(message, "go on", "owner", KnownInstants.Epoch) { Note = held }], Refusal: null));
     }
 }

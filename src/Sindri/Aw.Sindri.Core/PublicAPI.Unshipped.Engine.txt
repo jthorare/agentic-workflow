@@ -860,3 +860,11 @@ Aw.Sindri.Core.Launches.LaunchLiveness.Stopping(Aw.Sindri.Core.Launch.LaunchId l
 Aw.Sindri.Core.Launches.LaunchLiveness.IsStopping(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launch.IMemoryRoom
 Aw.Sindri.Core.Launch.IMemoryRoom.Waits(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Boards.CardAgentSeat.BackgroundSince.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.CardAgentSeat.BackgroundSince.init -> void
+Aw.Sindri.Core.Launches.ILaunchFiles.OwnWorkSince(Aw.Sindri.Core.Launch.LaunchId launch) -> System.DateTimeOffset?
+Aw.Sindri.Core.Launches.LaunchFacts.WithOwnWork(Aw.Sindri.Core.Sessions.SessionRow! row) -> Aw.Sindri.Core.Sessions.SessionRow!
+Aw.Sindri.Core.Sessions.OwnWorkWords
+static Aw.Sindri.Core.Sessions.OwnWorkWords.After(System.DateTimeOffset? since) -> string!
+Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void

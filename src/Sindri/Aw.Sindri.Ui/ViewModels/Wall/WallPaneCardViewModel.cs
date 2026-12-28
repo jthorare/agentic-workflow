@@ -189,7 +189,7 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     /// <summary>Status word for screen readers and header dot.</summary>
     public string StateLabel =>
         IsTakenOver ? "Taken over"
-        : IsGone ? "Gone"
+        : IsGone ? Labels.TerminalEnded
         : IsReconnecting ? "Reconnecting"
         : IsWaiting ? "Waiting"
         : string.Equals(SessionState, "running", StringComparison.OrdinalIgnoreCase) ? "Running"

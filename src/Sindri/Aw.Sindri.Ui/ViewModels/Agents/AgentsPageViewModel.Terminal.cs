@@ -261,23 +261,9 @@ internal sealed partial class AgentsPageViewModel
 #pragma warning restore CA2000
         var session = new TerminalSession(connector, Terminal, grid => DrawFrame?.Invoke(grid));
         (_sessionEnds, _session) = (ends, session);
-        Prime(session);
+        TerminalSocketOps.Prime(session, _fit, _attention);
 
         _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, dial.Provider, dial.Id, _fit?.Cols ?? DefaultCols, _fit?.Rows ?? DefaultRows), ends.Token);
-    }
-
-    // What the pane already knew before this socket opened goes out after ready: its attention, and its fit (Serve ignores the hello's size).
-    private void Prime(TerminalSession session)
-    {
-        if (_attention is { } attention)
-        {
-            _ = session.Attend(attention, CancellationToken.None);
-        }
-
-        if (_fit is { } fit)
-        {
-            _ = session.FitSize(fit.Cols, fit.Rows, CancellationToken.None);
-        }
     }
 
     private void StopSession()

@@ -51,7 +51,11 @@ internal sealed class NoWakes : ICardWakes
 
     public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Kept ?? (Added.Find(w => string.Equals(w.Request, request, StringComparison.Ordinal)) is { } added ? Of(added) : null)));
+    /// <summary>The lines a read by id answers, ahead of <see cref="Kept"/>.</summary>
+    public IList<CardWake> Lines { get; } = [];
+
+    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success(Lines.FirstOrDefault(l => l.Request == request) ?? Kept ?? (Added.Find(w => string.Equals(w.Request, request, StringComparison.Ordinal)) is { } added ? Of(added) : null)));
 
     /// <summary>The message a look for one request finds; none by default.</summary>
     public CardWake? Kept { get; set; }
