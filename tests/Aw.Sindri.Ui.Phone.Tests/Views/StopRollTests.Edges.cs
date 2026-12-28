@@ -18,6 +18,7 @@ public sealed partial class StopRollTests
     [InlineData(866, false)]
     public Task A_flick_into_the_end_of_a_list_leaves_the_next_tap_alone(double width, bool bottom) => OnUi(() =>
     {
+        using var clock = new Frozen();
         using var phone = Lists(width);
         var scroller = phone.Button("left 0").FindAncestorOfType<ScrollViewer>()!;
         var end = bottom ? scroller.Extent.Height - scroller.Viewport.Height : 0;
@@ -66,8 +67,6 @@ public sealed partial class StopRollTests
     [InlineData(false)]
     public Task A_coast_in_a_page_that_was_left_swallows_no_tap_on_return(bool hidden) => OnUi(() =>
     {
-        // the clock stands, so that only the end of the coast can make the list stand
-        using var clock = new Frozen();
         using var phone = Lists(381);
         var page = (Control)phone.View.Slot.Content!;
         var button = phone.Button("left 2");

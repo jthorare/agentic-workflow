@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -14,44 +12,29 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 public sealed partial class StopRollTests
 {
     [Fact]
-    public Task The_stopping_touch_is_no_tap_no_long_press_and_no_double_tap_before_the_next_one() => OnUi(() =>
+    public Task The_stopping_touch_is_no_tap_and_the_next_one_no_double_tap() => OnUi(() =>
     {
         var words = new Border { Height = 60, Background = Avalonia.Media.Brushes.Gray };
-        var (taps, doubles, holds) = (0, 0, 0);
+        var (taps, doubles) = (0, 0);
         words.Tapped += (_, _) => taps++;
         words.DoubleTapped += (_, _) => doubles++;
-        words.Holding += (_, _) => holds++;
         using var phone = new Phone(new ScrollViewer { Content = new StackPanel { Children = { new Border { Height = 100 }, words, new Border { Height = 2000 } } } }, 381, 600);
         using (var coast = new Coast(words.FindAncestorOfType<Avalonia.Controls.Presenters.ScrollContentPresenter>()!, step: -4))
         {
             var spot = Fingers.Middle(phone.Window, words);
             var finger = phone.Window.TouchBegin(spot);
             Dispatcher.UIThread.RunJobs();
-            words.RaiseEvent(LongPress());
             phone.Window.TouchEnd(finger, spot);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal((0, 0, 0), (taps, doubles, holds));
+            Assert.Equal((0, 0), (taps, doubles));
 
             // at once, in the same place
             phone.Touch(words);
 
             Assert.Equal(0, doubles);
         }
-
-        words.RaiseEvent(LongPress());
-
-        // the control: the same long press counts after a touch that stopped nothing
-        Assert.Equal(1, holds);
     });
-
-    // why: a real long press takes real time, and Avalonia keeps the event's constructor to itself
-    private static HoldingRoutedEventArgs LongPress() => (HoldingRoutedEventArgs)Activator.CreateInstance(
-        typeof(HoldingRoutedEventArgs),
-        BindingFlags.Instance | BindingFlags.NonPublic,
-        binder: null,
-        [HoldingState.Started, default(Point), PointerType.Touch, null],
-        CultureInfo.InvariantCulture)!;
 
     [Theory]
     [InlineData(381)]

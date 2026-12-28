@@ -91,12 +91,11 @@ public sealed partial class StopRollTests
     [Fact]
     public Task A_list_that_only_creeps_takes_the_touch_as_any_other() => OnUi(() =>
     {
-        using var clock = new Frozen();
         using var phone = Lists(381);
         var button = phone.Button("left 2");
 
         using var coast = new Coast(Phone.Roller(button));
-        clock.Time.Advance(TimeSpan.FromSeconds(2));
+        coast.Age(TimeSpan.FromSeconds(2));
         phone.Touch(button);
 
         Assert.Equal(1, phone.Clicks);

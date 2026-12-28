@@ -32,7 +32,6 @@ public sealed partial class StopRollTests
         return new Phone(new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { left, right } }, width, 600);
     }
 
-    // why: the age of a coast decides whether it still counts as rolling, and a slow machine must not decide that
     private sealed class Frozen : IDisposable
     {
         private readonly TimeProvider _real = CoastGuard.Clock;
@@ -86,14 +85,17 @@ public sealed partial class StopRollTests
         private readonly TimedFinger _finger = new();
         private readonly ScrollContentPresenter _list;
 
-        internal Coast(ScrollContentPresenter list, double step = -8, int moves = 10, bool sideways = false)
+        // why: the age of a coast decides whether it still counts as rolling, and a slow machine must not decide that
+        private readonly Frozen _clock = new();
+
+        internal Coast(ScrollContentPresenter list, double step = -8, int moves = 10, bool sideways = false, double drift = 0)
         {
             _list = list;
-            (_finger.CanHorizontallyScroll, _finger.CanVerticallyScroll) = (sideways, !sideways);
+            (_finger.CanHorizontallyScroll, _finger.CanVerticallyScroll) = (sideways || drift != 0, !sideways);
             var coasting = false;
             list.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
             list.GestureRecognizers.Add(_finger);
-            _finger.Drag(list, Enumerable.Range(1, moves).Select(i => sideways ? new Point(i * step, 0) : new Point(0, i * step)));
+            _finger.Drag(list, Enumerable.Range(1, moves).Select(i => sideways ? new Point(i * step, 0) : new Point(i * drift, i * step)));
             list.AddHandler(InputElement.ScrollGestureEndedEvent, (_, _) => Ended++, handledEventsToo: true);
             Assert.True(coasting, "the list was not left rolling");
             Fingers.Draw((Window)TopLevel.GetTopLevel(list)!);
@@ -101,7 +103,13 @@ public sealed partial class StopRollTests
 
         internal int Ended { get; private set; }
 
+        internal void Age(TimeSpan by) => _clock.Time.Advance(by);
+
         // a press ends a coast that still runs
-        public void Dispose() => _finger.Drag(_list, []);
+        public void Dispose()
+        {
+            _finger.Drag(_list, []);
+            _clock.Dispose();
+        }
     }
 }
