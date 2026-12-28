@@ -41,7 +41,7 @@
         </StackPanel>
       </Border>
 
-      <Border x:Name="IssueDiscard" Classes="card" IsVisible="{Binding IsConfirmingDiscard}">
+      <Border x:Name="IssueDiscard" Classes="asks card" IsVisible="{Binding IsConfirmingDiscard}">
         <StackPanel Spacing="8">
           <Border AutomationProperties.Name="{Binding DiscardHeading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="body-strong" Text="{Binding DiscardHeading}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />

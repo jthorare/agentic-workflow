@@ -51,7 +51,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <Border x:Name="PinSeveralDiscardAsk" Classes="card" IsVisible="{Binding IsConfirmingDiscard}">
+      <Border x:Name="PinSeveralDiscardAsk" Classes="asks card" IsVisible="{Binding IsConfirmingDiscard}">
         <StackPanel Spacing="8">
           <TextBlock Classes="body" Text="{Binding DiscardQuestion}" TextWrapping="Wrap" AutomationProperties.Name="{Binding DiscardQuestion}" />
           <StackPanel Orientation="Horizontal" Spacing="8">

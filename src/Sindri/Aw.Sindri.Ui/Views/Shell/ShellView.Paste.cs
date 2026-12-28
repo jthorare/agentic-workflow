@@ -6,8 +6,8 @@ using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Agents;
-using Aw.Sindri.Ui.Views.Board;
 using Aw.Sindri.Ui.Views.Terminal;
+using Aw.Sindri.Ui.Views.Work;
 using Aw.Sindri.Ui.Views.Workshop;
 
 namespace Aw.Sindri.Ui.Views.Shell;
@@ -32,11 +32,11 @@ internal sealed partial class ShellView
         && target?.GetSelfAndVisualAncestors().Any(TakesKeys) != true;
 
     private static bool TakesKeys(Visual visual) =>
-        visual is TextBox or WebSurface or TerminalView or EmbeddedTerminalPane or MenuBase or MenuItem or FlyoutPresenter;
+        visual is TextBox or WebSurface or TerminalView or EmbeddedTerminalPane or WallPaneCard or MenuBase or MenuItem or FlyoutPresenter;
 
+    // a view that asks before it does something carries the class "asks"
     private bool Asking() =>
-        BuiltOrNull<Border>("WorkflowDeleteConfirm") is { IsEffectivelyVisible: true }
-        || this.GetVisualDescendants().OfType<BoardAdvanceQuestion>().Any(static question => question.IsEffectivelyVisible);
+        this.GetVisualDescendants().OfType<Control>().Any(static view => view.Classes.Contains("asks") && view.IsEffectivelyVisible);
 
     private Task<string?> ReadClipboard() => TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard ? clipboard.TryGetTextAsync() : Task.FromResult<string?>(null);
 

@@ -65,7 +65,7 @@
           <Button x:Name="TodoNoteChange" Classes="command-control" Content="{Binding Text.Change}" IsEnabled="{Binding !IsBusy}" Click="OnChange" AutomationProperties.Name="{Binding Text.Change}" />
           <Button x:Name="TodoNoteStop" Classes="command-control" Content="{Binding Text.Stop}" IsEnabled="{Binding !IsBusy}" Click="OnAskStop" AutomationProperties.Name="{Binding Text.Stop}" />
         </StackPanel>
-        <StackPanel x:Name="TodoNoteStopBox" Orientation="Horizontal" Spacing="{StaticResource Space.SM}" IsVisible="{Binding IsConfirmingStop}">
+        <StackPanel Classes="asks" x:Name="TodoNoteStopBox" Orientation="Horizontal" Spacing="{StaticResource Space.SM}" IsVisible="{Binding IsConfirmingStop}">
           <TextBlock x:Name="TodoNoteStopAsk" Classes="caption" Text="{Binding StopAskText}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="{Binding StopAskText}" />
           <Button x:Name="TodoNoteKeep" Classes="command-control" Content="{Binding Text.Keep}" Click="OnKeepSyncing" AutomationProperties.Name="{Binding Text.Keep}" />
           <Button x:Name="TodoNoteStopConfirm" Classes="command-control destructive" Content="{Binding Text.Stop}" IsEnabled="{Binding !IsBusy}" Click="OnStop" AutomationProperties.Name="{Binding Text.Stop}" />
