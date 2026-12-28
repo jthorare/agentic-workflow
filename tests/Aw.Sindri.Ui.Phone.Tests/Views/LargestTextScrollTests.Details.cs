@@ -35,6 +35,25 @@ public sealed partial class LargestTextScrollTests
     });
 
     [Fact]
+    public Task The_closed_phone_shows_the_whole_list_row_of_a_hands_off_urgent_and_overdue_card() => OnUi(Largest, () =>
+    {
+        var (window, view) = Open("6e-boards-details", open: false);
+        var words = view.GetVisualDescendants().OfType<TextBlock>()
+            .Single(static t => t.IsEffectivelyVisible && t.Text?.Contains("Hands-off", StringComparison.Ordinal) == true);
+        words.BringIntoView();
+        Settle();
+        FrameFile.Save(window, "phone-card-row-largest");
+
+        Assert.Contains("urgent priority", words.Text, StringComparison.Ordinal);
+        Assert.Contains("Overdue: 2020-01-31", words.Text, StringComparison.Ordinal);
+        var area = Area(words, window);
+        Assert.True(words.TextLayout.TextLines.Sum(static line => line.Length) >= words.Text!.Length, $"words are left out of '{words.Text}'");
+        Assert.True(area.Left >= -Edge && area.Right <= window.ClientSize.Width + Edge, $"'{words.Text}' is at {area}");
+        Assert.True(Seen(words, window).Height >= words.Bounds.Height - Edge, $"'{words.Text}' shows {Seen(words, window)}");
+        window.Close();
+    });
+
+    [Fact]
     public Task The_closed_phone_shows_the_whole_subtask_line_of_an_opened_card() => OnUi(Largest, () =>
     {
         var (window, view) = Open("6d-boards-family", open: false);

@@ -54,6 +54,8 @@ public sealed class BoardCardDetailsTests : IDisposable
     [InlineData("Done", ""","handsOff":true """, "Hands-off")]
     [InlineData("To Do", ""","due":"Due: yesterday" """, "Overdue: yesterday")]
     [InlineData("To Do", ""","due":"due 2000-01-01" """, "Overdue: 2000-01-01")]
+    [InlineData("To Do", ""","due":"due 2099-01-01" """, "due 2099-01-01")]
+    [InlineData("Done", ""","due":"due 2000-01-01" """, "due 2000-01-01")]
     public Task The_card_says_what_was_saved_on_it(string column, string fields, string said) => OnUi(async () =>
     {
         Card(column, fields);
@@ -96,7 +98,7 @@ public sealed class BoardCardDetailsTests : IDisposable
     [InlineData(""","priority":"High","due":"2000-01-01","labels":"api, ops" """, "high priority \u00B7 Overdue: 2000-01-01")]
     [InlineData(""","priority":"High","due":"2099-01-01","labels":"a, b, c, d" """, "high priority")]
     [InlineData(""","priority":"High","handsOff":true """, "Hands-off \u00B7 high priority")]
-    public Task The_list_row_keeps_the_priority_and_an_overdue_date_only(string fields, string row) => OnUi(async () =>
+    public Task The_list_row_keeps_only_the_hands_off_mark_the_priority_and_an_overdue_date(string fields, string row) => OnUi(async () =>
     {
         Card("To Do", fields);
 
@@ -115,9 +117,22 @@ public sealed class BoardCardDetailsTests : IDisposable
         Assert.Equal("high priority", ((IListed)_tab.Cards[0]).Summary);
     });
 
+    [Fact]
+    public Task The_list_row_of_a_done_card_leaves_out_the_hands_off_mark() => OnUi(async () =>
+    {
+        Card("Done", ""","priority":"High","handsOff":true """);
+
+        await _tab.Load();
+
+        Assert.Equal("high priority", ((IListed)_tab.Cards[0]).Summary);
+    });
+
     [Theory]
     [InlineData("High priority", "warning")]
     [InlineData("Urgent Priority", "error")]
+    [InlineData("priority: high", "warning")]
+    [InlineData("High-priority", "warning")]
+    [InlineData("priority: urgent", "error")]
     public Task A_priority_saved_with_the_word_keeps_its_colour(string saved, string colour) => OnUi(async () =>
     {
         Card("To Do", $""","priority":"{saved}" """);
@@ -126,6 +141,21 @@ public sealed class BoardCardDetailsTests : IDisposable
 
         var chip = Assert.Single(window.GetVisualDescendants().OfType<Border>(), static b => b.IsEffectivelyVisible && b.Classes.Contains("chip"));
         Assert.Contains(colour, chip.Classes, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("not high priority")]
+    [InlineData("highway")]
+    public Task Words_that_only_hold_high_get_no_colour(string saved) => OnUi(async () =>
+    {
+        Card("To Do", $""","priority":"{saved}" """);
+
+        var window = await Open();
+
+        var chip = Assert.Single(window.GetVisualDescendants().OfType<Border>(), static b => b.IsEffectivelyVisible && b.Classes.Contains("chip"));
+        Assert.DoesNotContain("warning", chip.Classes, StringComparer.Ordinal);
+        Assert.DoesNotContain("error", chip.Classes, StringComparer.Ordinal);
         window.Close();
     });
 

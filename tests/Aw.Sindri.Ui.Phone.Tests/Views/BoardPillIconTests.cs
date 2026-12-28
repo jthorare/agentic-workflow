@@ -40,7 +40,7 @@ public sealed class BoardPillIconTests : IDisposable
     [InlineData("\U0001F680", "\U0001F680 Sprint")]
     [InlineData("QA", "QA Sprint")]
     [InlineData("\U0001F468\u200D\U0001F469\u200D\U0001F467", "\U0001F468\u200D\U0001F469\u200D\U0001F467 Sprint")]
-    public Task The_icon_stands_before_the_name_and_only_the_name_is_spoken(string icon, string drawn) => OnUi(async () =>
+    public Task The_icon_stands_before_the_name_and_is_not_spoken(string icon, string drawn) => OnUi(async () =>
     {
         Boards(Row("brd_1", "Sprint", icon), Row("brd_2", "Later", icon: null));
 
@@ -136,6 +136,19 @@ public sealed class BoardPillIconTests : IDisposable
         var pills = await Pills(columns: true);
 
         Assert.Equal(["Sprint, selected", "Later", "To Do 0, selected"], Spoken(pills), StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task The_open_PRs_left_behind_pill_is_said_as_selected_and_no_column_pill_is() => OnUi(async () =>
+    {
+        _sindri.On("GET /sindri/boards/brd_1", """{"boards":null,"board":{"board":{"id":"brd_1","name":"Sprint","columns":["To Do"]},"cards":[],"prOnly":[{"column":"To Do","pr":{"pr":"o/r#4","title":"Old one","author":null,"url":null,"draft":false,"review":null,"ci":null,"conflict":null,"updatedAt":"2026-01-01T00:00:00Z","radar":"stale_idle"}}],"leftBehind":1}}""");
+        Boards(Row("brd_1", "Sprint", icon: null));
+        await _tab.Load();
+
+        await _tab.LeftBehind!.Open.Run();
+        var pills = await Pills(columns: true);
+
+        Assert.Equal(["To Do 0", "PRs left behind 1, selected"], Spoken(pills), StringComparer.Ordinal);
     });
 
     private static IEnumerable<string> Drawn(List<Button> pills) => pills.Select(static p => p.Content as string ?? string.Empty);
