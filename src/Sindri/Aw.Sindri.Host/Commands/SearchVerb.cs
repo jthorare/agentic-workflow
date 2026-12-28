@@ -77,7 +77,7 @@ internal sealed class SearchVerb(ControlPlaneClient client, Output output, Func<
     internal static string Text(SearchResponse found)
     {
         ArgumentNullException.ThrowIfNull(found);
-        var text = new StringBuilder(found is { PullRequests.Count: 0, Issues.Count: 0 } ? "nothing found\n" : string.Empty);
+        var text = new StringBuilder(found is { PullRequests.Count: 0, Issues.Count: 0, Failed.Count: 0 } ? "nothing found\n" : string.Empty);
         foreach (var pull in found.PullRequests)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"{SafeLine(pull.Repo)}#{pull.Number}  {SafeLine(pull.Title)}");
@@ -93,5 +93,6 @@ internal sealed class SearchVerb(ControlPlaneClient client, Output output, Func<
         return (found.Failed.Count == 0 ? text : text.Append("could not read: ").AppendJoin(", ", found.Failed).Append('\n')).ToString();
     }
 
-    private static string SafeLine(string text) => SafeText.Line(SafeText.Escape(text), 600);
+    // why: the server already cuts titles; this limit is above what one of them can grow to when escaped, so a fence keeps its closing tag
+    private static string SafeLine(string text) => SafeText.Line(SafeText.Escape(text), 4000);
 }

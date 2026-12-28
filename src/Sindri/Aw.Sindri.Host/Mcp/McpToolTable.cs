@@ -22,10 +22,10 @@ internal static class McpToolTable
     private static readonly IReadOnlyList<Tool> _tools = [ContextTools.QueryTool, ContextTools.SourcesTool, ContextTools.LensesTool, ConceptTools.Tool, PageTools.Tool, GraphTools.NodeTool, GraphTools.NeighborsTool,
         SindriTools.StatusTool, SindriTools.QueueTool, SindriTools.ItemTool, SindriTools.TimelineTool, SindriTools.PendingDecisionsTool, SindriTools.JobTool, SindriTools.ProjectsTool, SindriTools.RequestTool, SindriTools.HandoffTool, SindriTools.TodosTool, SindriTools.TodoTool, .. BoardTools.All, .. MateTools.All, .. ConnectionTools.All, .. MemoryTools.All, WorkSearchTool.Tool, .. WorkflowReadTools.All, .. WorkflowTools.All, WorkflowAnswerTool.Tool, WorkflowWaitTool.Tool, WorkflowCallTool.Tool, BindAgentTool.Tool, .. ResourceTools.All, .. WorktreeTools.All, PrWaitTool.Tool, .. AgentTools.All, .. ToolkitTools.Management];
 
-    // why: the context and graph tools read one repo's map and the worktree_* tools act on one repo's worktrees (D13); the sindri_* tools answer for every repo, as the same call does for a human
+    // why: the context and graph tools read one repo's map and the worktree_* tools act on one repo's worktrees (D13); the sindri_* tools answer for every repo, as the same call does for a human; work_search finds only what the session's repo may read, and without one it would answer empty
     private static readonly FrozenSet<string> _repoScoped = FrozenSet.Create(StringComparer.Ordinal,
         ContextTools.Query, ContextTools.Sources, ContextTools.Lenses, ConceptTools.Name, PageTools.Name, GraphTools.Node, GraphTools.Neighbors,
-        WorktreeTools.Create, WorktreeTools.List, WorktreeTools.Release);
+        WorktreeTools.Create, WorktreeTools.List, WorktreeTools.Release, WorkSearchTool.Name);
 
     /// <summary>
     /// The nine tools the compact surface lists (Executor MCP layer, PR 2): the ones an agent uses every session. Every other tool stays callable by name, so Executor's lazy
