@@ -16,10 +16,10 @@ internal static class PairedDeviceSql
     internal const string SelectDeviceWithoutPush = Columns + ", 0 FROM paired_devices";
 
     // why: the revoke test sits in the UPDATE, so an address that lost a race with a revoke is not stored
-    internal const string SetPush = "UPDATE paired_devices SET push_token = $token, push_environment = $environment WHERE id = $id AND revoked_at IS NULL";
+    internal const string SetPush = "UPDATE paired_devices SET push_token = $token, push_environment = $environment, push_given_at = $at WHERE id = $id AND revoked_at IS NULL";
 
     internal const string Revoke =
-        "UPDATE paired_devices SET revoked_at = $now, revoked_by = $by, push_token = NULL, push_environment = NULL WHERE id = $id AND revoked_at IS NULL";
+        "UPDATE paired_devices SET revoked_at = $now, revoked_by = $by, push_token = NULL, push_environment = NULL, push_given_at = NULL WHERE id = $id AND revoked_at IS NULL";
 
     // why: the test "still unused, not replaced and unexpired" sits in the UPDATE itself, so two attempts with the same code can't both change the row (specs/tla/RemotePairing, gaps/ReadThenConsume)
     internal const string Consume =
