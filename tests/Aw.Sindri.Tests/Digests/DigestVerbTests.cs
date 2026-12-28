@@ -1,7 +1,9 @@
 using System.Net;
+using Aw.Context.Core.Trust;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Digests;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetDigest;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
@@ -62,6 +64,22 @@ public sealed class DigestVerbTests : IDisposable
         Assert.DoesNotContain('\u001b', text);
     }
 
+    // why: 70 zero-width characters stay under the limit once escaped but not with the fence around them; 100 pass it on their own
+    [Theory]
+    [InlineData(70)]
+    [InlineData(100)]
+    public void A_long_fenced_title_or_project_is_cut_inside_its_fence(int hidden)
+    {
+        var title = new string('\u200B', hidden) + "end";
+
+        var text = DigestVerb.Text(Delivered(Fenced(title), Fenced(title)));
+
+        var line = Fenced(SafeText.Line(SafeText.Escape(title), 600));
+        Assert.Contains("\n" + line + "\n  decision  " + line + "  (new)  item/ITM-1\n", text, StringComparison.Ordinal);
+    }
+
+    private static string Fenced(string text) => UntrustedFence.Wrap("sindri:digest", author: null, text);
+
     [Theory]
     [InlineData(true, new[] { "digest", "--json", "--fence" }, "/sindri/digest?fence=1")]
     [InlineData(false, new[] { "digest", "--json" }, "/sindri/digest?fence=1")]
@@ -80,12 +98,12 @@ public sealed class DigestVerbTests : IDisposable
         Assert.Equal(expectedPath, call.Path + call.Query);
     }
 
-    private static GetDigestResponse Delivered(string decision = "Which one?")
+    private static GetDigestResponse Delivered(string decision = "Which one?", string project = "web")
     {
         var at = DigestRig.At("2026-06-01T09:00:00Z");
         DigestGroup[] groups =
         [
-            new("web", [new DigestEntry("a", decision, Repo: null, at, "item/ITM-1", New: true)], [], []),
+            new(project, [new DigestEntry("a", decision, Repo: null, at, "item/ITM-1", New: true)], [], []),
             new(Project: null, [], [new DigestEntry("f", "index-sync failed", Repo: null, at, "service/index-sync", New: false, Failures: 3)],
                 [new DigestEntry("workflow:nightly", "Workflow nightly works again", Repo: null, at, "workflow/nightly", New: true)]),
         ];
