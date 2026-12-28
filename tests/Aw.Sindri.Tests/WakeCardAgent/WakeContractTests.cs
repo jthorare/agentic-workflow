@@ -53,7 +53,7 @@ public sealed class WakeContractTests
     {
         var store = new FakeStandingInstructions();
         _ = await store.Write(board: null, "Use tabs.", baseVersion: null, Token);
-        _ = await store.Write(BoardId.From("brd-1"), "Use spaces.", Token);
+        _ = await store.Write(BoardId.From("brd-1"), "Use spaces.", baseVersion: null, Token);
 
         var brief = (await new DefaultCardMateBrief(new OneCard("A card"), store).For(_card, new CardWakeCause("owner", EventKey: null, "go"), Token)).Value;
 
