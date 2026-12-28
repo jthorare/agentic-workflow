@@ -19,7 +19,7 @@ lacks() { case "$2" in *"$3"*) echo "not ok - $1"; echo "  unexpected: $3"; fail
 unset TMUX TMUX_PANE AW_DRY_RUN AW_DEPS_OS
 # Nothing here may install a package: every run of install-tmux.sh keeps this, except the one with a fake brew.
 export AW_NO_SYSTEM_INSTALL=1
-if ! command -v tmux >/dev/null 2>&1; then echo "ok - # SKIP tmux is not installed"; exit 0; fi
+if ! command -v tmux >/dev/null 2>&1; then echo "SUITE SKIPPED: tmux is not installed"; exit 0; fi
 
 # The physical path: tmux reports a pane's folder with symlinks resolved (on macOS /var is /private/var), and the config
 # only writes ~ when that starts with $HOME.

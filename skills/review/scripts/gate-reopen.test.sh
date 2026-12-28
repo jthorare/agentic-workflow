@@ -19,7 +19,7 @@ same() { if [ "$2" = "$3" ]; then ok; else bad "$1: got '$2', want '$3'"; fi; } 
 holds() { if grep -qF -- "$3" <<< "$2"; then ok; else bad "$1: '$3' not in: $2"; fi; } # name, text, fixed string
 need() { if [ "$2" != "$3" ]; then bad "setup, $1: got '$2', want '$3'"; fi; } # like same, for the setup of a row: not counted
 doc_has() { if grep -qF -- "$3" "$SKILLS/$2"; then ok; else bad "$1: '$3' not in $2"; fi; } # name, file, fixed string
-if ! command -v jq > /dev/null 2>&1; then echo "SKIP: gate-reopen.sh rows (no jq on PATH)"; exit 0; fi
+if ! command -v jq > /dev/null 2>&1; then echo "SUITE SKIPPED: gate-reopen.sh rows (no jq on PATH)"; exit 0; fi
 
 new_repo() {
   mkdir -p "$T/$1" && cd "$T/$1"

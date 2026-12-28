@@ -4,6 +4,10 @@
 # new suite can't be missed by a glob; a suite is skipped only through EXCLUDED below,
 # with its reason.
 #
+# A suite that can't run on this box prints one line `SUITE SKIPPED: <reason>` and exits 0. It is counted and named as skipped,
+# never as passed. On CI (CI=true) a skip fails the run unless the suite is in MAY_SKIP (#6749). A suite that skips only some
+# of its cases is not skipped. scripts/tests/ci-bash-tests.test.sh fails a whole-suite skip that lacks the line.
+#
 # Every suite runs with a fresh temp HOME and AW_STATE_DIR (see --run-one), never the caller's, and without the lane environment.
 #
 # Two phases:
@@ -12,7 +16,7 @@
 #   2. the serial phase: the SERIAL suites, one at a time, after the pool has drained, so
 #      a suite that measures time or races signals runs on a quiet machine.
 # One line per suite as it starts (`START  par|ser  <path>  <UTC time>`) and one as it finishes
-# (`PASS|FAIL  par|ser  <path>  <n>s`), then each failed suite's failing assertions and log tail,
+# (`PASS|FAIL  par|ser  <path>  <n>s`, or `SKIP  par|ser  <path>  <n>s  <reason>`), then each failed suite's failing assertions and log tail,
 # the slowest suites, and a summary. A suite whose sandbox is back after the runner deleted it
 # fails by name: it left a process that still writes there (#5600). One the runner could not delete fails with the delete's own error.
 #
@@ -20,11 +24,12 @@
 #        scripts/ci/bash-tests.sh --list       print the suites it would run
 #        scripts/ci/bash-tests.sh --excluded   print "path<TAB>reason" per exclusion
 #        scripts/ci/bash-tests.sh --serial     print "path<TAB>reason" per serial suite
+#        scripts/ci/bash-tests.sh --may-skip   print "path<TAB>reason" per suite that may skip itself on CI
 # Exit: 0 every suite passed, 1 a suite failed, 2 a usage or configuration error.
 #
 # Test hooks (scripts/tests/ci-bash-tests.test.sh, never CI): BASH_TESTS_ROOT runs against
-# another git checkout, and BASH_TESTS_EXCLUDED / BASH_TESTS_SERIAL (path<TAB>reason lines)
-# replace the two lists below.
+# another git checkout, and BASH_TESTS_EXCLUDED / BASH_TESTS_SERIAL / BASH_TESTS_MAY_SKIP
+# (path<TAB>reason lines) replace the three lists below.
 # Bash 3.2 compatible (macOS /bin/bash): xargs -P is the pool, no wait -n or mapfile.
 set -uo pipefail
 
@@ -109,7 +114,11 @@ if [ "${1:-}" = "--run-one" ]; then
   [ -z "${AW_TMP_LEAK_SUITES:-}" ] || printf '%s\t%s\t%s\n' "$began" "$(date +%s)" "$suite" >>"$AW_TMP_LEAK_SUITES"
   secs=$((SECONDS - start))
   echo "$rc" >"$out/$idx.rc"; echo "$secs" >"$out/$idx.secs"
-  if [ "$rc" -eq 0 ]; then
+  why="$(sed -n 's/^SUITE SKIPPED: //p' "$out/$idx.log" | head -1)"
+  if [ "$rc" -eq 0 ] && [ -n "$why" ]; then
+    printf '%s\n' "$why" >"$out/$idx.skip"
+    printf 'SKIP  %s  %s  %ss  %s\n' "$mode" "$suite" "$secs" "$why"
+  elif [ "$rc" -eq 0 ]; then
     printf 'PASS  %s  %s  %ss\n' "$mode" "$suite" "$secs"
   else
     printf 'FAIL  %s  %s  %ss  exit %s%s\n' "$mode" "$suite" "$secs" "$rc" "$note"
@@ -171,6 +180,17 @@ SERIAL=(
   "scripts/tests/aw-pr-watch.test.sh	sends INT and TERM to a polling watcher and asserts a 2 s deadline stops it within 6 s; a loaded machine shifts both"
 )
 
+# path<TAB>reason. Suites that may skip themselves on CI (the macos-15 job), because what they test needs what that box can't
+# give. A tool the job can install is installed in ci.yml, not listed here.
+MAY_SKIP=(
+  "scripts/tests/aot-smoke-cleanup.test.sh	reads /proc, setsid and EPOCHREALTIME, which only Linux has"
+  "scripts/tests/ci-test-branch.test.sh	tests the test-branch workflow, which runs on Linux only and needs flock"
+  "scripts/tests/main-watch.test.sh	tests main-watch, which runs on Linux only and needs flock"
+  "scripts/tests/run-test-guard.test.sh	the guard reads /proc, which only Linux has"
+  "scripts/tests/shm-tmp.test.sh	shm-tmp.sh is for Linux and reads /proc/meminfo"
+  "scripts/tests/ui-checks-e2e-lib.test.sh	the click-proof library reads /proc; its proofs run on Linux only"
+)
+
 if [ "${BASH_TESTS_EXCLUDED+set}" = set ]; then
   EXCLUDED=()
   while IFS= read -r line; do [ -n "$line" ] && EXCLUDED+=("$line"); done <<<"$BASH_TESTS_EXCLUDED"
@@ -178,6 +198,11 @@ fi
 if [ "${BASH_TESTS_SERIAL+set}" = set ]; then
   SERIAL=()
   while IFS= read -r line; do [ -n "$line" ] && SERIAL+=("$line"); done <<<"$BASH_TESTS_SERIAL"
+fi
+
+if [ "${BASH_TESTS_MAY_SKIP+set}" = set ]; then
+  MAY_SKIP=()
+  while IFS= read -r line; do [ -n "$line" ] && MAY_SKIP+=("$line"); done <<<"$BASH_TESTS_MAY_SKIP"
 fi
 
 paths_of() { local entry; for entry in "$@"; do printf '%s\n' "${entry%%	*}"; done; }
@@ -191,8 +216,9 @@ case "${1:-}" in
   --list) suites; exit 0 ;;
   --excluded) [ "${#EXCLUDED[@]}" -eq 0 ] || printf '%s\n' "${EXCLUDED[@]}"; exit 0 ;;
   --serial) [ "${#SERIAL[@]}" -eq 0 ] || printf '%s\n' "${SERIAL[@]}"; exit 0 ;;
+  --may-skip) [ "${#MAY_SKIP[@]}" -eq 0 ] || printf '%s\n' "${MAY_SKIP[@]}"; exit 0 ;;
   "") ;;
-  *) echo "usage: $0 [--list|--excluded|--serial]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--list|--excluded|--serial|--may-skip]" >&2; exit 2 ;;
 esac
 
 jobs="${BASH_TESTS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
@@ -240,6 +266,8 @@ wall=$((SECONDS - began))
 
 # Collect. A worker that never wrote its .rc (killed) counts as failed.
 failed=()
+skipped=()
+may_skip="$(paths_of ${MAY_SKIP[@]+"${MAY_SKIP[@]}"})"
 count=0
 : >"$OUT/times"
 while IFS=$'\t' read -r mode s idx; do
@@ -255,6 +283,14 @@ while IFS=$'\t' read -r mode s idx; do
       printf '\nbash-tests: %s left a process that wrote to its sandbox after it ended: %s (%s)\n' "$s" "$sandbox" "${inside% }"
     fi
     [ "$rc" != 0 ] || rc=sandbox
+  fi
+  if [ "$rc" = 0 ] && [ -f "$OUT/$idx.skip" ]; then
+    if [ "${CI:-}" = true ] && ! grep -qxF -- "$s" <<<"$may_skip"; then
+      printf '\nbash-tests: %s skipped itself on CI and is not on MAY_SKIP: %s\n' "$s" "$(cat "$OUT/$idx.skip")"
+      failed+=("$s")
+    else
+      skipped+=("$s ($(cat "$OUT/$idx.skip"))")
+    fi
   fi
   secs="$(cat "$OUT/$idx.secs" 2>/dev/null || echo 0)"
   printf '%s\t%s\t%s\n' "$secs" "$mode" "$s" >>"$OUT/times"
@@ -274,8 +310,10 @@ sort -t$'\t' -k1,1nr "$OUT/times" | head -8 | while IFS=$'\t' read -r secs mode 
   printf '  %5ss  %s  %s\n' "$secs" "$mode" "$s"
 done
 echo
-echo "bash suites: $count run, ${#failed[@]} failed, ${#EXCLUDED[@]} excluded ($(printf '%s\n' "$serial_paths" | sed '/^$/d' | wc -l | tr -d ' ') serial, $jobs jobs, ${wall}s wall)"
+passed=$((count - ${#failed[@]} - ${#skipped[@]}))
+echo "bash suites: $count run, $passed passed, ${#failed[@]} failed, ${#skipped[@]} skipped, ${#EXCLUDED[@]} excluded ($(printf '%s\n' "$serial_paths" | sed '/^$/d' | wc -l | tr -d ' ') serial, $jobs jobs, ${wall}s wall)"
 for entry in ${EXCLUDED[@]+"${EXCLUDED[@]}"}; do printf '  excluded: %s\n' "${entry%%	*}"; done
+[ "${#skipped[@]}" -eq 0 ] || printf '  skipped: %s\n' "${skipped[@]}"
 if [ "${#failed[@]}" -gt 0 ]; then
   printf '  failed: %s\n' "${failed[@]}"
   exit 1

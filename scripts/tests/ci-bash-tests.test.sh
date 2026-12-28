@@ -125,7 +125,7 @@ $out"
   if printf '%s\n' "$out" | has 'should never run'; then fail "an excluded suite ran"; fi
   printf '%s\n' "$out" | has -E '^PASS +par +t/with space\.test\.sh +[0-9]+s$' || fail "a suite whose path has a space did not run as one suite:
 $out"
-  printf '%s\n' "$out" | has '5 run, 0 failed, 1 excluded' || fail "summary counts are wrong:
+  printf '%s\n' "$out" | has '5 run, 5 passed, 0 failed, 0 skipped, 1 excluded' || fail "summary counts are wrong:
 $out"
   rm -rf "$d" "$m"
   echo "PASS: test_pool_runs_in_parallel_and_serial_suites_run_alone"

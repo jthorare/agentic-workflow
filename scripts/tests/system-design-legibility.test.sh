@@ -12,7 +12,7 @@ FX="$DIR/../../tests/fixtures/system-design/legibility"
 TMP="$(mktemp -d)"
 trap 'find "$TMP" -delete 2>/dev/null || true' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
-command -v node >/dev/null || { echo "SKIP: node missing"; exit 0; }
+command -v node >/dev/null || { echo "SUITE SKIPPED: node missing"; exit 0; }
 check() { node "$SD/scripts/verify_page.mjs" "$@" --checks-only; }
 
 expect_finding() {  # <fixture> <kind> <message substring>
