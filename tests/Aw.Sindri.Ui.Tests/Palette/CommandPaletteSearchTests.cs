@@ -5,7 +5,6 @@ using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.ViewModels;
-using Aw.Sindri.Ui.ViewModels.Palette;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Microsoft.Extensions.Time.Testing;
 
@@ -45,7 +44,7 @@ public sealed class CommandPaletteSearchTests
         return shell;
     }
 
-    private static IEnumerable<string> Labels(ShellViewModel shell) => shell.Palette.Entries.Select(e => e.Label);
+    private static IEnumerable<string> Shown(ShellViewModel shell) => shell.Palette.Entries.Select(e => e.Label);
 
     [Fact]
     public Task Typed_words_list_pull_requests_and_issues_under_their_own_headings() => UiThread.Run(async () =>
@@ -56,7 +55,7 @@ public sealed class CommandPaletteSearchTests
         shell.Palette.Query = "zebra";
 
         Assert.Equal(["Pull requests", "Issues"], shell.Palette.Sections.Select(s => s.Heading), StringComparer.Ordinal);
-        Assert.Equal(["#12 Retry the upload", "ENG-12 Retry budget"], Labels(shell), StringComparer.Ordinal);
+        Assert.Equal(["#12 Retry the upload", "ENG-12 Retry budget"], Shown(shell), StringComparer.Ordinal);
         Assert.Equal(["acme/app", "In Progress"], shell.Palette.Entries.Select(e => e.Key), StringComparer.Ordinal);
     }, Token);
 
@@ -99,7 +98,7 @@ public sealed class CommandPaletteSearchTests
         await Until(() => _server.SearchesAnswered == 2);
         await Task.Delay(5, Token);   // the palette takes the late answer on the next turn
 
-        Assert.DoesNotContain("#12 Retry the upload", Labels(shell), StringComparer.Ordinal);
+        Assert.DoesNotContain("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
     }, Token);
 
     [Fact]
@@ -126,7 +125,7 @@ public sealed class CommandPaletteSearchTests
         shell.Palette.Query = "zebra";
 
         Assert.Equal(("Couldn't read: issues", true), (shell.Palette.Unread, shell.Palette.HasUnread));
-        Assert.Contains("#12 Retry the upload", Labels(shell), StringComparer.Ordinal);
+        Assert.Contains("#12 Retry the upload", Shown(shell), StringComparer.Ordinal);
     }, Token);
 
     [Fact]
@@ -138,7 +137,7 @@ public sealed class CommandPaletteSearchTests
         shell.Palette.Query = "export";
 
         Assert.Equal("Couldn't read: pull requests, issues", shell.Palette.Unread);
-        Assert.Contains("#4469 Rate limit the export", Labels(shell), StringComparer.Ordinal);
+        Assert.Contains("#4469 Rate limit the export", Shown(shell), StringComparer.Ordinal);
     }, Token);
 
     [Fact]
