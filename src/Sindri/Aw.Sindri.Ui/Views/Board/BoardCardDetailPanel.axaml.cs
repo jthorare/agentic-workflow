@@ -182,6 +182,16 @@ internal sealed partial class BoardCardDetailPanel : UserControl
 
     private void OnPeek(object? sender, RoutedEventArgs e) => CurrentCard?.Peek();
 
+#pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
+    private async void OnLoadLastMessage(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: StepMessageViewModel message })
+        {
+            await message.Load(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+#pragma warning restore MA0155
+
     private void OnToggleRunSteps(object? sender, RoutedEventArgs e) => CurrentCard?.ToggleSteps();
 
     private void OnOpenWorkflowRun(object? sender, RoutedEventArgs e) => CurrentCard?.OpenWorkflowRun();
