@@ -118,6 +118,24 @@ A run that ended can start again from one of its steps. The steps before it keep
 - **On an answer (#6370).** An `ask_owner` with `rerunOn` and `rerunFrom` starts this re-run itself ([page](../workflows/blocks/ask_owner.md)). The finish step asks `IAnswerReruns`, and `AnswerRerunHost` asks again for every run that succeeded in the last seven days. The start holds the command gate, as a hand re-run does, and calls the same service as the person who answered. Only the owner's or a paired phone's answer starts it; any other leaves the note. It writes no command audit row. A refused start writes `workflow.notify` for the run and the question node, and that ledger key stops a second try.
 - **Known limits.** A step inside a `for_each` body can't be the start: re-run from the `for_each` step. Restored steps write no `workflow.node.finished` events, so the Runs view's last-step field does not move for them.
 
+## An agent step's last message (#6762)
+
+`GET /sindri/workflow-runs/{run}/last-message` answers what an agent step (`run_agent` or `run_skill`) said last. With `node` (and `item` in a `for_each`) it answers that step. Without them it answers the agent step that ended last, also while a later step runs. The answer holds `state`, `node`, `item`, `title`, `text` and `cut`.
+
+| `state` | Meaning |
+|---|---|
+| `said` | `text` is the message, with secrets removed. `cut` is true when it was longer than 20,000 characters: only its end is there. |
+| `missing` | Sindri knows the conversation and found no message. The agent wrote none, or its file is no longer on this computer. |
+| `unrecorded` | Sindri has no session id for the step's launch, or the conversation is not known to be the step's own (see below). |
+| `running` | The agent step that was asked for still runs or waits, or one does and none has ended. Nothing is read. |
+| `none` | No such agent step has ended. |
+
+- **Which conversation.** The session id comes from the step's newest launch in the `launches` view, as Sindri chose it or the session host reported it. A `sessionId` in the step's output is never read. A step that a re-run copied answers from the run it ran in.
+- **Whose conversation.** It counts as the step's own only when it began in the folder Sindri started the agent in, at or after the step's start. Links in both paths are resolved first. What a transcript does not say counts as no, so the answer is `unrecorded`. Cursor's transcripts name no folder, so a Cursor step always answers `unrecorded`. Antigravity names the folder in its summary database and gives times in whole seconds.
+- **Which text.** The text after the agent's last tool use. When it wrote nothing after it, the text before it. The question on a card's reply uses the same reader.
+- **Who reads it.** A person and the Mate read every step. An agent session reads only a step whose agent started in the session's repo; any other step is `SND-AUTH-002`. An agent gets `title` and `text` fenced as untrusted. The route is closed to a paired device.
+- **In the app.** The run page shows "Its last message" on each ended agent step: the last one is read at once, the others at a press. The open card shows a "Last message" button beside its run, which opens the text over the panel. Both draw plain text, without Markdown or links.
+
 ## The `run_agent` block (PR 7)
 
 One node run is one agent session on the existing launcher and agent runtime. Config: `repo` and `prompt` (required); `readOnlyRepos`, `agent` (`claude-code`, `codex` or `cursor`; the profile's `workflow.agent.target` when left out), `outputs` (declared fields: `{"drifted":"boolean","summary":"string?"}`; a name is a lowercase letter then letters and digits, a type is `string`, `number`, `boolean`, `object` or `array`, and a trailing `?` makes it optional), `timeout` (`45m`; default `2h`), `connections` and `resources` (`wall`). The node's outputs are the declared fields plus `status`, `branch`, `commit`, `sessionId` and `usage` (`{tokens, emptyDiff}`).
@@ -224,7 +242,7 @@ One node run decides who works on one pull request that is red or conflicts with
 2. `BoardWakeMessenger` gives one line to `ICardLiveAgent.Tell`, the same path as a wake of the card. It does not call `WakeCardAgentService`, which takes the card's lock a second time. The message has source `pr-event`, the event key `checks:<head sha>` or `conflict:<head sha>:<base sha>` and a request id from the card and the key, so it is kept once. `service:workflow` may resume an ended agent and never starts a card's first one.
 3. With no agent to go on and no open run of the card, the node leaves by `start`. An agent that is not proven gone ends in `skip` and the run asks again.
 
-**A red base branch.** A red check wakes nobody while the base branch fails every failed check of the head, by each check's newest finished run there. Only the names are compared, so a failure of the head's own is held too while main fails the same check; the agent hears it when main is green again.
+**A red base branch.** A red check wakes nobody while the base branch fails every failed check of the head, by each check's newest finished run there. Only the names are compared, so a failure of the head's own is held too while main fails the same check; the agent hears it when main is green again. The card says so in one line. The line goes when the checks of the pull request turn green (a `github.pr.checks` poll), and when a newer red commit does not wait.
 
 **Asking again.** A commit fires one event, so `BoardWoken.AskAgain` marks a skip that is only for now: the card's run is at a `review` or `root-cause` node, is between two agents, its agent can't take the line yet, or another event run is open. `GraphWorkflow.CardWake` then parks the node on a Temporal timer, as for `pr_wait`, and runs the block again every 5 minutes for 12 hours. Nothing counts as told until an agent was told or started.
 
@@ -301,6 +319,7 @@ Four reads, each one slice (`Features/ListWorkflows`, `GetWorkflow`, `ListWorkfl
 | One workflow: the revision it runs (the newest when off), the spec, the spec hash, who saved the newest revision, node positions, the next run time of an active schedule (`nextRunAt`) | `GET /sindri/workflows/{slug}[?revision=N\|latest]` | `workflow_get` (`slug`, `revision`) | `sindri wf show <slug> [--revision <n\|latest>] [--json]` |
 | A workflow's runs, newest first, 50 a page (`offset`, `limit`; `more` true when older ones are left), filtered by status and start time, paged by `before` | `GET /sindri/workflows/{slug}/runs[?status=&since=&until=&before=&offset=N&limit=M]` | `workflow_runs` (`slug`, `status`, `since`, `until`, `before`, `offset`, `limit`) | `sindri wf runs <slug> [--status S] [--since T] [--until T] [--before R] [--json]` |
 | One run with its trigger, outputs and node runs | `GET /sindri/workflow-runs/{run}` | `workflow_run_get` (`run`) | `sindri wf run-show <run> [--json]` |
+| What an ended agent step said last (see "An agent step's last message") | `GET /sindri/workflow-runs/{run}/last-message[?node=<step>&item=<n>]` | none | none |
 
 A running or waiting node run carries `startedAt` and `runningSeconds` (a `pending` one has neither), and a running `run_agent` step carries `activity` (never on a `for_each` item past the first) (`doing`, `since`, `agent`, `worktree`), read from what its session's hooks last wrote (issue 6293). `doing` is one of Sindri's own sentences. While a build or test run of the step waits for a build slot it is `waiting for a build slot`, with `since` the start of the wait: Sindri reads it from the launch's own wait file, and from the wait that `heavy` records for a job started inside the step's worktree (issue 6437). A session whose hooks say nothing has no `activity`.
 

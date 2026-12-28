@@ -12,23 +12,26 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not.</param>
-internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
+/// <param name="stdoutIsTerminal">Whether stdout is a terminal, for 'ask' and 'answer'; the default asks the console.</param>
+internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning, Func<bool>? stdoutIsTerminal = null)
 {
-    private const string Usage = "mate status [--json] [--no-start] | mate restart [--fresh] [--json] [--no-start] | " + MateSayVerb.Usage + " | " + MateWatchVerb.Usage;
+    private const string Usage = "mate status [--json] [--no-start] | mate restart [--fresh] [--json] [--no-start] | " + MateSayVerb.Usage + " | " + MateAskVerb.AskUsage + " | " + MateAskVerb.AnswerUsage + " | " + MateWatchVerb.Usage;
 
-    internal async Task<int> Run(string[] args, CancellationToken ct)
+    internal Task<int> Run(string[] args, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
-        if (args is ["watch", .. var watch])
+        return args switch
         {
-            return await new MateWatchVerb(client, output, ensureRunning).Run(watch, ct).ConfigureAwait(false);
-        }
+            ["watch", .. var watch] => new MateWatchVerb(client, output, ensureRunning).Run(watch, ct),
+            ["say", .. var say] => new MateSayVerb(client, output, ensureRunning).Run(say, ct),
+            ["ask", .. var ask] => new MateAskVerb(client, output, ensureRunning, stdoutIsTerminal).Ask(ask, ct),
+            ["answer", .. var answered] => new MateAskVerb(client, output, ensureRunning, stdoutIsTerminal).Answer(answered, ct),
+            _ => StatusOrRestart(args, ct),
+        };
+    }
 
-        if (args is ["say", .. var say])
-        {
-            return await new MateSayVerb(client, output, ensureRunning).Run(say, ct).ConfigureAwait(false);
-        }
-
+    private async Task<int> StatusOrRestart(string[] args, CancellationToken ct)
+    {
         if (Parse(args) is not { } parsed)
         {
             return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + Usage)).ConfigureAwait(false);

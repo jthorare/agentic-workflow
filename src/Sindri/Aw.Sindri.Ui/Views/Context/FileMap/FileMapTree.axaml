@@ -7,8 +7,8 @@
   <UserControl.Resources>
     <!-- A suggested row is hatched, so it is told apart by more than colour; its words say "Suggested" and how sure the tool is. -->
     <LinearGradientBrush x:Key="Brush.FileHatch" StartPoint="0,0" EndPoint="8,8" SpreadMethod="Repeat">
-      <GradientStop Offset="0" Color="{StaticResource Color.AttentionSoft}" />
-      <GradientStop Offset="0.5" Color="{StaticResource Color.AttentionSoft}" />
+      <GradientStop Offset="0" Color="{DynamicResource Color.AttentionSoft}" />
+      <GradientStop Offset="0.5" Color="{DynamicResource Color.AttentionSoft}" />
       <GradientStop Offset="0.5" Color="Transparent" />
       <GradientStop Offset="1" Color="Transparent" />
     </LinearGradientBrush>
@@ -21,7 +21,7 @@
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
     <Style Selector="Border.file-row.suggested">
-      <Setter Property="Background" Value="{StaticResource Brush.FileHatch}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.FileHatch}" />
     </Style>
     <Style Selector="Button.file-open">
       <Setter Property="Background" Value="Transparent" />

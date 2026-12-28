@@ -119,7 +119,7 @@ public sealed partial class BoardColumnBindingTests
         await real.Rig.CatchUp();
 
         Assert.Equal(WaitingLine, await real.Line(second));
-        Assert.Equal("Main fails the same checks, so this waits for main.", (await real.Rig.Harness.Detail(second)).Card.AutoMove?.Text);
+        Assert.Equal(BoardAutoMoveReasons.Text(BoardAutoMoveReasons.MainRed, column: null), (await real.Rig.Harness.Detail(second)).Card.AutoMove?.Text);
     }
 
     private sealed class NothingClosed : IClosedIssueIndex

@@ -44,6 +44,9 @@ public sealed partial class ComputerLink : IAsyncDisposable
         _dialer = new LinkDialer(computer, ports, environment, _box, new DialPace(environment.Clock));
     }
 
+    // For a test: holds a call that waited for the link, before it takes it.
+    internal Func<Task>? AfterTheWait { get; set; }
+
     /// <summary>Gets the computer this link goes to.</summary>
     public Computer Computer { get; }
 
@@ -158,29 +161,48 @@ public sealed partial class ComputerLink : IAsyncDisposable
         while (true)
         {
             var told = _box.Told;   // why: read outside the lock. The observer is told under the box's lock and may call back into this one
-            Task other;
-            int since;
-            lock (_lock)
+            var (taken, ahead) = TakeUnlessClosed(closes, running, active, told);
+            if (ahead is not { } other)
             {
-                if (!_busy)
-                {
-                    (_busy, _busySince, _running, _active) = (true, told, running, active);
-                    return true;
-                }
-
-                (other, since) = (_active, _busySince);
+                return taken;
             }
 
-            if (!_box.EndedSince(since))
+            if (!_box.EndedSince(other.Since))
             {
                 return false;
             }
 
-            await other.WaitAsync(caller).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            if (caller.IsCancellationRequested || ClosedSince(closes))
+            await other.End.WaitAsync(caller).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (caller.IsCancellationRequested)
             {
                 return false;
             }
+
+            if (AfterTheWait is { } held)
+            {
+                await held().ConfigureAwait(false);
+            }
+        }
+    }
+
+    // Takes the link for a call, unless a Disconnect was asked after the call was made. When another call has the link, that call comes back to wait for.
+    // why: both are asked in the lock that takes it, so no Disconnect can run between the question and the take
+    private (bool Taken, (Task End, int Since)? Ahead) TakeUnlessClosed(int closes, CancellationTokenSource running, Task active, int told)
+    {
+        lock (_lock)
+        {
+            if (_closes != closes)
+            {
+                return (false, null);
+            }
+
+            if (_busy)
+            {
+                return (false, (_active, _busySince));
+            }
+
+            (_busy, _busySince, _running, _active) = (true, told, running, active);
+            return (true, null);
         }
     }
 

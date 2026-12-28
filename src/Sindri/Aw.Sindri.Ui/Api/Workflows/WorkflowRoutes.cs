@@ -21,7 +21,15 @@ internal static class WorkflowRoutes
 
     internal static string Runs(string slug, string before) => $"{Runs(slug)}?before={Uri.EscapeDataString(before)}";
 
+    // why: the server's 'running' is every run that isn't over: queued, running and waiting
+    internal static string RunsGoing(string slug) => Runs(slug) + "?status=running";
+
     internal static string Run(string runId) => $"/sindri/workflow-runs/{Uri.EscapeDataString(runId)}";
+
+    internal static string LastMessage(string runId) => $"{Run(runId)}/last-message";
+
+    internal static string LastMessage(string runId, string node, int item) =>
+        $"{LastMessage(runId)}?node={Uri.EscapeDataString(node)}&item={item.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
     internal static string Cancel(string runId) => $"{Run(runId)}/cancel";
 

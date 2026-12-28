@@ -163,6 +163,29 @@ public sealed class BoardLiveAgentsFrameTests
         _second);
 
     [Fact]
+    public Task The_open_cards_row_stays_blue_while_the_pointer_is_on_it_and_presses_it() => OnBoard(
+        (window, hub) =>
+        {
+            var blue = (Color?)Resource(window, "Brush.PrimaryHover");
+            Button Row(string id) => Rows(window).Single(r => string.Equals(Id(r), id, StringComparison.Ordinal));
+            Click(window, "crd_2");
+            Assert.Equal((true, blue), (Row("crd_2").IsPointerOver, Border(Row("crd_2"))));
+
+            window.MouseDown(Middle(window, Row("crd_2")), MouseButton.Left);
+            Settle(window);
+            Assert.Equal((true, blue), (Row("crd_2").IsPressed, Border(Row("crd_2"))));
+            window.MouseUp(Middle(window, Row("crd_2")), MouseButton.Left);
+
+            window.MouseMove(Middle(window, Row("crd_1")));
+            Settle(window);
+            Assert.True(Row("crd_1").IsPointerOver);
+            Assert.NotEqual(blue, Border(Row("crd_1")));
+            return Task.CompletedTask;
+        },
+        _first,
+        _second);
+
+    [Fact]
     public Task A_screen_reader_hears_which_row_is_open() => OnBoard((window, hub) =>
     {
         string Open() => string.Join(' ', Rows(window).Where(static r => AutomationProperties.GetName(r)!.EndsWith(", open", StringComparison.Ordinal)).Select(Id));
@@ -206,11 +229,14 @@ public sealed class BoardLiveAgentsFrameTests
     private static Color? Border(Button row) =>
         (row.GetVisualDescendants().OfType<ContentPresenter>().First().BorderBrush as ISolidColorBrush)?.Color;
 
+    private static Point Middle(Window window, Button row) =>
+        row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+
     // a real click: the pointer stays over the row, as a person's does
     private static void Click(Window window, string id)
     {
         var row = Rows(window).Single(r => string.Equals(Id(r), id, StringComparison.Ordinal));
-        var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+        var at = Middle(window, row);
         window.MouseMove(at);
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);

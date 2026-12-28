@@ -17,10 +17,10 @@ public interface IGraphCallPort
     /// <returns>The run and whether it started, queued or was skipped; or why it could not start.</returns>
     public ValueTask<Result<GraphCalled>> Start(GraphCall call, CancellationToken cancellationToken);
 
-    /// <summary>Waits until a called run ends.</summary>
+    /// <summary>Waits until a called run ends, at most <paramref name="timeout"/>. The run is read at least once, and once more after the time is over.</summary>
     /// <param name="run">The called run.</param>
     /// <param name="timeout">The longest to wait.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>How it ended, or why the wait gave up.</returns>
+    /// <returns>How it ended, or <see cref="GraphCallEnd.StillRunning"/> when the time is over; or why it could not be read.</returns>
     public ValueTask<Result<GraphCallEnd>> Wait(WorkflowRunId run, TimeSpan timeout, CancellationToken cancellationToken);
 }

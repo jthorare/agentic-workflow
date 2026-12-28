@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Testing.Forge;
@@ -235,7 +236,142 @@ public sealed class BoardCardWakerMainRedTests
 
         _ = await rig.Red();
 
-        Assert.Equal("Main fails the same checks (commit bbb2222), so this waits for main.", (await rig.Cards.Row(card)).AutoMove?.Text);
+        Assert.Equal("The base branch fails the same checks (commit bbb2222), so this waits for it.", (await rig.Cards.Row(card)).AutoMove?.Text);
+    }
+
+    // why: the line speaks about the newest commit, and this one is red for a reason of its own
+    [Fact]
+    public async Task A_newer_red_commit_that_the_base_does_not_fail_takes_the_waiting_line_away()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        var pull = Red(rig, "build");
+        Base(rig, "build");
+        var older = await rig.EventRun();
+        _ = await rig.Wake(older);
+        // why: the older run ends when the head has moved on, and the newer one waits for that
+        await rig.End(older, BoardWakeBranch.Skip);
+
+        pull.HeadSha = "feed5678";
+        pull.FailingChecks.Clear();
+        pull.FailingChecks.Add("test");
+        _ = await rig.Red("feed5678");
+
+        Assert.Null((await rig.Cards.Row(card)).AutoMove);
+    }
+
+    [Theory]
+    [InlineData("green", null)]
+    [InlineData("red", BoardAutoMoveReasons.MainRed)]
+    public async Task Only_green_checks_take_the_waiting_line_away(string conclusion, string? line)
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        _ = await rig.Red();
+
+        await rig.Cards.H.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/api", 42, "checks", "d-1", conclusion), "test.pr-observed:" + conclusion);
+
+        Assert.Equal(line, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
+    // why: a rerun turns a green commit red again, and the card must say again that it waits
+    [Fact]
+    public async Task The_line_comes_back_when_the_same_commit_turns_red_again_after_green_checks()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var first = await rig.EventRun();
+        _ = await rig.Wake(first);
+        await rig.End(first, BoardWakeBranch.Skip);
+        await Green(rig, "d-1");
+        Assert.Null((await rig.Cards.Row(card)).AutoMove);
+
+        var woken = (await rig.Red()).Value;
+
+        Assert.True(woken.AskAgain);
+        Assert.Equal(BoardAutoMoveReasons.MainRed, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
+    [Fact]
+    public async Task The_line_comes_back_a_second_time_too()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+
+        foreach (var delivery in (string[])["d-1", "d-2"])
+        {
+            await rig.End(run, BoardWakeBranch.Skip);
+            await Green(rig, delivery);
+            run = await rig.EventRun();
+            _ = await rig.Wake(run);
+
+            Assert.Equal(BoardAutoMoveReasons.MainRed, (await rig.Cards.Row(card)).AutoMove?.Reason);
+        }
+    }
+
+    [Fact]
+    public async Task A_rerun_starts_no_new_twelve_hours()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var first = await rig.EventRun();
+        _ = await rig.Wake(first);
+        await rig.End(first, BoardWakeBranch.Skip);
+        await Green(rig, "d-1");
+
+        rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromHours(12));
+        _ = await rig.Red();
+
+        Assert.Equal(BoardAutoMoveReasons.MainRedGaveUp, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
+    // why: the card holds one line and the newest news wins: the next ask for the base branch must not write over a later one, and green checks take only the base's own
+    [Fact]
+    public async Task A_later_line_about_the_cards_turn_stays_over_the_wait_for_the_base()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var run = await rig.EventRun();
+        _ = await rig.Wake(run);
+        await rig.Cards.H.Record(EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, BoardAutoMoveReasons.WorkflowBusy, "In Progress"), "test.busy");
+
+        Later(rig);
+        _ = await rig.Wake(run);
+        await Green(rig, "d-1");
+
+        Assert.Equal(BoardAutoMoveReasons.WorkflowBusy, (await rig.Cards.Row(card)).AutoMove?.Reason);
+    }
+
+    private static Task Green(BoardWakeRig rig, string delivery) =>
+        rig.Cards.H.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/api", 42, "checks", delivery, "green"), "test.pr-observed:" + delivery);
+
+    [Fact]
+    public async Task A_commit_the_forge_did_not_confirm_takes_no_line_away()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        _ = Red(rig, "build");
+        Base(rig, "build");
+        var older = await rig.EventRun();
+        _ = await rig.Wake(older);
+        await rig.End(older, BoardWakeBranch.Skip);
+
+        rig.Forge.GetFailure = SindriErrors.ViewsStalled.With("down");
+        _ = await rig.Red("feed5678");
+
+        Assert.Equal(BoardAutoMoveReasons.MainRed, (await rig.Cards.Row(card)).AutoMove?.Reason);
     }
 
     private static void Later(BoardWakeRig rig) => rig.Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(5));

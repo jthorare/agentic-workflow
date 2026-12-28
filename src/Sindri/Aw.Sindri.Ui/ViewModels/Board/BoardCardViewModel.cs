@@ -20,7 +20,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
         nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
-        nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession), nameof(HasAutoMoveNote),
+        nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession), nameof(HasAutoMoveNote), nameof(AutoMoveWaits),
         nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
         nameof(HasServedStatus), nameof(StatusWord), nameof(CardLine), nameof(IsLineQuiet), nameof(IsToneActive), nameof(ShowsRunChip), nameof(ShowsStatusText),
     ];
@@ -112,6 +112,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(ShowsNoteOnBoard));
+            OnChanged(nameof(ShowsResumeRefusal));
         }
     }
 

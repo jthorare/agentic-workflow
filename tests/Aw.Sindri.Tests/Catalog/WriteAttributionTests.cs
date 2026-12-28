@@ -64,6 +64,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/missions/{id}/retry"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
         ["POST /sindri/boards/{board}/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
         ["POST /sindri/board-cards/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
+        ["POST /sindri/instructions"] = "writes a file under Sindri's home for the owner only and refuses every agent session (SetStandingInstructionsService.cs): writes no ledger event",
         ["POST /sindri/board-cards/merge"] = "a contract stub (work seam B): refuses SND-BOARD-012 and merges nothing until W11 builds it",
         ["POST /sindri/board-cards/answer"] = "a contract stub (work W9): refuses SND-BOARD-012 and writes no event until W9 builds it",
         ["POST /sindri/boards/{board}/definition"] = "a contract stub (work seam C): refuses SND-BOARD-012 and writes no event until W3 builds it",
@@ -84,6 +85,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/artifacts/attach"] = "posts a forge comment and writes no ledger event (AttachArtifactService.cs)",
         ["POST /sindri/mate/restart"] = "starts or replaces the Centralized Mate session and forwarder (RestartMateService.cs): writes no ledger event",
         ["POST /sindri/mate/messages"] = "types the owner's message into the Mate's terminal and refuses every agent session (MessageMateService.cs): writes no ledger event of its own",
+        ["POST /sindri/mate/asks"] = "keeps card-agent questions in MateAskGate and notifies the Mate terminal once (AskMateService.cs): writes no ledger event of its own",
+        ["POST /sindri/mate/asks/{id}/answer"] = "records the Mate's or owner's answer in MateAskGate and refuses every agent session (AnswerMateAskService.cs): writes no ledger event of its own",
         ["POST /sindri/launches/{launchId}/revive"] = "only a person brings a lost agent back: ReviveSessionService refuses every agent session, so none appends an event",
     };
 
@@ -110,6 +113,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/handoff"] = "the golden scenarios send it as the human; a launched session's handoff is proven by HandoffEndpointTests.A_launched_session_hands_off_without_the_human_token_and_keeps_its_actor (item.handoff's actor is session:launch:<id>)",
         ["POST /sindri/boards/{board}/assignee"] = "a launched session's opt-in is proven by BoardAssigneeSyncTests.A_launched_sessions_opt_in_is_recorded_under_that_session (board.assignee.set actor is session:launch:<id>)",
         ["POST /sindri/board-cards"] = "a launched session's card upsert is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.added actor is session:launch:<id>)",
+        ["POST /sindri/board-cards/finish-skill"] = "a launched session's report is proven by BoardCardAttributionTests.A_launched_session_reports_its_columns_skill_and_keeps_its_actor (board.column.reported actor is session:launch:<id>)",
         ["POST /sindri/board-cards/link"] = "a launched session's card link is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.linked actor is session:launch:<id>)",
         ["POST /sindri/board-cards/reopen"] = "a launched session's card reopen is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.reopened actor is session:launch:<id>)",
         ["POST /sindri/board-cards/archive"] = "the removal's actor is the caller: board.card.archive.set carries it in its envelope, shown in the card's history (ArchiveBoardCardTests)",

@@ -34,10 +34,10 @@ internal sealed class CodeIndexJobsRig
 
     internal CodeIndexJobScopes Scopes => new(Harness.Profiles, Harness.Profiles, Harness.Callers);
 
-    internal async Task Approve(CancellationToken cancellationToken)
+    internal async Task Approve(CancellationToken cancellationToken, IndexSettings? settings = null)
     {
         Harness.Clock.SetUtcNow(Now);
-        var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", "/work/demo"), new RepoEntry("other", "/work/other")]);
+        var profile = new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", "/work/demo"), new RepoEntry("other", "/work/other")], Index: settings);
         _ = await Harness.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), cancellationToken);
     }
 

@@ -16,13 +16,13 @@ internal sealed partial class BoardCardViewModel
         DecisionIds = card.Decisions ?? [];
         _latestRun = card.LatestRun;
         (_status, Family) = (card.Status, BoardFamily.Of(card, RunClockNow));
-        AutoMoveNote = BoardText.Clean(card.Card.AutoMove?.Text);
+        DrawAutoMove(card.Card.AutoMove);
         _sessions = card.Sessions ?? [];
         _worktrees = card.Worktrees ?? [];
         (_working, _prMerged, _ranAgent) = (card.WorkingSessions, card.PrMerged, card.HadAgent);
         Draw(card.Pr, card.Card.Column, card.Card.Title, (_sessions.Count, _worktrees.Count), card.RexBlocks);
         ForgetEndOnceRunning();
-        ReadEnd(card.AgentEnded);
+        ReadEnd(card.AgentEnded, card.ResumeRefusal);
     }
 
     /// <summary>Draws a PR-only card as it is served now, in place like a stored one.</summary>

@@ -147,7 +147,13 @@ public sealed class ChainRegistrationTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public void A_message_to_the_mate_does_not_hold_the_command_gate() => AssertUngatedCommands(IsMateMessage, expectedCount: 1);
 
-    private static bool IsMateCommand(Type service) => IsMateRestart(service) || IsMateMessage(service);
+    // An ask waits inside the command for the Mate's answer (up to AskMateRequest.MaxTimeoutSeconds): holding the gate would block every other command, the answer included. Asks take turns on MateAskGate (issue 6109).
+    [Fact, Trait("Lane", "unit")]
+    public void An_ask_to_the_mate_does_not_hold_the_command_gate_while_it_waits() => AssertUngatedCommands(IsMateAsk, expectedCount: 1);
+
+    private static bool IsMateAsk(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.AskMateRequest);
+
+    private static bool IsMateCommand(Type service) => IsMateRestart(service) || IsMateMessage(service) || IsMateAsk(service);
 
     private static bool IsMateMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.MessageMateRequest);
 
