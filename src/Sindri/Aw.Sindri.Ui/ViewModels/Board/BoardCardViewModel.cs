@@ -14,7 +14,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     [
         nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(ShowMergeButton), nameof(MergeUnreadNote), nameof(HasMergeUnreadNote), nameof(ShowsPr), nameof(PrStateNote), nameof(HasPrStateNote), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
-        nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(CanOpenIssue), nameof(ShowsIssueText), nameof(HasCornerLink), nameof(CornerLinkText), nameof(IssueLinkText), nameof(OpenIssueName), nameof(CanOpenInRex), nameof(RexTip),
+        nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(CanOpenIssue), nameof(ShowsIssueText), nameof(HasCornerLink), nameof(CornerLinkText), nameof(IssueLinkText), nameof(OpenIssueName), nameof(ShowsCardIssueLink), nameof(CardIssueTag), nameof(ShowsPrLine), nameof(CanOpenInRex), nameof(RexTip),
         nameof(StartLine), nameof(HasStartLine), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ShowsReview), nameof(ReviewText), nameof(ReviewName),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),

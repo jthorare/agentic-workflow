@@ -6,7 +6,7 @@ internal sealed partial class BoardCardViewModel
     private string? _repo;
 
     /// <summary>The issue's page on GitHub; null for a card with no issue, another tracker's key, and a board with no repository.</summary>
-    public Uri? IssueLink => HasIssue ? BoardText.GitHubLink(_repo + DisplayIssueTag, "issues") : null;
+    public Uri? IssueLink => HasIssue && DisplayIssueTag.StartsWith('#') ? BoardText.GitHubLink(_repo + DisplayIssueTag, "issues") : null;
 
     /// <summary>True when the issue can be opened.</summary>
     public bool CanOpenIssue => IssueLink is not null;
@@ -22,6 +22,15 @@ internal sealed partial class BoardCardViewModel
 
     /// <summary>What the arrow opens, in words.</summary>
     public string CornerLinkText => Link is null ? OpenIssueName : OpenLinkText;
+
+    /// <summary>True when the card draws its number as a link of its own: the arrow in the corner is taken by the pull request.</summary>
+    public bool ShowsCardIssueLink => Link is not null && CanOpenIssue;
+
+    /// <summary>True when the line under the title has something to show.</summary>
+    public bool ShowsPrLine => ShowsPr || ShowsCardIssueLink;
+
+    /// <summary>The number behind the card's title; empty when the number is a link of its own.</summary>
+    public string CardIssueTag => ShowsCardIssueLink ? string.Empty : DisplayIssueTag;
 
     /// <summary>The issue number as a link.</summary>
     public string IssueLinkText => DisplayIssueTag + " ↗";

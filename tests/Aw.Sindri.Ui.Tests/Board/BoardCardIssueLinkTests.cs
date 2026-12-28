@@ -53,6 +53,7 @@ public sealed class BoardCardIssueLinkTests
 
     [Theory]
     [InlineData("TRL-34", "acme/app")]
+    [InlineData("x#3", "acme/app")]
     [InlineData("GH-34", null)]
     [InlineData("GH-34", "acme/app/../evil")]
     [InlineData(null, "acme/app")]
