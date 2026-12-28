@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.Launch;
 
@@ -16,8 +17,14 @@ internal sealed class FakeClaudePrompt : IDisposable
     /// <param name="box">What a person left in the box.</param>
     /// <param name="hidden">Whether a setting hides the mode's name.</param>
     /// <param name="suggestion">The prompt Claude suggests in an empty box, in dim text.</param>
-    internal FakeClaudePrompt(string mode, string box = "", bool hidden = false, string suggestion = "")
+    /// <param name="next">The whole screen from the first typed text on; empty: the prompt stays.</param>
+    /// <param name="late">How many reads after the first key still show the empty box, and no mode.</param>
+    /// <param name="unread">How many reads after the first key fail.</param>
+    internal FakeClaudePrompt(string mode, string box = "", bool hidden = false, string suggestion = "", string next = "", int late = 0, int unread = 0)
     {
+        File.WriteAllText(At("next"), next);
+        File.WriteAllText(At("unread"), unread.ToString(CultureInfo.InvariantCulture));
+        File.WriteAllText(At("late"), late.ToString(CultureInfo.InvariantCulture));
         File.WriteAllText(At("mode"), mode);
         File.WriteAllText(At("box"), box);
         File.WriteAllText(At("suggestion"), suggestion);
@@ -52,9 +59,13 @@ internal sealed class FakeClaudePrompt : IDisposable
         case " $* " in
           *" display-message "*) echo '0 0';;
           *" capture-pane "*)
+            unread=$(cat unread); [ -s keys ] && [ "$unread" -gt 0 ] && { echo $((unread - 1)) > unread; exit 1; }
+            [ -s next ] && [ -s keys ] && { cat next; exit 0; }
+            late=$(cat late); [ -s keys ] && [ "$late" -gt 0 ] && { echo $((late - 1)) > late; box=''; mode=plain; }
             case " $* " in *" -e "*) dim='\033[2m'; color='\033[38;5;2m'; plain='\033[0m';; *) dim=''; color=''; plain='';; esac
             [ -n "$box" ] || box="$dim$(cat suggestion)$plain"
-            printf "Done.\n$color%s$plain\n❯ %b\n%s\n" "$rule" "$box" "$rule"
+            mark='❯'; case "$box" in '!'*) mark='!'; box=${box#!};; esac
+            printf "Done.\n$color%s$plain\n$mark %b\n%s\n" "$rule" "$box" "$rule"
             case "$hidden$mode" in 0insert) echo '  -- INSERT -- auto mode on';; 0visual) echo '  -- VISUAL -- auto mode on';; *) echo '  auto mode on';; esac;;
           *" send-keys "*)
             printf '%s\n' "$last" >> keys

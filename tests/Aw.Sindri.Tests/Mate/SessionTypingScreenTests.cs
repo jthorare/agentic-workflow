@@ -50,15 +50,6 @@ public sealed partial class SessionTypingScreenTests : IDisposable
         Assert.Empty(Keys());
     }
 
-    // why: card replies, the Mate and nudges keep typing into a screen nobody can read
-    [Fact]
-    public async Task A_card_reply_types_into_a_screen_that_cant_be_read()
-    {
-        await TypeInto(Host(unreadable: true), chat: false, "hello");
-
-        Assert.Equal(2, Keys().Length);
-    }
-
     // why: an Enter goes only into a screen that could be read right before it
     [Fact]
     public async Task A_screen_that_goes_dark_after_the_text_gets_no_enter()

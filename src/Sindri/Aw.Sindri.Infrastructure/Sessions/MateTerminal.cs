@@ -69,7 +69,8 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
         }
 
         var prompt = Prompt(rex, target, block, cancellationToken);
-        if (await AgentPrompt.Hindrance(prompt, before).ConfigureAwait(false) is { } hindrance)
+        var ready = await AgentPrompt.Ready(prompt, before).ConfigureAwait(false);
+        if (ready.Hindrance is { } hindrance)
         {
             return Of(hindrance);
         }
@@ -85,7 +86,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
             return MateSend.Uncertain;
         }
 
-        var shows = await AgentPrompt.Shows(prompt, line).ConfigureAwait(false);
+        var shows = await AgentPrompt.Shows(prompt, line, ready.Boxed).ConfigureAwait(false);
         if (shows == false || !await prompt.Press("Enter").ConfigureAwait(false))
         {
             return MateSend.Uncertain;

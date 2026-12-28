@@ -89,6 +89,25 @@ public sealed partial class MateTerminalRexTests : IDisposable
     }
 
     [Fact]
+    public async Task Enter_is_pressed_only_when_the_box_holds_the_typed_text()
+    {
+        Assert.Equal(MateSend.Uncertain, await Send(Empty, Question, Question));
+        Assert.Equal(["capture", "send", "capture"], Verbs, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_read_that_fails_once_is_done_again() => Assert.Equal(MateSend.Delivered, await Send(Empty, null, Holding, Empty));
+
+    [Theory]
+    [InlineData(NoBox)]
+    [InlineData(null)]
+    public async Task A_box_that_is_gone_after_the_typing_gets_no_enter(string? after)
+    {
+        Assert.Equal(MateSend.Uncertain, await Send(Empty, after, after, after, after));
+        Assert.DoesNotContain("send-key", Verbs, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_question_with_numbered_answers_gets_nothing_typed()
     {
         Assert.Equal(MateSend.Asking, await Send(Question));

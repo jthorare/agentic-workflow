@@ -8,6 +8,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Types a card's message into an agent's terminal: every message and reply of a card goes through here.</summary>
 internal sealed class CardTerminal(ICardReplyTerminal terminal, CardReplyTargets targets)
 {
+    /// <summary>Whether the agent's input box can be seen and is empty.</summary>
+    internal ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => terminal.HasEmptyBox(launch, cancellationToken);
+
     /// <summary>Types one line and Enter. An agent that can't report the end of its turn gets nothing typed, and the reason is named.</summary>
     internal async ValueTask<(CardReplySend Sent, Error? Why)> Send(LaunchId launch, string line, CancellationToken cancellationToken)
     {

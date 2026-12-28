@@ -20,9 +20,9 @@ internal sealed partial class TmuxSessionHost
     }
 
     // why: the careful way looks at the screen first
-    private static async ValueTask<CardReplySend?> Hindrance(PromptTerminal prompt)
+    private static async ValueTask<PromptState> Ready(PromptTerminal prompt)
     {
         var screen = await prompt.Screen().ConfigureAwait(false);
-        return prompt.Careful?.Refuses(screen) == true ? CardReplySend.Refused : await AgentPrompt.Hindrance(prompt, screen).ConfigureAwait(false);
+        return prompt.Careful?.Refuses(screen) == true ? new(CardReplySend.Refused, Boxed: false) : await AgentPrompt.Ready(prompt, screen).ConfigureAwait(false);
     }
 }

@@ -115,7 +115,7 @@ public sealed class TmuxPanePasteAndRateTests : IDisposable
 
         pane.Attend(PaneAttention.Hidden);
         await Task.Delay(TimeSpan.FromMilliseconds(300), Token);   // the one capture the change of attention made is over
-        _ = _tmux.Run("kill-server");
+        _ = _tmux.KillServer();
         await using var other = await Open(Left, "second> ");   // a new server on the same socket: the same name and pane id are another session's now
 
         pane.Attend(PaneAttention.Visible);

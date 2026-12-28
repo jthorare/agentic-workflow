@@ -114,4 +114,105 @@ public sealed class PromptKeysTests
         Assert.DoesNotContain(Line, claude.Keys, StringComparer.Ordinal);
         Assert.DoesNotContain("Enter", claude.Keys, StringComparer.Ordinal);
     }
+
+    [Fact(Timeout = 60_000)]
+    public async Task Enter_is_pressed_only_when_the_box_holds_the_typed_text()
+    {
+        using var claude = new FakeClaudePrompt("insert", next: "Which one?\n\u276F 1. Yes\n  2. No\n");
+
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CardReplySend.Unknown, sent);
+        Assert.Equal([Line], claude.Keys, StringComparer.Ordinal);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task A_reminder_gets_enter_only_when_the_box_holds_it()
+    {
+        using var claude = new FakeClaudePrompt("insert", next: "Which one?\n\u276F 1. Yes\n  2. No\n");
+
+        Assert.False(await claude.Host.SendLine(_session, Line, TestContext.Current.CancellationToken));
+        Assert.Equal([Line], claude.Keys, StringComparer.Ordinal);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task A_box_that_is_gone_after_the_typing_gets_no_enter()
+    {
+        using var claude = new FakeClaudePrompt("insert", next: "Loading\n");
+
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CardReplySend.Unknown, sent);
+        Assert.Equal([Line], claude.Keys, StringComparer.Ordinal);
+    }
+
+    // why: a loaded computer draws a key late; five reads are more than Sindri waits for one letter
+    [Theory(Timeout = 60_000)]
+    [InlineData("plain", 1)]
+    [InlineData("plain", 5)]
+    [InlineData("normal", 5)]
+    public async Task A_prompt_that_draws_late_gets_the_line_and_no_letter_of_sindris(string mode, int late)
+    {
+        using var claude = new FakeClaudePrompt(mode, late: late);
+
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+
+        Assert.Equal((CardReplySend.Sent, Line + "\n", ""), (sent, claude.Sent, claude.Box));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task A_prompt_that_draws_nothing_keeps_no_letter_of_sindris()
+    {
+        using var claude = new FakeClaudePrompt("plain", late: 99);
+
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+
+        Assert.Equal((CardReplySend.NoLetters, "", ""), (sent, claude.Sent, claude.Box));
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("plain")]
+    [InlineData("insert")]
+    [InlineData("normal")]
+    public async Task A_read_that_fails_once_is_done_again(string mode)
+    {
+        using var claude = new FakeClaudePrompt(mode, unread: 1);
+
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+
+        Assert.Equal((CardReplySend.Sent, Line + "\n", ""), (sent, claude.Sent, claude.Box));
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("plain", CardReplySend.NoLetters, "")]
+    [InlineData("insert", CardReplySend.Unknown, Line)]
+    public async Task A_box_that_was_seen_and_is_never_read_again_gets_no_enter(string mode, CardReplySend expected, string box)
+    {
+        using var claude = new FakeClaudePrompt(mode, unread: 99);
+
+        var sent = await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken);
+
+        Assert.Equal((expected, "", box), (sent, claude.Sent, claude.Box));
+        Assert.DoesNotContain("Enter", claude.Keys, StringComparer.Ordinal);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task A_line_that_starts_with_an_exclamation_mark_arrives()
+    {
+        using var claude = new FakeClaudePrompt("insert");
+
+        var sent = await claude.Host.SendReply(_session, "!git status", TestContext.Current.CancellationToken);
+
+        Assert.Equal((CardReplySend.Sent, "!git status\n"), (sent, claude.Sent));
+    }
+
+    // why: in a small pane a long line pushes the rule above the box off the screen, and nothing marks the box then
+    [Fact(Timeout = 60_000)]
+    public async Task A_long_line_that_hides_the_top_of_the_box_is_unknown()
+    {
+        using var claude = new FakeClaudePrompt("insert", next: "  hello there and so on\n  and on\n\u2500\u2500\u2500\u2500\n  -- INSERT --\n");
+
+        Assert.Equal(CardReplySend.Unknown, await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken));
+        Assert.Equal([Line], claude.Keys, StringComparer.Ordinal);
+    }
 }

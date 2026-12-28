@@ -62,6 +62,15 @@ internal sealed class CardWakeTurns(TimeProvider clock)
         }
     }
 
+    /// <summary>Whether this turn's mark took a message already.</summary>
+    internal bool Took(LaunchId launch, DateTimeOffset turn)
+    {
+        lock (_gate)
+        {
+            return _sent.TryGetValue(launch, out var used) && used == turn;
+        }
+    }
+
     internal void Sent(LaunchId launch, DateTimeOffset turn, DateTimeOffset now)
     {
         lock (_gate)
