@@ -16,7 +16,12 @@ internal sealed partial class ShellViewModel
     {
         form.SessionRequested += (_, e) => Navigate(e.Link);
         form.SimilarStale += (_, _) => SimilarRead = ReadSimilar(form, CancellationToken.None);
+        // why: a session starts or ends while the form is open (events), or with no event at all (the beat); a closed form reads nothing
+        Health.FollowOnBeat((_, token) => IsWatched(form) ? SimilarRead = ReadSimilar(form, token) : Task.CompletedTask);
     }
+
+    // not while a start runs: the session it makes is the person's own, not a similar one
+    private static bool IsWatched(NewAgentFormViewModel form) => form is { IsOpen: true, IsStarting: false };
 
     // The live sessions and every board's cards, on their own: a failed setup read does not stop it, and a read that fails only costs the warning.
     private async Task ReadSimilar(NewAgentFormViewModel form, CancellationToken cancellationToken)
@@ -28,17 +33,36 @@ internal sealed partial class ShellViewModel
 
         var read = ++_similarReads;
         var sessions = await _api.Sessions(url, new SessionQuery(), cancellationToken).ConfigureAwait(true);
-        if (!sessions.IsSuccess || sessions.Value.Sessions.Count == 0)
+        if (!sessions.IsSuccess)
         {
             return;
         }
 
-        var list = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
-        var reads = list.IsSuccess ? (list.Value.Boards ?? []).Select(b => _api.GetBoard(url, b.Id, cancellationToken)).ToList() : [];
-        var boards = await Task.WhenAll(reads).ConfigureAwait(true);
-        if (read == _similarReads)   // a later open has asked again: its answer is the one that counts
+        var partial = sessions.Value.Problems.Count > 0;
+        (IReadOnlyList<ComposedBoardView> Boards, IReadOnlyList<string> Failed)? boards = ([], []);
+        if (sessions.Value.Sessions.Count > 0 || partial)
         {
-            form.Similar.Take([.. boards.Where(b => b.IsSuccess).Select(b => b.Value.Board).OfType<ComposedBoardView>()], sessions.Value.Sessions);
+            boards = await ReadBoards(url, cancellationToken).ConfigureAwait(true);
         }
+
+        // no list of boards: the rows of the last good read stay; a later read has asked again: its answer is the one that counts
+        if (boards is { } taken && read == _similarReads && IsWatched(form))
+        {
+            form.Similar.Take(taken.Boards, sessions.Value.Sessions, taken.Failed, partial);
+        }
+    }
+
+    // Every board's cards, a few reads at a time (InTurn), and the boards whose read failed; null when the list of boards can't be read.
+    private async Task<(IReadOnlyList<ComposedBoardView> Boards, IReadOnlyList<string> Failed)?> ReadBoards(Uri url, CancellationToken cancellationToken)
+    {
+        var list = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
+        if (!list.IsSuccess)
+        {
+            return null;
+        }
+
+        var ids = (list.Value.Boards ?? []).Select(b => b.Id).ToList();
+        var reads = await Task.WhenAll(ids.Select(id => Health.InTurn(() => _api.GetBoard(url, id, cancellationToken)))).ConfigureAwait(true);
+        return ([.. reads.Where(r => r.IsSuccess).Select(r => r.Value.Board).OfType<ComposedBoardView>()], [.. ids.Where((_, i) => !reads[i].IsSuccess)]);
     }
 }

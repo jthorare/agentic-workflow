@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.Frames.Tests.Views;
 
 /// <summary>The New agent form hosted alone at 1000 wide (DG2 frame f1-form-default-1000): it shows, the counter reads "0 / 8,000" and the three agents (Claude Code, Codex, Antigravity) are listed.</summary>
 [Lane(TestLane.Integration)]
-public sealed class NewAgentFormFrameTests
+public sealed partial class NewAgentFormFrameTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
