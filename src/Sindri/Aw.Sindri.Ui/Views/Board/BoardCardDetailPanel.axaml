@@ -186,6 +186,22 @@
                 <ComboBox x:Name="DetailRailRepo" HorizontalAlignment="Center" MinWidth="200" ItemsSource="{Binding RailRepos}" SelectedItem="{Binding RailRepo, Mode=TwoWay}"
                           AutomationProperties.Name="Repository" />
               </StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding ShowRailAgent}">
+                <ComboBox x:Name="DetailRailAgent" HorizontalAlignment="Center" MinWidth="200" ItemsSource="{Binding RailAgents}" SelectedItem="{Binding RailAgent, Mode=TwoWay}"
+                          AutomationProperties.Name="Agent">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="board:RailAgentChoice">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                  <ComboBox.ItemContainerTheme>
+                    <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}" x:DataType="board:RailAgentChoice">
+                      <Setter Property="IsEnabled" Value="{Binding Enabled}" />
+                    </ControlTheme>
+                  </ComboBox.ItemContainerTheme>
+                </ComboBox>
+                <TextBlock x:Name="DetailRailAgentNote" Classes="caption subtle" Text="{Binding RailAgentNote}" IsVisible="{Binding ShowRailAgentNote}" TextWrapping="Wrap" TextAlignment="Center" />
+              </StackPanel>
               <Button x:Name="DetailRailButton" Classes="board-btn-primary" HorizontalAlignment="Center" Content="{Binding RailButtonText}" Click="OnRail"
                       IsVisible="{Binding ShowRailButton}" IsEnabled="{Binding SelectedCard.CanStart}" AutomationProperties.Name="{Binding RailButtonText}" />
             </StackPanel>

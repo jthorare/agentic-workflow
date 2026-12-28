@@ -34,6 +34,8 @@ internal static partial class Labels
     internal const string RailAgentElsewhere = "The card's agent can't be shown here";
 
     /// <summary>Above the list of repositories, for a card that has none.</summary>
+    internal const string RailAgentInTerminal = "This agent can't report the end of its turn, so it gets messages only in its terminal.";
+
     internal const string RailRepoTitle = "Choose the card's repository, then press Start";
 
     /// <summary>The body and the bar of an ended agent whose conversation is gone.</summary>

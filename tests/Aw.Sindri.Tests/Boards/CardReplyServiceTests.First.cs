@@ -736,7 +736,7 @@ public sealed partial class CardReplyServiceTests
 
         public CardWakeDelivery Delivery { get; private set; } = null!;
 
-        public CardSeats Seats { get; private set; } = null!;
+        public ICardSeats Seats { get; private set; } = null!;
 
         public FakeTranscripts Transcripts { get; } = new();
 
@@ -844,7 +844,7 @@ public sealed partial class CardReplyServiceTests
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets)), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
-            Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look, new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards)));
+            Seats = new CardSeatChoices(new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look), catalog, Checks);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), starts);
             Live = live;
             Proof = proof;
