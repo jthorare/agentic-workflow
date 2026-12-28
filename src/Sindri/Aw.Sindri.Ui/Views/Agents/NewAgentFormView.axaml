@@ -95,6 +95,25 @@
           <TextBlock Classes="button" Text="{Binding RetryText}" AutomationProperties.AccessibilityView="Raw" />
         </Button>
       </Grid>
+      <!-- Sessions already on the work the text names (issue 6113): one press goes to that session; the text stays in the form. -->
+      <StackPanel x:Name="NewAgentSimilar" Spacing="4" IsVisible="{Binding Similar.HasRows}">
+        <Border AutomationProperties.Name="{Binding Similar.Heading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption muted" Text="{Binding Similar.Heading}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <ItemsControl ItemsSource="{Binding Similar.Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ag:SimilarSessionRow">
+              <Button Classes="accent-link" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnSimilar" AutomationProperties.Name="{Binding Spoken}">
+                <StackPanel>
+                  <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Classes="caption subtle" Text="{Binding Title}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="caption subtle" Text="{Binding Similar.MoreText}" IsVisible="{Binding Similar.HasMore}" />
+      </StackPanel>
       <Button x:Name="NewAgentStart" Classes="command-control primary" HorizontalAlignment="Right" IsEnabled="{Binding CanStart}" Click="OnStart" AutomationProperties.Name="{Binding StartText}">
         <TextBlock Classes="button" Text="{Binding StartText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
       </Button>

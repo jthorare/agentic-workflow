@@ -70,6 +70,7 @@ internal sealed partial class NewAgentFormViewModel
 
     private void Changed()
     {
+        Similar.Check(Prompt, Repo?.Name);
         foreach (var name in _derived)
         {
             OnChanged(name);

@@ -40,6 +40,20 @@ internal static partial class Labels
 
     internal const string NewAgentFootFallback = "Couldn't start the agent. Nothing was left behind.";
 
+    internal const string NewAgentSimilarHeading = "Already running on this";
+
+    internal static string NewAgentSimilarDetail(string work, string agent, string state) => $"{work} · {agent} · {NewAgentSimilarState(state)}";
+
+    internal static string NewAgentSimilarMore(int count) => string.Create(CultureInfo.InvariantCulture, $"and {count} more");
+
+    private static string NewAgentSimilarState(string state) => state switch
+    {
+        "running" => "Working",
+        "asking" => "Waiting on you",
+        "idle" => "Idle",
+        _ => state,
+    };
+
     internal static string NewAgentStarted(string agent, string repo) => $"Started {agent} in {repo}.";
 
     internal static string NewAgentPromptTooLong(int count) =>

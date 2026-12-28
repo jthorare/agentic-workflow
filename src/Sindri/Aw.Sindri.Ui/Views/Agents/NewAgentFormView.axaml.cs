@@ -67,6 +67,14 @@ internal sealed partial class NewAgentFormView : UserControl
 
     private void OnShowIt(object? sender, RoutedEventArgs e) => (DataContext as NewAgentFormViewModel)?.ShowIt();
 
+    private void OnSimilar(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SimilarSessionRow row })
+        {
+            (DataContext as NewAgentFormViewModel)?.GoToSession(row.Ref);
+        }
+    }
+
     private void Run(Func<NewAgentFormViewModel, Task> action)
     {
         if (DataContext is NewAgentFormViewModel form)
