@@ -60,7 +60,8 @@ Everything the judge reads or writes as JSON goes through the Kernel `AwJson` pr
   repeats a key, an escape that isn't valid UTF-16 (a lone surrogate such as `\ud800`, in a value, an unknown field
   or a key), or a required text that is blank, is the `invalid-input` escalation, recorded like any other (text that
   can't be read and written back as JSON, `InputJson.TryParse`, is stored as one JSON string). The row of an
-  escalation that comes after the input validated (`below-threshold`, `no-provider-decided`, `rule-timeout`) stores
+  escalation that comes after the input validated (`below-threshold`, `no-provider-decided`, `rule-timeout`,
+  `redacted-copy-unreadable`) stores
   the input record, its declared fields only, as a decided row does; before that (`question-disabled`,
   `invalid-input`) it stores what the caller sent. Either way the stored input is redacted: every string and key is
   scrubbed, and a field whose name says it holds a secret (`IRedactor.IsSecretName`: `client_secret`, `apiKey`,
@@ -212,7 +213,7 @@ no arguments, and prints one envelope on stdout:
 | Outcome | Exit | Stdout |
 |---|---|---|
 | Decided | 0 | `{"decision", "confidence", "model", "reasonCode", "id"}` plus the question's declared extra fields (`chosenIndex`, `reasons`) when the deciding provider sent them; a provider's undeclared fields are dropped |
-| Escalated | 2 | `{"escalated": true, "reasonCode"}`, reason `question-disabled`, `invalid-input`, `rule-timeout`, `below-threshold` or `no-provider-decided` |
+| Escalated | 2 | `{"escalated": true, "reasonCode"}`, reason `question-disabled`, `invalid-input`, `rule-timeout`, `redacted-copy-unreadable`, `below-threshold` or `no-provider-decided` |
 
 `choose` is the one exception to these two shapes (the hook questions' envelopes never change): its decided envelope adds `probabilities` (option → probability) when the deciding provider sent them, and its escalated envelope is `{"escalated": true, "reasonCode", "id", "probabilities"?}`, the `id` of the decision row the escalation wrote (for `why`) and the probabilities a provider sent before the call fell below threshold. Both keys are left out, not null, when absent. Pinned by `Hook_question_envelopes_are_unchanged` and the `AskQuestion/Golden/choose-*.json` goldens.
 
@@ -335,9 +336,10 @@ question and the reply line stay. `choose`'s options are a `<brief>` block under
 emptying the fact blocks is not enough. A prompt whose blocks can't make room (ask-check, rule-check, wake-gate,
 brief-scope and ui-element-repair fence nothing) loses its middle: the start and the last 2,000 characters (half the cap
 when that is less) stay. turn-progress also caps its problem at `UntrustedText.BriefCap` for every provider.
-turn-progress, resolution-check and choose shorten fields while they build the prompt, so they build a second prompt from
+turn-progress, resolution-check, choose, model-pick and visual-critique shorten fields while they build the prompt, so they build a second prompt from
 a redacted copy of the input, for Cursor and Jev; claude and codex get the one built from the input as sent, and the stored
-input digest is of the input as sent. When redaction makes two of Jev's criteria the same, Jev is not asked
+input digest is of the input as sent. A redacted copy that doesn't read back as the input escalates as
+`redacted-copy-unreadable`, with a failure row, and asks no provider. When redaction makes two of Jev's criteria the same, Jev is not asked
 (`redacted-criteria-alike`) and the chain goes on.
 
 The answer object is read the same way for all three: a string `decision` among the outputs; a `confidence` 0–1 when

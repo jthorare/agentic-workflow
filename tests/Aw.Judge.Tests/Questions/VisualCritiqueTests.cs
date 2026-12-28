@@ -21,6 +21,7 @@ public sealed class VisualCritiqueTests
 
         Assert.Equal("""{"reasons":["button misaligned"]}""", AssertModel("looks-off", outcome).Extra?.ToJsonString());
         Assert.Contains("Then look at before.png", Assert.Single(cli.Calls).Question.Prompt, StringComparison.Ordinal);
+        Assert.Contains("The first image is the page after the change, the second is the base branch.", Assert.Single(cli.Calls).Question.Prompt, StringComparison.Ordinal);
     }
 
     [Theory]
