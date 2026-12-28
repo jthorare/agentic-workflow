@@ -54,11 +54,7 @@ public sealed class BoardCardMergedViewTests
         var panel = window.GetVisualDescendants().OfType<BoardCardDetailPanel>().Single();
 
         Assert.Equal((Finish, Finish), (Offered(face), Offered(panel)));
-        if (ended)
-        {
-            var rail = panel.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "DetailRailButton", StringComparison.Ordinal));
-            Assert.Equal((true, Labels.RailResume, false), (rail.IsEffectivelyVisible, (string?)rail.Content, IsFilled(rail)));
-        }
+        AssertRailIsSecond(panel, ended);
 
         var button = Primary(panel).Single();
         Assert.True(button.IsEffectivelyEnabled);
@@ -67,7 +63,20 @@ public sealed class BoardCardMergedViewTests
 
         Assert.Equal((false, "Done"), (card.IsAskingAdvance, card.Column));
         Assert.Contains("move-card crd_1|Done", _server.BoardCallLog, StringComparer.Ordinal);
+        FrameFile.Save(window, frame + "-finished");
+        AssertRailIsSecond(panel, ended);
+        Assert.DoesNotContain(Labels.RailResume, Offered(window), StringComparison.Ordinal);
     });
+
+    // the rail keeps its Resume, never as the filled button
+    private static void AssertRailIsSecond(BoardCardDetailPanel panel, bool ended)
+    {
+        if (ended)
+        {
+            var rail = panel.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "DetailRailButton", StringComparison.Ordinal));
+            Assert.Equal((true, Labels.RailResume, false), (rail.IsEffectivelyVisible, (string?)rail.Content, IsFilled(rail)));
+        }
+    }
 
     private static IEnumerable<Button> Primary(Control within) =>
         within.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("board-qa-primary"));

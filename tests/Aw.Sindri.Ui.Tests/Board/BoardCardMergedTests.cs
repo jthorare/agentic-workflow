@@ -118,6 +118,40 @@ public sealed class BoardCardMergedTests
         Assert.Empty(_moves);
     }
 
+    [Theory]
+    [InlineData("Done", "To Do", "In Progress", "Done")]
+    [InlineData("Released", "To Do", "In Progress", "Released")]
+    public async Task A_second_press_after_the_move_starts_no_agent(string finished, params string[] columns)
+    {
+        var card = Card(Merged("To Do") with { AgentEnded = true }, columns);
+
+        await card.RunPrimaryQuickActionAsync(Token);
+        await card.RunPrimaryQuickActionAsync(Token);
+
+        Assert.Equal(finished, card.Column);
+        Assert.Equal([finished], _moves, StringComparer.Ordinal);
+        Assert.Empty(_starts);
+    }
+
+    [Theory]
+    [InlineData("Done", false)]
+    [InlineData("Shipped", false)]
+    [InlineData("Released", false)]
+    [InlineData("Released", true)]
+    public async Task A_finished_card_brings_its_agent_back_from_the_menu_alone(string finished, bool lost)
+    {
+        var card = Card(BoardSamples.Card("crd_1", finished, "Rate limit the export", sessions: 0, working: 0) with { AgentEnded = true }, ["To Do", finished]);
+        card.ConversationLost = lost;
+
+        Assert.NotEqual(BoardCardQuickActionKind.Wake, card.PrimaryQuickAction?.Kind);
+        var wake = Assert.Single(card.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.Wake);
+        Assert.Equal((lost ? Labels.RailStart : Labels.RailResume, true), (wake.Label, wake.IsEnabledFor(card)));
+
+        await card.ExecuteQuickActionAsync(wake, Token);
+
+        Assert.Equal(["crd_1"], _starts, StringComparer.Ordinal);
+    }
+
     [Fact]
     public void A_refused_resume_leaves_done_on_the_button_with_the_arrow_and_no_resume_in_the_menu()
     {
