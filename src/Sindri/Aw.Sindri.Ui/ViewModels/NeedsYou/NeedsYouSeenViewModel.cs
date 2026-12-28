@@ -57,7 +57,7 @@ internal sealed class NeedsYouSeenViewModel : ObservableObject
     /// <summary>True while Mark all seen offers Undo.</summary>
     internal bool UndoOffered => _tracker.UndoCount > 0;
 
-    /// <summary>The Undo line, "N marked seen"; empty when none is offered.</summary>
+    /// <summary>The Undo line, "N marked read"; empty when none is offered.</summary>
     internal string UndoText => UndoOffered ? Labels.MarkedSeen(_tracker.UndoCount) : "";
 
     /// <summary>The polite live region's text: the Undo line while it is offered (the flag, <see cref="UndoOffered"/>, changes first), else the resting text, never empty.</summary>

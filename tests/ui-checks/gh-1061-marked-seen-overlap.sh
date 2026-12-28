@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# tests/ui-checks/gh-1061-marked-seen-overlap.sh — frozen regression check for issue #1061 (UX finding A-7): after Mark all seen, the
-# Needs you header shows the summary line on the left and "N marked seen · Undo" on the right; at a 1280 px window the summary
-# ("N need you · ... · N queued") ran under the "N marked seen" text. Expect the summary's right edge to stop before the undo text's
-# left edge (and before the Mark all seen button). It drives the REAL sindri-ui (docs/csharp/ui-driver.md) against a guarded fixture home.
+# tests/ui-checks/gh-1061-marked-seen-overlap.sh — frozen regression check for issue #1061 (UX finding A-7): after Mark all read, the
+# Needs you header shows the summary line on the left and "N marked read · Undo" on the right; at a 1280 px window the summary
+# ("N need you · ... · N queued") ran under the "N marked read" text. Expect the summary's right edge to stop before the undo text's
+# left edge (and before the Mark all read button). It drives the REAL sindri-ui (docs/csharp/ui-driver.md) against a guarded fixture home.
 #   bash tests/ui-checks/gh-1061-marked-seen-overlap.sh   exit 0 pass; 1 FAIL (one line on stderr); 2 the setup broke
 # Env: UXCHECK_OUT (screenshots; default a new temp dir), SINDRI (a built sindri for sindri-prove.sh; default dotnet run).
 set -uo pipefail
@@ -44,7 +44,7 @@ trap cleanup EXIT
 
 command -v jq >/dev/null 2>&1 || setup_fail "jq is needed"
 
-# 1. The control plane with items and requests (rows in Needs you, so Mark all seen is offered).
+# 1. The control plane with items and requests (rows in Needs you, so Mark all read is offered).
 bash "$FIXTURE" up >"$OUT/up.log" 2>&1 || setup_fail "sindri-ui-fixture up"
 bash "$FIXTURE" items --large >"$OUT/items.log" 2>&1 || setup_fail "sindri-ui-fixture items --large"
 
@@ -63,12 +63,12 @@ APP_WRAPPER_PID=$!
 drv ready --wait-ms 110000 >"$OUT/ready.log" 2>&1 || setup_fail "the app's driver never answered (see $OUT/app.log)"
 drv window --width 1280 --height 800 >"$OUT/window.log" 2>&1 || setup_fail "the window could not be sized"
 
-# 3. Mark all seen, then read the header's boxes.
-mark=(--type Button --name "Mark all seen")
-drv wait-for "${mark[@]}" --state visible --wait-ms 30000 >/dev/null 2>&1 || setup_fail "no visible Mark all seen button on Home"
-drv click "${mark[@]}" >"$OUT/mark.log" 2>&1 || setup_fail "Mark all seen was not clicked"
+# 3. Mark all read, then read the header's boxes.
+mark=(--type Button --name "Mark all read")
+drv wait-for "${mark[@]}" --state visible --wait-ms 30000 >/dev/null 2>&1 || setup_fail "no visible Mark all read button on Home"
+drv click "${mark[@]}" >"$OUT/mark.log" 2>&1 || setup_fail "Mark all read was not clicked"
 drv wait-for --automation-id NeedsYouUndoText --state visible --wait-ms 10000 >/dev/null 2>&1 \
-  || setup_fail "no marked-seen text after Mark all seen"
+  || setup_fail "no marked-seen text after Mark all read"
 sleep 1
 drv screenshot --out "$OUT/after-mark.png" >/dev/null 2>&1
 

@@ -773,20 +773,21 @@ and the tests read their expected values from the recorded goldens under `tests/
   empty sentence. Filing a request from the UI is not built; the fixture's `request` verb files one as a session.
 - **Failure and profile rows** open the sheets built by `FailureDetails` and `ProfileDetails` (static builders, computed when the row or its age changes): the served reason sentence (`reason`, as "Why" and "Changed"; the served `label` is the row's secondary line) and CLI, no action the app may
   not take. A profile row with a null subject keys on its own id.
-- **The pulse and Mark all seen.** A new pulse-urgency row tints its row and pulses the header once; a row is seen after 1 s on screen and
+- **The pulse and Mark all read.** A new pulse-urgency row tints its row and pulses the header once; a row is seen after 1 s on screen and
   focused (`HomePage` reports focus in a row to `Seen.Watch`; the tracker's timers hop to the UI thread before anything bound changes), and a row under the pointer
   holds new rows (`NeedsYou.PointerOver`). The pulse moves the row's background between `Brush.AttentionSoft` and `Brush.Surface1`, never its opacity (text
   contrast, WCAG 1.4.3); a failure keeps a steady attention tint, a calm row a subtle `Brush.Surface2` one; a stale row has a muted background; a row that
-  arrives after the first list slides in over 180 ms (never under reduced motion). Mark all seen marks every row and offers Undo for 10 s (it waits while the
-  Undo button has focus or the pointer): the panel header shows "N marked seen · Undo" (the button is named "Undo mark all seen", a plain
+  arrives after the first list slides in over 180 ms (never under reduced motion). Mark all read (`Shift+A`) takes the "new" mark off every row and offers Undo for 5 min (it waits while the
+  Undo button has focus or the pointer): the panel header shows "N marked read · Undo" (the button is named "Undo mark all read", a plain
   tab stop; a polite live region, `NeedsYouSeenLive`, speaks the line once when it is offered; focus on Undo moves on when the offer goes).
+  No row leaves the list, and nothing is sent to Sindri. The words say "read" because "seen" is what takes a failed run off Home: `POST /sindri/workflow-runs/{run}/seen`, sent when its run page opens (#6591).
   The word "new" shows on any unseen pulse row, with motion or without (reduced motion replaces the pulse with a steady tint and an outline, and the word stays); Settings'
   switch reaches the rows through `ShellViewModel.ApplyAppearance` like the text scale.
 - **A refresh never moves focus.** The Needs-you list holds one `ObservableCollection` that every re-read patches
   in place (`Patch.To`, as U2's queue): a row that stays keeps its view model, so the control with focus is not rebuilt; a row's buttons
   are rebuilt only when the served actions differ. A row that
   clears hands the selection to the next row, and focus follows only when it was in the cleared row or is lost: a refresh never takes focus from the
-  search field, the top bar or Mark all seen. There is one selection on Home: choosing a queue row (click, focus, `J`/`K`) clears the Needs-you
+  search field, the top bar or Mark all read. There is one selection on Home: choosing a queue row (click, focus, `J`/`K`) clears the Needs-you
   selection, and the open-sheet marker (`SheetRowId`) goes when another sheet replaces the row's.
 - **What the Needs-you live region says** (`NeedsYouLive`, one polite region; the flag goes off, the text to its resting word, the flag on, then the
   sentence, so a repeat is spoken again): "N now need you" for each rise in the count (a second rise to the same N speaks again; rows that were
