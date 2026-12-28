@@ -5,8 +5,8 @@ using Aw.Kernel.Testing;
 namespace Aw.Sindri.Tests.Workflows;
 
 /// <summary>
-/// The recorded Temporal histories under Workflows/Fixtures name no computer: the SDK writes "process@computer" as its identity, and a fixture says "1@test"
-/// instead. Also inside the base64 payloads. A finding names the file and a count only, so that a red run does not print the name.
+/// The recorded Temporal histories under Workflows/Fixtures name no computer: the SDK writes "process@computer" as its identity and in the name of a sticky task
+/// queue, and a fixture says "1@test" instead. Also inside the base64 payloads. A finding names the file and a count only, so that a red run does not print the name.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed partial class RecordedHistoryNamesTests
@@ -45,12 +45,18 @@ public sealed partial class RecordedHistoryNamesTests
             _ = all.Append(' ').Append(Encoding.UTF8.GetString(Convert.FromBase64String(data)));
         }
 
-        return ProcessAtComputer.Count(all.ToString());
+        var text = all.ToString();
+        return Identity.Count(text) + StickyQueue.Count(text);
     }
 
     [GeneratedRegex("\"data\":\\s*\"(?<data>[A-Za-z0-9+/]+={0,2})\"", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex Payload { get; }
 
-    [GeneratedRegex("[0-9]+@(?!test(?![A-Za-z0-9_.-]))[A-Za-z0-9][A-Za-z0-9_.-]*", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex ProcessAtComputer { get; }
+    // an identity field may say '1@test', the 'test' a scrubbed recording says, the test worker's 'worker', or nothing
+    [GeneratedRegex("\"(?:identity|[A-Za-z]+Identity)\":\\s*\"(?!(?:1@test|test|worker)?\")[^\"]*\"", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex Identity { get; }
+
+    // a sticky task queue is named 'identity-32 hex'; other names, such as a run id, do not start with 'digits@'
+    [GeneratedRegex("\"name\":\\s*\"[0-9]+@(?!test(?:-[0-9a-f]{32})?\")[^\"]*\"", RegexOptions.None, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex StickyQueue { get; }
 }
