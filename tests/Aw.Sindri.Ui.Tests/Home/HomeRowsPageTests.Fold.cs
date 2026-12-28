@@ -20,6 +20,7 @@ public sealed partial class HomeRowsPageTests
     public Task K_stops_on_a_folded_head_and_Right_unfolds_it() => OnUi(() =>
     {
         var (page, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        ExpandMoving(home);
         home.Groups[0].IsCollapsed = true;
         Settle(_windows[0]);
         home.FocusRows();
@@ -61,17 +62,21 @@ public sealed partial class HomeRowsPageTests
         Assert.Equal(1, messages);
     });
 
+    private static double TopOf(RowList list, string key) =>
+        list.GetVisualDescendants().OfType<Row>().Single(r => r.IsVisible && r.DataContext is HomeRowItem item && string.Equals(item.Key, key, StringComparison.Ordinal)).TranslatePoint(default, list)!.Value.Y;
+
     [Fact]
-    public Task Rows_that_arrive_above_keep_the_scroll_offset() => OnUi(() =>
+    public Task Rows_that_arrive_above_leave_the_row_being_read_where_it_is() => OnUi(() =>
     {
         var rows = Sixty();
         var (page, home) = Show(HomePages.Of(rows), HomePages.Now);
         var list = page.GetVisualDescendants().OfType<RowList>().Single();
         list.ScrollTo(400);
         Settle(_windows[0]);
+        var before = TopOf(list, "r14");
 
         Read(home, [HomePages.Row("new1"), HomePages.Row("new2"), .. rows]);
 
-        Assert.Equal(400, list.GetVisualDescendants().OfType<ScrollViewer>().First().Offset.Y, 0.5);
+        Assert.Equal(before, TopOf(list, "r14"), 0.5);
     });
 }

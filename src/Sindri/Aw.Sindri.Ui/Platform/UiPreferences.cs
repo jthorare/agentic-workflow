@@ -17,6 +17,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="WorkView">The Work page's last pick on the Sindri / Linear switch: <see cref="SindriView"/> or <see cref="LinearView"/> (Linear hub spec §3).</param>
 /// <param name="LinearSince">The marker the since-you-looked strip last dismissed; null before the first Dismiss (Linear hub spec §3).</param>
 /// <param name="HomeLayout">What Home shows: <see cref="HomePanels"/> or <see cref="HomeRows"/> (home spec §7.1, U1).</param>
+/// <param name="HomeMovingExpanded">True when the person left Home's Moving group unfolded; it starts folded (home spec §7.4).</param>
 /// <param name="LinearUpdatesCollapsed">True when the Work page's Linear updates panel is folded to its header (#5256).</param>
 /// <param name="BoardHubEnabled">The Work page's Board | List switcher (boards spec PR 4). False is the rollback: Work shows the list only, and G B does nothing.</param>
 /// <param name="WorkLayout">The Work page's last pick on the Board | List | Wall switcher: <see cref="ListLayout"/>, <see cref="BoardLayout"/>, or <see cref="WallLayout"/>.</param>
@@ -59,7 +60,8 @@ internal sealed partial record UiPreferences(
     ReviewChatPrefs? ReviewsChat = null,
     bool TourDone = false,
     string Theme = UiPreferences.ThemeDark,
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsFindings = null)
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsFindings = null,
+    bool HomeMovingExpanded = false)
 {
     /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
     internal const int MaxViewedPulls = 200;

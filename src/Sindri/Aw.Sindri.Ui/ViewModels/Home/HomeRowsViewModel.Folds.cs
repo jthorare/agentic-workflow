@@ -6,6 +6,13 @@ namespace Aw.Sindri.Ui.ViewModels.Home;
 /// </summary>
 internal sealed partial class HomeRowsViewModel
 {
+    /// <summary>True when the person left Moving unfolded. Setting it shows Moving that way and raises no change.</summary>
+    internal bool MovingExpanded
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
     /// <summary>Home came into view, or the person picked another tab.</summary>
     internal void Open()
     {
