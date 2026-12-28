@@ -59,6 +59,33 @@ public sealed partial class MateTerminalTmuxTests
         _ = Assert.Single(Keys());
     }
 
+    // why: a list without numbers holds the typed text too, and our Enter would confirm it
+    [Theory]
+    [InlineData("\n  No\n")]
+    [InlineData("\n\n  No\n")]
+    [InlineData("")]
+    public async Task A_list_without_numbers_that_holds_the_text_gets_no_enter(string rest)
+    {
+        var host = Host("7", shownAfterText: "  Continue?\n\u276F Yes" + rest, shownBefore: Unframed(string.Empty));
+
+        await TypeInto(host, chat: true, "Yes");
+
+        _ = Assert.Single(Keys());
+    }
+
+    // why: with no footer on either screen, nothing tells the box from a list whose other options are off the screen
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_empty_footer_does_not_make_a_numbered_line_ours(bool chat)
+    {
+        var host = Host("7", shownAfterText: Ask, shownBefore: "\u203a \n");
+
+        await TypeInto(host, chat, "1. Yes");
+
+        _ = Assert.Single(Keys());
+    }
+
     // why: what was already said is drawn with the same mark as the input box
     [Theory]
     [InlineData("\u203a hello\n\n\u2022 Done.\n  Nothing else.\n")]
