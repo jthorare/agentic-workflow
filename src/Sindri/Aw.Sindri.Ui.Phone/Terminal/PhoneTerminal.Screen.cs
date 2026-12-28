@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Layout;
@@ -45,6 +46,16 @@ internal sealed partial class PhoneTerminal
         _said.SizeChanged += (_, _) => Room();
     }
 
+    private void FitWhenItChanges()
+    {
+        _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
+        _pane.ResourcesChanged += (_, _) =>   // why: the person can choose another text size while the terminal shows
+        {
+            Fit();
+            Follow();
+        };
+    }
+
     private void Fit()
     {
         _pane.Draw(_grid);
@@ -53,33 +64,44 @@ internal sealed partial class PhoneTerminal
             return;
         }
 
-        var height = _pane.CellSize.Height;
+        var cell = _pane.CellSize;
         _pane.TerminalFontSize = TextSize(grid.Width);
         (_pane.Width, _pane.Height) = (grid.Width * _pane.CellSize.Width, grid.Rows * _pane.CellSize.Height);
-        Keep(_pane.CellSize.Height / height);
+        Keep(new Vector(_pane.CellSize.Width / cell.Width, _pane.CellSize.Height / cell.Height));
     }
 
-    // The size at which the columns fill the view. It changes only what is drawn: nothing here is told to the computer.
+    // The size at which the columns fill the view, not under the size for the phone's text. It changes only what is drawn: nothing here is told to
+    // the computer. "Fit to phone" wins over the text size: the person asked for the most columns and rows.
     private double TextSize(int columns)
     {
-        var room = _scroll.Viewport.Width;
-        if (_fit.IsChecked == true || room <= 0 || columns <= 0)
+        if (_fit.IsChecked == true)
         {
             return SmallestText;
         }
 
+        var least = _pane.TryFindResource("Phone.Size.Terminal", out var size) && size is double chosen ? Math.Min(chosen, LargestText) : SmallestText;
+        var room = _scroll.Viewport.Width;
+        if (room <= 0 || columns <= 0)
+        {
+            return least;
+        }
+
         var cellPerPoint = _pane.CellSize.Width / _pane.TerminalFontSize;
-        return Math.Clamp(Math.Floor(room / columns / cellPerPoint * 4) / 4, SmallestText, LargestText);
+        return Math.Clamp(Math.Floor(room / columns / cellPerPoint * 4) / 4, least, LargestText);
     }
 
-    // why: rows of another height would leave other lines where the person was reading
-    private void Keep(double grown)
+    // why: cells of another size would leave other lines and columns where the person was reading
+    private void Keep(Vector grown)
     {
-        if (Math.Abs(grown - 1) > 0.001 && !_follow)
+        if (Math.Abs(grown.X - 1) <= 0.001 && Math.Abs(grown.Y - 1) <= 0.001)
         {
-            var at = _scroll.Offset.Y * grown;
-            Dispatcher.UIThread.Post(() => _scroll.Offset = _scroll.Offset.WithY(at), DispatcherPriority.Background);
+            return;
         }
+
+        var (left, top) = (_scroll.Offset.X * grown.X, _scroll.Offset.Y * grown.Y);
+
+        // why: while the cursor's line is followed, following sets the line itself
+        Dispatcher.UIThread.Post(() => _scroll.Offset = new(left, _follow ? _scroll.Offset.Y : top), DispatcherPriority.Background);
     }
 
     private void Scrolled(ScrollChangedEventArgs e)
