@@ -9,10 +9,13 @@ internal sealed partial class ShellViewModel
 {
     private int _similarReads;
 
+    /// <summary>The latest read for the warning; an earlier one is still the task it was when it started.</summary>
+    internal Task SimilarRead { get; private set; } = Task.CompletedTask;
+
     private void WireSimilar(NewAgentFormViewModel form)
     {
         form.SessionRequested += (_, e) => Navigate(e.Link);
-        form.SimilarStale += (_, _) => _ = ReadSimilar(form, CancellationToken.None);
+        form.SimilarStale += (_, _) => SimilarRead = ReadSimilar(form, CancellationToken.None);
     }
 
     // The live sessions and every board's cards, on their own: a failed setup read does not stop it, and a read that fails only costs the warning.

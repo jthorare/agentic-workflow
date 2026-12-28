@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.Tests.Agents.NewAgent;
 
 /// <summary>The New agent form in the shell (agents spec §15.4, §15.6; #3384): N opens it with the profile's repos and the last start, Esc keeps the text, and a 2xx selects the new row and asks for its pane.</summary>
 [Lane(TestLane.Unit)]
-public sealed class NewAgentShellTests
+public sealed partial class NewAgentShellTests
 {
     private readonly InMemoryEndpointRecords _records = new();
     private readonly FakeSindriApi _server = new() { NeedsYouView = RouteAnswer.Api("needs-you", "empty"), SetupAnswer = RouteAnswer.SpecShaped("setup", "extra-priority-mix") };
