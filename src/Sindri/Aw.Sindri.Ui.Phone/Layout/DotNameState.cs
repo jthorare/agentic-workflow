@@ -11,9 +11,21 @@ internal sealed class DotNameState : Panel
     private const double Gap = 6;
     private const double LeastName = 80;
 
+    // eight letters and the three dots of a cut name, in ems of its font
+    private const double FirstLetters = 5.5;
+
     public DotNameState()
     {
         ClipToBounds = true;
+    }
+
+    /// <summary>The width under which the row no longer says which session it is: the dot and the name's first letters, or all of a shorter name.</summary>
+    internal double LeastWidth()
+    {
+        var (dot, name) = (Children[0], (TextBlock)Children[1]);
+        dot.Measure(Size.Infinity);
+        name.Measure(Size.Infinity);
+        return dot.DesiredSize.Width + Gap + Math.Min(name.DesiredSize.Width, FirstLetters * name.FontSize);
     }
 
     /// <inheritdoc />

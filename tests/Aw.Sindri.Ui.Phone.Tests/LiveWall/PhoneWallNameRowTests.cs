@@ -33,12 +33,13 @@ public sealed class PhoneWallNameRowTests
         {
             var name = wall.Area(names[i]);
             Assert.True(name.Width >= 80, string.Create(CultureInfo.InvariantCulture, $"the name has {name.Width}"));
-            foreach (var called in (string[])["Chat", "Type", "Fit to phone"])
+            var chat = Assert.Single(wall.Buttons("Chat with " + names[i].Text));
+            foreach (var (called, control) in ((string, Button)[])[("Chat", chat), ("Type", wall.Buttons("Type")[i]), ("Fit to phone", wall.Buttons("Fit to phone")[i])])
             {
-                var button = wall.Area(wall.Buttons(called)[i]);
+                var button = wall.Area(control);
                 Assert.InRange(button.Center.Y, name.Center.Y - 6, name.Center.Y + 6);
                 Assert.True(button is { Width: >= 44, Height: >= 44 } && button.Right <= width + 0.5 && button.Left >= name.Right, $"{called} is {button}, the name {name}");
-                Assert.All(wall.Buttons(called)[i].GetVisualDescendants().OfType<TextBlock>().Where(static w => w.IsEffectivelyVisible && w.Opacity > 0),
+                Assert.All(control.GetVisualDescendants().OfType<TextBlock>().Where(static w => w.IsEffectivelyVisible && w.Opacity > 0),
                     static w => Assert.True(w.TextLayout.Width <= w.Bounds.Width + 0.5, $"{w.Text} is cut"));
             }
         }

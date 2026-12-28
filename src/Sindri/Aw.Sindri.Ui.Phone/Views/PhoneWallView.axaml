@@ -46,7 +46,11 @@
                     <TextBlock Classes="state" VerticalAlignment="Center" Text="{Binding State}" />
                   </l:DotNameState>
                   <Panel Classes="terminal-tools beside" VerticalAlignment="Center">
-                    <Button Content="Chat" MinWidth="44" MinHeight="44" Command="{Binding Chat}" IsVisible="{Binding Chat, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <!-- A drawing, so that the session's name keeps the room a word would take. -->
+                    <Button Width="44" MinHeight="44" Padding="0" Command="{Binding Chat}" IsVisible="{Binding Chat, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            AutomationProperties.Name="{Binding Name, StringFormat='Chat with {0}'}">
+                      <Path Width="16" Height="16" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" StrokeJoin="Round" StrokeLineCap="Round" />
+                    </Button>
                   </Panel>
                   <ContentControl Content="{Binding Tools}" />
                 </l:NameAndTools>

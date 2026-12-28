@@ -56,6 +56,19 @@ public sealed class PhoneWallLargestTextTests
         FrameFile.Save(wall.Window, "phone-largest-wall-long-name");
     });
 
+    // why: a row too narrow for the name beside its buttons must not cut the name or the buttons
+    [Fact]
+    public Task A_row_with_no_room_beside_the_name_puts_its_buttons_below_it() => WallScreen.OnUi(Largest, async () =>
+    {
+        using var wall = await WallScreen.Show(40, 240);
+        var label = wall.Window.GetVisualDescendants().OfType<TextBlock>().First(static t => t.IsEffectivelyVisible && t.Classes.Contains("name"));
+        var name = wall.Area(label);
+        var chat = wall.Area(Assert.Single(wall.Buttons("Chat with " + label.Text)));
+
+        Assert.True(chat is { Width: >= 44, Height: >= 44 } && chat.Top >= name.Bottom - 0.5 && chat.Right <= 240.5, string.Create(CultureInfo.InvariantCulture, $"Chat is {chat}, the name {name}"));
+        FrameFile.Save(wall.Window, "phone-largest-wall-buttons-below");
+    });
+
     // why: a face chosen from the width of the face before it can flip on every pass and never rest
     [Theory]
     [InlineData(1)]

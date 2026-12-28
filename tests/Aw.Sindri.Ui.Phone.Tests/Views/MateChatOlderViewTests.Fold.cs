@@ -107,7 +107,7 @@ public sealed partial class MateChatOlderViewTests
 
         Assert.True(AtEnd(Scroll(window)));
         AssertTrue(window, truth);
-        chat.Lines.Add(new MateBubble(new MateMessageView(151, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
+        chat.Lines.Add(new ChatBubble(new MateMessageView(151, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
         Dispatcher.UIThread.RunJobs();
         Assert.True(AtEnd(Scroll(window)));
         window.Close();
@@ -153,7 +153,7 @@ public sealed partial class MateChatOlderViewTests
         var (window, chat) = Built(fromOpen, 150);
         ScrollTo(window, Scroll(window).Extent.Height / 6);
         Fold(window, !fromOpen);
-        chat.Lines.Add(new MateBubble(new MateMessageView(151, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
+        chat.Lines.Add(new ChatBubble(new MateMessageView(151, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
         Dispatcher.UIThread.RunJobs();
 
         var button = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Content as string, "New messages", StringComparison.Ordinal));
@@ -195,7 +195,7 @@ public sealed partial class MateChatOlderViewTests
     }
 
     // A view with every row built.
-    private static (Window Window, MateChat Chat) Built(bool open, int count)
+    private static (Window Window, ChatTalk Chat) Built(bool open, int count)
     {
         var (window, chat) = Show(open ? Open : Closed, new Computer(count));
         Fold(window, open);
@@ -208,8 +208,8 @@ public sealed partial class MateChatOlderViewTests
     private static Dictionary<string, double> Heights(bool open, int count)
     {
         var (window, _) = Built(open, count);
-        var heights = Talk(window).GetRealizedContainers().Where(static c => c.DataContext is MateBubble)
-            .ToDictionary(static c => ((MateBubble)c.DataContext!).Text, static c => c.Bounds.Height, StringComparer.Ordinal);
+        var heights = Talk(window).GetRealizedContainers().Where(static c => c.DataContext is ChatBubble)
+            .ToDictionary(static c => ((ChatBubble)c.DataContext!).Text, static c => c.Bounds.Height, StringComparer.Ordinal);
         window.Close();
         return heights;
     }
@@ -248,7 +248,7 @@ public sealed partial class MateChatOlderViewTests
         Assert.NotEmpty(rows);
         for (var i = 0; i < rows.Count; i++)
         {
-            if (rows[i].DataContext is MateBubble bubble && heights.TryGetValue(bubble.Text, out var height))
+            if (rows[i].DataContext is ChatBubble bubble && heights.TryGetValue(bubble.Text, out var height))
             {
                 Assert.InRange(rows[i].Bounds.Height, height - 0.5, height + 0.5);
                 Assert.InRange(rows[i].Bounds.Width, Talk(window).Bounds.Width - 0.5, Talk(window).Bounds.Width + 0.5);
@@ -263,7 +263,7 @@ public sealed partial class MateChatOlderViewTests
 
     // A text that is laid out again has a new layout.
     private static Dictionary<object, TextLayout> Layouts(Window window) => Talk(window).GetRealizedContainers()
-        .Where(static c => c.DataContext is MateBubble)
+        .Where(static c => c.DataContext is ChatBubble)
         .ToDictionary(static c => c.DataContext!, static c => c.GetVisualDescendants().OfType<SelectableTextBlock>().Single().TextLayout);
 
     private static int Changed(Dictionary<object, TextLayout> before, Dictionary<object, TextLayout> after) =>
