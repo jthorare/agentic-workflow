@@ -46,6 +46,11 @@ check "a folder that is missing is refused" "$(grep -c '^rc=2$' <<< "$out")" "1"
 long="$W/$(printf 'x%.0s' $(seq 1 90))"; mkdir -p "$long"
 out="$(bash -c 'source "$1"; private_tmux_start "$2"; echo "rc=$?"' _ "$LIB" "$long" 2>&1)"
 check "a path too long for a socket is refused, and leaves no folder" "$(grep -c '^rc=2$' <<< "$out"):$(ls -A "$long" | wc -l | tr -d ' ')" "1:0"
+# macOS's own TMPDIR is that long: without a folder of the caller's, the proof goes to /tmp.
+out="$(TMPDIR="$long" bash -c 'source "$1"; private_tmux_start || exit 8; private_tmux new-session -d -s mine "sleep 60"
+  echo "sessions=$(private_tmux list-sessions -F "#S")"; case "$PRIVATE_TMUX_DIR" in "$(cd /tmp && pwd -P)"/ptmux-*) echo short ;; *) echo "$PRIVATE_TMUX_DIR" ;; esac
+  dir="$PRIVATE_TMUX_DIR"; private_tmux_stop > /dev/null; [ -e "$dir" ] && echo present || echo gone' _ "$LIB" 2>&1)"
+check "a TMPDIR too long for a socket: the proof's folder is in /tmp, and nothing stays" "$(tr '\n' ' ' <<< "$out"):$(ls -A "$long" | wc -l | tr -d ' ')" "sessions=mine short gone :0"
 out="$(bash -c 'source "$1"; private_tmux_start "$2" || exit 8; mv "$PRIVATE_TMUX_DIR" "$2/moved"; ln -s "$2" "$PRIVATE_TMUX_DIR"; private_tmux_stop; echo "rc=$?"' _ "$LIB" "$W" 2>&1)"
 check "stop refuses a folder that is no longer its own" "$(grep -c '^rc=2$' <<< "$out"):$(other list-sessions -F '#S' 2>&1)" "1:somebody-elses"
 if [ -r /proc/self/stat ]; then
