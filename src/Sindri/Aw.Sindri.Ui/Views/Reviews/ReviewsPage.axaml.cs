@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.Views.Controls;
@@ -15,7 +16,35 @@ internal sealed partial class ReviewsPage : UserControl
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown);
         WatchRepoDrag();
+        DataContextChanged += (_, _) => FollowPlace();
     }
+
+    private ReviewsPageViewModel? _followed;
+
+    private void FollowPlace()
+    {
+        if (_followed is { } old)
+        {
+            old.PlaceAsked -= OnPlaceAsked;
+        }
+
+        _followed = Page;
+        if (_followed is { } page)
+        {
+            page.PlaceAsked += OnPlaceAsked;
+        }
+    }
+
+    // Posted: the list is not visible yet when the review page closes.
+    private void OnPlaceAsked(object? sender, ReviewPlaceEventArgs e) => Dispatcher.UIThread.Post(
+        () =>
+        {
+            var row = this.GetVisualDescendants().OfType<Border>()
+                .FirstOrDefault(b => b.Classes.Contains("review-row") && b.DataContext is ReviewRowViewModel r && string.Equals(r.Ref, e.Ref, StringComparison.Ordinal));
+            _ = row?.Focus(NavigationMethod.Tab);
+            row?.BringIntoView();
+        },
+        DispatcherPriority.Background);
 
     private ReviewsPageViewModel? Page => DataContext as ReviewsPageViewModel;
 

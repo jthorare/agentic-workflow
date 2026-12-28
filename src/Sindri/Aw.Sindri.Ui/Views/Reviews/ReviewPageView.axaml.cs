@@ -96,6 +96,11 @@ internal sealed partial class ReviewPageView : UserControl
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (PressNextKey(e))
+        {
+            return;
+        }
+
         if (Page is not { } page || e.KeyModifiers != KeyModifiers.None || KeyWord(e.Key) is not { } word)
         {
             return;
