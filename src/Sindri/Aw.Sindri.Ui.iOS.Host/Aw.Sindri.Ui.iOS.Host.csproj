@@ -26,6 +26,10 @@
     <CodesignEntitlements Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">Simulator.entitlements</CodesignEntitlements>
     <!-- Entitlements make the build ask for a provisioning profile. The simulator needs none, and a Mac without an Apple account has none. -->
     <CodesignRequireProvisioningProfile Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">false</CodesignRequireProvisioningProfile>
+    <!-- The right for notifications, in a Release build for a phone only. scripts/ios-release.sh builds unsigned, so that build asks for no
+         profile either, and signs the right itself (docs/ios/testflight.md "The app's rights"). -->
+    <CodesignEntitlements Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">Release.entitlements</CodesignEntitlements>
+    <CodesignRequireProvisioningProfile Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">false</CodesignRequireProvisioningProfile>
     <!-- Only a Mac can restore this project, so it has no lock file yet. On the Mac, in this order: delete this line, build, commit the lock file
          that the build wrote. The lock files of the referenced projects may gain an iOS part: commit those too. CI=true restores in locked mode. -->
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>

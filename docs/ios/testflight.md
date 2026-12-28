@@ -61,7 +61,7 @@ By default a build goes to testers of your own team only. `INTERNAL_ONLY=0` in `
 
 ## The app's rights
 
-Apple calls a right inside the signed app an entitlement. The list of rights a release may hold is `RIGHTS` in `scripts/ios-release.sh`: today only `aps-environment` = `production`, for notifications. The app names no rights yet, so it ships as before.
+Apple calls a right inside the signed app an entitlement. The list of rights a release may hold is `RIGHTS` in `scripts/ios-release.sh`: today only `aps-environment` = `production`, for notifications. The app names that one, in `Release.entitlements`, for a Release build for a phone only.
 
 Turn the right on at Apple **before** the project names it:
 
