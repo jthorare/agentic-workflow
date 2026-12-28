@@ -23,8 +23,9 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the verbs write.</param>
 /// <param name="scope">The scope the local verbs resolve their handlers from.</param>
 /// <param name="ensureRunning">Starts the control plane before a human's command, or names why not (API spec §7); null: never start it.</param>
+/// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Only a terminal gets doctor's 'still going' lines.</param>
 internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlaneProbe probe, Output output, IServiceProvider scope,
-    Func<CancellationToken, Task<Kernel.Error?>>? ensureRunning = null)
+    Func<CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal async Task<int> Status(bool json, CancellationToken ct)
     {
@@ -125,15 +126,25 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
 
     internal async Task<int> Doctor(bool json, CancellationToken ct, Func<CancellationToken, ValueTask<IReadOnlyList<DoctorCheck>>>? harnesses = null)
     {
+        var clock = scope.GetRequiredService<TimeProvider>();
+        var running = new RunningChecks(clock);
+        using var screen = !json && (stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected) ? new DoctorScreen(output.Out, running, clock) : null;   // only a person at a terminal reads what is still going (issue 6585)
         var request = new RunDoctorRequest
         {
-            OnRow = json ? null : row => { output.Out.Write(DoctorText.Line(row)); output.Out.Flush(); },   // text: each row prints as its check finishes (#3390)
+            OnRow = json ? null : screen is null ? Print : screen.Row,   // text: each row prints as its check finishes (#3390)
+            Running = running,
             Harnesses = harnesses,   // the pinned harness probe's lines (engine spec §6.2), in the same parallel pass (#3390)
         };
         var report = (await scope.GetRequiredService<IService<RunDoctorRequest, RunDoctorResponse>>().Handle(request, ct).ConfigureAwait(false)).Value;
         return json
             ? await output.Json(report, report.ExitCode).ConfigureAwait(false)
             : report.ExitCode;
+
+        void Print(DoctorCheck row)
+        {
+            output.Out.Write(DoctorText.Line(row));
+            output.Out.Flush();
+        }
     }
 
     // No profile, a profile that can't be read, or one that can't be written: exit 2 (the file), not 1 (the key or value).

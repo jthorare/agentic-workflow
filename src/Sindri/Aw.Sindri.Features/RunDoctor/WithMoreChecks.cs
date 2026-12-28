@@ -66,6 +66,8 @@ internal sealed partial class WithMoreChecks(IService<RunDoctorRequest, RunDocto
         return [.. rows.Select(row => row with { ElapsedMs = elapsedMs })];
     }
 
+    internal static string Words(string type) => type;
+
     private static async Task<IReadOnlyList<DoctorCheck>> Rows(string name, Func<CancellationToken, ValueTask<IReadOnlyList<DoctorCheck>>> run, CancellationToken cancellationToken)
     {
         try
