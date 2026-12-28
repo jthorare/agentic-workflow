@@ -86,6 +86,19 @@ public sealed partial class PhoneWallTests
         Assert.Same(pill, wall.Pills[1]);
         Assert.Equal("t-b, Asking", pill.Spoken);
         Assert.Contains(nameof(WallPill.Spoken), changed, StringComparer.Ordinal);
+
+        changed.Clear();
+        _sessions[1] = _sessions[1] with { Title = "Retry" };
+        await wall.Refresh(Cancel);
+
+        Assert.Equal("Retry, Asking", pill.Spoken);
+        Assert.Contains(nameof(WallPill.Spoken), changed, StringComparer.Ordinal);
+
+        changed.Clear();
+        wall.Select("claude-code/b");
+
+        Assert.Equal("Retry, Asking, selected", pill.Spoken);
+        Assert.Contains(nameof(WallPill.Spoken), changed, StringComparer.Ordinal);
     }
 
     private async Task<PhoneWallViewModel> Forty()

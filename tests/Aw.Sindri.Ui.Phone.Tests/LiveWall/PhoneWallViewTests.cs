@@ -64,14 +64,37 @@ public sealed class PhoneWallViewTests
             Assert.Equal(sessions.Length, pills.Count);
             Assert.Equal(panes, pills.Count(c => c == pills[0]));
             Assert.NotEqual(pills[0], pills[^1]);
-            Assert.Equal(
-                ["sample-api, Running, selected", panes == 2 ? "sample-web, Asking, selected" : "sample-web, Asking", "sample-docs, Idle"],
-                window.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("pill")).Select(static b => AutomationProperties.GetName(b)),
-                StringComparer.Ordinal);
             var words = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text).ToList();
             Assert.Contains("Running", words, StringComparer.Ordinal);
             Assert.Equal(panes == 2, words.Contains("Asking", StringComparer.Ordinal));
             FrameFile.Save(window, "phone-wall-" + name);
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    [Theory]
+    [InlineData(381, 678, "sample-web, Asking")]
+    [InlineData(866, 669, "sample-web, Asking, selected")]
+    public Task Each_pill_is_named_with_its_state_and_whether_it_is_picked(int width, int height, string second) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallViewTests).Assembly).Dispatch(
+        async () =>
+        {
+            var terminals = new FakeTerminals();
+            _ = new[] { terminals.Add(), terminals.Add(), terminals.Add() };
+            SessionRowView[] sessions = [Session("sample-api", "running"), Session("sample-web", "asking"), Session("sample-docs", "idle")];
+            using var wall = new PhoneWallViewModel(
+                _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(sessions.Length, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+                target => new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), target));
+            var window = new Window { Width = width, Height = height, Content = new PhoneWallView { DataContext = wall } };
+            window.Show();
+            wall.Show();
+            await wall.Refresh(TestContext.Current.CancellationToken);
+            await Settle();
+
+            Assert.Equal(
+                ["sample-api, Running, selected", second, "sample-docs, Idle"],
+                window.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("pill")).Select(static b => AutomationProperties.GetName(b)),
+                StringComparer.Ordinal);
             window.Close();
             return true;
         },
