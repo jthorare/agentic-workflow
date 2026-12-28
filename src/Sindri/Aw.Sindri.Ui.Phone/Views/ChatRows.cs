@@ -74,7 +74,7 @@ internal sealed class ChatRows : Panel
 
     private bool IsLate(Control row) => row.GetValue(MeasuredForProperty) is var was && was != default && was != _now;
 
-    private double Height(Control row) => IsLate(row)
+    private double Height(Control row) => IsLate(row) && _now.Message > 0
         ? Math.Round(row.DesiredSize.Height * row.GetValue(MeasuredForProperty).Message / _now.Message)
         : row.DesiredSize.Height;
 

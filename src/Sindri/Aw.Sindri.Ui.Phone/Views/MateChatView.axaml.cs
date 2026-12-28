@@ -98,6 +98,7 @@ internal sealed partial class MateChatView : UserControl, ChatRows.IReader
             _chat?.HasNew = false;
         }
 
+        CatchUp();
         Want();
     }
 

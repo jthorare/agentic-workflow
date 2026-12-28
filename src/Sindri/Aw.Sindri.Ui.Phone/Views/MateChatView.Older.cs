@@ -75,9 +75,12 @@ internal sealed partial class MateChatView
     {
         if (Talk.ItemsPanelRoot is ChatRows { HasLate: true } rows)
         {
-            _reading = Top();
+            var (follows, place) = (_follows, Top());
             rows.InvalidateMeasure();
             UpdateLayout();
+
+            // why: that layout raises a scroll too, which looks like a person's when the new heights cancel out
+            (_follows, _reading) = (follows, place);
             Stay();
         }
     }
