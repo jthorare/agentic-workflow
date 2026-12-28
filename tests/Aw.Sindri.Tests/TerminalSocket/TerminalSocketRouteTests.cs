@@ -130,8 +130,11 @@ public sealed class TerminalSocketRouteTests
         Assert.StartsWith("SND-AGENT-020: ", socket.CloseStatusDescription, StringComparison.Ordinal);   // what could not be asked, for the pane to say
     }
 
-    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
-    public async Task A_line_typed_before_the_view_closes_reaches_a_slow_pane_with_its_Enter()
+    // the app leaves a card without a close frame: it drops the connection
+    [Theory(Timeout = 30_000), Trait("Lane", "integration")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_line_typed_before_the_view_closes_reaches_a_slow_pane_with_its_Enter(bool closes)
     {
         var ct = TestContext.Current.CancellationToken;
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -152,7 +155,14 @@ public sealed class TerminalSocketRouteTests
             }
 
             await source.TextWaiting.WaitAsync(ct);
-            await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, statusDescription: null, ct);
+            if (closes)
+            {
+                await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, statusDescription: null, ct);
+            }
+            else
+            {
+                socket.Abort();
+            }
         }
 
         await Task.Delay(TimeSpan.FromSeconds(1), ct);   // the server has seen the connection go

@@ -155,4 +155,45 @@ public sealed class ClaudeSessionRecordsTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    [Fact, Trait("Lane", "integration")]
+    [UnsupportedOSPlatform("windows")]
+    public void One_record_that_may_not_be_opened_is_listed_with_its_file_beside_the_good_ones()
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "root reads a mode-0 file");
+        var directory = Directory.CreateTempSubdirectory("aw-record-denied").FullName;
+        var record = Path.Combine(directory, "5.json");
+        try
+        {
+            File.WriteAllText(record, """{ "pid": 5, "sessionId": "s5", "procStart": "50", "kind": "interactive" }""");
+            File.WriteAllText(Path.Combine(directory, "6.json"), """{ "pid": 6, "sessionId": "s6", "procStart": "60", "kind": "interactive" }""");
+            File.SetUnixFileMode(record, UnixFileMode.None);
+
+            var records = Read(directory);
+
+            Assert.Equal([(5, record), (6, null)], records.Select(static r => (r.Pid, r.Unopened)).OrderBy(static r => r.Pid));
+        }
+        finally
+        {
+            File.SetUnixFileMode(record, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    [UnsupportedOSPlatform("windows")]
+    public void A_record_that_is_gone_by_the_time_it_is_read_is_an_ended_session()
+    {
+        var directory = Directory.CreateTempSubdirectory("aw-record-gone").FullName;
+        try
+        {
+            _ = File.CreateSymbolicLink(Path.Combine(directory, "5.json"), Path.Combine(directory, "gone"));   // listed, and not there to open
+
+            Assert.Empty(Read(directory));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }

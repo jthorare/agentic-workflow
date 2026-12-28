@@ -86,7 +86,7 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISandboxLaunchStages stage
             return wrapped.Error;
         }
 
-        var limits = ScopeLimits.From(request.Settings?.Limits, options.Box, request.StepTimeout, LongMaxOf(request), request.Attended);
+        var limits = ScopeLimits.From(request.Settings?.Limits, options.Box, request.StepTimeout, LongMaxOf(request), AtTheSession(request) && !request.KeepsStepTime);
         var written = WriteWrapLimits(plan, limits);
         if (written.IsError)
         {
@@ -261,6 +261,9 @@ internal sealed class SandboxLaunch(ISandbox sandbox, ISandboxLaunchStages stage
 
         await stages.Release(launch, cancellationToken).ConfigureAwait(false);
     }
+
+    // a person can close a session and doesn't watch a clock
+    private static bool AtTheSession(SandboxRequest request) => request.Attended || request.ByPerson;
 
     // why: a skill launch has no longMax (null), so its state timeout is the bound and the fallback must not cap it back to 2 h (RCP-SKILL-001).
     private static TimeSpan LongMaxOf(SandboxRequest request) =>

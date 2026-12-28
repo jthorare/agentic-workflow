@@ -63,7 +63,18 @@ now_stamp() { # -> TS, the UTC millisecond stamp the file uses (bash 4.2+ printf
 
 REASON=""
 case "$EVENT" in
-  SessionStart|Stop|Interrupt) STATE=idle ;;   # Interrupt is Codex's (CO-1b); Claude Code has no such event
+  SessionStart)
+    STATE=idle
+    # Claude fires SessionStart again after it summarized the conversation, often in the middle of a turn (#7003): the file stays as it is.
+    # With no readable file a turn counts as going on: a false idle can end a working agent, a false running lasts until the next Stop.
+    RE_COMPACT='"source"[[:space:]]*:[[:space:]]*"compact"'
+    if [ "$PROVIDER" = claude-code ] && [[ $INPUT =~ $RE_COMPACT ]]; then
+      CUR=""
+      if [ -f "$FILE" ]; then IFS= read -r -d '' CUR < "$FILE" || true; fi
+      case "$CUR" in *'"state":"running"'*|*'"state":"asking"'*|*'"state":"idle"'*) exit 0 ;; esac
+      STATE=running
+    fi ;;
+  Stop|Interrupt) STATE=idle ;;   # Interrupt is Codex's (CO-1b); Claude Code has no such event
   UserPromptSubmit) STATE=running ;;
   SessionEnd) STATE=ended ;;
   PermissionRequest) STATE=asking; REASON=approval ;;

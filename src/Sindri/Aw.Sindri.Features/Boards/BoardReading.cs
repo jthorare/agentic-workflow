@@ -48,6 +48,6 @@ internal sealed class BoardReading(IViewReader views, OpenPrBoardComposer compos
         }
 
         var counted = subtasks is null ? withRuns.Value : await subtasks.Join(withRuns.Value, cancellationToken).ConfigureAwait(false);
-        return statuses.Fill(counted);
+        return statuses.Fill(counted, launchFiles);
     }
 }
