@@ -100,6 +100,16 @@ public sealed class BoardCardsProjectionTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_replay_keeps_the_cards_agent_until_another_is_chosen()
+    {
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "First", IssueKey: null, PrimaryPr: null));
+        await _h.Fold(EventTypes.BoardCardDetailsSet, new BoardCardDetailsSet(_card, Notes: null, Priority: null, Due: null, Labels: null, Agent: "codex"));
+        await _h.Fold(EventTypes.BoardCardDetailsSet, new BoardCardDetailsSet(_card, Notes: "later", Priority: null, Due: null, Labels: null));
+
+        Assert.Equal("codex", (await Card(_card))!.Agent);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_change_that_read_an_older_version_never_takes_the_card_back_to_it()
     {
         await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "First", IssueKey: null, PrimaryPr: null));

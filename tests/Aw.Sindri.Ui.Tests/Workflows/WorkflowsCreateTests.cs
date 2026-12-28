@@ -40,8 +40,84 @@ public sealed class WorkflowsCreateTests
         Assert.Equal(("weekday-check", "Weekday check"), (page.SelectedTemplate, page.SelectedChoice!.Title));
     }
 
-    // Sindri has no route that lists templates, so the form carries the names GraphTemplates (Aw.Sindri.Core/Graph/Templates/GraphTemplates.cs) accepts.
-    // When a template there is renamed, added or removed, this fails: update Labels.WfTemplates with it.
+    [Fact]
+    public async Task The_form_offers_every_template_Sindri_serves()
+    {
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(
+            HttpStatusCode.OK,
+            """{"templates":[],"starters":[{"name":"weekday-check","title":"Weekday check","description":"Ask every weekday."},{"name":"pr-review","title":"Review a pull request","description":"A fresh agent reviews it."}]}""");
+        var page = await Opened();
+
+        await page.TemplatesRead;
+
+        Assert.Equal(["weekday-check", "pr-review"], page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Equal("Weekday check", page.SelectedChoice!.Title);
+    }
+
+    [Fact]
+    public async Task The_form_offers_every_row_of_the_served_golden()
+    {
+        var served = Golden("workflows-templates", "listed");
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.OK, served.ToJsonString());
+        var page = await Opened();
+
+        await page.TemplatesRead;
+
+        Assert.Equal(served["starters"]!.AsArray().Select(s => (string)s!["name"]!), page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Empty(page.TemplatesNote);
+    }
+
+    [Fact]
+    public async Task A_form_opened_again_when_the_list_can_no_longer_be_read_goes_back_to_the_three()
+    {
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.OK, """{"templates":[],"starters":[{"name":"pr-review","title":"Review of a pull request","description":"Reviews."}]}""");
+        var page = await Opened();
+        await page.TemplatesRead;
+        page.CancelCreate();
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.NotFound, "{}");
+
+        page.OpenCreate();
+        await page.TemplatesRead;
+
+        Assert.Equal(["weekday-check", "daily-digest", "manual-notify"], page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Equal("weekday-check", page.SelectedTemplate);
+    }
+
+    [Fact]
+    public async Task A_failed_read_of_an_earlier_open_leaves_no_note_over_the_later_list()
+    {
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.NotFound, "{}");
+        var gate = _f.Server.WorkflowTemplatesGate = new TaskCompletionSource();
+        var page = await Opened();
+        var earlier = page.TemplatesRead;
+        page.CancelCreate();
+        _f.Server.WorkflowTemplatesGate = null;
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(HttpStatusCode.OK, """{"templates":[],"starters":[{"name":"pr-review","title":"Review of a pull request","description":"Reviews."}]}""");
+        page.OpenCreate();
+        await page.TemplatesRead;
+
+        gate.SetResult();
+        await earlier;
+
+        Assert.Equal(["pr-review"], page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Empty(page.TemplatesNote);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, "{}")]
+    [InlineData(HttpStatusCode.OK, """{"templates":[]}""")]
+    public async Task A_list_that_could_not_be_read_leaves_the_built_in_three_and_says_so(HttpStatusCode status, string body)
+    {
+        _f.Server.WorkflowTemplatesAnswer = new RouteAnswer(status, body);
+        var page = await Opened();
+
+        await page.TemplatesRead;
+
+        Assert.Equal(["weekday-check", "daily-digest", "manual-notify"], page.Templates.Select(t => t.Name), StringComparer.Ordinal);
+        Assert.Equal("Showing three basic templates: Sindri's full list couldn't be read.", page.TemplatesNote);
+    }
+
+    // The form opens with these three and keeps them when Sindri's list can't be read, so every Sindri has to accept them.
     [Fact]
     public void The_templates_the_form_offers_are_the_three_names_GraphTemplates_accepts() =>
         Assert.Equal(["weekday-check", "daily-digest", "manual-notify"], Labels.WfTemplates.Select(t => t.Name), StringComparer.Ordinal);

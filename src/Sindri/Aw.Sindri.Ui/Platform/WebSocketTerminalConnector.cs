@@ -11,8 +11,12 @@ namespace Aw.Sindri.Ui.Platform;
 /// A refusal before the upgrade is read as its close code: 409 SND-AGENT-015 as 4015, 404 SND-AGENT-016 as 4016; any other failure is null (a drop).
 /// A paired phone instead sends its credential as a header on the upgrade, where the remote port reads it; then 401 is 4401 and 503 is 4503.
 /// </summary>
-internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool onUpgrade = false, TimeSpan? limit = null) : ITerminalConnector
+internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool onUpgrade = false, TimeSpan? limit = null) : ITerminalConnector, ITerminalAttachments
 {
+    // why: one client for the app's life; a 20 MB file over a tunnel needs more than the 15 s a dial gets
+    private static readonly HttpClient _files = new() { Timeout = TimeSpan.FromMinutes(2) };
+    private static readonly HttpClient _forwardedFiles = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromMinutes(2) };
+
     // why: a forwarded port can take the call and never answer; past this it is a drop, not a wait without end
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(15);
 
@@ -47,6 +51,29 @@ internal sealed class WebSocketTerminalConnector(IHumanTokenSource token, bool o
         {
             socket.Dispose();
             return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<TerminalAttached> Keep(Uri api, string session, string name, byte[] bytes, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, new UriBuilder(api) { Path = "/sindri/attachments" }.Uri);
+            request.Headers.Add("X-Sindri-Caller", "human");
+            request.Headers.Add("X-Sindri-Client", "ui");
+            if (await token.Read(cancellationToken).ConfigureAwait(false) is { Length: > 0 } held)
+            {
+                request.Headers.Add("X-Sindri-Token", held);
+            }
+
+            request.Content = new ByteArrayContent(TerminalAttachmentMessages.Request(session, name, bytes)) { Headers = { ContentType = new("application/json") } };
+            using var response = await (onUpgrade ? _forwardedFiles : _files).SendAsync(request, cancellationToken).ConfigureAwait(false);   // the credential goes to the forwarded port and nowhere else
+            return TerminalAttachmentMessages.Answer(response.IsSuccessStatusCode, (int)response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            return new TerminalAttached(Path: null, "Sindri didn't answer. Nothing was sent.");
         }
     }
 

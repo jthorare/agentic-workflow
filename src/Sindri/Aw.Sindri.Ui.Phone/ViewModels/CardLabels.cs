@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Board;
 
@@ -43,6 +44,9 @@ internal static class CardLabels
     internal const string LinkFailed = "This phone couldn't open the page.";
 
     internal const string Gone = "This card left the column. Pick another from the list.";
+
+    // why: without brackets, as the columns beside it; the desktop keeps its own words
+    internal static string LeftBehindPill(int count) => string.Create(CultureInfo.InvariantCulture, $"PRs left behind {count}");
 
     internal const string NotLeftBehind = "This PR isn't left behind anymore. Pick another from the list.";
 
@@ -94,10 +98,13 @@ internal static class CardLabels
     /// <returns>Them, or our own when it sent none.</returns>
     internal static string Waits(string note) => note.Length == 0 ? Held : note;
 
-    /// <summary>Whether a refusal says that Sindri never takes this reply id again. Only its words tell (ReplyToCardService.Replay).</summary>
+    /// <summary>Whether a refusal says that Sindri never takes this reply id again.</summary>
+    /// <param name="code">Sindri's code.</param>
     /// <param name="why">Sindri's words.</param>
     /// <returns>True when it does.</returns>
-    internal static bool IsRuled(string why) => why.Contains("with a new id", StringComparison.Ordinal);
+    // why: an older Sindri answers a released waiting reply with "invalid input" (SND-CLI-003), and only its words tell
+    internal static bool IsRuled(string code, string why) =>
+        string.Equals(code, "SND-BOARD-013", StringComparison.Ordinal) || why.Contains("with a new id", StringComparison.Ordinal);
 
     /// <summary>Why a reply wasn't released.</summary>
     /// <param name="why">Sindri's words.</param>
@@ -112,16 +119,17 @@ internal static class CardLabels
     };
 
     /// <summary>Why a reply wasn't sent. Sindri says some reasons only as a code.</summary>
+    /// <param name="code">Sindri's code.</param>
     /// <param name="why">Sindri's words.</param>
     /// <returns>A sentence.</returns>
-    internal static string NotSent(string why) => why.Split(':')[0] switch
+    internal static string NotSent(string code, string why) => why.Split(':')[0] switch
     {
         "stale_target" => "Nothing was sent, because another agent or question took over on this card. Check your text and send it again.",
         "stale_card" => "Nothing was sent, because the card changed in the meantime. Send it again.",
         "target_busy" => "Nothing was sent, because another reply is on its way to the agent. Send yours after it.",
         "queue_first" => "Nothing was sent, because an earlier message still waits for this agent. Send yours after it.",
         "reply_conflict" => "Nothing was sent, because Sindri knows this reply with another text. Look at the agent's terminal before you send it again.",
-        _ when IsRuled(why) => "Sindri refused or released this reply before. Send it again.",
+        _ when IsRuled(code, why) => "Sindri refused or released this reply before. Send it again.",
         _ => why,
     };
 

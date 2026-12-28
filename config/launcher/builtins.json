@@ -69,7 +69,7 @@
       "processName": "agy",
       "transcripts": null,
       "usage": "none",
-      "mcp": "none",
+      "mcp": "agy-plugin",
       "model": "agy-flag",
       "policy": "agy-print"
     }

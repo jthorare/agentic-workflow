@@ -171,7 +171,7 @@ public sealed class SkillPublicationTests
         await Finish(runtime);
         _ = await Waiting(rig);
 
-        var final = await rig.Cancel(run, whenParked: false);
+        var final = await rig.CancelHolding(run, "AwaitPublication");
 
         Assert.Equal(WorkflowRunStatus.Cancelled, final.Status);
         Assert.NotEqual(NodeRunStatus.Succeeded, (await rig.NodeStatuses(run)).GetValueOrDefault("again"));

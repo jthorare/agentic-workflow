@@ -114,17 +114,4 @@ internal sealed partial class BoardHubViewModel
 
         return started;
     }
-
-    private string? NextColumnKey(string column)
-    {
-        for (var i = 0; i < Columns.Count - 1; i++)
-        {
-            if (string.Equals(Columns[i].Key, column, StringComparison.OrdinalIgnoreCase))
-            {
-                return Columns[i + 1].Key;
-            }
-        }
-
-        return null;
-    }
 }

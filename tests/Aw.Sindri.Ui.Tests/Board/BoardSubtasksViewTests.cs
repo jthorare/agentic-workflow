@@ -37,6 +37,7 @@ public sealed class BoardSubtasksViewTests
             {
                 window.Show();
                 hub.SelectCard(hub.Columns.SelectMany(static column => column.Cards).Single());
+                hub.ShowDetailPropertiesTab();
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 Dispatcher.UIThread.RunJobs();

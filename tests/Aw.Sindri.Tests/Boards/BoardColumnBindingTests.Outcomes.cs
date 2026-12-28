@@ -616,7 +616,7 @@ public sealed partial class BoardColumnBindingTests
         var current = (await rig.Harness.Detail(card)).Card;
         using (caller())
         {
-            var move = new MoveBoardCardService(rig.Gate, rig.Cards, rig.Harness.Boards.Slice.Callers, rig.Dispatcher);
+            var move = new MoveBoardCardService(rig.Gate, rig.Cards, rig.Harness.Boards.Slice.Callers, rig.Dispatcher, rig.Port);
             Assert.True((await move.Handle(new MoveBoardCardRequest(card.Value, column, current.Version), Token)).IsSuccess);
         }
 

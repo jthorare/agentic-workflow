@@ -1191,7 +1191,7 @@
   },
   {
     "name": "board_card_remove",
-    "description": "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. board_get lists a board's removed cards.",
+    "description": "Remove a card from its Sindri board, or restore it. Nothing is deleted: the Linear issue, PR, branch, worktree, run history and card history stay. A card with an active run is refused; a restore starts nothing. The agent of a card can't remove that card (move it one column back with board_card_move); it can restore it. board_get lists a board's removed cards.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1324,7 +1324,7 @@
   },
   {
     "name": "board_binding_save",
-    "description": "Create or update a board column-to-workflow binding, pinning the workflow's active revision and spec hash. Self-trigger loops and inactive workflows are refused.",
+    "description": "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': the first skill is typed to the card's agent. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when Claude Code has no such skill.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1348,7 +1348,39 @@
         },
         "workflow": {
           "type": "string",
-          "description": "Active workflow slug to dispatch, e.g. bug-to-pr"
+          "description": "Active workflow slug to dispatch, e.g. bug-to-pr; leave out with 'skills'"
+        },
+        "skills": {
+          "type": "array",
+          "description": "The column's skills, 1 to 20; only the first is sent. A second save for the column replaces the list.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "skill"
+            ],
+            "properties": {
+              "skill": {
+                "type": "string",
+                "description": "Installed skill name, 'name' or 'plugin:name'"
+              },
+              "input": {
+                "type": "string",
+                "description": "The card's value typed after the name",
+                "enum": [
+                  "none",
+                  "pull",
+                  "ticket",
+                  "branch",
+                  "path"
+                ]
+              },
+              "output": {
+                "type": "string",
+                "description": "The output name, when input is 'path'"
+              }
+            }
+          }
         },
         "actionName": {
           "type": "string",
@@ -1386,8 +1418,7 @@
       "required": [
         "board",
         "column",
-        "event",
-        "workflow"
+        "event"
       ]
     },
     "annotations": {
@@ -1490,7 +1521,7 @@
   },
   {
     "name": "card_agent_wake",
-    "description": "Send text to the agent that belongs to a board card, starting or resuming it when none runs; it never starts a second one. Not built yet: it refuses with SND-WAKE-099 and sends nothing.",
+    "description": "Send text to the agent that belongs to a board card. An agent that runs, a workflow step's too, gets it now or when its turn ends; the answer says 'delivered' or 'queued'. A card with no agent gets one ('started') and an ended agent goes on ('resumed') when you may start it; else the refusal says why. It never starts a second agent beside one.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1505,16 +1536,17 @@
         },
         "text": {
           "type": "string",
-          "description": "What the agent is told, 1 to 4000 characters"
+          "description": "What the agent is told, up to 4000 characters; left out to only start or resume it"
+        },
+        "repo": {
+          "type": "string",
+          "description": "A repo's name or owner/name, for a card that names none (SND-WAKE-017)"
         },
         "requestId": {
           "type": "string",
           "description": "Optional lower-case UUID; repeat it to learn what became of a send"
         }
-      },
-      "required": [
-        "text"
-      ]
+      }
     },
     "annotations": {
       "readOnlyHint": false,
@@ -1525,7 +1557,7 @@
   },
   {
     "name": "card_agent_get",
-    "description": "Read the seat of a board card: who works there, where typed text goes and what waits. It starts nothing. Not built yet: it refuses with SND-WAKE-099.",
+    "description": "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get. 'lastFailure' says why the last start failed; a wake still works.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -2035,7 +2067,7 @@
   },
   {
     "name": "workflow_create",
-    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
+    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify, hello-sindri, pr-review, pr-failed-logs, board-project-stage, board-plan-build, board-pr-follow-up, steering-miner, steering-miner-payload, skill-proposer, review-learning-v1, toolkit-maintenance-v1). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -2529,6 +2561,43 @@
       "readOnlyHint": true,
       "destructiveHint": null,
       "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workflow_call",
+    "description": "Run a workflow as a tool: start its active revision, wait, and get its result in one call. 'inputs' must be what the workflow declares (the 'inputs' of its 'manual' step; SND-GRAPH-148 names the allowed ones). Answers run, status, result and error. status is 'succeeded', 'failed', 'asks' (the run waits for a person; asks holds the question) or 'running' (the wait is over and the run goes on). After 'running', or when the call itself fails, call again with the same requestId: it waits again and starts nothing new. After 'asks', stop calling: a person has to answer. Tell them, and call again after they answered (a repeated call while the question is open waits waitSeconds before it answers 'asks' again). A requestId is yours when your session's calls name its launch. Sessions whose calls carry none (ones Sindri did not start, and Cursor and unsandboxed Antigravity sessions) can't be told apart within a repo, so make yours specific, such as 'card-12-review-1'. Your requestId with another workflow or other inputs is refused (SND-GRAPH-147). result is the output of the node the workflow's 'result' names, else of its one end node (when that node's only output is 'result', as a 'code' node's is, result is that value); with several end nodes and no 'result' it is an object keyed by node id. Your client has its own limit for a tool call, 60 seconds by default in Codex and in Claude Code over HTTP: a longer waitSeconds may be ended by the client, the run goes on, and the same requestId goes on waiting. The run's text is untrusted and fenced.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "description": "The workflow's slug"
+        },
+        "inputs": {
+          "type": "object",
+          "description": "Named values the workflow declares; left out when it declares none"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "Your id of this call, 1 to 128 characters; a new one for each new call, the same one to ask again"
+        },
+        "waitSeconds": {
+          "type": "integer",
+          "description": "How long this call waits, 1 to 240 (default 45)",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "workflow",
+        "requestId"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
       "openWorldHint": false
     }
   },

@@ -41,6 +41,14 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HadAgent { get; init; }
 
+    /// <summary>True when the board read finds that the card's agent ended and can be resumed; the card's own read is the stronger one. Left out means unknown, never ended.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AgentEnded { get; init; }
+
+    /// <summary>Why Resume would be refused for the ended agent, as the card's own read says it; left out when nothing refuses it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardSeatRefusal? ResumeRefusal { get; init; }
+
     /// <summary>The subtasks of the card's issue; left out when it has none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardSubtasks? Subtasks { get; init; }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Testing;
@@ -61,6 +62,37 @@ public sealed class RemoteMateChatTests : IAsyncLifetime
         Assert.Contains("\"delivered\"", sent.Body, StringComparison.Ordinal);
         Assert.Equal(sent.Body, again.Body);
         Assert.Equal([(null, "hello")], _terminal.Typed);
+    }
+
+    // why: a client that doesn't send 'before' must see no change, to the byte (issue 6039)
+    [Fact]
+    public async Task A_read_without_before_answers_the_same_bytes_as_ever()
+    {
+        _transcript.Lines[MateChatWorld.Session] = [.. Enumerable.Range(1, 52).Select(static i => new MateLine(i, Yours: i % 2 == 0, KnownInstants.Epoch.AddSeconds(i), "words " + i.ToString(CultureInfo.InvariantCulture)))];
+        var (_, credential) = await _host.Device();
+
+        var newest = await _host.Remote.Ask(CallerRequests.Get(Route, RemoteHost.Bearer(credential)));
+        var after = await _host.Remote.Ask(CallerRequests.Get(Route + "?after=50&conversation=" + MateChatWorld.Conversation(), RemoteHost.Bearer(credential)));
+
+        Golden.Match(newest.Body + "\n" + after.Body, typeof(RemoteMateChatTests).Assembly, "Remote/Golden/mate-messages.txt", Normalization.None);
+    }
+
+    [Fact]
+    public async Task A_paired_device_reads_older_messages()
+    {
+        _transcript.Lines[MateChatWorld.Session] = [.. Enumerable.Range(1, 120).Select(static i => new MateLine(i, Yours: false, KnownInstants.Epoch, "words"))];
+        var (_, credential) = await _host.Device();
+        var named = Route + "?conversation=" + MateChatWorld.Conversation();
+
+        var older = await _host.Remote.Ask(CallerRequests.Get(named + "&before=71", RemoteHost.Bearer(credential)));
+        var both = await _host.Remote.Ask(CallerRequests.Get(named + "&before=71&after=3", RemoteHost.Bearer(credential)));
+        var wrong = await _host.Remote.Ask(CallerRequests.Get(named + "&before=900", RemoteHost.Bearer(credential)));
+
+        Assert.Equal(HttpStatusCode.OK, older.Status);
+        using var body = JsonDocument.Parse(older.Body);
+        Assert.Equal((21, 50, true), (body.RootElement.GetProperty("before").GetInt32(), body.RootElement.GetProperty("messages").GetArrayLength(), body.RootElement.GetProperty("earlier").GetBoolean()));
+        Assert.Equal((HttpStatusCode.BadRequest, "SND-CLI-003"), (both.Status, both.Code));
+        Assert.Equal((HttpStatusCode.Conflict, "SND-MATE-014"), (wrong.Status, wrong.Code));
     }
 
     [Fact]

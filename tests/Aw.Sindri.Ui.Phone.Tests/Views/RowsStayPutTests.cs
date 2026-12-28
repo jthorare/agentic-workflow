@@ -96,14 +96,7 @@ public sealed class RowsStayPutTests : IDisposable
     public Task A_finger_that_scrolled_lets_the_list_go_again() => OnUi(async () =>
     {
         var window = await Open("DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5", "DEC-6", "DEC-7", "DEC-8");
-        var from = new Point(190, 500);
-        var finger = window.TouchBegin(from);
-        for (var y = 20; y <= 200; y += 20)
-        {
-            window.TouchMove(finger, from - new Point(0, y));
-        }
-
-        window.TouchEnd(finger, from - new Point(0, 200));
+        Fingers.Swipe(window, new Point(190, 500), new Vector(0, -200));
         Waits.Decisions(_sindri, risky: false, "DEC-1");
         await _tab.Load();
 

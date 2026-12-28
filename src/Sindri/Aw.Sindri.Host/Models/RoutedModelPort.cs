@@ -72,7 +72,7 @@ internal sealed class RoutedModelPort : IModelPort, IModelPromptBudget
         var call = await Begin(request, cancellationToken).ConfigureAwait(false);
         if (call.Route.Count == 0)
         {
-            return await Fail(call, ModelCallErrors.NoHarness(call)).ConfigureAwait(false);
+            return await Fail(call, request.NoTools ? ModelCallErrors.NoToolFreeHarness(call) : ModelCallErrors.NoHarness(call)).ConfigureAwait(false);
         }
 
         while (true)
@@ -122,6 +122,11 @@ internal sealed class RoutedModelPort : IModelPort, IModelPromptBudget
         if (_codexModels is not null && CodexDefault.Needed(route))
         {
             route = CodexDefault.Apply(route, await CodexList(_codexModels, cancellationToken).ConfigureAwait(false));
+        }
+
+        if (request.NoTools)
+        {
+            route = [.. route.Where(static r => r.Harness == ModelHarness.ClaudeCode)];   // why here: the walk, the park and the errors all read the route
         }
 
         var call = new ModelCall(request, settings, _jobs.Current, installed) { Route = route };

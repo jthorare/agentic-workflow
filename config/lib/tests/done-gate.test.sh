@@ -11,6 +11,11 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK="$DIR/../../hooks/done-gate.sh"
 # The hook logs fail-open events under $AW_STATE_DIR (default ~/.agentic-workflow): this suite gets its own, never an inherited one.
 AW_STATE_DIR="$(mktemp -d)" || exit 2; export AW_STATE_DIR
+# A case that brings no judge of its own gets this one, which answers as a missing command does (127). The box's installed
+# judge must never run here: it makes real model calls through claude and codex.
+NO_JUDGE="$(mktemp -d)" || exit 2
+printf '#!/bin/sh\nexit 127\n' > "$NO_JUDGE/judge"; chmod +x "$NO_JUDGE/judge"
+export PATH="$NO_JUDGE:$PATH"
 
 write_transcript_with_assistant_text() {
   local file="$1" text="$2"

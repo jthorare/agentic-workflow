@@ -69,7 +69,7 @@ internal sealed partial class CardTalk
             if (IsGone(sent))
             {
                 _try.Settle(first.ReplyId);
-                Note = CardLabels.NotSent(BoardText.Clean(sent.Error.Message));
+                Note = CardLabels.NotSent(sent.Error.Code, BoardText.Clean(sent.Error.Message));
             }
             else if (_try.Holds(first.ReplyId))
             {

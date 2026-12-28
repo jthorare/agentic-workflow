@@ -77,6 +77,18 @@ public sealed class SeedCommandsTests : IDisposable
         return services.BuildServiceProvider();
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_file_forge_says_when_a_pull_request_was_opened()
+    {
+        await using var provider = Provider();
+        var forge = provider.GetRequiredService<IForge>();
+        var pull = await OpenPull(forge);
+
+        var snapshot = (await forge.GetPull(pull, TestContext.Current.CancellationToken)).Value;
+
+        Assert.Equal(provider.GetRequiredService<TimeProvider>().GetUtcNow(), snapshot.OpenedAt);
+    }
+
     private static async Task<Core.Refs.ForgeRef> OpenPull(IForge forge) =>
         (await forge.OpenPull(new OpenPullRequest(new Core.Refs.ForgeRepo("forge.test", "acme", "widgets"), "feature/seed", "main", new string('a', 40), "T", "B", Draft: false), TestContext.Current.CancellationToken)).Value;
 

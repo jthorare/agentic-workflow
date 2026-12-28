@@ -107,6 +107,13 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
     }
 
     /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Remeasure();   // why: a cell measured before this had the default font, not the mono one of the app's resources
+    }
+
+    /// <inheritdoc/>
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);

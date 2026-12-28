@@ -9,6 +9,10 @@
   <!-- The chat with the Mate (mobile mockup 9): your messages right, the Mate's left, the box below. -->
   <UserControl.Resources>
     <x:Double x:Key="Mate.BubbleWidth">300</x:Double>
+    <!-- Transient: the menu takes no focus, so an open keyboard stays and the chat does not move under it. -->
+    <MenuFlyout x:Key="Mate.Copy" Placement="Custom" ShowMode="Transient">
+      <MenuItem Header="Copy" Focusable="False" MinHeight="44" MinWidth="88" FontSize="{DynamicResource Phone.Size.Body}" />
+    </MenuFlyout>
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Border.bubble">

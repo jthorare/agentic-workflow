@@ -38,7 +38,7 @@ public sealed class GetWorkflowRunProgressTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task A_running_step_says_since_when_it_runs_and_the_lock_its_agent_waits_for()
+    public async Task A_running_step_says_since_when_it_runs_and_that_its_agent_waits_for_a_build_slot()
     {
         await Insert(NodeRunStatus.Running, ended: null);
         _files.LockWaits[NodeRunAddress.Of(_run, _agent).Launch()] = new LaunchLockWait("heavy-job", _start.AddMinutes(1), _start.AddMinutes(20));
@@ -47,8 +47,19 @@ public sealed class GetWorkflowRunProgressTests
         var step = answer.Nodes.Single(static n => n.Node == _agent);
 
         Assert.Equal((_start, 1260d), (step.StartedAt, step.RunningSeconds));
-        Assert.Equal(("queued for the heavy-job lock", _start.AddMinutes(1)), (step.Activity?.Doing, step.Activity?.Since));
-        Assert.Contains("running  for 21m  (queued for the heavy-job lock since 2026-11-14 08:41", WfReadText.Run(answer), StringComparison.Ordinal);
+        Assert.Equal(("waiting for a build slot", _start.AddMinutes(1)), (step.Activity?.Doing, step.Activity?.Since));
+        Assert.Contains("running  for 21m  (waiting for a build slot since 2026-11-14 08:41", WfReadText.Run(answer), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_running_step_whose_test_run_waits_for_the_qa_stack_names_that_lock()
+    {
+        await Insert(NodeRunStatus.Running, ended: null);
+        _files.LockWaits[NodeRunAddress.Of(_run, _agent).Launch()] = new LaunchLockWait("qa-stack", _start.AddMinutes(1), _start.AddMinutes(20));
+
+        var step = (await Read()).Nodes.Single(static n => n.Node == _agent);
+
+        Assert.Equal("queued for the qa-stack lock", step.Activity?.Doing);
     }
 
     [Fact]

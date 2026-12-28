@@ -92,6 +92,28 @@ public sealed class CardMateAimTests : IDisposable
         Assert.Empty(_talk.Draft);
     }
 
+    // why: the lost reply waited at Sindri and was let go there, so its id is spent; only a tap may send the text under another one (#6723)
+    [Fact]
+    public async Task A_reply_that_waited_and_is_refused_on_send_again_loses_its_id_and_goes_only_by_a_tap()
+    {
+        await LoseReply();
+        _sindri.On(SeatJson.Reply, SeatJson.Refusal("SND-BOARD-013", "This reply was released without proof of delivery; send it again with a new id."), HttpStatusCode.BadRequest);
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
+
+        await Send();
+        await _talk.Read();
+        Assert.Equal((Typed, "Sindri refused or released this reply before. Send it again."), (_talk.Draft, _talk.Note));
+        Assert.Equal((string[])[SeatJson.Reply, SeatJson.Reply], Posts(), StringComparer.Ordinal);
+
+        await Send();
+        Assert.Equal((Typed, CardLabels.TapAgain), (_talk.Draft, _talk.Note));
+        await Send();
+
+        Assert.Equal((string[])[SeatJson.Reply, SeatJson.Reply, SeatJson.Wake], Posts(), StringComparer.Ordinal);
+        Assert.DoesNotContain(ReplyId(), _sindri.Sent[2], StringComparison.Ordinal);
+        Assert.Empty(_talk.Draft);
+    }
+
     // why: the same id is being saved right now, so its fate is open
     [Fact]
     public async Task A_lost_reply_that_Sindri_is_saving_right_now_keeps_its_id()

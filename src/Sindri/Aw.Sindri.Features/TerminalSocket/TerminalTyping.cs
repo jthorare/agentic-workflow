@@ -11,11 +11,14 @@ internal sealed class TerminalTyping : IDisposable
     private readonly ITerminalChannel _channel;
     private readonly CancellationToken _connection;
     private readonly CancellationTokenRegistration _cut;
+    private readonly TimeProvider _time;
+    private CancellationTokenSource? _limit;
+    private readonly Action? _clientEnded;
     private int _bounded;
 
-    public TerminalTyping(ITerminalChannel channel, CancellationToken connection)
+    public TerminalTyping(ITerminalChannel channel, TimeProvider time, Action? clientEnded, CancellationToken connection)
     {
-        (_channel, _connection) = (channel, connection);
+        (_channel, _connection, _time, _clientEnded) = (channel, connection, time, clientEnded);
         _cut = channel.Cut.Register(Drop);   // also when it comes after the peer's end
     }
 
@@ -34,13 +37,16 @@ internal sealed class TerminalTyping : IDisposable
         }
         else if (Interlocked.Exchange(ref _bounded, 1) == 0)
         {
-            _typing.CancelAfter(_within);
+            _limit = new CancellationTokenSource(_within, _time);   // made here: a timer only once the peer ended
+            _ = _limit.Token.Register(Drop);
+            _clientEnded?.Invoke();
         }
     }
 
     public void Dispose()
     {
         _cut.Dispose();
+        _limit?.Dispose();
         _typing.Dispose();
     }
 }

@@ -3,17 +3,17 @@ using Aw.Sindri.Tests.ContextCalls;
 
 namespace Aw.Sindri.Tests.Mcp;
 
-/// <summary>tools/list under the profile's 'mcp.surface' (Executor MCP layer, PR 2): compact lists the eight core tools and still runs the rest by name; full lists everything.</summary>
+/// <summary>tools/list under the profile's 'mcp.surface' (Executor MCP layer, PR 2): compact lists the nine core tools and still runs the rest by name; full lists everything.</summary>
 public sealed class McpCompactSurfaceTests
 {
     private static readonly string[] _core =
-        ["sindri_status", "sindri_queue", "sindri_item", "sindri_request", "sindri_handoff", "agent_bind", "worktree_create", "workflow_run"];
+        ["sindri_status", "sindri_queue", "sindri_item", "sindri_request", "sindri_handoff", "agent_bind", "worktree_create", "workflow_run", "workflow_call"];
 
     private const string Compact = GoldenHost.ProfileYaml + "mcp:\n  surface: compact\n";
     private const string Full = GoldenHost.ProfileYaml + "mcp:\n  surface: full\n";
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
-    public async Task Compact_lists_exactly_the_eight_core_tools_in_a_fixed_order()
+    public async Task Compact_lists_exactly_the_nine_core_tools_in_a_fixed_order()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await GoldenHost.Start(temporary: true, ct, Compact);

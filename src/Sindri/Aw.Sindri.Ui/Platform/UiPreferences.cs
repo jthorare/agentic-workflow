@@ -29,6 +29,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="ReviewsViewed">Per PR ("owner/name#N"), the files the viewer marked Viewed: path to the fingerprint of the file's diff when it was marked (#5525 R2). A file whose diff changed since reads as not viewed. At most <see cref="MaxViewedPulls"/> PRs of <see cref="MaxViewedFiles"/> files, the newest last. Null reads as none.</param>
 /// <param name="ReviewsChat">The review chat pane's width and the custom buttons of the review bar (#5525 R3). Null reads as the defaults.</param>
 /// <param name="ReviewsSeenHeads">Per PR ("owner/name#N"), the head commit the viewer last opened (#5525 R2): a PR whose head differs is flagged updated. At most <see cref="MaxSeenHeads"/>, the newest last. Null reads as none.</param>
+/// <param name="TourDone">True once the first-run tour was completed or skipped (#6111).</param>
 /// <param name="Theme">The colour theme: <see cref="ThemeDark"/>, <see cref="ThemeLight"/> or <see cref="ThemeSystem"/> (#6112).</param>
 internal sealed partial record UiPreferences(
     int Version,
@@ -55,6 +56,7 @@ internal sealed partial record UiPreferences(
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? ReviewsViewed = null,
     IReadOnlyDictionary<string, string>? ReviewsSeenHeads = null,
     ReviewChatPrefs? ReviewsChat = null,
+    bool TourDone = false,
     string Theme = UiPreferences.ThemeDark)
 {
     /// <summary>The most PRs whose Viewed files are kept (the oldest go first).</summary>
@@ -178,6 +180,7 @@ internal sealed partial record UiPreferences(
         ClampViewed(ReviewsViewed),
         ClampSeenHeads(ReviewsSeenHeads),
         (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
+        TourDone,
         ClampTheme(Theme));
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
@@ -263,7 +266,7 @@ internal sealed partial record UiPreferences(
         && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
         && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
-    private bool SameViewing(UiPreferences other) => SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
+    private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
 
     private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
         (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));

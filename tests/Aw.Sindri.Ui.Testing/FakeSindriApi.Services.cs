@@ -119,12 +119,17 @@ internal sealed partial class FakeSindriApi
     /// <summary>Holds the answer to a restart's stop call until the test completes it.</summary>
     public TaskCompletionSource? RestartGate { get; set; }
 
+    /// <summary>The address the last restart call that arrived was sent to; null until one did.</summary>
+    public Uri? RestartedAt { get; private set; }
+
     public async Task<Result<StopAcceptedView>> RestartSindri(Uri api, CancellationToken cancellationToken)
     {
         if (NotReceived<StopAcceptedView>(api) is { } unanswered)
         {
             return unanswered;
         }
+
+        RestartedAt = api;
 
         // The answer is what the server said when the call arrived: it may stop answering before the app has read it.
         var answer = Answer<StopAcceptedView>(api, ServiceRoutes.Restart, StopAnswer);

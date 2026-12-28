@@ -86,6 +86,7 @@ public sealed class FirstRunSetupTests : IDisposable
         var record = Assert.Single(await Made());
         var active = Assert.NotNull(record.ActiveRevision);
         var spec = (await _rig.Workflows.GetRevision(record.Id, active, Token)).Value.Spec;
+        Assert.Equal("hello-sindri", spec.Name);   // the setup step says "Run hello-sindri", so the workflow it makes is listed under that name
         Assert.Equal("demo", spec.Nodes.Single(static n => n.Type == "create_item").Config["repo"]!.GetValue<string>());
         var created = Assert.Single(_rig.Recorded(EventTypes.SetupFirstWorkflowCreated));
         Assert.Equal("setup.first_workflow.created", created.IdempotencyKey);

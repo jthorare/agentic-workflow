@@ -26,6 +26,9 @@ internal interface IPhoneTab : INotifyPropertyChanged
     {
     }
 
+    /// <summary>Gets the buttons that stand on the row of the page's name, or null. Raise a change of 'Tools' when they change.</summary>
+    public object? Tools => null;
+
     /// <summary>Gets the mark on the tab, or null. Raise a change of 'Badge' when it moves.</summary>
     public string? Badge => null;
 

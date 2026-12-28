@@ -6,6 +6,8 @@ using Aw.Forge.Core.Refs;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
+using CheckExcerpt = Aw.Sindri.Core.Forge.CheckExcerpt;
+using OpenHead = Aw.Sindri.Core.Forge.OpenHead;
 using Results = Aw.Kernel.Results;
 
 namespace Aw.Sindri.Host.Forge;
@@ -33,10 +35,22 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         }
 
         var s = snapshot.Value;
-        return new PullView(pull.Link, State(s.Status), s.Head.Sha, s.Mergeable, s.ReviewDecision, new PullChecks(Checks(s.Checks.State), s.Checks.Sha, s.Checks.Failing, s.Checks.Passed, s.Checks.Pending, s.Checks.Runs?.Select(static r => new PullCheckRun(r.Name, r.App, r.Conclusion, r.Sha, r.CompletedAt)).ToList()), s.Labels, s.Base.Ref, s.Base.Sha, s.Title, s.Author, s.Draft, s.Head.Ref, s.Body, s.Head.Repo ?? (s.Head.Fork ? null : $"{pull.Owner}/{pull.Repo}"));
+        return new PullView(pull.Link, State(s.Status), s.Head.Sha, s.Mergeable, s.ReviewDecision, Summary(s.Checks), s.Labels, s.Base.Ref, s.Base.Sha, s.Title, s.Author, s.Draft, s.Head.Ref, s.Body, s.Head.Repo ?? (s.Head.Fork ? null : $"{pull.Owner}/{pull.Repo}")) { OpenedAt = s.OpenedAt };
     }
 
-    public async ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken)
+    public async ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken)
+    {
+        var pull = forge.Parse(link);
+        if (pull.IsError)
+        {
+            return PullErrors.From(pull.Error);
+        }
+
+        var read = await forge.GetPullEnd(pull.Value, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? PullErrors.From(read.Error) : new PullEnding(State(read.Value.Status), read.Value.At);
+    }
+
+    public async ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken)
     {
         var pull = forge.Parse(link);
         if (pull.IsError)
@@ -45,7 +59,7 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         }
 
         var log = await forge.CheckLog(pull.Value, check, cancellationToken).ConfigureAwait(false);
-        return log.IsError ? PullErrors.From(log.Error) : log.Value;
+        return log.IsError ? PullErrors.From(log.Error) : new CheckExcerpt(log.Value.Lines, log.Value.MoreFailures, log.Value.Cut);
     }
 
     public async ValueTask<Result<PullPushOutcome>> Push(PullPush push, CancellationToken cancellationToken)
@@ -128,6 +142,20 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         return count.IsError ? PullErrors.From(count.Error) : count.Value;
     }
 
+    public async ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken)
+    {
+        var pull = forge.Parse(link);
+        if (pull.IsError)
+        {
+            return PullErrors.From(pull.Error);
+        }
+
+        var read = await forge.RecentChecks(pull.Value.Repository, branch, cancellationToken).ConfigureAwait(false);
+        return read.IsError
+            ? PullErrors.From(read.Error)
+            : Results.Success<IReadOnlyList<BranchCommitChecks>>([.. read.Value.Select(static c => new BranchCommitChecks(c.Sha, [.. c.Runs.Select(Run)], c.Truncated))]);
+    }
+
     public async ValueTask<Result<string>> Self(CancellationToken cancellationToken)
     {
         var login = await forge.Self(cancellationToken).ConfigureAwait(false);
@@ -146,6 +174,14 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         return threads.IsError
             ? PullErrors.From(threads.Error)
             : Results.Success<IReadOnlyList<PullThread>>([.. threads.Value.Select(static t => new PullThread(t.Key, Kind(t.Kind), t.Author, t.Association, t.IsBot, t.Resolved, t.Outdated, t.Path, t.Body, t.Markers, t.CreatedAt, t.Line, t.EditedAt, t.Url))]);
+    }
+
+    public async ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken)
+    {
+        var listed = await forge.ListOpenHeads(Repo(repo), cancellationToken).ConfigureAwait(false);
+        return listed.IsError
+            ? PullErrors.From(listed.Error)
+            : Results.Success<IReadOnlyList<OpenHead>>([.. listed.Value.Select(static h => new OpenHead(h.Ref.Number, h.HeadRef, h.HeadRepo, h.Draft, h.OpenedAt))]);
     }
 
     public async ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken)
@@ -238,6 +274,11 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         PullStatus.Merged => PullState.Merged,
         _ => throw new UnreachableException($"pull status {status} has no mapping"),
     };
+
+    private static PullChecks Summary(ChecksSummary checks) =>
+        new(Checks(checks.State), checks.Sha, checks.Failing, checks.Passed, checks.Pending, checks.Runs?.Select(Run).ToList());
+
+    private static PullCheckRun Run(CheckRun r) => new(r.Name, r.App, r.Conclusion, r.Sha, r.CompletedAt);
 
     private static PullChecksState Checks(ChecksState state) => state switch
     {

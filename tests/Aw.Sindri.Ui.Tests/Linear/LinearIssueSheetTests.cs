@@ -136,24 +136,24 @@ public sealed class LinearIssueSheetTests
     }
 
     [Fact]
-    public async Task Any_other_failure_says_Sindri_isnt_answering()
+    public async Task A_bare_500_names_the_status_and_code_with_Retry()
     {
         _f.Server.LinearIssueAnswer = new RouteAnswer(HttpStatusCode.InternalServerError, "{}");
 
         var sheet = await _f.Opened("ENG-12", Token);
 
-        Assert.Equal((FramePhase.Refused, "Sindri isn't answering", false), (sheet.Phase, sheet.ProblemText, sheet.CanOpenInLinear));
+        Assert.Equal((FramePhase.Refused, "/sindri/linear/issues/ENG-12 answered 500 · SND-UI-003", false, true), (sheet.Phase, sheet.ProblemText, sheet.CanOpenInLinear, sheet.CanRetryRead));
     }
 
     [Fact]
     public async Task A_failing_refresh_keeps_the_issue_and_adds_a_note()
     {
         var sheet = await _f.Opened("ENG-12", Token);
-        _f.Server.LinearIssueAnswer = new RouteAnswer(HttpStatusCode.InternalServerError, "{}");
+        _f.Server.GoDown();
 
         await sheet.Refresh(LinearIssueSheetFixture.Url, Token);
 
-        Assert.Equal((FramePhase.Shown, "Retry budget for the sync worker", "Sindri isn't answering"), (sheet.Phase, sheet.Title, sheet.Note));
+        Assert.Equal((FramePhase.Shown, "Retry budget for the sync worker", "Sindri isn't answering", true), (sheet.Phase, sheet.Title, sheet.Note, sheet.CanRetryNote));
     }
 
     [Fact]

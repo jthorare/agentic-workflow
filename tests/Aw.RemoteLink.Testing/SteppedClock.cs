@@ -12,6 +12,9 @@ public sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
 {
     private int _armed;
 
+    /// <summary>Gets how many waits are armed and not over, for a test that has to know that two loops both wait before it steps.</summary>
+    public int Waits => Volatile.Read(ref _armed);
+
     /// <inheritdoc />
     public override TimeZoneInfo LocalTimeZone => fake.LocalTimeZone;
 

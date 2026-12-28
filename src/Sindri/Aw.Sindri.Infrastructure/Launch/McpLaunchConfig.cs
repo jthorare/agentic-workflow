@@ -68,10 +68,50 @@ internal static class McpLaunchConfig
         return path;
     }
 
+    /// <summary>Writes what a form keeps on disk: the Claude file, or the Antigravity folder.</summary>
+    /// <param name="form">The entry's MCP form.</param>
+    /// <param name="directory">The launcher's <c lang="text">launch/</c> directory.</param>
+    /// <param name="launch">The launch.</param>
+    /// <param name="target">The endpoint and repo.</param>
+    /// <returns>The file's or folder's path.</returns>
+    internal static string Write(McpForm form, string directory, LaunchId launch, McpTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (form != McpForm.AntigravityPlugin)
+        {
+            return Write(directory, launch, target);
+        }
+
+        OwnerOnly.EnsureDirectory(directory);
+        return AntigravityLaunchMcp.Write(directory, launch, Url(target.Port), Headers(target, launch));
+    }
+
+    /// <summary>The argv a session starts with: the MCP arguments where its CLI reads them.</summary>
+    /// <param name="argv">The expanded template.</param>
+    /// <param name="mcp">What <see cref="Prepare"/> added.</param>
+    /// <param name="warn">Where one line goes when the plain server could not be denied.</param>
+    /// <returns>The joined argv.</returns>
+    internal static IReadOnlyList<string> Join(IReadOnlyList<string> argv, IReadOnlyList<string> mcp, Action<string> warn) => AntigravityLaunchMcp.Join(argv, mcp, warn);
+
+    /// <summary>The form a launch uses: none for a sandboxed Antigravity agent, whose sandbox hides <c lang="text">launch/</c> and moves single files only.</summary>
+    /// <param name="form">The entry's MCP form.</param>
+    /// <param name="sandboxed">Whether the launch is sandboxed.</param>
+    /// <returns>The form.</returns>
+    internal static McpForm FormFor(McpForm form, bool sandboxed) => sandboxed && form == McpForm.AntigravityPlugin ? McpForm.None : form;
+
     /// <summary>Deletes the launch's file; a missing one is fine.</summary>
     /// <param name="directory">The launcher's <c lang="text">launch/</c> directory.</param>
     /// <param name="launch">The launch.</param>
-    internal static void Delete(string directory, LaunchId launch) => _ = OwnerOnly.TryDelete(PathFor(directory, launch));
+    internal static void Delete(string directory, LaunchId launch)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return;
+        }
+
+        _ = OwnerOnly.TryDelete(PathFor(directory, launch));
+        _ = AntigravityLaunchMcp.Delete(AntigravityLaunchMcp.FolderFor(directory, launch));
+    }
 
     /// <summary>Deletes every config file older than <paramref name="olderThan"/> whose launch <paramref name="live"/> doesn't name (a crashed host leaves them).</summary>
     /// <param name="directory">The launcher's <c lang="text">launch/</c> directory.</param>
@@ -87,7 +127,7 @@ internal static class McpLaunchConfig
             return 0;
         }
 
-        var removed = 0;
+        var removed = AntigravityLaunchMcp.Sweep(directory, now, olderThan, live);
         foreach (var file in Directory.EnumerateFiles(directory, "mcp-LCH-*.json"))
         {
             var name = Path.GetFileNameWithoutExtension(file)["mcp-".Length..];
@@ -141,7 +181,8 @@ internal static class McpLaunchConfig
                 "-c", $"mcp_servers.{McpScope.ServerName}.url={Toml(Url(target.Port))}",
                 "-c", $"mcp_servers.{McpScope.ServerName}.http_headers={{ {string.Join(", ", Headers(target, launch).Select(static h => $"{h.Key} = {Toml(h.Value)}"))} }}",
             ],
-            McpForm.None or McpForm.ClaudeConfigFile => [],
+            McpForm.AntigravityPlugin when configPath is not null => AntigravityLaunchMcp.Arguments(configPath),
+            McpForm.None or McpForm.ClaudeConfigFile or McpForm.AntigravityPlugin => [],
             _ => [],
         };
     }
@@ -159,7 +200,7 @@ internal static class McpLaunchConfig
             return (null, []);
         }
 
-        var path = form == McpForm.ClaudeConfigFile ? Write(directory, launch, target) : null;
+        var path = form is McpForm.ClaudeConfigFile or McpForm.AntigravityPlugin ? Write(form, directory, launch, target) : null;
         return (path, Arguments(form, target, launch, path));
     }
 }

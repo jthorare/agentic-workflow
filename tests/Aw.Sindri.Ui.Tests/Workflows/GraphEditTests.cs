@@ -18,7 +18,8 @@ public sealed class GraphEditTests
           {"group":"Triggers","blocks":[{"type":"manual","title":"Manual","isTrigger":true,"config":[],"outputs":{},"branches":["out"],"exampleConfig":null,"exampleSpec":null}]},
           {"group":"AI","blocks":[{"type":"run_agent","title":"Run an agent","isTrigger":false,"config":[{"name":"prompt","type":"text","required":true}],"outputs":{"text":"text"},"branches":["out"],"exampleConfig":{"prompt":"Summarize the open pull requests"},"exampleSpec":null},
             {"type":"ask_owner","title":"Ask owner","isTrigger":false,"config":[{"name":"question","type":"text","required":true}],"outputs":{},"branches":["out"],"exampleConfig":null,"exampleSpec":null},
-            {"type":"fetch","title":"Fetch","isTrigger":false,"config":[{"name":"note","type":"text","required":false},{"name":"url","type":"text","required":true}],"outputs":{},"branches":["out"],"exampleConfig":null,"exampleSpec":null}]}
+            {"type":"fetch","title":"Fetch","isTrigger":false,"config":[{"name":"note","type":"text","required":false},{"name":"url","type":"text","required":true}],"outputs":{},"branches":["out"],"exampleConfig":null,"exampleSpec":null},
+            {"type":"done","title":"Done","isTrigger":false,"config":[],"outputs":{},"branches":["out"],"exampleConfig":null,"exampleSpec":null}]}
         ]}
         """;
 #pragma warning restore MA0136
@@ -78,13 +79,13 @@ public sealed class GraphEditTests
         var page = await Open(selected: null);
         await page.GraphEdit.BeginAdd(Token);
 
-        await page.GraphEdit.AddStep(page.GraphEdit.Groups[0].Blocks[0], Token);   // manual: the spec has "start" (manual) but not "manual_1"
+        await page.GraphEdit.AddStep(page.GraphEdit.Groups[1].Blocks[3], Token);   // no fields
         await page.Save(Token);
         await page.GraphEdit.BeginAdd(Token);
-        await page.GraphEdit.AddStep(page.GraphEdit.Groups[0].Blocks[0], Token);
+        await page.GraphEdit.AddStep(page.GraphEdit.Groups[1].Blocks[3], Token);
         await page.Save(Token);
 
-        AssertSent(0, """[{"op":"add_node","id":"manual_1","type":"manual"}]""");
+        AssertSent(0, """[{"op":"add_node","id":"done_1","type":"done"}]""");
         Assert.Equal(2, _f.Server.AppliedWorkflowOps.Count);
     }
 
@@ -170,7 +171,7 @@ public sealed class GraphEditTests
         var page = await Open(selected: null);
         await page.GraphEdit.BeginAdd(Token);
 
-        await page.GraphEdit.AddStep(page.GraphEdit.Groups[0].Blocks[0], Token);   // manual: no fields
+        await page.GraphEdit.AddStep(page.GraphEdit.Groups[1].Blocks[3], Token);   // no fields
 
         Assert.Equal(string.Empty, page.FocusFieldName);
     }
@@ -181,11 +182,11 @@ public sealed class GraphEditTests
         var page = await Open(selected: null);
         await page.GraphEdit.BeginAdd(Token);
 
-        await page.GraphEdit.AddStep(page.GraphEdit.Groups[0].Blocks[0], Token);   // manual: no fields
+        await page.GraphEdit.AddStep(page.GraphEdit.Groups[1].Blocks[3], Token);   // no fields
 
         Assert.True(page.CanSave);
         await page.Save(Token);
-        AssertSent(0, """[{"op":"add_node","id":"manual_1","type":"manual"}]""");
+        AssertSent(0, """[{"op":"add_node","id":"done_1","type":"done"}]""");
     }
 
     [Fact]

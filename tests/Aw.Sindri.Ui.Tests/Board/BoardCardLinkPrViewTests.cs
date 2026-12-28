@@ -173,6 +173,7 @@ public sealed class BoardCardLinkPrViewTests
             {
                 window.Show();
                 hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
+                hub.ShowDetailPropertiesTab();
                 Settle(window);
                 FrameFile.Save(window, "link-pr");
                 await body(window, hub);

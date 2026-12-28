@@ -275,9 +275,7 @@ internal sealed class LinkDialer(Computer computer, LinkPorts ports, LinkEnviron
             return DialOutcome.Stop(LinkFailure.SindriNotInstalled, "the computer has no 'sindri' command");
         }
 
-        return ran.Stderr.Contains("SND-REMOTE-004", StringComparison.Ordinal)
-            ? DialOutcome.Stop(LinkFailure.RemoteOff, "remote access is off on the computer")
-            : null;
+        return StatusJudge.PairRefusal(ran.Stderr);
     }
 
     private async ValueTask<DialOutcome?> CheckCredential(DialRun run, int port, DeviceCredential credential, CancellationToken cancellationToken)

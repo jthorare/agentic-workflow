@@ -53,9 +53,12 @@ internal sealed partial class ReviewPageViewModel
         { State: "error" } => StateGlyph.Down,
         { Id: "requiredChecks", Data.Checks: { } checks } => checks.Any(c => string.Equals(c.Status, "fail", StringComparison.Ordinal)) ? StateGlyph.Down : checks.Any(c => !string.Equals(c.Status, "pass", StringComparison.Ordinal)) ? StateGlyph.Warning : StateGlyph.Ok,
         { Id: "risk", Data.Hits.Count: > 0 } => StateGlyph.Warning,
-        { Id: "ci", Data.Runs: { } runs } => runs.Any(r => RunGlyph(r) == StateGlyph.Down) ? StateGlyph.Down : runs.Any(r => RunGlyph(r) == StateGlyph.Stale) ? StateGlyph.Stale : StateGlyph.Ok,
+        { Id: "ci", Data.Runs: { } runs } => Worst([.. runs.Select(RunGlyph)]),
         _ => StateGlyph.Ok,
     };
+
+    private static StateGlyph Worst(List<StateGlyph> runs) =>
+        runs.Contains(StateGlyph.Down) ? StateGlyph.Down : runs.Contains(StateGlyph.Warning) ? StateGlyph.Warning : runs.Contains(StateGlyph.Stale) ? StateGlyph.Stale : StateGlyph.Ok;
 
     private static List<ReviewPanelLine> Lines(string id, ReviewPanelData data) => id switch
     {
@@ -81,11 +84,12 @@ internal sealed partial class ReviewPageViewModel
         return new ReviewPanelLine(author, body, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
     }
 
-    // One classifier for a run, in the strip and in the CI panel: skipped and neutral are fine, failed, cancelled and timed-out runs are down, a run still going is stale.
+    // One classifier for a run, in the strip and in the CI panel: skipped and neutral are fine, failed and timed-out runs are down, a cancelled one is a warning (it didn't run, #6883), a run still going is stale.
     private static StateGlyph RunGlyph(ReviewRunView run) =>
         !string.Equals(run.Status, "completed", StringComparison.Ordinal) ? StateGlyph.Stale : run.Conclusion switch
         {
             "success" or "skipped" or "neutral" => StateGlyph.Ok,
+            "cancelled" => StateGlyph.Warning,
             _ => StateGlyph.Down,
         };
 
@@ -104,6 +108,12 @@ internal sealed partial class ReviewPageViewModel
 
     /// <summary>Disposes the active load cancellation source.</summary>
     public void Dispose()
+    {
+        StopRead();
+        Findings.Dispose();
+    }
+
+    private void StopRead()
     {
         _load?.Cancel();
         _load?.Dispose();

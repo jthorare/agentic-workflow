@@ -90,7 +90,9 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
 
     internal async ValueTask<Result<ReviewPageModel>> Offline(ReviewPageAsk ask, string? refusedCode, CancellationToken cancellationToken)
     {
-        var refused = refusedCode is null ? string.Empty : $". GitHub refused: {refusedCode}";
+        var refused = refusedCode is null ? string.Empty
+            : string.Equals(refusedCode, SindriErrors.ForgeSsoRequired.Code, StringComparison.Ordinal) ? $". GitHub refused: the organization needs this token authorized for SSO ({refusedCode})"
+            : $". GitHub refused: {refusedCode}";
         return await Newest(ask, cancellationToken).ConfigureAwait(false) is { } hit
             ? Marked(hit, "the PR may have moved" + refused)
             : SindriErrors.ReviewOfflineUncached.With("Offline, and this PR isn't cached yet" + refused);
@@ -114,7 +116,7 @@ internal sealed class ReviewPageCache(IReviewPages pages, IReviewSummaries summa
         var (known, open) = Known(panel);
         var ci = facts.Runs.Ok ? RequiredChecks.RollUp(facts.Runs.Value, facts.Pr.HeadSha) : ReviewCi.None;
         var failedAt = ci == ReviewCi.Fail && facts.Runs.Ok ? RequiredChecks.OldestFailure(facts.Runs.Value, facts.Pr.HeadSha) : null;   // #4506: when the failing check completed
-        return new ReviewSummary(facts.Pr.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, keptOpen), clock.GetUtcNow(), failedAt, known);
+        return new ReviewSummary(facts.Pr.HeadSha, ci, ReviewSummary.RequiredOpenFor(known, open, keptOpen), clock.GetUtcNow(), failedAt, known, ci == ReviewCi.Cancelled ? RequiredChecks.CancelledText(facts.Runs.Value, facts.Pr.HeadSha) : null);
     }
 
     // why: the builder attaches an empty row list to both the "empty" and the "error" panel, so only a "ready" panel's rows are a decided count (#5066)

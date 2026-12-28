@@ -1,8 +1,12 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Projects;
+using Aw.Sindri.Ui.ViewModels.Shell;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Projects;
 
@@ -43,5 +47,48 @@ internal sealed class ProjectSheetFixture
     {
         await Sheet.Open(ProjectsFixture.Url, Subject(id), token);
         return Sheet;
+    }
+
+    internal static JsonObject Pr(string repo, int number, string title, string state) => new()
+    {
+        ["url"] = string.Create(CultureInfo.InvariantCulture, $"https://github.com/{repo}/pull/{number}"),
+        ["repo"] = repo,
+        ["number"] = number,
+        ["title"] = title,
+        ["state"] = state,
+        ["decidedAt"] = null,
+        ["waitingOn"] = null,
+    };
+
+    internal static JsonObject Truth(int done, int total, params JsonObject[] prs) => new()
+    {
+        ["openPrs"] = new JsonArray(prs),
+        ["openItems"] = total - done,
+        ["doneItems"] = done,
+        ["totalItems"] = total,
+        ["runningAgents"] = 0,
+        ["health"] = null,
+        ["blockedOnYou"] = false,
+    };
+
+    internal static async Task Until(Func<bool> condition, CancellationToken token)
+    {
+        for (var i = 0; i < 400 && !condition(); i++)
+        {
+            await Task.Delay(5, token);
+        }
+
+        Assert.True(condition());
+    }
+
+    internal static async Task<ShellViewModel> ConnectedShell(FakeSindriApi server, CancellationToken token)
+    {
+        var records = new InMemoryEndpointRecords();
+        records.Write(A.Record());
+        var shell = new ShellViewModel(records, server, new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        await shell.Restore(token);
+        _ = shell.Run(token);
+        await Until(() => shell.State == ShellState.Normal, token);
+        return shell;
     }
 }

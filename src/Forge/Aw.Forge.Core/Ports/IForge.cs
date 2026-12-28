@@ -13,6 +13,12 @@ public interface IForge
     /// <summary>Which adapter this is.</summary>
     public ForgeKind Kind { get; }
 
+    /// <summary>Whether one pull request is still open, in one request: no checks, reviews or threads.</summary>
+    /// <param name="pull">The pull request.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How it stands, or the forge's error.</returns>
+    public ValueTask<Result<PullEnd>> GetPullEnd(ForgeRef pull, CancellationToken cancellationToken);
+
     /// <summary>Parses a pull request link against the allowed hosts; sends nothing.</summary>
     /// <param name="link">The link.</param>
     /// <returns>The ref, or the refusal naming the part that failed.</returns>
@@ -47,12 +53,12 @@ public interface IForge
     /// <returns>The reading, complete or with its gaps.</returns>
     public ValueTask<Result<PullObservation>> Observe(ForgeRef pull, CancellationToken cancellationToken);
 
-    /// <summary>Reads a check's log, capped to ForgeLimits.LogExcerptCharacters and scrubbed.</summary>
+    /// <summary>Reads the lines of a check's log that explain its failure, scrubbed and at most ForgeLimits.LogExcerptCharacters long.</summary>
     /// <param name="pull">The pull request.</param>
     /// <param name="check">The check's name.</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The excerpt.</returns>
-    public ValueTask<Result<string>> CheckLog(ForgeRef pull, string check, CancellationToken cancellationToken);
+    public ValueTask<Result<CheckExcerpt>> CheckLog(ForgeRef pull, string check, CancellationToken cancellationToken);
 
     /// <summary>Posts one reply, once per marker.</summary>
     /// <param name="request">The reply.</param>
@@ -118,11 +124,24 @@ public interface IForge
     /// <returns>The login.</returns>
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken);
 
+    /// <summary>Lists a repository's open pull requests with their head branches: one request per hundred, for a caller that looks for many branches at once.</summary>
+    /// <param name="repo">The repository.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The open pull requests.</returns>
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> ListOpenHeads(ForgeRepo repo, CancellationToken cancellationToken);
+
     /// <summary>Reads a repository's default branch.</summary>
     /// <param name="repo">The repository.</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The branch name.</returns>
     public ValueTask<Result<string>> DefaultBranch(ForgeRepo repo, CancellationToken cancellationToken);
+
+    /// <summary>Reads the newest commits of a branch with their checks: at most <see cref="ForgeLimits.RecentCommits"/>.</summary>
+    /// <param name="repo">The repository.</param>
+    /// <param name="branch">The branch, such as a pull request's base branch.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The commits, newest first; not found when the branch isn't there.</returns>
+    public ValueTask<Result<IReadOnlyList<CommitChecks>>> RecentChecks(ForgeRepo repo, string branch, CancellationToken cancellationToken);
 
     /// <summary>Lists the files a pull request changes, up to ForgeLimits.PullFileCap.</summary>
     /// <param name="pull">The pull request.</param>

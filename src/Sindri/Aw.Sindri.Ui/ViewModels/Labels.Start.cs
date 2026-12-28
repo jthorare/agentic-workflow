@@ -20,6 +20,9 @@ internal static partial class Labels
     /// <summary>The Unreadable banner's button.</summary>
     internal const string RestartSindri = "Restart Sindri";
 
+    /// <summary>Restart Sindri was pressed and the app has no address to send it to.</summary>
+    internal const string RestartNoAddress = "Nothing was restarted: the app has no address for Sindri. Run 'sindri restart' on this computer.";
+
     /// <summary>The state while the old Sindri ends.</summary>
     internal const string RestartingSindri = "Restarting Sindri…";
 

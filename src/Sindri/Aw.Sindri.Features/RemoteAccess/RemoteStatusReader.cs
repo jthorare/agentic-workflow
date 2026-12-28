@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Setup;
 
@@ -36,14 +37,30 @@ internal sealed class RemoteStatusReader(IPairedDeviceStore store, IRemoteListen
             return devices.Error;
         }
 
+        var (listening, reason, code) = Now(state.Value.Enabled);
         var plan = await Sleeping(state.Value.Enabled, cancellationToken).ConfigureAwait(false);
-        return new RemoteStatusResponse(state.Value.Enabled, Running: true, listener.Listening,
-            state.Value.Enabled && !listener.Listening ? connections.Off ? UnrecordedOff : listener.ClosedReason : null, listener.Port, install.Value, builds.Running() ?? "dev",
+        return new RemoteStatusResponse(state.Value.Enabled, Running: true, listening,
+            reason, listener.Port, install.Value, builds.Running() ?? "dev",
             RemoteTunnel.Command(listener.Port, listener.SshTarget), RemoteTunnel.Url(listener.Port), [.. devices.Value.Select(RemoteDeviceView.From)])
         {
+            ClosedCode = code,
             WrongCodesRefused = wrongCodes.Refused is > 0 and var refused ? refused : null,
             Sleep = plan,
         };
+    }
+
+    // why this order: an open that ends in between leaves its reason behind, so a failed one is never called opening
+    private (bool Listening, string? Reason, string? Code) Now(bool enabled)
+    {
+        var opening = listener.Opening;
+        var listening = listener.Listening;
+        if (!enabled || listening)
+        {
+            return (listening, null, null);
+        }
+
+        var why = connections.Off ? UnrecordedOff : listener.ClosedReason;
+        return (listening, why, opening && why is null ? SindriErrors.RemoteOpening.Code : null);
     }
 
     // why null: with the port closed or remote access off there is nothing to keep awake for
