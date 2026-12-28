@@ -1,4 +1,6 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -92,5 +94,19 @@ public sealed class BoardSettlerAutoMoveTests
 
         Assert.True(settled.IsSuccess, settled.IsError ? settled.Error.ToString() : null);
         Assert.Null(settled.Value);
+    }
+
+    [Fact]
+    public async Task A_card_whose_board_has_no_row_is_not_held_by_auto_move()
+    {
+        using var rig = await BoardSettleRig.Start();
+        var card = await rig.Card();
+        var row = await rig.Cards.Row(card);
+        var lookup = new BoardSettleLookup(rig.Cards.H.Boards.Views.Views, rig.Cards.H.Boards.Slice.Store, rig.Cards.H.Progress());
+
+        var off = await lookup.AutoMoveIsOff(row with { Board = BoardId.From("brd-gone") }, Token);
+
+        Assert.True(off.IsSuccess, off.IsError ? off.Error.ToString() : null);
+        Assert.False(off.Value);
     }
 }

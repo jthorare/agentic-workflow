@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -241,5 +242,29 @@ public sealed class LinearStateMoverTests
         Assert.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : null);
         Assert.False(moved.Value.Moved);
         Assert.Equal(0, rig.Sent);
+    }
+
+    [Fact]
+    public async Task A_persons_rerun_of_a_merge_run_moves_the_issue_when_auto_move_is_off()
+    {
+        var rig = await LinearStateRig.Start();
+        var card = await rig.Card();
+        _ = (await rig.Cards.H.Cards().Link(new Core.Boards.BoardCardLinking(card, Core.Events.BoardCardLinkKind.Pr, "jthorare/agentic-workflow#5526", Primary: true), TestContext.Current.CancellationToken)).Value;
+        await rig.Cards.H.Boards.CatchUp();
+        const string merged = """{"kind":"connection_event","event":"github.pr.merged","repo":"jthorare/agentic-workflow","number":5526}""";
+        var first = await rig.Run(1, merged);
+
+        // why: the text is the constant just above.
+        var trigger = JsonNode.Parse(merged)!.AsObject();
+        trigger["kind"] = "rerun";
+        trigger["of"] = first.Value;
+        trigger["fromNode"] = "move";
+        trigger["by"] = "human:cli";
+        trigger["original"] = JsonNode.Parse(merged);
+        var moved = await rig.Move(await rig.Run(2, trigger.ToJsonString()), "Done");
+
+        Assert.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : null);
+        Assert.True(moved.Value.Moved);
+        Assert.Equal((LinearStateRig.Done, 1), (rig.InLinear, rig.Sent));
     }
 }
