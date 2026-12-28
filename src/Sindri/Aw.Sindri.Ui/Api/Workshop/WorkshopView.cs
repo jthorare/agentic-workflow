@@ -10,4 +10,5 @@ namespace Aw.Sindri.Ui.Api.Workshop;
 /// <param name="Doubt">Why its commits may come from somebody else, or null.</param>
 /// <param name="Steps">The steps, in order.</param>
 /// <param name="SettingsFiles">The settings files the steps name.</param>
-internal sealed record WorkshopView(string Repo, string Worktree, string Hash, bool Approved, WorkshopApprovalView? Approval, string? Commit, string? Doubt, IReadOnlyList<WorkshopStepView> Steps, IReadOnlyList<WorkshopSettingsFileView> SettingsFiles);
+/// <param name="Previous">The steps of the newest approval for this repo, when the current ones are not approved; else null.</param>
+internal sealed record WorkshopView(string Repo, string Worktree, string Hash, bool Approved, WorkshopApprovalView? Approval, string? Commit, string? Doubt, IReadOnlyList<WorkshopStepView> Steps, IReadOnlyList<WorkshopSettingsFileView> SettingsFiles, IReadOnlyList<WorkshopStepView>? Previous);
