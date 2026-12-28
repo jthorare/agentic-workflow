@@ -6,10 +6,8 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>Where this phone's key is, and taking it off. A saved computer leaves the list only when no place is left that may have the key, or the person was told.</summary>
 internal sealed partial class PhoneScreens
 {
-    private async Task<string?> Remove(Computer computer, bool alsoKey)
+    private async Task<string?> Remove(Computer computer, bool alsoKey, bool wanted)
     {
-        var wanted = _book.Find(computer.Id)?.WantsNotices == true;
-
         // First, while the link that can tell it is still up: taking the key off closes it.
         var (stopped, forgotten) = await ForgetAddress(computer).ConfigureAwait(true);
         if (!stopped && !forgotten)
@@ -17,10 +15,16 @@ internal sealed partial class PhoneScreens
             return PhoneLabels.AddressNotRemoved(computer);
         }
 
-        var why = stopped ? KeyRemovalText.Stopped : await TakeOff(computer, alsoKey).ConfigureAwait(true);
+        return await Kept(computer, wanted, stopped ? Task.FromResult<string?>(KeyRemovalText.Stopped) : TakeOff(computer, alsoKey)).ConfigureAwait(true);
+    }
+
+    // A computer that stays in the list has its switch as the person left it.
+    private async Task<string?> Kept(Computer computer, bool wanted, Task<string?> removing)
+    {
+        var why = await removing.ConfigureAwait(true);
         if (why is not null && wanted)
         {
-            Notices.Restore(computer.Id);   // it stays in the list, so its switch is as the person left it
+            Notices.Restore(computer.Id);
         }
 
         return why;

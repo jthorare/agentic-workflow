@@ -59,19 +59,24 @@ internal sealed partial class PhoneScreens
         Open(new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers));
     }
 
-    private void ShowRemove(Computer computer) => Open(new RemoveComputerViewModel(
-        computer,
-        _book.Find(computer.Id)?.KeyMayBeThere == true,
-        alsoKey => Remove(computer, alsoKey),
-        () => Drop(computer),
-        () =>
-        {
-            ShowComputers();
-            return _session.StopRemoval();
-        })
+    private void ShowRemove(Computer computer)
     {
-        AddressNote = _book.Find(computer.Id)?.MayHoldAddress == true && _session.StateOf(computer.Id).Phase != LinkPhase.Connected ? PhoneLabels.MayStillHold(computer) : null,
-    });
+        // As the person left it: a removal that doesn't happen puts it back.
+        var wanted = _book.Find(computer.Id)?.WantsNotices == true;
+        Open(new RemoveComputerViewModel(
+            computer,
+            _book.Find(computer.Id)?.KeyMayBeThere == true,
+            alsoKey => Remove(computer, alsoKey, wanted),
+            () => Kept(computer, wanted, Drop(computer)),
+            () =>
+            {
+                ShowComputers();
+                return _session.StopRemoval();
+            })
+        {
+            AddressNote = _book.Find(computer.Id)?.MayHoldAddress == true && _session.StateOf(computer.Id).Phase != LinkPhase.Connected ? PhoneLabels.MayStillHold(computer) : null,
+        });
+    }
 
     private Task Act(FailureAction action)
     {
