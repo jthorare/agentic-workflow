@@ -23,6 +23,14 @@ internal sealed partial class TmuxSessionHost
     private static async ValueTask<PromptState> Ready(PromptTerminal prompt)
     {
         var screen = await prompt.Screen().ConfigureAwait(false);
-        return prompt.Careful?.Refuses(screen) == true ? new(CardReplySend.Refused, Boxed: false) : await AgentPrompt.Ready(prompt, screen).ConfigureAwait(false);
+        if (prompt.Careful?.Refuses(screen) == true)
+        {
+            return new(CardReplySend.Refused, Boxed: false);
+        }
+
+        var ready = await AgentPrompt.Ready(prompt, screen).ConfigureAwait(false);
+
+        // why: a list to pick from is said first; its marked option is not a draft
+        return ready.Hindrance is null && prompt.Careful?.Draft == true ? new(CardReplySend.Draft, Boxed: false) : ready;
     }
 }
