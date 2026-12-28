@@ -863,7 +863,7 @@ public sealed partial class CardReplyServiceTests
             var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held),
-                new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), new PassThroughScrubber())),
+                new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), new PassThroughScrubber()), World.Ledger, slice.Events, slice.Held),
                 new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets)), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
@@ -977,7 +977,10 @@ public sealed partial class CardReplyServiceTests
 
         public List<BoardBindingRow> Bindings { get; } = [];
 
-        private IEnumerable<object> All => [board, .. Launches, .. Runs, .. Items, .. Bindings];
+        /// <summary>The card's row, for the finish of a column's skill, which reads it from the view.</summary>
+        public List<BoardCardRow> CardRows { get; } = [];
+
+        private IEnumerable<object> All => [board, .. Launches, .. Runs, .. Items, .. Bindings, .. CardRows];
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. All.OfType<TRow>()]));

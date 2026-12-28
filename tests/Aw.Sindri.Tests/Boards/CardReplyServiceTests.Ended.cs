@@ -362,7 +362,7 @@ public sealed partial class CardReplyServiceTests
         var starts = new CardColumnStarts(targets, new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()), turns);
         return new CardWakeDelivery(new CardWakePorts(w.Wakes, history, new OneCard(), real ?? w.Files, new CardTerminal(w.Terminal, targets)), targets, turns, w.Slice.Clock,
             // why: these cards have no column rule, so the rule returns before it would build a line
-            columns: new CardColumnLines(gate, new CardHistoryEntries(), w.Wakes, new OneCard(), history, new CardColumnRule(views, null!), starts));
+            columns: new CardColumnLines(gate, new CardHistoryEntries(), w.Wakes, new OneCard(), history, new CardColumnRule(views, null!, w.Ledger, w.Slice.Events, w.Slice.Held), starts));
     }
 
     private static WakeCardAgentService Waker(World w, Launches views, OneCard? card = null)

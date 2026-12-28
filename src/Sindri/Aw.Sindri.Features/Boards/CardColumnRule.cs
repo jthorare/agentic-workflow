@@ -1,15 +1,24 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>The line a column's rule sends as the rule reads now (issue 6782): a line that waited is never typed as it was kept.</summary>
-internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLine)
+internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLine, ILedgerStore ledger, EventFactory events, HeldLease held)
 {
-    /// <summary>The line for the card's column, or null with why the column sends nothing any more.</summary>
-    internal async ValueTask<Result<(string? Line, string Why)>> Now(BoardCardDetail card, CancellationToken cancellationToken)
+    /// <summary>
+    /// The line for the card's column as the line with the id <paramref name="request"/> is to read now, or null with why the column sends nothing any more.
+    /// A line that names another skill than the card's run does is written to the run first.
+    /// </summary>
+    internal async ValueTask<Result<(string? Line, string Why)>> Now(BoardCardDetail card, string request, CancellationToken cancellationToken)
     {
         var listed = await views.List<BoardBindingRow>(ViewNames.BoardBindings, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -24,7 +33,36 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
         }
 
         var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, first.Skill, first.Input, string.Empty) { Output = first.Output }, cancellationToken).ConfigureAwait(false);
-        return line.IsError ? Refused(line.Error) : Results.Success<(string?, string)>((line.Value + ColumnSkills.Ask(first.Skill), string.Empty));
+        if (line.IsError)
+        {
+            return Refused(line.Error);
+        }
+
+        var asked = line.Value + ColumnSkills.Ask(first.Skill);
+        var kept = await Keep(card, rule, (request, asked), cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : Results.Success<(string?, string)>((asked, string.Empty));
+    }
+
+    // why: the card's run names the one skill its agent may report, so another skill in the line is written before the line is typed
+    private async ValueTask<Result<Unit>> Keep(BoardCardDetail card, BoardBindingRow rule, (string Request, string Line) at, CancellationToken cancellationToken)
+    {
+        if (card.Card.ColumnRun is not { } run || !string.Equals(run.Request, at.Request, StringComparison.Ordinal) || rule.Skills is not [var first, ..]
+            || string.Equals(run.Skills[run.Position - 1].Skill, first.Skill, StringComparison.Ordinal))
+        {
+            return Unit.Value;
+        }
+
+        if (held.Current is not { } grant)
+        {
+            return BoardBindings.NotRunning();
+        }
+
+        // why: the time of the card's line lets a rule changed back to an earlier skill be written again
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(at.Line)))[..16];
+        var key = string.Create(CultureInfo.InvariantCulture, $"board.column.started:{card.Card.Id.Value}:{rule.Id.Value}:{run.Entry}:{hash}:{card.Card.AutoMove?.At.UtcTicks}");
+        var started = new BoardColumnStarted(card.Card.Id, run.Entry, rule.Skills, at.Request);
+        var recorded = await ledger.Append(events.Entry(EventTypes.BoardColumnStarted, started, key), grant, cancellationToken).ConfigureAwait(false);
+        return recorded.IsError ? recorded.Error : Unit.Value;
     }
 
     private static BoardBindingRow? Of(IReadOnlyList<BoardBindingRow> rules, BoardCardDetail card) =>

@@ -2,11 +2,13 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 
@@ -624,6 +626,121 @@ public sealed partial class CardReplyServiceTests
         Assert.Null(claimed);
         _ = Assert.Single(launcher.Stops);
         Assert.Contains((await w.Wakes.Open(_card, Token)).Value, static x => x.State == CardWakeState.Waiting && string.Equals(x.Payload, Line42, StringComparison.Ordinal));
+    }
+
+    // why: the card's run names the skill its agent may report; a line rewritten to another skill must rename it (review of the menu)
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_line_reworded_to_another_skill_is_reported_done_under_that_skill(bool ended)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        Rule(card, "review");
+        _ = await columns.Send(Review("column:Doing:1:1:2"), Token);
+        await Ran(card, "column:Doing:1:1:2", "review");
+        Rule(card, "prChampion");
+
+        if (ended)
+        {
+            card.Views.Launches[0] = Ended(SessionEndReason.Exit) with { Id = launch, Item = card.Views.Launches[0].Item };
+            card.Scan(there: null);
+            w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+            Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+            var resumed = (await Requests(w))[^1];
+            card.Views.Launches.Add(Running(resumed));
+            _ = w.Files.Reporting.Add(resumed.Launch);
+            launch = resumed.Launch;
+        }
+
+        w.Files.EndTurn(launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Contains("skill prChampion", Assert.Single(w.Terminal.Sent), StringComparison.Ordinal);
+        Assert.Equal(1, await Project(w, card));
+        await Reports(w, card, launch);
+    }
+
+    [Fact]
+    public async Task A_first_line_reworded_to_another_skill_is_reported_done_under_that_skill()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = OpenRun(w, card);
+        Rule(card, "review");
+        _ = await columns.Send(Review(Entry), Token);
+        await Ran(card, Entry, "review");
+        Rule(card, "prChampion");
+
+        card.Views.Runs.Clear();
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        var asked = Assert.Single(await Requests(w));
+        card.Views.Launches.Add(Running(asked));
+        _ = w.Files.Reporting.Add(asked.Launch);
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Contains("skill prChampion", asked.Say, StringComparison.Ordinal);
+        Assert.Equal(1, await Project(w, card));
+        await Reports(w, card, asked.Launch);
+    }
+
+    [Fact]
+    public async Task A_line_reworded_to_the_same_skill_writes_no_new_run()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        _ = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+        await Ran(card, "column:Doing:1:1:2", "prChampion");
+        Rule(card, "prChampion");
+
+        w.Files.EndTurn(launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.DoesNotContain("42", Assert.Single(w.Terminal.Sent), StringComparison.Ordinal);
+        Assert.Equal(0, await Project(w, card));
+    }
+
+    private static ColumnSkill Review(string key) => new(_card, "review", ColumnSkillInput.None, key);
+
+    // what the dispatcher writes for a line that went out or waits, as the card reads it
+    private static async Task Ran(Never card, string key, string skill)
+    {
+        var entry = await new CardHistoryEntries().Current((await card.Cards.Get(_card, Token)).Value!, Token);
+        card.Cards.Card = card.Cards.Card with { ColumnRun = new ColumnSequence(entry.Value.Entry, [new BoardColumnSkill(skill, ColumnSkillInput.None)]) { Request = ColumnSkills.Request(_card, key) } };
+    }
+
+    // the card's run as the projection makes it from the events written since; how many there were
+    private static async Task<int> Project(World w, Never card)
+    {
+        var written = (await w.Ledger.ReadAfter(0, 1000, Token)).Value
+            .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardColumnStarted, StringComparison.Ordinal))
+            .Select(e => w.Slice.Events.Payload<BoardColumnStarted>(e).Value).ToList();
+        foreach (var started in written)
+        {
+            card.Cards.Card = card.Cards.Card with { ColumnRun = new ColumnSequence(started.Entry, started.Skills) { Request = started.Request } };
+        }
+
+        return written.Count;
+    }
+
+    // the agent's board_card_finish: the old skill's name is refused, the new one ends the card's line
+    private static async Task Reports(World w, Never card, LaunchId launch)
+    {
+        card.Views.CardRows.Add(card.Cards.Card);
+        var bindings = new BoardBindings(card.Views, w.Ledger, w.Slice.Held, w.Slice.Events, null!, null!, w.Slice.Clock);
+        var session = A.Caller().Human().Build() with { Class = CallerClass.Session, Actor = "session:cli", Launch = launch };
+        var service = new FinishColumnSkillService(bindings, card.Cards, new CardHistoryEntries(), w.Wakes, card.Gate,
+            new CardCallerAgent(new FixedCallerContextAccessor(session), card.Views), new PassThroughScrubber());
+
+        var old = await service.Handle(new FinishColumnSkillRequest("review", ColumnReport.Done, Note: null), Token);
+        var done = await service.Handle(new FinishColumnSkillRequest("prChampion", ColumnReport.Done, Note: null), Token);
+
+        Assert.True(old.IsError);
+        Assert.True(done.IsSuccess, done.IsError ? done.Error.Message : null);
+        Assert.Contains("prChampion - done", done.Value.ToString(), StringComparison.Ordinal);
     }
 
     // why: a line that waited and is built again from the column's rule still asks for the report, or nobody sees the skill end
