@@ -51,7 +51,7 @@ Aw.Sindri.Ui.Phone.Platform.PhonePorts.Clipboard.get -> Aw.Sindri.Ui.Platform.IC
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Clipboard.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Clock.get -> System.TimeProvider!
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Clock.init -> void
-Aw.Sindri.Ui.Phone.Platform.PhonePorts.Deconstruct(out Aw.RemoteLink.Core.LinkPorts! Link, out string! DeviceName, out Aw.Sindri.Ui.Phone.Platform.IPhoneStore! Store, out Aw.Sindri.Ui.Phone.Platform.IAppLock! Lock, out Aw.Sindri.Ui.Phone.Platform.IPhoneSystem! System, out Aw.Sindri.Ui.Platform.IClipboard! Clipboard, out Aw.Kernel.Ids.IIdGenerator! Ids, out System.TimeProvider! Clock) -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Deconstruct(out Aw.RemoteLink.Core.LinkPorts! Link, out string! DeviceName, out Aw.Sindri.Ui.Phone.Platform.IPhoneStore! Store, out Aw.Sindri.Ui.Phone.Platform.IAppLock! Lock, out Aw.Sindri.Ui.Phone.Platform.IPhoneSystem! System, out Aw.Sindri.Ui.Phone.Platform.IPhoneNotices! Notices, out Aw.Sindri.Ui.Platform.IClipboard! Clipboard, out Aw.Kernel.Ids.IIdGenerator! Ids, out System.TimeProvider! Clock) -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.DeviceName.get -> string!
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.DeviceName.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Equals(Aw.Sindri.Ui.Phone.Platform.PhonePorts? other) -> bool
@@ -61,7 +61,7 @@ Aw.Sindri.Ui.Phone.Platform.PhonePorts.Link.get -> Aw.RemoteLink.Core.LinkPorts!
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Link.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Lock.get -> Aw.Sindri.Ui.Phone.Platform.IAppLock!
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Lock.init -> void
-Aw.Sindri.Ui.Phone.Platform.PhonePorts.PhonePorts(Aw.RemoteLink.Core.LinkPorts! Link, string! DeviceName, Aw.Sindri.Ui.Phone.Platform.IPhoneStore! Store, Aw.Sindri.Ui.Phone.Platform.IAppLock! Lock, Aw.Sindri.Ui.Phone.Platform.IPhoneSystem! System, Aw.Sindri.Ui.Platform.IClipboard! Clipboard, Aw.Kernel.Ids.IIdGenerator! Ids, System.TimeProvider! Clock) -> void
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.PhonePorts(Aw.RemoteLink.Core.LinkPorts! Link, string! DeviceName, Aw.Sindri.Ui.Phone.Platform.IPhoneStore! Store, Aw.Sindri.Ui.Phone.Platform.IAppLock! Lock, Aw.Sindri.Ui.Phone.Platform.IPhoneSystem! System, Aw.Sindri.Ui.Phone.Platform.IPhoneNotices! Notices, Aw.Sindri.Ui.Platform.IClipboard! Clipboard, Aw.Kernel.Ids.IIdGenerator! Ids, System.TimeProvider! Clock) -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Store.get -> Aw.Sindri.Ui.Phone.Platform.IPhoneStore!
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Store.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.System.get -> Aw.Sindri.Ui.Phone.Platform.IPhoneSystem!
@@ -122,3 +122,33 @@ Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.get -> System.Net.Http.HttpMessageHandler?
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.init -> void
 const Aw.Sindri.Ui.Phone.Platform.IAppLock.Passcode = "passcode" -> string!
+Aw.Sindri.Ui.Phone.Platform.IPhoneNotices
+Aw.Sindri.Ui.Phone.Platform.IPhoneNotices.Address(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Sindri.Ui.Phone.Platform.PushAddress?>!
+Aw.Sindri.Ui.Phone.Platform.IPhoneNotices.Ask() -> System.Threading.Tasks.Task<Aw.Sindri.Ui.Phone.Platform.NoticePermission>!
+Aw.Sindri.Ui.Phone.Platform.IPhoneNotices.Permission() -> System.Threading.Tasks.Task<Aw.Sindri.Ui.Phone.Platform.NoticePermission>!
+Aw.Sindri.Ui.Phone.Platform.NoticePermission
+Aw.Sindri.Ui.Phone.Platform.NoticePermission.Allowed = 1 -> Aw.Sindri.Ui.Phone.Platform.NoticePermission
+Aw.Sindri.Ui.Phone.Platform.NoticePermission.Denied = 2 -> Aw.Sindri.Ui.Phone.Platform.NoticePermission
+Aw.Sindri.Ui.Phone.Platform.NoticePermission.NotAsked = 0 -> Aw.Sindri.Ui.Phone.Platform.NoticePermission
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Notices.get -> Aw.Sindri.Ui.Phone.Platform.IPhoneNotices!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.Notices.init -> void
+Aw.Sindri.Ui.Phone.Platform.PushAddress
+Aw.Sindri.Ui.Phone.Platform.PushAddress.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.PushAddress!
+Aw.Sindri.Ui.Phone.Platform.PushAddress.Deconstruct(out string! Token, out string! Environment) -> void
+Aw.Sindri.Ui.Phone.Platform.PushAddress.Environment.get -> string!
+Aw.Sindri.Ui.Phone.Platform.PushAddress.Environment.init -> void
+Aw.Sindri.Ui.Phone.Platform.PushAddress.Equals(Aw.Sindri.Ui.Phone.Platform.PushAddress? other) -> bool
+Aw.Sindri.Ui.Phone.Platform.PushAddress.PushAddress(string! Token, string! Environment) -> void
+Aw.Sindri.Ui.Phone.Platform.PushAddress.Token.get -> string!
+Aw.Sindri.Ui.Phone.Platform.PushAddress.Token.init -> void
+override Aw.Sindri.Ui.Phone.Platform.PushAddress.Equals(object? obj) -> bool
+override Aw.Sindri.Ui.Phone.Platform.PushAddress.GetHashCode() -> int
+override Aw.Sindri.Ui.Phone.Platform.PushAddress.ToString() -> string!
+static Aw.Sindri.Ui.Phone.Platform.PushAddress.operator !=(Aw.Sindri.Ui.Phone.Platform.PushAddress? left, Aw.Sindri.Ui.Phone.Platform.PushAddress? right) -> bool
+static Aw.Sindri.Ui.Phone.Platform.PushAddress.operator ==(Aw.Sindri.Ui.Phone.Platform.PushAddress? left, Aw.Sindri.Ui.Phone.Platform.PushAddress? right) -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.AddressConfirmed.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.AddressConfirmed.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.MayHoldAddress.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.MayHoldAddress.init -> void
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.WantsNotices.get -> bool
+Aw.Sindri.Ui.Phone.Platform.SavedComputer.WantsNotices.init -> void

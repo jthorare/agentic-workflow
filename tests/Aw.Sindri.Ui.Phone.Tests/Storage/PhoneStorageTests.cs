@@ -15,6 +15,16 @@ public sealed class PhoneStorageTests
     private static readonly HostKeyPin _pin = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8");
 
     [Fact]
+    public void Each_computers_switch_and_what_it_holds_are_kept()
+    {
+        var data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { WantsNotices = true, MayHoldAddress = true, AddressConfirmed = true }] };
+
+        var read = PhoneStorage.ReadPhone(PhoneStorage.Write(data)).Data!;
+
+        Assert.Equal(data.Computers, read.Computers);
+    }
+
+    [Fact]
     public void The_computers_and_the_lock_come_back_as_they_were()
     {
         var data = new PhoneData(

@@ -111,6 +111,24 @@ internal sealed class PhoneBook(IPhoneStore store)
         }
     }
 
+    /// <summary>Saves a computer's notifications switch.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="wanted">Whether it is on.</param>
+    internal void NoteWanted(ComputerId id, bool wanted) => Change(id, saved => saved with { WantsNotices = wanted });
+
+    /// <summary>This phone's address is about to go to a computer: saved before that happens.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void NoteAddressGoes(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = true });
+
+    /// <summary>Saves whether the computer said, at this call, that it has the address.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="confirmed">Whether it did.</param>
+    internal void NoteAddressConfirmed(ComputerId id, bool confirmed) => Change(id, saved => saved with { AddressConfirmed = confirmed });
+
+    /// <summary>The computer holds no address of this phone.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void NoteAddressGone(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = false, AddressConfirmed = false });
+
     /// <summary>The person has seen that saved computers couldn't be read.</summary>
     internal void SeenSetAside()
     {
