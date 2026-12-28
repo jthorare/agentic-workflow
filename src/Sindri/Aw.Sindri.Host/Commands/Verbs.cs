@@ -127,7 +127,7 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
     {
         var request = new RunDoctorRequest
         {
-            OnRow = json ? null : row => { output.Out.Write(Line(row)); output.Out.Flush(); },   // text: each row prints as its check finishes (#3390)
+            OnRow = json ? null : row => { output.Out.Write(DoctorText.Line(row)); output.Out.Flush(); },   // text: each row prints as its check finishes (#3390)
             Harnesses = harnesses,   // the pinned harness probe's lines (engine spec §6.2), in the same parallel pass (#3390)
         };
         var report = (await scope.GetRequiredService<IService<RunDoctorRequest, RunDoctorResponse>>().Handle(request, ct).ConfigureAwait(false)).Value;
@@ -142,20 +142,10 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
         || string.Equals(error.Code, SindriErrors.ProfileUnreadable.Code, StringComparison.Ordinal)
         || string.Equals(error.Code, SindriErrors.ProfileUnwritable.Code, StringComparison.Ordinal);
 
-    private static string Line(DoctorCheck c) => $"{Word(c.State),-5} {c.Name,-17} {c.Detail}{(c.Fix is null ? string.Empty : $" (fix: {c.Fix})")}\n";
-
     /// <summary>'profile approve [&lt;hash&gt;]' after approval is gone (#2258 PR 1): says so and exits 0, so an old script keeps going; needs no control plane.</summary>
     internal async Task<int> Approve(string? hashText, CancellationToken ct)
     {
         _ = (hashText, ct);
         return await output.Text("removed: edits apply on save (nothing to approve; `sindri profile set`, `repo add` and the app write the live profile)\n", 0).ConfigureAwait(false);
     }
-
-    private static string Word(CheckState state) => state switch
-    {
-        CheckState.Ok => "ok",
-        CheckState.Warn => "warn",
-        CheckState.Fail => "fail",
-        _ => "?",
-    };
 }

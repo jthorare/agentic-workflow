@@ -44,8 +44,8 @@ public sealed class DoctorPartsTests
         clock.Advance(TimeSpan.FromMilliseconds(50));
         var rows = await running.WaitAsync(_cap, TimeProvider.System, Ct);
 
-        Assert.Equal(new DoctorCheck("context:map", CheckState.Warn, "not checked: no answer within 0.05 s", "sindri doctor (AW_LOG_LEVEL=debug sindri doctor shows each check's time)"), rows[0]);
-        Assert.Equal(Row("context:store"), rows[1]);
+        Assert.Equal(new DoctorCheck("context:map", CheckState.Warn, "not checked: no answer within 0.05 s", "sindri doctor (AW_LOG_LEVEL=debug sindri doctor shows each check's time)") { ElapsedMs = 50 }, rows[0]);
+        Assert.Equal(Row("context:store") with { ElapsedMs = 0 }, rows[1]);
         never.SetResult([]);
     }
 
