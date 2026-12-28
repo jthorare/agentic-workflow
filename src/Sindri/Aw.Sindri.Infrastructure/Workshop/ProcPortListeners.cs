@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Workshop;
@@ -20,20 +21,26 @@ internal static class ProcPortListeners
     {
         var ending = ":" + port.ToString("X4", CultureInfo.InvariantCulture);
         var sockets = _tables.SelectMany(Rows).Where(r => r.Length > InodeField && string.Equals(r[StateField], Listening, StringComparison.Ordinal) && r[AddressField].EndsWith(ending, StringComparison.Ordinal))
-            .Select(static r => "socket:[" + r[InodeField] + "]").ToHashSet(StringComparer.Ordinal);
+            .DistinctBy(static r => r[InodeField], StringComparer.Ordinal).ToDictionary(static r => "socket:[" + r[InodeField] + "]", static r => Address(r[AddressField]), StringComparer.Ordinal);
         if (sockets.Count == 0)
         {
             return [];
         }
 
         var holders = Directory.EnumerateDirectories("/proc").SelectMany(folder => Holds(folder, sockets)).ToLookup(static h => h.Socket, static h => h.Pid, StringComparer.Ordinal);
-        return [.. sockets.Select(s => One([.. holders[s].Order()]))];
+        return [.. sockets.Select(s => One([.. holders[s.Key].Order()], s.Value))];
     }
 
-    private static WorkshopListener One(IReadOnlyList<int> pids) =>
-        new(pids, pids.Count == 0 ? null : ProcFiles.Stat(string.Create(CultureInfo.InvariantCulture, $"/proc/{pids[0]}/stat"))?.Comm);
+    private static WorkshopListener One(IReadOnlyList<int> pids, IPAddress address) =>
+        new(pids, pids.Count == 0 ? null : ProcFiles.Stat(string.Create(CultureInfo.InvariantCulture, $"/proc/{pids[0]}/stat"))?.Comm, address);
 
-    private static IEnumerable<(string Socket, int Pid)> Holds(string folder, HashSet<string> sockets)
+    /// <summary>Reads an address as the tables write it: words of 32 bits in the byte order of the computer.</summary>
+    /// <param name="field">The address and the port.</param>
+    /// <returns>The address.</returns>
+    internal static IPAddress Address(string field) =>
+        WorkshopAnswers.Plain(new IPAddress([.. field[..field.IndexOf(':', StringComparison.Ordinal)].Chunk(8).SelectMany(static word => BitConverter.GetBytes(uint.Parse(word, NumberStyles.HexNumber, CultureInfo.InvariantCulture)))]));
+
+    private static IEnumerable<(string Socket, int Pid)> Holds(string folder, Dictionary<string, IPAddress> sockets)
     {
         if (!int.TryParse(Path.GetFileName(folder), NumberStyles.None, CultureInfo.InvariantCulture, out var pid))
         {
@@ -42,7 +49,7 @@ internal static class ProcPortListeners
 
         try
         {
-            return [.. Directory.EnumerateFileSystemEntries(folder + "/fd").Select(ProcFiles.Link).OfType<string>().Where(sockets.Contains).Distinct(StringComparer.Ordinal).Select(s => (s, pid))];
+            return [.. Directory.EnumerateFileSystemEntries(folder + "/fd").Select(ProcFiles.Link).OfType<string>().Where(sockets.ContainsKey).Distinct(StringComparer.Ordinal).Select(s => (s, pid))];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

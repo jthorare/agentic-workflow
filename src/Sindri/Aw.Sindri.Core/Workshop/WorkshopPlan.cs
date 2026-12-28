@@ -5,7 +5,7 @@ using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Workshop;
 
-/// <summary>The checked steps of a workshop file, and the hash an approval belongs to: it covers every field of every step, so any change of a step gives another one and a change of the file's layout doesn't.</summary>
+/// <summary>The checked steps of a workshop file, and the hash an approval belongs to: it covers every field of every step and the settings files, so any change of these gives another one and a change of the file's layout doesn't.</summary>
 public sealed class WorkshopPlan
 {
     /// <summary>Where the file is in a worktree.</summary>
@@ -14,22 +14,27 @@ public sealed class WorkshopPlan
     /// <summary>The most steps a file may have.</summary>
     internal const int MaxSteps = 20;
 
-    private WorkshopPlan(IReadOnlyList<WorkshopStep> steps)
+    private WorkshopPlan(IReadOnlyList<WorkshopStep> steps, IReadOnlyList<WorkshopSettingsFile> settings)
     {
         Steps = steps;
-        Hash = HashOf(steps);
+        SettingsFiles = [.. steps.Select(static s => s.Settings).OfType<string>().Distinct(StringComparer.Ordinal).Select(path => settings.FirstOrDefault(f => Same(f.Path, path)) ?? WorkshopSettingsFile.Missing(path))];
+        Hash = HashOf(steps, SettingsFiles);
     }
 
     /// <summary>Gets the steps, in the order they start.</summary>
     public IReadOnlyList<WorkshopStep> Steps { get; }
 
-    /// <summary>Gets the SHA-256 of the steps, in lower-case hex.</summary>
+    /// <summary>Gets the settings files that the steps name.</summary>
+    public IReadOnlyList<WorkshopSettingsFile> SettingsFiles { get; }
+
+    /// <summary>Gets the SHA-256 of the steps and the settings files, in lower-case hex.</summary>
     public string Hash { get; }
 
     /// <summary>Checks the steps.</summary>
     /// <param name="steps">The steps as the file has them.</param>
+    /// <param name="settings">The settings files that were read; one that a step names and that isn't here counts as missing.</param>
     /// <returns>The plan, or SND-WORKSHOP-002 with the first rule a step breaks.</returns>
-    public static Result<WorkshopPlan> Create(IReadOnlyList<WorkshopStep> steps)
+    public static Result<WorkshopPlan> Create(IReadOnlyList<WorkshopStep> steps, IReadOnlyList<WorkshopSettingsFile>? settings = null)
     {
         ArgumentNullException.ThrowIfNull(steps);
         if (steps.Count is 0 or > MaxSteps)
@@ -53,27 +58,40 @@ public sealed class WorkshopPlan
             }
         }
 
-        return Opening(steps, servers.Count);
+        return Opening(steps, settings ?? [], servers.Count);
     }
 
     // One server's page opens. With one server there is no choice, so the file needn't say it.
-    private static Result<WorkshopPlan> Opening(IReadOnlyList<WorkshopStep> steps, int servers) => (servers, steps.Count(static s => s.Open)) switch
+    private static Result<WorkshopPlan> Opening(IReadOnlyList<WorkshopStep> steps, IReadOnlyList<WorkshopSettingsFile> settings, int servers) => (servers, steps.Count(static s => s.Open)) switch
     {
         (0, _) => SindriErrors.WorkshopFileInvalid.With("a workshop file needs a server: the one whose page opens"),
-        (1, _) => new WorkshopPlan([.. steps.Select(static s => s with { Open = s.Kind == WorkshopStepKind.Server })]),
-        (_, 1) => new WorkshopPlan([.. steps]),
+        (1, _) => new WorkshopPlan([.. steps.Select(static s => s with { Open = s.Kind == WorkshopStepKind.Server })], settings),
+        (_, 1) => new WorkshopPlan([.. steps], settings),
         _ => SindriErrors.WorkshopFileInvalid.With("exactly one server has \"open\": true, the one whose page opens"),
     };
 
-    /// <summary>The hash of the steps.</summary>
+    /// <summary>The settings file of a step.</summary>
+    /// <param name="step">The step.</param>
+    /// <returns>The file, or null for a step that names none.</returns>
+    public WorkshopSettingsFile? SettingsOf(WorkshopStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        return SettingsFiles.FirstOrDefault(f => Same(f.Path, step.Settings));
+    }
+
+    private static bool Same(string one, string? other) => string.Equals(one, other, StringComparison.Ordinal);
+
+    /// <summary>The hash of the steps and their settings files.</summary>
     /// <param name="steps">The steps.</param>
+    /// <param name="settings">The files.</param>
     /// <returns>SHA-256 in lower-case hex.</returns>
-    internal static string HashOf(IReadOnlyList<WorkshopStep> steps)
+    internal static string HashOf(IReadOnlyList<WorkshopStep> steps, IReadOnlyList<WorkshopSettingsFile> settings)
     {
         var text = new StringBuilder("workshop-1\n");
-        foreach (var step in steps)
+        IEnumerable<string?[]> parts =
+            [.. steps.Select(static s => (string?[])[s.Name, s.Kind.ToString(), s.Dir, s.Ready, s.Settings, s.Open ? "open" : null, .. s.Run]), .. settings.Select(static f => (string?[])["settings", f.Path])];
+        foreach (var fields in parts)
         {
-            string?[] fields = [step.Name, step.Kind.ToString(), step.Dir, step.Ready, step.Settings, step.Open ? "open" : null, .. step.Run];
             _ = text.Append(CultureInfo.InvariantCulture, $"{fields.Length}\n");
             foreach (var field in fields)
             {

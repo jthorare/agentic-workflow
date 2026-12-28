@@ -18,6 +18,10 @@ public enum WorkshopRunState
     [JsonStringEnumMemberName("stopping")]
     Stopping,
 
+    /// <summary>Sindri couldn't end everything it started. It can be stopped again.</summary>
+    [JsonStringEnumMemberName("still-running")]
+    StillRunning,
+
     /// <summary>Someone stopped it, or Sindri stopped.</summary>
     [JsonStringEnumMemberName("stopped")]
     Stopped,

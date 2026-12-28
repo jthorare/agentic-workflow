@@ -97,7 +97,7 @@ public sealed class WorkshopRunnerTests
 
         var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
 
-        Assert.Equal("HOST,MODE,PATH,PORT,SINDRI_WORKSHOP_RUN", ready.Steps[0].Lines[0]);
+        Assert.Equal("DOTNET_CLI_USE_MSBUILD_SERVER,HOST,MODE,MSBUILDDISABLENODEREUSE,PATH,PORT,SINDRI_WORKSHOP_RUN,UseSharedCompilation", ready.Steps[0].Lines[0]);
     }
 
     [Fact]
@@ -215,16 +215,72 @@ public sealed class WorkshopRunnerTests
     }
 
     [Fact]
-    public async Task A_settings_file_that_leads_out_of_the_repo_by_the_time_its_step_starts_is_refused()
+    public async Task A_server_gets_the_settings_a_person_approved_also_when_the_file_changes_after_the_start()
     {
         await using var rig = new RunnerRig();
-        await File.WriteAllTextAsync(Path.Combine(rig.Outside, "values"), "NAME=value", TestContext.Current.CancellationToken);
+        var file = Path.Combine(rig.Worktree, "app.settings");
+        await File.WriteAllTextAsync(file, "MODE=first", TestContext.Current.CancellationToken);
         var runner = rig.Runner();
-        var run = rig.Start(runner, RunnerRig.Command("link", "ln", "-s", Path.Combine(rig.Outside, "values"), "app.settings"), RunnerRig.Server(settings: "app.settings"));
+        var run = rig.Start(runner, RunnerRig.Command("change", "sh", "-c", "echo MODE=second > app.settings"), RunnerRig.Server(first: "print(len(os.environ['MODE']), flush=True)", settings: "app.settings"));
+
+        var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+
+        Assert.Equal("5", ready.Steps[1].Lines[0]);
+        Assert.Equal("MODE=second\n", await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_step_whose_settings_file_is_not_there_fails_and_says_so()
+    {
+        await using var rig = new RunnerRig();
+        var runner = rig.Runner();
+        var run = rig.Start(runner, RunnerRig.Server(settings: "app.settings"));
 
         var over = await RunnerRig.Over(runner, run.Id);
 
-        Assert.Equal(WorkshopRunState.Failed, over.State);
-        Assert.Contains("leads out of the repo", over.Detail, StringComparison.Ordinal);
+        Assert.Equal((WorkshopRunState.Failed, "step 'web': its settings file app.settings isn't there"), (over.State, over.Detail));
+    }
+
+    [Fact]
+    public async Task The_output_of_every_step_is_cleaned_from_the_first_one_on()
+    {
+        await using var rig = new RunnerRig();
+        await File.WriteAllTextAsync(Path.Combine(rig.Worktree, "app.settings"), "DB_PLACE=" + Hidden + "\n", TestContext.Current.CancellationToken);
+        var runner = rig.Runner();
+        var run = rig.Start(runner, RunnerRig.Command("print", "cat", "app.settings"), RunnerRig.Server(first: "time.sleep(600)", settings: "app.settings"));
+
+        var printed = await RunnerRig.Until(runner, run.Id, static r => r.Steps[0].Lines.Count > 0);
+
+        Assert.Equal("DB_PLACE=[setting]", printed.Steps[0].Lines[0]);
+    }
+
+    [Fact]
+    public async Task A_run_that_can_not_be_ended_stays_listed_and_is_stopped_later()
+    {
+        await using var rig = new RunnerRig();
+        var processes = new DeafProcesses(rig.Processes) { Deaf = true };
+        var runner = rig.Runner(processes: processes, giveUp: TimeSpan.FromMilliseconds(300));
+        var run = rig.Start(runner, RunnerRig.Server());
+        try
+        {
+            _ = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+
+            var left = (await runner.Stop(run.Id, TestContext.Current.CancellationToken)).Value;
+
+            Assert.Equal((WorkshopRunState.StillRunning, "Sindri couldn't end everything it started", null), (left.State, left.Detail, left.EndedAt));
+            Assert.Equal(WorkshopRunState.StillRunning, Assert.Single(runner.List()).State);
+            var refused = runner.Start(rig.Approved(RunnerRig.Server())).Error;
+            Assert.Equal(SindriErrors.WorkshopAlreadyRuns.Code, refused.Code);
+            Assert.Contains("still running", refused.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            processes.Deaf = false;
+            _ = await runner.Stop(run.Id, CancellationToken.None);
+        }
+
+        Assert.Equal(WorkshopRunState.Stopped, Assert.Single(runner.List()).State);
+        Assert.Empty(rig.Marked(run.Id));
+        Assert.True(runner.Start(rig.Approved(RunnerRig.Server())).IsSuccess);
     }
 }

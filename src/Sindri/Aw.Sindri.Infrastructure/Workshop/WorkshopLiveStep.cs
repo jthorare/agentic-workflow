@@ -38,6 +38,15 @@ internal sealed class WorkshopLiveStep(WorkshopStep step, int? port) : IDisposab
         Printed = Task.WhenAll(Output.Read(process.StandardOutput), Output.Read(process.StandardError));
     }
 
+    /// <summary>Waits until the started process ends.</summary>
+    /// <returns>What it ended with.</returns>
+    internal async Task<int> Exit()
+    {
+        var process = Process ?? throw new UnreachableException("the step has started");
+        await process.WaitForExitAsync().ConfigureAwait(false);
+        return process.ExitCode;
+    }
+
     /// <summary>The step as it may be shown.</summary>
     /// <param name="mask">Takes settings and secrets out.</param>
     /// <returns>The step.</returns>

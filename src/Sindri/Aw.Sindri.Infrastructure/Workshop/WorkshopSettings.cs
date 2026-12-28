@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Aw.Kernel;
@@ -10,18 +11,11 @@ namespace Aw.Sindri.Infrastructure.Workshop;
 /// <summary>Reads a settings file: 'NAME=value' lines, with '#' comments, 'export ' and quotes. A message names a line, never what is in it.</summary>
 internal static partial class WorkshopSettings
 {
-    /// <summary>The variables a step's settings file sets; none for a step without one.</summary>
-    /// <param name="root">The worktree, with links resolved.</param>
-    /// <param name="step">The step.</param>
-    /// <returns>The variables, or SND-WORKSHOP-002.</returns>
-    internal static Result<IReadOnlyDictionary<string, string>> Of(string root, WorkshopStep step) =>
-        step.Settings is { } file ? Read(root, file) : new Dictionary<string, string>(StringComparer.Ordinal);
-
-    /// <summary>Reads the file. Its place is looked up now, not when the plan was read.</summary>
+    /// <summary>Reads the file.</summary>
     /// <param name="root">The worktree, with links resolved.</param>
     /// <param name="shown">Its path as the workshop file writes it.</param>
-    /// <returns>The variables, or SND-WORKSHOP-002.</returns>
-    private static Result<IReadOnlyDictionary<string, string>> Read(string root, string shown)
+    /// <returns>The file, also when it isn't there, or SND-WORKSHOP-002.</returns>
+    internal static Result<WorkshopSettingsFile> Read(string root, string shown)
     {
         if (WorkshopPlace.Of(root, shown) is not { } file)
         {
@@ -31,7 +25,17 @@ internal static partial class WorkshopSettings
         try
         {
             var bytes = WorkshopPlace.Bytes(file);
-            return bytes.Length > WorkshopPlace.MaxBytes ? SindriErrors.WorkshopFileInvalid.With($"the settings file {shown} is larger than 64 KB") : Parse(Encoding.UTF8.GetString(bytes), shown);
+            if (bytes.Length > WorkshopPlace.MaxBytes)
+            {
+                return SindriErrors.WorkshopFileInvalid.With($"the settings file {shown} is larger than 64 KB");
+            }
+
+            var values = Parse(Encoding.UTF8.GetString(bytes), shown);
+            return values.IsError ? values.Error : new WorkshopSettingsFile(shown, Convert.ToHexStringLower(SHA256.HashData(bytes)), values.Value);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return WorkshopSettingsFile.Missing(shown);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -61,9 +65,9 @@ internal static partial class WorkshopSettings
             }
 
             var name = match.Groups["name"].Value;
-            if (!WorkshopEnvironment.MaySet(name))
+            if (!WorkshopVariables.MaySet(name))
             {
-                return SindriErrors.WorkshopFileInvalid.With(string.Create(CultureInfo.InvariantCulture, $"line {at + 1} of the settings file {shown} sets a variable that decides which program runs"));
+                return SindriErrors.WorkshopFileInvalid.With(string.Create(CultureInfo.InvariantCulture, $"line {at + 1} of the settings file {shown} sets {name}, which can make a program load other code (fix: take the line out, or write the variable into the step's \"run\", where the person sees it)"));
             }
 
             all[name] = value;
@@ -91,6 +95,6 @@ internal static partial class WorkshopSettings
         return (comment < 0 ? text : text[..comment]).TrimEnd();
     }
 
-    [GeneratedRegex("^(?:export\\s+)?(?<name>[A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(?<value>.*)\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?:export\\s+)?(?<name>[A-Za-z_][A-Za-z0-9_]{0,199})\\s*=\\s*(?<value>.*)\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Line { get; }
 }

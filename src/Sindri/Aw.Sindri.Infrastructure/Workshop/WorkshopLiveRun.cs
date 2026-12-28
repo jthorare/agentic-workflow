@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Aw.Sindri.Core.Workshop;
 
@@ -16,6 +15,8 @@ internal sealed class WorkshopLiveRun : IDisposable
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _over = new();
     private readonly WorkshopRunParts _parts;
+    private readonly WorkshopLeftovers _left;
+    private readonly WorkshopPlan _plan;
     private readonly WorkshopTarget _target;
     private readonly WorkshopMask _mask;
     private readonly IReadOnlyList<WorkshopLiveStep> _steps;
@@ -28,22 +29,27 @@ internal sealed class WorkshopLiveRun : IDisposable
 
     /// <summary>Writes the run down and takes its ports; nothing runs yet.</summary>
     /// <param name="parts">What it works with.</param>
+    /// <param name="left">Takes the run over when its end is given up.</param>
     /// <param name="id">Its id.</param>
     /// <param name="approved">The checkout and the steps a person approved.</param>
     /// <exception cref="IOException">The record can't be written, so nothing may start.</exception>
-    internal WorkshopLiveRun(WorkshopRunParts parts, string id, ApprovedWorkshop approved)
+    internal WorkshopLiveRun(WorkshopRunParts parts, WorkshopLeftovers left, string id, ApprovedWorkshop approved)
     {
-        _parts = parts;
+        (_parts, _left, _plan) = (parts, left, approved.Plan);
         _target = approved.Target;
         _holders = new WorkshopPortHolders(parts.Processes);
         _mask = new WorkshopMask(parts.Scrubber);
+        _mask.Hide(_plan.SettingsFiles.Take(0).SelectMany(static f => f.Values.Values));   // of every step, because an earlier one can print a later one's file
         _record = new WorkshopRunRecord(id, parts.Processes.Boot, _target.Repo, _target.Worktree, parts.Clock.GetUtcNow(), []);
         parts.Records.Write(_record);
-        _steps = [.. approved.Plan.Steps.Select(s => new WorkshopLiveStep(s, s.Kind == WorkshopStepKind.Server ? parts.Ports.Take() : null))];
+        _steps = [.. _plan.Steps.Select(s => new WorkshopLiveStep(s, s.Kind == WorkshopStepKind.Server ? parts.Ports.Take() : null))];
     }
 
     /// <summary>Gets when the run and all it started have ended.</summary>
     internal Task Ended { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Gets whether its end was given up, so it is one of the left runs now.</summary>
+    internal bool GivenUp { get; private set; }
 
     /// <summary>Gets its id.</summary>
     internal string Id => _record.Id;
@@ -55,15 +61,21 @@ internal sealed class WorkshopLiveRun : IDisposable
     /// <param name="why">The reason to show, or null.</param>
     internal void Stop(string? why = null) => Close(WorkshopRunState.Stopped, why);
 
-    /// <summary>The run as it may be shown.</summary>
+    /// <summary>The run as it may be shown. Each time it looks again who has the ports, so an address is shown only while the server itself answers there.</summary>
     /// <returns>The run.</returns>
     internal WorkshopRun Show()
     {
+        var views = _steps.Where(s => _state == WorkshopRunState.Ready && s.Port is not null).ToDictionary(static s => s, Listening);
         lock (_gate)
         {
-            var page = _state == WorkshopRunState.Ready ? _steps.FirstOrDefault(static s => s.Step.Open)?.Port : null;
-            return new WorkshopRun(WorkshopRunId.From(_record.Id), _target.Repo, _target.Worktree, _state, _detail is null ? null : _mask.Show(_detail), page is { } port ? WorkshopAnswers.Address(port, "/").AbsoluteUri : null,
-                _record.StartedAt, _endedAt, [.. _steps.Select(s => s.Show(_mask))]);
+            var steps = _steps.Select(s => s.Show(_mask)).ToList();
+            var (state, detail, url) = (_state, _detail, (string?)null);
+            if (_state == WorkshopRunState.Ready)
+            {
+                (state, detail, url) = WorkshopReadiness.Of(_steps, views, steps, detail);
+            }
+
+            return new WorkshopRun(WorkshopRunId.From(_record.Id), _target.Repo, _target.Worktree, state, detail is null ? null : _mask.Show(detail), url, _record.StartedAt, _endedAt, steps);
         }
     }
 
@@ -127,13 +139,11 @@ internal sealed class WorkshopLiveRun : IDisposable
             return "its folder leads out of the repo";
         }
 
-        var settings = WorkshopSettings.Of(_target.Worktree, step.Step);
-        if (settings.IsError)
+        var settings = _plan.SettingsOf(step.Step) is { } named ? WorkshopSettings.Read(_target.Worktree, named.Path).Value : null;
+        if (settings is { Found: false })
         {
-            return settings.Error.Message;
+            return $"its settings file {settings.Path} isn't there";
         }
-
-        _mask.Hide(settings.Value.Values);
 
         if (step.Port is { } own)
         {
@@ -145,7 +155,7 @@ internal sealed class WorkshopLiveRun : IDisposable
         }
 
         var ports = _steps.Where(static s => s.Port is not null).ToDictionary(static s => s.Step.Name, static s => s.Port ?? 0, StringComparer.Ordinal);
-        var (process, problem) = WorkshopLauncher.Start(step.Step.Words(ports), folder, WorkshopEnvironment.Of(_parts.Environment, settings.Value, step.Port, _record.Id));
+        var (process, problem) = WorkshopLauncher.Start(step.Step.Words(ports), folder, WorkshopEnvironment.Of(_parts.Environment, settings?.Values, step.Port, _record.Id));
         if (process is null)
         {
             return problem;
@@ -166,7 +176,7 @@ internal sealed class WorkshopLiveRun : IDisposable
     {
         try
         {
-            var code = await Exit(step).WaitAsync(_parts.Limits.Command, _parts.Clock, _over.Token).ConfigureAwait(false);
+            var code = await step.Exit().WaitAsync(_parts.Limits.Command, _parts.Clock, _over.Token).ConfigureAwait(false);
             if (code == 0)
             {
                 Set(() => (step.State, step.ExitCode) = (WorkshopStepState.Done, 0));
@@ -186,17 +196,19 @@ internal sealed class WorkshopLiveRun : IDisposable
     {
         var (port, path) = (step.Port ?? 0, step.Step.Ready ?? "/");
         var began = _parts.Clock.GetTimestamp();
+        var view = Listening(step);
         while (true)
         {
-            var answers = await WorkshopAnswers.Ready(port, path, _over.Token).ConfigureAwait(false);
-            var view = Listening(port);   // after the answer, so an answer counts only from the server itself
+            var asked = view.Address;
+            var answers = await WorkshopAnswers.Ready(WorkshopAnswers.Address(asked, port, path), _over.Token).ConfigureAwait(false);
+            view = Listening(step);   // before and after the answer, so an answer counts only from the server itself
             if (view.Problem is { } wrong)
             {
                 Fail(step, wrong);
                 return;
             }
 
-            if (answers && view.Own)
+            if (answers && asked is not null && asked.Equals(view.Address))
             {
                 Set(() => step.State = step.State == WorkshopStepState.Running ? WorkshopStepState.Ready : step.State);
                 return;
@@ -204,7 +216,7 @@ internal sealed class WorkshopLiveRun : IDisposable
 
             if (_parts.Clock.GetElapsedTime(began) >= _parts.Limits.Ready)
             {
-                Fail(step, string.Create(CultureInfo.InvariantCulture, $"{path} didn't answer on port {port} in {_parts.Limits.Ready.TotalMinutes:0.#} minutes"));
+                Fail(step, WorkshopPortView.Late(path, port, _parts.Limits.Ready, answers));
                 return;
             }
 
@@ -212,29 +224,18 @@ internal sealed class WorkshopLiveRun : IDisposable
         }
     }
 
-    private WorkshopPortView Listening(int port)
-    {
-        var view = _holders.After(port, _record.Id, _record.Processes);
-        return view.Own && WorkshopAnswers.Exposed(port) ? view with { Problem = "it listens for other computers too, not only for this one (fix: let it listen on 127.0.0.1 or localhost)" } : view;
-    }
+    private WorkshopPortView Listening(WorkshopLiveStep step) => _holders.After(step.Port ?? 0, _record.Id, _record.Processes);
 
     // A server never ends by itself in a good run.
     private async Task Watch(WorkshopLiveStep step)
     {
-        var code = await Exit(step).ConfigureAwait(false);
-        if (step.State == WorkshopStepState.Running && Listening(step.Port ?? 0).Problem is { } taken)
+        var code = await step.Exit().ConfigureAwait(false);
+        if (step.State == WorkshopStepState.Running && Listening(step).Problem is { } taken)
         {
             Fail(step, taken, code);
         }
 
         Close(WorkshopRunState.Crashed, string.Create(CultureInfo.InvariantCulture, $"the server '{step.Step.Name}' ended by itself with {code}"), step, code);
-    }
-
-    private static async Task<int> Exit(WorkshopLiveStep step)
-    {
-        var process = step.Process ?? throw new UnreachableException("the step has started");
-        await process.WaitForExitAsync().ConfigureAwait(false);
-        return process.ExitCode;
     }
 
     private void Fail(WorkshopLiveStep step, string problem, int? code = null) => Close(WorkshopRunState.Failed, $"step '{step.Step.Name}': {problem}", step, code);
@@ -262,17 +263,15 @@ internal sealed class WorkshopLiveRun : IDisposable
 
     private async Task End()
     {
-        var gone = await new WorkshopEnding(_parts.Processes, _parts.Limits, _parts.Clock).End(_record.Id, _record.Processes).ConfigureAwait(false);
+        var known = _record.Processes.ToHashSet();
+        var gone = await new WorkshopEnding(_parts.Processes, _parts.Limits, _parts.Clock).End(_record.Id, known).ConfigureAwait(false);
         _ = await Task.WhenAny(Task.WhenAll(_steps.Select(static s => s.Printed)), Task.Delay(_lastLines, _parts.Clock, CancellationToken.None)).ConfigureAwait(false);
         if (gone)
         {
             _parts.Records.Forget(_record.Id);
         }
 
-        foreach (var port in _steps.Select(static s => s.Port).OfType<int>())
-        {
-            _parts.Ports.Return(port);
-        }
+        _parts.Ports.Return(_steps.Select(static s => s.Port).OfType<int>());
 
         Set(() =>
         {
@@ -282,9 +281,13 @@ internal sealed class WorkshopLiveRun : IDisposable
             }
 
             _state = _cause ?? WorkshopRunState.Stopped;
-            _detail = gone ? _detail : string.Join("; ", new[] { _detail, "some of its processes didn't end, and Sindri tries again when it starts next" }.OfType<string>());
             _endedAt = _parts.Clock.GetUtcNow();
         });
+        if (!gone && _steps.Count == 0)
+        {
+            _left.Take(_record with { Processes = [.. known] }, Show());
+            GivenUp = true;
+        }
     }
 
     private void Set(Action change)

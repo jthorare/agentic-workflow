@@ -924,7 +924,6 @@ override Aw.Sindri.Core.Workshop.WorkshopTarget.GetHashCode() -> int
 override Aw.Sindri.Core.Workshop.WorkshopTarget.ToString() -> string!
 static Aw.Sindri.Core.Workshop.WorkshopApproval.operator !=(Aw.Sindri.Core.Workshop.WorkshopApproval? left, Aw.Sindri.Core.Workshop.WorkshopApproval? right) -> bool
 static Aw.Sindri.Core.Workshop.WorkshopApproval.operator ==(Aw.Sindri.Core.Workshop.WorkshopApproval? left, Aw.Sindri.Core.Workshop.WorkshopApproval? right) -> bool
-static Aw.Sindri.Core.Workshop.WorkshopPlan.Create(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopStep!>! steps) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopPlan!>!
 static Aw.Sindri.Core.Workshop.WorkshopStep.operator !=(Aw.Sindri.Core.Workshop.WorkshopStep? left, Aw.Sindri.Core.Workshop.WorkshopStep? right) -> bool
 static Aw.Sindri.Core.Workshop.WorkshopStep.operator ==(Aw.Sindri.Core.Workshop.WorkshopStep? left, Aw.Sindri.Core.Workshop.WorkshopStep? right) -> bool
 static Aw.Sindri.Core.Workshop.WorkshopTarget.operator !=(Aw.Sindri.Core.Workshop.WorkshopTarget? left, Aw.Sindri.Core.Workshop.WorkshopTarget? right) -> bool
@@ -1000,11 +999,8 @@ Aw.Sindri.Core.Workshop.WorkshopRunId.ToString(System.IFormatProvider? provider)
 Aw.Sindri.Core.Workshop.WorkshopRunId.Value.get -> string!
 Aw.Sindri.Core.Workshop.WorkshopRunId.WorkshopRunId() -> void
 Aw.Sindri.Core.Workshop.WorkshopRunState
-Aw.Sindri.Core.Workshop.WorkshopRunState.Crashed = 4 -> Aw.Sindri.Core.Workshop.WorkshopRunState
-Aw.Sindri.Core.Workshop.WorkshopRunState.Failed = 5 -> Aw.Sindri.Core.Workshop.WorkshopRunState
 Aw.Sindri.Core.Workshop.WorkshopRunState.Ready = 1 -> Aw.Sindri.Core.Workshop.WorkshopRunState
 Aw.Sindri.Core.Workshop.WorkshopRunState.Starting = 0 -> Aw.Sindri.Core.Workshop.WorkshopRunState
-Aw.Sindri.Core.Workshop.WorkshopRunState.Stopped = 3 -> Aw.Sindri.Core.Workshop.WorkshopRunState
 Aw.Sindri.Core.Workshop.WorkshopRunState.Stopping = 2 -> Aw.Sindri.Core.Workshop.WorkshopRunState
 Aw.Sindri.Core.Workshop.WorkshopRunStep
 Aw.Sindri.Core.Workshop.WorkshopRunStep.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopRunStep!
@@ -1058,3 +1054,17 @@ static readonly Aw.Sindri.Core.SindriErrors.WorkshopAlreadyRuns -> Aw.Kernel.Err
 static readonly Aw.Sindri.Core.SindriErrors.WorkshopNotApproved -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.WorkshopNotStarted -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.WorkshopRunUnknown -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Workshop.WorkshopPlan.SettingsFiles.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopSettingsFile!>!
+Aw.Sindri.Core.Workshop.WorkshopRunState.Crashed = 5 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunState.Failed = 6 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunState.StillRunning = 3 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunState.Stopped = 4 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Found.get -> bool
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Names.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Path.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.WorkshopSettingsFile(string! path, string? hash, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! values) -> void
+static Aw.Sindri.Core.Workshop.WorkshopPlan.Create(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopStep!>! steps, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopSettingsFile!>? settings = null) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopPlan!>!
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Missing(string! path) -> Aw.Sindri.Core.Workshop.WorkshopSettingsFile!
+Aw.Sindri.Core.Workshop.WorkshopPlan.SettingsOf(Aw.Sindri.Core.Workshop.WorkshopStep! step) -> Aw.Sindri.Core.Workshop.WorkshopSettingsFile?

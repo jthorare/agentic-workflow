@@ -34,7 +34,7 @@ public sealed class CliWorkshopVerbsTests : IDisposable
 
         Assert.Equal(0, await Run(api, "show"));
 
-        Assert.Equal(Printed + "not approved. A person approves exactly these steps with: sindri workshop approve abc\n", _out.ToString());
+        Assert.Equal(Printed + "not approved. A person approves exactly these steps and settings files with: sindri workshop approve abc\n", _out.ToString());
         Assert.EndsWith("worktree=%2Fwork%2Fdemo%2Fsrc", api.Calls[^1].Query, StringComparison.Ordinal);
     }
 
@@ -46,7 +46,7 @@ public sealed class CliWorkshopVerbsTests : IDisposable
 
         Assert.Equal(0, await Run(api, "approve", "abc", "--worktree", "../other"));
 
-        Assert.Equal(Printed + "Approve exactly these steps? Type yes: ", _asked.ToString());
+        Assert.Equal(Printed + "Your yes covers these steps and settings files as they are now, not the scripts they start.\nApprove them? Type yes: ", _asked.ToString());
         Assert.Equal("approved for demo\n", _out.ToString().ReplaceLineEndings("\n"));
         Assert.EndsWith("worktree=%2Fwork%2Fdemo%2Fother", api.Calls[0].Query, StringComparison.Ordinal);
         Assert.Equal("""{"hash":"abc","repo":"demo","worktree":"/work/demo"}""", api.Calls[^1].Body);
@@ -123,6 +123,7 @@ public sealed class CliWorkshopVerbsTests : IDisposable
         "  2. api  server\n" +
         "       run       serve 'a b' {port} opens\n" +
         "       settings  '.env'\n" +
+        "       sets      API_KEY, MODE\n" +
         "       ready     '/health'\n" +
         "       opens\n";
 
@@ -130,7 +131,7 @@ public sealed class CliWorkshopVerbsTests : IDisposable
     [
         new WorkshopStep("install", WorkshopStepKind.Command, ["npm", "ci"], Dir: "web"),
         new WorkshopStep("api", WorkshopStepKind.Server, ["serve", "a b", "{port}", "opens"], Ready: "/health", Settings: ".env", Open: true),
-    ]));
+    ], [new WorkshopSettingsView(".env", Found: true, ["API_KEY", "MODE"])]));
 
     private async Task<int> Run(RoutedApi api, params string[] args)
     {

@@ -9,48 +9,68 @@ internal sealed class WorkshopEnding(IWorkshopProcesses processes, WorkshopLimit
     private const int Terminate = 15;
     private const int Kill = 9;
 
+    // why: one list of processes that can't be read says nothing; after this many in a row Sindri can't see, so it stops trying for now
+    private const int MaxBlind = 4;
+
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Ends a run's processes.</summary>
     /// <param name="run">The run's id.</param>
-    /// <param name="recorded">The processes it is known to have started.</param>
+    /// <param name="known">The processes it is known to have started. Each one that is found is added.</param>
     /// <returns>True when none is left; false when some still are after the limit.</returns>
-    internal async Task<bool> End(string run, IReadOnlyList<WorkshopRunProcess> recorded)
+    internal async Task<bool> End(string run, HashSet<WorkshopRunProcess> known)
     {
         // why: a process seen once stays known, so one whose parent ends first is still found without a mark
-        var known = recorded.ToHashSet();
         var asked = new HashSet<WorkshopRunProcess>();
-        var began = clock.GetTimestamp();
+        var (waited, blind) = (TimeSpan.Zero, 0);
         while (true)
         {
-            var all = processes.Read(run);
-            var left = all is null ? null : WorkshopFamily.Of(all, known, Environment.ProcessId);
-            if (left is { Count: 0 })
+            var began = clock.GetTimestamp();
+            if (processes.Read(run) is not { } all)
+            {
+                if (++blind == MaxBlind - 3)
+                {
+                    return false;
+                }
+
+                await Task.Delay(_pause, clock).ConfigureAwait(false);
+                continue;   // the time it couldn't see doesn't count
+            }
+
+            blind = 0;
+            var left = WorkshopFamily.Of(all, known, Environment.ProcessId);
+            if (left.Count == 0)
             {
                 return true;
             }
 
-            var waited = clock.GetElapsedTime(began);
             if (waited >= limits.GiveUp)
             {
                 return false;
             }
 
-            foreach (var process in left ?? [])
-            {
-                var id = new WorkshopRunProcess(process.Pid, process.Started);
-                _ = known.Add(id);
-                if (waited >= limits.Grace)
-                {
-                    processes.Signal(process, Kill);
-                }
-                else if (asked.Add(id))
-                {
-                    processes.Signal(process, Terminate);
-                }
-            }
-
+            known.UnionWith(left.Select(Named));
+            Ask(left, asked, waited >= limits.Grace);
             await Task.Delay(_pause, clock).ConfigureAwait(false);
+            waited += clock.GetElapsedTime(began);
+        }
+    }
+
+    private static WorkshopRunProcess Named(WorkshopProcess process) => new(process.Pid, process.Started);
+
+    // SIGTERM once for each process, and SIGKILL when the time for that is over
+    private void Ask(IReadOnlyList<WorkshopProcess> left, HashSet<WorkshopRunProcess> asked, bool late)
+    {
+        foreach (var process in left)
+        {
+            if (late)
+            {
+                _ = processes.Signal(process, Kill);
+            }
+            else if (!asked.Contains(Named(process)) && processes.Signal(process, Terminate))
+            {
+                _ = asked.Add(Named(process));
+            }
         }
     }
 }

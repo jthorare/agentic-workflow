@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Locks;
 using Aw.Sindri.Infrastructure.Processes;
@@ -10,13 +11,15 @@ namespace Aw.Sindri.Infrastructure.Workshop;
 /// </summary>
 /// <param name="tools">Runs ps.</param>
 /// <param name="uid">This user.</param>
-internal sealed class PsWorkshopProcesses(IMacTools tools, int uid) : IWorkshopProcesses
+/// <param name="open">Where any program of this computer listens on a port, or null when that can't be read.</param>
+internal sealed class PsWorkshopProcesses(IMacTools tools, int uid, Func<int, IReadOnlyList<IPAddress>?> open) : IWorkshopProcesses
 {
     private const string Lsof = "/usr/sbin/lsof";
+    private const string Columns = "pid=,ppid=,pgid=,uid=,stat=,lstart=,command=";
     private const int StartColumn = 5;
     private const int CommandColumn = 10;
 
-    private static readonly string[] _arguments = ["-axwwE", "-o", "pid=,ppid=,pgid=,uid=,stat=,lstart=,command="];
+    private static readonly string[] _arguments = ["-axwwE", "-o", Columns];
 
     /// <summary>Gets a fixed name: ps gives the time of day a process started, which a restart of the computer never repeats.</summary>
     public string Boot => "macos";
@@ -24,38 +27,59 @@ internal sealed class PsWorkshopProcesses(IMacTools tools, int uid) : IWorkshopP
     public IReadOnlyList<WorkshopProcess>? Read(string run) =>
         tools.Run(PsOutput.Tool, _arguments, CancellationToken.None) is { } output ? Parse(output, uid, run) : null;
 
-    public long? Started(int pid) => Read(string.Empty)?.FirstOrDefault(p => p.Pid == pid)?.Started;
+    public long? Started(int pid) =>
+        tools.Run(PsOutput.Tool, ["-ww", "-o", Columns, "-p", pid.ToString(CultureInfo.InvariantCulture)], CancellationToken.None) is { } output ? Parse(output, uid, string.Empty).FirstOrDefault(p => p.Pid == pid)?.Started : null;
 
-    public IReadOnlyList<WorkshopListener> Listeners(int port) =>
-        tools.Run(Lsof, ["-nP", string.Create(CultureInfo.InvariantCulture, $"-iTCP:{port}"), "-sTCP:LISTEN", "-Fpc"], CancellationToken.None) is { } output ? Listening(output) : [];
-
-    public void Signal(WorkshopProcess process, int signal)
+    public IReadOnlyList<WorkshopListener> Listeners(int port)
     {
-        if (Started(process.Pid) == process.Started)
-        {
-            _ = Libc.Signal(process.Pid, signal);
-        }
+        // why: lsof says nothing about the sockets of other users, and nothing at all when it fails; the system's own list has every address that is open, only without the program
+        var all = open(port);
+        var named = tools.Run(Lsof, ["-nP", string.Create(CultureInfo.InvariantCulture, $"-iTCP:{port}"), "-sTCP:LISTEN", "-Fpcn"], CancellationToken.None) is { } output ? Listening(output) : [];
+        return all is null ? named : [.. named];
     }
 
-    /// <summary>Reads lsof's fields: a 'p' line with the process, then a 'c' line with its name.</summary>
+    public bool Signal(WorkshopProcess process, int signal)
+    {
+        if (Started(process.Pid) != process.Started)
+        {
+            return false;
+        }
+
+        _ = Libc.Signal(process.Pid, signal);
+        return true;
+    }
+
+    /// <summary>Reads lsof's fields: a 'p' line with the process, a 'c' line with its name, then an 'n' line for each address.</summary>
     /// <param name="output">What lsof printed.</param>
-    /// <returns>The programs.</returns>
+    /// <returns>One entry for each address of a program.</returns>
     internal static IReadOnlyList<WorkshopListener> Listening(string output)
     {
         var found = new List<WorkshopListener>();
+        var program = new WorkshopListener([], Name: null);
         foreach (var line in output.ReplaceLineEndings("\n").Split('\n'))
         {
             if (line.StartsWith('p') && Number(line[1..]) is { } pid)
             {
-                found.Add(new WorkshopListener([pid], Name: null));
+                program = new WorkshopListener([pid], Name: null);
             }
-            else if (line.StartsWith('c') && found.Count > 0)
+            else if (line.StartsWith('c'))
             {
-                found[^1] = found[^1] with { Name = line[1..] };
+                program = program with { Name = line[1..] };
+            }
+            else if (line.StartsWith('n'))
+            {
+                found.Add(program with { Address = Address(line[1..]) });
             }
         }
 
         return found;
+    }
+
+    // '127.0.0.1:80', '[::1]:80', or '*:80' for every address
+    private static IPAddress? Address(string text)
+    {
+        var host = text[..Math.Max(0, text.LastIndexOf(':'))].Trim('[', ']');
+        return string.Equals(host, "*", StringComparison.Ordinal) ? IPAddress.Any : IPAddress.TryParse(host, out var address) ? WorkshopAnswers.Plain(address) : null;
     }
 
     /// <summary>Reads ps's rows.</summary>

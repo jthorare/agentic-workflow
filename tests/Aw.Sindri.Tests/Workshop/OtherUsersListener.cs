@@ -12,7 +12,7 @@ internal sealed class OtherUsersListener(IWorkshopProcesses real) : IWorkshopPro
 
     public long? Started(int pid) => real.Started(pid);
 
-    public IReadOnlyList<WorkshopListener> Listeners(int port) => [.. real.Listeners(port).Select(static l => l.Pids.Contains(Environment.ProcessId) ? new WorkshopListener([], Name: null) : l)];
+    public IReadOnlyList<WorkshopListener> Listeners(int port) => [.. real.Listeners(port).Select(static l => l.Pids.Contains(Environment.ProcessId) ? new WorkshopListener([], Name: null, l.Address) : l)];
 
-    public void Signal(WorkshopProcess process, int signal) => real.Signal(process, signal);
+    public bool Signal(WorkshopProcess process, int signal) => real.Signal(process, signal);
 }

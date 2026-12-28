@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 
 namespace Aw.Sindri.Infrastructure.Workshop;
 
-/// <summary>Whether a server's port is taken by a program that is not part of the run, and by which.</summary>
+/// <summary>Who has a server's port: another program, or the run itself, and then at which address.</summary>
 /// <param name="processes">The processes of this computer.</param>
 internal sealed class WorkshopPortHolders(IWorkshopProcesses processes)
 {
@@ -21,12 +23,24 @@ internal sealed class WorkshopPortHolders(IWorkshopProcesses processes)
         var listeners = processes.Listeners(port);
         if (listeners.Count == 0 || processes.Read(run) is not { } all)
         {
-            return new WorkshopPortView(Own: false, Problem: null);
+            return WorkshopPortView.None;
         }
 
         var own = WorkshopFamily.Of(all, recorded, Environment.ProcessId).Select(static p => p.Pid).ToHashSet();
         var others = listeners.Where(l => !l.Pids.Any(own.Contains)).ToList();
-        return new WorkshopPortView(others.Count == 0, others.FirstOrDefault(static l => l.Pids.Count > 0) is { } other ? Taken(port, other) : null);
+        if (others.FirstOrDefault(static l => l.Pids.Count > 0) is { } other)
+        {
+            return new WorkshopPortView(Address: null, Taken(port, other));
+        }
+
+        if (others.Count > 0 || WorkshopAnswers.Open(port) is not { } open)
+        {
+            return WorkshopPortView.None;   // nobody can tell whose program that is
+        }
+
+        return open.All(IPAddress.IsLoopback)
+            ? new WorkshopPortView(IPAddress.Loopback, Problem: null)
+            : new WorkshopPortView(Address: null, "it listens for other computers too, not only for this one (fix: let it listen on 127.0.0.1 or localhost)");
     }
 
     private static string Taken(int port, WorkshopListener by) => string.Create(CultureInfo.InvariantCulture, $"its port {port} is taken by {by.Words()}");

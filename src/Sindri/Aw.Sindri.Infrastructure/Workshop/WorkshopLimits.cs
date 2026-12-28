@@ -4,7 +4,7 @@ namespace Aw.Sindri.Infrastructure.Workshop;
 /// <param name="Command">The longest a command may take.</param>
 /// <param name="Ready">The longest a server may take to answer.</param>
 /// <param name="Grace">How long a process has to end after SIGTERM before SIGKILL.</param>
-/// <param name="GiveUp">When ending is given up; the record stays, so the next start of Sindri tries again.</param>
+/// <param name="GiveUp">When ending is given up; the run stays listed as still running, can be stopped again, and the next start of Sindri tries too.</param>
 internal sealed record WorkshopLimits(TimeSpan Command, TimeSpan Ready, TimeSpan Grace, TimeSpan GiveUp)
 {
     /// <summary>Gets the limits Sindri runs with. The give-up is well inside the 30 seconds a host has to stop.</summary>

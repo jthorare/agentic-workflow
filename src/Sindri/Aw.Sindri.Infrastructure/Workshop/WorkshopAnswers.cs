@@ -4,27 +4,32 @@ using System.Net.NetworkInformation;
 
 namespace Aw.Sindri.Infrastructure.Workshop;
 
-/// <summary>Asks a server whether it is ready, and checks that only this computer can reach it.</summary>
+/// <summary>Asks a server whether it is ready; and says where programs listen.</summary>
 internal static class WorkshopAnswers
 {
     private static readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false, UseCookies = false, AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.Zero }) { Timeout = TimeSpan.FromSeconds(10) };
 
     /// <summary>The address of a path of a server.</summary>
+    /// <param name="address">Where its own process listens; null while that isn't known.</param>
     /// <param name="port">Its port.</param>
     /// <param name="path">The path.</param>
     /// <returns>The address.</returns>
-    internal static Uri Address(int port, string path) => new(string.Create(CultureInfo.InvariantCulture, $"http://localhost:{port}{path}"));
+    internal static Uri Address(IPAddress? address, int port, string path)
+    {
+        var text = address?.ToString() ?? "localhost";
+        var host = text.Contains(':', StringComparison.Ordinal) ? $"[{text}]" : text;
+        return new Uri(string.Create(CultureInfo.InvariantCulture, $"http://{host}:{port}{path}"));
+    }
 
-    /// <summary>Whether the path answers with a page or a redirect.</summary>
-    /// <param name="port">The server's port.</param>
-    /// <param name="path">Its path.</param>
+    /// <summary>Whether a page answers with a page or a redirect.</summary>
+    /// <param name="page">Its address.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>True for a status below 400.</returns>
-    internal static async Task<bool> Ready(int port, string path, CancellationToken cancellationToken)
+    internal static async Task<bool> Ready(Uri page, CancellationToken cancellationToken)
     {
         try
         {
-            using var answer = await _http.GetAsync(Address(port, path), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var answer = await _http.GetAsync(page, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             return (int)answer.StatusCode < 400;
         }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
@@ -33,9 +38,23 @@ internal static class WorkshopAnswers
         }
     }
 
-    /// <summary>Whether something listens on the port for other computers too.</summary>
+    /// <summary>Where any program of this computer listens on a port, from the system's own list.</summary>
     /// <param name="port">The port.</param>
-    /// <returns>True when it does.</returns>
-    internal static bool Exposed(int port) => IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()
-        .Any(l => l.Port == port && !IPAddress.IsLoopback(l.Address.IsIPv4MappedToIPv6 ? l.Address.MapToIPv4() : l.Address));
+    /// <returns>The addresses, or null when the list can't be read.</returns>
+    internal static IReadOnlyList<IPAddress>? Open(int port)
+    {
+        try
+        {
+            return [.. IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Where(l => l.Port == port).Select(static l => Plain(l.Address))];
+        }
+        catch (NetworkInformationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>One spelling for one address: IPv4 written as IPv6 is IPv4, and "every address" is the same in both.</summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The address.</returns>
+    internal static IPAddress Plain(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address.Equals(IPAddress.IPv6Any) ? IPAddress.Any : address;
 }

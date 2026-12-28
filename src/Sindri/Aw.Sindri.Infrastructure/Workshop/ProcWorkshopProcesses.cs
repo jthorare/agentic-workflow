@@ -37,12 +37,15 @@ internal sealed class ProcWorkshopProcesses : IWorkshopProcesses
 
     public IReadOnlyList<WorkshopListener> Listeners(int port) => ProcPortListeners.Read(port);
 
-    public void Signal(WorkshopProcess process, int signal)
+    public bool Signal(WorkshopProcess process, int signal)
     {
-        if (Started(process.Pid) == process.Started)
+        if (Started(process.Pid) != process.Started)
         {
-            _ = Libc.Signal(process.Pid, signal);
+            return false;
         }
+
+        _ = Libc.Signal(process.Pid, signal);
+        return true;
     }
 
     // a zombie has ended: its parent only hasn't looked yet

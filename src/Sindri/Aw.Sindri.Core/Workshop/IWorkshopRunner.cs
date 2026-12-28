@@ -17,7 +17,7 @@ public interface IWorkshopRunner
     /// <summary>Ends a run and everything it started. A run that has ended stays as it is.</summary>
     /// <param name="id">The run's id.</param>
     /// <param name="cancellationToken">Stops the waiting, not the ending.</param>
-    /// <returns>The run when all of it has ended, or SND-WORKSHOP-007 for an unknown id.</returns>
+    /// <returns>The run when all of it has ended, or as still running when Sindri gave up ending it, or SND-WORKSHOP-007 for an unknown id.</returns>
     public ValueTask<Result<WorkshopRun>> Stop(WorkshopRunId id, CancellationToken cancellationToken);
 
     /// <summary>Ends every run and refuses new ones: Sindri is stopping.</summary>
