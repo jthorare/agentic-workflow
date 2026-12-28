@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Api.Boards;
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
 /// <summary>One column of the board: its name, its Clawban 5-role color accent, collapse toggle, inline quick-add, and filtered cards.</summary>
-internal sealed class BoardColumnViewModel : ObservableObject
+internal sealed partial class BoardColumnViewModel : ObservableObject
 {
     private static readonly string[] _done = ["Done", "Merged", "Shipped", "Closed"];
     private static readonly string[] _todo = ["To Do", "Todo"];

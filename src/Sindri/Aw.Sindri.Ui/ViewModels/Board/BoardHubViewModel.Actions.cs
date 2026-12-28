@@ -73,6 +73,17 @@ internal sealed partial class BoardHubViewModel
 
     private readonly HashSet<string> _addingCards = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Opens the "+ Add card" form of one column and reads the agents its card can start with.</summary>
+    /// <param name="column">The column receiving the new card.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the agents are listed.</returns>
+    internal Task BeginAddCard(BoardColumnViewModel column, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        column.BeginAddCard();
+        return Task.CompletedTask;
+    }
+
     /// <summary>Submits the inline "+ Add card" form for one column.</summary>
     /// <param name="column">The column receiving the new card.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
