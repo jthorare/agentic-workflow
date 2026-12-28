@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -14,17 +15,26 @@ internal sealed partial class PhoneScreens
     private void ShowForm(FormMode mode, Computer computer)
     {
         _session.Password.Clear();
-        Open(new ComputerFormViewModel(mode, computer, _session.Password, new FormActions(
+        ComputerFormViewModel? form = null;
+        form = new ComputerFormViewModel(mode, computer, _session.Password, new FormActions(
             mode == FormMode.Edit ? Keep : SignIn,
             UseKey,
             () => ShowRemove(computer),
             ShowComputers))
         {
-            Say = SayRefused,
-        });
+            Say = why => SayRefused(form, why),
+        };
+        Open(form);
     }
 
-    private void SayRefused(string why) => Voice.Say(why, urgent: true);
+    // why: a removal can end after its page was left, or under the lock, and its problem names the computer
+    private void SayRefused(ObservableObject? page, string why)
+    {
+        if (InFront() && ReferenceEquals(_opened, page))
+        {
+            Voice.Say(why, urgent: true);
+        }
+    }
 
     private async Task Keep(Computer computer)
     {
@@ -61,22 +71,29 @@ internal sealed partial class PhoneScreens
         }
 
         var line = AuthorizedKeyLine.Render(signer, computer.Id.Value).Value;
-        Open(new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers) { Say = SayRefused });
+        KeyLineViewModel? page = null;
+        page = new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers) { Say = why => SayRefused(page, why) };
+        Open(page);
     }
 
-    private void ShowRemove(Computer computer) => Open(new RemoveComputerViewModel(
-        computer,
-        _book.Find(computer.Id)?.KeyMayBeThere == true,
-        alsoKey => Remove(computer, alsoKey),
-        () => Drop(computer),
-        () =>
-        {
-            ShowComputers();
-            return _session.StopRemoval();
-        })
+    private void ShowRemove(Computer computer)
     {
-        Say = SayRefused,
-    });
+        RemoveComputerViewModel? page = null;
+        page = new RemoveComputerViewModel(
+            computer,
+            _book.Find(computer.Id)?.KeyMayBeThere == true,
+            alsoKey => Remove(computer, alsoKey),
+            () => Drop(computer),
+            () =>
+            {
+                ShowComputers();
+                return _session.StopRemoval();
+            })
+        {
+            Say = why => SayRefused(page, why),
+        };
+        Open(page);
+    }
 
     private Task Act(FailureAction action)
     {

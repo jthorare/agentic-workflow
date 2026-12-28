@@ -95,7 +95,7 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         }
 
         var say = page == Age.Open && !old && IsNew(words, mark, row) && IsOnScreen(text);
-        var first = words is not null && showing.Add(Under(row, words));
+        var first = IsFirst(showing, row, words);
         mark.Words = words;
         return say && first ? (words!, urgent) : null;
     }
@@ -134,6 +134,23 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         await Task.Delay(_opening, voice.Clock, CancellationToken.None).ConfigureAwait(true);
         _again = false;
         Look();
+    }
+
+    // True when nothing before it at this look showed these words in this row.
+    private static bool IsFirst(HashSet<string> showing, string? row, string? words)
+    {
+        if (words is null)
+        {
+            return false;
+        }
+
+        if (row is not null)
+        {
+            // why: a reason moves from its card to a line that has no row, when the row goes
+            _ = showing.Add(Under(null, words));
+        }
+
+        return showing.Add(Under(row, words));
     }
 
     // why: cards share their words, as the note of a changed question; what one row shows says nothing of another
