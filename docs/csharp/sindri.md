@@ -1677,12 +1677,11 @@ The command prints `delivered` or `queued` with the card and the request id. The
 
 - When an agent is brought back, the outcome `resumed` or `started` speaks of the agent alone. `text` in the JSON, and `text queued` on the printed line, say
   what became of your message. Repeat the call with the same `--request-id` to read it again.
-- Sindri types into a resumed Claude Code only after its input box shows, because a long conversation takes seconds to load. After 2 minutes without a box it
-  types anyway.
+- Sindri types into a resumed Claude Code only after its input box shows, because a long conversation takes seconds to load. While no box
+  shows, the message waits, and after 2 minutes the card asks you to open the terminal.
 - When the screen does not prove that a message arrived, Sindri looks for it in the agent's own conversation. A message that is there counts as delivered.
-  Sindri sends a message again by itself only when it is certain that the message is not there. For that, nobody has said anything since, and at least 30
-  seconds have passed. The agent must also stand at an empty box with no new turn, or its session must be gone. Any other message stays uncertain and blocks
-  the card.
+  Sindri sends a message again by itself only when it is certain that the message is not there. Only plain text goes out again, at most once more. Any other
+  message stays uncertain and blocks the card. The card says what Sindri knows about it, and you release it or send it again.
 
 Exit 0 delivered or waiting, 1 Sindri is not running, 2 refused and nothing sent, 3 delivery unknown. After exit 3, repeat the call with the same
 `--request-id` after a minute. If the answer is still `uncertain`, look at the agent's terminal. Then the owner runs
