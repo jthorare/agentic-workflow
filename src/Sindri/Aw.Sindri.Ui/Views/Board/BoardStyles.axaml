@@ -249,8 +249,8 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
   </Style>
-  <!-- While a card asks, its yes is the only filled button on the card and in its panel (issue 6340). After the filled looks, so it wins, also under the pointer. -->
-  <Style Selector="Border.asking Button.board-btn-primary, Border.asking Button.board-btn-primary:pointerover">
+  <!-- While a card asks, its yes is the only filled button on the card and in its panel (issue 6340). After the filled looks, so it wins, also under the pointer. The rail's button steps back the same way beside Move to Done (issue 7012). -->
+  <Style Selector="Border.asking Button.board-btn-primary, Border.asking Button.board-btn-primary:pointerover, Button.board-btn-primary.second, Button.board-btn-primary.second:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
