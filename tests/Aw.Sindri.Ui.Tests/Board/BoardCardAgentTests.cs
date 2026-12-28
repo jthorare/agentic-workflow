@@ -15,12 +15,12 @@ public sealed class BoardCardAgentTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card)> Selected()
+    private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card)> Selected(bool marked = true)
     {
         _server.CardReplies = FakeSindriApi.NoAgentRead with
         {
             Agent = new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake", Choices:
-                [new("claude-code", "Claude Code", Picked: true), new("codex", "Codex"), new("antigravity", "Antigravity", Missing: "not installed")]),
+                [new("claude-code", "Claude Code", Picked: marked), new("codex", "Codex"), new("antigravity", "Antigravity", Missing: "not installed")]),
         };
         _server.SeedBoards(new ComposedBoardView(
             new BoardRowView("brd_1", "Trailhead", ["To Do", "In Progress", "Done"], "acme/app"),
@@ -73,5 +73,18 @@ public sealed class BoardCardAgentTests
         var sent = Assert.Single(_server.Woken);
         Assert.Null(sent.Provider);
         Assert.Null(sent.ExpectSeat);
+    }
+
+    [Fact]
+    public async Task A_picked_agent_is_named_when_the_cards_own_agent_is_not_in_the_list()
+    {
+        var (hub, card) = await Selected(marked: false);
+        using var owned = hub;
+
+        hub.RailAgent = hub.RailAgents.Single(static a => string.Equals(a.Id, "codex", StringComparison.Ordinal));
+        await card.Start(Token);
+
+        var sent = Assert.Single(_server.Woken);
+        Assert.Equal(("codex", 0L), (sent.Provider, sent.ExpectSeat));
     }
 }
