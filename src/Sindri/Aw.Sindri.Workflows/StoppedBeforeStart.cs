@@ -1,10 +1,12 @@
+using Temporalio.Activities;
 using Temporalio.Exceptions;
 
 namespace Aw.Sindri.Infrastructure.Workflows;
 
 /// <summary>
-/// A record or a step that still waited for the writes to open when Sindri stopped (issue 7119). It did nothing yet, so it is safe to ask for it again:
+/// A step that had not started when Sindri stopped, or a record that had not ended (issue 7119). A step did nothing yet and a record may be written twice, so it is safe to ask for it again:
 /// a record by its retry, and a step, or a record whose last attempt it was, by <see cref="Again{T}"/>.
+/// Without this the SDK's core answers for the activity ("Worker is shutting down and this activity did not complete in time"), and that counts as its failure.
 /// </summary>
 internal static class StoppedBeforeStart
 {
@@ -16,6 +18,33 @@ internal static class StoppedBeforeStart
     /// <summary>What the activity ends with.</summary>
     /// <returns>The failure.</returns>
     internal static ApplicationFailureException Failure() => new("Sindri stopped before this could start; it starts after the next start of Sindri", Type, nextRetryDelay: _retry);
+
+    /// <summary>Whether the worker of an activity stops.</summary>
+    /// <param name="activity">The activity.</param>
+    /// <returns>True for a stop, false for a cancel of the run.</returns>
+    // why: the core starts its stop before the SDK sets the shutdown token, so the cancel can come first; only its reason tells of the stop then
+    internal static bool Met(ActivityExecutionContext activity) =>
+        activity.WorkerShutdownToken.IsCancellationRequested || (activity.CancellationToken.IsCancellationRequested && activity.CancelReason == ActivityCancelReason.WorkerShutdown);
+
+    /// <summary>Does what comes before a step's block starts; a stop up to its end means that the step did not start.</summary>
+    /// <typeparam name="T">What the block needs.</typeparam>
+    /// <param name="activity">The step's activity.</param>
+    /// <param name="prepare">Reads what the block needs and has no effect outside.</param>
+    /// <returns>What <paramref name="prepare"/> gave.</returns>
+    internal static async Task<T> Before<T>(ActivityExecutionContext activity, Func<Task<T>> prepare)
+    {
+        T ready;
+        try
+        {
+            ready = await prepare().ConfigureAwait(false);
+        }
+        catch (Exception) when (Met(activity))
+        {
+            throw Failure();
+        }
+
+        return Met(activity) ? throw Failure() : ready;
+    }
 
     /// <summary>Schedules an activity, and again when a stop met it before it started and it has no attempt left.</summary>
     /// <typeparam name="T">What the activity gives.</typeparam>

@@ -240,8 +240,9 @@ every 20 s.
 
   A stop ends these waits at once (`StoppedBeforeStart`, issue 7119), so the worker stops as fast as without a pause. The
   record counts one of its ten attempts and runs again after the next start. When it was the last attempt, the run asks
-  for the record again with ten new ones (`AskAgainInterceptor`). A step that still waited did nothing yet, so the run
-  asks for it again too.
+  for the record again with ten new ones (`AskAgainInterceptor`). A step whose block had not started did nothing yet, so
+  the run asks for it again too, also without a pause. A step whose block had started never runs twice: it fails with
+  "Worker is shutting down and this activity did not complete in time", and only a `run_workflow` wait goes on.
 
   In a pause `/sindri/ping` and `/sindri/status` answer the epoch that ran out, so no client takes Sindri for stopped.
   Status names the pause, and for 12 hours after it how long nothing was saved. A person's stop ends the renewer, so a

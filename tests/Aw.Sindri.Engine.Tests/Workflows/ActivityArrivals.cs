@@ -107,7 +107,7 @@ internal sealed class ActivityArrivals : IWorkerInterceptor
 
         private void Saw(string line)
         {
-            if (line.StartsWith(Line, StringComparison.Ordinal) && Volatile.Read(ref owner._last) is { } last && last.Ended.Task.Wait(TimeSpan.FromSeconds(30)))
+            if (line.StartsWith(Line, StringComparison.Ordinal) && Volatile.Read(ref owner._last) is { } last && last.Ended.Task.Wait(TimeSpan.FromSeconds(30), CancellationToken.None))
             {
                 _ = Met.TrySetResult();
             }
