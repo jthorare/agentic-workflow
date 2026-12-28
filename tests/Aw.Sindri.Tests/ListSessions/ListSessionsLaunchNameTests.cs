@@ -18,7 +18,7 @@ public sealed class ListSessionsLaunchNameTests
     private const string Run = "board-build@1:7";
     private readonly SessionsRig _r = new();
 
-    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock,
+    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers,
         new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files), new ListSessionsBoardScope(new ViewsHarness().Views));
 
     private GetSessionService Sheet() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files));
