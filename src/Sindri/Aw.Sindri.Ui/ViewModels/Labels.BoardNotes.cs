@@ -1,0 +1,14 @@
+namespace Aw.Sindri.Ui.ViewModels;
+
+/// <summary>The app's own copy (<see cref="Labels"/>, continued): card notes save button and state.</summary>
+internal static partial class Labels
+{
+    /// <summary>Button to save the card's notes.</summary>
+    internal const string BoardNotesSave = "Save notes";
+
+    /// <summary>Status shown when the card's notes match what Sindri has.</summary>
+    internal const string BoardNotesSaved = "Saved";
+
+    /// <summary>Status shown when the card's notes differ from what Sindri has.</summary>
+    internal const string BoardNotesUnsaved = "Not saved yet";
+}

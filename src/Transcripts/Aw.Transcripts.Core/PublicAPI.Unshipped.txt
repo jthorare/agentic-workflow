@@ -229,7 +229,7 @@ static readonly Aw.Transcripts.Core.TranscriptsErrors.Invalid -> Aw.Kernel.Error
 static readonly Aw.Transcripts.Core.TranscriptsErrors.SessionNotFound -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Transcripts.Core.TranscriptsErrors.Unreadable -> Aw.Kernel.ErrorDefinition!
 Aw.Transcripts.Core.Ports.ILastAgentReply
-Aw.Transcripts.Core.Ports.ILastAgentReply.Of(string! agentSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Transcripts.Core.Ports.ILastAgentReply.Of(string! agentSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Transcripts.Core.Ports.AgentReply?>
 Aw.Transcripts.Core.Messages.SessionMessage
 Aw.Transcripts.Core.Messages.SessionMessage.<Clone>$() -> Aw.Transcripts.Core.Messages.SessionMessage!
 Aw.Transcripts.Core.Messages.SessionMessage.SessionMessage(long Seq, bool FromHuman, System.DateTimeOffset At, string! Text) -> void
@@ -271,3 +271,19 @@ Aw.Transcripts.Core.Messages.SessionMessages.Before.init -> void
 Aw.Transcripts.Core.Messages.SessionMessages.Provider.get -> Aw.Transcripts.Core.TranscriptProvider?
 Aw.Transcripts.Core.Messages.SessionMessages.Provider.init -> void
 Aw.Transcripts.Core.Ports.ISessionMessages.ReadBefore(string! agentSession, long before, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Transcripts.Core.Messages.SessionMessages?>
+Aw.Transcripts.Core.Ports.AgentReply
+Aw.Transcripts.Core.Ports.AgentReply.<Clone>$() -> Aw.Transcripts.Core.Ports.AgentReply!
+Aw.Transcripts.Core.Ports.AgentReply.AgentReply(string? Text, string? Folder, System.DateTimeOffset? BeganAt) -> void
+Aw.Transcripts.Core.Ports.AgentReply.Deconstruct(out string? Text, out string? Folder, out System.DateTimeOffset? BeganAt) -> void
+Aw.Transcripts.Core.Ports.AgentReply.Equals(Aw.Transcripts.Core.Ports.AgentReply? other) -> bool
+override Aw.Transcripts.Core.Ports.AgentReply.Equals(object? obj) -> bool
+override Aw.Transcripts.Core.Ports.AgentReply.GetHashCode() -> int
+override Aw.Transcripts.Core.Ports.AgentReply.ToString() -> string!
+static Aw.Transcripts.Core.Ports.AgentReply.operator !=(Aw.Transcripts.Core.Ports.AgentReply? left, Aw.Transcripts.Core.Ports.AgentReply? right) -> bool
+static Aw.Transcripts.Core.Ports.AgentReply.operator ==(Aw.Transcripts.Core.Ports.AgentReply? left, Aw.Transcripts.Core.Ports.AgentReply? right) -> bool
+Aw.Transcripts.Core.Ports.AgentReply.Text.get -> string?
+Aw.Transcripts.Core.Ports.AgentReply.Text.init -> void
+Aw.Transcripts.Core.Ports.AgentReply.Folder.get -> string?
+Aw.Transcripts.Core.Ports.AgentReply.Folder.init -> void
+Aw.Transcripts.Core.Ports.AgentReply.BeganAt.get -> System.DateTimeOffset?
+Aw.Transcripts.Core.Ports.AgentReply.BeganAt.init -> void

@@ -119,9 +119,9 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
     [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "Its wait handle is never made, and a dropped entry may still be in a read.")]
     private sealed class Held(FollowedFile file, TranscriptProvider provider)
     {
-        public FollowedFile File => file;
+        public FollowedFile File { get; } = file;
 
-        public TranscriptProvider Provider => provider;
+        public TranscriptProvider Provider { get; } = provider;
 
         public SemaphoreSlim Gate { get; } = new(1, 1);
     }

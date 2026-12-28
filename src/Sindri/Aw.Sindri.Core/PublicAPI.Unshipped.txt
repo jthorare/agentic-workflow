@@ -33876,3 +33876,4 @@ static readonly Aw.Sindri.Core.SindriErrors.SessionAsking -> Aw.Kernel.ErrorDefi
 static readonly Aw.Sindri.Core.SindriErrors.SessionMessageRefused -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SessionReceiptsInvalid -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SessionPlaceRefused -> Aw.Kernel.ErrorDefinition!
+static Aw.Sindri.Core.Graph.Blocks.CommandGateBlock.CutOutputs() -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!

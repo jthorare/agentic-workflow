@@ -47,7 +47,7 @@ internal sealed class SessionSeats(ISessionSnapshot snapshot, ISessionTyping typ
     /// <param name="session">The session.</param>
     /// <returns>The name.</returns>
     internal static string? OwnSession(ObservedSession session) =>
-        session.Host.Tmux is { SocketKind: Own, Session: { } name } ? name : null;
+        session.Host.Tmux is { Session: { } name } tmux && string.Equals(tmux.SocketKind, Own, StringComparison.Ordinal) ? name : null;
 
     // why: an agent that another one started runs in the same terminal, so what is typed there goes to the oldest one (issue 5668)
     private bool HasOlder(ObservedSession session, string name) =>

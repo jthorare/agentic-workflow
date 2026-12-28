@@ -29,7 +29,7 @@
 
         <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
         <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
             <Border x:Name="DetailRunChip" Classes="status-chip"
                     Classes.running="{Binding IsRunChipRunning}"
                     Classes.waiting="{Binding IsRunChipWaiting}"
@@ -40,9 +40,25 @@
                     ToolTip.Tip="{Binding LatestRunTooltip}">
               <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" />
             </Border>
-            <Button x:Name="DetailRunStepsToggle" Grid.Column="1" Classes="accent-link" Content="{Binding StepsToggleText}" Click="OnToggleRunSteps" IsVisible="{Binding HasRunSteps}"
+            <!-- What the ended agent step said last (issue 6762): it opens over the panel, so the terminal keeps its height -->
+            <Button x:Name="DetailLastMessageButton" Grid.Column="1" Classes="accent-link" Content="{Binding LastMessageText}" IsVisible="{Binding HasLastMessage}"
+                    Padding="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding LastMessageText}">
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <StackPanel DataContext="{Binding LastMessage}" x:DataType="board:StepMessageViewModel" Spacing="8" Width="420" AutomationProperties.Name="{Binding HeadingText}">
+                    <TextBlock Classes="body-strong" Text="{Binding TitleText}" IsVisible="{Binding HasTitle}" TextWrapping="Wrap" />
+                    <TextBlock Classes="caption subtle" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasText}">
+                      <SelectableTextBlock x:Name="LastMessageText" Classes="body" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                    </ScrollViewer>
+                    <Button HorizontalAlignment="Left" Content="{Binding LoadText}" Click="OnLoadLastMessage" IsVisible="{Binding CanLoad}" AutomationProperties.Name="{Binding LoadText}" />
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <Button x:Name="DetailRunStepsToggle" Grid.Column="2" Classes="accent-link" Content="{Binding StepsToggleText}" Click="OnToggleRunSteps" IsVisible="{Binding HasRunSteps}"
                     Padding="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding StepsToggleName}" />
-            <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="2" Classes="accent-link"
+            <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="3" Classes="accent-link"
                     Content="{Binding OpenWorkflowRunText}" Click="OnOpenWorkflowRun"
                     IsEnabled="{Binding CanOpenWorkflowRun}" Padding="4,2" VerticalAlignment="Center"
                     ToolTip.Tip="{Binding OpenWorkflowRunTip}"
@@ -282,6 +298,10 @@
                        PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesPrompt}"
                        AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
             </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="DetailNotesSave" Content="{Binding NotesSaveText}" Click="OnDetailEdited" IsEnabled="{Binding HasUnsavedNotes}" AutomationProperties.Name="{Binding NotesSaveText}" />
+              <TextBlock x:Name="DetailNotesState" Classes="caption subtle" Text="{Binding NotesStateText}" IsVisible="{Binding ShowsNotesState}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
           </StackPanel>
 
           <!-- AGENT · REX Section -->

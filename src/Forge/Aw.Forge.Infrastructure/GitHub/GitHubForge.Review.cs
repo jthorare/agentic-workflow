@@ -37,7 +37,7 @@ internal sealed partial class GitHubForge
         if (capped && !more)
         {
             // why: exactly 3000 files listed and no next page; the pull's own count says whether GitHub holds more than it lists.
-            var state = await ReadPull(pull, cancellationToken).ConfigureAwait(false);
+            var state = await ReadPull(_api, pull, cancellationToken).ConfigureAwait(false);
             if (state.IsError)
             {
                 return state.Error;
@@ -116,7 +116,7 @@ internal sealed partial class GitHubForge
             return valid.Error;
         }
 
-        var reviews = await _api.All(pull.Host, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/reviews"), cancellationToken).ConfigureAwait(false);
+        var reviews = await _api.Fresh.All(pull.Host, Inv.S($"{RepoPath(pull)}/pulls/{pull.Number}/reviews"), cancellationToken).ConfigureAwait(false);
         if (reviews.IsError)
         {
             return reviews.Error;
@@ -127,7 +127,7 @@ internal sealed partial class GitHubForge
             return ReviewOutcome.AlreadyDelivered;
         }
 
-        var state = await ReadPull(pull, cancellationToken).ConfigureAwait(false);
+        var state = await ReadPull(_api.Fresh, pull, cancellationToken).ConfigureAwait(false);
         if (state.IsError)
         {
             return state.Error;
