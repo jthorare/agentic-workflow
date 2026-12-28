@@ -106,7 +106,8 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <summary>Saves a start of an agent that was sent to a computer and is not settled.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="sent">The start, or null when it is settled.</param>
-    internal void NoteStartSent(ComputerId id, SentStart? sent) => Change(id, saved => saved with { StartSent = sent });
+    // why: a start goes out only when it is on the disk, or an app that iOS ends could send it a second time under a new key. So this one write may fail.
+    internal void NoteStartSent(ComputerId id, SentStart? sent) => Change(id, saved => saved with { StartSent = sent }, mustHold: sent is not null);
 
     /// <summary>Saves that the phone is connected to a computer.</summary>
     /// <param name="id">Which computer.</param>
@@ -182,20 +183,30 @@ internal sealed class PhoneBook(IPhoneStore store)
         saved.KeyMayBeThere ? With(saved, old) with { HasKey = false, KeyMayBeThere = false } : saved;
 
     // A computer that isn't saved stays unsaved, and a change that changes nothing writes nothing.
-    private void Change(ComputerId id, Func<SavedComputer, SavedComputer> change)
+    private void Change(ComputerId id, Func<SavedComputer, SavedComputer> change, bool mustHold = false)
     {
         lock (_lock)
         {
             if (Find(id) is { } saved && change(saved) is var next && next != saved)
             {
-                Save(_data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] });
+                Save(_data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] }, mustHold);
             }
         }
     }
 
-    private void Save(PhoneData data)
+    // why: most callers are a tap or the link's own word on the UI thread, where a throw ends the app. On a full disk the change holds in memory, and the next
+    // write that works takes all of it along.
+    private void Save(PhoneData data, bool mustHold = false)
     {
-        store.Save(data);
+        try
+        {
+            store.Save(data);
+        }
+        catch (Exception failed) when (!mustHold && failed is IOException or UnauthorizedAccessException)
+        {
+            // why: see above
+        }
+
         _data = data;
     }
 }
