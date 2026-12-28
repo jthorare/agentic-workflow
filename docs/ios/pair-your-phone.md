@@ -114,6 +114,7 @@ The phone then shows these steps under **Connecting…**: `Reaching studio-mac.l
 | **Sindri isn't running on `<computer>`.** | Tap **Start Sindri**, or open the Sindri app on the computer. |
 | **`<computer>` is still starting.** | Wait, then tap **Try again**. |
 | **Remote access is off on `<computer>`.** | Turn it on in Sindri's **Settings** on the computer, or run `sindri remote on`. |
+| **`<computer>`'s remote port is closed.** Sindri runs there, but the phone can't get in. | Run `sindri remote status` on the computer. It says why and what to do. Then tap **Try again**. |
 | **`<computer>`'s fingerprint changed.** | Tap **Compare fingerprints**. Trust the new one only if you know why it changed, such as a reinstall. |
 | **This isn't the `<computer>` this phone knows.** Another Sindri install answers under this name. | If you reinstalled Sindri, tap **It's a new install: use it**, then tap **Use this install** on the next screen. Otherwise tap **Don't connect**. If the screen says that the computer got your password, change it. |
 | **This phone's access ended.** | Tap **Pair again**. |
@@ -130,8 +131,13 @@ This title covers every other failure. The line under it says which one.
 | The line under it | Do this |
 |---|---|
 | `<computer>` gave no reason. Try again. | Tap **Try again**. |
-| It met an error that this phone can't explain. Run 'sindri doctor' on the computer. | Run `sindri doctor` and `sindri remote status` on the computer. The phone hides a reason that holds an address, such as a taken port. |
-| remote access is on, but its port isn't listening (run 'sindri doctor' on the computer), or the same words with a reason | Run `sindri remote status`. It prints why the port is closed and the fix. |
+| It met an error that this phone can't explain. Run 'sindri doctor' on the computer. An `SND-` code may stand after "error". | Run `sindri doctor` on the computer. The phone hides a reason that holds an address. |
+| Nothing answered the pair call. Check that the computer is awake, then try again. | Wake the computer. Tap **Try again**. |
+| The computer didn't take the pair code. Try again for a new one. | Tap **Try again**. A new code comes. |
+| The computer's remote port closed while pairing. Run 'sindri remote status' on the computer, then try again. | Run `sindri remote status` on the computer. Then tap **Try again**. |
+| The computer got too many wrong pair codes. Wait a minute, then try again. | Wait a minute. Tap **Try again**. |
+| Sindri on the computer can't read its own data. Try again. If it stays, run 'sindri doctor' on the computer. | Tap **Try again**. If it stays, run `sindri doctor` on the computer. |
+| The computer refused to pair (HTTP ...). Update Sindri on both sides, then try again. | Update Sindri on the computer and the app in TestFlight. Tap **Try again**. |
 | the computer named no install id or no usable remote port (update Sindri on the computer) | Update Sindri: `git pull`, then `./setup.sh`. |
 | 'sindri remote status --json' (or 'remote pair') answered in a shape this app can't read | Update Sindri on the computer, or the app in TestFlight. |
 | 'sindri remote status --json' (or 'remote pair') said: ... | Read the `SND-` code and text in that line, and run `sindri doctor`. |
