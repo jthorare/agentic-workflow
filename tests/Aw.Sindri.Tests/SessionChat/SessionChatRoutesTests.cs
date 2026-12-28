@@ -68,7 +68,7 @@ public sealed class SessionChatRoutesTests : IAsyncLifetime
         var agentRead = await _host.Owner.Ask(CallerRequests.Get(Route, [("X-Sindri-Caller", "session")]));
         var agentSent = await _host.Owner.Ask(CallerRequests.Post(Route, Body(), [("X-Sindri-Caller", "session")]));
 
-        Assert.DoesNotContain(HttpStatusCode.OK, [phoneRead.Status, phoneSent.Status, agentRead.Status, agentSent.Status]);
+        Assert.All([phoneRead, phoneSent, agentRead, agentSent], static answer => Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-002"), (answer.Status, answer.Code)));
         Assert.DoesNotContain("private words", phoneRead.Body + agentRead.Body, StringComparison.Ordinal);
         Assert.Empty(_typing.Typed);
     }

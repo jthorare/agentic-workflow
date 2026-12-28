@@ -70,6 +70,19 @@ public sealed class MessageSessionTests
         Assert.Null(seen.Outcome);
     }
 
+    // why: Sindri stopped while it typed, so nobody knows what arrived
+    [Fact]
+    public async Task A_repeat_of_a_message_whose_typing_never_ended_is_uncertain()
+    {
+        var open = MateReceipts.None;
+        _world.Typing.Before = () => open = _world.Receipts.Saved;
+        _ = await _world.Send(1, "hello");
+        _ = _world.Receipts.Save(open);
+
+        Assert.Equal("uncertain", (await _world.Send(1, "hello")).Value.Outcome);
+        _ = Assert.Single(_world.Typing.Typed);
+    }
+
     [Theory]
     [InlineData("default")]
     [InlineData("team")]
