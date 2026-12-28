@@ -3,8 +3,7 @@
              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.PickList"
-             x:DataType="vm:ListDetail"
-             AllRows="{DynamicResource Phone.ReadsAloud}">
+             x:DataType="vm:ListDetail">
   <UserControl.Styles>
     <Style Selector="Button.phone.row">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
@@ -20,7 +19,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     </Style>
   </UserControl.Styles>
-  <ItemsControl x:Name="RowList">
+  <v:NearItems x:Name="RowList" Source="{Binding Rows}" AllRows="{DynamicResource Phone.ReadsAloud}">
     <ItemsControl.ItemsPanel>
       <ItemsPanelTemplate>
         <v:ChatRows BodySize="{DynamicResource Phone.Size.Body}" TextSize="{DynamicResource Phone.Size.Text}" CaptionSize="{DynamicResource Phone.Size.Caption}" />
@@ -37,5 +36,5 @@
         </Button>
       </DataTemplate>
     </ItemsControl.ItemTemplate>
-  </ItemsControl>
+  </v:NearItems>
 </UserControl>
