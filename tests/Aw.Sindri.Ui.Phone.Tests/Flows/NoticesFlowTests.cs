@@ -264,6 +264,41 @@ public sealed class NoticesFlowTests
     });
 
     [Fact]
+    public void Cancel_while_the_computer_is_told_to_forget_keeps_the_key_the_computer_and_the_switch() => Phone.Run(async () =>
+    {
+        var page = await _rig.TurnOnWhileConnected();
+        await page.Back.Run();
+        var remove = await RemovePage();
+        var held = Phone.Sindri.Hold(NoticesRig.Clear);
+
+        var run = remove.Remove.Run();
+        await Phone.Until(() => _rig.Calls().Contains(NoticesRig.Clear, StringComparer.Ordinal));
+        await remove.Cancel.Run();
+        held.SetResult();
+        await run;
+
+        Assert.Contains("sindri-phone:studio", Phone.Machine.AuthorizedKeys, StringComparison.Ordinal);
+        Assert.True(Assert.Single(Phone.Store.Data.Computers).WantsNotices);
+    });
+
+    [Fact]
+    public void A_computer_that_does_not_forget_stays_and_can_still_leave_from_this_phone_only() => Phone.Run(async () =>
+    {
+        var page = await _rig.TurnOnWhileConnected();
+        await page.Back.Run();
+        Phone.Sindri.On(NoticesRig.Clear, """{"title":"SND-REMOTE-003"}""", System.Net.HttpStatusCode.Forbidden);
+        var remove = await RemovePage();
+
+        await remove.Remove.Run();
+
+        Assert.Contains("notifications off", remove.Problem, StringComparison.Ordinal);
+        Assert.Contains("sindri remote revoke", remove.Problem, StringComparison.Ordinal);
+        Assert.False(Assert.Single(Phone.Store.Data.Computers).WantsNotices);
+        await remove.RemoveHereOnly.Run();
+        Assert.Empty(Phone.Store.Data.Computers);
+    });
+
+    [Fact]
     public void The_address_is_in_nothing_the_app_saves_or_shows() => Phone.Run(async () =>
     {
         var page = await _rig.TurnOnWhileConnected();
