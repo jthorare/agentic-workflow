@@ -15,8 +15,8 @@ internal sealed partial class WorkflowsPageViewModel
     // true once this confirm's own Pause turned the workflow off: a 115 refusal after it says "It is off now." (#4593)
     private bool _deletePausedHere;
 
-    // the workflow whose PauseFromDelete is waiting for the list to catch up
-    private string? _deletePausingSlug;
+    // true from the confirm's own Pause of a workflow the row says is on, until the form changes: the next list read that says off turns it to Delete
+    private bool _deletePausing;
 
     /// <summary>True while the open workflow's delete is on the way: the red button shows "Deleting…" and is off, and a second press does nothing.</summary>
     public bool IsDeleting => _deleting.Contains(Runs.Slug);
@@ -82,10 +82,10 @@ internal sealed partial class WorkflowsPageViewModel
 
         DeleteNoteText = string.Empty;
         var slug = Runs.Slug;
-        _deletePausingSlug = slug;
         var wasActive = OpenRow is { IsActive: true };
+        _deletePausing = wasActive;
         await Pause(cancellationToken).ConfigureAwait(true);
-        if (string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && (IsDeleteActiveForm || IsDeleteOffForm) && OpenRow is { IsActive: false })   // only the form of the workflow that was paused
+        if (string.Equals(Runs.Slug, slug, StringComparison.Ordinal) && IsDeleteActiveForm && OpenRow is { IsActive: false })   // only the form of the workflow that was paused
         {
             SetDeleteForm(DeleteForm.Off);
             _deletePausedHere = wasActive;   // a row that was off before the press was not paused by it
@@ -95,21 +95,10 @@ internal sealed partial class WorkflowsPageViewModel
     // why: a read can land after the Pause that asked for it, so the confirm follows the list when the row turns off
     private void FollowDeleteForm()
     {
-        if (!IsDeleteActiveForm || !string.Equals(Runs.Slug, _deletePausingSlug, StringComparison.Ordinal) || OpenRow is not { } row)
-        {
-            return;
-        }
-
-        if (row.IsActive)
-        {
-            _deleteSaidActive = false;   // the list has caught up
-            return;
-        }
-
-        if (!_deleteSaidActive)
+        if (_deletePausing && OpenRow is { IsActive: false })
         {
             SetDeleteForm(DeleteForm.Off);
-            _deletePausingSlug = null;
+            _deletePausedHere = true;
         }
     }
 

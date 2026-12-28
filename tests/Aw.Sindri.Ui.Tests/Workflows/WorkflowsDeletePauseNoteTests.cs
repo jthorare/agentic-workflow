@@ -69,32 +69,77 @@ public sealed class WorkflowsDeletePauseNoteTests
         Assert.Equal("Another read of the list took this one's place, so nothing was paused. Press Pause again.", page.DeleteNoteText);
     }
 
-    [Fact]
-    public async Task A_list_read_after_Pause_turns_the_confirm_to_Delete()
+    private void ServeMorningCheck(int? active)
     {
-        var page = await _f.Shown(Token);
-        await page.OpenWorkflow(Slug, Token);
-        page.RequestDelete();
-        Assert.True(page.IsDeleteActiveForm);
+        var list = Golden("workflows", "list-two");
+        list["workflows"]![0]!["activeRevision"] = active;
+        _f.ServeList(list);
+    }
 
-        var off = Golden("workflows", "list-two");
-        off["workflows"]![0]!["activeRevision"] = null;
-        _f.ServeList(off);
-
+    // Pause is pressed in the confirm, and a newer read of the list takes the place of the pause's own: only the newer one shows the workflow off, after the pause has ended
+    private async Task PauseWhoseReadIsReplaced(WorkflowsPageViewModel page)
+    {
         static TaskCompletionSource Gate() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ServeMorningCheck(active: null);
         var first = Gate();
         _f.Server.WorkflowsGate = first;
         var pausing = page.PauseFromDelete(Token);
-
         var second = Gate();
         _f.Server.WorkflowsGate = second;
         var newer = page.Retry(Token);
 
         first.SetResult();
         await pausing;
+        Assert.True(page.IsDeleteActiveForm);
         second.SetResult();
         await newer;
+    }
+
+    [Fact]
+    public async Task A_list_read_after_Pause_turns_the_confirm_to_Delete()
+    {
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        page.RequestDelete();
+
+        await PauseWhoseReadIsReplaced(page);
+
+        Assert.Equal([Slug], _f.Server.PausedWorkflows);
+        Assert.True(page.IsDeleteOffForm);
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-in-flight");
+        await page.ConfirmDelete(Token);
+        Assert.EndsWith(" It is off now.", page.DeleteConfirmText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_list_read_after_Pause_turns_the_confirm_to_Delete_when_Sindri_had_said_active()
+    {
+        ServeMorningCheck(active: null);
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        page.RequestDelete();
+        _f.Server.DeleteWorkflowAnswer = RouteAnswer.Problem("workflows-slug", "archive-active");
+        ServeMorningCheck(active: 1);
+        await page.ConfirmDelete(Token);   // the 114 opens the pause form, and its read shows the row on
+
+        await PauseWhoseReadIsReplaced(page);
 
         Assert.True(page.IsDeleteOffForm);
+    }
+
+    [Fact]
+    public async Task A_confirm_opened_again_does_not_follow_an_older_Pause()
+    {
+        var page = await _f.Shown(Token);
+        await page.OpenWorkflow(Slug, Token);
+        page.RequestDelete();
+        await page.PauseFromDelete(Token);   // the list still says active
+        page.CancelDelete();
+        page.RequestDelete();
+
+        ServeMorningCheck(active: null);
+        await page.Retry(Token);
+
+        Assert.True(page.IsDeleteActiveForm);
     }
 }
