@@ -1,0 +1,6 @@
+namespace Aw.Sindri.Ui.Api.Instructions;
+
+/// <summary>What POST /sindri/instructions answers.</summary>
+/// <param name="Board">The board, or null for the general text.</param>
+/// <param name="Characters">The stored text's length.</param>
+internal sealed record StandingTextSaved(string? Board, int Characters);

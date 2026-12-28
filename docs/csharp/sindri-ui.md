@@ -200,13 +200,17 @@ own transitions don't read the `Motion.*` tokens: `SettingsTheme.Follow(window, 
 `reduce-motion` class in step with `IsMotionReduced`, and `Theme/FluentOverrides.axaml` turns those transitions off
 under it (today the ToggleSwitch knob); another stock control with its own transitions gets its line there.
 
+### Standing instructions in Settings
+
+`Views/Instructions/StandingInstructionsSection` over `ViewModels/Instructions/StandingInstructionsViewModel`: the text for all agents and one for a chosen board, over `GET` and `POST /sindri/instructions` ([rules](sindri.md#standing-instructions)). The view model lives as long as the app, so typed text survives another page and another board. A removed board stays in the picker, read only, while it holds unsaved text.
+
 ### The Settings filter (#3362)
 
 A filter box sits under the Settings title, 360 px wide and on the left. Below it a list of the sections stands on the left and the chosen section on the right. Typing shows every section whose text holds every word typed, lists only those, and names them on a "Found in:" line. Down from the box reaches the list, and Enter there or in the box opens the section with the keyboard in it. Esc clears the search, and without one goes from a section back to the list.
 It matches whole sections, not single rows: "reset" keeps the section that has a Reset button.
 
 The sections are the setup checklist, the model, label and product-surface
-choices, Sandbox, Library, Connections, Remote access, and This app. A section matches on the text it shows: headings, row labels, buttons and descriptions. The view reads that text from the page when the
+choices, Instructions, Sandbox, Library, Connections, Remote access, and This app. A section matches on the text it shows: headings, row labels, buttons and descriptions. The view reads that text from the page when the
 filter changes. A few synonyms (zoom, font and animation for This app) match too.
 
 `ViewModels/Settings/SettingsFilter` holds the rule and `SettingsViewModel.Filter` the text.

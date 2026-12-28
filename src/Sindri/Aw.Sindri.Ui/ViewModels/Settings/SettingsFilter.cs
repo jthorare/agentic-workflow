@@ -8,6 +8,7 @@ internal static class SettingsFilter
     [
         ["setup", "checklist", "step", "profile", "folder", "repo", "repository", "onboard"],
         ["models", "label", "product surface", "surface", "choice", "pick", "agent"],
+        ["instructions", "standing", "rules", "prompt", "agents", "board", "all agents"],
         ["sandbox", "network", "isolation", "files", "egress", "access"],
         ["library", "vault", "docs", "reading", "roots", "folder"],
         ["connections", "linear", "obsidian", "todo", "note", "token", "api key"],

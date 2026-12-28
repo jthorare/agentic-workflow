@@ -247,6 +247,7 @@ internal sealed partial class ShellViewModel : ObservableObject
             Setup.RevealChecklist();   // Settings starts at its top, or at the checklist or a step when the way in asked for it
             ReadLinearConnection();   // after the checklist's reveal, so a Connect that asked for the Linear card is the last scroll
             ReadTodoNoteCard(library);
+            _ = StandingInstructions.Refresh(CancellationToken.None);
             _ = Banners.Refresh(CancellationToken.None);
             _ = Banners.Watch(() => CurrentPage == PageId.Settings, CancellationToken.None);
             _ = RemoteAccess.Refresh(CancellationToken.None);
