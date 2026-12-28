@@ -63,6 +63,11 @@ internal sealed partial class ChatTalk
         }
 
         _after = Added(view);
+        if (!view.More)
+        {
+            Shed();
+        }
+
         TellStart();
         Status = Lines.Count == 0 && !HasMore ? ChatWords.Nothing : null;
     }

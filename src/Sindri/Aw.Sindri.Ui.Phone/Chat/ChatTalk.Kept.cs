@@ -6,6 +6,9 @@ internal sealed partial class ChatTalk
     // how long a delivered message waits for its line, also over restarts
     private static readonly TimeSpan _letGo = TimeSpan.FromDays(1);
 
+    // true from a load of kept messages until the first complete read
+    private bool _sheds;
+
     // why: the reason of a doubted message's last try stands under the box only while that message is in doubt
     private (ChatBubble Bubble, string Words)? _refusedTry;
 
@@ -45,14 +48,13 @@ internal sealed partial class ChatTalk
         if (memory.Load() is { } kept)
         {
             (_conversation, _typedFor) = (kept.Conversation, kept.TypedFor);
-            // why: its line lies before what is read, or never comes. Sooner, a late line could settle a lost one with the same words
-            var old = _clock.GetUtcNow() - _letGo;
-            foreach (var message in kept.Messages.Where(m => !string.Equals(m.Mark, ChatWords.Sent, StringComparison.Ordinal) || m.Tried >= old))
+            foreach (var message in kept.Messages)
             {
                 _lines.Hold(ChatBubble.Kept(message, _clock, Again, Forget, Subject));
             }
 
             Draft = kept.Draft;
+            _sheds = true;
         }
 
         _memory = memory;
@@ -66,6 +68,23 @@ internal sealed partial class ChatTalk
             _lines.Drop(bubble);
             DropStaleReason();
             Keep();
+        }
+    }
+
+    // why: a delivered one whose line lies before what is read, or never comes, would stay for good. Only after the read: let go sooner, its line could settle a
+    // lost one with the same words
+    private void Shed()
+    {
+        if (!_sheds)
+        {
+            return;
+        }
+
+        _sheds = false;
+        var old = _clock.GetUtcNow() - _letGo;
+        foreach (var bubble in _lines.Open.Where(b => b.IsDelivered && b.Tried < old).ToArray())
+        {
+            _lines.Drop(bubble);
         }
     }
 

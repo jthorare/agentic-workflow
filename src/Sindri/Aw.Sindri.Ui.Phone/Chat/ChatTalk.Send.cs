@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -52,7 +53,7 @@ internal sealed partial class ChatTalk
         Keep();
         try
         {
-            var sent = await _send(new MateMessageBody(bubble.Id, bubble.Text, conversation), CancellationToken.None).ConfigureAwait(true);
+            var sent = await Ask(new MateMessageBody(bubble.Id, bubble.Text, conversation)).ConfigureAwait(true);
             // why: a read may have found it in the transcript while the answer was on the way
             if (_lines.IsOpen(bubble))
             {
@@ -70,6 +71,20 @@ internal sealed partial class ChatTalk
             Shown(on: false);
             Shown(on: true); // reads now, not in five seconds
         }
+    }
+
+    private async Task<Result<MateMessageResult>> Ask(MateMessageBody body)
+    {
+        try
+        {
+            return await _send(body, CancellationToken.None).ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // why: it may have left the phone, so this is no answer. Thrown on, the message would say "Sending…" for good, with no retry
+        catch (Exception)
+        {
+            return SindriUiErrors.Unreachable.With("the send failed");
+        }
+#pragma warning restore CA1031
     }
 
     private void Settle(ChatBubble bubble, Result<MateMessageResult> sent, bool doubted)

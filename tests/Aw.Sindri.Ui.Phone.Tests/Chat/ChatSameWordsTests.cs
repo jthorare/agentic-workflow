@@ -194,7 +194,6 @@ public sealed class ChatSameWordsTests : IChatMemory
         after.Shown(on: false);
     });
 
-    // why: let go before the line is read, the lost one would be the only one left for it
     [Fact]
     public void A_day_later_the_line_still_goes_to_the_delivered_one_and_not_the_lost_one() => UiPump.Run(async () =>
     {
@@ -228,7 +227,6 @@ public sealed class ChatSameWordsTests : IChatMemory
 
         _unreadable = false;
         ReadAgain(after);
-
         Assert.Empty(Yours(after));
         after.Shown(on: false);
     });
