@@ -1,6 +1,4 @@
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Api.Sessions;
-
 namespace Aw.Sindri.Ui.Phone.Platform;
 
 /// <summary>One computer in the phone's list. It holds nothing secret: the key, the pin and the credential live behind the link's own ports.</summary>
@@ -31,5 +29,5 @@ public sealed record SavedComputer(Computer Computer, bool HasKey = false, DateT
     public string? StartPrompt { get; init; }
 
     /// <summary>Gets the start of an agent sent there and not settled, or null.</summary>
-    internal StartAgentRequest? StartSent { get; init; }
+    internal SentStart? StartSent { get; init; }
 }

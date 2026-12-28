@@ -14,7 +14,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     internal const int MaxPrompt = 8000;
 
     // how long the form waits before it says that the start may still be going
-    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
 
     private readonly StartPorts _ports;
     private IReadOnlyList<StartRepoView> _repos = [];
@@ -39,6 +39,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         Restore();
         Reload = new PhoneCommand(Read);
         Go = new PhoneCommand(Send);
+        Forget = new PhoneCommand(Drop);
     }
 
     /// <summary>The form of the connected computer.</summary>
@@ -54,6 +55,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         static () => RandomNumberGenerator.GetHexString(16, lowercase: true),
         context.Prompt,
         () => Task.Delay(_patience, context.Clock),
+        context.Clock,
         started));
 
     /// <summary>Gets the line that says where the agent starts.</summary>
@@ -64,6 +66,9 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     /// <summary>Gets what Start, or "Check again", does.</summary>
     public PhoneCommand Go { get; }
+
+    /// <summary>Gets what "Forget this start" does.</summary>
+    public PhoneCommand Forget { get; }
 
     /// <summary>Gets or sets the first prompt; it may be empty.</summary>
     public string Prompt
@@ -224,7 +229,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     private void Changed()
     {
-        foreach (var name in (string[])[nameof(NoForm), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel)])
+        foreach (var name in (string[])[nameof(NoForm), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel), nameof(SentNote), nameof(CanForget)])
         {
             OnChanged(name);
         }

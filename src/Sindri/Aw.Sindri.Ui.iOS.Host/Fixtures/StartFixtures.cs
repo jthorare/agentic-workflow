@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Start;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -32,6 +33,7 @@ internal static class StartFixtures
         void Add(string name, Func<StartViewModel> form) => screens.Add(name, () => over(new PhonePage(StartWords.Title, form(), static () => new StartView()) { Closes = true }));
 
         Add("9-start", static () => Form(_choices));
+        Add("9n-start-kept", static () => Form(_choices, kept: true));
         Add("9k-start-empty", static () => Form(_choices, words: string.Empty));
         Add("9l-start-still-starting", static () => Tapped(worktree: true, static () => _never.Task, slow: true));
         Add("9b-start-not-signed-in", static () => Picked(Form(_choices), agent: 1));
@@ -47,13 +49,18 @@ internal static class StartFixtures
     }
 
     private static StartViewModel Form(
-        AgentLastStartView choices, Func<Task<Result<AgentStartedView>>>? send = null, string words = Words, bool slow = false)
+        AgentLastStartView choices, Func<Task<Result<AgentStartedView>>>? send = null, string words = Words, bool slow = false, bool kept = false)
     {
-        var kept = KeptPrompt.InMemory();
-        kept.Write(words);
+        var place = KeptPrompt.InMemory();
+        place.Write(words);
+        if (kept)
+        {
+            place.Keep(new SentStart(new StartAgentRequest("shop-api", "claude-code", words, Worktree: false, "0123456789abcdef"), new DateTimeOffset(2026, 1, 12, 14, 5, 0, TimeSpan.Zero)));
+        }
+
         var form = new StartViewModel(new StartPorts(
-            "studio-mac", _ => Task.FromResult<Result<AgentLastStartView>>(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", kept,
-            () => slow ? Task.CompletedTask : _never.Task, static (_, _) => { }));
+            "studio-mac", _ => Task.FromResult<Result<AgentLastStartView>>(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", place,
+            () => slow ? Task.CompletedTask : _never.Task, new StillClock(), static (_, _) => { }));
         form.Reload.Execute(parameter: null);
         return form;
     }

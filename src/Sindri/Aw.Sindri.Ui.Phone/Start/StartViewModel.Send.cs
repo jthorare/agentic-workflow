@@ -1,5 +1,7 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Platform;
 
 namespace Aw.Sindri.Ui.Phone.Start;
 
@@ -9,6 +11,7 @@ internal sealed partial class StartViewModel
 {
     private string _actId = string.Empty;
     private StartAgentRequest? _lost;   // sent, and nothing final heard of it
+    private DateTimeOffset _sentAt;
     private int _attempt;
 
     /// <summary>Gets a value indicating whether a start is under way.</summary>
@@ -20,16 +23,36 @@ internal sealed partial class StartViewModel
     /// <summary>Gets what happens with the start, or why it didn't count; null when there is nothing to say.</summary>
     public string? Status { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets a value indicating whether the start that is not settled can be given up.</summary>
+    public bool CanForget => IsUnsure && !IsStarting;
+
+    /// <summary>Gets when the start that is not settled was sent, and what that means; null when there is none.</summary>
+    public string? SentNote => CanForget ? StartWords.Sent(TimeZoneInfo.ConvertTime(_sentAt, _ports.Clock.LocalTimeZone)) : null;
+
+    // why: the words stay; only the key goes, so the next Start is a new one, and a late answer of this one changes nothing
+    private void Drop()
+    {
+        if (!CanForget)
+        {
+            return;
+        }
+
+        _ports.Prompt.Keep(null);
+        (_lost, Status, _actId, _attempt) = (null, null, _ports.NewActId(), _attempt + 1);
+        Changed();
+    }
+
     // a start kept from before: this form shows it as one whose answer is missing
     private void Restore()
     {
-        if (_ports.Prompt.Sent() is not { } sent)
+        if (_ports.Prompt.Sent() is not { } kept)
         {
             _actId = _ports.NewActId();
             return;
         }
 
-        (_lost, _actId, _prompt, Worktree, Status) = (sent, sent.ActId, sent.Prompt ?? string.Empty, sent.Worktree, StartWords.Unsure);
+        var sent = kept.Request;
+        (_sentAt, _lost, _actId, _prompt, Worktree, Status) = (kept.At, sent, sent.ActId, sent.Prompt ?? string.Empty, sent.Worktree, StartWords.Unsure);
         (_wantedRepo, _wantedAgent, _picked) = (sent.Repo, sent.Agent, true);
     }
 
@@ -43,7 +66,8 @@ internal sealed partial class StartViewModel
         // The owner's check (Touch ID, IAppLock.Unlock) would go here, before a first send. The owner decides whether a start asks for it.
         var checking = IsUnsure;
         var attempt = ++_attempt;
-        _ports.Prompt.Keep(request);
+        _sentAt = checking ? _sentAt : _ports.Clock.GetUtcNow();
+        _ports.Prompt.Keep(new SentStart(request, _sentAt));
         IsStarting = true;
         _listed = null;
         Draw();
@@ -53,6 +77,12 @@ internal sealed partial class StartViewModel
         if (await Task.WhenAny(answer, _ports.Slow()).ConfigureAwait(true) == answer)
         {
             Answered(request, checking, attempt, await answer.ConfigureAwait(true));
+            return;
+        }
+
+        // why: an earlier attempt may have settled this start while this one waited
+        if (!string.Equals(request.ActId, _actId, StringComparison.Ordinal))
+        {
             return;
         }
 
@@ -91,7 +121,7 @@ internal sealed partial class StartViewModel
     private void Succeeded(StartAgentRequest request)
     {
         // why: an old form that hears late clears only its own start; the prompt kept now may belong to the next one
-        if (string.Equals(_ports.Prompt.Sent()?.ActId, request.ActId, StringComparison.Ordinal))
+        if (string.Equals(_ports.Prompt.Sent()?.Request.ActId, request.ActId, StringComparison.Ordinal))
         {
             _ports.Prompt.Keep(null);
             Prompt = string.Empty;
@@ -111,12 +141,12 @@ internal sealed partial class StartViewModel
         var lost = error.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
         if (lost || (checking && !StartWords.IsAboutTheStart(error)))
         {
-            (_lost, Status) = (request, lost ? StartWords.Unsure : StartWords.Unsure + " " + Refusal(request, error));
+            (_lost, Status) = (request, LostWords(request, lost, error));
             Changed();
             return;
         }
 
-        if (string.Equals(_ports.Prompt.Sent()?.ActId, request.ActId, StringComparison.Ordinal))
+        if (string.Equals(_ports.Prompt.Sent()?.Request.ActId, request.ActId, StringComparison.Ordinal))
         {
             _ports.Prompt.Keep(null);
         }
@@ -125,6 +155,10 @@ internal sealed partial class StartViewModel
         Changed();
         Reload.Execute(parameter: null);   // the refusal may say that the repos or the agents have changed
     }
+
+    // why: the time limit alone says only that the answer is slow
+    private string LostWords(StartAgentRequest request, bool lost, Error error) =>
+        SindriUiErrors.IsDeadline(error) ? StartWords.MayBeStarting : lost ? StartWords.Unsure : StartWords.Unsure + " " + Refusal(request, error);
 
     private string Refusal(StartAgentRequest request, Error error) => StartWords.Refused(
         error, _agents.FirstOrDefault(a => string.Equals(a.Id, request.Agent, StringComparison.Ordinal))?.Label ?? request.Agent);

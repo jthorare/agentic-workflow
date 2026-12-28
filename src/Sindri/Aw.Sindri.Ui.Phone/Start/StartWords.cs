@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
 
@@ -22,6 +23,9 @@ internal static class StartWords
     internal const string MayBeStarting = "It may still be starting.";
 
     private static readonly string[] _aboutTheStart = ["SND-AGENT-012", "SND-AGENT-013", "SND-AGENT-014", "SND-AGENT-017"];
+
+    internal static string Sent(DateTimeOffset at) =>
+        string.Create(CultureInfo.InvariantCulture, $"Sent {at:d MMM, HH:mm}. The agent may be running already.");
 
     internal static string RepoGone(string repo) => "The repo " + repo + " is gone from the computer. Pick another one.";
 

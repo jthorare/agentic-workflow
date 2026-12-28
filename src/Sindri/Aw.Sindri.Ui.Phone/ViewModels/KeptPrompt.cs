@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Platform;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -7,14 +7,14 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Write">Keeps a prompt; an empty one forgets it.</param>
 /// <param name="Sent">Gives the start that was sent and not settled, or null.</param>
 /// <param name="Keep">Keeps a sent start; null forgets it.</param>
-internal sealed record KeptPrompt(Func<string> Read, Action<string> Write, Func<StartAgentRequest?> Sent, Action<StartAgentRequest?> Keep)
+internal sealed record KeptPrompt(Func<string> Read, Action<string> Write, Func<SentStart?> Sent, Action<SentStart?> Keep)
 {
     /// <summary>Makes a place that lasts as long as the app, for where nothing is saved.</summary>
     /// <returns>The place.</returns>
     internal static KeptPrompt InMemory()
     {
         var text = string.Empty;
-        StartAgentRequest? sent = null;
+        SentStart? sent = null;
         return new KeptPrompt(() => text, next => text = next, () => sent, next => sent = next);
     }
 }
