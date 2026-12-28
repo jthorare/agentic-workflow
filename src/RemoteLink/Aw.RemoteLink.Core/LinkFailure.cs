@@ -62,4 +62,7 @@ public enum LinkFailure
 
     /// <summary>Sindri just started on the computer and its remote port is still opening. It is tried again by itself.</summary>
     SindriStarting,
+
+    /// <summary>Remote access is on, but its port isn't open: the computer's 'sindri remote status' says why. It is tried again by itself.</summary>
+    PortClosed,
 }

@@ -24,6 +24,7 @@ internal static partial class FailureText
         [LinkFailure.SindriNotInstalled] = "Sindri isn't installed",
         [LinkFailure.SindriNotRunning] = "Sindri isn't running",
         [LinkFailure.RemoteOff] = "remote access is off",
+        [LinkFailure.PortClosed] = "its remote port is closed",
         [LinkFailure.HostKeyChanged] = "its fingerprint changed",
         [LinkFailure.ComputerChanged] = "another computer answers",
         [LinkFailure.AccessEnded] = "access ended",
@@ -68,6 +69,12 @@ internal static partial class FailureText
             PhoneTone.Primary, $"{c.Name} is still starting", "Try again in a moment.", _again, "S"),
         [LinkFailure.RemoteOff] = static c => Card(
             PhoneTone.Warning, $"Remote access is off on {c.Name}", "Turn it on in Sindri's Settings on the computer.", _again),
+        [LinkFailure.PortClosed] = static c => new FailureCard(
+            PhoneTone.Warning,
+            Stop,
+            $"{c.Name}'s remote port is closed",
+            ["Sindri runs there, but the phone can't get in. Often another program is using its port.", "On the computer, run 'sindri remote status'. It says why and what to do. Then try again."],
+            [_again]),
         [LinkFailure.HostKeyChanged] = static c => Card(
             PhoneTone.Error, $"{c.Name}'s fingerprint changed", "This phone stopped before it signed in. This happens after a reinstall. It can also mean another machine is answering for it.", new("Compare fingerprints", FailureAction.CompareFingerprints)),
         [LinkFailure.ComputerChanged] = static c => new FailureCard(
@@ -110,7 +117,7 @@ internal static partial class FailureText
         if (!_cards.TryGetValue(failure, out var make))
         {
             var why = string.IsNullOrEmpty(detail) ? $"{computer.Name} gave no reason. Try again."
-                : NamesAddress(detail, computer.Host) ? "It met an error that this phone can't explain. Run 'sindri doctor' on the computer."
+                : NamesAddress(detail, computer.Host) ? Hidden(detail)
                 : detail;
             return Card(PhoneTone.Error, $"The connection to {computer.Name} stopped", why, _again);
         }
@@ -124,13 +131,22 @@ internal static partial class FailureText
         return failure == LinkFailure.Unreachable && PrivateHost.Is(computer.Host) ? AtHome(card, computer.Host, asksForLocalNetwork) : card;
     }
 
-    /// <summary>Says whether a line of the link names an address: it may be the ssh library's own sentence, and no screen shows one of those.</summary>
+    // why: the code says which error it was, and holds no address
+    private static string Hidden(string detail)
+    {
+        var code = ErrorCode.Match(detail);
+        var named = code.Success ? $" ({code.Value})" : string.Empty;
+        return $"It met an error{named} that this phone can't explain. Run 'sindri doctor' on the computer.";
+    }
+
+    /// <summary>Says whether a line of the link names an address or a home folder: it may be the ssh library's own sentence, and no screen shows one of those.</summary>
     /// <param name="line">The line.</param>
     /// <param name="host">The computer's own host.</param>
-    /// <returns>True when the line holds the host as a whole word, an IP address, or a port: in words, or after a name or a bracket. A time of day is none of them.</returns>
+    /// <returns>True when the line holds the host as a whole word, an IP address, a port (in words, or after a name or a bracket) or a path into a home folder. A time of day is none of them.</returns>
     internal static bool NamesAddress(string line, string host) =>
         HasWord(line, host)
         || Ipv4OrPort.IsMatch(line)
+        || HomePath.IsMatch(line)
         || Colons.Matches(line).Any(static m => IsIpv6(m.Value.TrimEnd('.')) || IsIpv6(m.Value.TrimEnd('.', ':')));
 
     // why: a short host, such as "air", is also a piece of ordinary words
@@ -145,6 +161,12 @@ internal static partial class FailureText
     // why: a port behind a word counts only when the word starts with a letter and the number has two digits, so that 12:30 and "code:1" don't
     [GeneratedRegex(@"\b\d{1,3}(\.\d{1,3}){3}\b|(?<=\b\p{L}[\p{L}\d\-]*):\d{2,5}\b|\]:\d{1,5}\b|\bport\s+\d{1,5}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Ipv4OrPort { get; }
+
+    [GeneratedRegex(@"/(Users|home)/[^\s/]", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HomePath { get; }
+
+    [GeneratedRegex(@"\bSND-[A-Z]+-\d{3}\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ErrorCode { get; }
 
     // Words with two colons or more, not cut out of a longer word such as "std::bad_alloc": what an IPv6 address can be.
     [GeneratedRegex(@"(?<![\p{L}\p{N}_])[0-9A-Fa-f.]*(:[0-9A-Fa-f.]*){2,}(?![\p{L}\p{N}_])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
