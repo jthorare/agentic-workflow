@@ -55,4 +55,11 @@ internal sealed partial class BoardHubViewModel
 
     private void SyncAgents() =>
         Patch.To(RailAgents, [.. OfferedAgents.Select(static a => new RailAgentChoice(a.Id, a.Missing is null ? a.Name : $"{a.Name} ({a.Missing})", a.Missing is null))]);
+
+    private void RailChanged()
+    {
+        TellCard();
+        SyncAgents();
+        Changed(nameof(ShowRailAgent), nameof(RailAgent), nameof(RailAgentNote), nameof(ShowRailAgentNote), nameof(HasRailScreen), nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailResume), nameof(ShowRailBody), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(RailBarText), nameof(ShowRailRepo), nameof(RailRepo));
+    }
 }

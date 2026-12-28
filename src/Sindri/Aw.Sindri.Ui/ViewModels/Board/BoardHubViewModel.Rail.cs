@@ -291,11 +291,4 @@ internal sealed partial class BoardHubViewModel
 
         return string.Equals(SeatState, "ended", StringComparison.Ordinal) ? true : null;
     }
-
-    private void RailChanged()
-    {
-        TellCard();
-        SyncAgents();
-        Changed(nameof(ShowRailAgent), nameof(RailAgent), nameof(RailAgentNote), nameof(ShowRailAgentNote), nameof(HasRailScreen), nameof(ShowRailEmpty), nameof(ShowRailButton), nameof(ShowRailResume), nameof(ShowRailBody), nameof(ShowRailBar), nameof(RailResumes), nameof(RailButtonText), nameof(RailTitle), nameof(RailBody), nameof(RailBarText), nameof(ShowRailRepo), nameof(RailRepo));
-    }
 }
