@@ -44,6 +44,7 @@ public sealed class StartFlowTests
     {
         var (home, wall, form) = await Opened();
         form.Prompt = "fix it";
+        _rig.Clock.Advance(TimeSpan.FromMilliseconds(500));
         Assert.Equal("fix it", _rig.Store.Data.Computers[0].StartPrompt);
 
         await form.Go.Run();
@@ -166,6 +167,21 @@ public sealed class StartFlowTests
 
         Assert.Equal("It may still be starting.", form.Status);
         held.SetResult();
+    });
+
+    [Fact]
+    public void A_typed_prompt_is_written_at_once_when_the_form_or_the_app_leaves() => _rig.Run(async () =>
+    {
+        var (home, _, form) = await Opened();
+        form.Prompt = "half";
+
+        home.CloseSheet.Execute(parameter: null);
+
+        Assert.Equal("half", _rig.Store.Data.Computers[0].StartPrompt);
+        form.Prompt = "half typed";
+        var left = _rig.App.Leave();
+        Assert.Equal("half typed", _rig.Store.Data.Computers[0].StartPrompt);
+        await left;
     });
 
     [Fact]

@@ -1,5 +1,6 @@
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Storage;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -7,12 +8,15 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// The saved computers and the lock's settings: what is in the store, and the only writer of it. The link notes what it is about to send on its own threads,
 /// so every change is made under one lock.
 /// </summary>
-internal sealed class PhoneBook(IPhoneStore store)
+internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
 {
     private const int RemovedKept = 8;
 
     private readonly Lock _lock = new();
     private PhoneData _data = store.Load();
+
+    /// <summary>Gets the writes that wait, or null when every change is written at once.</summary>
+    internal LateWrites? Writes => writes;
 
     /// <summary>Gets what is kept.</summary>
     internal PhoneData Data

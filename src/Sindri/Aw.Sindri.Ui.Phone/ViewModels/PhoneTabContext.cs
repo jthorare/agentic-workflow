@@ -1,6 +1,7 @@
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Storage;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -17,6 +18,9 @@ internal sealed record PhoneTabContext(
 {
     /// <summary>Gets the folder that keeps what was typed into chats and not sent, or null on a phone that keeps none.</summary>
     public string? ChatFolder { get; init; }
+
+    /// <summary>Gets the writes of typed text that wait a moment.</summary>
+    public LateWrites Writes { get; init; } = new(Clock);
 
     /// <summary>Gets what says whether the phone shows the time with 24 hours.</summary>
     public Func<bool> Uses24HourClock { get; init; } = static () => false;

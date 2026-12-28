@@ -10,4 +10,13 @@ internal interface IChatMemory
     /// <summary>Replaces what is kept.</summary>
     /// <param name="chat">The new content; an empty one removes it.</param>
     public void Save(KeptChat chat);
+
+    /// <summary>Replaces what is kept, for a change that a person is still typing: it may wait a moment.</summary>
+    /// <param name="chat">The new content; an empty one removes it.</param>
+    public void SaveSoon(KeptChat chat) => Save(chat);
+
+    /// <summary>Keeps what still waits, before it returns.</summary>
+    public void Flush()
+    {
+    }
 }
