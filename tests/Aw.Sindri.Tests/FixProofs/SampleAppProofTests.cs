@@ -54,6 +54,26 @@ public sealed class SampleAppProofTests : IDisposable
         Assert.NotEmpty(made.Pictures);
     }
 
+    [Theory]
+    [InlineData(500, "<button data-testid=\"save\">Oops</button><p data-testid=\"note\"></p>", "answered 500")]
+    [InlineData(200, "<script>document.body.innerHTML = ''; throw new Error('render');</script>", "crashed")]
+    public async Task A_page_that_answers_with_an_error_or_crashes_is_never_the_fault(int status, string body, string why)
+    {
+        var binary = Environment.GetEnvironmentVariable("AW_UI_EVIDENCE_BIN");
+        Assert.SkipWhen(string.IsNullOrEmpty(binary), "AW_UI_EVIDENCE_BIN names no ui-evidence");
+        await using var before = await StatusPage.Start(status, "<!doctype html><title>Sample</title><body>" + body);
+        using var after = App(Repaired);
+        var checks = new UiEvidenceProofChecks(new FakeSindriHome(_home.Path), binary, new ProcessToolRunner(), new PassThroughScrubber());
+        const string Script = """{"route":"/","role":"visitor","viewports":["desktop"],"steps":[{"action":"goto","target":"/","expectedState":{"kind":"url-path","path":"/"}},{"action":"press","key":"Escape","expectedState":{"kind":"testid-visible","testId":"never"}}]}""";
+
+        var made = (await new ProofRunner(new FakeProofApps().At(_old, before.Address).At(_new, after.BaseUri), checks, new FakeJobContextAccessor()).Run("/repos/sample", Script, new ProofCommitPair(_old, _new), TestContext.Current.CancellationToken)).Value;
+
+        var finding = ProofRules.Decide(made.Runs);
+        TestContext.Current.TestOutputHelper?.WriteLine($"{finding.Verdict}: {finding.Reason}");
+        Assert.Equal(ProofVerdict.CantTell, finding.Verdict);
+        Assert.Contains(why, finding.Reason, StringComparison.Ordinal);
+    }
+
     private static LoopbackFileServer App(string onSave) => new(new Dictionary<string, byte[]>(StringComparer.Ordinal)
     {
         ["/"] = Encoding.UTF8.GetBytes($"""<!doctype html><title>Sample</title><button data-testid="save" onclick="{onSave}">Save</button><p data-testid="note"></p>"""),

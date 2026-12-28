@@ -4,13 +4,17 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Boards.FixProofs;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Boards;
+using Aw.Sindri.Testing.Forge;
 using Aw.Sindri.Tests.Boards;
 
 namespace Aw.Sindri.Tests.FixProofs;
@@ -27,6 +31,8 @@ public sealed class ProveFixTests
     private static readonly string _old = new('a', 40);
     private static readonly string _new = new('b', 40);
     private static readonly string _next = new('c', 40);
+    private static readonly string _base = new('e', 40);
+    private static readonly PullRepo _repo = new("github.com", "acme", "api");
     private static readonly byte[] _png = [1, 2, 3];
 
     private readonly FakeProofApps _apps = new FakeProofApps().At(_old, new Uri("http://127.0.0.1:1001")).At(_new, new Uri("http://127.0.0.1:1002"));
@@ -34,6 +40,9 @@ public sealed class ProveFixTests
     private readonly Commits _commits = new();
     private readonly Store _store = new();
     private readonly Launches _launches = new();
+    private readonly FakePullRequests _pulls = new(["github.com"]) { BranchChecks = { ["main"] = [new BranchCommitChecks(_base, [])] } };
+    private readonly FakeReviewFacts _facts = new();
+    private readonly FakeOpenPrIndex _closed = new();
     private CardGateRig _rig = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -51,7 +60,7 @@ public sealed class ProveFixTests
         Assert.Equal([ProofSide.Old, ProofSide.New], proof.Pictures);
         Assert.Equal(["start a", "stop a", "start b", "stop b"], _apps.Calls, StringComparer.Ordinal);
         Assert.Equal(ProofAge.Current, (await Read(card)).Value.Age);
-        Assert.Equal(Convert.ToBase64String(_png), (await Picture(card, ProofSide.New)).Value.Png);
+        Assert.Equal(Convert.ToBase64String(_png), (await Picture(card, "new")).Value.Png);
     }
 
     [Fact]
@@ -149,6 +158,76 @@ public sealed class ProveFixTests
     }
 
     [Fact]
+    public async Task A_card_with_a_pull_request_uses_its_head()
+    {
+        var card = await Card();
+        _ = await Freeze(card, Script);
+        await Pull(card, _new);
+        _commits.Head = _next;
+
+        var proof = (await Prove(card)).Value.Proof;
+
+        Assert.Equal((_old, _new), (proof.OldCommit, proof.NewCommit));
+        Assert.Equal(ProofAge.CommitUnknown, (await Read(card)).Value.Age);
+        Stored(_next, proof.At.AddMinutes(-1));
+        Assert.Equal(ProofAge.Current, (await Read(card)).Value.Age);
+        Stored(_next, proof.At.AddMinutes(1));
+        Assert.Equal(ProofAge.CommitChanged, (await Read(card)).Value.Age);
+        _ = _facts.With(Snapshot([]));
+        _ = _closed.AnswerPulls(("acme/api#7", new ClosedPull(Merged: true, _new)));
+        Assert.Equal(ProofAge.Current, (await Read(card)).Value.Age);
+    }
+
+    [Fact]
+    public async Task The_answer_says_what_was_checked_and_how_often()
+    {
+        var card = await Card();
+        _ = await Freeze(card, Script);
+        Assert.Null((await Read(card)).Value.Tally);
+        _checks.On(1002, ProofAnswer.Passed, ProofAnswer.Failed, ProofAnswer.Passed);
+        Assert.Null((await Prove(card)).Value.Proof.OldNamedBy);
+        _checks.On(1002, ProofAnswer.Passed);
+
+        using (_rig.H.Boards.Session())
+        {
+            _ = (await Prove(card, _old)).Value;
+        }
+
+        var read = (await Read(card)).Value;
+        Assert.StartsWith("session:", read.Proof!.OldNamedBy, StringComparison.Ordinal);
+        Assert.Equal(ProofWords.Of(Script), read.Proof.Steps, StringComparer.Ordinal);
+        Assert.Equal(read.Check, read.Proof.Steps, StringComparer.Ordinal);
+        Assert.Equal(new ProofTally(Times: 2, Others: 1, OthersHere: 1, WithoutVerdict: 0), read.Tally);
+    }
+
+    [Fact]
+    public async Task A_push_while_the_check_runs_makes_the_proof_out_of_date()
+    {
+        var card = await Card();
+        _ = await Freeze(card, Script);
+        await Pull(card, _new);
+        var asked = _rig.H.Boards.Slice.Clock.GetUtcNow();
+        _checks.Before = () => _rig.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        _ = (await Prove(card)).Value;
+        Stored(_next, asked.AddSeconds(30));
+
+        Assert.Equal(ProofAge.CommitChanged, (await Read(card)).Value.Age);
+    }
+
+    [Fact]
+    public async Task Every_start_is_counted()
+    {
+        var card = await Card();
+        _ = await Freeze(card, Script);
+        _checks.Before = static () => throw new OperationCanceledException();
+
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await Prove(card));
+
+        Assert.Equal(new ProofTally(Times: 1, Others: 0, OthersHere: 0, WithoutVerdict: 1), (await Read(card)).Value.Tally);
+    }
+
+    [Fact]
     public async Task Without_a_check_or_two_commits_nothing_starts()
     {
         var card = await Card();
@@ -181,12 +260,26 @@ public sealed class ProveFixTests
         return await new FreezeProofCheckService(_rig.H.Boards.Slice.Callers, _rig.H.Cards(), _store, _rig.H.Boards.Slice.Clock).Handle(new FreezeProofCheckRequest(card.Value, script), Token);
     }
 
+    private async Task Pull(BoardCardId card, string head)
+    {
+        var pull = _pulls.Add(_repo, 7, "repair", head);
+        pull.BaseSha = _base;
+        _ = (await _rig.H.Cards().Link(new BoardCardLinking(card, BoardCardLinkKind.Pr, "acme/api#7") { Primary = true }, Token)).Value;
+        await _rig.H.Boards.CatchUp();
+    }
+
+    private void Stored(string head, DateTimeOffset at) => _facts.With(Snapshot([new ReviewPull("acme/api", 7, "t", "a", Draft: true, at, at, head, [], [], ReviewersRead: true, [])]));
+
+    private static ReviewFactsSnapshot Snapshot(IReadOnlyList<ReviewPull> pulls) => new(pulls, Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: []));
+
+    private ProofPulls Pulls() => new(new FakeForgeRepos().Put(Checkout, _repo), _pulls, _facts, _closed);
+
     private ValueTask<Result<ProveFixResult>> Prove(BoardCardId card, string? old = null) =>
-        new ProveFixService(_rig.H.Cards(), Places(), _commits, new ProofRunner(_apps, _checks, new FakeJobContextAccessor()), _store, _rig.H.Boards.Slice.Clock).Handle(new ProveFixRequest(card.Value, old), Token);
+        new ProveFixService(_rig.H.Cards(), Places(), new ProofCommitPairs(_commits, Pulls()), new ProofRunner(_apps, _checks, new FakeJobContextAccessor()), _store, _rig.H.Boards.Slice.Callers, _rig.H.Boards.Slice.Clock).Handle(new ProveFixRequest(card.Value, old), Token);
 
-    private ValueTask<Result<GetFixProofResponse>> Read(BoardCardId card) => new GetFixProofService(_rig.H.Cards(), _store, Places(), _commits).Handle(new GetFixProofRequest(card.Value), Token);
+    private ValueTask<Result<GetFixProofResponse>> Read(BoardCardId card) => new GetFixProofService(_rig.H.Cards(), _store, Places(), _commits, Pulls()).Handle(new GetFixProofRequest(card.Value), Token);
 
-    private ValueTask<Result<GetProofPictureResponse>> Picture(BoardCardId card, ProofSide side) => new GetProofPictureService(_store).Handle(new GetProofPictureRequest(card.Value, side), Token);
+    private ValueTask<Result<GetProofPictureResponse>> Picture(BoardCardId card, string side) => new GetProofPictureService(_store).Handle(new GetProofPictureRequest(card.Value, side), Token);
 
     private CardWorkplaces Places() => new(_rig.H.Boards.Views.Views, _launches, new BoardRepos(_rig.H.Boards.Slice.Profiles, _rig.H.Boards.Tree, _rig.H.Boards.Slice.Clock, _rig.H.Boards.Seen));
 
@@ -218,7 +311,7 @@ public sealed class ProveFixTests
         public ValueTask<string?> Find(string checkout, string commit, CancellationToken cancellationToken) =>
             ValueTask.FromResult(!string.Equals(checkout, Folder, StringComparison.Ordinal) ? null : string.Equals(commit, "HEAD", StringComparison.Ordinal) ? Head : commit);
 
-        public ValueTask<string?> Start(string checkout, string commit, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(_old);
+        public ValueTask<string?> Start(string checkout, string commit, string other, CancellationToken cancellationToken) => ValueTask.FromResult(string.Equals(other, _base, StringComparison.Ordinal) ? _old : null);
 
         public ValueTask<bool> Follows(string checkout, string newer, string older, CancellationToken cancellationToken) => ValueTask.FromResult(string.CompareOrdinal(older, newer) < 0);
     }
@@ -226,6 +319,7 @@ public sealed class ProveFixTests
     private sealed class Store : IProofStore
     {
         private readonly List<FixProof> _proofs = [];
+        private int _starts;
         private readonly Dictionary<ProofSide, ReadOnlyMemory<byte>> _pictures = [];
 
         public FrozenProofCheck? Held { get; set; }
@@ -238,7 +332,13 @@ public sealed class ProveFixTests
             return ValueTask.FromResult<Result<Unit>>(Unit.Value);
         }
 
-        public ValueTask<Result<FixProof?>> Newest(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(_proofs.LastOrDefault()));
+        public ValueTask<Result<Unit>> Begin(BoardCardId card, DateTimeOffset at, CancellationToken cancellationToken)
+        {
+            _starts++;
+            return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+        }
+
+        public ValueTask<Result<ProofHistory>> History(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult<Result<ProofHistory>>(new ProofHistory([.. _proofs], _starts));
 
         public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken)
         {
@@ -252,7 +352,7 @@ public sealed class ProveFixTests
         }
 
         public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Results.Success<ReadOnlyMemory<byte>?>(_pictures.TryGetValue(side, out var png) ? png : default(ReadOnlyMemory<byte>?)));
+            ValueTask.FromResult(Results.Success(_pictures.TryGetValue(side, out var png) ? png : default(ReadOnlyMemory<byte>?)));
     }
 
     private sealed class Launches : ILaunchViews

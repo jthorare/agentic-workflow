@@ -243,8 +243,9 @@ public sealed class BoardCardSlicesTests
     {
         var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal)).ToList();
 
-        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard", "FinishColumnSkill"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
-        Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
+        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "FreezeProofCheck", "ProveFix", "MoveBoardCard", "FinishColumnSkill"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
+        // 'prove' runs for minutes, so it is a job
+        Assert.All(rows, static r => Assert.Equal(string.Equals(r.Action.Value, "ProveFix", StringComparison.Ordinal) ? (ActionClass.Job, true, false) : (ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
     }
 
     /// <summary>The seat of an ended agent with one waiting message, and what holds it.</summary>

@@ -1,5 +1,4 @@
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Features.Boards.FixProofs;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -14,10 +13,8 @@ internal static class FixProofEndpoints
     {
         _ = group.MapGet("/board-cards/{card}/proof", static async (string card, IService<GetFixProofRequest, GetFixProofResponse> service, CancellationToken ct)
             => (await service.Handle(new GetFixProofRequest(card), ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapGet("/board-cards/{card}/proof/old", static async (string card, IService<GetProofPictureRequest, GetProofPictureResponse> service, CancellationToken ct)
-            => (await service.Handle(new GetProofPictureRequest(card, ProofSide.Old), ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapGet("/board-cards/{card}/proof/new", static async (string card, IService<GetProofPictureRequest, GetProofPictureResponse> service, CancellationToken ct)
-            => (await service.Handle(new GetProofPictureRequest(card, ProofSide.New), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapGet("/board-cards/{card}/proof/{side}", static async (string card, string side, IService<GetProofPictureRequest, GetProofPictureResponse> service, CancellationToken ct)
+            => (await service.Handle(new GetProofPictureRequest(card, side), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 

@@ -50,6 +50,19 @@ public sealed class UiEvidenceProofChecksTests : IDisposable
     }
 
     [Theory]
+    [InlineData(2, "failed", """ "pageStatus":500,"pageProblem":"the page answered 500" """, "the page answered 500")]
+    [InlineData(0, "passed", """ "pageStatus":200,"pageProblem":"the page crashed and shows nothing" """, "crashed")]
+    [InlineData(2, "failed", """ "other":1 """, "doesn't say what the page answered")]
+    public async Task A_step_on_a_page_that_cannot_be_judged_says_nothing(int exit, string status, string page, string why)
+    {
+        var run = await Checks(new FakeToolRunner((_, arguments) => Ran(exit, arguments, status, page: page))).Run(Script, new Uri("http://127.0.0.1:1001/"), _commit, Token);
+
+        Assert.Equal(ProofAnswer.Unknown, run.Answer);
+        Assert.Contains(why, run.Reason, StringComparison.Ordinal);
+        Assert.Equal([2], run.Picture!.Value.ToArray());
+    }
+
+    [Theory]
     [InlineData(4, "ui-evidence: the browser went away", "the browser went away")]
     [InlineData(75, "", "too long")]
     [InlineData(0, "", "can't be read")]
@@ -64,7 +77,7 @@ public sealed class UiEvidenceProofChecksTests : IDisposable
     private UiEvidenceProofChecks Checks(FakeToolRunner runner) => new(new FakeSindriHome(_home.Path), "/opt/ui-evidence", runner, new PassThroughScrubber());
 
     // writes the summary ui-evidence writes: a goto that passes, then a step with 'status' and a picture of its own
-    private static ToolRun Ran(int exit, IReadOnlyList<string> arguments, string status, (string Key, string Value)? changed = null)
+    private static ToolRun Ran(int exit, IReadOnlyList<string> arguments, string status, (string Key, string Value)? changed = null, string page = "\"pageStatus\":200")
     {
         var folder = arguments[2];
         _ = Directory.CreateDirectory(folder);
@@ -74,7 +87,7 @@ public sealed class UiEvidenceProofChecksTests : IDisposable
         {
             ["scriptSha256"] = JsonSerializer.Serialize(FrozenProofCheck.HashOf(Script)),
             ["invocations"] = "[]",
-            ["steps"] = $$"""[{"viewport":"desktop","index":1,"action":"goto","status":"passed","screenshot":"{{folder}}/1.png"},{"viewport":"desktop","index":2,"action":"click","status":"{{status}}","screenshot":"{{folder}}/2.png"}]""",
+            ["steps"] = $$"""[{"viewport":"desktop","index":1,"action":"goto","status":"passed","pageStatus":200,"screenshot":"{{folder}}/1.png"},{"viewport":"desktop","index":2,"action":"click","status":"{{status}}",{{page}},"screenshot":"{{folder}}/2.png"}]""",
         };
         if (changed is { } other)
         {

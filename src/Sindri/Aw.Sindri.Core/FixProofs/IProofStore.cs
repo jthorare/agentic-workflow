@@ -18,11 +18,18 @@ public interface IProofStore
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Freeze(FrozenProofCheck check, CancellationToken cancellationToken);
 
-    /// <summary>The card's newest proof.</summary>
+    /// <summary>Notes that the card's check starts now, before any of its runs.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="at">Now.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Begin(BoardCardId card, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>The card's proofs and how often its check was started.</summary>
     /// <param name="card">The card.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The proof, or null when it has none.</returns>
-    public ValueTask<Result<FixProof?>> Newest(BoardCardId card, CancellationToken cancellationToken);
+    /// <returns>The history, empty for a card without one.</returns>
+    public ValueTask<Result<ProofHistory>> History(BoardCardId card, CancellationToken cancellationToken);
 
     /// <summary>Adds a proof; older ones stay as they are.</summary>
     /// <param name="proof">The proof.</param>

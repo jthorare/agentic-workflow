@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Aw.Kernel;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Infrastructure.FixProofs;
 
 /// <summary>
 /// <see cref="IProofStore"/> as owner-only files: <c language="text">$AW_SINDRI_HOME/proofs/cards/&lt;card&gt;/check.json</c> is the card's check, <c language="text">proofs.jsonl</c> holds a line per
-/// proof with the newest last, and <c language="text">old.png</c> and <c language="text">new.png</c> are the newest proof's pictures. A proof's line is written after its pictures.
+/// proof with the newest last, <c language="text">starts</c> a line per start, and <c language="text">old.png</c> and <c language="text">new.png</c> are the newest proof's pictures. A proof's line is written after its pictures.
 /// </summary>
 /// <param name="home">Sindri's home.</param>
 internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposable
@@ -36,7 +37,15 @@ internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposabl
         }, cancellationToken);
     }
 
-    public ValueTask<Result<FixProof?>> Newest(BoardCardId card, CancellationToken cancellationToken) => Try(() => Last(card, cancellationToken), cancellationToken);
+    public ValueTask<Result<Unit>> Begin(BoardCardId card, DateTimeOffset at, CancellationToken cancellationToken) => Try<Unit>(async () =>
+    {
+        var folder = FolderOf(card);
+        OwnerOnly.EnsureDirectory(folder);
+        await OwnerOnly.Append(Path.Combine(folder, "starts"), Encoding.UTF8.GetBytes(at.ToString("O", CultureInfo.InvariantCulture) + "\n"), cancellationToken).ConfigureAwait(false);
+        return Unit.Value;
+    }, cancellationToken);
+
+    public ValueTask<Result<ProofHistory>> History(BoardCardId card, CancellationToken cancellationToken) => Try(() => All(card, cancellationToken), cancellationToken);
 
     public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken)
     {
@@ -58,14 +67,14 @@ internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposabl
 
     public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, CancellationToken cancellationToken) => Try(async () =>
     {
-        var newest = await Last(card, cancellationToken).ConfigureAwait(false);
-        if (newest.IsError)
+        var kept = await All(card, cancellationToken).ConfigureAwait(false);
+        if (kept.IsError)
         {
-            return newest.Error;
+            return kept.Error;
         }
 
         // why: a picture of an earlier proof may still lie there
-        var bytes = newest.Value?.Pictures.Contains(side) == true ? await Bytes(PictureOf(FolderOf(card), side), cancellationToken).ConfigureAwait(false) : null;
+        var bytes = kept.Value.Newest?.Pictures.Contains(side) == true ? await Bytes(PictureOf(FolderOf(card), side), cancellationToken).ConfigureAwait(false) : null;
         return Results.Success(bytes is null ? default(ReadOnlyMemory<byte>?) : new ReadOnlyMemory<byte>(bytes));   // why default: a bare null turns into an empty picture
     }, cancellationToken);
 
@@ -83,14 +92,27 @@ internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposabl
         }
 
         var parsed = AwJson.Deserialize<T>(bytes, _json);
-        return parsed.IsError ? SindriErrors.ProofStoreUnusable.With(parsed.Error.Message) : Results.Success<T?>(parsed.Value);
+        return parsed.IsError ? SindriErrors.ProofStoreUnusable.With(parsed.Error.Message) : parsed.Value;
     }
 
-    private async ValueTask<Result<FixProof?>> Last(BoardCardId card, CancellationToken cancellationToken)
+    private static async ValueTask<string[]> Lines(string path, CancellationToken cancellationToken) =>
+        File.Exists(path) ? [.. (await File.ReadAllLinesAsync(path, cancellationToken).ConfigureAwait(false)).Where(static l => l.Length > 0)] : [];
+
+    private async ValueTask<Result<ProofHistory>> All(BoardCardId card, CancellationToken cancellationToken)
     {
-        var path = Path.Combine(FolderOf(card), "proofs.jsonl");
-        var line = File.Exists(path) ? (await File.ReadAllLinesAsync(path, cancellationToken).ConfigureAwait(false)).LastOrDefault(static l => l.Length > 0) : null;
-        return Parse<FixProof>(line is null ? null : Encoding.UTF8.GetBytes(line));
+        List<FixProof> proofs = [];
+        foreach (var line in await Lines(Path.Combine(FolderOf(card), "proofs.jsonl"), cancellationToken).ConfigureAwait(false))
+        {
+            var proof = Parse<FixProof>(Encoding.UTF8.GetBytes(line));
+            if (proof.IsError)
+            {
+                return proof.Error;
+            }
+
+            proofs.Add(proof.Value!);   // why: a line is never a missing file
+        }
+
+        return new ProofHistory(proofs, (await Lines(Path.Combine(FolderOf(card), "starts"), cancellationToken).ConfigureAwait(false)).Length);
     }
 
     private async ValueTask<Result<T>> Try<T>(Func<ValueTask<Result<T>>> work, CancellationToken cancellationToken)

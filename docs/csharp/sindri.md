@@ -1618,8 +1618,9 @@ MCP tool takes a verdict.
    script can't sign in.
 2. Hand it in with `sindri board card proof-check <card> --file <path>`. Sindri keeps a copy with its SHA-256. Another script
    starts over.
-3. Run `sindri board card prove <card>`. The new commit is the head of the card's newest worktree. The old commit is where that
-   branch left `origin/HEAD`, or the one you name with `--old`.
+3. Run `sindri board card prove <card>`. The new commit is the head of the card's pull request. A card without one uses
+   the commit of its newest worktree. The old commit is where the repair left the branch it goes into, as the forge knows that
+   branch. You can name another one with `--old`.
 4. Read the result with `sindri board card proof <card>`, or on the card. The exit code is 0 only for a "fixed" that is up to date.
 
 | Verdict | When |
@@ -1631,12 +1632,22 @@ MCP tool takes a verdict.
 | can't tell | A run says nothing. The reason names the commit and the step. |
 
 A run says nothing when the app doesn't start, when a step can't be made, when the `goto` misses its page, or when a model had to
-guess a step's target. Sindri stops at the first such run.
+guess a step's target. It also says nothing when a page answers with an error status, or crashes and shows nothing. Sindri stops at the first such run.
+
+The card shows what was checked, how often, and which two commits.
 
 A proof belongs to one check and one commit. It is out of date after the next commit or a changed check. Sindri works that out at
-each read. The files are in `$AW_SINDRI_HOME/proofs/cards/<card>/`: `check.json`, `proofs.jsonl`, `old.png` and `new.png`.
+each read. The commit is the pull request's head when the card has one. The files are in `$AW_SINDRI_HOME/proofs/cards/<card>/`: `check.json`, `proofs.jsonl`, `starts`, `old.png` and `new.png`.
 
 `IProofApps` starts the app of a commit. Its adapter comes with issue 7047. Until then a proof ends with `SND-PROOF-003`.
+
+The sample page tests (`SampleAppProofTests`) need `ui-evidence` and its browser, so GitHub skips them. Run them on your computer
+before a push, with a `ui-evidence` built from the same commit:
+
+```bash
+dotnet build src/Evidence/Aw.Evidence.Host
+AW_UI_EVIDENCE_BIN="$PWD/artifacts/bin/Aw.Evidence.Host/debug/ui-evidence" dotnet test --project tests/Aw.Sindri.Tests --filter-class "*.SampleAppProofTests"
+```
 
 ## Waking a card's agent
 

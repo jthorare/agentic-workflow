@@ -89,6 +89,19 @@ public sealed class ProofRulesTests
     private static IEnumerable<ProofRun> Runs(ProofSide side, string answers) => answers.Select((a, i) =>
         new ProofRun(side, i + 1, a == 'P' ? ProofAnswer.Passed : a == 'F' ? ProofAnswer.Failed : ProofAnswer.Unknown, a == 'P' ? null : "why"));
 
+    [Theory]
+    [InlineData("goto:passed click:failed")]
+    [InlineData("goto:passed click:passed")]
+    public void A_page_that_cannot_be_judged_is_no_fail_and_no_pass(string steps)
+    {
+        var made = Steps("desktop", steps);
+        made[1] = made[1] with { PageProblem = "the page answered 500" };
+
+        var (answer, reason) = ProofRules.Read(made);
+
+        Assert.Equal((ProofAnswer.Unknown, "step 2 (click, desktop): the page answered 500"), (answer, reason));
+    }
+
     private static ProofStep[] Steps(string viewport, string steps) =>
         [.. steps.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select((s, i) => new ProofStep(viewport, i + 1, s.Split(':')[0], s.Split(':')[1]))];
 }

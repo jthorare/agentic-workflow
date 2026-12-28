@@ -53,14 +53,15 @@ public sealed class CliCardProofVerbsTests : IDisposable
     [InlineData(ProofVerdict.CantTell, ProofAge.CheckChanged, 1, "can't tell (out of date: the check was changed)  why")]
     public async Task Only_a_current_fixed_ends_with_0(ProofVerdict verdict, ProofAge age, int exit, string line)
     {
-        var proof = new FixProof(BoardCardId.From(Card), new string('d', 64), new string('a', 40), new string('b', 40), KnownInstants.Epoch, verdict, "why", [new ProofRun(ProofSide.Old, 1, ProofAnswer.Failed, "step 2")], []);
-        var api = new RoutedApi().OnRaw($"/sindri/board-cards/{Card}/proof", HttpStatusCode.OK, Json(new GetFixProofResponse(proof.CheckHash, proof, age)));
+        var proof = new FixProof(BoardCardId.From(Card), new string('d', 64), new string('a', 40), new string('b', 40), KnownInstants.Epoch, verdict, "why", [new ProofRun(ProofSide.Old, 1, ProofAnswer.Failed, "step 2")], []) { Steps = ["1. Open /."], OldNamedBy = "session:cli" };
+        var api = new RoutedApi().OnRaw($"/sindri/board-cards/{Card}/proof", HttpStatusCode.OK, Json(new GetFixProofResponse(proof.CheckHash, proof.Steps, proof, age, new ProofTally(3, 1, 1, 0))));
 
         var code = await Run(api, "card", "proof", Card);
 
         Assert.Equal(exit, code);
         Assert.StartsWith(line, _out.ToString(), StringComparison.Ordinal);
         Assert.Contains("old 1  fails  step 2", _out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("old commit named by hand by session:cli\n  1. Open /.\nchecked 3 times, 1 with another verdict (1 on these two commits), 0 without a verdict\n", _out.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]

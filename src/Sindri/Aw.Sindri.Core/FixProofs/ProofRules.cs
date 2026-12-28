@@ -39,6 +39,12 @@ public static class ProofRules
             return (ProofAnswer.Unknown, "the run has no steps");
         }
 
+        // why before the statuses: on an error page a step can miss, and hold, for a reason that has nothing to do with the fault
+        if (steps.FirstOrDefault(static s => s.PageProblem is not null) is { } lost)
+        {
+            return (ProofAnswer.Unknown, Place(lost) + ": " + lost.PageProblem);
+        }
+
         // why only the first: ui-evidence makes every step whatever an earlier one did, so what follows a miss is its consequence
         var misses = steps.GroupBy(static s => s.Viewport, StringComparer.Ordinal).Select(static g => g.FirstOrDefault(static s => !Is(s.Status, "passed"))).OfType<ProofStep>().Select(Miss).ToList();
         return misses.Count == 0 ? (ProofAnswer.Passed, null)
@@ -48,11 +54,13 @@ public static class ProofRules
 
     private static (ProofAnswer Answer, string? Reason) Miss(ProofStep step)
     {
-        var place = string.Create(CultureInfo.InvariantCulture, $"step {step.Index} ({step.Action}, {step.Viewport})");
+        var place = Place(step);
         return !Is(step.Status, "failed") ? (ProofAnswer.Unknown, place + " could not be made")
             : Is(step.Action, "goto") ? (ProofAnswer.Unknown, place + " did not find its page")
             : (ProofAnswer.Failed, place + " did not show what the check expects");
     }
+
+    private static string Place(ProofStep step) => string.Create(CultureInfo.InvariantCulture, $"step {step.Index} ({step.Action}, {step.Viewport})");
 
     private static ProofFinding Of(int before, int after) => (before, after) switch
     {

@@ -34,8 +34,8 @@ internal sealed class FreezeProofCheckService(ICallerContextAccessor callers, IB
             return card.Error;
         }
 
-        var check = FrozenProofCheck.Of(card.Value, request.Script, clock.GetUtcNow(), caller.Value.Actor);
-        var held = await store.Check(card.Value, cancellationToken).ConfigureAwait(false);
+        var check = FrozenProofCheck.Of(card.Value.Id, request.Script, clock.GetUtcNow(), caller.Value.Actor);
+        var held = await store.Check(card.Value.Id, cancellationToken).ConfigureAwait(false);
         if (held.IsError)
         {
             return held.Error;

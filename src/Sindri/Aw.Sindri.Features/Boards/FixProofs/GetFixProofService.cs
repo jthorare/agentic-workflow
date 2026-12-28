@@ -9,8 +9,9 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="cards">The cards.</param>
 /// <param name="store">The checks and proofs.</param>
 /// <param name="places">Where the card's work is.</param>
-/// <param name="commits">Reads the card's commit.</param>
-internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, CardWorkplaces places, IProofCommits commits) : IService<GetFixProofRequest, GetFixProofResponse>
+/// <param name="commits">Reads the worktree's commit.</param>
+/// <param name="pulls">What is stored of the card's pull request.</param>
+internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, CardWorkplaces places, IProofCommits commits, ProofPulls pulls) : IService<GetFixProofRequest, GetFixProofResponse>
 {
     public async ValueTask<Result<GetFixProofResponse>> Handle(GetFixProofRequest request, CancellationToken cancellationToken)
     {
@@ -21,30 +22,45 @@ internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, C
             return card.Error;
         }
 
-        var check = await store.Check(card.Value, cancellationToken).ConfigureAwait(false);
+        var check = await store.Check(card.Value.Id, cancellationToken).ConfigureAwait(false);
         if (check.IsError)
         {
             return check.Error;
         }
 
-        var newest = await store.Newest(card.Value, cancellationToken).ConfigureAwait(false);
-        if (newest.IsError)
+        var history = await store.History(card.Value.Id, cancellationToken).ConfigureAwait(false);
+        if (history.IsError)
         {
-            return newest.Error;
+            return history.Error;
         }
 
-        if (newest.Value is not { } proof)
+        return await Answer(card.Value, check.Value, history.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<GetFixProofResponse>> Answer(BoardCardRow card, FrozenProofCheck? check, ProofHistory history, CancellationToken cancellationToken)
+    {
+        var words = check is null ? [] : ProofWords.Of(check.Script);
+        var tally = history is { Starts: 0, Proofs.Count: 0 } ? null : ProofTally.Of(history);
+        if (history.Newest is not { } proof)
         {
-            return new GetFixProofResponse(check.Value?.Hash, Proof: null, Age: null);
+            return new GetFixProofResponse(check?.Hash, words, Proof: null, Age: null, tally);
         }
 
-        var place = await places.Of(card.Value, cancellationToken).ConfigureAwait(false);
-        if (place.IsError)
+        var head = await Head(card, proof, cancellationToken).ConfigureAwait(false);
+        return head.IsError ? head.Error : new GetFixProofResponse(check?.Hash, words, proof, proof.AgeAt(check?.Hash, head.Value), tally);
+    }
+
+    // the card's commit now: the pull request's head when there is one, else the worktree's commit; null when nothing says it
+    private async ValueTask<Result<string?>> Head(BoardCardRow card, FixProof proof, CancellationToken cancellationToken)
+    {
+        if (card.PrimaryPr is { } pr)
         {
-            return place.Error;
+            // why the time: the proof asked the forge itself, so a record from before it is the older news
+            return Results.Success(await pulls.Stored(pr, cancellationToken).ConfigureAwait(false) is { } known ? known.At < proof.At ? proof.NewCommit : known.Head : null);
         }
 
-        var head = place.Value is { } found ? await commits.Find(found.Folder, "HEAD", cancellationToken).ConfigureAwait(false) : null;
-        return new GetFixProofResponse(check.Value?.Hash, proof, proof.AgeAt(check.Value?.Hash, head));
+        var place = await places.Of(card.Id, cancellationToken).ConfigureAwait(false);
+        return place.IsError ? place.Error
+            : Results.Success(place.Value is { } found ? await commits.Find(found.Folder, "HEAD", cancellationToken).ConfigureAwait(false) : null);
     }
 }

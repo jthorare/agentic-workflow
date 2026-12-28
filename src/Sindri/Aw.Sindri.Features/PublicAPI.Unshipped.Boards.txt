@@ -303,19 +303,17 @@ Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Age.get -> Aw.Sindri.Cor
 Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Age.init -> void
 Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.CheckHash.get -> string?
 Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.CheckHash.init -> void
-Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Deconstruct(out string? CheckHash, out Aw.Sindri.Core.FixProofs.FixProof? Proof, out Aw.Sindri.Core.FixProofs.ProofAge? Age) -> void
 Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Equals(Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse? other) -> bool
-Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.GetFixProofResponse(string? CheckHash, Aw.Sindri.Core.FixProofs.FixProof? Proof, Aw.Sindri.Core.FixProofs.ProofAge? Age) -> void
 Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Proof.get -> Aw.Sindri.Core.FixProofs.FixProof?
 Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Proof.init -> void
 Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest
 Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest!
 Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Card.get -> string!
 Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Card.init -> void
-Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Deconstruct(out string! Card, out Aw.Sindri.Core.FixProofs.ProofSide Side) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Deconstruct(out string! Card, out string! Side) -> void
 Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Equals(Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest? other) -> bool
-Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.GetProofPictureRequest(string! Card, Aw.Sindri.Core.FixProofs.ProofSide Side) -> void
-Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Side.get -> Aw.Sindri.Core.FixProofs.ProofSide
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.GetProofPictureRequest(string! Card, string! Side) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Side.get -> string!
 Aw.Sindri.Features.Boards.FixProofs.GetProofPictureRequest.Side.init -> void
 Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse
 Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse.<Clone>$() -> Aw.Sindri.Features.Boards.FixProofs.GetProofPictureResponse!
@@ -410,3 +408,9 @@ static Aw.Sindri.Features.Boards.FinishColumnSkillRequest.operator !=(Aw.Sindri.
 static Aw.Sindri.Features.Boards.FinishColumnSkillRequest.operator ==(Aw.Sindri.Features.Boards.FinishColumnSkillRequest? left, Aw.Sindri.Features.Boards.FinishColumnSkillRequest? right) -> bool
 static Aw.Sindri.Features.Boards.FinishColumnSkillResponse.operator !=(Aw.Sindri.Features.Boards.FinishColumnSkillResponse? left, Aw.Sindri.Features.Boards.FinishColumnSkillResponse? right) -> bool
 static Aw.Sindri.Features.Boards.FinishColumnSkillResponse.operator ==(Aw.Sindri.Features.Boards.FinishColumnSkillResponse? left, Aw.Sindri.Features.Boards.FinishColumnSkillResponse? right) -> bool
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Check.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Check.init -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Deconstruct(out string? CheckHash, out System.Collections.Generic.IReadOnlyList<string!>! Check, out Aw.Sindri.Core.FixProofs.FixProof? Proof, out Aw.Sindri.Core.FixProofs.ProofAge? Age, out Aw.Sindri.Core.FixProofs.ProofTally? Tally) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.GetFixProofResponse(string? CheckHash, System.Collections.Generic.IReadOnlyList<string!>! Check, Aw.Sindri.Core.FixProofs.FixProof? Proof, Aw.Sindri.Core.FixProofs.ProofAge? Age, Aw.Sindri.Core.FixProofs.ProofTally? Tally) -> void
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Tally.get -> Aw.Sindri.Core.FixProofs.ProofTally?
+Aw.Sindri.Features.Boards.FixProofs.GetFixProofResponse.Tally.init -> void

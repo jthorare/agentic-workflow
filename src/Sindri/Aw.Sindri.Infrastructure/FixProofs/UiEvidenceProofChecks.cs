@@ -73,11 +73,14 @@ internal sealed class UiEvidenceProofChecks(ISindriHome home, string? binary, IT
             return Silent("a model had to guess a step's target");
         }
 
-        var steps = Items(root, "steps").Select(static s => (Step: new ProofStep(Text(s, "viewport") ?? string.Empty, Number(s, "index"), Text(s, "action") ?? string.Empty, Text(s, "status") ?? string.Empty), Shot: Text(s, "screenshot"))).ToList();
+        var steps = Items(root, "steps").Select(static s => (Step: new ProofStep(Text(s, "viewport") ?? string.Empty, Number(s, "index"), Text(s, "action") ?? string.Empty, Text(s, "status") ?? string.Empty) { PageProblem = PageProblem(s) }, Shot: Text(s, "screenshot"))).ToList();
         var (answer, reason) = ProofRules.Read([.. steps.Select(static s => s.Step)]);
-        var shot = steps.Find(static s => !string.Equals(s.Step.Status, "passed", StringComparison.Ordinal)).Shot ?? steps.LastOrDefault().Shot;
+        var shot = steps.Find(static s => s.Step.PageProblem is not null || !string.Equals(s.Step.Status, "passed", StringComparison.Ordinal)).Shot ?? steps.LastOrDefault().Shot;
         return new ProofCheckRun(answer, reason, await Picture(output, shot, cancellationToken).ConfigureAwait(false));
     }
+
+    // why a missing status is a problem: a ui-evidence that doesn't report it would let an error page pass for the app
+    private static string? PageProblem(JsonElement step) => Text(step, "pageProblem") ?? (Number(step, "pageStatus") == 0 ? "ui-evidence doesn't say what the page answered" : null);
 
     // why only the file's name: the picture has to come from this run's own folder
     private static async ValueTask<ReadOnlyMemory<byte>?> Picture(string output, string? shot, CancellationToken cancellationToken)

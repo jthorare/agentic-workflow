@@ -17,13 +17,11 @@ public sealed class GitProofCommitsTests
         using var repo = await TempGitRepo.Create(commits: 2);
         var newer = await repo.Git("rev-parse", "HEAD");
         var older = await repo.Git("rev-parse", "HEAD~1");
-        _ = await repo.Git("update-ref", "refs/remotes/origin/main", older);
-        _ = await repo.Git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
         var commits = new GitProofCommits(new ProcessToolRunner());
 
         Assert.Equal(newer, await commits.Find(repo.Path, "HEAD", Token));
         Assert.Equal(older, await commits.Find(repo.Path, older[..10], Token));
-        Assert.Equal(older, await commits.Start(repo.Path, newer, Token));
+        Assert.Equal(older, await commits.Start(repo.Path, newer, older, Token));
         Assert.True(await commits.Follows(repo.Path, newer, older, Token));
         Assert.False(await commits.Follows(repo.Path, older, newer, Token));
     }
@@ -39,6 +37,6 @@ public sealed class GitProofCommitsTests
         var commits = new GitProofCommits(new ProcessToolRunner());
 
         Assert.Null(await commits.Find(repo.Path, commit, Token));
-        Assert.Null(await commits.Start(repo.Path, commit, Token));
+        Assert.Null(await commits.Start(repo.Path, commit, commit, Token));
     }
 }

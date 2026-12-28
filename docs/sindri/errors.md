@@ -47,7 +47,7 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-BOARD-409` | A board with that name already reads that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
 | `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. |
 | `SND-PROOF-001` | The script can't be a check: it is not a JSON object, is over 64 KB, names a key twice, signs in, or has no step after its `goto`. | Correct the script and hand it in again. |
-| `SND-PROOF-002` | There are no two commits to compare. | Commit the repair in the card's worktree, or name the old commit with `--old`. |
+| `SND-PROOF-002` | There are no two commits to compare. | Commit the repair, run `git fetch` in the card's worktree, or name the old commit with `--old`. |
 | `SND-PROOF-003` | Sindri can't start this repo's app yet. | Wait for issue 7047. No proof was written. |
 | `SND-PROOF-004` | The app of one commit did not start. The proof then says "can't tell". | Read the reason on the card and correct the app's start. |
 | `SND-PROOF-005` | The checks and proofs can't be read or written. | Check `$AW_SINDRI_HOME/proofs`. |

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -85,12 +86,14 @@ internal static class BoardWriteScenarios
     private static async Task<string> Proved(GoldenHost host, (string Name, string Value)[] human, CancellationToken ct)
     {
         var store = host.App.Services.GetRequiredService<IProofStore>();
-        var check = FrozenProofCheck.Of(_card, """{"steps":[]}""", KnownInstants.Epoch, "agent");
+        var check = FrozenProofCheck.Of(_card, """{"viewports":["desktop"],"steps":[{"action":"goto","target":"/","expectedState":{"kind":"testid-visible","testId":"save"}},{"action":"click","target":"save","expectedState":{"kind":"text-visible","text":"Saved"}}]}""", KnownInstants.Epoch, "agent");
         Assert.True((await store.Freeze(check, ct)).IsSuccess);
         ProofRun[] runs = [new(ProofSide.Old, 1, ProofAnswer.Failed, "step 2 (click, desktop) did not show what the check expects"), new(ProofSide.New, 1, ProofAnswer.Passed, Reason: null)];
-        var proof = new FixProof(_card, check.Hash, new string('a', 40), new string('b', 40), KnownInstants.Epoch, ProofVerdict.CantTell, "The check needs 3 runs on each commit", runs, [ProofSide.Old]);
+        var proof = new FixProof(_card, check.Hash, new string('a', 40), new string('b', 40), KnownInstants.Epoch, ProofVerdict.CantTell, "The check needs 3 runs on each commit", runs, [ProofSide.Old]) { Steps = ProofWords.Of(check.Script), OldNamedBy = "session:cli" };
+        Assert.True((await store.Begin(_card, KnownInstants.Epoch, ct)).IsSuccess);
         Assert.True((await store.Add(proof, new Dictionary<ProofSide, ReadOnlyMemory<byte>> { [ProofSide.Old] = new byte[] { 1 } }, ct)).IsSuccess);
         Assert.Contains("AQ==", (await host.Http.Ask(Get($"/sindri/board-cards/{_card.Value}/proof/old", human))).Body, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, (await host.Http.Ask(Get($"/sindri/board-cards/{_card.Value}/proof/other", human))).Status);
         return (await host.Http.Ask(Get($"/sindri/board-cards/{_card.Value}/proof", human))).Body;
     }
 

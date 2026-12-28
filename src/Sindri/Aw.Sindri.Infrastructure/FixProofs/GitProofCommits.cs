@@ -20,10 +20,10 @@ internal sealed class GitProofCommits(IToolRunner runner) : IProofCommits
             : null);
     }
 
-    public ValueTask<string?> Start(string checkout, string commit, CancellationToken cancellationToken)
+    public ValueTask<string?> Start(string checkout, string commit, string other, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(checkout);
-        return ValueTask.FromResult(IsSha(commit) ? Sha(Git(checkout, cancellationToken, "merge-base", commit, "refs/remotes/origin/HEAD")) : null);
+        return ValueTask.FromResult(IsSha(commit) && IsSha(other) ? Sha(Git(checkout, cancellationToken, "merge-base", commit, other)) : null);
     }
 
     public ValueTask<bool> Follows(string checkout, string newer, string older, CancellationToken cancellationToken)
@@ -39,7 +39,7 @@ internal sealed class GitProofCommits(IToolRunner runner) : IProofCommits
     // what git printed, or null when it did not end with 0
     private string? Git(string checkout, CancellationToken cancellationToken, params string[] arguments)
     {
-        var run = runner.Run("git", ["-C", checkout, .. arguments], _timeout, options: null, cancellationToken);
+        var run = runner.Run("git", ["--no-replace-objects", "-C", checkout, .. arguments], _timeout, options: null, cancellationToken);
         return run is { Outcome: ToolOutcome.Exited, ExitCode: 0 } ? run.Output : null;
     }
 }

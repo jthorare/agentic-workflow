@@ -27,7 +27,9 @@ public sealed class FileProofStoreTests : IDisposable
         using (var store = new FileProofStore(new FakeSindriHome(_home.Path)))
         {
             Assert.Null((await store.Check(_card, Token)).Value);
-            Assert.Null((await store.Newest(_card, Token)).Value);
+            Assert.Equal(0, (await store.History(_card, Token)).Value.Starts);
+            Assert.True((await store.Begin(_card, KnownInstants.Epoch, Token)).IsSuccess);
+            Assert.True((await store.Begin(_card, KnownInstants.Epoch, Token)).IsSuccess);
             Assert.True((await store.Freeze(check, Token)).IsSuccess);
             Assert.True((await store.Add(first, new Dictionary<ProofSide, ReadOnlyMemory<byte>> { [ProofSide.Old] = new byte[] { 1 }, [ProofSide.New] = new byte[] { 2 } }, Token)).IsSuccess);
             Assert.True((await store.Add(second, new Dictionary<ProofSide, ReadOnlyMemory<byte>> { [ProofSide.New] = new byte[] { 3 } }, Token)).IsSuccess);
@@ -35,10 +37,12 @@ public sealed class FileProofStoreTests : IDisposable
 
         using var next = new FileProofStore(new FakeSindriHome(_home.Path));
         Assert.Equal(check, (await next.Check(_card, Token)).Value);
-        Assert.Equivalent(second, (await next.Newest(_card, Token)).Value, strict: true);
+        var history = (await next.History(_card, Token)).Value;
+        Assert.Equal((2, 2), (history.Proofs.Count, history.Starts));
+        Assert.Equivalent(second, history.Newest, strict: true);
         Assert.Equal([3], (await next.Picture(_card, ProofSide.New, Token)).Value!.Value.ToArray());
         Assert.Null((await next.Picture(_card, ProofSide.Old, Token)).Value);
-        Assert.Null((await next.Newest(BoardCardId.From("crd-b"), Token)).Value);
+        Assert.Null((await next.History(BoardCardId.From("crd-b"), Token)).Value.Newest);
     }
 
     [Fact]
@@ -49,9 +53,9 @@ public sealed class FileProofStoreTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(folder, "proofs.jsonl"), "{\n", Token);
         using var store = new FileProofStore(new FakeSindriHome(_home.Path));
 
-        Assert.Equal("SND-PROOF-005", (await store.Newest(_card, Token)).Error.Code);
+        Assert.Equal("SND-PROOF-005", (await store.History(_card, Token)).Error.Code);
     }
 
     private static FixProof Proof(string reason, IReadOnlyList<ProofSide> pictures) =>
-        new(_card, new string('d', 64), new string('a', 40), new string('b', 40), KnownInstants.Epoch, ProofVerdict.Fixed, reason, [new ProofRun(ProofSide.Old, 1, ProofAnswer.Failed, "step 2")], pictures);
+        new(_card, new string('d', 64), new string('a', 40), new string('b', 40), KnownInstants.Epoch, ProofVerdict.Fixed, reason, [new ProofRun(ProofSide.Old, 1, ProofAnswer.Failed, "step 2")], pictures) { Steps = ["1. Open /"], OldNamedBy = "human:cli" };
 }

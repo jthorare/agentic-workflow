@@ -88,11 +88,17 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
     {
         if (read.Proof is not { } proof)
         {
-            return read.CheckHash is null ? "no check\n" : $"check {read.CheckHash[..12]}, not run yet\n";
+            return read.CheckHash is null ? "no check\n" : $"check {read.CheckHash[..12]}, no verdict yet\n{Lines(read.Check)}{Tally(read.Tally)}";
         }
 
         var text = new StringBuilder().AppendLine(CultureInfo.InvariantCulture, $"{Word(proof.Verdict)}{Age(read.Age)}  {proof.Reason}");
         _ = text.AppendLine(CultureInfo.InvariantCulture, $"old {proof.OldCommit[..12]}  new {proof.NewCommit[..12]}  check {proof.CheckHash[..12]}  {proof.At:u}");
+        if (proof.OldNamedBy is { } by)
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture, $"old commit named by hand by {by}");
+        }
+
+        _ = text.Append(Lines(proof.Steps)).Append(Tally(read.Tally));
         foreach (var run in proof.Runs)
         {
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {(run.Side == ProofSide.Old ? "old" : "new")} {run.Number}  {Word(run.Answer)}{(run.Reason is { } reason ? "  " + reason : string.Empty)}");
@@ -100,6 +106,11 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
 
         return text.ToString();
     }
+
+    private static string Lines(IReadOnlyList<string> steps) => string.Concat(steps.Select(static s => "  " + s + "\n"));
+
+    private static string Tally(ProofTally? tally) =>
+        tally is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"checked {tally.Times} times, {tally.Others} with another verdict ({tally.OthersHere} on these two commits), {tally.WithoutVerdict} without a verdict\n");
 
     private static string Word(ProofVerdict verdict) => verdict switch
     {
