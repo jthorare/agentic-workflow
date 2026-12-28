@@ -5,6 +5,7 @@ using Aw.Kernel.Ids;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Infrastructure.Ledger;
+using Microsoft.Data.Sqlite;
 
 namespace Aw.Sindri.Infrastructure.Remote;
 
@@ -15,7 +16,7 @@ namespace Aw.Sindri.Infrastructure.Remote;
 /// <param name="database">The ledger file.</param>
 /// <param name="ids">Makes device and code row ids.</param>
 /// <param name="clock">Stamps the rows and decides expiry.</param>
-internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenerator ids, TimeProvider clock) : IPairedDeviceStore
+internal sealed partial class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenerator ids, TimeProvider clock) : IPairedDeviceStore
 {
     private static readonly TimeSpan _keepCodes = TimeSpan.FromDays(1);
 
@@ -136,18 +137,18 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
     }
 
     public async ValueTask<Result<IReadOnlyList<PairedDevice>>> Devices(CancellationToken cancellationToken) =>
-        await Read(new SqlStatement(PairedDeviceSql.SelectDevice + " ORDER BY paired_at DESC, id DESC"), PairedDeviceSql.DeviceMapper.Instance, cancellationToken).ConfigureAwait(false);
+        await ReadDevices(" ORDER BY paired_at DESC, id DESC", bind: null, cancellationToken).ConfigureAwait(false);
 
     public async ValueTask<Result<PairedDevice?>> FindByToken(string tokenHash, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
-        var rows = await Read(new SqlStatement(PairedDeviceSql.SelectDevice + " WHERE token_hash = $hash", c => c.Bind("$hash", tokenHash)), PairedDeviceSql.DeviceMapper.Instance, cancellationToken).ConfigureAwait(false);
+        var rows = await ReadDevices(" WHERE token_hash = $hash", c => c.Bind("$hash", tokenHash), cancellationToken).ConfigureAwait(false);
         return rows.IsError ? rows.Error : Results.Success(rows.Value.Count == 0 ? null : rows.Value[0]);
     }
 
     public async ValueTask<Result<bool>> IsLive(DeviceId id, CancellationToken cancellationToken)
     {
-        var rows = await Read(ById(id), PairedDeviceSql.DeviceMapper.Instance, cancellationToken).ConfigureAwait(false);
+        var rows = await ReadDevices(" WHERE id = $id", c => c.Bind("$id", id.Value), cancellationToken).ConfigureAwait(false);
         return rows.IsError ? rows.Error : rows.Value.Count == 1 && rows.Value[0].LiveAt(clock.GetUtcNow());
     }
 
@@ -187,10 +188,10 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
                 return committed.IsError ? LedgerDatabase.Translate(committed.Error) : found.Value[0];
             }
 
-            var write = new SqlStatement("UPDATE paired_devices SET revoked_at = $now, revoked_by = $by WHERE id = $id AND revoked_at IS NULL",
+            var write = new SqlStatement(PairedDeviceSql.Revoke,
                 c => c.Bind("$now", PairedDeviceSql.Stamp(now)).Bind("$by", actor).Bind("$id", id.Value), $"paired device {id.Value}");
             var written = await LeaseReads.WriteAndCommit(begun.Value, write, cancellationToken).ConfigureAwait(false);
-            return written.IsError ? written.Error : found.Value[0] with { RevokedAt = now, RevokedBy = actor };
+            return written.IsError ? written.Error : found.Value[0] with { RevokedAt = now, RevokedBy = actor, Notifications = false };
         }
     }
 
@@ -210,6 +211,18 @@ internal sealed class SqlitePairedDeviceStore(LedgerDatabase database, IIdGenera
                 c => c.Bind("$now", PairedDeviceSql.Stamp(now)).Bind("$id", id.Value).Bind("$cutoff", PairedDeviceSql.Stamp(now - RemoteSecrets.DeviceIdle)), $"paired device {id.Value}");
             return await LeaseReads.WriteAndCommit(begun.Value, write, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private async ValueTask<Result<IReadOnlyList<PairedDevice>>> ReadDevices(string tail, Action<SqliteCommand>? bind, CancellationToken cancellationToken)
+    {
+        var schema = await database.Schema(cancellationToken).ConfigureAwait(false);
+        if (schema.IsError)
+        {
+            return schema.Error;
+        }
+
+        var select = schema.Value.Applied < LedgerDatabase.PushAddressVersion ? PairedDeviceSql.SelectDeviceWithoutPush : PairedDeviceSql.SelectDevice;
+        return await Read(new SqlStatement(select + tail, bind), PairedDeviceSql.DeviceMapper.Instance, cancellationToken).ConfigureAwait(false);
     }
 
     // why: a code made before an off or a revoke must not pair a device after it

@@ -15,6 +15,9 @@ public sealed record PairedDevice(DeviceId Id, string Name, DateTimeOffset Paire
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PairedBy { get; init; }
 
+    /// <summary>Gets whether the device gave an address for Apple's notifications. The address itself stays in the store.</summary>
+    public bool Notifications { get; init; }
+
     /// <summary>Gets when the pairing ends unless the device is used before then: <see cref="RemoteSecrets.DeviceIdle"/> after its last use (its pairing, when it was never used).</summary>
     public DateTimeOffset ExpiresAt => (LastSeenAt ?? PairedAt) + RemoteSecrets.DeviceIdle;
 

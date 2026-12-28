@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Features.PhonePush;
 using Aw.Sindri.Features.RemoteAccess;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Statuses;
@@ -16,6 +17,7 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <item>POST /app/pair {code, name?}: with 'X-Sindri-Remote: 1'. Answers {deviceId, name, token} once; the client keeps the token and sends it in a header.</item>
 /// <item>POST /app/ticket {path}: a one-use ticket for one WebSocket of the paired device behind the call.</item>
 /// <item>GET /app/session: {deviceId, name} of the paired device behind the call.</item>
+/// <item>PUT /app/push {token, environment} and DELETE /app/push: the calling device's own Apple address for notifications. 204.</item>
 /// </list>
 /// </summary>
 internal static class RemoteAppEndpoints
@@ -36,8 +38,22 @@ internal static class RemoteAppEndpoints
             RemoteGate.Caller(context) is null
                 ? ((Result<IssueSocketTicketResponse>)Core.SindriErrors.RemotePageNotFound.With("There is no such page here")).ToHttpResult()
                 : (await service.Handle(new IssueSocketTicketRequest(body.Path), ct).ConfigureAwait(false)).ToHttpResult()).WithMetadata(CommandRouteMetadata.Instance);
+        _ = group.MapPut("/push", SetPush).WithMetadata(CommandRouteMetadata.Instance);
+        _ = group.MapDelete("/push", ClearPush).WithMetadata(CommandRouteMetadata.Instance);
         return app;
     }
+
+    private static async Task<IResult> SetPush(HttpContext context, PushAddressBody body, IService<SetPushAddressRequest, PushAddressResponse> service, CancellationToken ct) =>
+        RemoteGate.Caller(context) is null
+            ? Refused(Core.SindriErrors.RemotePageNotFound.With("There is no such page here"))
+            : NoContent(await service.Handle(new SetPushAddressRequest(body.Token, body.Environment), ct).ConfigureAwait(false));
+
+    private static async Task<IResult> ClearPush(HttpContext context, IService<ClearPushAddressRequest, PushAddressResponse> service, CancellationToken ct) =>
+        RemoteGate.Caller(context) is null
+            ? Refused(Core.SindriErrors.RemotePageNotFound.With("There is no such page here"))
+            : NoContent(await service.Handle(new ClearPushAddressRequest(), ct).ConfigureAwait(false));
+
+    private static IResult NoContent(Result<PushAddressResponse> done) => done.IsError ? Refused(done.Error) : TypedResults.NoContent();
 
     private static Task<IResult> Page(HttpContext context, IService<GetRemoteAppAssetRequest, RemoteAppAsset> service, CancellationToken ct) => Asset(context, string.Empty, service, ct);
 
