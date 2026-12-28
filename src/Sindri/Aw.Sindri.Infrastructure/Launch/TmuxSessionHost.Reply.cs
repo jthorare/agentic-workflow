@@ -61,6 +61,13 @@ internal sealed partial class TmuxSessionHost
         public void Dispose() => pane.Release();
     }
 
+    /// <summary>Whether Claude Code's input box shows, is empty and has the lowest mark on the screen.</summary>
+    /// <param name="host">The session.</param>
+    /// <param name="cancellationToken">Cancels the look.</param>
+    /// <returns>False also when the screen can't be read.</returns>
+    internal async ValueTask<bool> ShowsEmptyBox(HostRef host, CancellationToken cancellationToken) =>
+        await Screen(host, cancellationToken).ConfigureAwait(false) is { } styled && PromptScreen.Read(styled) is { Typed.Length: 0 } now && AgentInputBox.MarksBox(now.Text);
+
     // mayType is asked right before the text and again before Enter: a session's name alone doesn't say which agent runs in it by then.
     // idle says whether the agent's turn is known to be over; without it no Escape is pressed.
     internal async ValueTask<CardReplySend> SendReply(HostRef host, string line, CancellationToken cancellationToken, Func<ValueTask<bool>>? mayType = null, Func<bool>? idle = null)
@@ -94,7 +101,7 @@ internal sealed partial class TmuxSessionHost
         }
     }
 
-    // the screen with its styles, or null: a screen that can't be read doesn't stop the typing
+    // the screen with its styles, or null when it can't be read
     private async ValueTask<string?> Screen(HostRef host, CancellationToken cancellationToken)
     {
         try
@@ -130,7 +137,8 @@ internal sealed partial class TmuxSessionHost
         var textTyped = false;
         try
         {
-            if (await AgentPrompt.Hindrance(prompt, await prompt.Screen().ConfigureAwait(false)).ConfigureAwait(false) is { } hindrance)
+            var ready = await AgentPrompt.Ready(prompt, await prompt.Screen().ConfigureAwait(false)).ConfigureAwait(false);
+            if (ready.Hindrance is { } hindrance)
             {
                 return new(hindrance, Shown: false);
             }
@@ -142,7 +150,7 @@ internal sealed partial class TmuxSessionHost
 
             textTyped = true;
             // why: letters that the prompt took as commands are not in the box, and an Enter would only hide that (issue 7089)
-            var shows = await AgentPrompt.Shows(prompt, line).ConfigureAwait(false);
+            var shows = await AgentPrompt.Shows(prompt, line, ready.Boxed).ConfigureAwait(false);
             var entered = shows != false && await prompt.Press("Enter").ConfigureAwait(false);
             return new(entered ? CardReplySend.Sent : CardReplySend.Unknown, Shown: shows == true);
         }

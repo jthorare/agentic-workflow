@@ -40,6 +40,28 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_second_message_on_the_same_turn_waits_for_an_empty_box()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = w.Files.Reporting.Add(_launch);
+        w.EndTurn();
+        var waker = Waker(w);
+        w.Terminal.EmptyBox = false;
+
+        var first = await waker.Handle(Wake(First), Token);
+        var second = await waker.Handle(Wake(Second, text: "and then this"), Token);
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        _ = await w.Delivery.Pass(Token);
+        var before = w.Terminal.Sent.Count;
+        w.Terminal.EmptyBox = true;
+        _ = await w.Delivery.Pass(Token);
+
+        Assert.Equal(("delivered", "queued", 1), (first.Value.Outcome, second.Value.Outcome, before));
+        Assert.Equal([Line, "and then this"], w.Terminal.Sent);
+    }
+
+    [Fact]
     public async Task Same_request_id_answers_the_same_and_another_text_under_it_is_refused()
     {
         var w = await World.Start(_home.Path);

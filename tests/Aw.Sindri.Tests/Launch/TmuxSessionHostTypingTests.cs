@@ -23,7 +23,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         _clock.Dispose();
     }
 
-    [Fact]
+    [Fact(Timeout = 30_000)]
     public async Task Enter_is_sent_only_after_the_pause()
     {
         var (host, log) = Recording();
@@ -40,7 +40,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         Expect.True(Keys(log) is [var typed, var entered] && typed.EndsWith("-l -- hello", StringComparison.Ordinal) && entered.EndsWith(" Enter", StringComparison.Ordinal));
     }
 
-    [Fact]
+    [Fact(Timeout = 30_000)]
     public async Task A_reply_cancelled_in_the_pause_is_unknown()
     {
         var (host, log) = Recording();
@@ -55,7 +55,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     }
 
     // why: a line typed between a reply's text and its Enter reaches the agent as one message with it (issue 5823)
-    [Fact]
+    [Fact(Timeout = 30_000)]
     public async Task A_nudge_waits_until_a_reply_has_sent_its_Enter()
     {
         var (host, log) = Recording();
@@ -87,7 +87,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     }
 
     // screens as Codex 0.179 drew them; the Claude Code ones use its '❯' mark in the same frame
-    [Theory]
+    [Theory(Timeout = 30_000)]
     [InlineData("───\n› Ask Codex to do anything\n───\n  model · dir · hello there\n", CardReplySend.Sent)]
     [InlineData("› hello there\n───\n❯ \n───\n", CardReplySend.Sent)]
     [InlineData("───\n› hello there\n\n───\n  model · dir\n", CardReplySend.Unknown)]
@@ -99,7 +99,8 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     [InlineData("\u203a 1. fix it\n  2. test it\n\n  Done.\n\n\u203a \n  model \u00b7 dir\n", CardReplySend.Unchecked)]   // an input box with no rule
     public async Task A_reply_is_sent_only_when_the_input_box_let_go_of_it(string screen, CardReplySend expected)
     {
-        var (host, _) = Recording(screen);
+        var mark = screen.Contains('\u276F', StringComparison.Ordinal) ? '\u276F' : '\u203A';
+        var (host, _) = Recording($"\u2500\u2500\u2500\n{mark} \n\u2500\u2500\u2500\n  -- INSERT --\n", screen, mark);
 
         var send = host.SendReply(_session, "hello there", CancellationToken.None).AsTask();
         for (var pause = 0; pause < 2; pause++)
@@ -112,7 +113,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
     }
 
     // Claude Code's permission prompt and Codex's approval prompt
-    [Theory]
+    [Theory(Timeout = 30_000)]
     [InlineData("───\n Bash command\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n")]
     [InlineData("│ Do you want to proceed?  │\n│ ❯ 1. Yes               │\n")]
     [InlineData("  Would you like to run the following command?\n\n› 1. Yes, proceed (y)\n  2. No\n")]
@@ -125,7 +126,7 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         Assert.Empty(Keys(log));
     }
 
-    [Fact]
+    [Fact(Timeout = 30_000)]
     public async Task A_nudge_reaches_the_pane_of_a_real_tmux()
     {
         var read = Path.Combine(_tmux.Scratch, "read");
@@ -168,16 +169,16 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
 
     private static string[] Keys(string log) => [.. File.ReadAllLines(log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))];
 
-    private (TmuxSessionHost Host, string Log) Recording(string screen = "───\n› \n───\n")
+    private (TmuxSessionHost Host, string Log) Recording(string screen = "───\n› \n───\n", string? entered = null, char mark = '\u203A')
     {
         var shown = Path.Combine(_tmux.Scratch, "screen");
         File.WriteAllText(shown, screen);
         var after = Path.Combine(_tmux.Scratch, "after");
-        File.WriteAllText(after, screen);
+        File.WriteAllText(after, entered ?? screen);
         var log = Path.Combine(_tmux.Scratch, "calls");
         var script = Path.Combine(_tmux.Scratch, "fake-tmux");
         _ = ExecutableScript.Write(script, "printf '%s\\n' \"$*\" >> '" + log + "'\ncase \" $* \" in *\" display-message \"*) echo '0 0';; *\" capture-pane \"*) cat '" + shown + "';; "
-            + "*\" -l \"*) for last; do :; done; printf '\u2500\u2500\u2500\\n\u203A %s\\n\u2500\u2500\u2500\\n' \"$last\" > '" + shown + "';; *\" Enter \"*) cp '" + after + "' '" + shown + "';; esac\n");
+            + "*\" -l \"*) for last; do :; done; printf '\u2500\u2500\u2500\\n" + mark + " %s\\n\u2500\u2500\u2500\\n' \"$last\" > '" + shown + "';; *\" Enter \"*) cp '" + after + "' '" + shown + "';; esac\n");
         return (new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch"), _clock), log);
     }
 

@@ -1610,7 +1610,7 @@ Before Sindri types a line to Claude Code, it reads the screen (issue 7089). The
 3. Sindri types the line and looks for it in the input box. When the line isn't there, Sindri presses no Enter and the delivery is unknown.
 4. After Enter the line must be gone from the box. Only then the message is `delivered`.
 
-When a delivered message begins no turn, the card's next message goes in after 30 seconds.
+When a delivered message begins no turn, the card's next message goes in after 30 seconds, once the input box shows and is empty.
 
 In the app, typed text is meant for the destination the box showed (#5942). When another agent or question takes over before Send, the box says so, and the
 first press only accepts the new destination.
