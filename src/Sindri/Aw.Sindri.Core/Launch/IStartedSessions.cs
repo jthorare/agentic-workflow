@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Launch;
@@ -27,6 +28,6 @@ public interface IStartedSessions
     /// <summary>The start stored under <paramref name="actId"/>: this process's, else the ledger's 'agent.op' event.</summary>
     /// <param name="actId">The act id.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The entry, or null.</returns>
-    public ValueTask<StartedEntry?> Find(ActId actId, CancellationToken cancellationToken);
+    /// <returns>The entry, null when nothing is stored, or an error when the ledger can't be read.</returns>
+    public ValueTask<Result<StartedEntry?>> Find(ActId actId, CancellationToken cancellationToken);
 }

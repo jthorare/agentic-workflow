@@ -31,7 +31,13 @@ internal sealed class RemoveSessionWorktreeService(IStartedSessions book, IOneOf
             return SindriErrors.AuthRefused.With("removing a worktree is for a person or an agent session: use the app or 'sindri agents worktree remove'");
         }
 
-        var stored = await book.Find(request.ActId, cancellationToken).ConfigureAwait(false);
+        var found = await book.Find(request.ActId, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        var stored = found.Value;
         if (stored?.Worktree is not { } path)
         {
             return SindriErrors.AgentWorktreeKept.With(stored is null
@@ -39,12 +45,9 @@ internal sealed class RemoveSessionWorktreeService(IStartedSessions book, IOneOf
                 : "that start made no worktree");
         }
 
-        var running = await panes.Running(new HostRef(HostKind.Tmux, "sindri-" + request.ActId.Value), cancellationToken).ConfigureAwait(false);
-        if (running != false)
+        if (await Running(request.ActId, path, cancellationToken).ConfigureAwait(false) is { } kept)
         {
-            return SindriErrors.AgentWorktreeKept.With(running is null
-                ? $"can't tell if sindri-{request.ActId.Value} is still running: tmux did not answer; {path} stays (try again)"
-                : $"session still running: end sindri-{request.ActId.Value} first, then remove {path}");
+            return kept;
         }
 
         var id = WorktreeId.From(WorktreeNames.IdOf(path));
@@ -61,6 +64,20 @@ internal sealed class RemoveSessionWorktreeService(IStartedSessions book, IOneOf
         {
             removals.End(id);
         }
+    }
+
+    // why: a running agent keeps its worktree, and so does one that tmux does not answer for
+    private async ValueTask<Error?> Running(ActId actId, string path, CancellationToken cancellationToken)
+    {
+        var running = await panes.Running(new HostRef(HostKind.Tmux, "sindri-" + actId.Value), cancellationToken).ConfigureAwait(false);
+        if (running == false)
+        {
+            return null;
+        }
+
+        return SindriErrors.AgentWorktreeKept.With(running is null
+            ? $"can't tell if sindri-{actId.Value} is still running: tmux did not answer; {path} stays (try again)"
+            : $"session still running: end sindri-{actId.Value} first, then remove {path}");
     }
 
     // why no caller token: a git that is killed while it deletes leaves a folder without '.git' that nothing can check (issue 5497)

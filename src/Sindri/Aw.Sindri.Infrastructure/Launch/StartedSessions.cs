@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Aw.Kernel;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -14,8 +15,6 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <param name="events">Reads the payload.</param>
 internal sealed class StartedSessions(ILedgerStore ledger, EventFactory events) : IStartedSessions
 {
-    private const int Page = 500;
-
     private readonly ConcurrentDictionary<string, StartedEntry> _byAct = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
 
@@ -35,43 +34,40 @@ internal sealed class StartedSessions(ILedgerStore ledger, EventFactory events) 
     /// <param name="entry">What the start left behind.</param>
     public void Keep(ActId actId, StartedEntry entry) => _byAct[actId.Value] = entry;
 
-    /// <summary>The start stored under <paramref name="actId"/>: this process's, else the ledger's 'agent.op' event.</summary>
-    public async ValueTask<StartedEntry?> Find(ActId actId, CancellationToken cancellationToken)
+    /// <summary>The start stored under <paramref name="actId"/>: this process's, else the ledger's 'agent.op' event. A ledger that can't be read is an error, never "nothing stored".</summary>
+    public async ValueTask<Result<StartedEntry?>> Find(ActId actId, CancellationToken cancellationToken)
     {
         if (InMemory(actId) is { } known)
         {
             return known;
         }
 
-        var key = AgentOpRecorded.KeyFor(actId);
-        var after = 0L;
-        while (true)
+        var read = await ledger.ByKey(AgentOpRecorded.KeyFor(actId), cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
         {
-            var read = await ledger.ReadAfter(after, Page, cancellationToken).ConfigureAwait(false);
-            if (read.IsError || read.Value.Count == 0)
-            {
-                return null;
-            }
-
-            foreach (var recorded in read.Value)
-            {
-                if (StartOf(recorded, key) is { } entry)
-                {
-                    Keep(actId, entry);
-                    return entry;
-                }
-            }
-
-            after = read.Value[^1].Sequence;
+            return read.Error;
         }
-    }
 
-    private StartedEntry? StartOf(LedgerEvent recorded, string key) =>
-        string.Equals(recorded.IdempotencyKey, key, StringComparison.Ordinal) && string.Equals(recorded.Envelope.Type, EventTypes.AgentOp, StringComparison.Ordinal)
-            && events.Payload<AgentOpRecorded>(recorded) is { IsSuccess: true } payload && payload.Value.Op == "start"
-            && TmuxPaneId.TryFrom(payload.Value.Outcome, out var pane)   // an outcome that is no pane id is no stored answer
-            ? new StartedEntry(pane, payload.Value.Worktree)
-            : null;
+        if (read.Value is not { } recorded || !string.Equals(recorded.Envelope.Type, EventTypes.AgentOp, StringComparison.Ordinal))
+        {
+            return (StartedEntry?)null;
+        }
+
+        var payload = events.Payload<AgentOpRecorded>(recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        if (payload.Value.Op != "start" || !TmuxPaneId.TryFrom(payload.Value.Outcome, out var pane))   // an outcome that is no pane id is no stored answer
+        {
+            return (StartedEntry?)null;
+        }
+
+        var entry = new StartedEntry(pane, payload.Value.Worktree);
+        Keep(actId, entry);
+        return entry;
+    }
 
     private sealed class Release(SemaphoreSlim gate) : IDisposable
     {

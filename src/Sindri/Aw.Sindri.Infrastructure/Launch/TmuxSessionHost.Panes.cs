@@ -7,6 +7,8 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 internal sealed partial class TmuxSessionHost
 {
+    private const string StartMarkOption = "@sindri_start";
+
     /// <inheritdoc/>
     public string Socket => options.Socket;
 
@@ -68,6 +70,25 @@ internal sealed partial class TmuxSessionHost
         catch (Win32Exception)
         {
             return false;   // no tmux, so no session runs
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<string?> StartMark(HostRef host, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        try
+        {
+            var asked = await Run(["show-options", "-qv", "-t", OptionTarget(host), StartMarkOption], cancellationToken, _callBudget).ConfigureAwait(false);
+            return asked.ExitCode == 0 && asked.Output.TrimEnd('\r', '\n') is { Length: > 0 } mark ? mark : null;
+        }
+        catch (Win32Exception)
+        {
+            return null;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

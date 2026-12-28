@@ -6,6 +6,8 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Features.StartSession;
 
@@ -15,7 +17,8 @@ namespace Aw.Sindri.Features.StartSession;
 /// <param name="held">The lease this process holds.</param>
 /// <param name="events">Builds the entry.</param>
 /// <param name="gate">The command gate: the start runs outside it (a start takes up to 64 s) and takes it for the ledger write only.</param>
-internal sealed class StartRecord(IStartChoices choices, ILedgerStore ledger, HeldLease held, EventFactory events, ICommandGate gate)
+/// <param name="logger">Says when the event was not written.</param>
+internal sealed partial class StartRecord(IStartChoices choices, ILedgerStore ledger, HeldLease held, EventFactory events, ICommandGate gate, ILogger<StartRecord>? logger = null)
 {
     /// <summary>The lease grant a ledger write needs, or null when this process does not hold the lease.</summary>
     internal LeaseGrant? Grant() => held.Current;
@@ -33,11 +36,19 @@ internal sealed class StartRecord(IStartChoices choices, ILedgerStore ledger, He
         using var hold = await gate.Enter(CancellationToken.None).ConfigureAwait(false);
         if (hold is null)
         {
+            LogNotWritten(logger ?? NullLogger<StartRecord>.Instance, actId, "the command gate was busy");
             return;   // another command held the gate for 5 s: the answer stays in memory, and the worktree route still finds it
         }
 
         var recorded = new AgentOpRecorded(AgentRowId.From("sindri-" + actId), "start", hash, started.Pane.Value, started.Worktree);
         var entry = events.Entry(EventTypes.AgentOp, recorded, AgentOpRecorded.KeyFor(ActId.From(actId)));
-        _ = await ledger.Append(entry, grant, CancellationToken.None).ConfigureAwait(false);   // the session is running: a ledger that is down loses the durable copy, not the start
+        var appended = await ledger.Append(entry, grant, CancellationToken.None).ConfigureAwait(false);
+        if (appended.IsError)
+        {
+            LogNotWritten(logger ?? NullLogger<StartRecord>.Instance, actId, appended.Error.Code);   // the session is running: a ledger that is down loses the durable copy, not the start
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The start {ActId} runs, but its event was not written ({Why}); after a restart of Sindri it is not known")]
+    private static partial void LogNotWritten(ILogger logger, string actId, string why);
 }

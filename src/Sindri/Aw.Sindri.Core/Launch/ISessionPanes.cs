@@ -19,4 +19,10 @@ public interface ISessionPanes
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>False when the session is gone or its first pane is dead, true while it runs, null when tmux could not be asked.</returns>
     public ValueTask<bool?> Running(HostRef host, CancellationToken cancellationToken);
+
+    /// <summary>The <see cref="HostSession.StartMark"/> the session was started with.</summary>
+    /// <param name="host">The session.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The mark, or null when the session has none or the host can't be asked.</returns>
+    public ValueTask<string?> StartMark(HostRef host, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
 }

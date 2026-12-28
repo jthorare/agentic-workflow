@@ -7,6 +7,7 @@ namespace Aw.Sindri.Testing.Launch;
 /// <summary>An <see cref="ISessionHost"/> that keeps sessions in memory: a name is live from Start until Stop, and the test attaches clients to it.</summary>
 public sealed class FakeSessionHost : ISessionHost, ISessionPanes
 {
+    private readonly Dictionary<string, string?> _marks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _panes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ended = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _clients = new(StringComparer.Ordinal);
@@ -24,6 +25,12 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
 
     /// <summary>When true, <see cref="PaneId"/> answers null, as tmux does when it can't be asked.</summary>
     public bool PaneLookupFails { get; set; }
+
+    /// <summary>When true, only <see cref="PaneId"/> answers null: the session runs, and its pane can't be read.</summary>
+    public bool PaneIdFails { get; set; }
+
+    /// <summary>When true, <see cref="Stop"/> fails and the session stays.</summary>
+    public bool StopFails { get; set; }
 
     /// <summary>When true, <see cref="Probe"/> reports tmux as not installed.</summary>
     public bool TmuxMissing { get; set; }
@@ -75,6 +82,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         }
 
         _clients[session.Name] = 0;
+        _marks[session.Name] = session.StartMark;
         _panes[session.Name] = "%" + _started.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _started.Add(session);
         return ValueTask.FromResult<Result<HostRef>>(new HostRef(Kind, session.Name));
@@ -84,6 +92,12 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     public ValueTask<Result<Unit>> Stop(HostRef host, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
+        if (StopFails)
+        {
+            return ValueTask.FromResult<Result<Unit>>(KernelErrors.Unavailable.With("tmux did not end the session"));
+        }
+
+        _ = _marks.Remove(host.Name);
         _ = _clients.Remove(host.Name);
         _ = _panes.Remove(host.Name);
         _ = _ended.Remove(host.Name);   // the next session of this name has a new pane
@@ -131,7 +145,14 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     {
         ArgumentNullException.ThrowIfNull(host);
         cancellationToken.ThrowIfCancellationRequested();   // as tmux does: a caller that left cancels the question
-        return ValueTask.FromResult(PaneLookupFails || !_panes.TryGetValue(host.Name, out var pane) ? (TmuxPaneId?)null : TmuxPaneId.From(pane));
+        return ValueTask.FromResult(PaneLookupFails || PaneIdFails || !_panes.TryGetValue(host.Name, out var pane) ? (TmuxPaneId?)null : TmuxPaneId.From(pane));
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<string?> StartMark(HostRef host, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        return ValueTask.FromResult(_marks.GetValueOrDefault(host.Name));
     }
 
     /// <summary>Ends a session's agent: <see cref="Running"/> answers false for it from now on (null while <see cref="PaneLookupFails"/>).</summary>
