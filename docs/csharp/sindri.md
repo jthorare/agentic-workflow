@@ -976,6 +976,8 @@ A title that is only an issue key or an issue link makes the card of that issue,
 2. The card was removed, or cleanup archived it: it comes back in the column you typed in.
 3. The board has no card: Sindri adds one. When no tracker gives a title within 3 seconds, the card keeps the text you pasted.
 
+In the app's add box you can write on after an issue link, on the same line or below it. The link makes the issue's card, and your text goes into its notes. A link further on in the text changes nothing.
+
 A new or returning card of a closed issue goes hands-off, as after a restore, so cleanup leaves it on the board.
 
 ### Remove from board and restore

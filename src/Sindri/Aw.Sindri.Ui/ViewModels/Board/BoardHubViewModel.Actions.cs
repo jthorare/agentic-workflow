@@ -106,7 +106,7 @@ internal sealed partial class BoardHubViewModel
     private async Task<(BoardCardRowView Card, string Say)?> AddCard(BoardColumnViewModel column, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(column);
-        var message = NewCardMessage.Of(column.NewCardTitle);
+        var message = NewCardMessage.Of(column.NewCardTitle, Repo);
         if (message.Title.Length == 0 || _board is not { } boardId || !_addingCards.Add(column.Key))
         {
             return null;
