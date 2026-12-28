@@ -8,6 +8,9 @@ internal sealed partial class ChatBubble
     // why: enough to tell two messages apart, and short to listen to
     private const int Named = 40;
 
+    // more characters than that start needs
+    private const int Walked = 400;
+
     /// <summary>Gets what VoiceOver calls its "Show all".</summary>
     public string ShowAllName => "Show all, " + Apart;
 
@@ -34,16 +37,24 @@ internal sealed partial class ChatBubble
     }
 
     /// <summary>Gets the start of the message, as its buttons say it.</summary>
-    internal string Opening
-    {
-        get
-        {
-            var line = Text.AsSpan().Trim();
-            var end = line.IndexOf('\n');
-            var first = new StringInfo((end < 0 ? line : line[..end]).ToString());
-            return first.LengthInTextElements <= Named ? first.String : first.SubstringByTextElements(0, Named);
-        }
-    }
+    // why: every line that comes or goes numbers all messages again, and a text never changes
+    internal string Opening => field ??= StartOf(Text);
 
     private string Apart => Number > 0 ? string.Create(CultureInfo.InvariantCulture, $"{Opening}, {Number}") : Opening;
+
+    private static string StartOf(string text)
+    {
+        var line = text.AsSpan().Trim();
+        var end = line.IndexOf('\n');
+        line = end < 0 ? line : line[..end];
+
+        // why: StringInfo walks all it is given, and a line can have 20,000 characters
+        if (line.Length > Walked)
+        {
+            line = line[..(char.IsHighSurrogate(line[Walked - 1]) ? Walked - 1 : Walked)];
+        }
+
+        var first = new StringInfo(line.ToString());
+        return first.LengthInTextElements <= Named ? first.String : first.SubstringByTextElements(0, Named);
+    }
 }

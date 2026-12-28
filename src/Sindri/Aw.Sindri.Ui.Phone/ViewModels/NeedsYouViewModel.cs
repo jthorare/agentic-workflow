@@ -95,6 +95,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     internal void Hold(bool on)
     {
         _list.Hold(on);
+        CardName.Tell(_list.Shown);   // a card that took another's place was drawn without its number
         Panes.Update();
         OnChanged(nameof(IsEmpty));
     }
