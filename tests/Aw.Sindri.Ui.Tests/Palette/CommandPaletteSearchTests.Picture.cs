@@ -106,12 +106,45 @@ public sealed partial class CommandPaletteSearchTests
         _server.SessionsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         shell.Palette.Open();
         await Typed(shell, repo);
-        Assert.Equal("newcard", shell.Palette.Selected?.Id);
+        Assert.Equal((0, false), (shell.Palette.Entries.Count, shell.Palette.IsEmpty));   // and no "Nothing matches" yet
 
         _server.SessionsGate.SetResult();
         await Until(() => shell.Palette.Entries.Any(e => e.Id.StartsWith("agent:", StringComparison.Ordinal)));
 
         Assert.StartsWith("agent:", shell.Palette.Selected?.Id, StringComparison.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task The_button_waits_for_the_agents_and_shows_when_none_matches() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        shell.Palette.Close();
+        _server.SessionsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        shell.Palette.Open();
+        await Typed(shell, "Zebra crossing");
+        Assert.Empty(shell.Palette.Entries);
+
+        _server.SessionsGate.SetResult();
+        await Until(() => shell.Palette.Entries.Any(e => e.IsOffer));
+
+        Assert.Same(Assert.Single(shell.Palette.Entries), shell.Palette.Selected);
+    }, Token);
+
+    [Fact]
+    public Task A_read_of_the_agents_that_fails_ends_the_wait() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        shell.Palette.Close();
+        _server.SessionsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.SessionAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.ServiceUnavailable, "SND-HTTP-503", "not ready");
+        shell.Palette.Open();
+        await Typed(shell, "Zebra crossing");
+        Assert.Equal((0, false), (shell.Palette.Entries.Count, shell.Palette.IsEmpty));
+
+        _server.SessionsGate.SetResult();
+        await Until(() => Notes(shell).Count > 0);
+
+        Assert.Equal((0, true), (shell.Palette.Entries.Count, shell.Palette.IsEmpty));
     }, Token);
 
     [Fact]
