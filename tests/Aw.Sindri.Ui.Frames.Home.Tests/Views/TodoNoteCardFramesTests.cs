@@ -11,6 +11,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Linear;
+using Aw.Sindri.Ui.ViewModels.Reviews;
 using Aw.Sindri.Ui.ViewModels.Settings;
 using Aw.Sindri.Ui.ViewModels.Todo;
 using Aw.Sindri.Ui.Views;
@@ -73,7 +74,7 @@ public sealed class TodoNoteCardFramesTests : IDisposable
         Library(vaults);
         var card = new TodoNoteCardViewModel(() => _api, _server, _clock, importServed);
         await card.Refresh(_api, Token);
-        var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { TodoNoteCard = card };
+        var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { TodoNoteCard = card, Library = new LibraryRootsViewModel(() => _api, _server, new FakeFolderPicker(), _clock) };
         settings.Open(SettingsSection.Connections);
         var window = new Window { Width = 900, Height = 1200, Content = new SettingsView { DataContext = settings } };
         _windows.Add(window);
@@ -183,6 +184,7 @@ public sealed class TodoNoteCardFramesTests : IDisposable
         var linear = new LinearConnectionViewModel(() => _api, _server);
         await linear.Refresh(_api, Token);
         var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { LinearConnection = linear };
+        settings.Open(SettingsSection.Connections);
         var window = new Window { Width = 900, Height = 1200, Content = new SettingsView { DataContext = settings } };
         _windows.Add(window);
         window.Show();
@@ -230,6 +232,7 @@ public sealed class TodoNoteCardFramesTests : IDisposable
         var linear = new LinearConnectionViewModel(() => _api, _server);
         await linear.Refresh(_api, Token);
         var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { LinearConnection = linear };
+        settings.Open(SettingsSection.Connections);
         var window = new Window { Width = 900, Height = 1200, Content = new SettingsView { DataContext = settings } };
         _windows.Add(window);
         window.Show();
@@ -251,6 +254,7 @@ public sealed class TodoNoteCardFramesTests : IDisposable
         await linear.Refresh(_api, Token);
         Assert.False(string.IsNullOrEmpty(linear.ErrorText));
         var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { LinearConnection = linear };
+        settings.Open(SettingsSection.Connections);
         var window = new Window { Width = 900, Height = 1200, Content = new SettingsView { DataContext = settings } };
         _windows.Add(window);
         window.Show();
@@ -408,6 +412,7 @@ public sealed class TodoNoteCardFramesTests : IDisposable
     {
         var card = new TodoNoteCardViewModel(() => _api, _server, _clock, importServed: true);
         var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { TodoNoteCard = card };
+        settings.Open(SettingsSection.Connections);
         var window = new Window { Width = 900, Height = 1200, Content = new SettingsView { DataContext = settings } };
         _windows.Add(window);
         window.Show();
@@ -492,6 +497,18 @@ public sealed class TodoNoteCardFramesTests : IDisposable
         var (window, _) = await Show();
 
         Assert.False(Find<TextBox>(window, "TodoNoteField").IsFocused);
+    });
+
+    [Fact]
+    public Task Go_to_Library_opens_the_Library_section() => OnUi(async () =>
+    {
+        var (window, _) = await Show(vaults: false);
+        Assert.False(Shown(window, "LibraryRoots"));
+
+        Press(window, "TodoNoteOpenLibrary");
+
+        await Until(window, () => Shown(window, "LibraryRoots"));
+        Assert.False(Shown(window, "TodoNoteNoVaults"));
     });
 
     [Fact]

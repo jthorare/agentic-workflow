@@ -1,5 +1,4 @@
 using System.Globalization;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -113,12 +112,17 @@ public sealed class SetupFramesTests : FrameHost
     });
 
     [Fact]
-    public Task Settings_without_the_route_says_setup_is_not_in_this_build_yet() => OnUi(async () =>
+    public Task Settings_without_the_route_opens_on_This_app_and_Setup_says_it_is_not_in_this_build_yet() => OnUi(async () =>
     {
         Server.SetupAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.NotFound, "SND-API-004", "The API answered without an error code");
         var (window, shell) = await Connected(s => s.Setup.IsNotServed, 1440, 900);
-        window.SettingsSlot.Content = new SettingsView { DataContext = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }, shell.Setup) };
+        var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }, shell.Setup);
+        window.SettingsSlot.Content = new SettingsView { DataContext = settings };
         shell.GoTo(PageId.Settings);
+        Settle(window);
+        Assert.Equal(SettingsSection.ThisApp, settings.SelectedEntry?.Section);   // nothing to set up, so no empty page greets a person
+
+        settings.Open(SettingsSection.Setup);
         Settle(window);
 
         Assert.Equal("Setup isn't available in this build yet.", Heard.Wrapper(Named<Border>(window, "SetupNotServedName")));
