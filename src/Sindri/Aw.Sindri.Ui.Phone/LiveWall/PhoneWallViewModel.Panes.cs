@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 // What shows of the sessions: the pills and the panes.
 internal sealed partial class PhoneWallViewModel
 {
-    // why: new pill buttons every few seconds would throw away how far the row is scrolled
+    // why: a new button for a pill would take a finger's tap and VoiceOver's place with it, so a pill lives as long as its session and only its words change
     private void Label(List<SessionRowView> wanted)
     {
         // lit: the panes on the screen, or the picked one while the tab is away
@@ -14,18 +14,11 @@ internal sealed partial class PhoneWallViewModel
             ? wanted.Exists(w => string.Equals(w.Ref, s.Ref, StringComparison.Ordinal))
             : string.Equals(s.Ref, _selected, StringComparison.Ordinal);
 
-        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, ToneOf(s.State), Lit(s) ? "on" : string.Empty)));
-        if (string.Equals(pilled, _pilled, StringComparison.Ordinal))
+        _pills.Follow([.. _sessions.Select(s => new WallPill(s.Ref, new PhoneCommand(() => Select(s.Ref))))], static p => p.Session);
+        foreach (var (pill, session) in _pills.Zip(_sessions))
         {
-            return;
+            pill.Say(NameOf(session), ToneOf(session.State), Lit(session));
         }
-
-        _pilled = pilled;
-        Pills = [.. _sessions.Select(s => new WallPill(
-            NameOf(s),
-            ToneOf(s.State),
-            Lit(s),
-            new PhoneCommand(() => Select(s.Ref))))];
     }
 
     private void Sync()

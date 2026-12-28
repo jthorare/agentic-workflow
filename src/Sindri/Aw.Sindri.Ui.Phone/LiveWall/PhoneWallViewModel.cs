@@ -30,7 +30,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private string? _first;   // the leftmost shown session: a row that leaves before it doesn't move the panes
     private readonly TimeProvider _clock;
     private CancellationTokenSource? _reading;
-    private string _pilled = string.Empty;
+    private readonly ObservableCollection<WallPill> _pills = [];
     private int _columns = 1;
     private bool _shown;
     private bool _keep;   // the next Hide leaves the pictures
@@ -56,7 +56,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     public PhoneCommand Reload { get; }
 
     /// <summary>Gets one pill per session.</summary>
-    public IReadOnlyList<WallPill> Pills { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<WallPill> Pills => _pills;
 
     /// <summary>Gets the terminals that show, left to right. A pane that stays keeps its control, so its scroll position stays too.</summary>
     public ObservableCollection<WallPane> Panes { get; } = [];
