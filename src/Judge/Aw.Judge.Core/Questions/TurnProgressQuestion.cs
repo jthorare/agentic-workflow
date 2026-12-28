@@ -40,6 +40,7 @@ public static class TurnProgressQuestion
         Threshold = 0.7,
         TimeBudget = TimeSpan.FromSeconds(10),
         Prompt = Prompt,
+        RedactsBeforePrompt = true,
         InputProblem = InputProblem,
         PreRules = PreRule,
     };

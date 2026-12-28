@@ -43,6 +43,7 @@ public static class ResolutionCheckQuestion
         ExtraProperties = new Dictionary<string, JsonObject>(StringComparer.Ordinal) { [Reasons] = StringList() },
         ReasonedOutputs = new HashSet<string>(StringComparer.Ordinal) { Partial, Unresolved },
         Prompt = Prompt,
+        RedactsBeforePrompt = true,
         InputProblem = InputProblem,
         PreRules = PreRule,
     };

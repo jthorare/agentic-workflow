@@ -2278,3 +2278,5 @@ static Aw.Judge.Core.Batching.BoxBatchAnswer.operator ==(Aw.Judge.Core.Batching.
 static Aw.Judge.Core.Batching.BoxBatchQuestion.operator !=(Aw.Judge.Core.Batching.BoxBatchQuestion? left, Aw.Judge.Core.Batching.BoxBatchQuestion? right) -> bool
 static Aw.Judge.Core.Batching.BoxBatchQuestion.operator ==(Aw.Judge.Core.Batching.BoxBatchQuestion? left, Aw.Judge.Core.Batching.BoxBatchQuestion? right) -> bool
 static Aw.Judge.Core.Questions.UntrustedText.CappedPrompt(string! prompt, int cap) -> string!
+Aw.Judge.Core.Questions.QuestionDefinition<TInput>.RedactsBeforePrompt.get -> bool
+Aw.Judge.Core.Questions.QuestionDefinition<TInput>.RedactsBeforePrompt.init -> void

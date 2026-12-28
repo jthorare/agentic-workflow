@@ -329,11 +329,14 @@ its extra properties. All three read images, so all three cover every content cl
 | `cursor-cli` | `cursor-agent -p --model gpt-5.6-luna-none-fast` | `--mode ask`, `--sandbox enabled`, `--trust` (a fresh workspace needs it), `--workspace` the temp directory (the evidence directory for images, named by absolute path); the prompt as the last argument, capped | no schema flag: the schema is stated in the prompt; the last JSON object in the envelope's `result` text |
 
 **Cutting a prompt.** Cursor's argument and Jev's instructions are the two places a finished prompt is shortened
-(`UntrustedText.CappedPrompt`). Only the text inside its `<brief>`, `<diff>`, `<problem>`, `<check-source>` and
-`<baseline-failure>` blocks is cut, the longest first, each cut marked `[truncated N chars]`, so the closing tags, the
-question and the reply line stay. A prompt whose blocks can't make room (ask-check, rule-check, wake-gate, brief-scope
-and ui-element-repair fence nothing) loses its middle: the start and the last 2,000 characters (half the cap when that is
-less) stay. turn-progress also caps its problem at `UntrustedText.BriefCap` for every provider.
+(`UntrustedText.CappedPrompt`). The text inside its `<brief>`, `<diff>`, `<problem>`, `<check-source>` and
+`<baseline-failure>` blocks can be cut, the longest first, each cut marked `[truncated N chars]`, so the closing tags, the
+question and the reply line stay. `choose`'s options are a `<brief>` block under `Options:`: they are cut only when
+emptying the fact blocks is not enough. A prompt whose blocks can't make room (ask-check, rule-check, wake-gate,
+brief-scope and ui-element-repair fence nothing) loses its middle: the start and the last 2,000 characters (half the cap
+when that is less) stay. turn-progress also caps its problem at `UntrustedText.BriefCap` for every provider.
+turn-progress and resolution-check shorten fields while they build the prompt, so they build it from a redacted copy of
+the input (claude and codex get that copy's text too); the stored input digest is still of the input as sent.
 
 The answer object is read the same way for all three: a string `decision` among the outputs; a `confidence` 0–1 when
 present, else **1.0** (the CLIs answer under a schema with no confidence field, so a well-formed answer is taken as
