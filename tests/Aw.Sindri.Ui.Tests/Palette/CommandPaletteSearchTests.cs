@@ -228,6 +228,42 @@ public sealed class CommandPaletteSearchTests
     }, Token);
 
     [Fact]
+    public Task A_key_typed_further_selects_its_own_row_before_and_after_the_answer() => UiThread.Run(async () =>
+    {
+        SearchIssue longer = new("ENG-120", "Retry budget", "Todo", Url: null), exact = new("ENG-12", "Retry budget", "Todo", Url: null);
+        _server.Found["eng-1"] = new SearchAnswer([], [longer, exact], []);
+        _server.Found["eng-12"] = new SearchAnswer([], [exact, longer], []);
+        var shell = await Shell();
+        await Typed(shell, "eng-1");
+        _server.SearchGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await Typed(shell, "eng-12");
+        var before = shell.Palette.Selected?.Id;
+        _server.SearchGate.SetResult();
+        await Until(() => _server.SearchesAnswered == 2);
+        await Task.Delay(5, Token);
+
+        Assert.Equal(("issue:ENG-12", "issue:ENG-12"), (before, shell.Palette.Selected?.Id));
+    }, Token);
+
+    [Fact]
+    public Task A_card_stored_without_its_notes_is_not_said_to_be_missing() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        var column = shell.Board.Columns[0];
+        column.BeginAddCard();
+        column.NewCardTitle = "half typed";
+        await Typed(shell, "zebra " + new string('x', 320));   // longer than a title, so the rest goes to the notes
+        _server.DetailsError = new Error("SND-BOARD-500", ErrorKind.Conflict, "notes refused");
+
+        await shell.Palette.Run(Assert.Single(shell.Palette.Entries), Token);
+        await Until(() => shell.Board.Columns[0].AddProblem.Length > 0);
+
+        Assert.StartsWith("Added \"zebra", shell.Board.Columns[0].AddProblem, StringComparison.Ordinal);
+        Assert.Equal("half typed", shell.Board.Columns[0].NewCardTitle);
+    }, Token);
+
+    [Fact]
     public Task Source_that_fails_is_named_and_the_rest_shows() => UiThread.Run(async () =>
     {
         _server.Found["zebra"] = _retry with { Issues = [], Failed = ["issues"] };
