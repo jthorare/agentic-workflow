@@ -250,7 +250,10 @@ public sealed partial class BoardColumnBindingTests
         var rig = await Rig.Start();
 
         var here = (await rig.ListSkills(await rig.BoardWithRepo("acme/api"))).Value;
-        var away = (await rig.ListSkills(await rig.BoardWithRepo("acme/away"))).Value;
+        var other = BoardId.From("brd-away");
+        await rig.Harness.Record(EventTypes.BoardCreated, new BoardCreated(other, "Away", DefaultBoard.Columns, "acme/away"), "board.created:" + other.Value);
+        await rig.CatchUp();
+        var away = (await rig.ListSkills(other)).Value;
 
         Assert.Equal(("acme/api", false), (here.Repo, here.NoCopy));
         Assert.Equal((null, true), (away.Repo, away.NoCopy));

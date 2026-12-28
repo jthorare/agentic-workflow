@@ -2,8 +2,8 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.Boards;
 
