@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.WakeCardAgent;
 using ModelContextProtocol.Protocol;
 
@@ -66,6 +67,6 @@ internal static partial class BoardTools
         }
 
         var read = await services.GetRequiredService<IService<GetCardAgentRequest, CardAgentSeat>>().Handle(new GetCardAgentRequest(card.Value), ct).ConfigureAwait(false);
-        return McpResults.From(services, read, static r => $"{r.Occupant} {r.State}{Commands.AgentsText.OwnWork(r.BackgroundSince)}, route {r.Route}", FencePlan.BoardCard);
+        return McpResults.From(services, read, static r => $"{r.Occupant} {r.State}{OwnWorkWords.After(r.BackgroundSince)}, route {r.Route}", FencePlan.BoardCard);
     }
 }
