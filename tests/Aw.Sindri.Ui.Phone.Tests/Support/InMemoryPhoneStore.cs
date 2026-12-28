@@ -21,4 +21,6 @@ internal sealed class InMemoryPhoneStore : IPhoneStore
     internal List<string> Forgotten { get; } = [];
 
     public void ForgetChats(string computer) => Forgotten.Add(computer);
+
+    public string? ChatFolder { get; set; }
 }

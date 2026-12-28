@@ -46,8 +46,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     /// <param name="list">Reads the live sessions.</param>
     /// <param name="open">Opens a terminal of one session.</param>
     /// <param name="clock">Times the reads while the tab is up.</param>
-    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open, TimeProvider? clock = null)
+    /// <param name="chat">Puts the chat with a session over the tabs, under its name; null for a wall that offers none.</param>
+    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open, TimeProvider? clock = null, Action<string, WallTarget>? chat = null)
     {
+        _ = chat;
         (_list, _open, _clock) = (list, open, clock ?? TimeProvider.System);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
     }

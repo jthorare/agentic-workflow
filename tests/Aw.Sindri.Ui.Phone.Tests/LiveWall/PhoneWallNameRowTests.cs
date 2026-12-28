@@ -33,7 +33,7 @@ public sealed class PhoneWallNameRowTests
         {
             var name = wall.Area(names[i]);
             Assert.True(name.Width >= 80, string.Create(CultureInfo.InvariantCulture, $"the name has {name.Width}"));
-            foreach (var called in (string[])["Type", "Fit to phone"])
+            foreach (var called in (string[])["Chat", "Type", "Fit to phone"])
             {
                 var button = wall.Area(wall.Buttons(called)[i]);
                 Assert.InRange(button.Center.Y, name.Center.Y - 6, name.Center.Y + 6);

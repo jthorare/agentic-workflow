@@ -345,6 +345,18 @@ public sealed class SessionTabTests
         Assert.False(page.Chat.Lines.OfType<ChatBubble>().Last().CanDismiss);
     });
 
+    [Fact]
+    public Task A_computer_that_gives_the_phone_no_chat_leaves_the_terminal_and_one_line() => OnUi(async () =>
+    {
+        _computer.Now = new SessionRead(new MateMessagesView(Conversation: null, "unknown", []), CanSend: false, Closed: "Not from this phone.");
+
+        var page = Page();
+
+        Assert.True(page is { ShowsChat: false, ShowsTerminal: true, OffersChat: false, ShowsSwitch: false, Line: "Not from this phone." });
+        await Pass(60);
+        Assert.Equal("Not from this phone.", page.Line);
+    });
+
     // why: the fake terminal's screen is a control, which only the UI thread of the headless tests may make
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SessionTabTests).Assembly).Dispatch(
         async () =>
