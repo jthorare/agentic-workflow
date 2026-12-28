@@ -305,7 +305,7 @@ public sealed partial class ContrastTests
     public void Ink_tertiary_is_used_only_for_disabled_text()
     {
         var misuse = (
-            from file in UiSource.Axaml.Where(f => Path.GetFileName(f) != "Tokens.axaml")
+            from file in UiSource.Axaml.Where(static f => !string.Equals(Path.GetFileName(f), "Tokens.axaml", StringComparison.Ordinal) && !string.Equals(Path.GetFileName(f), "Tokens.Light.axaml", StringComparison.Ordinal))
             from e in XDocument.Load(file).Descendants()
             from a in e.Attributes()
             where a.Value.Contains("InkTertiary", StringComparison.Ordinal) && !Disabled(e, a)

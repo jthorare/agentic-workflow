@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel.Json;
+using Aw.Sindri.Features.GetStepMessage;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Host.Endpoints;
@@ -12,6 +13,8 @@ namespace Aw.Sindri.Host.Mcp;
 internal sealed class RunFencing(JsonSerializerOptions json) : IRunFencing
 {
     public IResult Run(GetWorkflowRunResponse run) => Fenced(AwJson.Serialize(run, json), FencePlan.WorkflowRun);
+
+    public IResult Message(GetStepMessageResponse message) => Fenced(AwJson.Serialize(message, json), FencePlan.StepMessage);
 
     public IResult Runs(ListWorkflowRunsResponse runs) => Fenced(AwJson.Serialize(runs, json), FencePlan.WorkflowRuns);
 
