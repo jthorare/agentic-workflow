@@ -196,7 +196,7 @@ internal sealed class WorkshopLiveRun : IDisposable
                 return;
             }
 
-            if (answers)
+            if (answers && view.Own)
             {
                 Set(() => step.State = step.State == WorkshopStepState.Running ? WorkshopStepState.Ready : step.State);
                 return;
@@ -215,7 +215,7 @@ internal sealed class WorkshopLiveRun : IDisposable
     private WorkshopPortView Listening(int port)
     {
         var view = _holders.After(port, _record.Id, _record.Processes);
-        return view.Own && port == 0 ? view with { Problem = "it listens for other computers too, not only for this one (fix: let it listen on 127.0.0.1 or localhost)" } : view;
+        return view.Own && WorkshopAnswers.Exposed(port) ? view with { Problem = "it listens for other computers too, not only for this one (fix: let it listen on 127.0.0.1 or localhost)" } : view;
     }
 
     // A server never ends by itself in a good run.
