@@ -153,6 +153,25 @@ public sealed class AgentAsksRowsTests
         Assert.Equal(["agent-asks:crd-1", "workflow-notify:nightly@3:12:build", "workflow-waiting:nightly@3:12:test"], ids, StringComparer.Ordinal);
     }
 
+    // why: the served card row reads the same here, so only the hidden line says that the answer changed
+    [Fact]
+    public async Task The_tag_changes_when_the_asking_agent_no_longer_stands_for_the_waiting_line()
+    {
+        var run = WorkflowRunId.From("nightly@3:12");
+        var step = NodeId.From("build");
+        await Card("crd-1", "Print the delivery list");
+        await Line(NeedsYouRowIds.WorkflowWaiting(run, step));
+        await Agent("ses_1", "crd-1", SessionState.Asking, s => s with { LaunchId = NodeRunAddress.Of(run, step).Launch() });
+        var first = await Query();
+
+        _observed.Clear();
+        await Agent("ses_1", "crd-1", SessionState.Asking, s => s with { LaunchId = NodeRunAddress.Of(run, NodeId.From("test")).Launch() });
+        var second = await Query(first.Tag);
+
+        Assert.False(second.NotModified);
+        Assert.Equal(2, second.Rows.Count);
+    }
+
     [Fact]
     public async Task A_question_and_an_asking_agent_of_one_card_stay_two_rows()
     {

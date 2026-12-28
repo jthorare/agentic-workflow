@@ -190,6 +190,60 @@ public sealed class HealthViewModelTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_beat_read_that_hangs_holds_no_ping_back_and_is_not_started_twice()
+    {
+        var reads = 0;
+        var hang = false;
+        var answer = new TaskCompletionSource();
+        _records.Write(A.Record());
+        _vm.FollowOnBeat((_, cancellationToken) =>
+        {
+            reads++;
+            return hang ? answer.Task.WaitAsync(cancellationToken) : Task.CompletedTask;
+        });
+        Start();
+        await Eventually(() => _vm.IsRunning && reads > 0, "first read");
+        var first = reads;
+        hang = true;
+
+        for (var beat = 0; beat < 3; beat++)
+        {
+            var pings = _server.PingCalls;
+            _clock.Advance(HealthViewModel.PingEvery);
+            await Eventually(() => _server.PingCalls > pings, "the next ping");
+        }
+
+        await Settle();
+        Assert.Equal((first + 1, true), (reads, _vm.IsRunning));
+        answer.SetResult();
+    }
+
+    [Fact]
+    public async Task A_beat_read_that_throws_holds_no_ping_back()
+    {
+        var reads = 0;
+        var fail = false;
+        _records.Write(A.Record());
+        _vm.FollowOnBeat((_, _) =>
+        {
+            reads++;
+            return fail ? Task.FromException(new InvalidOperationException("made up")) : Task.CompletedTask;
+        });
+        Start();
+        await Eventually(() => _vm.IsRunning && reads > 0, "first read");
+        var first = reads;
+        fail = true;
+
+        for (var beat = 1; beat <= 3; beat++)
+        {
+            _clock.Advance(HealthViewModel.PingEvery);
+            await Eventually(() => reads == first + beat, "the next beat's read");
+        }
+
+        Assert.True(_vm.IsRunning);
+    }
+
+    [Fact]
     public async Task A_ping_refused_while_following_shows_the_refusal()
     {
         _records.Write(A.Record());
