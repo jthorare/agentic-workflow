@@ -52,6 +52,39 @@ public sealed partial class PhoneWallTests
         Assert.Equal(_sessions.Select(static s => s.Title!), wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task A_renamed_session_keeps_its_pill_with_the_new_name()
+    {
+        using var wall = await Forty();
+        var pill = wall.Pills[5];
+
+        _sessions[5] = _sessions[5] with { Title = "renamed" };
+        await wall.Refresh(Cancel);
+
+        Assert.Same(pill, wall.Pills[5]);
+        Assert.Equal("renamed", pill.Name);
+    }
+
+    [Fact]
+    public async Task With_two_panes_a_page_turn_moves_the_pick_on_the_old_pills()
+    {
+        _sessions.AddRange([Session("a"), Session("b"), Session("c"), Session("d")]);
+        using var wall = Wall();
+        wall.SetWidth(866);
+        wall.Show();
+        await wall.Refresh(Cancel);
+        var (first, last) = (wall.Pills[0], wall.Pills[3]);
+        Assert.True(first.IsSelected);
+
+        wall.Select("claude-code/d");
+
+        Assert.Same(first, wall.Pills[0]);
+        Assert.Same(last, wall.Pills[3]);
+        Assert.False(first.IsSelected);
+        Assert.True(last.IsSelected);
+        Assert.Equal(2, wall.Pills.Count(static p => p.IsSelected));
+    }
+
     private async Task<PhoneWallViewModel> Forty()
     {
         _sessions.AddRange(Enumerable.Range(0, ManyPills).Select(static i => Session(i.ToString(CultureInfo.InvariantCulture))));
