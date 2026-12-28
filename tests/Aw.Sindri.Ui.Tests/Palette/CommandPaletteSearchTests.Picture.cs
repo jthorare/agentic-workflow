@@ -148,8 +148,11 @@ public sealed partial class CommandPaletteSearchTests
         _clock.Advance(TimeSpan.FromSeconds(2));
         await Until(() => shell.Palette.Entries.Any(e => e.IsOffer));
 
+        var offer = Assert.Single(shell.Palette.Entries);
         Assert.Null(shell.Palette.Selected);
-        Assert.Empty(Notes(shell));
+        Assert.Equal([("Agents", "Still looking through the agents")], Notes(shell));
+        Assert.Equal("Add", shell.Palette.Sections.Single(s => s.Entries.Count > 0).Heading);   // not yet "Nothing has this name."
+        Assert.Contains(offer.Name, shell.Palette.Announcement, StringComparison.Ordinal);
         shell.Palette.Move(1);
         Assert.Same(Assert.Single(shell.Palette.Entries), shell.Palette.Selected);
     }, Token);
@@ -166,6 +169,35 @@ public sealed partial class CommandPaletteSearchTests
         await Until(() => shell.Palette.Entries.Any(e => e.Id.StartsWith("agent:", StringComparison.Ordinal)));
 
         Assert.StartsWith("agent:", shell.Palette.Selected?.Id, StringComparison.Ordinal);
+    }, Token);
+
+    [Fact]
+    public Task An_offer_chosen_with_the_arrows_stays_an_offer_when_an_agent_matches() => UiThread.Run(async () =>
+    {
+        var sessions = await _server.Sessions(new Uri("http://127.0.0.1:1"), new SessionQuery(), Token);
+        var shell = await TypedWhileTheAgentsAreRead(sessions.Value.Sessions.First(s => s.Repo is not null).Repo!);
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await Until(() => shell.Palette.Entries.Any(e => e.IsOffer));
+        shell.Palette.Move(1);
+
+        _server.SessionsGate!.SetResult();
+        await Until(() => shell.Palette.Entries.Any(e => e.Id.StartsWith("agent:", StringComparison.Ordinal)));
+
+        Assert.NotNull(shell.Palette.Selected?.NewCardTitle);
+    }, Token);
+
+    [Fact]
+    public Task Two_seconds_change_nothing_while_rows_show() => UiThread.Run(async () =>
+    {
+        var shell = await TypedWhileTheAgentsAreRead("Rate limit");
+        var rows = shell.Palette.Entries;
+        Assert.NotEmpty(rows);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await Task.Delay(20, Token);   // the palette's wait ends on the next turn
+
+        Assert.Same(rows, shell.Palette.Entries);
+        _server.SessionsGate!.SetResult();
     }, Token);
 
     [Fact]
