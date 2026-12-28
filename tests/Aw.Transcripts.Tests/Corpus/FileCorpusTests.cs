@@ -17,8 +17,8 @@ public sealed class FileCorpusTests : IDisposable
     {
         _ = StandardFiles.Write(_roots);
 
-        Assert.Equal("Shipped.", (await _roots.Corpus().Of("fork", CancellationToken.None))?.Text);
-        Assert.Null(await _roots.Corpus().Of("no-such-session", CancellationToken.None));
+        Assert.Equal("Shipped.", (await _roots.Corpus().Of("fork", provider: null, CancellationToken.None))?.Text);
+        Assert.Null(await _roots.Corpus().Of("no-such-session", provider: null, CancellationToken.None));
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public sealed class FileCorpusTests : IDisposable
         _ = _roots.Write("claude/projects/-work-long/long.jsonl", _t,
             [filler, filler, filler, filler, filler, ClaudeLines.Assistant(_t, "Which one do you want?")]);
 
-        Assert.Equal("Which one do you want?", (await _roots.Corpus().Of("long", CancellationToken.None))?.Text);
+        Assert.Equal("Which one do you want?", (await _roots.Corpus().Of("long", provider: null, CancellationToken.None))?.Text);
     }
 
     [Fact]

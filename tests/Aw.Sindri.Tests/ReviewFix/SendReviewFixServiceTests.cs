@@ -38,7 +38,7 @@ public sealed class SendReviewFixServiceTests
         _pull.Author = Owner;
         _pull.Files = [new PullFile("src/Sync.cs", PreviousPath: null, PullFileStatus.Modified, 3, 0, "@@ -40,0 +41,3 @@\n+a\n+b\n+c")];
         var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([Pull()], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
-        var targets = new FixTargets(_h.Profiles, new Repos(), facts, _forge, NullLogger<FixTargets>.Instance);
+        var targets = new FixTargets(new ReviewPullLinks(_h.Profiles, new Repos(), facts), _forge, NullLogger<FixTargets>.Instance);
         _service = new SendReviewFixService(_h.Callers, targets, _items, new FixThreadPoster(_forge), new FixRoute(new Sessions()), _flaky, new FixSentRecorder(_h.Held, _h.Store, _h.Events));
     }
 

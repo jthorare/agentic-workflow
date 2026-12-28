@@ -902,6 +902,7 @@
           "Avalonia.Fonts.Inter": "[12.1.6, 12.1.6]",
           "Avalonia.Themes.Fluent": "[12.1.6, 12.1.6]",
           "Aw.Kernel": "[1.0.0, )",
+          "Aw.Redaction": "[1.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
         }
       },
@@ -1028,6 +1029,7 @@
       "sindri-ui": {
         "type": "Project",
         "dependencies": {
+          "Avalonia.Controls.WebView": "[12.1.2, 12.1.2]",
           "Avalonia.Desktop": "[12.1.6, 12.1.6]",
           "Aw.Kernel.Telemetry": "[1.0.0, )",
           "Aw.Sindri.Ui": "[1.0.0, )",
@@ -1054,6 +1056,15 @@
           "Avalonia.BuildServices": "11.3.2",
           "Avalonia.Remote.Protocol": "12.1.6",
           "MicroCom.Runtime": "0.11.6"
+        }
+      },
+      "Avalonia.Controls.WebView": {
+        "type": "CentralTransitive",
+        "requested": "[12.1.2, 12.1.2]",
+        "resolved": "12.1.2",
+        "contentHash": "vMP8KLA0avtchWxqP/NAhU6MyTbJcExPGvkj8sW73cn7XvcCSW68XOWG6OEv/G34MAQIBlLChxbhKPJ1C6LWPw==",
+        "dependencies": {
+          "Avalonia": "12.0.0"
         }
       },
       "Avalonia.Desktop": {

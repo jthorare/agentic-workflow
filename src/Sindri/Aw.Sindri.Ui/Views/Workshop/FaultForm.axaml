@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
+             xmlns:workshop="using:Aw.Sindri.Ui.ViewModels.Workshop"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
+             x:Class="Aw.Sindri.Ui.Views.Workshop.FaultForm"
+             x:DataType="workshop:FaultMarkViewModel">
+  <!-- Marking a fault, beside the running page (issue 7048): the button, the sentence, where it goes, and what became of it. -->
+  <StackPanel Spacing="{StaticResource Space.XS}">
+    <Button x:Name="FaultMarkButton" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{x:Static vm:Labels.FaultMark}" Click="OnMark"
+            IsVisible="{Binding CanMark}" AutomationProperties.Name="{x:Static vm:Labels.FaultMark}" />
+    <Button x:Name="FaultStopButton" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{x:Static vm:Labels.FaultMarkStop}" Click="OnStop"
+            controls:BusyButton.KeyHint="Esc" IsVisible="{Binding IsMarking}" AutomationProperties.Name="{x:Static vm:Labels.FaultMarkStop}" />
+    <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.FaultMarkHint}" IsVisible="{Binding ShowsHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+    <StackPanel x:Name="FaultFields" Spacing="{StaticResource Space.XS}" IsVisible="{Binding HasPart}">
+      <TextBlock x:Name="FaultPart" Classes="mono" Text="{Binding PartText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <!-- Enter sends, Shift and Enter makes a line: the form takes the keys before the box does -->
+      <TextBox x:Name="FaultSentence" Text="{Binding Sentence, Mode=TwoWay}" MaxLength="{x:Static workshop:FaultMarkViewModel.MaxSentence}" PlaceholderText="{x:Static vm:Labels.FaultSentencePrompt}"
+               AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="{x:Static vm:Labels.FaultSentenceName}" />
+      <StackPanel Spacing="{StaticResource Space.XXS}">
+        <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.FaultDetailsLabel}" TextWrapping="Wrap" />
+        <TextBox x:Name="FaultDetails" Text="{Binding Details, Mode=TwoWay}" MaxLength="{x:Static workshop:FaultMarkViewModel.MaxDetails}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="180"
+                 AutomationProperties.Name="{x:Static vm:Labels.FaultDetailsLabel}" />
+      </StackPanel>
+      <Image x:Name="FaultPicture" MaxHeight="160" HorizontalAlignment="Left" Stretch="Uniform" StretchDirection="DownOnly" IsVisible="{Binding SendsPicture}" AutomationProperties.Name="{x:Static vm:Labels.FaultPictureName}" />
+      <TextBlock x:Name="FaultPictureLine" Classes="caption subtle" Text="{Binding PictureText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <Button x:Name="FaultPictureButton" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{Binding PictureLabel}" IsVisible="{Binding HasPicture}" Click="OnPicture" AutomationProperties.Name="{Binding PictureLabel}" />
+      <StackPanel Spacing="{StaticResource Space.XXS}" IsVisible="{Binding ShowsBoards}">
+        <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.FaultBoardLabel}" />
+        <ComboBox x:Name="FaultBoards" HorizontalAlignment="Stretch" ItemsSource="{Binding Boards}" SelectedItem="{Binding Board, Mode=TwoWay}" AutomationProperties.Name="{x:Static vm:Labels.FaultBoardLabel}" />
+      </StackPanel>
+      <StackPanel Spacing="{StaticResource Space.XXS}">
+        <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.FaultTargetLabel}" />
+        <ComboBox x:Name="FaultTargets" HorizontalAlignment="Stretch" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target, Mode=TwoWay}" AutomationProperties.Name="{x:Static vm:Labels.FaultTargetLabel}" />
+      </StackPanel>
+      <WrapPanel ItemSpacing="{StaticResource Space.XS}" LineSpacing="{StaticResource Space.XS}">
+        <controls:BusyButton x:Name="FaultSend" Classes="main" Margin="0" Content="{Binding SendLabel}" IsBusy="{Binding IsSending}" IsEnabled="{Binding CanPress}" Click="OnSend" AutomationProperties.Name="{Binding SendLabel}" />
+        <Button x:Name="FaultAddOnly" Classes="plain" Margin="0" Content="{x:Static vm:Labels.FaultAddOnly}" IsVisible="{Binding MakesCard}" IsEnabled="{Binding CanSend}" Click="OnAddOnly" AutomationProperties.Name="{x:Static vm:Labels.FaultAddOnly}" />
+      </WrapPanel>
+    </StackPanel>
+
+    <TextBlock x:Name="FaultProblem" Classes="caption error" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    <StackPanel Spacing="{StaticResource Space.XS}" IsVisible="{Binding WasSent}">
+      <TextBlock x:Name="FaultSentLine" Classes="caption" Text="{Binding SentText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <Button x:Name="FaultOpenCard" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{x:Static vm:Labels.FaultOpenCard}" IsVisible="{Binding CanOpenCard}" Click="OnOpenCard" AutomationProperties.Name="{x:Static vm:Labels.FaultOpenCard}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

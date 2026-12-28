@@ -26,7 +26,7 @@ internal sealed partial class BoardHubViewModel
     private bool QuestionNeedsBox => HasReplyQuestion && (_replyDetail?.Reply?.InTerminal == false || !HasLiveTerminal);
 
     // an agent that takes text and has no terminal here, a send to be released, or words the person has not sent
-    private bool UnshownAgentNeedsBox => !HasLiveTerminal && (CanReleaseReply || ReplyNote.Length > 0 || (_replyCard is { } card && HasDraft(card))
+    private bool UnshownAgentNeedsBox => !HasLiveTerminal && (IsReplyUncertain || ReplyNote.Length > 0 || (_replyCard is { } card && HasDraft(card))
         || (Takes(_replyDetail?.Reply?.Availability) && !RailScreenEnded && !string.Equals(SeatState, "ended", StringComparison.Ordinal)));
 
     private static bool Takes(string? availability) => string.Equals(availability, "ready", StringComparison.Ordinal) || string.Equals(availability, "busy", StringComparison.Ordinal);
@@ -82,7 +82,10 @@ internal sealed partial class BoardHubViewModel
     public bool CanSendReply => !_replySending && ShowReplyInput && CanReach && !string.IsNullOrWhiteSpace(ReplyDraft);
 
     /// <summary>True when an uncertain send waits for someone to check the conversation.</summary>
-    public bool CanReleaseReply => !_replySending && string.Equals(_replyDetail?.Reply?.Availability, "uncertain", StringComparison.Ordinal) && _replyDetail?.Reply?.PendingReplyId is not null;
+    public bool CanReleaseReply => !_replySending && IsReplyUncertain;
+
+    /// <summary>True while a send may not have arrived, also while its release is on the way: the button stays in place, off.</summary>
+    public bool IsReplyUncertain => string.Equals(_replyDetail?.Reply?.Availability, "uncertain", StringComparison.Ordinal) && _replyDetail?.Reply?.PendingReplyId is not null;
 
     /// <summary>Reads the selected card's replies and destination.</summary>
     internal async Task LoadReplies(CancellationToken cancellationToken)
@@ -223,7 +226,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        (_replySending, _choice) = (true, default);
+        (_replySending, _choice, _released) = (true, default, null);
         ReplyChanged();
         var released = await _api.ReleaseCardReply(api, card, new CardReplyReleaseBody(pending), cancellationToken).ConfigureAwait(true);
         _replySending = false;
@@ -233,19 +236,12 @@ internal sealed partial class BoardHubViewModel
         }
 
         await LoadReplies(cancellationToken).ConfigureAwait(true);
-        NoteRelease(released);
-        ReplyChanged();
-    }
-
-    private void NoteRelease(Result<CardReplyResult> released)
-    {
-        if (released.IsError)
+        if (string.Equals(card, _replyCard, StringComparison.Ordinal))
         {
-            (ReplyNote, _noteAbout) = (BoardText.Clean(released.Error.Message), null);
-            return;
+            NoteRelease(pending, released);
         }
 
-        (ReplyNote, _noteAbout) = ("Released. Check the history before sending again.", (_replyDetail?.Reply?.Target, SelectedCard?.LatestRunId));
+        ReplyChanged();
     }
 
     private const string WaitsNote = "Your message waits until the agent ends its turn. You can take it back.";
@@ -291,7 +287,7 @@ internal sealed partial class BoardHubViewModel
         AttachSeated();
         FollowTerminal();
         RailChanged();
-        Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
-        nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput));
+        Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply), nameof(IsReplyUncertain),
+        nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput), nameof(ShowReleaseRow), nameof(ReleaseText));
     }
 }

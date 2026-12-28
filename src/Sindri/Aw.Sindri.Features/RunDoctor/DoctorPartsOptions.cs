@@ -9,4 +9,7 @@ internal sealed record DoctorPartsOptions(Action<DoctorCheck>? OnRow = null, IPa
 {
     /// <summary>Gets the clock that times the limit.</summary>
     public TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>Gets where each part says that it runs; null says nothing.</summary>
+    public RunningChecks? Running { get; init; }
 }

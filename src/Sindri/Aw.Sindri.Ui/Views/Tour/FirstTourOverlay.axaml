@@ -27,7 +27,9 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" /><Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.tour-dot.visited"><Setter Property="Background" Value="{DynamicResource Brush.InkSubtle}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.InkSubtle}" /></Style>
-    <Style Selector="Button.tour-dot.current"><Setter Property="Width" Value="24" /><Setter Property="Background" Value="{DynamicResource Brush.Primary}" /><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
+    <Style Selector="Button.tour-dot.current"><Setter Property="Width" Value="24" /><Setter Property="Background" Value="{DynamicResource Brush.Primary}" /></Style>
+    <!-- On the presenter, where the button theme draws its hover and press border (#7065) -->
+    <Style Selector="Button.tour-dot.current /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
     <Style Selector="Button.tour-dot:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Brush.PrimaryHover}" /></Style>
   </UserControl.Styles>
 
