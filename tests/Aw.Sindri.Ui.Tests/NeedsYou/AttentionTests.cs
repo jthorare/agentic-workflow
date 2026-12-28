@@ -79,7 +79,7 @@ public sealed class AttentionTests
 
         panel.MarkAllSeen();
 
-        Assert.Equal(["run", "question"], panel.Rows.Select(r => r.Id));   // no row leaves
+        Assert.Equal(["run", "question"], panel.Rows.Select(r => r.Id), StringComparer.Ordinal);   // no row leaves
         Assert.Equal(
             ("Mark all read", "2 marked read", "Undo mark all read"),
             (Labels.MarkAllSeen, panel.UndoText, Labels.UndoMarkAllSeen));
