@@ -12,6 +12,8 @@ internal sealed partial class ReviewFindingsViewModel
     private const string Dismissed = "dismissed";
     private const string Posted = "posted";
 
+    private static readonly HashSet<string> _noAnswer = new(StringComparer.Ordinal) { SindriUiErrors.Unreachable.Code, SindriUiErrors.BadAnswer.Code, "SND-API-002", "SND-API-005" };
+
     private readonly Dictionary<string, string> _marks = new(StringComparer.Ordinal);
 
     /// <summary>Posts the finding as a comment on its line. A press while one posts does nothing.</summary>
@@ -22,6 +24,7 @@ internal sealed partial class ReviewFindingsViewModel
             return;
         }
 
+        var pull = _pull;   // why: the page may show another pull request by the time the answer is in
         finding.Posting();
         var send = new ReviewFindingSend(result.Head, path, line, finding.Draft, finding.Words);
         var told = await api.PostReviewFinding(url, _repo, _number, send, cancellationToken).ConfigureAwait(true);
@@ -38,33 +41,51 @@ internal sealed partial class ReviewFindingsViewModel
         }
 
         finding.Told(posted: true, told.Value.Already ? Labels.ReviewAlreadyPosted : Labels.ReviewPosted);
-        await Keep(finding, Posted).ConfigureAwait(true);
+        await Keep(pull, finding, Posted).ConfigureAwait(true);
     }
 
     /// <summary>Folds the finding away.</summary>
     internal Task Dismiss(ReviewFindingViewModel finding)
     {
+        if (!finding.CanDismiss)
+        {
+            return Task.CompletedTask;
+        }
+
         finding.Marked(dismissed: true, posted: false);
-        return Keep(finding, Dismissed);
+        return Keep(_pull, finding, Dismissed);
     }
 
     /// <summary>Brings a dismissed finding back.</summary>
     internal Task Undo(ReviewFindingViewModel finding)
     {
         finding.Marked(dismissed: false, posted: false);
-        return Keep(finding, state: null);
+        return Keep(_pull, finding, state: null);
     }
 
     // why: a request that got no readable answer may still have posted, so the app never calls it "not posted"
-    private static bool NoAnswer(Error error) =>
-        string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriUiErrors.BadAnswer.Code, StringComparison.Ordinal);
+    // (SND-API-002 and -005: Sindri gave up or broke part way, maybe after GitHub took it)
+    private static bool NoAnswer(Error error) => _noAnswer.Contains(error.Code);
 
     // why: the finding's words can be long, and the preferences keep one entry per finding
     private static string Stamp(ReviewFindingViewModel finding) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(finding.Key)))[..32];
 
-    private async Task Keep(ReviewFindingViewModel finding, string? state)
+    private async Task Keep(string pull, ReviewFindingViewModel finding, string? state)
     {
         var stamp = Stamp(finding);
+        if (string.Equals(pull, _pull, StringComparison.Ordinal))
+        {
+            Mark(stamp, state);
+        }
+
+        if (preferences is not null)
+        {
+            await preferences.Update(p => p with { ReviewsFindings = p.WithFindingMark(pull, stamp, state) }).ConfigureAwait(true);
+        }
+    }
+
+    private void Mark(string stamp, string? state)
+    {
         if (state is null)
         {
             _ = _marks.Remove(stamp);
@@ -72,11 +93,6 @@ internal sealed partial class ReviewFindingsViewModel
         else
         {
             _marks[stamp] = state;
-        }
-
-        if (preferences is not null)
-        {
-            await preferences.Update(p => p with { ReviewsFindings = p.WithFindingMark(_pull, stamp, state) }).ConfigureAwait(true);
         }
     }
 

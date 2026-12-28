@@ -3,7 +3,7 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>What a person does with a finding: post it as a comment, change its words first, or dismiss it (<see cref="ReviewFindingViewModel"/>, continued).</summary>
 internal sealed partial class ReviewFindingViewModel : ObservableObject
 {
-    private static readonly string[] _state = [nameof(CanPost), nameof(CanEdit), nameof(WhyNoPost), nameof(HasWhyNoPost), nameof(IsDismissed), nameof(IsOpen), nameof(IsPosted), nameof(IsEditing), nameof(PostNote), nameof(HasPostNote)];
+    private static readonly string[] _state = [nameof(CanPost), nameof(CanEdit), nameof(CanDismiss), nameof(ShowsDraft), nameof(WhyNoPost), nameof(HasWhyNoPost), nameof(IsDismissed), nameof(IsOpen), nameof(IsPosted), nameof(IsEditing), nameof(PostNote), nameof(HasPostNote)];
 
     private bool _onLine;
     private bool _posting;
@@ -12,7 +12,21 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
     public string Key => string.Join('\n', Place, Reason);
 
     /// <summary>The comment as the person has it: the reviewer's own, else what goes wrong.</summary>
-    public string Draft { get; set => Set(ref field, value); } = string.IsNullOrWhiteSpace(comment) ? reason : comment;
+    public string Draft
+    {
+        get;
+        set
+        {
+            _ = Set(ref field, value);
+            OnChanged(nameof(ShowsDraft));
+        }
+    } = ReviewMentions.Quoted(string.IsNullOrWhiteSpace(comment) ? reason : comment);
+
+    /// <summary>Whether the comment is drawn apart: it says something else than the finding, and no box shows it.</summary>
+    public bool ShowsDraft => !IsEditing && !string.Equals(Draft, Reason, StringComparison.Ordinal);
+
+    /// <summary>Whether it can be folded away: not one that is on the pull request, or on its way there.</summary>
+    public bool CanDismiss => !IsPosted && !_posting;
 
     /// <summary>The reviewer's words the post is told apart by.</summary>
     public string Words { get; } = reason;

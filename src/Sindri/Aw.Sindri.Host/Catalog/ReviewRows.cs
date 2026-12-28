@@ -8,7 +8,7 @@ using Aw.Sindri.Features.SetReviewLogin;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>The PR review page's writes (spec §6.1, §9). Desk class like the item writes: a person or an agent session.</summary>
+/// <summary>The PR review page's writes (spec §6.1, §9). Desk class like the item writes: a person or an agent session, except a comment on a pull request, which is the owner's press.</summary>
 internal static class ReviewRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =
@@ -24,7 +24,7 @@ internal static class ReviewRows
             "POST", "/sindri/reviews/{owner}/{repo}/{number}/fix", ShellRows.Form("sindri review fix <pr> <text>"), "ready"),
         new(ActionId.From("PostReviewFinding"), typeof(Features.PostReviewFinding.PostReviewFindingRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/reviews/{owner}/{repo}/{number}/comment", ShellRows.Form("sindri review comment <pr> <text>"), "ready"),
+            "POST", "/sindri/reviews/{owner}/{repo}/{number}/comment", ShellRows.Form("sindri"), "ready") { OwnerOnly = true },
         new(ActionId.From("RunReviewAction"), typeof(RunReviewActionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/{owner}/{repo}/{number}/action", ShellRows.Form("sindri review action <pr> <command>"), "ready"),

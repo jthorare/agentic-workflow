@@ -16,13 +16,17 @@
         <StackPanel Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsOpen}">
           <TextBlock Classes="eyebrow subtle" Text="{Binding Severity}" />
           <TextBlock Classes="caption" Text="{Binding Reason}" TextWrapping="Wrap" />
+          <StackPanel Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowsDraft}">
+            <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.ReviewCommentName}" />
+            <TextBlock x:Name="ReviewFindingComment" Classes="caption" Text="{Binding Draft}" TextWrapping="Wrap" />
+          </StackPanel>
           <TextBox x:Name="ReviewFindingText" Text="{Binding Draft, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" IsVisible="{Binding IsEditing}" AutomationProperties.Name="{Binding FindingEditName}" />
           <TextBlock x:Name="ReviewFindingWhy" Classes="caption subtle" Text="{Binding WhyNoPost}" TextWrapping="Wrap" IsVisible="{Binding HasWhyNoPost}" />
           <TextBlock x:Name="ReviewFindingNote" Classes="caption muted" Text="{Binding PostNote}" TextWrapping="Wrap" IsVisible="{Binding HasPostNote}" />
           <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">
             <Button x:Name="ReviewFindingPost" Click="OnPostFinding" IsVisible="{Binding CanPost}" Content="{x:Static vm:Labels.ReviewPost}" />
             <Button x:Name="ReviewFindingEdit" Click="OnEditFinding" IsVisible="{Binding CanEdit}" Content="{x:Static vm:Labels.ReviewEdit}" />
-            <Button x:Name="ReviewFindingDismiss" Click="OnDismissFinding" Content="{x:Static vm:Labels.ReviewDismiss}" />
+            <Button x:Name="ReviewFindingDismiss" Click="OnDismissFinding" IsVisible="{Binding CanDismiss}" Content="{x:Static vm:Labels.ReviewDismiss}" />
           </StackPanel>
         </StackPanel>
       </StackPanel>
