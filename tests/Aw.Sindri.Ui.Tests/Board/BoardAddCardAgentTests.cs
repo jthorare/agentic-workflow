@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
-/// <summary>The list of agents beside "Add and start" (issue 7014): what it offers, and what the start of the new card sends.</summary>
+/// <summary>The list of agents under "Add and start" (issue 7014): what it offers, and what the start of the new card sends.</summary>
 [Lane(TestLane.Unit)]
 public sealed class BoardAddCardAgentTests
 {

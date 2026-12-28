@@ -310,13 +310,12 @@
                       <!-- Enter adds, Shift and Enter makes a line: the view takes the keys before the box does -->
                       <TextBox x:Name="BoardAddCardBox" Classes="board-quick-add" Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}"
                                AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="{Binding AddCardPrompt}" />
-                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                        <Button Classes="board-btn-primary" HorizontalAlignment="Left" Content="{Binding AddAndStartText}" Click="OnAddAndStart"
-                                ToolTip.Tip="{Binding AddAndStartTip}"
-                                AutomationProperties.Name="{Binding AddAndStartText}" />
-                        <boardViews:AgentList x:Name="BoardAddCardAgent" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" ItemsSource="{Binding AddAgents}" SelectedItem="{Binding AddAgent, Mode=TwoWay}"
-                                              IsVisible="{Binding ShowAddAgent}" />
-                      </Grid>
+                      <Button Classes="board-btn-primary" HorizontalAlignment="Left" Content="{Binding AddAndStartText}" Click="OnAddAndStart"
+                              ToolTip.Tip="{Binding AddAndStartTip}"
+                              AutomationProperties.Name="{Binding AddAndStartText}" />
+                      <!-- Under the button: a column is too narrow for both, and the name of the agent that starts would be cut to "Claude …" -->
+                      <boardViews:AgentList x:Name="BoardAddCardAgent" HorizontalAlignment="Stretch" ItemsSource="{Binding AddAgents}" SelectedItem="{Binding AddAgent, Mode=TwoWay}"
+                                            IsVisible="{Binding ShowAddAgent}" />
                       <TextBlock x:Name="BoardAddCardAgentNote" Classes="caption subtle" Text="{Binding AddAgentNote}" IsVisible="{Binding ShowAddAgentNote}" TextWrapping="Wrap" />
                     </StackPanel>
                     <TextBlock x:Name="BoardAddCardProblem" Classes="caption error" Text="{Binding AddProblem}" IsVisible="{Binding AddProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

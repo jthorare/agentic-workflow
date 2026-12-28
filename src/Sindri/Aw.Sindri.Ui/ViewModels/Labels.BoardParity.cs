@@ -168,8 +168,8 @@ internal static partial class Labels
     /// <summary>The tooltip of "Add and start" without its list of agents: which agent it starts, and how to get another one.</summary>
     internal const string BoardAddAndStartTip = "Starts Claude Code. For another agent, add the card, open it, pick the agent, then press Start.";
 
-    /// <summary>The tooltip of "Add and start" beside its list of agents.</summary>
-    internal const string BoardAddAndStartListTip = "Adds the card and starts the agent shown beside this button.";
+    /// <summary>The tooltip of "Add and start" with its list of agents.</summary>
+    internal const string BoardAddAndStartListTip = "Adds the card and starts the agent shown under this button.";
 
     /// <summary>Why a long message adds no card.</summary>
     internal const string BoardAddCardTooLong = "That message is over 8,000 characters. Shorten it, then add it.";

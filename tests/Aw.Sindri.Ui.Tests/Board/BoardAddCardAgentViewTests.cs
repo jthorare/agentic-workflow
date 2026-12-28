@@ -14,7 +14,7 @@ using Aw.Sindri.Ui.Views.Board;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
-/// <summary>The drawn list of agents beside "Add and start" (issue 7014).</summary>
+/// <summary>The drawn list of agents under "Add and start" (issue 7014).</summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
 public sealed class BoardAddCardAgentViewTests
@@ -26,7 +26,7 @@ public sealed class BoardAddCardAgentViewTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public Task The_list_stands_beside_the_button_and_its_pick_starts() => OnBoard(async window =>
+    public Task The_list_stands_under_the_button_with_the_whole_name_and_its_pick_starts() => OnBoard(async window =>
     {
         _server.BoardAgents = new BoardAgentsView([new("claude-code", "Claude Code", Picked: true), new("codex", "Codex"), new("antigravity", "Antigravity", Missing: "not installed")]);
         Press(window, "+ Add card");
@@ -36,8 +36,9 @@ public sealed class BoardAddCardAgentViewTests
         var list = Agents(window);
         var button = Button(window, "Add and start");
         Assert.Equal("Claude Code", (list.SelectedItem as RailAgentChoice)?.Label);
-        Assert.True(list.TranslatePoint(default, window)!.Value.X >= button.TranslatePoint(new Point(button.Bounds.Width, 0), window)!.Value.X, "the list starts after the button");
-        Assert.True(list.Bounds.Width >= 100, "the list has room for a name");
+        Assert.InRange(list.TranslatePoint(default, window)!.Value.Y - button.TranslatePoint(new Point(0, button.Bounds.Height), window)!.Value.Y, 0, 12);
+        var name = list.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "Claude Code", StringComparison.Ordinal));
+        Assert.False(name.TextLayout.TextLines[0].HasCollapsed, "the agent's name is cut");
 
         list.SelectedIndex = 1;
         Settle(window);
