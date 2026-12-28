@@ -88,11 +88,14 @@ internal sealed partial class BoardHubViewModel
         var repo = _repoChoices.GetValueOrDefault(card);
         var open = string.Equals(_replyCard, card, StringComparison.Ordinal);
         var agent = ask.Agent ?? (open ? OfferTo(card).Named : null);
-        var seen = open ? _replyDetail?.Agent?.Generation ?? 0 : 0;   // why: a card nobody opened yet is a new one, whose seat is 0
+        var seen = SeenSeat(open);
         return _unsureStarts.TryGetValue(card, out var sent) && string.Equals(sent.Body.Repo, repo, StringComparison.Ordinal) && string.Equals(sent.Body.Provider, agent, StringComparison.Ordinal) && (say.Length == 0 || string.Equals(sent.Body.Text, say, StringComparison.Ordinal))
             ? sent.Body
             : new CardWakeBody(Guid.NewGuid().ToString("D"), card, say, "owner", ExpectSeat: agent is null ? null : seen, Repo: repo, Provider: agent);
     }
+
+    // why: a card nobody opened yet is a new one, whose seat is 0
+    private long SeenSeat(bool open) => open ? _replyDetail?.Agent?.Generation ?? 0 : 0;
 
     // why: a refusal may keep the message (SND-WAKE-001), and a lost answer or a store outage says nothing either way, so only a
     // refusal that says nothing was kept ends the id

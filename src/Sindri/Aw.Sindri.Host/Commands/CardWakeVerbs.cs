@@ -61,9 +61,12 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
 
         return parsed.Only("--pr", "--text", "--stdin", "--request-id", "--repo", "--agent", "--seat", "--json", "--no-start")
             && parsed.Words.Count == (parsed.Value("--pr") is null ? 1 : 0)
-            && (parsed.Value("--seat") is not { } seat || (parsed.Value("--agent") is not null && long.TryParse(seat, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
+            && SeatShaped(parsed)
             && ((parsed.Value("--text") is null) == parsed.Has("--stdin"));
     }
+
+    private static bool SeatShaped(BoardCardArgs parsed) =>
+        parsed.Value("--seat") is not { } seat || (parsed.Value("--agent") is not null && long.TryParse(seat, NumberStyles.None, CultureInfo.InvariantCulture, out _));
 
     private async Task<int> Wake(BoardCardArgs parsed, CancellationToken ct)
     {
