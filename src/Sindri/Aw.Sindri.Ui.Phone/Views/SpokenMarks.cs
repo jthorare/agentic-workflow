@@ -95,18 +95,17 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
             return null;
         }
 
-        // why: a failed read ("once") stands over its list and can be scrolled out of sight when it comes; no later look would say it
-        var say = page == Age.Open && !old && IsNew(words, mark, row) && (text.Classes.Contains("once") || IsOnScreen(text));
+        var say = page == Age.Open && !old && IsNew(words, mark, row) && IsInReach(text);
         var first = IsFirst(showing, row, words);
-        mark.Words = words ?? Hidden(text, mark);
+        mark.Words = Remembered(text, mark, words);
         return say && first ? (words!, urgent) : null;
     }
 
     private static string? Shows(TextBlock text) => text.IsEffectivelyVisible && text.Text is { Length: > 0 } shown ? shown : null;
 
     // why: a failed read over a list is hidden while a card is open; the same words are no new failure when they show again
-    private static string? Hidden(TextBlock text, Mark mark) =>
-        text.Classes.Contains("once") && string.Equals(text.Text, mark.Words, StringComparison.Ordinal) ? mark.Words : null;
+    private static string? Remembered(TextBlock text, Mark mark, string? words) =>
+        words ?? (text.Classes.Contains("once") && string.Equals(text.Text, mark.Words, StringComparison.Ordinal) ? mark.Words : null);
 
     // why: an error that comes while its page opens must not be lost; no layout may follow, so it is looked at again
     private bool IsKeptBack(Mark mark, string? words, string? row, bool urgent, bool opening)
@@ -164,6 +163,9 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
 
     private bool IsNew(string? words, Mark mark, string? row) =>
         words is not null && !string.Equals(words, mark.Words, StringComparison.Ordinal) && !_showing.Contains(Under(row, words));
+
+    // why: a failed read ("once") stands over its list and can be scrolled out of sight when it comes; no later look would say it
+    private bool IsInReach(TextBlock text) => text.Classes.Contains("once") || IsOnScreen(text);
 
     private bool IsOnScreen(TextBlock text) => text.TranslatePoint(default, view) is { } at && new Rect(at, text.Bounds.Size).Intersects(new Rect(view.Bounds.Size));
 

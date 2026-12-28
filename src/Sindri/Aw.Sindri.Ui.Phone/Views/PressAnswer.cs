@@ -42,7 +42,8 @@ internal static class PressAnswer
             }
 
             command.CanExecuteChanged -= OnEnded;
-            if (button.IsEffectivelyVisible && GetSays(button) is { Length: > 0 } words)
+            // why: a button whose page was taken off the app still calls itself visible
+            if (TopLevel.GetTopLevel(button) is not null && button.IsEffectivelyVisible && GetSays(button) is { Length: > 0 } words)
             {
                 say(words);
             }
