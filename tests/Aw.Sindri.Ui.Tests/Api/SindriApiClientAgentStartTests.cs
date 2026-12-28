@@ -41,7 +41,8 @@ public sealed class SindriApiClientAgentStartTests
         var started = await Client(new Canned(HttpStatusCode.OK, StartedForDevice)).Start(_api, new StartAgentRequest("sindri", "claude-code", Prompt: null, Worktree: false, "act00000001"), Token);
 
         Assert.True(started.IsSuccess, started.IsError ? started.Error.ToString() : null);
-        Assert.Equal(("sindri-act00000001", null), (started.Value.Id, started.Value.Host));
+        Assert.Equal("sindri-act00000001", started.Value.Id);
+        Assert.Null(started.Value.Host);
     }
 
     [Fact]
