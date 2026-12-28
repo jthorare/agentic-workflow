@@ -2,14 +2,13 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.ViewModels.Workshop;
 
 namespace Aw.Sindri.Ui.Views.Workshop;
 
-#pragma warning disable MA0182 // why: the page of the Workshop (issue 7046) puts it beside its web view
-/// <summary>The button that starts marking and the form of a marked fault. Enter sends, Shift and Enter makes a line, Esc stops.</summary>
+#pragma warning disable MA0182 // why: WorkshopPage.axaml places it, which the analyzer cannot see
+/// <summary>The form of a marked fault, beside the page. Enter sends, Shift and Enter makes a line, Esc closes the large picture, then stops.</summary>
 internal sealed partial class FaultForm : UserControl
 {
     private FaultMarkViewModel? _marking;
@@ -44,25 +43,9 @@ internal sealed partial class FaultForm : UserControl
 
     private void DrawPicture()
     {
-        var before = FaultPicture.Source as Bitmap;
-        FaultPicture.Source = _marking?.Picture is { } picture ? Read(picture.Png) : null;
-        before?.Dispose();
-        if (FaultPicture.Source is null && _marking?.Picture is not null)
+        if (!PictureFile.Draw(FaultPicture, _marking?.Picture))
         {
-            _marking.DropPicture();
-        }
-    }
-
-    private static Bitmap? Read(ReadOnlyMemory<byte> png)
-    {
-        using var file = new MemoryStream(png.ToArray());
-        try
-        {
-            return new Bitmap(file);
-        }
-        catch (ArgumentException)
-        {
-            return null;   // why: a file that is no picture is not drawn, and then it is not sent
+            _marking?.DropPicture();
         }
     }
 
@@ -76,7 +59,7 @@ internal sealed partial class FaultForm : UserControl
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
-            marking.Stop();
+            marking.Leave();
         }
         else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && ReferenceEquals(e.Source, FaultSentence))
         {
@@ -85,9 +68,13 @@ internal sealed partial class FaultForm : UserControl
         }
     }
 
-    private void OnMark(object? sender, RoutedEventArgs e) => _ = _marking?.Start(CancellationToken.None);
-
     private void OnStop(object? sender, RoutedEventArgs e) => _marking?.Stop();
+
+    private void OnUndo(object? sender, RoutedEventArgs e) => _marking?.UndoText();
+
+    private void OnLarge(object? sender, RoutedEventArgs e) => _marking?.ToggleLarge();
+
+    private void OnDismiss(object? sender, RoutedEventArgs e) => _marking?.Dismiss();
 
     private void OnPicture(object? sender, RoutedEventArgs e) => _marking?.TogglePicture();
 

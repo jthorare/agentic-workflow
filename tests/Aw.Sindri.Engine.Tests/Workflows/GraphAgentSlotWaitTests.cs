@@ -1,9 +1,7 @@
 using System.Diagnostics;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Infrastructure.Workflows;
 using Temporalio.Common;
-using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -68,7 +66,7 @@ public sealed class GraphAgentSlotWaitTests
     public async Task A_history_from_before_the_slot_wait_replays_unchanged()
     {
         var json = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Workflows", "Fixtures", "graph-agent-timeout-before-slot-wait.json"), Token);
-        var replayer = new WorkflowReplayer(new WorkflowReplayerOptions().AddWorkflow<GraphWorkflow>());
+        var replayer = GraphReplay.Replayer();
 
         var result = await replayer.ReplayWorkflowAsync(WorkflowHistory.FromJson("before-slot-wait", json), throwOnReplayFailure: false, Token);
 

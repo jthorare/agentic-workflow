@@ -211,21 +211,17 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
     {
         var uncertain = new ReplyToCardResponse(reply, "uncertain");
         var (sent, why) = send;
-        switch (sent)
+        if (sent is CardReplySend.Sent or CardReplySend.Unchecked)
         {
-            case CardReplySend.Sent:
-            case CardReplySend.Unchecked:
-                // why: a screen with no box to read can't be checked by a person's release either, so it doesn't hold the destination
-                var unread = sent == CardReplySend.Unchecked;
-                var confirmed = await attempt.Confirm(text, unread, grant, CancellationToken.None).ConfigureAwait(false);
-                return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, unread ? "sent" : "delivered");
-            case CardReplySend.Refused:
-            case CardReplySend.Asking:
-                return await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false);
-            case CardReplySend.Unknown:
-            default:
-                return uncertain;
+            // why: a screen with no box to read can't be checked by a person's release either, so it doesn't hold the destination
+            var unread = sent == CardReplySend.Unchecked;
+            var confirmed = await attempt.Confirm(text, unread, grant, CancellationToken.None).ConfigureAwait(false);
+            return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, unread ? "sent" : "delivered");
         }
+
+        return sent == CardReplySend.Refused || CardReplyRefusals.Reason(sent) is not null
+            ? await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false)
+            : uncertain;
     }
 
     // a refusal that can't be recorded leaves the send uncertain

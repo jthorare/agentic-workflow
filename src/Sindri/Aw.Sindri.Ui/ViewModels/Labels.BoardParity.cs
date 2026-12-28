@@ -288,6 +288,9 @@ internal static partial class Labels
 
     internal const string BoardNotesAdded = "The owner added to the card's notes. Read the card and go on.";
 
+    /// <summary>The line under a column whose new card could not keep the agent picked in the form.</summary>
+    internal static string BoardAgentNotKept(Error error) => "The card is added. " + BoardActionFailed("keep its agent", error);
+
     /// <summary>Board mutation failure note.</summary>
     internal static string BoardActionFailed(string action, Error error) => $"Couldn't {action}. " + InstanceRefused(error);
 }

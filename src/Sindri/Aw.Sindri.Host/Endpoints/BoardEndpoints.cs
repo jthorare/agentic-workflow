@@ -37,6 +37,8 @@ internal static class BoardEndpoints
         _ = group.MapGet("/boards/{board}/agents", static async (string board, IService<ListBoardAgentsRequest, ListBoardAgentsResponse> service, CancellationToken ct)
             => (await service.Handle(new ListBoardAgentsRequest(board), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapBoardNumbers();
+        _ = group.MapGet("/board-cards/{card}/merge", static async (string card, IService<GetCardMergeRequest, GetCardMergeResponse> service, CancellationToken ct)
+            => (await service.Handle(new GetCardMergeRequest(card), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapGet("/board-cards/{card}", static async Task<IResult> (string card, string? fence, long? beforeSeq, int? limit, IService<GetBoardCardRequest, GetBoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var read = await service.Handle(new GetBoardCardRequest(card) { BeforeSeq = beforeSeq, Limit = limit ?? 25 }, ct).ConfigureAwait(false);

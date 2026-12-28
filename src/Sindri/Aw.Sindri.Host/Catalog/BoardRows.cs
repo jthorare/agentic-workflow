@@ -5,6 +5,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.FocusRexSession;
 using Aw.Sindri.Features.Instructions;
 using Aw.Sindri.Features.Mate;
+using Aw.Sindri.Features.SessionChat;
 
 namespace Aw.Sindri.Host.Catalog;
 
@@ -53,9 +54,10 @@ internal static class BoardRows
         new(ActionId.From("SetCardMergePermission"), typeof(SetCardMergePermissionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/board-cards/merge-permission", ShellRows.Form("sindri board card merge-permission <card> <permission>"), "pending:W11") { OwnerOnly = true },
+        // why: a merge has no CLI verb (only the owner merges, in the app); the form only names the action so the column stays valid
         new(ActionId.From("MergeCard"), typeof(MergeCardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/board-cards/merge", ShellRows.Form("sindri board card merge <card> --head <sha>"), "pending:W11", SessionOk: true),
+            "POST", "/sindri/board-cards/merge", ShellRows.Form("sindri board card merge"), "ready") { OwnerOnly = true },
         new(ActionId.From("AnswerForOwner"), typeof(AnswerForOwnerRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/board-cards/answer", ShellRows.Form("sindri board card answer <card> --question <id> --choice <choice> --words <text>"), "pending:W9", SessionOk: true),
@@ -74,6 +76,9 @@ internal static class BoardRows
         new(ActionId.From("MessageMate"), typeof(MessageMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/mate/messages", ShellRows.Form("sindri mate say <text> [--json]"), "ready"),
+        new(ActionId.From("MessageSession"), typeof(MessageSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/sessions/{provider}/{id}/messages", ShellRows.Form("sindri agents say <ref> <text> [--json]"), "pending:SessionChat") { OwnerOnly = true },
         new(ActionId.From("AskMate"), typeof(AskMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/mate/asks", ShellRows.Form("sindri mate ask <card> <question> [--json]"), "ready", SessionOk: true),

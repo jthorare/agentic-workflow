@@ -8,9 +8,9 @@ using Aw.Sindri.Ui.ViewModels.Workshop;
 
 namespace Aw.Sindri.Ui.Views.Workshop;
 
-#pragma warning disable MA0182 // why: the page of the Workshop (issue 7046) lays it over its web view
+#pragma warning disable MA0182 // why: WorkshopPage.axaml lays it over the web view, which the analyzer cannot see
 /// <summary>
-/// The layer over the running page while a person marks a fault: it takes the pointer and Esc, asks for the part under a point, and draws the outline.
+/// The layer over the running page while a person marks a fault: it takes the pointer, Tab, Enter and Esc, asks for the part under a point, and draws the outline or the large picture.
 /// Put it in the same cell as the page's view, after it. The page needs no change and gets no event.
 /// </summary>
 internal sealed partial class MarkLayer : UserControl
@@ -54,7 +54,11 @@ internal sealed partial class MarkLayer : UserControl
         ArgumentNullException.ThrowIfNull(e);
         base.OnPointerPressed(e);
         e.Handled = true;
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && At(e) is var (across, down))
+        if (_marking is { ShowsLarge: true } large)
+        {
+            large.ToggleLarge();
+        }
+        else if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && At(e) is var (across, down))
         {
             _ = _marking?.Mark(across, down, CancellationToken.None);
         }
@@ -81,7 +85,17 @@ internal sealed partial class MarkLayer : UserControl
         if (e.Key == Key.Escape && _marking is { IsMarking: true } marking)
         {
             e.Handled = true;
-            marking.Stop();
+            marking.Leave();
+        }
+        else if (_marking is { IsMarking: true, HasPart: false, ShowsLarge: false } at && e.Key == Key.Tab && (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None)
+        {
+            e.Handled = true;
+            _ = at.Step(back: e.KeyModifiers == KeyModifiers.Shift, CancellationToken.None);
+        }
+        else if (_marking is { IsMarking: true, HasNear: true } near && e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None })
+        {
+            e.Handled = true;
+            _ = near.Take(CancellationToken.None);
         }
     }
 
@@ -96,6 +110,10 @@ internal sealed partial class MarkLayer : UserControl
         if (string.Equals(e.PropertyName, nameof(FaultMarkViewModel.Outline), StringComparison.Ordinal))
         {
             Draw();
+        }
+        else if (string.Equals(e.PropertyName, nameof(FaultMarkViewModel.ShowsLarge), StringComparison.Ordinal))
+        {
+            _ = PictureFile.Draw(MarkPicture, _marking is { ShowsLarge: true } marking ? marking.Picture : null);
         }
         else if (string.Equals(e.PropertyName, nameof(FaultMarkViewModel.IsMarking), StringComparison.Ordinal) && _marking is { IsMarking: true })
         {

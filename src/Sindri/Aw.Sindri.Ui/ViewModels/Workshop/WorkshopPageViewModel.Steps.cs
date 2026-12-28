@@ -10,6 +10,7 @@ internal sealed partial class WorkshopPageViewModel
     [
         nameof(Missing), nameof(IsMissing), nameof(IsEmpty), nameof(IsPageShown), nameof(IsFailed), nameof(FailedTitle), nameof(FailedReason), nameof(IsLoading),
         nameof(HasLine), nameof(CanOpen), nameof(CanReload), nameof(CanGoBack), nameof(CanGoForward), nameof(IsOpenMain),
+        nameof(CanMark),
     ];
 
     private bool _isRefusal;
@@ -43,6 +44,7 @@ internal sealed partial class WorkshopPageViewModel
 
     private void Came(WebPageEventArgs e)
     {
+        Marking?.End(Labels.FaultPageWent);
         if (e.Step == WebPageStep.Arrived)
         {
             Arrived(e);
@@ -93,6 +95,7 @@ internal sealed partial class WorkshopPageViewModel
 
     private void Fail(string title, string reason)
     {
+        Marking?.End(Labels.FaultPageClosed);
         StopLoading();
         (Line, FailedTitle, FailedReason) = (string.Empty, title, reason);
     }
