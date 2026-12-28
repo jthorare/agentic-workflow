@@ -72,10 +72,13 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets a value indicating whether an agent works on it now, with a terminal to open.</summary>
     public bool HasTerminal => Session is not null;
 
+    /// <summary>Gets what the button to that session says.</summary>
+    public string OpenLabel => Session is { HasChat: true } ? "Open chat" : "Open terminal";
+
     /// <summary>Gets a value indicating whether there is anything to open.</summary>
     public bool HasActions => HasTerminal || Links.Count > 0;
 
-    /// <summary>Gets what shows that terminal.</summary>
+    /// <summary>Gets what shows that session: its page with chat and terminal, or its terminal alone.</summary>
     public PhoneCommand OpenTerminal { get; }
 
     /// <summary>Gets what shows its question in Needs You.</summary>
@@ -127,7 +130,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     internal void ShowSession(WallTarget? session)
     {
         Session = session;
-        Tell(nameof(HasTerminal), nameof(HasActions));
+        Tell(nameof(HasTerminal), nameof(HasActions), nameof(OpenLabel));
     }
 
     /// <summary>Needs You was read.</summary>

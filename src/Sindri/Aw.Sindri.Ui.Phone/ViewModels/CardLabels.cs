@@ -98,6 +98,11 @@ internal static class CardLabels
     /// <returns>Them, or our own when it sent none.</returns>
     internal static string Waits(string note) => note.Length == 0 ? Held : note;
 
+    /// <summary>The line about how long a reply waits.</summary>
+    /// <param name="when">The moment it was sent.</param>
+    /// <returns>The line.</returns>
+    internal static string WaitingSince(string when) => "Waiting since " + when;
+
     /// <summary>Whether a refusal says that Sindri never takes this reply id again.</summary>
     /// <param name="code">Sindri's code.</param>
     /// <param name="why">Sindri's words.</param>

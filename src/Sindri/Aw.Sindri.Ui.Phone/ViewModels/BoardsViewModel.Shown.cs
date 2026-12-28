@@ -83,7 +83,7 @@ internal sealed partial class BoardsViewModel
     {
         if (CardRefs.Terminal(card.Facts.LiveSession) is { } live)
         {
-            card.ShowSession(live);
+            card.ShowSession(await Named(live).ConfigureAwait(true));
             return;
         }
 
@@ -99,6 +99,19 @@ internal sealed partial class BoardsViewModel
             var running = card.Facts.Sessions.FirstOrDefault(s => listed.Value.Sessions.Any(l => string.Equals(l.Ref, s, StringComparison.Ordinal)));
             card.ShowSession(CardRefs.Terminal(running));
         }
+    }
+
+    // why: a chat knows a session only by the name Sindri lists, which is not the launch's
+    private async Task<WallTarget> Named(WallTarget live)
+    {
+        if (live.LaunchId is not { } launch || !live.KeepsTalk)
+        {
+            return live;
+        }
+
+        var listed = await _api.Sessions(_address(), new SessionQuery(), CancellationToken.None).ConfigureAwait(true);
+        var row = listed.IsError ? null : listed.Value.Sessions.FirstOrDefault(s => string.Equals(s.LaunchId, launch, StringComparison.Ordinal) && string.Equals(s.Provider, live.Provider, StringComparison.Ordinal));
+        return CardRefs.Terminal(row?.Ref) ?? live;
     }
 
     private async Task FindIssue(PhoneBoardCard card)
