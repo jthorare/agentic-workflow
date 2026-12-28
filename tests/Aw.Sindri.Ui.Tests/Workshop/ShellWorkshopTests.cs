@@ -18,6 +18,8 @@ public sealed class ShellWorkshopTests
     private readonly FakeWebEngine _engine = new();
     private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), NeedsYouView = RouteAnswer.Api("needs-you", "empty") };
 
+    private const string Own = "That address is Sindri itself. The Workshop shows other apps.";
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private async Task<ShellViewModel> OnWorkshop()
@@ -27,6 +29,25 @@ public sealed class ShellWorkshopTests
         await shell.Restore(Token);
         shell.GoTo(PageId.Workshop);
         return shell;
+    }
+
+    private async Task<ShellViewModel> Connected()
+    {
+        _server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, """{"enabled":true,"listening":true,"closedReason":null,"remotePort":7423,"tunnel":"","devices":[]}""");
+        var shell = await OnWorkshop();
+        _ = shell.Run(Token);
+        for (var i = 0; i < 400 && shell.Health.ApiUrl() is null; i++)
+        {
+            await Task.Delay(25, Token);
+        }
+
+        return shell;
+    }
+
+    private static void Open(ShellViewModel shell, int port)
+    {
+        shell.Workshop.AddressText = port.ToString(CultureInfo.InvariantCulture);
+        shell.Workshop.Open();
     }
 
     [Fact]
@@ -44,9 +65,8 @@ public sealed class ShellWorkshopTests
     [Fact]
     public Task Another_page_or_a_hidden_window_takes_the_web_page_out() => UiThread.Run(async () =>
     {
-        var shell = await OnWorkshop();
-        shell.Workshop.AddressText = "localhost:5173";
-        shell.Workshop.Open();
+        var shell = await Connected();
+        Open(shell, 5173);
 
         shell.GoTo(PageId.Home);
         Assert.True(_engine.Pages[0].IsClosed);
@@ -66,23 +86,66 @@ public sealed class ShellWorkshopTests
     [Fact]
     public Task Neither_port_of_the_running_Sindri_opens() => UiThread.Run(async () =>
     {
-        _server.RemoteAnswer = new RouteAnswer(HttpStatusCode.OK, """{"enabled":true,"listening":true,"closedReason":null,"remotePort":7423,"tunnel":"","devices":[]}""");
-        var shell = await OnWorkshop();
-        _ = shell.Run(Token);
-        for (var i = 0; i < 400 && shell.Health.ApiUrl() is null; i++)
-        {
-            await Task.Delay(25, Token);
-        }
-
+        var shell = await Connected();
         var own = Assert.IsType<Uri>(shell.Health.ApiUrl()).Port;
 
         foreach (var port in new[] { own, 7423 })
         {
-            shell.Workshop.AddressText = port.ToString(CultureInfo.InvariantCulture);
-            shell.Workshop.Open();
-            Assert.Equal("That address is Sindri itself. The Workshop shows other apps.", shell.Workshop.Line);
+            Open(shell, port);
+            Assert.Equal(Own, shell.Workshop.Line);
         }
 
         Assert.Empty(_engine.Pages);
     }, Token);
+
+    [Fact]
+    public Task An_address_opens_once_Sindris_own_ports_are_known() => UiThread.Run(async () =>
+    {
+        _server.RemoteGate = new TaskCompletionSource();
+        var shell = await Connected();
+
+        Open(shell, 5173);
+        Assert.Equal((0, "Opening localhost:5173…"), (_engine.Pages.Count, shell.Workshop.Line));
+
+        Open(shell, 7423);
+        _server.RemoteGate.SetResult();
+        await Settled(() => string.Equals(shell.Workshop.Line, Own, StringComparison.Ordinal));
+        Assert.Empty(_engine.Pages);   // only the newest address counts
+
+        Open(shell, 5173);
+        Assert.Equal(["go http://localhost:5173/"], Assert.Single(_engine.Pages).Calls);
+    }, Token);
+
+    [Fact]
+    public Task Leaving_while_the_ports_are_read_opens_nothing() => UiThread.Run(async () =>
+    {
+        _server.RemoteGate = new TaskCompletionSource();
+        var shell = await Connected();
+        Open(shell, 5173);
+
+        shell.GoTo(PageId.Home);
+        _server.RemoteGate.SetResult();
+        await Task.Delay(100, Token);
+
+        Assert.Empty(_engine.Pages);
+    }, Token);
+
+    [Fact]
+    public Task Before_Sindri_is_connected_an_address_waits_for_the_next_try() => UiThread.Run(async () =>
+    {
+        var shell = await OnWorkshop();
+
+        Open(shell, 5173);
+
+        Assert.Empty(_engine.Pages);
+        Assert.Equal("Sindri is still connecting. Open the address again in a moment.", shell.Workshop.Line);
+    }, Token);
+
+    private static async Task Settled(Func<bool> done)
+    {
+        for (var i = 0; i < 200 && !done(); i++)
+        {
+            await Task.Delay(10, Token);
+        }
+    }
 }
