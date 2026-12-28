@@ -74,6 +74,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         // why: what is said lies over the terminal's first lines, so that no button and no line of it moves when the words come or go
         var screen = new Panel { Children = { _typing.Input.Box, _scroll, _history.Latest } };
+        DarkGround(screen);
         Grid.SetRow(screen, 1);
         Grid.SetRowSpan(_said, 2);
         layout.Children.Add(new Grid { RowDefinitions = new("Auto,*"), Children = { screen, _said } });
