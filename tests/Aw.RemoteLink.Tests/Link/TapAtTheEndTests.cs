@@ -61,7 +61,12 @@ public sealed class TapAtTheEndTests
         await f.Known();
         f.Machine.Reachable = false;
         var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        f.Link.AfterTheWait = () => closing.Task;
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Link.AfterTheWait = () =>
+        {
+            _ = held.TrySetResult();
+            return closing.Task;
+        };
         var tap = Tap(f, LinkPhase.Failed, () =>
         {
             f.Machine.Reachable = true;
@@ -70,6 +75,7 @@ public sealed class TapAtTheEndTests
 
         _ = await f.Connect();
         var waiting = await tap;
+        await held.Task;   // the tap has passed its wait: from here it can only take the link
         f.Link.AfterTheWait = null;
         _ = LinkFixture.Unwrap(await f.Link.Disconnect());
         var opened = f.Transport.SessionsOpened;
@@ -83,6 +89,30 @@ public sealed class TapAtTheEndTests
         // a tap made after the disconnect is a new one
         Assert.Equal(LinkPhase.Connected, (await f.Connect()).Phase);
         _ = await f.Link.Disconnect();
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_disconnect_after_such_a_tap_wins_and_opens_nothing_more()
+    {
+        var f = new LinkFixture();
+        await f.Known();
+        f.Machine.Reachable = false;
+        Task<Result<LinkState>>? closing = null;
+        var tap = Tap(f, LinkPhase.Failed, () =>
+        {
+            f.Machine.Reachable = true;
+            var connect = f.Link.Connect(LinkFixture.Ct).AsTask();
+            closing = f.Link.Disconnect().AsTask();
+            return connect;
+        });
+
+        _ = await f.Connect();
+        _ = await tap.Unwrap();
+        _ = await closing!;
+
+        Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
+        Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
+        Assert.Equal(f.Transport.ForwardsOpened, f.Transport.ForwardsDisposed);
     }
 
     // the tap made when the first state of this phase is told, once
