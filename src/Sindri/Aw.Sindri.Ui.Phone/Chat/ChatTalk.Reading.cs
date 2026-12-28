@@ -14,11 +14,13 @@ internal sealed partial class ChatTalk
         if (read.IsError)
         {
             Status = "Couldn't read the chat: " + UntrustedText.Line(read.Error.Message);
+            Keep();
             return false;
         }
 
         var before = _after;
         Take(read.Value);
+        Keep();
         return read.Value.More && _after != before;
     }
 
@@ -76,12 +78,12 @@ internal sealed partial class ChatTalk
             }
             else
             {
-                _lines.Divide(ChatWords.Older);
+                _lines.Divide(Subject.Older);
             }
         }
     }
 
-    // The Mate started again. Its old transcript goes on after the last message here (issue 5966), a new one starts over.
+    // The other side started again. Its old transcript goes on after the last message here (issue 5966), a new one starts over.
     private void Follow(bool sameTranscript, string conversation)
     {
         if (!sameTranscript)

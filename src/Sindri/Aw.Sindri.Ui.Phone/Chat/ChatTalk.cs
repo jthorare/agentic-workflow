@@ -14,7 +14,7 @@ namespace Aw.Sindri.Ui.Phone.Chat;
 internal sealed partial class ChatTalk : ObservableObject
 #pragma warning restore CA1001
 {
-    // why: the server may see a new Mate's session only some seconds after its start
+    // why: the server may see a new agent's session only some seconds after its start
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan _soon = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _calm = TimeSpan.FromSeconds(5);
@@ -28,6 +28,7 @@ internal sealed partial class ChatTalk : ObservableObject
     private string? _conversation;
     private string? _typedFor;
     private long? _after;
+    private IChatMemory? _memory;
     private DateTimeOffset? _missingSince;
     private bool _sending;
 
@@ -59,6 +60,7 @@ internal sealed partial class ChatTalk : ObservableObject
             Set(ref field, value ?? string.Empty);
             _typedFor = Draft.Length == 0 ? null : _typedFor ?? _conversation;
             OnChanged(nameof(CanSend));
+            Keep();
         }
     } = string.Empty;
 
@@ -66,7 +68,7 @@ internal sealed partial class ChatTalk : ObservableObject
     public bool CanSend => CanRetry && !string.IsNullOrWhiteSpace(Draft);
 
     /// <summary>Gets a value indicating whether a message can be sent now.</summary>
-    public bool CanRetry => HasChat && !IsOff && !IsAsking && !_sending;
+    public bool CanRetry => CanType && HasChat && !IsOff && !IsAsking && !_sending;
 
     /// <summary>Gets why the last text wasn't sent, or null.</summary>
     public string? Note
@@ -84,24 +86,24 @@ internal sealed partial class ChatTalk : ObservableObject
     public bool IsRefused => Note?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
 
     /// <summary>Gets a value indicating whether the last text is one that only the terminal takes.</summary>
-    public bool NeedsTerminal => Is(Note, ChatWords.OnlyThere) || Is(Note, ChatWords.HelpOnlyThere);
+    public bool NeedsTerminal => Subject.HasTerminal && (Is(Note, Subject.NoCommands) || Is(Note, Subject.NoHelp));
 
     /// <summary>Gets why no message shows or the read failed, or null.</summary>
     public string? Status { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets a value indicating whether this Mate turned out to have no chat. A failed read says nothing about that.</summary>
+    /// <summary>Gets a value indicating whether the other side turned out to have no chat. A failed read says nothing about that.</summary>
     public bool HasNoChat { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets a value indicating whether the Mate has a chat.</summary>
+    /// <summary>Gets a value indicating whether the other side has a chat.</summary>
     public bool HasChat { get; private set => Tell(ref field, value); }
 
-    /// <summary>Gets a value indicating whether the Mate is working.</summary>
+    /// <summary>Gets a value indicating whether the other side is working.</summary>
     public bool IsWorking { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets a value indicating whether the Mate waits for an answer that only its terminal takes.</summary>
+    /// <summary>Gets a value indicating whether the other side waits for an answer that only its terminal takes.</summary>
     public bool IsAsking { get; private set => Tell(ref field, value); }
 
-    /// <summary>Gets or sets a value indicating whether the Mate doesn't run: the messages stay, and nothing can be sent.</summary>
+    /// <summary>Gets or sets a value indicating whether the other side doesn't run: the messages stay, and nothing can be sent.</summary>
     public bool IsOff
     {
         get;
@@ -128,11 +130,11 @@ internal sealed partial class ChatTalk : ObservableObject
     internal void WaitAgain()
     {
         (_missingSince, HasNoChat) = (null, false);
-        // why: the tab says that the Mate doesn't run, so "waiting" would contradict it
+        // why: the page says that the other side doesn't run, so "waiting" would contradict it
         Status = Lines.Count > 0 || IsOff ? null : Subject.Waiting;
     }
 
-    /// <summary>Whether the chat is on the screen with the link up and the Mate running. Only then it reads.</summary>
+    /// <summary>Whether the chat is on the screen with the link up and the other side running. Only then it reads.</summary>
     /// <param name="on">True while it is.</param>
     internal void Shown(bool on)
     {
@@ -178,7 +180,7 @@ internal sealed partial class ChatTalk : ObservableObject
 
         if (ChatWords.IsCommand(Draft))
         {
-            Note = ChatWords.OnlyThere;
+            Note = Subject.NoCommands;
             return;
         }
 
@@ -204,6 +206,7 @@ internal sealed partial class ChatTalk : ObservableObject
         bubble.Say(ChatWords.Sending);
         Note = null;
         Tell(ref _sending, value: true, nameof(CanSend));
+        Keep();
         try
         {
             var sent = await _send(new MateMessageBody(bubble.Id, bubble.Text, conversation), CancellationToken.None).ConfigureAwait(true);
@@ -216,6 +219,7 @@ internal sealed partial class ChatTalk : ObservableObject
         finally
         {
             Tell(ref _sending, value: false, nameof(CanSend));
+            Keep();
         }
 
         if (_running is not null)
@@ -230,7 +234,8 @@ internal sealed partial class ChatTalk : ObservableObject
         if (!sent.IsError)
         {
             var said = ChatWords.After(sent.Value.Outcome, Subject.LookThere);
-            bubble.Say(said, doubtful: Is(said, Subject.LookThere));
+            var unsure = Is(said, Subject.LookThere);
+            bubble.Say(said, canRetry: unsure && Subject.RetriesUncertain, doubtful: unsure);
         }
         else if (CardTalk.IsLost(sent.Error))
         {
@@ -238,7 +243,7 @@ internal sealed partial class ChatTalk : ObservableObject
         }
         else
         {
-            Refuse(bubble, ChatWords.WhyNot(sent.Error, bubble.Text));
+            Refuse(bubble, ChatWords.WhyNot(sent.Error, bubble.Text, Subject));
         }
     }
 

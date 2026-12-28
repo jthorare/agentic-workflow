@@ -23,6 +23,9 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     /// <summary>Gets the messages (<see cref="ChatBubble"/>) and dividers (<see cref="ChatDivider"/>).</summary>
     internal ObservableCollection<object> All { get; } = [];
 
+    /// <summary>Gets your messages that the transcript does not hold, oldest first.</summary>
+    internal IReadOnlyList<ChatBubble> Open => _open;
+
     /// <summary>Gets a value indicating whether no message of the transcript is here yet.</summary>
     internal bool IsBare => All.Count == _open.Count;
 

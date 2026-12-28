@@ -1,0 +1,54 @@
+namespace Aw.Sindri.Ui.Phone.Chat;
+
+/// <content>What of the chat is kept, also after the app ends, and what a page reads off it.</content>
+internal sealed partial class ChatTalk
+{
+    /// <summary>Gets or sets a value indicating whether the other side takes messages at all. The messages keep their strength when it doesn't.</summary>
+    internal bool CanType
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                Tell(ref field, value);
+            }
+        }
+    } = true;
+
+    /// <summary>Raised when a read, a send or typing changed what the chat holds.</summary>
+    internal event EventHandler? Changed;
+
+    /// <summary>Gets how many of your messages are sent and wait for the other side to take them.</summary>
+    internal int Queued => _lines.Open.Count(static b => !b.IsUnsettled);
+
+    /// <summary>Gets how many of your messages may or may not be there.</summary>
+    internal int Unsure => _lines.Open.Count(static b => b.IsDoubtful);
+
+    /// <summary>Gets how many of your messages were not sent and wait for a tap.</summary>
+    internal int Failed => _lines.Open.Count(static b => b.IsRefused || (b.CanRetry && !b.IsDoubtful));
+
+    /// <summary>Takes back what was kept, and keeps from here on. Nothing is sent by this.</summary>
+    /// <param name="memory">Where this chat keeps it.</param>
+    internal void Remember(IChatMemory memory)
+    {
+        if (memory.Load() is { } kept)
+        {
+            (_conversation, _typedFor) = (kept.Conversation, kept.TypedFor);
+            foreach (var message in kept.Messages)
+            {
+                _lines.Hold(ChatBubble.Kept(message, _clock, Again, Subject));
+            }
+
+            Draft = kept.Draft;
+        }
+
+        _memory = memory;
+    }
+
+    private void Keep()
+    {
+        _memory?.Save(new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Where(static b => b.IsUnsettled).Select(static b => b.ToKeep())]));
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+}

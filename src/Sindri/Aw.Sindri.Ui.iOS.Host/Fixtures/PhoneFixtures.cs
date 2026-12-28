@@ -15,7 +15,7 @@ internal static class PhoneFixtures
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample)))), StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample)))).Concat(SessionFixtures.Screens(Over)), StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
@@ -145,6 +145,14 @@ internal static class PhoneFixtures
     private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up");
 
     // A card's terminal, over the tabs.
+    private static HomeViewModel Over(PhonePage page)
+    {
+        Action<PhonePage>? show = null;
+        var home = Home(LinkState.Connected(7415), shows: s => show = s);
+        show!(page);
+        return home;
+    }
+
     private static HomeViewModel CardTerminal(string title, int columns = 40, string? state = null)
     {
         Action<PhonePage>? show = null;

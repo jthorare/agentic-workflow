@@ -14,6 +14,7 @@ internal static partial class ChatWords
     internal const string Sent = "Sent";
     internal const string NewConversation = "New conversation";
     internal const string Older = "Older messages are in the terminal";
+    internal const string OlderGone = "Older messages aren't shown here";
     internal const string LeftOut = "Some messages are left out";
     internal const string LoadingOlder = "Loading older messages…";
     internal const string OlderFailed = "Couldn't load older messages. Scroll up to try again.";
@@ -26,6 +27,10 @@ internal static partial class ChatWords
     internal const string OnlyThere = "Commands that start with / or ! only work in the terminal.";
 
     internal const string HelpOnlyThere = "A message that starts with ? only works in the terminal.";
+
+    internal const string NoCommands = "Commands that start with / or ! can't be sent from here.";
+
+    internal const string NoHelp = "A message that starts with ? can't be sent from here.";
 
     // more buttons than this would bury the message
     private const int MostLinks = 3;
@@ -51,9 +56,10 @@ internal static partial class ChatWords
     /// <summary>Why Sindri typed nothing.</summary>
     /// <param name="refused">Its answer.</param>
     /// <param name="text">The text.</param>
+    /// <param name="subject">The other side.</param>
     /// <returns>The line for the box.</returns>
-    internal static string WhyNot(Error refused, string text) =>
-        text.StartsWith('?') && string.Equals(refused.Code, InvalidInput, StringComparison.Ordinal) ? HelpOnlyThere : NotSent + UntrustedText.Line(refused.Message);
+    internal static string WhyNot(Error refused, string text, ChatSubject subject) =>
+        text.StartsWith('?') && string.Equals(refused.Code, InvalidInput, StringComparison.Ordinal) ? subject.NoHelp : NotSent + UntrustedText.Line(refused.Message);
 
     /// <summary>
     /// The web pages a message names, https only. Each says what it opens, a pull request by its number and any other page by its host; where two would read the same,

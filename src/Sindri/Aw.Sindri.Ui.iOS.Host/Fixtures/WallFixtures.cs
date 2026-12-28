@@ -35,7 +35,7 @@ internal static class WallFixtures
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
     internal static PhonePage Sheet(string title, int columns = 40, string? state = null) => new(title, new TerminalSheet(() => Open(columns, state)), static () => new TerminalSheetView());
 
-    private static PhoneTerminal Open(int columns, string? state)
+    internal static PhoneTerminal Open(int columns, string? state)
     {
         var terminal = new PhoneTerminal(new CannedTerminals(older: false, columns, state), static () => new Uri("http://127.0.0.1:7415"), new WallTarget("claude-code", "api"));
         if (string.Equals(state, "full-screen", StringComparison.Ordinal))

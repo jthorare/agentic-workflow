@@ -100,7 +100,7 @@ internal sealed partial class ChatTalk
             }
 
             var got = await read(place, conversation, CancellationToken.None).ConfigureAwait(true);
-            // why: the chat left the screen, or the Mate started again meanwhile
+            // why: the chat left the screen, or the other side started again meanwhile
             if (_running is null || !Is(_conversation, conversation) || _place != place)
             {
                 OlderNote = null;
@@ -167,5 +167,5 @@ internal sealed partial class ChatTalk
     // why: the lines of the conversation before stand above the new one's, so nothing older can go on top
     private void ForgetPlace() => (_place, _began, _waits, OlderNote) = (null, false, false, null);
 
-    private void TellStart() => Start = HasMore && !CanAsk ? ChatWords.Older : null;
+    private void TellStart() => Start = HasMore && !CanAsk ? Subject.Older : null;
 }

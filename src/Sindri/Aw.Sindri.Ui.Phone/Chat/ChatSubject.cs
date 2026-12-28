@@ -11,4 +11,20 @@ namespace Aw.Sindri.Ui.Phone.Chat;
 /// <param name="LookThere">That the computer can't tell, so the terminal does.</param>
 /// <param name="PlaceRefused">The error code of a place in the conversation that can't be read back from.</param>
 internal sealed record ChatSubject(
-    string Box, string Asks, string? Working, string Waiting, string NoChat, string TapAgain, string Lost, string LookThere, string PlaceRefused);
+    string Box, string Asks, string? Working, string Waiting, string NoChat, string TapAgain, string Lost, string LookThere, string PlaceRefused)
+{
+    /// <summary>Gets a value indicating whether a message the computer can't tell about may be tapped again: its id keeps it from arriving twice.</summary>
+    public bool RetriesUncertain { get; init; }
+
+    /// <summary>Gets a value indicating whether the page has a terminal to send a person to.</summary>
+    public bool HasTerminal { get; init; } = true;
+
+    /// <summary>Gets what says that older messages aren't on this page.</summary>
+    public string Older => HasTerminal ? ChatWords.Older : ChatWords.OlderGone;
+
+    /// <summary>Gets what says that a command isn't sent from here.</summary>
+    public string NoCommands => HasTerminal ? ChatWords.OnlyThere : ChatWords.NoCommands;
+
+    /// <summary>Gets what says that a text starting with '?' isn't sent from here.</summary>
+    public string NoHelp => HasTerminal ? ChatWords.HelpOnlyThere : ChatWords.NoHelp;
+}

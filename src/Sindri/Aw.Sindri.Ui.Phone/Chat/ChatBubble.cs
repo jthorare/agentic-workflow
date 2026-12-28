@@ -15,6 +15,10 @@ internal sealed class ChatBubble : ObservableObject
     private const int Longest = 2000;
 
     private DateTimeOffset _at;
+    private string? _mark;
+
+    // why: a kept message is matched against history, where the same words may stand from long before
+    private DateTimeOffset _since = DateTimeOffset.MinValue;
 
     /// <summary>A message of the transcript.</summary>
     /// <param name="message">The message.</param>
@@ -73,6 +77,9 @@ internal sealed class ChatBubble : ObservableObject
     /// <summary>Gets when it was sent last.</summary>
     internal DateTimeOffset Tried { get; private set; }
 
+    /// <summary>Gets a value indicating whether nobody knows yet that it arrived.</summary>
+    internal bool IsUnsettled => CanRetry || IsDoubtful || IsRefused || string.Equals(_mark, ChatWords.Sending, StringComparison.Ordinal);
+
     /// <summary>Gets the id it is sent under; null for a message of the transcript, and for one that Sindri refused.</summary>
     internal string? Id { get; set; }
 
@@ -94,11 +101,32 @@ internal sealed class ChatBubble : ObservableObject
         return made;
     }
 
+    /// <summary>A message of yours from before the app ended. One that was on its way then may have arrived.</summary>
+    /// <param name="kept">What was kept of it.</param>
+    /// <param name="clock">Knows the time.</param>
+    /// <param name="retry">Sends it again.</param>
+    /// <param name="subject">What is special about the other side.</param>
+    /// <returns>The bubble.</returns>
+    internal static ChatBubble Kept(KeptMessage kept, TimeProvider clock, Func<ChatBubble, Task> retry, ChatSubject subject)
+    {
+        var bubble = Mine(kept.Id ?? string.Empty, kept.Text, clock, retry);
+        (bubble.Id, bubble.Tried, bubble._at) = (kept.Id, kept.Tried, kept.Tried);
+        // why: the computer's clock and the phone's differ a little
+        bubble._since = kept.Tried - TimeSpan.FromMinutes(2);
+        var mark = kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal) ? subject.Lost : kept.Mark;
+        bubble.Say(mark, kept.CanRetry || kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal), kept.Id is not null);
+        return bubble;
+    }
+
+    /// <summary>What to keep of it.</summary>
+    /// <returns>The record.</returns>
+    internal KeptMessage ToKeep() => new(Id, Text, Tried, _mark, CanRetry);
+
     /// <summary>Whether this is the bubble of a message in the transcript. A text with a secret comes back without it.</summary>
     /// <param name="message">The message.</param>
     /// <returns>True when it is.</returns>
     internal bool Is(MateMessageView message) =>
-        message.Text.Trim() is var said && (string.Equals(said, Text, StringComparison.Ordinal) || (said.Contains(Hidden, StringComparison.Ordinal) && IsWithout(said)));
+        message.At >= _since && message.Text.Trim() is var said && (string.Equals(said, Text, StringComparison.Ordinal) || (said.Contains(Hidden, StringComparison.Ordinal) && IsWithout(said)));
 
     // Whether a scrubbed text is this one: what stands around the places that were taken out is in this text, in the same order.
     private bool IsWithout(string scrubbed)
@@ -127,7 +155,7 @@ internal sealed class ChatBubble : ObservableObject
     /// <param name="doubtful">Whether nobody can say that it is there.</param>
     internal void Say(string? mark, bool canRetry = false, bool doubtful = false)
     {
-        (Caption, CanRetry) = (Told(mark), canRetry);
+        (_mark, Caption, CanRetry) = (mark, Told(mark), canRetry);
         IsDoubtful = doubtful;
         IsRefused = mark?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
         Tried = string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal) ? _clock.GetUtcNow() : Tried;
