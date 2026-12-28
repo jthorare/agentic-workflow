@@ -37,7 +37,11 @@ public sealed class BoardCardBlockTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""{"cardId":"crd-1","boardId":"brd-1","boardRepo":"owner/app","title":"Ship login fix","column":"Todo","handsOff":true,"notes":null,"priority":null,"due":null,"labels":null,"version":3,"issueKey":"ENG-123","primaryPr":"owner/app#42","primaryPrState":null,"links":[{"kind":"pr","reference":"owner/app#42","primary":true,"from":null},{"kind":"evidence","reference":"pre-scoped:https://github.com/owner/app/issues/1","primary":false,"from":"owner"}]}"""),
             snapshot));
-        Assert.Equal(18, fields.Count);
+        // why: the outputs are the snapshot's fields and these three, so a new card field needs no new number here
+        Assert.Equal(
+            snapshot!.AsObject().Select(static f => f.Key).Append("snapshot").Append("issueBody").Append("issueBodyState").Order(StringComparer.Ordinal),
+            fields.Select(static f => f.Key).Order(StringComparer.Ordinal),
+            StringComparer.Ordinal);
         foreach (var field in snapshot!.AsObject())
         {
             Assert.True(JsonNode.DeepEquals(fields[field.Key], field.Value));
