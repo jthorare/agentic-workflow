@@ -36,6 +36,16 @@ ok "no signing id, certificate or profile" "" "$(grep -rnoE 'CodesignKey|Codesig
 ok "the bundle id is a placeholder" 1 "$(grep -c '>com.example.sindri<' "$PROJ")"
 ok "the version and the bundle id are not in Info.plist" "" "$(grep -oE 'CFBundle(Identifier|Version|ShortVersionString)' "$DIR/Info.plist")"
 ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
+# The right for notifications: a Release build for a phone names it, and no other build does. A simulator build keeps its own file.
+PHONE=$(cat <<'X'
+<CodesignEntitlements Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">Release.entitlements<
+X
+)
+ok "a Release phone build gets the release's entitlements" 1 "$(grep -cF -- "$PHONE" "$PROJ")"
+ok "and no other build gets any" 2 "$(grep -c '<CodesignEntitlements' "$PROJ")"
+ok "they are exactly the rights the release signs" same "$(python3 -c 'import json,plistlib,re,sys
+want = json.loads(re.search(r"^RIGHTS=\x27(.*)\x27$", open("scripts/ios-release.sh").read(), re.M).group(1))
+print("same" if plistlib.load(open(sys.argv[1], "rb")) == want else "differ")' "$DIR/Release.entitlements" 2>&1 | tail -1)"
 ok "no file that every build would sign with" "" "$(find "$DIR" -name Entitlements.plist)"
 ok "the privacy file is in the app and reads as a plist" 3 "$([ "$(grep -c 'BundleResource Include="PrivacyInfo.xcprivacy"' "$PROJ")" = 1 ] && python3 -c 'import plistlib,sys; print(len(plistlib.load(open(sys.argv[1],"rb"))["NSPrivacyAccessedAPITypes"]))' "$DIR/PrivacyInfo.xcprivacy")"
 # The icon: the project names the set, takes the catalog, and the one image is 1024x1024 with no transparency (the App Store refuses anything else).
