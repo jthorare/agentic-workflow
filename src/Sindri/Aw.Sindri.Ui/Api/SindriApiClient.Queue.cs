@@ -10,10 +10,12 @@ internal sealed partial class SindriApiClient
 
     private sealed record HeldQueue(Uri Api, string Tag, QueueView View);
 
+    private HeldQueue? QueueHeldFor(Uri api) => _queue is { } last && last.Api == api ? last : null;
+
     /// <inheritdoc />
     public async Task<Result<QueueView>> Queue(Uri api, CancellationToken cancellationToken)
     {
-        var held = _queue is { } last && last.Api == api ? last : null;
+        var held = QueueHeldFor(api);
         var tagged = new Tagged(held?.Tag);
         var read = await Call<QueueView>(api, HttpMethod.Get, "/sindri/queue", cancellationToken, new CallOptions(View: true, Tagged: tagged)).ConfigureAwait(false);
         if (tagged.Unchanged && held is not null)
