@@ -142,7 +142,7 @@ public sealed class SeatbeltVerbsEdgeTests : IDisposable
     {
         var network = new SystemEgressNetwork();
         return new SandboxExec(
-            sandbox, new InlineCap(), new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
+            sandbox, new EgressService(network, network, Environment.GetEnvironmentVariable, Path.Combine(area.Root, "egress")),
             new NoApprovedProfile(), new BoxFacts(8L << 30, 4), new ExecPlatform(static (_, _, inner) => inner), () => Path.Combine(area.Root, "launches"));
     }
 
@@ -177,11 +177,6 @@ public sealed class SeatbeltVerbsEdgeTests : IDisposable
                 _ = Directory.CreateDirectory(SandboxPaths.SeatbeltTemp(plan.Launch));
             }
         }
-    }
-
-    private sealed class InlineCap : ISessionCap
-    {
-        public Task<Result<T>> Start<T>(int cap, Func<CancellationToken, Task<Result<T>>> start, CancellationToken cancellationToken) => start(cancellationToken);
     }
 
     private sealed class NoApprovedProfile : IApprovedProfile

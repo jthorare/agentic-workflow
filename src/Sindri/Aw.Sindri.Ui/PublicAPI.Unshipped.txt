@@ -72,6 +72,7 @@ Aw.Sindri.Ui.Views.SindriApp.SindriApp() -> void
 Aw.Sindri.Ui.Views.SindriApp.Dispose() -> void
 const Aw.Sindri.Ui.Platform.InstanceMessages.Focus = "focus" -> string!
 const Aw.Sindri.Ui.Platform.InstanceMessages.MaxLength = 512 -> int
+const Aw.Sindri.Ui.Platform.InstanceMessages.Scheme = "sindri://" -> string!
 const Aw.Sindri.Ui.Views.SindriApp.FailedExitCode = 2 -> int
 override Aw.Sindri.Ui.Platform.SindriPlatform.Equals(object? obj) -> bool
 override Aw.Sindri.Ui.Platform.SindriPlatform.GetHashCode() -> int
@@ -82,6 +83,8 @@ override Aw.Sindri.Ui.Platform.TrayView.ToString() -> string!
 override Aw.Sindri.Ui.Views.SindriApp.Initialize() -> void
 override Aw.Sindri.Ui.Views.SindriApp.OnFrameworkInitializationCompleted() -> void
 static Aw.Sindri.Ui.Platform.InstanceMessages.IsLink(string! text) -> bool
+static Aw.Sindri.Ui.Platform.InstanceMessages.StripScheme(string! text) -> string!
+static Aw.Sindri.Ui.Platform.InstanceMessages.TryStripScheme(string? text, out string? target) -> bool
 static Aw.Sindri.Ui.Platform.SindriPlatform.operator !=(Aw.Sindri.Ui.Platform.SindriPlatform? left, Aw.Sindri.Ui.Platform.SindriPlatform? right) -> bool
 static Aw.Sindri.Ui.Platform.SindriPlatform.operator ==(Aw.Sindri.Ui.Platform.SindriPlatform? left, Aw.Sindri.Ui.Platform.SindriPlatform? right) -> bool
 static Aw.Sindri.Ui.Platform.TrayView.operator !=(Aw.Sindri.Ui.Platform.TrayView? left, Aw.Sindri.Ui.Platform.TrayView? right) -> bool
@@ -195,3 +198,52 @@ static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.IsBusyProperty -> Avaloni
 static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.KeyHintProperty -> Avalonia.AttachedProperty<string?>!
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.get -> System.Action<string!>?
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.init -> void
+Aw.Sindri.Ui.Platform.IMarkablePage
+Aw.Sindri.Ui.Platform.IMarkablePage.Picture(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Sindri.Ui.Platform.PagePicture?>!
+Aw.Sindri.Ui.Platform.IMarkablePage.Run(string! script, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
+Aw.Sindri.Ui.Platform.PagePicture
+Aw.Sindri.Ui.Platform.PagePicture.<Clone>$() -> Aw.Sindri.Ui.Platform.PagePicture!
+Aw.Sindri.Ui.Platform.PagePicture.Deconstruct(out System.ReadOnlyMemory<byte> Png, out System.ReadOnlyMemory<byte> Pixels) -> void
+Aw.Sindri.Ui.Platform.PagePicture.Equals(Aw.Sindri.Ui.Platform.PagePicture? other) -> bool
+Aw.Sindri.Ui.Platform.PagePicture.IsBlank.get -> bool
+Aw.Sindri.Ui.Platform.PagePicture.PagePicture(System.ReadOnlyMemory<byte> Png, System.ReadOnlyMemory<byte> Pixels) -> void
+Aw.Sindri.Ui.Platform.PagePicture.Pixels.get -> System.ReadOnlyMemory<byte>
+Aw.Sindri.Ui.Platform.PagePicture.Pixels.init -> void
+Aw.Sindri.Ui.Platform.PagePicture.Png.get -> System.ReadOnlyMemory<byte>
+Aw.Sindri.Ui.Platform.PagePicture.Png.init -> void
+override Aw.Sindri.Ui.Platform.PagePicture.Equals(object? obj) -> bool
+override Aw.Sindri.Ui.Platform.PagePicture.GetHashCode() -> int
+override Aw.Sindri.Ui.Platform.PagePicture.ToString() -> string!
+static Aw.Sindri.Ui.Platform.PagePicture.operator !=(Aw.Sindri.Ui.Platform.PagePicture? left, Aw.Sindri.Ui.Platform.PagePicture? right) -> bool
+static Aw.Sindri.Ui.Platform.PagePicture.operator ==(Aw.Sindri.Ui.Platform.PagePicture? left, Aw.Sindri.Ui.Platform.PagePicture? right) -> bool
+Aw.Sindri.Ui.Platform.IWebEngine
+Aw.Sindri.Ui.Platform.IWebEngine.Missing.get -> string?
+Aw.Sindri.Ui.Platform.IWebEngine.Open(System.Func<System.Uri!, bool>! mayOpen) -> Aw.Sindri.Ui.Platform.IWebPage!
+Aw.Sindri.Ui.Platform.IWebPage
+Aw.Sindri.Ui.Platform.IWebPage.Back() -> void
+Aw.Sindri.Ui.Platform.IWebPage.Changed -> System.EventHandler<Aw.Sindri.Ui.Platform.WebPageEventArgs!>?
+Aw.Sindri.Ui.Platform.IWebPage.Close() -> System.Threading.Tasks.Task!
+Aw.Sindri.Ui.Platform.IWebPage.Forward() -> void
+Aw.Sindri.Ui.Platform.IWebPage.Go(System.Uri! address) -> void
+Aw.Sindri.Ui.Platform.IWebPage.Reload() -> void
+Aw.Sindri.Ui.Platform.IWebPage.ShowIn(Avalonia.Controls.Decorator! place) -> void
+Aw.Sindri.Ui.Platform.SindriPlatform.Web.get -> Aw.Sindri.Ui.Platform.IWebEngine?
+Aw.Sindri.Ui.Platform.SindriPlatform.Web.init -> void
+Aw.Sindri.Ui.Platform.WebPageEventArgs
+Aw.Sindri.Ui.Platform.WebPageEventArgs.Address.get -> System.Uri?
+Aw.Sindri.Ui.Platform.WebPageEventArgs.CanGoBack.get -> bool
+Aw.Sindri.Ui.Platform.WebPageEventArgs.CanGoBack.init -> void
+Aw.Sindri.Ui.Platform.WebPageEventArgs.CanGoForward.get -> bool
+Aw.Sindri.Ui.Platform.WebPageEventArgs.CanGoForward.init -> void
+Aw.Sindri.Ui.Platform.WebPageEventArgs.Reason.get -> string?
+Aw.Sindri.Ui.Platform.WebPageEventArgs.Reason.init -> void
+Aw.Sindri.Ui.Platform.WebPageEventArgs.Step.get -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageEventArgs.WebPageEventArgs(Aw.Sindri.Ui.Platform.WebPageStep step, System.Uri? address) -> void
+Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Arrived = 1 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.BoxRefused = 6 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Crashed = 4 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Failed = 3 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Finished = 2 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Refused = 5 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Started = 0 -> Aw.Sindri.Ui.Platform.WebPageStep

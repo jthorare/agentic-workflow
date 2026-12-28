@@ -34,6 +34,18 @@ internal static partial class Labels
     /// <summary>The text size slider.</summary>
     internal const string TextSize = "Text size";
 
+    /// <summary>The colour theme setting (#6112).</summary>
+    internal const string Theme = "Theme";
+
+    /// <summary>The dark look option.</summary>
+    internal const string ThemeDark = "Dark";
+
+    /// <summary>The light look option.</summary>
+    internal const string ThemeLight = "Light";
+
+    /// <summary>The computer's choice option.</summary>
+    internal const string ThemeSystem = "System";
+
     /// <summary>The noun a sheet's name starts with for a link kind, or empty when the subject names itself (an item, decision, job or row id).</summary>
     /// <param name="kind">The link's kind.</param>
     /// <returns>The noun, capitalised ("Workflow"), or empty.</returns>
@@ -47,7 +59,7 @@ internal static partial class Labels
         DeepLinkKind.Project => "Project",
         DeepLinkKind.Issue => "Issue",
         DeepLinkKind.Connection => "Connection",
-        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.Review or DeepLinkKind.LibrarySheet or DeepLinkKind.FixTaskSheet or DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Memory or DeepLinkKind.WorkflowRun => string.Empty,
+        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.Review or DeepLinkKind.LibrarySheet or DeepLinkKind.FixTaskSheet or DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Memory or DeepLinkKind.WorkflowRun or DeepLinkKind.Card => string.Empty,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
     };
 
@@ -69,6 +81,7 @@ internal static partial class Labels
         PageId.Workflows => Workflows,
         PageId.Resources => ResourcesPage,
         PageId.Worktrees => WorktreesPage,
+        PageId.Workshop => WorkshopPage,
         PageId.Settings => Settings,
         _ => throw new ArgumentOutOfRangeException(nameof(page), page, message: null),
     };
@@ -86,7 +99,7 @@ internal static partial class Labels
     {
         PageId.Work => ArrivesWork,
         PageId.Context => ArrivesContext,
-        PageId.Home or PageId.Projects or PageId.Agents or PageId.System or PageId.Reviews or PageId.Connections or PageId.Jobs or PageId.Memory or PageId.Workflows or PageId.Resources or PageId.Worktrees or PageId.Settings => null,
+        PageId.Home or PageId.Projects or PageId.Agents or PageId.System or PageId.Reviews or PageId.Connections or PageId.Jobs or PageId.Memory or PageId.Workflows or PageId.Resources or PageId.Worktrees or PageId.Workshop or PageId.Settings => null,
         _ => throw new ArgumentOutOfRangeException(nameof(page), page, message: null),
     };
 

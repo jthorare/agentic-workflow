@@ -7,7 +7,19 @@ namespace Aw.Sindri.Tests.Boards;
 /// <summary>An empty queue of messages, for reads of a card.</summary>
 internal sealed class NoWakes : ICardWakes
 {
-    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<IReadOnlyList<CardWake>>([]));
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Open(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult(Unopenable is { } closed ? closed : Results.Success<IReadOnlyList<CardWake>>(Waiting));
+
+    /// <summary>The card's open messages; none by default.</summary>
+    public List<CardWake> Waiting { get; } = [];
+
+    /// <summary>What a read by card fails with, or null.</summary>
+    public Error? Unopenable { get; set; }
+
+    /// <summary>What a read by launch fails with, or null for an empty queue.</summary>
+    public Error? Unreadable { get; init; }
+
+    public ValueTask<Result<IReadOnlyList<CardWake>>> OpenFor(string launch, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Unreadable is { } error ? error : Results.Success<IReadOnlyList<CardWake>>([]));
 
     public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -23,15 +35,34 @@ internal sealed class NoWakes : ICardWakes
 
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public ValueTask<Result<IReadOnlyList<CardWake>>> Uncertain(CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Unopenable is { } closed ? closed : Results.Success<IReadOnlyList<CardWake>>([.. Waiting.Where(static w => w.State == CardWakeState.Uncertain)]));
+
     public ValueTask<Result<IReadOnlyList<CardWake>>> Unrecorded(CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<Unit>> Recorded(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+    /// <summary>The lines a read by id answers, ahead of <see cref="Kept"/>.</summary>
+    public IList<CardWake> Lines { get; } = [];
 
-    public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public ValueTask<Result<CardWake?>> Find(string request, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Results.Success(Lines.FirstOrDefault(l => l.Request == request) ?? Kept));
+
+    /// <summary>The message a look for one request finds; none by default.</summary>
+    public CardWake? Kept { get; set; }
+
+    /// <summary>The requests taken back.</summary>
+    public List<string> Cancelled { get; } = [];
+
+    public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken)
+    {
+        Cancelled.Add(request);
+        return ValueTask.FromResult(Results.Success(Kept ?? Waiting.Find(w => string.Equals(w.Request, request, StringComparison.Ordinal))!));
+    }
 
     public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<int>> Restarted(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<int>> DeliveredSince(BoardCardId card, string keyPrefix, DateTimeOffset since, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(0));
 }

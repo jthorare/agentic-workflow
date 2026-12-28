@@ -6,5 +6,6 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Messages">The messages.</param>
 /// <param name="Earlier">Messages before the first one here are left out.</param>
 /// <param name="More">Newer messages follow: ask again.</param>
+/// <param name="Before">The place to ask older messages before; only on an answer of older messages that has more before it.</param>
 /// <param name="Continues">Still the transcript of the asked conversation, also after a restart that resumed it: the messages follow the asked place.</param>
-internal sealed record MateMessagesView(string? Conversation, string State, IReadOnlyList<MateMessageView> Messages, bool Earlier = false, bool More = false, bool Continues = false);
+internal sealed record MateMessagesView(string? Conversation, string State, IReadOnlyList<MateMessageView> Messages, bool Earlier = false, bool More = false, bool Continues = false, long? Before = null);

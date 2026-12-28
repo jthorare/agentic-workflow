@@ -33,6 +33,7 @@ internal static class Composition
 #pragma warning restore CA2000
         {
             DockBadge = DockBadge(),
+            Web = new SystemWebEngine(SystemWebEngine.IsInstalled),
             FreezeLine = new FreezeLog(ui.Freezes).Write,
             EvolutionReport = Path.Combine(ControlFilePath.HomeFrom(environment, userHome), "evolution", "index.html"),
             Starter = new SindriStarterPort(SindriStarter(ControlFilePath.HomeFrom(environment, userHome))),
@@ -68,6 +69,7 @@ internal static class Composition
     internal static AppBuilder Compose(SindriPlatform platform, TimeProvider clock, IReadOnlyList<string> args) =>
         AppBuilder.Configure(() => SindriApp.Create(platform, clock))
             .UsePlatformDetect()
+            .With(new X11PlatformOptions { WmClass = "dev.sindri.app" })
             .WithInterFont()
             .LogToTrace()
             .UseAwUiDriver(args);

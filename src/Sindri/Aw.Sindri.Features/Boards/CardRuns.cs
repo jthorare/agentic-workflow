@@ -5,12 +5,13 @@ using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Puts on each card of a board its latest live workflow run from the workflow-runs view, plus its live launch tmux session and owner-waiting prompt when a skill session sits waiting for an answer.</summary>
-internal static class CardRuns
+internal static partial class CardRuns
 {
     private static readonly TimeSpan _lockWaitFresh = TimeSpan.FromSeconds(30);
 
@@ -18,28 +19,29 @@ internal static class CardRuns
     /// <param name="board">The composed board.</param>
     /// <param name="views">The views reader.</param>
     /// <param name="launchFiles">The launch marker files used to tell whether a live skill session is currently sitting at its prompt waiting on the owner.</param>
+    /// <param name="sources">The run progress reader and the session scan.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <param name="progress">Optional reader for node runs, workflow specs, and live launch heartbeats.</param>
     /// <returns>The board with <see cref="BoardCardView.LatestRun"/> populated where a live run exists.</returns>
     internal static async ValueTask<Result<ComposedBoard>> Join(
         ComposedBoard board,
         IViewReader views,
         ILaunchFiles? launchFiles,
-        CancellationToken cancellationToken,
-        CardRunProgressReader? progress = null)
+        CardRunSources sources,
+        CancellationToken cancellationToken)
     {
+        var progress = sources.Progress;
         if (board.Cards.Count == 0)
         {
             return board;
         }
 
-        var runs = await ReadRuns(progress, views, cancellationToken).ConfigureAwait(false);
-        if (runs.IsError)
+        var latest = await Latest(board.Cards, progress, views, cancellationToken).ConfigureAwait(false);
+        if (latest.IsError)
         {
-            return runs.Error;
+            return latest.Error;
         }
 
-        var latestByCard = IndexLatest(board.Cards, runs.Value);
+        var (runs, latestByCard) = latest.Value;
         if (latestByCard.Count == 0)
         {
             return board;
@@ -48,7 +50,7 @@ internal static class CardRuns
         var launchesByRun = await IndexLiveLaunches(latestByCard.Values, views, cancellationToken).ConfigureAwait(false);
         var lookup = progress is null ? CardRunStepLookup.Empty : await progress.Load(latestByCard.Values, cancellationToken).ConfigureAwait(false);
         var withAgent = await ReadWithAgent(progress, views, cancellationToken).ConfigureAwait(false);
-        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs.Value, withAgent);
+        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs, withAgent) { Scan = sources.Scan, Seats = progress?.Seats };
         var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, env) : c).ToList();
         var placed = await CardRunPlaces.Mark(cards, views, cancellationToken).ConfigureAwait(false);
         if (placed.IsError)
@@ -78,7 +80,12 @@ internal static class CardRuns
         LaunchLiveness? Liveness,
         DateTimeOffset? Now,
         CardRunLookup Runs,
-        FrozenSet<string> WithAgent);
+        FrozenSet<string> WithAgent)
+    {
+        public CardStepSeats? Seats { get; init; }
+
+        public SessionSnapshot? Scan { get; init; }
+    }
 
     // Drop synthesized sessionOnly cards that belong to an active card-bound workflow run (e.g. a discovered agy process inside .claude/worktrees/wf-<slug>-<rev>-<occ>-*)
     // so the workflow's agent lives only on its real board card instead of showing a duplicate worktree-named ghost card.
@@ -162,7 +169,7 @@ internal static class CardRuns
         return card with
         {
             LatestRun = summary,
-            Sessions = launchSession is null ? card.Sessions : PrependSession(card.Sessions, launchSession),
+            Sessions = launch is null || launchSession is null ? card.Sessions : AgentFirst(card.Sessions, launchSession, launch, env.Scan),
             HadAgent = env.Runs.Of(card.Card.Id.Value).Any(r => env.WithAgent.Contains(r.Id.Value)),
         };
     }
@@ -172,7 +179,7 @@ internal static class CardRuns
     {
         if (question is null && !sessionWaits)
         {
-            return summary with { LockWait = LockWaitOf(launch, env) };
+            return summary with { LockWait = LockWaitOf(launch, env), SeatWait = RunWords.IsActive(summary.Status) ? env.Seats?.WaitOf(summary.RunId) : null };
         }
 
         return summary with
@@ -193,14 +200,12 @@ internal static class CardRuns
             ? new BoardCardLockWait(wait.Lock, wait.Since)
             : null;
 
-    private static IReadOnlyList<string> PrependSession(IReadOnlyList<string> existing, string session)
+    // why: the card's link may list the run's agent already, under any of its names. It stays one entry, and first: the desktop opens the first one
+    private static IReadOnlyList<string> AgentFirst(IReadOnlyList<string> listed, string launchSession, LaunchRow launch, SessionSnapshot? scan)
     {
-        if (existing.Contains(session, StringComparer.Ordinal))
-        {
-            return existing;
-        }
-
-        return [session, .. existing];
+        var names = CardLaunches.NamesOf(launch, scan?.Sessions.FirstOrDefault(s => s.LaunchId == launch.Id));
+        bool Mine(string session) => names.Contains(BoardLiveSessionMetadata.BareId(session), StringComparer.Ordinal);
+        return [listed.FirstOrDefault(Mine) ?? launchSession, .. listed.Where(s => !Mine(s))];
     }
 
     private static Dictionary<string, WorkflowRunRow> IndexLatest(IReadOnlyList<BoardCardView> cards, CardRunLookup runs)

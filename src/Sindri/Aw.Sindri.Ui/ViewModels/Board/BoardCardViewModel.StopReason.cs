@@ -44,16 +44,18 @@ internal sealed partial class BoardCardViewModel
         }
 
         List<string> lines = [.. StopLines];
+        // why (issue 6809): the panel's box shows a few lines, and the error is what the person needs, so it comes right after what happened
+        if (!IsRunWaiting && BoardStopReason.Redact(run.Error) is { Length: > 0 } error)
+        {
+            lines.Insert(1, $"Error: {error}");
+        }
+
         if (BoardRunFormatting.ActiveStepLabel(run) is { Length: > 0 } step)
         {
             lines.Add($"{(IsRunFailed && !IsDoneColumn ? "Failed step" : "Step")}: {step}");
         }
 
         lines.Add($"Run: {LatestRunId}");
-        if (!IsRunWaiting && BoardStopReason.Redact(run.Error) is { Length: > 0 } error)
-        {
-            lines.Add($"Error: {error}");
-        }
 
         return string.Join('\n', lines);
     }

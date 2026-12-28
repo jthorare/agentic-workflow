@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
@@ -31,13 +32,18 @@ public sealed record BoardBindingRow(
     string Event,
     string? ActionName,
     BoardBindingFilter? Filter,
-    WorkflowSlug Workflow,
+    WorkflowSlug? Workflow,
     int WorkflowRevision,
-    string SpecHash,
+    string? SpecHash,
     string? Repo,
     IReadOnlyDictionary<string, string>? InputMap,
     string? OutcomeDestination,
     bool Paused,
     bool Disabled,
     long Revision,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    /// <summary>The column's skills. A rule that has them starts no run and pins no workflow.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<BoardColumnSkill>? Skills { get; init; }
+}

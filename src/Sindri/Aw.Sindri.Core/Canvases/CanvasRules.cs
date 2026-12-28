@@ -66,7 +66,7 @@ public static partial class CanvasRules
 
     /// <summary>Checks whether <paramref name="caller"/> may write, mark or remove a page on <paramref name="card"/>.</summary>
     public static Result<Unit> CanWrite(CallerContext? caller, BoardCardId? card, bool ownsCard) =>
-        caller is null || caller.Class == CallerClass.RemoteHuman
+        caller is not ({ Class: CallerClass.Human } or { Class: CallerClass.Session })
             ? SindriErrors.AuthRefused.With("Only the owner, the Mate or the card's agent may write pages")
             : caller.Class == CallerClass.Session && (card is null || !ownsCard)
                 ? SindriErrors.CanvasNotYourCard.With("An agent session may write, mark or remove pages only on its own card")

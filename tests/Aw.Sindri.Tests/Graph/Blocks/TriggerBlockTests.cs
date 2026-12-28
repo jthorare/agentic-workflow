@@ -32,7 +32,7 @@ public sealed class TriggerBlockTests
     }
 
     [Fact]
-    public async Task The_manual_block_is_a_trigger_with_no_config_that_hands_on_the_payload_it_was_started_with()
+    public async Task The_manual_block_is_a_trigger_with_only_optional_inputs_that_hands_on_the_payload_it_was_started_with()
     {
         var block = new ManualBlock();
         var payload = new JsonObject { ["pr"] = 12 };
@@ -41,7 +41,8 @@ public sealed class TriggerBlockTests
 
         Assert.Equal("manual", block.Type);
         Assert.True(block.IsTrigger);
-        Assert.Empty(block.Config.Fields);
+        var field = Assert.Single(block.Config.Fields);
+        Assert.Equal(("inputs", false), (field.Name, field.Required));
         Assert.Equal(12, result.Value.Outputs["payload"]?["pr"]?.GetValue<int>());
     }
 }

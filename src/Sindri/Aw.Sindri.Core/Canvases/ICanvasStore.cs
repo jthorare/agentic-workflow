@@ -6,7 +6,7 @@ namespace Aw.Sindri.Core.Canvases;
 /// <summary>Stores pages and their cleaned content blobs by hash (W39, #6098).</summary>
 public interface ICanvasStore
 {
-    /// <summary>Stores a new page or replaces an existing page in place with the next version.</summary>
+    /// <summary>Stores a new page or replaces an active page in place with the next version; refuses a removed page with <c lang="text">SND-CANVAS-404</c>.</summary>
     public ValueTask<Result<CanvasPage>> Save(CanvasPage page, CancellationToken cancellationToken);
     /// <summary>Reads one page by id, including a removed tombstone (with no blocks), or null if unknown.</summary>
     public ValueTask<Result<CanvasPage?>> Get(CanvasId id, CancellationToken cancellationToken);

@@ -40,12 +40,24 @@ internal sealed partial class SindriApiClient
         Get<WorkflowRunList>(api, WorkflowRoutes.Runs(slug), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<WorkflowRunList>> WorkflowRunsGoing(Uri api, string slug, CancellationToken cancellationToken) =>
+        Get<WorkflowRunList>(api, WorkflowRoutes.RunsGoing(slug), cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<WorkflowRunList>> WorkflowRunsPage(Uri api, string slug, string before, CancellationToken cancellationToken) =>
         Get<WorkflowRunList>(api, WorkflowRoutes.Runs(slug, before), cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunView>> WorkflowRun(Uri api, string runId, CancellationToken cancellationToken) =>
         Get<WorkflowRunView>(api, WorkflowRoutes.Run(runId), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<StepMessageView>> LastStepMessage(Uri api, string runId, CancellationToken cancellationToken) =>
+        Get<StepMessageView>(api, WorkflowRoutes.LastMessage(runId), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<StepMessageView>> StepMessage(Uri api, string runId, string node, int item, CancellationToken cancellationToken) =>
+        Get<StepMessageView>(api, WorkflowRoutes.LastMessage(runId, node, item), cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken) =>
@@ -86,6 +98,9 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<AgentNodeControlled>> HandBackAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken) =>
         Call<AgentNodeControlled>(api, HttpMethod.Post, WorkflowRoutes.HandBack(runId, node), cancellationToken, new CallOptions(Content: AwJson.Serialize(new AgentNodeBody(itemIndex), Json)));
+
+    public Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken) =>
+        Get<WorkflowTemplateList>(api, WorkflowRoutes.Templates(), cancellationToken);
 
     public Task<Result<WorkflowBlockList>> WorkflowBlocks(Uri api, CancellationToken cancellationToken) =>
         Get<WorkflowBlockList>(api, WorkflowRoutes.Blocks(), cancellationToken);

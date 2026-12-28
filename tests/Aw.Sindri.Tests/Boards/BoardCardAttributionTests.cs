@@ -1,9 +1,12 @@
 using System.Net;
 using System.Text.Json;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Tests.ApiGoldens;
@@ -69,6 +72,37 @@ public sealed class BoardCardAttributionTests
             .ToList();
         Assert.All(_expectedTypes, type => Assert.Contains(events, e => string.Equals(e.Envelope.Type, type, StringComparison.Ordinal)));
         Assert.All(events, static e => Assert.Equal("session:launch:" + Launch, e.Envelope.Actor));
+    }
+
+    [Fact(Timeout = 120_000), Trait("Lane", "integration")]
+    public async Task A_launched_session_reports_its_columns_skill_and_keeps_its_actor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);
+        var services = host.App.Services;
+        LaunchSecrets.Write(services.GetRequiredService<LauncherOptions>().SecretsDirectory, LaunchId.From(Launch), "proof");
+        await BuiltViews.Wait(services, ct);
+        var boardId = JsonDocument.Parse(await PostAndCatchUp(host, "/sindri/boards", """{"name":"Skill Board"}""", ct)).RootElement.GetProperty("board").GetProperty("id").GetString();
+        var cardJson = await PostAndCatchUp(host, "/sindri/board-cards", $$"""{"board":"{{boardId}}","title":"Fix crash","localKey":"crash-1"}""", ct);
+        var card = BoardCardId.From(JsonDocument.Parse(cardJson).RootElement.GetProperty("card").GetProperty("id").GetString()!);
+
+        // the column's line, as delivered to the launch, and what the dispatcher writes with it
+        var detail = (await services.GetRequiredService<IBoardCards>().Get(card, ct)).Value!;
+        var entry = (await services.GetRequiredService<ICardColumnEntry>().Current(detail, ct)).Value.Entry;
+        const string request = "3f2b8a10-5c1e-4d7a-9b61-0a4c2e8f9d11";
+        var wakes = services.GetRequiredService<ICardWakes>();
+        _ = (await wakes.Add(new NewCardWake(card, request, "hash", "/rootCause", "column") { Actor = "service:columns", Launch = Launch }, ct)).Value;
+        _ = (await wakes.Next(card, request, ct)).Value;
+        _ = (await wakes.Settle(request, proven: true, ct)).Value;
+        var started = new BoardColumnStarted(card, entry, [new BoardColumnSkill("rootCause"), new BoardColumnSkill("review")], request);
+        _ = (await services.GetRequiredService<ILedgerStore>().Append(services.GetRequiredService<EventFactory>().Entry(EventTypes.BoardColumnStarted, started, "board.column.started:test"), services.GetRequiredService<HeldLease>().Current!, ct)).Value;
+        await ViewScenarios.CatchUp(host, ct);
+
+        _ = await PostAndCatchUp(host, "/sindri/board-cards/finish-skill", """{"skill":"rootCause","outcome":"done"}""", ct);
+
+        var reported = Assert.Single((await services.GetRequiredService<ILedgerStore>().ReadAfter(0, 1000, ct)).Value,
+            static e => string.Equals(e.Envelope.Type, EventTypes.BoardColumnReported, StringComparison.Ordinal));
+        Assert.Equal("session:launch:" + Launch, reported.Envelope.Actor);
     }
 
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]

@@ -37,6 +37,7 @@ internal static partial class Labels
         ["SetBoardSettings"] = "Update board settings",
         ["ArchiveBoard"] = "Archive board",
         ["MoveBoardCard"] = "Move board card",
+        ["FinishColumnSkill"] = "Report a column skill's end",
         ["SetBoardCardDetails"] = "Save card details",
         ["ArchiveBoardCard:remove"] = "Remove board card",
         ["ArchiveBoardCard:restore"] = "Restore board card",
@@ -92,6 +93,8 @@ internal static partial class Labels
         ["MintGatewayToken"] = "Mint a gateway token",
         ["BindAgent"] = "Bind this agent to its work",
         ["MessageMate"] = "Send the Mate a message",
+        ["AskMate"] = "Ask the Mate a question",
+        ["AnswerMateAsk"] = "Answer a question to the Mate",
         ["RestartMate"] = "Start or restart the Centralized Mate",
         ["SyncRexWall"] = "Sync to Rex",
         ["RestoreRexWall"] = "Restore Rex windows",
@@ -172,6 +175,7 @@ internal static partial class Labels
         ["EndLearnMode"] = "End sandbox learn mode",
         ["AllowDenial"] = "Allow for this repo",
         ["SessionHeartbeat"] = "Report session heartbeat",
+        ["SetStandingInstructions"] = "Change the standing instructions",
         ["SetBoardMergePermission"] = "Change a board's merge permission",
         ["SetCardMergePermission"] = "Change a card's merge permission",
         ["OpenItem:open"] = "Open",
@@ -186,6 +190,7 @@ internal static partial class Labels
         ["ProposeContextMap"] = "Propose map from scope",
         ["BuildCodeIndex"] = "Build code index",
         ["RebuildViews"] = "Rebuild views",
+        ["KeepAttachment"] = "Give an agent a file",
         ["RegisterMcp"] = "Connect agents",
         ["RegisterRecipe"] = "Register recipe",
         ["ResumeService"] = "Resume service",
@@ -236,36 +241,6 @@ internal static partial class Labels
 
     /// <summary>The button that copies a whole hash where the screen shows its first digits.</summary>
     internal const string CopyHash = "Copy hash";
-
-    /// <summary>An action's label, keyed by its catalog id; an id the app has no label for shows a humanised form of it ("Some new thing"), never the raw "X:y".</summary>
-    /// <param name="action">The action id.</param>
-    /// <returns>The label.</returns>
-    internal static string Action(string action) => _actions.TryGetValue(action, out var label) ? label : Humanise(action);
-
-    /// <summary>True when the app has its own label for an action id (a catalog row without one shows a humanised id).</summary>
-    /// <param name="action">The action id.</param>
-    /// <returns>True when labelled.</returns>
-    internal static bool HasLabel(string action) => _actions.ContainsKey(action);
-
-    // "ApplyCommand:pause-all" -> "Apply command pause all": camel-case words split and lower-cased after the first, ':' and '-' as spaces.
-    private static string Humanise(string action)
-    {
-        var words = new System.Text.StringBuilder();
-        var previous = ' ';
-        foreach (var c in action)
-        {
-            var separator = c is ':' or '-' or '_';
-            if (char.IsUpper(c) && char.IsLower(previous))
-            {
-                _ = words.Append(' ');
-            }
-
-            _ = words.Append(separator ? ' ' : words.Length == 0 ? char.ToUpperInvariant(c) : char.IsUpper(c) ? char.ToLowerInvariant(c) : c);
-            previous = c;
-        }
-
-        return words.ToString().Trim();
-    }
 
     /// <summary>A spec'd phase that has not shipped: "arrives in U8b".</summary>
     /// <param name="phase">The phase.</param>

@@ -35,7 +35,7 @@ internal sealed partial class ReviewDiffViewModel
             _bulk = false;
         }
 
-        _rows.ResetTo(ReviewDiffRows.Of(Groups));
+        _rows.ResetTo(ReviewDiffRows.Of(Groups, _findings));
         Tree.Refresh();
         ViewedChanged?.Invoke(this, EventArgs.Empty);
     }

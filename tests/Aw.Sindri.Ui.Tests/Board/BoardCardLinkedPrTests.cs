@@ -18,7 +18,7 @@ public sealed class BoardCardLinkedPrTests
         var card = Linked("acme/app#42");
 
         Assert.Equal(("acme/app#42", "#42", "Pull requests (1)"), (card.PrText, card.PrNumberText, card.PullRequestsHeadText));
-        Assert.Equal((true, "https://github.com/acme/app/pull/42"), (card.CanOpenLink, card.LinkText));
+        Assert.Equal((true, "https://github.com/acme/app/pull/42"), (card.CanOpenLink, card.Link?.AbsoluteUri));
         Assert.Contains(card.Chips, static c => string.Equals(c.Text, Unknown, StringComparison.Ordinal) && c.Tone == BoardTone.Neutral);
         Assert.Contains("acme/app#42, " + Unknown, card.Name, StringComparison.Ordinal);
         Assert.False(card.HasPr);   // nobody knows that it is open, so the board does not count it as an open one
@@ -29,7 +29,6 @@ public sealed class BoardCardLinkedPrTests
     {
         var card = Linked("acme/app#42");
 
-        Assert.False(card.ShowStart);
         Assert.Equal([BoardStageState.Done, BoardStageState.Pending, BoardStageState.Done, BoardStageState.Unknown], card.Stages.Select(static s => s.State));
     }
 
@@ -60,7 +59,7 @@ public sealed class BoardCardLinkedPrTests
         Assert.DoesNotContain(card.Chips, static c => string.Equals(c.Text, Unknown, StringComparison.Ordinal));
 
         card.Update(BoardSamples.Card("crd_1", "In Review", "Fix the login"));
-        Assert.Equal((true, string.Empty, false), (card.ShowStart, card.PrText, card.CanOpenLink));
+        Assert.Equal((string.Empty, false), (card.PrText, card.CanOpenLink));
     }
 
     private static BoardCardViewModel Linked(string pr, string column = "In Review")

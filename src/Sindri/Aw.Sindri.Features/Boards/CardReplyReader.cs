@@ -1,12 +1,13 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What the card detail shows about replies: a page of history and where the next one would go.</summary>
-internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IViewReader views, IAgentLastMessage said, ICardWakes wakes)
+internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IViewReader views, IAgentLastMessage said, ICardWakes wakes, CardFirstLook? first = null)
 {
     internal async ValueTask<Result<(BoardReplyPage Page, CardReplyState State)>> Read(BoardCardDetail detail, long? before, int limit, CancellationToken cancellationToken)
     {
@@ -34,48 +35,71 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
             return reply.Error;
         }
 
-        var runs = open.Value.Count == 0 ? Results.Success(value: true) : await targets.HasAgent(detail, cancellationToken).ConfigureAwait(false);
-        if (runs.IsError)
+        if (open.Value.Count == 0)
         {
-            return runs.Error;
+            return (page.Value, reply.Value);
         }
 
-        var stranded = await Stranded(detail, open.Value, cancellationToken).ConfigureAwait(false);
-        return stranded.IsError ? stranded.Error : (page.Value, CardWakeSentences.Add(reply.Value, open.Value, runs.Value, stranded.Value));
+        // why: 'Agent' says null for a card without an agent and fails only when a store can't be read; 'Resolve' refuses both the same way (issue 6694)
+        var agent = await targets.Agent(detail, cancellationToken).ConfigureAwait(false);
+        if (agent.IsError)
+        {
+            return agent.Error;
+        }
+
+        var stranded = await Stranded(agent.Value, open.Value, cancellationToken).ConfigureAwait(false);
+        return stranded.IsError ? stranded.Error : (page.Value, CardWakeSentences.Add(reply.Value, open.Value, agent.Value is not null, stranded.Value));
     }
 
     // a person's waiting messages that were written for another agent than the one that has the card now
-    private async ValueTask<Result<IReadOnlySet<string>>> Stranded(BoardCardDetail detail, IReadOnlyList<CardWake> open, CancellationToken cancellationToken)
+    private async ValueTask<Result<IReadOnlySet<string>>> Stranded(LaunchId? agent, IReadOnlyList<CardWake> open, CancellationToken cancellationToken)
     {
         var stranded = new HashSet<string>(StringComparer.Ordinal);
         var aimed = open.Where(static w => w is { State: CardWakeState.Waiting, Launch: not null } && CardWakeSentences.IsPerson(w.Source)).ToList();
-        if (aimed.Count == 0)
+        if (aimed.Count == 0 || agent is not { } now)
         {
             return Results.Success<IReadOnlySet<string>>(stranded);
-        }
-
-        var target = await targets.Resolve(detail, automatic: false, cancellationToken).ConfigureAwait(false);
-        if (target.IsError || target.Value.Terminal is not { } now)
-        {
-            return target.IsError ? target.Error : Results.Success<IReadOnlySet<string>>(stranded);
         }
 
         foreach (var wake in aimed)
         {
             // why: the filter above keeps only rows that name a launch
-            var same = await targets.Conversation(wake.Launch!, cancellationToken).ConfigureAwait(false);
-            if (same.IsError)
+            var reaches = await targets.Reaches(wake.Launch!, now.Value, cancellationToken).ConfigureAwait(false);
+            if (reaches.IsError)
             {
-                return same.Error;
+                return reaches.Error;
             }
 
-            if (!same.Value.Contains(now.Value))
+            if (reaches.Value)
+            {
+                continue;
+            }
+
+            var coming = await Coming(wake, now, cancellationToken).ConfigureAwait(false);
+            if (coming.IsError)
+            {
+                return coming.Error;
+            }
+
+            if (!coming.Value)
             {
                 _ = stranded.Add(wake.Request);
             }
         }
 
         return Results.Success<IReadOnlySet<string>>(stranded);
+    }
+
+    // why: the agent that has the card got this message in its first one and takes it once it is ready, so it was not written for another agent
+    private async ValueTask<Result<bool>> Coming(CardWake wake, LaunchId agent, CancellationToken cancellationToken)
+    {
+        if (first is null)
+        {
+            return false;
+        }
+
+        var tie = await first.Tie(wake, cancellationToken).ConfigureAwait(false);
+        return tie.IsError ? tie.Error : tie.Value is { Carried: true } carried && carried.Launch == agent;
     }
 
     // nothing runs, and a session of the card can come back: the reply box stays, and what is sent waits
@@ -134,6 +158,7 @@ internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore
                 Recommended = target.Value.Recommended,
                 LastMessage = last,
                 InTerminal = target.Value.AskedInTerminal,
+                Agent = target.Value.Agent,
                 Run = target.Value.Run,
                 Node = target.Value.Node,
             };

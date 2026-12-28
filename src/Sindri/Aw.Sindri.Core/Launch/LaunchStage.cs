@@ -10,7 +10,7 @@ public enum LaunchStage
     [JsonStringEnumMemberName("host")]
     Host,
 
-    /// <summary>E-1's 10 s outer limit fired because the launch itself hung.</summary>
+    /// <summary>E-1's 30 s outer limit fired because the launch itself hung.</summary>
     [JsonStringEnumMemberName("backstop")]
     Backstop,
 }

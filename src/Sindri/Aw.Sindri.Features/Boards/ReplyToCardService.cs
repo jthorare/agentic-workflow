@@ -74,7 +74,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         {
             CardWakeState.Delivered => new ReplyToCardResponse(reply.Reply, "delivered"),
             CardWakeState.Uncertain => new ReplyToCardResponse(reply.Reply, "uncertain"),
-            CardWakeState.Released => SindriErrors.InvalidInput.With("This reply was released without proof of delivery; send it again with a new id."),
+            CardWakeState.Released => SindriErrors.ReplyNeedsNewId.With("This reply was released without proof of delivery; send it again with a new id."),
             CardWakeState.Cancelled => new ReplyToCardResponse(reply.Reply, "cancelled"),
             // Without 'accepts' too: the message stays queued, and a refusal would read as "never left" (#6386).
             CardWakeState.Waiting or CardWakeState.Dispatched => new ReplyToCardResponse(reply.Reply, "queued", CardWakeSentences.Waiting),
@@ -202,28 +202,26 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         }
 
         var (sent, why) = await sender.Send(target, text, intent.Caller).ConfigureAwait(false);
-        return await Record(attempt, intent.ReplyId, text, (sent, why), grant).ConfigureAwait(false);
+        var recorded = await Record(attempt, intent.ReplyId, text, (sent, why), grant).ConfigureAwait(false);
+        // why: only a send typed now names its agent; "uncertain" may have reached nobody
+        return recorded.IsError || string.Equals(recorded.Value.Outcome, "uncertain", StringComparison.Ordinal) ? recorded : recorded.Value with { To = target.Agent };
     }
 
     private static async ValueTask<Result<ReplyToCardResponse>> Record(ICardReplyAttempt attempt, BoardReplyId reply, string text, (CardReplySend Sent, Error? Why) send, LeaseGrant grant)
     {
         var uncertain = new ReplyToCardResponse(reply, "uncertain");
         var (sent, why) = send;
-        switch (sent)
+        if (sent is CardReplySend.Sent or CardReplySend.Unchecked)
         {
-            case CardReplySend.Sent:
-            case CardReplySend.Unchecked:
-                // why: a screen with no box to read can't be checked by a person's release either, so it doesn't hold the destination
-                var unread = sent == CardReplySend.Unchecked;
-                var confirmed = await attempt.Confirm(text, unread, grant, CancellationToken.None).ConfigureAwait(false);
-                return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, unread ? "sent" : "delivered");
-            case CardReplySend.Refused:
-            case CardReplySend.Asking:
-                return await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false);
-            case CardReplySend.Unknown:
-            default:
-                return uncertain;
+            // why: a screen with no box to read can't be checked by a person's release either, so it doesn't hold the destination
+            var unread = sent == CardReplySend.Unchecked;
+            var confirmed = await attempt.Confirm(text, unread, grant, CancellationToken.None).ConfigureAwait(false);
+            return confirmed.IsError ? uncertain : new ReplyToCardResponse(reply, unread ? "sent" : "delivered");
         }
+
+        return sent == CardReplySend.Refused || CardReplyRefusals.Reason(sent) is not null
+            ? await Rejected(attempt, why ?? SindriErrors.InvalidInput.With("nothing was sent"), uncertain, grant).ConfigureAwait(false)
+            : uncertain;
     }
 
     // a refusal that can't be recorded leaves the send uncertain

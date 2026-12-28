@@ -60,6 +60,7 @@
               "commentCount": 3,
               "decision": "changes",
               "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "notRun": null,
               "trust": "untrusted"
             }
           ]
@@ -92,6 +93,7 @@
               "commentCount": 0,
               "decision": null,
               "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "notRun": null,
               "trust": "untrusted"
             }
           ]
@@ -128,6 +130,7 @@
               "commentCount": 1,
               "decision": "approved",
               "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+              "notRun": null,
               "trust": "untrusted"
             }
           ]
@@ -160,6 +163,7 @@
               "commentCount": null,
               "decision": null,
               "headSha": null,
+              "notRun": null,
               "trust": "untrusted"
             }
           ]

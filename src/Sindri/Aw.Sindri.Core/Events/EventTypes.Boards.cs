@@ -51,6 +51,15 @@ public static partial class EventTypes
     /// <summary>The owner took a card off its board, or put it back; nothing is deleted.</summary>
     public const string BoardCardArchiveSet = "board.card.archive.set";
 
+    /// <summary>A card's own agent was stopped for a workflow step.</summary>
+    public const string BoardCardAgentStopped = "board.card.agent.stopped";
+
+    /// <summary>A column's skill went to the card's agent.</summary>
+    public const string BoardColumnStarted = "board.column.started";
+
+    /// <summary>The card's agent said how a column's skill ended.</summary>
+    public const string BoardColumnReported = "board.column.reported";
+
     /// <summary>A PR bound to a tracked worktree closed or merged: its worktrees become reclaimable for the clean sweep (D14).</summary>
     public const string BoardPrClosed = "board.pr.closed";
 
@@ -92,6 +101,9 @@ public static partial class EventTypes
 
     /// <summary>A column-to-workflow binding was created or updated on a board (issue 5248).</summary>
     public const string BoardBindingSaved = "board.binding.saved";
+
+    /// <summary>A column's skills were saved. Its own word, so a build from before them skips the rule.</summary>
+    public const string BoardColumnRuleSaved = "board.column.rule.saved";
 
     /// <summary>A board column-to-workflow binding was paused, resumed or disabled (issue 5248).</summary>
     public const string BoardBindingStateSet = "board.binding.state.set";

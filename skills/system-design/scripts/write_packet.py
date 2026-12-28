@@ -75,6 +75,74 @@ if repo is not None and not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", rep
     sys.exit(f"--repo {repo!r}: expected owner/name")
 
 prs = sorted((f for f in os.listdir(os.path.join(root, "prs"))), key=lambda f: [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", f)]) if os.path.isdir(os.path.join(root, "prs")) else []
+pr_files = [rel("prs", f) for f in prs if re.fullmatch(r"pr-\d+\.md", f)]
+
+def parse_cards(paths):
+    cards = []
+    for p in paths:
+        n = int(re.search(r"pr-(\d+)\.md$", p).group(1))
+        md = open(os.path.join(root, p), encoding="utf-8").read()
+        fm, body = "", md
+        m = re.match(r"\A---\n(.*?)\n---\n", md, re.S)
+        if m:
+            fm, body = m.group(1), md[m.end():]
+        def fm_val(key):
+            hit = re.search(rf"^{key}:[ \t]*(.*?)[ \t]*$", fm, re.M)
+            return re.sub(r"(?:^|\s)#(?!\d).*$", "", hit.group(1)).strip().strip("\"'") if hit else ""
+        title = fm_val("title")
+        if not title:
+            h = re.search(r"^#\s+(.+?)\s*$", body, re.M)
+            title = re.sub(r"^PR\s+\d+:\s*", "", h.group(1)).strip() if h else f"PR {n}"
+        change = fm_val("change")
+        if not change:
+            s = re.search(r"^##\s+Summary[ \t]*\n(?:[ \t]*\n)*([^\n]+)", body, re.M)
+            line = s.group(1).strip() if s else ""
+            change = "" if line.startswith("#") else line
+        name = os.path.basename(p)
+        for line in fm.splitlines():
+            if re.match(r"needs[ \t]*:", line, re.I) and not line.startswith("needs:"):
+                sys.exit(f"{name}: needs: {line.strip()} (write numbers: 1, 2)")
+        list_hit = re.search(
+            r"^needs:[^\n]*\n(?:[ \t]*(?:#[^\n]*)?\n)*([ \t]+[^ \t\n#][^\n]*|-[^\n]*)",
+            fm,
+            re.M,
+        )
+        if list_hit:
+            sys.exit(f"{name}: needs: {list_hit.group(1).strip()} (write numbers: 1, 2)")
+        needs_raw = fm_val("needs").strip("[] ")
+        needs = []
+        if needs_raw:
+            for part in (x.strip() for x in needs_raw.split(",") if x.strip()):
+                if not re.fullmatch(r"#?\d+", part):
+                    sys.exit(f"{name}: needs: {needs_raw} (write numbers: 1, 2)")
+                needs.append(int(part.lstrip("#")))
+        needs = list(dict.fromkeys(needs))
+        cards.append({"pr": p, "number": n, "title": title, "change": change, "needs": needs})
+    by_num = {c["number"]: c for c in cards}
+    for c in cards:
+        name = os.path.basename(c["pr"])
+        for dep in c["needs"]:
+            if dep == c["number"]:
+                sys.exit(f"{name}: needs: {dep} (cannot need itself)")
+            if dep not in by_num:
+                sys.exit(f"{name}: needs: {dep} (no such card)")
+    waves, visiting = {}, set()
+    def get_wave(num):
+        if num in waves:
+            return waves[num]
+        if num in visiting:
+            sys.exit(f"{os.path.basename(by_num[num]['pr'])}: needs: {num} (cycle)")
+        visiting.add(num)
+        needs = by_num[num]["needs"]
+        w = 1 if not needs else 1 + max(get_wave(d) for d in needs)
+        visiting.remove(num)
+        waves[num] = w
+        return w
+    for c in cards:
+        c["wave"] = get_wave(c["number"])
+    return cards
+
+cards = parse_cards(pr_files)
 manifest = {
     "slug": slug,
     "title": arg("--title", os.path.basename(root)),
@@ -85,7 +153,8 @@ manifest = {
     "story": rel("share", "story.json") if exists(rel("share", "story.json")) else None,
     "diagrams": diagrams,
     "sections": sections,
-    "prs": [rel("prs", f) for f in prs if re.fullmatch(r"pr-\d+\.md", f)],
+    "prs": pr_files,
+    "cards": cards,
 }
 with open(os.path.join(root, "packet.json"), "w", encoding="utf-8") as fh:
     json.dump(manifest, fh, indent=2)

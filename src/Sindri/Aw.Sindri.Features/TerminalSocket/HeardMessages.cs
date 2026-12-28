@@ -15,8 +15,23 @@ internal sealed class HeardMessages
     public int Count => _waiting.Reader.Count;
 
     /// <summary>Takes one more. False when too much waits already.</summary>
-    public bool TryAdd(string message) =>
-        Count < MostMessages && Interlocked.Add(ref _chars, message.Length) <= MostChars && _waiting.Writer.TryWrite(message);
+    public bool TryAdd(string message)
+    {
+        // one caller adds; the reader only takes away, so the room seen here can only grow
+        if (Count >= MostMessages || Interlocked.Read(ref _chars) + message.Length > MostChars)
+        {
+            return false;
+        }
+
+        _ = Interlocked.Add(ref _chars, message.Length);   // before the write: the reader may take it away at once
+        if (_waiting.Writer.TryWrite(message))
+        {
+            return true;
+        }
+
+        _ = Interlocked.Add(ref _chars, -message.Length);
+        return false;
+    }
 
     /// <summary>The client sends no more.</summary>
     public void Complete() => _ = _waiting.Writer.TryComplete();

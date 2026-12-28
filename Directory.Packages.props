@@ -71,20 +71,23 @@
     <!-- The phone's ssh client (issue 4921): iOS has no ssh program. MIT, managed code only; it brings BouncyCastle.Cryptography (MIT).
          Aw.RemoteLink.Infrastructure only. -->
     <PackageVersion Include="SSH.NET" Version="[2026.0.1]" />
-    <!-- The Sindri UI (readiness spec §4a "UI"): MIT-licensed Avalonia packages only, all at 12.1.4 (published
-         2026-10-09). Aw.Sindri.Ui and the Aw.Sindri.Ui.Desktop head use them;
+    <!-- The Sindri UI (readiness spec §4a "UI"): MIT-licensed Avalonia packages only, all at 12.1.6 (published
+         2026-11-09). Aw.Sindri.Ui and the Aw.Sindri.Ui.Desktop head use them;
          the headless ones are test-only (tests/Aw.Sindri.Ui.Tests). Avalonia brings in Avalonia.BuildServices
          transitively, which posts build telemetry to avaloniaui.net from an AvaloniaStats target on every build; an
          empty AvaloniaStats in Directory.Build.targets replaces it, and CI, the devcontainer and .env.example set
          AVALONIA_TELEMETRY_OPTOUT=1. -->
-    <PackageVersion Include="Avalonia" Version="[12.1.4]" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="[12.1.4]" />
-    <PackageVersion Include="Avalonia.Fonts.Inter" Version="[12.1.4]" />
-    <PackageVersion Include="Avalonia.Desktop" Version="[12.1.4]" />
-    <PackageVersion Include="Avalonia.iOS" Version="[12.1.4]" />
-    <PackageVersion Include="Avalonia.Headless" Version="[12.1.4]" />
-    <PackageVersion Include="Avalonia.Skia" Version="[12.1.4]" />
-    <!-- The judge downscales an image too big for Jev (images spec 3.3a). SkiaSharp 3.119.4 is the version Avalonia.Skia 12.1.4 resolves
+    <PackageVersion Include="Avalonia" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Desktop" Version="[12.1.6]" />
+    <!-- The Workshop's web view (issue 7046), MIT, from the same project. It holds no browser: it drives the system's own engine
+         (WebKitGTK on Linux). It has its own version numbers; 12.1.2 is the newest for Avalonia 12.1. Only the desktop head uses it. -->
+    <PackageVersion Include="Avalonia.Controls.WebView" Version="[12.1.2]" />
+    <PackageVersion Include="Avalonia.iOS" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Headless" Version="[12.1.6]" />
+    <PackageVersion Include="Avalonia.Skia" Version="[12.1.6]" />
+    <!-- The judge downscales an image too big for Jev (images spec 3.3a). SkiaSharp 3.119.4 is the version Avalonia.Skia 12.1.6 resolves
          for sindri-ui, so the box has one SkiaSharp; the NoDependencies native asset keeps the NativeAOT judge off fontconfig on Linux. MIT. -->
     <PackageVersion Include="SkiaSharp" Version="[3.119.4]" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="[3.119.4]" />

@@ -1,20 +1,28 @@
 using Aw.Kernel.Services;
 using Aw.Kernel.Telemetry;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Items;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
+using Aw.Sindri.Infrastructure.Ledger;
+using Aw.Sindri.Infrastructure.Workflows;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests;
 
@@ -29,6 +37,32 @@ public sealed class HostTests : IDisposable
         }
     }
 
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_hosts_ledger_refuses_every_write_while_the_lease_is_paused()
+    {
+        await using var provider = Compose().BuildServiceProvider();
+        _ = provider.GetRequiredService<TelemetryRuntime>();   // so the container disposes it, as Program.cs does
+        var held = provider.GetRequiredService<HeldLease>();
+        var grant = new LeaseGrant(FakeProcessProbe.Holder(1), 1, DateTimeOffset.UnixEpoch);
+        held.Hold(grant);
+        _ = held.PauseWrites(grant, DateTimeOffset.UnixEpoch);
+
+        var refused = await provider.GetRequiredService<LedgerDatabase>().BeginWrite(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SindriErrors.LeasePaused.Code, refused.Error.Code);   // why (issue 7057): the container hands the ledger the one held lease
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_hosts_workflow_worker_waits_out_a_pause_of_the_writes()
+    {
+        await using var provider = Compose().BuildServiceProvider();
+        _ = provider.GetRequiredService<TelemetryRuntime>();   // so the container disposes it, as Program.cs does
+
+        var worker = provider.GetRequiredService<TemporalWorkerOptions>();
+
+        Assert.Contains(worker.Interceptors ?? [], static i => i is PauseInterceptor);   // why (issue 7057): without it a pause of more than 51 s fails the runs
+    }
 
     [Fact, Trait("Lane", "unit")]
     public void Every_registered_service_resolves_in_a_scope()
@@ -57,7 +91,7 @@ public sealed class HostTests : IDisposable
 
         var hosted = provider.GetServices<IHostedService>().ToList();
 
-        Assert.Equal(31, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, ExecutorService (#5510) the 25th, RemoteStart (issue 5561) the 26th, StayAwakeHost the 27th, ReviewHeadHost (#5996) the 28th, MateHost (issue 5966) the 29th, WaitingNoticeHost (#3026) the 30th, CardWakeDeliveryHost (issue 6030) the 31st
+        Assert.Equal(33, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, ExecutorService (#5510) the 25th, RemoteStart (issue 5561) the 26th, StayAwakeHost the 27th, ReviewHeadHost (#5996) the 28th, MateHost (issue 5966) the 29th, WaitingNoticeHost (#3026) the 30th, AnswerRerunHost (#6370) the 31st, CardWakeDeliveryHost (issue 6030) the 32nd, WorktreeStateHost (issue 6005) the 33rd
         _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
         _ = Assert.Single(hosted.OfType<StayAwakeHost>());
         _ = Assert.Single(hosted.OfType<MateHost>());
@@ -69,6 +103,7 @@ public sealed class HostTests : IDisposable
         _ = Assert.Single(hosted.OfType<LostSessionsHost>());
         _ = Assert.Single(hosted.OfType<SessionUsageHost>());
         _ = Assert.Single(hosted.OfType<WorktreeSizeHost>());
+        _ = Assert.Single(hosted.OfType<WorktreeStateHost>());
         _ = Assert.Single(hosted.OfType<ReviewHeadHost>());
         _ = Assert.Single(hosted.OfType<ProfileWatch>());
         _ = Assert.Single(hosted.OfType<TodoNoteWatch>());
@@ -87,6 +122,7 @@ public sealed class HostTests : IDisposable
         _ = Assert.Single(hosted.OfType<RemoteStart>());
         _ = Assert.Single(hosted.OfType<BoardRunOutcomesHost>());
         _ = Assert.Single(hosted.OfType<WaitingNoticeHost>());
+        _ = Assert.Single(hosted.OfType<AnswerRerunHost>());
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -133,6 +169,22 @@ public sealed class HostTests : IDisposable
             new ServiceCollection(),
             name => name switch { "AW_STATE_DIR" => _stateRoot, "AW_LOG_LEVEL" => logLevel, _ => null },
             new FakeTimeProvider());
+
+    // why: IdleReads takes the messages as an optional dependency, so without this registration the sweep ignores them and nothing else fails
+    [Fact, Trait("Lane", "unit")]
+    public void The_idle_sweep_reads_the_messages_that_the_delivery_records()
+    {
+        using var provider = Compose().BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        _ = provider.GetRequiredService<TelemetryRuntime>();
+        var sent = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+        using var delivery = provider.CreateScope();
+        using var sweep = provider.CreateScope();
+
+        delivery.ServiceProvider.GetRequiredService<CardWakeTurns>().Sent(A.FirstLaunchId, sent, sent);
+
+        _ = Assert.IsType<CardWakeMessages>(sweep.ServiceProvider.GetService<ISessionMessages>());
+        Assert.Equal(sent, sweep.ServiceProvider.GetRequiredService<IdleReads>().Read(A.FirstLaunchId, sent).Delivered);
+    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Serve_start_seeds_the_queued_clock_so_a_profile_repo_counts_from_serve_start_and_a_later_one_from_its_first_read_3480()

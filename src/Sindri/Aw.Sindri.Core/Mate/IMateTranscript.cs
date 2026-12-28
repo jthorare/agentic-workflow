@@ -10,4 +10,12 @@ public interface IMateTranscript
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The lines, or null when the session has no transcript that can be read.</returns>
     public ValueTask<MateTranscript?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken);
+
+    /// <summary>The newest lines before a place.</summary>
+    /// <param name="agentSession">The agent's own session id.</param>
+    /// <param name="before">A <see cref="MateLine.Seq"/> or <see cref="MateTranscript.Before"/> from an earlier answer.</param>
+    /// <param name="most">The most lines to answer.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The lines, or null when no transcript can be read or the place is not one in it.</returns>
+    public ValueTask<MateTranscript?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken);
 }

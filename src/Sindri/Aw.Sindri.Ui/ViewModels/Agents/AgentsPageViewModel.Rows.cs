@@ -1,4 +1,7 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -31,6 +34,11 @@ internal sealed partial class AgentsPageViewModel
         return row;
     }
 
+    private Task<Result<StepMessageView>> ReadMessage(SessionRowView session, CancellationToken cancellationToken) =>
+        Url is { } url
+            ? Api.EndedSessionMessage(url, session.Provider, session.Id, cancellationToken)
+            : Task.FromResult<Result<StepMessageView>>(SindriUiErrors.Unreachable.With("not connected"));
+
     private void ShowEnded(SessionList list)
     {
         var shown = list.RecentlyEnded.Where(e => Matches(e.Session)).Select(e =>
@@ -41,7 +49,7 @@ internal sealed partial class AgentsPageViewModel
                 return kept;
             }
 
-            return _ended[e.Session.Ref] = new EndedSessionViewModel(e, Clipboard, _clock);
+            return _ended[e.Session.Ref] = new EndedSessionViewModel(e, Clipboard, _clock, token => ReadMessage(e.Session, token));
         }).ToList();
         foreach (var gone in _ended.Keys.Where(k => shown.TrueForAll(s => !string.Equals(s.Ref, k, StringComparison.Ordinal))).ToList())
         {

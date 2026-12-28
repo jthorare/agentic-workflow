@@ -15,7 +15,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <c lang="text">.agents/plugins/sindri-mate/</c> workspace plugin when running on Antigravity.
 /// </summary>
 /// <param name="home">Where Sindri keeps its state.</param>
-internal sealed class MateFolder(ISindriHome home)
+internal sealed partial class MateFolder(ISindriHome home) : IMateStartReport
 {
     internal const string AntigravityPluginName = "sindri-mate";
 

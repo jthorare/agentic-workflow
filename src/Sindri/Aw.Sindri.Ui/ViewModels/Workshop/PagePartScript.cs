@@ -1,0 +1,24 @@
+using System.Globalization;
+
+namespace Aw.Sindri.Ui.ViewModels.Workshop;
+
+/// <summary>The script that names the part of a page under a point (page-part.js).</summary>
+internal static class PagePartScript
+{
+    private static string Body { get; } = Load();
+
+    /// <summary>The call for one point.</summary>
+    /// <param name="across">How far across the window, 0 to 1.</param>
+    /// <param name="down">How far down the window, 0 to 1.</param>
+    /// <returns>One expression to run in the page.</returns>
+    internal static string At(double across, double down) => string.Create(CultureInfo.InvariantCulture, $"({Body})({across:F6}, {down:F6})");
+
+    // why: the notes on top would put a line comment in front of the bracket, so the expression starts at the function
+    private static string Load()
+    {
+        using var stream = typeof(PagePartScript).Assembly.GetManifestResourceStream("page-part.js") ?? throw new InvalidOperationException("page-part.js is not in the assembly");
+        using var reader = new StreamReader(stream);
+        var text = reader.ReadToEnd();
+        return text[text.IndexOf("(function", StringComparison.Ordinal)..].TrimEnd();
+    }
+}

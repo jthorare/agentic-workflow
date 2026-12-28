@@ -76,6 +76,15 @@ internal sealed partial class ShellViewModel
         _dispatcher = new NeedsYouDispatcher(api, Health.ApiUrl);
         var inbox = new NeedsYouPageViewModel(NeedsYou, _clock, clipboard, launcher);
         inbox.LeaveRequested += (_, _) => LeaveNeedsYouInbox();
+        inbox.RetryRequested += (_, _) => _ = RetryNeedsYou();
+        Health.Banner.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(ViewsBanner.Rebuild), StringComparison.Ordinal))
+            {
+                inbox.SetRebuild(Health.Banner.Rebuild);
+            }
+        };
+        inbox.SetRebuild(Health.Banner.Rebuild);
         inbox.Bar.DecisionRequested += (_, e) => e.Settled = AnswerDecision(e.RowId, e.OptionId, e.Note);
         inbox.PrRequested += (_, e) =>
         {

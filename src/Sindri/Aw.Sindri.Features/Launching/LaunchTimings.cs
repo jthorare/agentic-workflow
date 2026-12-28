@@ -9,8 +9,8 @@ namespace Aw.Sindri.Features.Launching;
 /// <param name="ClaimReserve">A request is claimed only while at least this much of its deadline remains, so a launch never opens a window after the deadline.</param>
 internal sealed record LaunchTimings(TimeProvider Clock, TimeSpan Deadline, TimeSpan LaunchLimit, TimeSpan ClaimReserve)
 {
-    /// <summary>The spec's numbers (30 s, 10 s and 10 s) on <paramref name="clock"/>.</summary>
+    /// <summary>A 60 s deadline, a 30 s limit on one launch and a 30 s reserve, on <paramref name="clock"/>. A checkout of a large repo on a busy computer takes most of 10 s alone.</summary>
     /// <param name="clock">The clock.</param>
     /// <returns>The limits.</returns>
-    public static LaunchTimings For(TimeProvider clock) => new(clock, LaunchRules.Deadline, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+    public static LaunchTimings For(TimeProvider clock) => new(clock, LaunchRules.Deadline, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
 }

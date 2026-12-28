@@ -32,7 +32,7 @@ internal static class AttendedOpen
     /// <summary>The branch its worktree is made on, inside <see cref="RunNamespace(LaunchId)"/> so the session can commit on it.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>The branch name.</returns>
-    public static string Branch(LaunchId launch) => RunNamespace(launch) + "/work";
+    public static string Branch(LaunchId launch) => LaunchFolders.Branch(launch);
 
     /// <summary>The directory for the plan and egress.log.</summary>
     /// <param name="sindriHome">Sindri's own home, or null.</param>

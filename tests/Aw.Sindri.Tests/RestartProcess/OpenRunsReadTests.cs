@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
@@ -6,11 +7,16 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features;
 using Aw.Sindri.Features.Jobs;
+using Aw.Sindri.Features.StopProcess;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.RestartProcess;
@@ -38,7 +44,9 @@ public sealed class OpenRunsReadTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private OpenRunsRead Read => new(_snapshot, _workflows, _runs, _jobs, _rebuilds);
+    private readonly ViewsHarness _v = new();
+
+    private OpenRunsRead Read => new(_snapshot, _workflows, _runs, _jobs, _rebuilds, new SessionsToEnd(_v.Views, _v.Slice.Profiles, new LaunchLiveness()));
 
     [Fact]
     public async Task Nothing_open_is_an_empty_set()
@@ -57,9 +65,48 @@ public sealed class OpenRunsReadTests
         var open = (await Read.Read(Token)).Value;
 
         var only = Assert.Single(open);
-        Assert.Equal(("session", "claude-code/aaaaaaaa-0000-4000-8000-000000000001", "Fix login (an agent session)"), (only.Kind, only.Ref, only.Name));
+        // no launch row names it, so nobody knows whether a stop keeps it: it holds a restart
+        Assert.Equal(("session", "claude-code/aaaaaaaa-0000-4000-8000-000000000001", "Fix login (an agent session; it ends with a stop: Sindri can't tell whether it runs in a sandbox)"), (only.Kind, only.Ref, only.Name));
         Assert.Equal("sindri://session/claude-code/aaaaaaaa-0000-4000-8000-000000000001", only.Link);
     }
+
+    [Fact]
+    public async Task A_session_that_a_stop_keeps_is_not_open()
+    {
+        await _v.Start(A.FirstLaunchId);   // live, no sandbox: 'sindri stop' leaves it running (issue 6025)
+        _snapshot.Publish(new SessionSnapshot([Session("aaaaaaaa-0000-4000-8000-000000000001", launched: true)], [], [], KnownInstants.Epoch));
+
+        var open = (await Read.Read(Token)).Value;
+
+        Assert.Empty(open);
+    }
+
+    [Fact]
+    public async Task A_sandboxed_session_is_open_and_says_that_a_stop_ends_it()
+    {
+        await _v.Start(A.FirstLaunchId, sandbox: Sandbox);
+        _snapshot.Publish(new SessionSnapshot([Session("aaaaaaaa-0000-4000-8000-000000000001", launched: true)], [], [], KnownInstants.Epoch));
+
+        var open = (await Read.Read(Token)).Value;
+
+        Assert.Equal("Fix login (an agent session; it ends with a stop: it runs in a sandbox)", Assert.Single(open).Name);
+    }
+
+    [Fact]
+    public async Task With_keepOnStop_false_every_session_is_open()
+    {
+        await _v.Start(A.FirstLaunchId);
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Launch: new LaunchSettings(KeepOnStop: false))).Value;
+        _ = await _v.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
+        _snapshot.Publish(new SessionSnapshot([Session("aaaaaaaa-0000-4000-8000-000000000001", launched: true)], [], [], KnownInstants.Epoch));
+
+        var open = (await Read.Read(Token)).Value;
+
+        Assert.Equal("Fix login (an agent session; it ends with a stop: launch.keepOnStop is false)", Assert.Single(open).Name);
+    }
+
+    private static SandboxSummary Sandbox => new(SandboxMechanism.Bubblewrap, "9f2c0a41d8e6", ["/work"], ["model"], NetworkMode.Enforce, InnerState.On, new SandboxLimitsSummary("12GiB", "400%", 2048),
+        new SandboxCredentialsSummary(GithubCredentials.None), ModelLoginSource.OwnerCopy);
 
     [Fact]
     public async Task Running_and_waiting_workflow_runs_are_open_and_queued_or_ended_ones_are_not()

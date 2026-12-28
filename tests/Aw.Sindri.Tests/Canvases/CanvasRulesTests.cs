@@ -76,6 +76,7 @@ public sealed class CanvasRulesTests
         var owner = new CallerContext(CallerClass.Human, Terminal: false, "human:ui", ids.New<CommandId>(), ids.New<CorrelationId>(), Repo: null);
         var mate = owner with { Actor = CallerContext.MateActor, IsMate = true };
         var phone = CallerContext.Remote(DeviceId.New(ids), ids);
+        var service = CallerContext.Service("workflow", ids);
 
         Assert.True(CanvasRules.CanWrite(session, _card, ownsCard: true).IsSuccess);
         Assert.Equal(SindriErrors.CanvasNotYourCard.Code, CanvasRules.CanWrite(session, _card, ownsCard: false).Error.Code);
@@ -83,6 +84,7 @@ public sealed class CanvasRulesTests
         Assert.True(CanvasRules.CanWrite(owner, card: null, ownsCard: false).IsSuccess);
         Assert.True(CanvasRules.CanWrite(mate, _card, ownsCard: false).IsSuccess);
         Assert.Equal(SindriErrors.AuthRefused.Code, CanvasRules.CanWrite(phone, _card, ownsCard: true).Error.Code);
+        Assert.Equal(SindriErrors.AuthRefused.Code, CanvasRules.CanWrite(service, _card, ownsCard: true).Error.Code);
         Assert.Equal(SindriErrors.AuthRefused.Code, CanvasRules.CanWrite(caller: null, _card, ownsCard: true).Error.Code);
     }
 
@@ -107,7 +109,7 @@ public sealed class CanvasRulesTests
 
         var clean = Prepare([new CanvasBlock("svg") { Text = Dirty }]);
         Assert.True(clean.IsSuccess);
-        var svg = clean.Value.Blocks[0].Text!;
+        var svg = clean.Value.Blocks[0].Text;
         Assert.Contains("<rect", svg, StringComparison.Ordinal);
         Assert.DoesNotContain("script", svg, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("evil.example", svg, StringComparison.Ordinal);

@@ -29,6 +29,7 @@ internal sealed partial class NodeRunViewModel : ObservableObject
         ErrorText = ErrorOf(run);
         DurationText = DurationOf(run);
         Name = Labels.WfNodeRunName(HasTitle ? TitleText : run.Node, word.ToLowerInvariant(), ErrorText);
+        HasEnded = run.Status is not ("running" or "waiting" or "pending" or "skipped");
         (Node, ItemIndex, Agent, Restored) = (run.Node, run.ItemIndex, run.Agent, run.Restored);
     }
 

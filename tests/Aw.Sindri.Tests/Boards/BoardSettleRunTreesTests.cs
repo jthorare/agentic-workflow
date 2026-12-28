@@ -51,6 +51,7 @@ public sealed class BoardSettleRunTreesTests
     [InlineData("a run that goes on", "has not ended")]
     [InlineData("a branch somebody took it for", "feat/else")]
     [InlineData("no look at the agents yet", "has not looked for agents")]
+    [InlineData("a look at the agents that couldn't read tmux", "The tmux source couldn't be read")]
     [InlineData("a look at the agents two minutes ago", "has not looked for agents")]
     [InlineData("an agent's report", "out/")]   // git names the ignored folder, not the file in it
     [InlineData("a file of secrets", ".env")]
@@ -74,6 +75,24 @@ public sealed class BoardSettleRunTreesTests
         Assert.Equal("Done", await rig.Column(card));
         var note = Assert.Single((await rig.Cards.H.Detail(card)).History, l => string.Equals(l.Target, "evidence:" + path, StringComparison.Ordinal));
         Assert.Contains(reason, note.From, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_file_that_appears_after_the_settle_looked_still_keeps_a_runs_tree()
+    {
+        using var rig = await BoardSettleRig.Start();
+        await rig.Activate();
+        var card = await rig.Card();
+        var (path, _) = await rig.RunTree(CardGateRig.Trigger(card));
+        await rig.Ignore(".env");
+        rig.Trees.LateFile = ".env";
+        var run = await rig.Run(BoardSettleRig.PullEvent());
+
+        var settled = (await rig.Settle(run, card)).Value;
+
+        Assert.Empty(settled.Removed);
+        Assert.Contains(".env", Assert.Single(settled.Kept), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(path, ".env")));
     }
 
     [Fact]
@@ -263,6 +282,9 @@ public sealed class BoardSettleRunTreesTests
                 break;
             case "no look at the agents yet":
                 rig.Sessions = new InMemorySessionSnapshot();
+                break;
+            case "a look at the agents that couldn't read tmux":
+                rig.Sessions = rig.Seen(unread: "tmux");
                 break;
             case "a look at the agents two minutes ago":
                 rig.Sessions = rig.Seen(age: TimeSpan.FromMinutes(2));

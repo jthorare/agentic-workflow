@@ -97,6 +97,10 @@ public abstract class CanvasStoreContract
         var markRemoved = await store.Mark(id, marked: true, ct);
         Expect.True(markRemoved.IsError);
         Expect.Equal(SindriErrors.CanvasNotFound.Code, markRemoved.Error.Code);
+
+        var saveRemoved = await store.Save(Page(id, _cardA, "Revived", new string('f', 64), KnownInstants.Epoch.AddMinutes(1)), ct);
+        Expect.True(saveRemoved.IsError);
+        Expect.Equal(SindriErrors.CanvasNotFound.Code, saveRemoved.Error.Code);
     }
 
     [Fact]

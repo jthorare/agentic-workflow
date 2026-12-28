@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.WakeCardAgent;
 
 namespace Aw.Sindri.Host.Commands;
@@ -17,7 +18,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Piped, 'board card agent' asks for the fenced seat.</param>
 internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
 {
-    internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--request-id <uuid>] [--json] [--no-start]"
+    internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity>] [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"
         + " | board card agent <card> [--json] [--no-start]";
 
@@ -58,7 +59,7 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
             return parsed.Words.Count == 0 && parsed.Only("--cancel", "--json", "--no-start");
         }
 
-        return parsed.Only("--pr", "--text", "--stdin", "--request-id", "--json", "--no-start")
+        return parsed.Only("--pr", "--text", "--stdin", "--request-id", "--repo", "--agent", "--json", "--no-start")
             && parsed.Words.Count == (parsed.Value("--pr") is null ? 1 : 0)
             && ((parsed.Value("--text") is null) == parsed.Has("--stdin"));
     }
@@ -67,7 +68,7 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
     {
         var text = parsed.Value("--text") ?? (await (stdin?.Invoke() ?? Console.In).ReadToEndAsync(ct).ConfigureAwait(false)).TrimEnd('\r', '\n');
         var id = parsed.Value("--request-id") ?? Guid.NewGuid().ToString("D");
-        var request = new WakeCardAgentRequest(id, await Source(ct).ConfigureAwait(false), text, parsed.Words.Count == 0 ? null : parsed.Words[0], parsed.Value("--pr"));
+        var request = new WakeCardAgentRequest(id, await Source(ct).ConfigureAwait(false), text, parsed.Words.Count == 0 ? null : parsed.Words[0], parsed.Value("--pr")) { Repo = parsed.Value("--repo"), Provider = parsed.Value("--agent"), ExpectSeat = parsed.Value("--agent") is null ? null : 0 };
         var sent = await client.Post<WakeCardAgentRequest, WakeCardAgentResponse>("/sindri/agents/wake", request, ct).ConfigureAwait(false);
         if (sent.IsError)
         {
@@ -115,6 +116,6 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         var seat = answer.Value.Value;
         return parsed.Has("--json")
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{seat.Occupant} {seat.State}  route {seat.Route}  seat {seat.Generation}  waiting {seat.Queued}\n"), 0).ConfigureAwait(false);
+            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{seat.Occupant} {seat.State}{OwnWorkWords.After(seat.BackgroundSince)}  route {seat.Route}  seat {seat.Generation}  waiting {seat.Queued}\n"), 0).ConfigureAwait(false);
     }
 }

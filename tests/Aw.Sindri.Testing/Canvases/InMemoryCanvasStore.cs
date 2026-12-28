@@ -27,6 +27,11 @@ public sealed class InMemoryCanvasStore : ICanvasStore
             var marked = page.Marked;
             if (_pages.TryGetValue(page.Id, out var existing))
             {
+                if (existing.Removed)
+                {
+                    return ValueTask.FromResult<Result<CanvasPage>>(SindriErrors.CanvasNotFound.With($"No page {page.Id.Value}"));
+                }
+
                 if (existing.Board != page.Board || existing.Card != page.Card)
                 {
                     return ValueTask.FromResult<Result<CanvasPage>>(SindriErrors.CanvasInvalid.With("Page id belongs to another board or card"));

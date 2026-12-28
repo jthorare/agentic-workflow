@@ -50,6 +50,12 @@ public sealed class FakeComputer
     /// <summary>Gets or sets the reason the status gives when remote access is on and the port is not open; null gives none.</summary>
     public string? ClosedReason { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the closed remote port is still opening, as right after a start.</summary>
+    public bool PortOpening { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the pair command finds the remote port still opening.</summary>
+    public bool PairFindsPortOpening { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the status names an install id.</summary>
     public bool NamesInstall { get; set; } = true;
 
@@ -93,11 +99,15 @@ public sealed class FakeComputer
         var listening = PortOpen() ? "true" : "false";
         var closed = ClosedReason is null ? "null" : $"\"{ClosedReason}\"";
         var port = RemoteEnabled ? RemotePort.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null";
+        var code = ClosedCodeField(listening);
         return new SshRun(
             0,
-            $"Welcome to the laptop\n{{\"enabled\":{enabled},\"running\":true,\"listening\":{listening},\"closedReason\":{closed},\"remotePort\":{port},\"installId\":{install},\"version\":\"0.1\",\"devices\":[]}}",
+            $"Welcome to the laptop\n{{\"enabled\":{enabled},\"running\":true,\"listening\":{listening},\"closedReason\":{closed}{code},\"remotePort\":{port},\"installId\":{install},\"version\":\"0.1\",\"devices\":[]}}",
             string.Empty);
     }
+
+    private string ClosedCodeField(string listening) =>
+        PortOpening && RemoteEnabled && listening == "false" ? ",\"closedCode\":\"SND-REMOTE-024\"" : string.Empty;
 
     private bool PortOpen() => ReadsBeforeListening-- <= 0 && RemoteEnabled && Listening;
 
@@ -113,6 +123,11 @@ public sealed class FakeComputer
         if (!RemoteEnabled || !SindriRunning)
         {
             return new SshRun(2, string.Empty, "SND-REMOTE-004: remote access is off");
+        }
+
+        if (PairFindsPortOpening)
+        {
+            return new SshRun(2, string.Empty, "SND-REMOTE-024: the remote port is still opening");
         }
 
         PairsMinted++;

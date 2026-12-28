@@ -12,7 +12,7 @@ T="$(cd "$(mktemp -d /tmp/aw-mac-agent.XXXXXX)" && pwd -P)"   # short: macOS tak
 mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox; A=$B/agent; C=$T/claude; WAIT=""; LOOP=""
 tm() { tmux -S "$A/tmux.sock" "$@" 2>/dev/null; }
 # shellcheck disable=SC2154
-trap 'tm kill-server; for p in $WAIT $LOOP; do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT
+trap 'tm kill-server; for p in $WAIT $LOOP; do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
 mkdir -p "$C" "$T/work" "$H/.claude"; echo '{"mine":true}' >"$H/.claude/settings.json"
 mac_stub claude <<S
 exec python3 -I "$ROOT/scripts/tests/fake-claude.py" "$C" "\$@"
@@ -52,7 +52,7 @@ wait_for_launch() {
 }
 fresh() { # a running session with nothing to do
   if [ -n "$WAIT" ]; then kill "$WAIT" 2>/dev/null; wait "$WAIT" 2>/dev/null; WAIT=""; fi
-  tm kill-server; rm -rf "$A" "$B/runs" "$B/STOP" "$B/events.log" "$C"; mkdir -p "$C"; echo '[]' >"$F/gh/issues.json"; rm -f "$F/api.exit"; calls_reset
+  tm kill-server; rm -rf "$A" "$B/runs" "$B/STOP" "$B/events.log" "$C"; mkdir -p "$C"; echo '[]' >"$F/gh/issues.json"; rm -f "$F/api.exit"; calls_reset   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
   conf AGENT_WAKES_PER_DAY 60; echo t >"$T/transcript"; box agent start; sleep 0.5; hook SessionStart "$(st session)" startup; tick; tick
 }
 watcher() {
@@ -138,7 +138,7 @@ fresh; red_run aaa; box next; box agent owner "look"; box next; lacks "a run wai
 fresh; echo "x: wrong Xcode" >"$B/STOP"; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do box agent step "p$i"; stop; box resume; echo "x: wrong Xcode" >"$B/STOP"; done; stop; check "a box that pauses again for the same reason is the same item" grep -q "^paused:.*12 wake-ups" "$A/owner"
 fresh; red_run aaa; mkdir "$A/owner"; box next; set_ count "0 12"; OUT=$(timeout 20 env HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" next 2>&1); check "a note that can't be written makes no endless loop" test $? -ne 124; rmdir "$A/owner"
 fresh; red_run aaa; issue 8 "please" owner; for i in 1 2 3 4 5; do box agent step "s$i"; stop; done; W1=$(cut -d' ' -f2 "$A/wakes"); C1=$(st count | cut -d' ' -f2)
-tm kill-server; rm -f "$A/tick"; sleep 0.5; tick; sleep 0.8; check "a reboot and a new daemon keep the day's count" test "$(cut -d' ' -f2 "$A/wakes")" = $((W1 + 1)); check "and the item's" test "$(st count | cut -d' ' -f2)" = $((C1 + 1))
+tm kill-server; rm -f "$A/tick"; sleep 0.5; tick; sleep 0.8; check "a reboot and a new daemon keep the day's count" test "$(cut -d' ' -f2 "$A/wakes")" = $((W1 + 1)); check "and the item's" test "$(st count | cut -d' ' -f2)" = $((C1 + 1))   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
 box agent stop; box agent start; sleep 0.5; check "so does agent stop and start" test "$(cut -d' ' -f2 "$A/wakes")" -ge $((W1 + 1)) -a "$(st count | cut -d' ' -f2)" -ge $((C1 + 1))
 fresh; red_run aaa; box next; set_ spent 14390; screen status busy; tick; tick; check "nor past four hours at work" grep -q "^run:aaa.*4 hours" "$A/owner"
 fresh; conf AGENT_WAKES_PER_DAY 4; red_run aaa; for i in 1 2 3 4; do box agent step "s$i"; stop; done; check "four wake-ups" test "$CODE" = 2; stop; check "a fifth is over the day's limit" test "$CODE" = 0

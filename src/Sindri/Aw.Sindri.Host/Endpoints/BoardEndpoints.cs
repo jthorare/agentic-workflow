@@ -7,7 +7,7 @@ namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
 /// The board routes (boards spec D14): GET /sindri/boards (the list and the session links), GET /sindri/boards/{board} (one board with its cards and the open-PR radar),
-/// GET /sindri/boards/{board}/bindings (issue 5524: autoMove and stage workflow bindings) and GET /sindri/board-cards/{card} (one card with its links and history, issue 5247).
+/// GET /sindri/boards/{board}/bindings (issue 5524: autoMove and stage workflow bindings), GET /sindri/boards/{board}/agents (issue 7014: the agents a new card can start with) and GET /sindri/board-cards/{card} (one card with its links and history, issue 5247).
 /// Each binds, calls one service and maps the result.
 /// A session caller's answer, and any caller's that sends fence=1, has the names, PR titles and authors inside the untrusted fence.
 /// </summary>
@@ -30,6 +30,9 @@ internal static class BoardEndpoints
             var read = await service.Handle(new ListBoardBindingsRequest(board), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Bindings(read.Value) : read.ToHttpResult();
         });
+        // no fence: the answer holds agent ids, their names and Sindri's own words
+        _ = group.MapGet("/boards/{board}/agents", static async (string board, IService<ListBoardAgentsRequest, ListBoardAgentsResponse> service, CancellationToken ct)
+            => (await service.Handle(new ListBoardAgentsRequest(board), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapBoardNumbers();
         _ = group.MapGet("/board-cards/{card}", static async Task<IResult> (string card, string? fence, long? beforeSeq, int? limit, IService<GetBoardCardRequest, GetBoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
@@ -71,6 +74,8 @@ internal static class BoardEndpoints
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
         });
+        _ = group.MapPost("/board-cards/finish-skill", static async (FinishColumnSkillRequest request, IService<FinishColumnSkillRequest, FinishColumnSkillResponse> service, CancellationToken ct)
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/board-cards/link", static async Task<IResult> (LinkBoardCardRequest request, string? fence, IService<LinkBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
@@ -92,7 +97,7 @@ internal static class BoardEndpoints
     {
         _ = group.MapPost("/boards/{board}/bindings", static async Task<IResult> (string board, SaveBoardBindingBody body, string? fence, IService<SaveBoardBindingRequest, BoardBindingResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
-            var written = await service.Handle(new SaveBoardBindingRequest(board, body.Column, body.Event, body.Workflow, body.ActionName, body.Filter, body.InputMap, body.OutcomeDestination, body.Id), ct).ConfigureAwait(false);
+            var written = await service.Handle(new SaveBoardBindingRequest(board, body.Column, body.Event, body.Workflow, body.ActionName, body.Filter, body.InputMap, body.OutcomeDestination, body.Id, body.Skills), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BindingWritten(written.Value) : written.ToHttpResult();
         });
         _ = group.MapPost("/boards/{board}/bindings/{binding}/state", static async Task<IResult> (string board, string binding, SetBoardBindingStateBody body, string? fence, IService<SetBoardBindingStateRequest, BoardBindingResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
@@ -167,12 +172,13 @@ internal static class BoardEndpoints
     internal sealed record SaveBoardBindingBody(
         string Column,
         string Event,
-        string Workflow,
+        string? Workflow = null,
         string? ActionName = null,
         BoardBindingFilter? Filter = null,
         IReadOnlyDictionary<string, string>? InputMap = null,
         string? OutcomeDestination = null,
-        string? Id = null);
+        string? Id = null,
+        IReadOnlyList<BoardColumnSkill>? Skills = null);
 
     internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
 
