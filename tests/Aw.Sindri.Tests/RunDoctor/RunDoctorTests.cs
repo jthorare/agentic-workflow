@@ -131,6 +131,18 @@ public sealed class RunDoctorTests
     }
 
     /// <summary>The fake probe, with something that happens while it is asked.</summary>
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_check_that_runs_is_named_and_none_is_left_at_the_end()
+    {
+        var running = new RunningChecks(_h.Clock);
+        IReadOnlyList<RunningCheck> meanwhile = [];
+
+        _ = await Service(new SlowApi(_api, () => { _h.Clock.Advance(TimeSpan.FromSeconds(12)); meanwhile = running.Now(); })).Handle(new RunDoctorRequest { Running = running }, Token);
+
+        Assert.Equal([new RunningCheck("api", TimeSpan.FromSeconds(12))], meanwhile);
+        Assert.Empty(running.Now());
+    }
+
     private sealed class SlowApi(FakeControlPlaneProbe api, Action meanwhile) : IControlPlaneProbe
     {
         public ValueTask<Result<(ControlEndpoint Endpoint, Ping Ping)>> Check(CancellationToken cancellationToken)

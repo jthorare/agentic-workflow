@@ -64,6 +64,12 @@ internal sealed class ShellText
     /// <summary><see cref="Labels.ResourcesLinkName"/>.</summary>
     public string ResourcesLinkName { get; } = Labels.ResourcesLinkName;
 
+    /// <summary><see cref="Labels.WorkshopLink"/>.</summary>
+    public string WorkshopLink { get; } = Labels.WorkshopLink;
+
+    /// <summary><see cref="Labels.WorkshopLinkName"/>.</summary>
+    public string WorkshopLinkName { get; } = Labels.WorkshopLinkName;
+
     /// <summary><see cref="Labels.WorktreesLink"/>.</summary>
     public string WorktreesLink { get; } = Labels.WorktreesLink;
 

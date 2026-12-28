@@ -1,9 +1,9 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Workflows;
 
-namespace Aw.Sindri.Ui.ViewModels.Board;
+namespace Aw.Sindri.Ui.ViewModels.Controls;
 
-/// <summary>What an ended agent step said last, read once when asked for (issue 6762). The run page and the open card share it. The agent's text is drawn as plain text: no Markdown and no links.</summary>
+/// <summary>What an ended agent said last, read once when asked for (issue 6762). The run page, the open card and an ended row of the Agents page share it. The agent's text is drawn as plain text: no Markdown and no links.</summary>
 /// <param name="read">Asks Sindri for the message.</param>
 internal sealed class StepMessageViewModel(Func<CancellationToken, Task<Result<StepMessageView>>> read) : ObservableObject
 {
@@ -74,8 +74,8 @@ internal sealed class StepMessageViewModel(Func<CancellationToken, Task<Result<S
     {
         IsAnswered = true;
         HasEndedStep = message.State is not ("running" or "none");
-        TitleText = BoardText.Clean(message.Title);
-        Text = BoardText.CleanLines(message.Text);
+        TitleText = VisibleText.Clean(message.Title);
+        Text = VisibleText.CleanLines(message.Text);
         NoteText = message.State switch
         {
             "said" when HasText => message.Cut ? Labels.StepMessageCut : string.Empty,

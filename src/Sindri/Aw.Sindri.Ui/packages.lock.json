@@ -94,6 +94,9 @@
       "aw.kernel": {
         "type": "Project"
       },
+      "aw.redaction": {
+        "type": "Project"
+      },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
         "type": "CentralTransitive",
         "requested": "[10.0.12, 10.0.12]",
