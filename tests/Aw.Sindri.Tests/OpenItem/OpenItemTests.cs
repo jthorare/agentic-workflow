@@ -168,7 +168,7 @@ public sealed class OpenItemTests : IDisposable
     }
 
     [Fact]
-    public async Task The_repos_last_used_agent_beats_the_defaults()
+    public async Task The_agent_last_used_in_the_repo_does_not_decide()
     {
         await Seed();
         await Approve(new LaunchSettings(Default: _claude));
@@ -178,7 +178,7 @@ public sealed class OpenItemTests : IDisposable
 
         var result = await Service().Handle(A.OpenItemRequest().Build(), Token);
 
-        Expect.Equal(_codex, result.Value.Target);
+        Expect.Equal(_claude, result.Value.Target);
     }
 
     [Fact]

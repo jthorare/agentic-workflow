@@ -162,6 +162,21 @@ public sealed class MateStarterTests : IDisposable
         Assert.Equal(AgentId.From("claude-code"), _host.Started[1].Agent);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("codex", "claude-code", "claude-code")]
+    [InlineData(null, "codex", "codex")]
+    [InlineData("codex", "codex, claude-code", "codex")]
+    public async Task The_mate_never_runs_on_an_agent_this_computer_may_not_use(string? target, string use, string expected)
+    {
+        var agent = new WorkflowAgentSettings(Target: target is null ? null : AgentId.From(target)) { Use = use };
+        var profiles = new InMemoryProfiles { Live = new LoadedProfile(new SindriProfile(1, "owner", Workflow: new WorkflowSettings(Agent: agent)), ProfileHash.From(new string('a', 64)), "/tmp/profile.yaml") };
+
+        var started = await Starter(profiles).Start(4224, resume: null, TestContext.Current.CancellationToken);
+
+        Assert.False(started.IsError);
+        Assert.Equal(AgentId.From(expected), Assert.Single(_host.Started).Agent);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Missing_catalog_entry_for_resolved_target_returns_mate_start_failed()
     {
