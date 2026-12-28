@@ -117,7 +117,7 @@ internal static class ApiScenarios
             : UsageLimitScenarios.Handles(slug, scenario)
             ? await UsageLimitScenarios.Start(scenario, ct)
             : BoardScenarios.Handles(slug, scenario)
-            ? await BoardScenarios.Start(slug, ct)
+            ? await BoardScenarios.Start(slug, scenario, ct)
             : LinkScenarios.Handles(slug, scenario)
             ? await LinkScenarios.Start(scenario, ct)
             : AgentStartScenarios.NeedsLocator(slug, scenario)

@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.Boards;
@@ -12,15 +13,18 @@ internal sealed class CardStatuses(ISessionSnapshot collector, TimeProvider cloc
 
     /// <summary>Fills <see cref="BoardCardView.Status"/> and <see cref="BoardPrOnlyCard.Status"/>.</summary>
     /// <param name="board">The board.</param>
+    /// <param name="files">The launch marker files, which say that an agent left work running; null when not wired.</param>
     /// <returns>The board.</returns>
-    public ComposedBoard Fill(ComposedBoard board)
+    public ComposedBoard Fill(ComposedBoard board, ILaunchFiles? files = null)
     {
         bool Finished(string column) => BoardDoneColumn.Finished(column, board.Board.Columns);
 
         var now = clock.GetUtcNow();
         var asking = BoardWorkingSessions.Asking(collector.Current, now);
-        var cards = board.Cards.Select(c => c with { Status = CardStatusRules.Of(Facts(c, asking, now, Finished(c.Card.Column))) }).ToList();
-        var prOnly = board.PrOnly.Select(p => p with { Status = CardStatusRules.Of(Facts(p, asking, now)) }).ToList();
+        DateTimeOffset? Left(IReadOnlyList<string> sessions) => BoardOwnWork.Since(sessions, collector.Current, files, now);
+
+        var cards = board.Cards.Select(c => c with { Status = CardStatusRules.Of(Facts(c, asking, now, Finished(c.Card.Column)) with { BackgroundSince = Left(c.Sessions) }) }).ToList();
+        var prOnly = board.PrOnly.Select(p => p with { Status = CardStatusRules.Of(Facts(p, asking, now) with { BackgroundSince = Left(p.Sessions) }) }).ToList();
         return board with { Cards = cards, PrOnly = prOnly };
     }
 

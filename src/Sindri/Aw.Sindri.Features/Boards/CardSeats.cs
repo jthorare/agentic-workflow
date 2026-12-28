@@ -90,6 +90,12 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
     // a person's message goes only to the agent that person saw, or to one that continues its conversation (CardWakeDelivery.Ready), so the card says why it stays
     private async ValueTask<Result<string?>> Stays(CardWake wake, string? live, CancellationToken cancellationToken)
     {
+        var silent = live is null ? Results.Success(value: false) : await targets.TerminalOnly(LaunchId.From(live), cancellationToken).ConfigureAwait(false);
+        if (silent.IsError || silent.Value)
+        {
+            return silent.IsError ? silent.Error : Results.Success<string?>(CardWakeSentences.TerminalOnly);
+        }
+
         if (wake.Launch is not { } meant || live is null || !IsPerson(wake.Source))
         {
             return Results.Success<string?>(value: null);

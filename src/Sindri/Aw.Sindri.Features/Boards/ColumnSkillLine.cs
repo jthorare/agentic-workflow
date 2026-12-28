@@ -17,8 +17,6 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber)
 {
-    private const string Claude = "claude-code";
-
     internal async ValueTask<Result<string>> Of(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
     {
         var installed = await Installed(card, skill.Skill, cancellationToken).ConfigureAwait(false);
@@ -82,7 +80,7 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         _ => null,
     };
 
-    // why: the skill folders are the ones of the agent that gets the line: the card's running or last one, else the first one, which is Claude Code
+    // why: the skill folders are the ones of the agent that gets the line: the card's running or last one, else the one the card would start
     private async ValueTask<Result<Unit>> Installed(BoardCardDetail card, string skill, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
@@ -92,9 +90,10 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         }
 
         var last = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).Where(static l => string.IsNullOrEmpty(l.Step.Run)).OrderByDescending(static l => l.Live).ThenByDescending(static l => l.Sequence).FirstOrDefault();
-        if (last is { Live: true } && !string.Equals(last.Target.Value, Claude, StringComparison.Ordinal))
+        var agent = last?.Target.Value ?? CardAgents.Of(card.Card);
+        if (!string.Equals(agent, CardAgents.Claude, StringComparison.Ordinal))
         {
-            return SindriErrors.WakeSkillMissing.With($"The card's agent is {last.Target.Value}; a column sends a skill to Claude Code only, so nothing was sent");
+            return SindriErrors.WakeSkillMissing.With($"This column runs /{skill}, and {CardAgents.Name(agent)} can't run it here; nothing was sent");
         }
 
         var folders = await Folders(card, last, cancellationToken).ConfigureAwait(false);

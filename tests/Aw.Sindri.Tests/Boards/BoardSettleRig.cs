@@ -55,11 +55,11 @@ internal sealed class BoardSettleRig : IDisposable
     /// <summary>How far the views are for the card writer; null for a wait that folds the ledger into them.</summary>
     internal IProjectorStatus? WriterProgress { get; set; }
 
-    /// <summary>A collector's look, <paramref name="age"/> ago, that found one session working in <paramref name="cwd"/>, or none, and couldn't read the source <paramref name="unread"/>.</summary>
-    internal InMemorySessionSnapshot Seen(string? cwd = null, TimeSpan age = default, string? unread = null)
+    /// <summary>A collector's look, <paramref name="age"/> ago, that found one session working in <paramref name="cwd"/>, or none, and couldn't read the source <paramref name="unread"/>. With <paramref name="folderUnread"/> it found the session and no folder for it.</summary>
+    internal InMemorySessionSnapshot Seen(string? cwd = null, TimeSpan age = default, string? unread = null, bool folderUnread = false)
     {
         var sessions = new InMemorySessionSnapshot();
-        ObservedSession[] seen = cwd is null
+        ObservedSession[] seen = cwd is null && !folderUnread
             ? []
             : [new ObservedSession(new SessionRef(AgentId.From("claude-code"), SessionId.From("s-1")), 1, 1, SessionState.Idle, StateSource.Record, KnownInstants.Epoch) { Cwd = cwd }];
         SessionProblem[] problems = unread is null ? [] : [SessionProblems.Source(unread)];

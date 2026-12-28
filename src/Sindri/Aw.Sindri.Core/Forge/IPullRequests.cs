@@ -43,6 +43,13 @@ public interface IPullRequests
     /// <returns>How many checks were asked to run again, or the error.</returns>
     public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken);
 
+    /// <summary>Reads the newest commits of a branch of the pull request's repository with their checks.</summary>
+    /// <param name="link">The pull request's link, which names the repository.</param>
+    /// <param name="branch">The branch, such as the pull request's base branch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The commits, newest first, or the error.</returns>
+    public ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken);
+
     /// <summary>The login Sindri acts as on the forge.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The login, or the error.</returns>

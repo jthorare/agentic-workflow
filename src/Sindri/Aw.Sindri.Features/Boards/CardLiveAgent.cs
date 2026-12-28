@@ -159,6 +159,18 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         return SindriErrors.WakeAgentUnreachable.With($"{why.Message} Your message is kept and goes in when the agent takes a line again. Nothing starts beside it (fix: wait, or take the message back)");
     }
 
+    // what a waiting message says: an agent that gets nothing typed says so instead
+    private async ValueTask<Result<string>> Waits((LaunchId? Seat, string Waits) at, CancellationToken cancellationToken)
+    {
+        if (at.Seat is not { } seat)
+        {
+            return at.Waits;
+        }
+
+        var silent = await targets.TerminalOnly(seat, cancellationToken).ConfigureAwait(false);
+        return silent.IsError ? silent.Error : silent.Value ? CardWakeSentences.TerminalOnly : at.Waits;
+    }
+
     // 'Seat' is the agent a new message goes to; a message that was sent names its own launch
     private async ValueTask<Result<CardAgentTold>> Answer(CardWake wake, (LaunchId? Seat, string Waits) at, CancellationToken cancellationToken)
     {
@@ -169,9 +181,15 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             return row.Error;
         }
 
+        var waits = await Waits(at, cancellationToken).ConfigureAwait(false);
+        if (waits.IsError)
+        {
+            return waits.Error;
+        }
+
         var note = wake.State switch
         {
-            CardWakeState.Waiting or CardWakeState.Dispatched => at.Waits,
+            CardWakeState.Waiting or CardWakeState.Dispatched => waits.Value,
             CardWakeState.Delivered when at.Seat is { } typed && !files.ReportsTurnEnds(typed) => Unseen,
             CardWakeState.Delivered or CardWakeState.Uncertain or CardWakeState.Cancelled or CardWakeState.Released => null,
             _ => null,
