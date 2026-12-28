@@ -38,22 +38,31 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        IReadOnlyList<ComposedBoardView> boards = [];
-        if (sessions.Value.Sessions.Count > 0)
+        var partial = sessions.Value.Problems.Count > 0;
+        (IReadOnlyList<ComposedBoardView> Boards, IReadOnlyList<string> Failed)? boards = ([], []);
+        if (sessions.Value.Sessions.Count > 0 || partial)
         {
-            var list = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
-            if (!list.IsSuccess)
-            {
-                return;   // the rows of the last good read stay
-            }
-
-            var reads = await Task.WhenAll((list.Value.Boards ?? []).Select(b => _api.GetBoard(url, b.Id, cancellationToken))).ConfigureAwait(true);
-            boards = [.. reads.Where(b => b.IsSuccess).Select(b => b.Value.Board).OfType<ComposedBoardView>()];
+            boards = await ReadBoards(url, cancellationToken).ConfigureAwait(true);
         }
 
-        if (read == _similarReads && IsWatched(form))   // a later read has asked again: its answer is the one that counts
+        // no list of boards: the rows of the last good read stay; a later read has asked again: its answer is the one that counts
+        if (boards is { } taken && read == _similarReads && IsWatched(form))
         {
-            form.Similar.Take(boards, sessions.Value.Sessions);
+            form.Similar.Take(taken.Boards, sessions.Value.Sessions, taken.Failed, partial);
         }
+    }
+
+    // Every board's cards, a few reads at a time (InTurn), and the boards whose read failed; null when the list of boards can't be read.
+    private async Task<(IReadOnlyList<ComposedBoardView> Boards, IReadOnlyList<string> Failed)?> ReadBoards(Uri url, CancellationToken cancellationToken)
+    {
+        var list = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
+        if (!list.IsSuccess)
+        {
+            return null;
+        }
+
+        var ids = (list.Value.Boards ?? []).Select(b => b.Id).ToList();
+        var reads = await Task.WhenAll(ids.Select(id => Health.InTurn(() => _api.GetBoard(url, id, cancellationToken)))).ConfigureAwait(true);
+        return ([.. reads.Where(r => r.IsSuccess).Select(r => r.Value.Board).OfType<ComposedBoardView>()], [.. ids.Where((_, i) => !reads[i].IsSuccess)]);
     }
 }

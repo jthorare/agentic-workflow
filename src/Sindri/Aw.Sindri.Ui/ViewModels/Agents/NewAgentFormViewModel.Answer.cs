@@ -70,9 +70,12 @@ internal sealed partial class NewAgentFormViewModel
         FocusRequested?.Invoke(this, new NewAgentFocusEventArgs(target));
     }
 
+    // a box's last word may still be typed ('#1' on the way to '#12'), so it is not said yet
+    private static string Finished(string box) => box[..(box.AsSpan().LastIndexOfAny(' ', '\n', '\t') + 1)];
+
     private void Changed()
     {
-        Similar.Check(SentPrompt, Repo?.Name);
+        Similar.Check(SentPrompt, Repo?.Name, Finished(Ticket) + " " + Finished(Prompt));
         foreach (var name in _derived)
         {
             OnChanged(name);

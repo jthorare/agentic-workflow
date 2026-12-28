@@ -19,7 +19,7 @@
       <StackPanel Spacing="{StaticResource Space.MD}" Margin="16,0" IsEnabled="{Binding !IsStarting}">
         <StackPanel Spacing="4">
           <TextBlock Classes="caption muted" Text="{Binding PromptLabel}" AutomationProperties.AccessibilityView="Raw" />
-          <TextBox x:Name="NewAgentPrompt" Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="112" MaxHeight="240"
+          <TextBox x:Name="NewAgentPrompt" LostFocus="OnTyped" Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="112" MaxHeight="240"
                    AutomationProperties.Name="{Binding PromptLabel}" />
           <Border HorizontalAlignment="Right" AutomationProperties.Name="{Binding PromptCount}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption subtle" Text="{Binding PromptCount}" AutomationProperties.AccessibilityView="Raw" />
@@ -32,7 +32,7 @@
 
         <StackPanel Spacing="4">
           <TextBlock Classes="caption muted" Text="{Binding TicketLabel}" AutomationProperties.AccessibilityView="Raw" />
-          <TextBox x:Name="NewAgentTicket" Text="{Binding Ticket, Mode=TwoWay}" PlaceholderText="{Binding TicketHint}" AutomationProperties.Name="{Binding TicketLabel}" />
+          <TextBox x:Name="NewAgentTicket" LostFocus="OnTyped" Text="{Binding Ticket, Mode=TwoWay}" PlaceholderText="{Binding TicketHint}" AutomationProperties.Name="{Binding TicketLabel}" />
         </StackPanel>
 
         <StackPanel Spacing="4">
@@ -80,6 +80,26 @@
     </ScrollViewer>
 
     <StackPanel Grid.Row="2" Spacing="8" Margin="16,12">
+      <!-- Sessions already on the work the text names (issue 6113): one press goes to that session; the text stays in the form.
+           First in this bottom-anchored block, so it grows upward and Show it, Retry and Start stay where they are. -->
+      <StackPanel x:Name="NewAgentSimilar" Spacing="4" IsVisible="{Binding Similar.HasRows}">
+        <Border AutomationProperties.Name="{Binding Similar.Heading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption muted" Text="{Binding Similar.Heading}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <ItemsControl ItemsSource="{Binding Similar.Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ag:SimilarSessionRow">
+              <Button Classes="accent-link" GotFocus="OnSimilarFocus" LostFocus="OnSimilarBlur" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnSimilar" AutomationProperties.Name="{Binding Spoken}">
+                <StackPanel>
+                  <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Classes="caption subtle" Text="{Binding Title}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="caption subtle" Text="{Binding Similar.MoreText}" IsVisible="{Binding Similar.HasMore}" />
+      </StackPanel>
       <Border x:Name="NewAgentStatus" IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding StatusText}"
               AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="caption muted" Text="{Binding StatusText}" AutomationProperties.AccessibilityView="Raw" />
@@ -100,25 +120,6 @@
           <TextBlock Classes="button" Text="{Binding RetryText}" AutomationProperties.AccessibilityView="Raw" />
         </Button>
       </Grid>
-      <!-- Sessions already on the work the text names (issue 6113): one press goes to that session; the text stays in the form. -->
-      <StackPanel x:Name="NewAgentSimilar" Spacing="4" IsVisible="{Binding Similar.HasRows}">
-        <Border AutomationProperties.Name="{Binding Similar.Heading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock Classes="caption muted" Text="{Binding Similar.Heading}" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
-        <ItemsControl ItemsSource="{Binding Similar.Rows}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="ag:SimilarSessionRow">
-              <Button Classes="accent-link" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnSimilar" AutomationProperties.Name="{Binding Spoken}">
-                <StackPanel>
-                  <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                  <TextBlock Classes="caption subtle" Text="{Binding Title}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                </StackPanel>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock Classes="caption subtle" Text="{Binding Similar.MoreText}" IsVisible="{Binding Similar.HasMore}" />
-      </StackPanel>
       <Panel>
         <!-- One polite region, outside the warning that hides: a session is said once, when the warning first names it. -->
         <TextBlock x:Name="NewAgentSimilarAnnouncement" Classes="caption live-region" Classes.live="{Binding Similar.Voice.IsAnnouncing}" Width="0" Opacity="0" HorizontalAlignment="Left"
