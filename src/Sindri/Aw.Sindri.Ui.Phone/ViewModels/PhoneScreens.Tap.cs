@@ -1,0 +1,121 @@
+using System.Security.Cryptography;
+using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Platform;
+
+namespace Aw.Sindri.Ui.Phone.ViewModels;
+
+/// <summary>A tap on a notification: the computer it came from, then its Needs You. It never costs the person text they typed.</summary>
+internal sealed partial class PhoneScreens
+{
+    private int _taps;
+    private ComputerId? _toNeedsYou;
+
+    /// <summary>Opens Needs You on the computer a notification came from. An install id the phone doesn't know does nothing.</summary>
+    /// <param name="install">The install id the notification carries.</param>
+    /// <returns>Ends when the computer is on the screen, or the list says why not.</returns>
+    internal async Task Tapped(InstallId install)
+    {
+        var tap = ++_taps;
+        var saved = await ComputerOf(install).ConfigureAwait(true);
+
+        // A later tap wins. A form that is being filled in, and a sign-in that runs, are left as they are.
+        if (tap != _taps || _opened is ComputerFormViewModel || _session.IsSigningInWithPassword)
+        {
+            return;
+        }
+
+        if (saved is null)
+        {
+            if (_book.Data.Removed.Contains(install.Value, StringComparer.Ordinal))
+            {
+                Say(PhoneLabels.TapFromRemoved);
+            }
+
+            return;
+        }
+
+        await Reach(saved, tap).ConfigureAwait(true);
+    }
+
+    /// <summary>Whether the person already looks at what a notification is about, so that it needs no banner.</summary>
+    /// <param name="install">The install id the notification carries.</param>
+    /// <returns>True when that computer's Needs You is on the screen.</returns>
+    internal async Task<bool> Shows(InstallId install)
+    {
+        var saved = await ComputerOf(install).ConfigureAwait(true);
+        return Screen is HomeViewModel { ShowsNeedsYou: true } home && home.Computer.Id == saved?.Computer.Id;
+    }
+
+    private async Task Reach(SavedComputer saved, int tap)
+    {
+        var computer = saved.Computer;
+        if (_session.Current?.Id == computer.Id && (_session.WasConnected || _session.State.Phase is not (LinkPhase.Idle or LinkPhase.Failed)))
+        {
+            // The link is up or on its way: nothing new is dialled.
+            (_toNeedsYou, _opened) = (computer.Id, null);
+            Follow();
+        }
+        else if (_link.Tabs is { HoldsText: true } other && other.Computer.Id != computer.Id)
+        {
+            Say(PhoneLabels.TapWouldLoseText(computer, other.Computer));
+        }
+        else if (!saved.HasKey)
+        {
+            Say(PhoneLabels.TapNotReached(computer));
+        }
+        else
+        {
+            _toNeedsYou = computer.Id;
+            await Start(computer, _session.Connect).ConfigureAwait(true);
+            if (tap == _taps && IsOutOfReach(computer))
+            {
+                await Stop().ConfigureAwait(true);
+                Say(PhoneLabels.TapNotReached(computer));
+            }
+        }
+    }
+
+    private bool IsOutOfReach(Computer computer) => _session is { WasConnected: false } && _session.Current?.Id == computer.Id
+        && _session.State is { Phase: LinkPhase.Failed, Failure: LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.ConnectionLost };
+
+    private async Task<SavedComputer?> ComputerOf(InstallId install)
+    {
+        foreach (var saved in _book.Data.Computers)
+        {
+            if (await PairedWith(saved.Computer.Id).ConfigureAwait(true) == install)
+            {
+                return saved;
+            }
+        }
+
+        return null;
+    }
+
+    // What the phone keeps for each computer holds the install it is paired with. Secrets that can't be read name none.
+    private async Task<InstallId?> PairedWith(ComputerId computer)
+    {
+        try
+        {
+            return (await _ports.Link.Secrets.Load(computer, CancellationToken.None).ConfigureAwait(true)).Paired?.Install;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    private void ShowTapped()
+    {
+        if (_opened is null && _link.Screen is HomeViewModel home && home.Computer.Id == _toNeedsYou)
+        {
+            _toNeedsYou = null;
+            home.ShowNeedsYou();
+        }
+    }
+
+    private void Say(string line)
+    {
+        ShowComputers();
+        _computers.TapLine = line;
+    }
+}

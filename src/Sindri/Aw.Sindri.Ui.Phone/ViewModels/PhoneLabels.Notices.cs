@@ -34,4 +34,14 @@ internal static partial class PhoneLabels
         ArgumentNullException.ThrowIfNull(computer);
         return $"{computer.Name} didn't say that it forgot this phone's address for notifications, so it stays in the list.";
     }
+
+    /// <summary>A tapped notification came from a computer that was removed.</summary>
+    internal const string TapFromRemoved = "That notification is from a computer you removed from this phone.";
+
+    /// <summary>A tapped notification's computer didn't answer.</summary>
+    internal static string TapNotReached(Computer computer) => $"Can't reach {computer.Name}. Tap it to try again.";
+
+    /// <summary>Opening a tapped notification's computer would drop what is typed for another one.</summary>
+    internal static string TapWouldLoseText(Computer computer, Computer typing) =>
+        $"A question waits on {computer.Name}. Opening it drops the text you haven't sent on {typing.Name}.";
 }

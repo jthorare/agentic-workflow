@@ -74,6 +74,7 @@ internal sealed partial class PhoneScreens
     internal void ShowComputers()
     {
         _session.Password.Clear();
+        (_toNeedsYou, _computers.TapLine) = (null, string.Empty);
         Fill();
         Open(_computers);
     }
@@ -141,6 +142,7 @@ internal sealed partial class PhoneScreens
 
     private Task Start(Computer computer, Func<Task> call)
     {
+        _computers.TapLine = string.Empty;
         _session.Pick(computer);
         return Go(call);
     }
@@ -162,6 +164,7 @@ internal sealed partial class PhoneScreens
     private void Follow()
     {
         _link.Follow();
+        ShowTapped();
         Listener?.Invoke();
     }
 

@@ -38,6 +38,7 @@ internal sealed partial class PhoneScreens
     {
         _ = await Notices.Forget(computer.Id).ConfigureAwait(true);   // "from this phone only" goes on whatever it answered
         await _session.Disconnect(computer.Id).ConfigureAwait(true);
+        var install = await PairedWith(computer.Id).ConfigureAwait(true);   // read before it goes
         try
         {
             await _ports.Link.Secrets.Remove(computer.Id, CancellationToken.None).ConfigureAwait(true);
@@ -47,7 +48,7 @@ internal sealed partial class PhoneScreens
             return PhoneLabels.NotForgotten(computer, refused.Message);
         }
 
-        _book.Remove(computer.Id);
+        _book.Remove(computer.Id, install);
         ShowComputers();
         return null;
     }

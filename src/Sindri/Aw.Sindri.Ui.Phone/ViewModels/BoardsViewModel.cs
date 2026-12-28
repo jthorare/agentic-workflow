@@ -74,6 +74,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
+    bool IPhoneTab.HoldsText => _known.Values.Any(static c => c.Talk is { Draft.Length: > 0 });
+
     /// <summary>Reads the boards and the shown one.</summary>
     /// <returns>The task.</returns>
     internal async Task Load()
