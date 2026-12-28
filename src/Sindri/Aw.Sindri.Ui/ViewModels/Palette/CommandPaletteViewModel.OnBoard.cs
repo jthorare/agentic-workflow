@@ -54,7 +54,7 @@ internal sealed partial class CommandPaletteViewModel
         return true;
     }
 
-    // Of several cards that hold a row, the one with an agent; never the leftmost by chance.
+    // Of several cards that hold a row, the one whose agent is starting or at work, else the one with a session; never the leftmost by chance.
     private (BoardCardViewModel? Card, string Why) Holder(Func<BoardCardViewModel, bool> holds)
     {
         if (CardBoard?.Invoke() is null)
@@ -65,7 +65,8 @@ internal sealed partial class CommandPaletteViewModel
         BoardCardViewModel[] held = [.. Cards?.Invoke().Where(holds) ?? []];
         if (held.Length > 1)
         {
-            held = [.. held.Where(static card => card.IsLive)];
+            BoardCardViewModel[] working = [.. held.Where(static card => card.IsWorking)];
+            held = working.Length > 0 ? working : [.. held.Where(static card => card.SessionCount > 0)];
             return held.Length == 1 ? (held[0], string.Empty) : (null, Labels.PaletteManyCards);
         }
 

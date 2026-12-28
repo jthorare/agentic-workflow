@@ -76,7 +76,7 @@ internal static partial class Labels
     internal const string PaletteNotOnBoard = "No card on this board holds it";
 
     /// <summary>What Ctrl+Enter says before any board was read.</summary>
-    internal const string PaletteNoBoard = "The board isn't loaded yet. Open Work, then try again";
+    internal const string PaletteNoBoard = "The board isn't loaded yet. Open the board (G B), then try again";
 
     /// <summary>What it says when several cards hold the row and none stands out.</summary>
     internal const string PaletteManyCards = "More than one card on this board holds it";

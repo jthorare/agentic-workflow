@@ -3,8 +3,8 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>What the command palette asks a card (<see cref="BoardCardViewModel"/>, continued; issue 6088).</summary>
 internal sealed partial class BoardCardViewModel
 {
-    /// <summary>True while an agent is, or is about to be, on the card.</summary>
-    internal bool IsLive => IsStarting || IsAtWork || SessionCount > 0;
+    /// <summary>True while an agent is starting or at work on the card; an idle linked session is not enough.</summary>
+    internal bool IsWorking => IsStarting || IsAtWork;
 
     /// <summary>True when the session is one of the card's: a linked one, its run's or its rail's.</summary>
     /// <param name="session">The session's ref.</param>
