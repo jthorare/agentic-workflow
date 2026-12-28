@@ -84,7 +84,7 @@ public sealed class StartSessionReplayTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task A_replay_after_a_restart_in_the_middle_of_a_start_takes_over_the_session_it_left_running()
     {
-        var left = new HostSession("sindri-" + Act, StartRig.RepoPath, ["claude"], new Dictionary<string, string>(StringComparer.Ordinal)) { StartMark = "claude-code|" + StartRig.RepoPath };
+        var left = new HostSession("sindri-" + Act, StartRig.RepoPath, ["claude"], new Dictionary<string, string>(StringComparer.Ordinal)) { StartMark = StartLaunch.Mark(AgentId.From("claude-code"), StartRig.RepoPath) };
         _ = await _r.Host.Start(left, TimeSpan.FromSeconds(4), Token);   // the first try made it and died before its event was written
         var later = _r.Restarted();
 
@@ -151,7 +151,7 @@ public sealed class StartSessionReplayTests : IDisposable
     [InlineData("other-agent", "SND-AGENT-021")]
     public async Task A_session_left_behind_that_cannot_be_taken_over_is_refused_and_stays(string how, string code)
     {
-        _ = await LeftBehind((how == "other-agent" ? "codex|" : "claude-code|") + StartRig.RepoPath);
+        _ = await LeftBehind(StartLaunch.Mark(AgentId.From(how == "other-agent" ? "codex" : "claude-code"), StartRig.RepoPath));
         if (how == "dead")
         {
             _r.Host.End("sindri-" + Act);

@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Features.StartSession;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
@@ -309,6 +310,19 @@ public sealed class TmuxSessionHostTests : SessionHostContract, IDisposable
         Expect.True(started.IsSuccess);
         Expect.Equal("1", await PaneDeadWhenSet("sindri-stay0001"));   // the process ended; the pane stays so the view can show Ended
         Expect.Equal("100x30", _tmux.Run("list-windows", "-t", "=sindri-stay0001", "-F", "#{window_width}x#{window_height}")?.Trim());
+    }
+
+    [Fact]
+    public async Task The_start_mark_is_read_back_from_the_session_it_was_set_on()
+    {
+        var mark = StartLaunch.Mark(AgentId.From("claude-code"), "/work/caf\u00e9;");   // a path tmux would not keep as it is
+        var host = new TmuxSessionHost(_tmux.Options);
+        var marked = await host.Start(new HostSession("sindri-mark0001", _tmux.Scratch, ["sleep", "60"], new Dictionary<string, string>(StringComparer.Ordinal)) { RemainOnExit = true, StartMark = mark }, _deadline, CancellationToken.None);
+        var plain = await host.Start(Session("sindri-mark0002"), _deadline, CancellationToken.None);
+
+        Expect.True(marked.IsSuccess && plain.IsSuccess);
+        Expect.Equal(mark, await host.StartMark(marked.Value, CancellationToken.None) ?? "none");
+        Expect.True(await host.StartMark(plain.Value, CancellationToken.None) is null);
     }
 
     [Fact]
