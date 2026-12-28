@@ -18,10 +18,10 @@ internal static partial class MateChatWords
     internal const string Older = "Older messages are in the terminal";
     internal const string LeftOut = "Some messages are left out";
     internal const string LoadingOlder = "Loading older messages…";
-    internal const string OlderFailed = "Couldn't load older messages. Scroll up to try again.";
+    internal const string OlderFailed = "Couldn't load older messages. Try again";
 
-    /// <summary>After many empty answers in a row the next scroll reads on.</summary>
-    internal const string OlderPaused = "Scroll up to load more.";
+    /// <summary>After many empty answers in a row a press or the next scroll reads on.</summary>
+    internal const string OlderPaused = "Load older messages";
     internal const string TapAgain = "The Mate has a new conversation. Tap Send again to send this to it.";
     internal const string NotSent = "Not sent: ";
     internal const string Waiting = "Waiting for the Mate's chat…";

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Mate;
 
@@ -93,4 +94,6 @@ internal sealed partial class MateChatView
     }
 
     private void OnOlderFound(object? sender, EventArgs e) => Want();
+
+    private void OnOlderAgain(object? sender, RoutedEventArgs e) => Again();
 }

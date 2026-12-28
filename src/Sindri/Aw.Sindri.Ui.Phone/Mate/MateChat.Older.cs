@@ -42,7 +42,7 @@ internal sealed partial class MateChat
         }
     }
 
-    /// <summary>Gets a value indicating whether the note waits for the next scroll, after a failed read or many empty pages.</summary>
+    /// <summary>Gets a value indicating whether the note waits for a press or the next scroll, after a failed read or many empty pages.</summary>
     public bool HasOlderFailed => Is(OlderNote, MateChatWords.OlderFailed) || Is(OlderNote, MateChatWords.OlderPaused);
 
     private bool HasMore => _earlier || _lines.LetGo;
@@ -73,7 +73,7 @@ internal sealed partial class MateChat
         }
     }
 
-    /// <summary>A person scrolled again, so a read that failed is tried once more.</summary>
+    /// <summary>A person pressed the note or scrolled again, so a read that failed is tried once more.</summary>
     internal void AllowOlder()
     {
         if (_waits)
