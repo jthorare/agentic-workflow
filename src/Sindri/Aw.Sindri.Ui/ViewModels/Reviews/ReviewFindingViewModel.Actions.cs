@@ -6,8 +6,6 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
     private static readonly string[] _state = [nameof(CanPost), nameof(CanEdit), nameof(CanDismiss), nameof(IsPosting), nameof(Draft), nameof(ShowsDraft), nameof(CommentLabel), nameof(WhyNoPost), nameof(HasWhyNoPost), nameof(IsDismissed), nameof(IsOpen), nameof(IsPosted), nameof(IsEditing), nameof(PostNote), nameof(HasPostNote)];
 
     private bool _onLine;
-    private bool _posting;
-    private bool _wordsUnknown;
 
     /// <summary>Tells this finding from the others of its pull request, also after a reopen.</summary>
     public string Key => string.Join('\n', Place, Reason);
@@ -24,22 +22,25 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
     } = ReviewMentions.Quoted(string.IsNullOrWhiteSpace(comment) ? reason : comment);
 
     /// <summary>Whether the comment is drawn apart: it says something else than the finding, and no box shows it.</summary>
-    public bool ShowsDraft => !IsEditing && !(IsPosted && _wordsUnknown) && !string.Equals(Draft, Reason, StringComparison.Ordinal);
+    public bool ShowsDraft => !IsEditing && !(IsPosted && WordsUnknown) && !string.Equals(Draft, Reason, StringComparison.Ordinal);
 
     /// <summary>What the words drawn apart are: the comment to post, or the one posted.</summary>
     public string CommentLabel => IsPosted ? Labels.ReviewCommentPosted : Labels.ReviewCommentName;
 
     /// <summary>Whether a post is under way: the words can't change then.</summary>
-    public bool IsPosting => _posting;
+    public bool IsPosting { get; private set; }
+
+    // why: a post that was there already may hold other words than the box does
+    private bool WordsUnknown { get; set; }
 
     /// <summary>Whether it can be folded away: not one that is on the pull request, or on its way there.</summary>
-    public bool CanDismiss => !IsPosted && !_posting;
+    public bool CanDismiss => !IsPosted && !IsPosting;
 
     /// <summary>The reviewer's words the post is told apart by.</summary>
     public string Words { get; } = reason;
 
     /// <summary>Whether it can be posted on a line now.</summary>
-    public bool CanPost => _onLine && !IsPosted && !IsDismissed && !_posting;
+    public bool CanPost => _onLine && !IsPosted && !IsDismissed && !IsPosting;
 
     /// <summary>Whether the text box can be opened: the same as posting.</summary>
     public bool CanEdit => CanPost && !IsEditing;
@@ -78,7 +79,7 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
     {
         if (posted)
         {
-            (_wordsUnknown, Draft) = (sent is null, sent ?? Draft);
+            (WordsUnknown, Draft) = (sent is null, sent ?? Draft);
         }
 
         IsDismissed = dismissed;
@@ -87,13 +88,13 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
     });
 
     /// <summary>A post is under way.</summary>
-    internal void Posting() => Change(() => (_posting, PostNote) = (true, Labels.ReviewPosting));
+    internal void Posting() => Change(() => (IsPosting, PostNote) = (true, Labels.ReviewPosting));
 
     /// <summary>The post ended: <paramref name="posted"/> when the finding is on the pull request now; <paramref name="already"/> when other words may be there.</summary>
     internal void Told(bool posted, string note, bool already = false) => Change(() =>
     {
-        _wordsUnknown = already;
-        (_posting, PostNote) = (false, note);
+        WordsUnknown = already;
+        (IsPosting, PostNote) = (false, note);
         (IsPosted, IsEditing) = (posted, IsEditing && !posted);
     });
 

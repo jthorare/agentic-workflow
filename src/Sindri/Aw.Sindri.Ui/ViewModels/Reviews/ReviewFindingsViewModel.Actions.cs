@@ -28,6 +28,12 @@ internal sealed partial class ReviewFindingsViewModel
         finding.Posting();
         var send = new ReviewFindingSend(result.Head, path, line, finding.Draft, finding.Words);
         var told = await api.PostReviewFinding(url, _repo, _number, send, cancellationToken).ConfigureAwait(true);
+        await Answered(pull, finding, send.Text, told).ConfigureAwait(true);
+    }
+
+    // What the answer to a post says about the finding; a finding on the pull request is remembered with the words that went out.
+    private async Task Answered(string pull, ReviewFindingViewModel finding, string sent, Result<ReviewFindingPosted> told)
+    {
         if (told.IsError ? NoAnswer(told.Error) : told.Value.Unsure)
         {
             finding.Told(posted: false, Labels.ReviewUnsure);
@@ -42,7 +48,7 @@ internal sealed partial class ReviewFindingsViewModel
 
         var already = told.Value.Already;
         finding.Told(posted: true, already ? Labels.ReviewAlreadyPosted : Labels.ReviewPosted, already);
-        await Keep(pull, finding, already ? Posted : $"{Posted}\n{send.Text.Trim()}").ConfigureAwait(true);
+        await Keep(pull, finding, already ? Posted : $"{Posted}\n{sent.Trim()}").ConfigureAwait(true);
     }
 
     /// <summary>Folds the finding away.</summary>
