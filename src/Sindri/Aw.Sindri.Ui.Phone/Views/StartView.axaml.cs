@@ -6,11 +6,6 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// <summary>The form that starts an agent.</summary>
 internal sealed partial class StartView : UserControl
 {
-    // why: the room the page must keep is counted in lines of the prompt, so that it follows the person's text size. It is never more than
-    // the box grows to, and a page that keeps less than the box hides a part of it, with the cursor
-    private const double PromptLines = 4;
-    private const double LineOfText = 1.25;
-
     public StartView()
     {
         InitializeComponent();
@@ -27,11 +22,12 @@ internal sealed partial class StartView : UserControl
         };
     }
 
-    // why: Start stays under the page while that leaves the page its lines; else Start and its line scroll with the page, which never has no height
+    // why: Start stays under the page while that leaves the page room for the prompt box at its highest, so that no part of the box and of the
+    // cursor's line is hidden; else Start and its line scroll with the page, which never has no height
     private void PlaceStart()
     {
         var foot = StartButton.DesiredSize.Height + WhereLine.DesiredSize.Height + Foot.Margin.Top + Foot.Margin.Bottom + Foot.Spacing;
-        Panel target = Root.Bounds.Height - foot >= Math.Min(PromptBox.MaxHeight, PromptLines * LineOfText * PromptBox.FontSize) ? Foot : PageStack;
+        Panel target = Root.Bounds.Height - foot >= PromptBox.MaxHeight ? Foot : PageStack;
         if (Root.Bounds.Height <= 0 || ReferenceEquals(StartButton.Parent, target))
         {
             return;

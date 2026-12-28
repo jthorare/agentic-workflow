@@ -24,7 +24,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Classes="phone-label" Text="Port" />
-            <TextBox Classes="phone" MinWidth="96" Text="{Binding Port}" AutomationProperties.Name="Port" TextInputOptions.ContentType="Digits" />
+            <TextBox Classes="phone" MinWidth="96" MaxLength="5" Text="{Binding Port}" AutomationProperties.Name="Port" TextInputOptions.ContentType="Digits" />
           </StackPanel>
         </Grid>
         <StackPanel IsVisible="{Binding AsksPassword}" Spacing="4">
