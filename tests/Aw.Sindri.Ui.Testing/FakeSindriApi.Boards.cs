@@ -724,7 +724,8 @@ internal sealed partial class FakeSindriApi
 
     public Task<Result<BoardSettingsResult>> SetBoardLayout(Uri api, string board, SetBoardLayoutBody body, CancellationToken cancellationToken)
     {
-        var call = body.Name is { } name ? $"board-name {board}|{name}" : $"board-icon {board}|{body.Icon ?? ""}";
+        var call = body.Column is { } column ? $"board-column {board}|{column.From}>{column.To}"
+            : body.Name is { } name ? $"board-name {board}|{name}" : $"board-icon {board}|{body.Icon ?? ""}";
         lock (_gate)
         {
             _boardCalls.Add(call);
@@ -750,6 +751,10 @@ internal sealed partial class FakeSindriApi
 
             var row = _boards[index].Board;
             row = row with { Name = body.Name ?? row.Name, Icon = body.SetIcon ? body.Icon : row.Icon };
+            if (body.Column is { } rename)
+            {
+                row = row with { Columns = [.. (row.Columns ?? []).Select(c => string.Equals(c, rename.From, StringComparison.Ordinal) ? rename.To : c)] };
+            }
             _boards[index] = _boards[index] with { Board = row };
             return Held<BoardSettingsResult>(call, new BoardSettingsResult(row, Sequence: 1));
         }

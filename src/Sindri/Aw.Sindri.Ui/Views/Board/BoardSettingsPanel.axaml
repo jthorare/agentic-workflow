@@ -56,6 +56,26 @@
             </StackPanel>
           </Border>
 
+          <!-- Rename a column (issue 6105): its cards and workflows go with it -->
+          <Border Classes="board-detail-section">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.BoardSettingsColumnTitle}" />
+              <ComboBox x:Name="SettingsRenameColumnPicker" HorizontalAlignment="Stretch" ItemsSource="{Binding RenameColumnChoices}"
+                        SelectedItem="{Binding DraftRenameColumn, Mode=TwoWay}" PlaceholderText="{x:Static vm:Labels.BoardSettingsColumnPick}"
+                        AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsColumnPick}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox x:Name="SettingsColumnNameBox" Text="{Binding DraftColumnName, Mode=TwoWay}" PlaceholderText="{x:Static vm:Labels.BoardSettingsColumnPrompt}"
+                         KeyDown="OnColumnNameKeyDown" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsColumnPrompt}" />
+                <Button x:Name="SettingsRenameColumnButton" Grid.Column="1" Content="{x:Static vm:Labels.BoardSettingsColumnSave}" Click="OnRenameColumn"
+                        IsEnabled="{Binding CanRenameColumn}" AutomationProperties.Name="{x:Static vm:Labels.BoardSettingsColumnSave}" />
+              </Grid>
+              <TextBlock x:Name="SettingsColumnNoteText" Classes="board-card-status waiting" Text="{Binding ColumnNote}" IsVisible="{Binding HasColumnNote}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding ColumnNote}" AutomationProperties.LiveSetting="Polite" />
+              <TextBlock x:Name="SettingsColumnErrorText" Classes="caption error" Text="{Binding ColumnError}" IsVisible="{Binding HasColumnError}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding ColumnError}" AutomationProperties.LiveSetting="Assertive" />
+            </StackPanel>
+          </Border>
+
           <!-- Auto-move Toggle Card -->
           <Border Classes="board-detail-section">
             <StackPanel Spacing="6">

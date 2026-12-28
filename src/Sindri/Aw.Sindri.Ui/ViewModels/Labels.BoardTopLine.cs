@@ -45,6 +45,13 @@ internal static partial class Labels
     public const string BoardSettingsNamePrompt = "Board name";
     public const string BoardSettingsNameSave = "Rename";
     internal const string BoardSettingsNameSaved = "Board renamed.";
+    public const string BoardSettingsColumnTitle = "RENAME A COLUMN";
+    public const string BoardSettingsColumnPick = "Column to rename";
+    public const string BoardSettingsColumnPrompt = "New column name";
+    public const string BoardSettingsColumnSave = "Rename column";
+    internal const string BoardSettingsColumnSaved = "Column renamed.";
+
+    internal static string BoardSettingsColumnNamed(string column) => $"Sindri moves cards into {column} by its name. Renamed, it gets no automatic moves.";
     public const string BoardSettingsIconTitle = "BOARD ICON";
     public const string BoardSettingsIconPrompt = "Emoji or symbol";
     public const string BoardSettingsIconSave = "Set icon";

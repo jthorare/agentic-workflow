@@ -22,6 +22,7 @@ internal sealed partial class BoardHubViewModel
         (SettingsError, SettingsStatus) = (string.Empty, string.Empty);
         EnsureDraftDefaults();
         FillIdentityDrafts();
+        FillColumnDrafts();
         IsSettingsOpen = true;
         OnChanged(nameof(CanArchiveBoard));
         if (_url is not { } url)

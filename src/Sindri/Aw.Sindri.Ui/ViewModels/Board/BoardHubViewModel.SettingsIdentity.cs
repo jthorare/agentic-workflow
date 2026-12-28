@@ -59,8 +59,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        _savingLayout = true;
-        OnChanged(nameof(CanSaveLayout));
+        SetSavingLayout(saving: true);
         (SettingsError, SettingsStatus, NameError) = (string.Empty, string.Empty, string.Empty);
         try
         {
@@ -82,8 +81,7 @@ internal sealed partial class BoardHubViewModel
         }
         finally
         {
-            _savingLayout = false;
-            OnChanged(nameof(CanSaveLayout));
+            SetSavingLayout(saving: false);
         }
     }
 }

@@ -76,6 +76,17 @@ internal sealed partial class BoardSettingsPanel : UserControl
         }
     }
 
+    private void OnRenameColumn(object? sender, RoutedEventArgs e) => _ = Hub?.RenameColumnAsync(CancellationToken.None);
+
+    private void OnColumnNameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Hub is { CanRenameColumn: true } hub)
+        {
+            e.Handled = true;
+            _ = hub.RenameColumnAsync(CancellationToken.None);
+        }
+    }
+
     private void OnPickIcon(object? sender, RoutedEventArgs e)
     {
         if (sender is StyledElement { DataContext: string icon })
