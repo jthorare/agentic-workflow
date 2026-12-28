@@ -137,6 +137,35 @@ public sealed class PhoneSendsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_recorded_on_after_a_failed_off_sends_again()
+    {
+        _ = await Phone("aaaa");
+        using var access = new RemoteSwitch(_store, new FakeRemoteListener(), _connections, _sends);
+        _store.FailsToWrite = SindriErrors.RemoteOff.With("the ledger is locked");
+        _ = await access.Off("human:cli");
+        _store.FailsToWrite = null;
+
+        var on = await access.On("human:cli", Cancel);
+        await Tell(total: 1);
+
+        Assert.True(on.IsSuccess);
+        Assert.Equal(["send 1"], _push.Events);
+    }
+
+    [Fact]
+    public async Task What_was_answered_does_not_come_back_with_a_partial_total()
+    {
+        _ = await Phone("aaaa");
+        await Tell(total: 5);
+        await _sends.Still(1, Cancel);
+
+        await _sends.Tell(Batch(total: 2) with { Partial = true }, Cancel);
+        await _sends.Settled();
+
+        Assert.Equal([5, 2], _push.Sent.Select(static s => s.Note.Waiting));
+    }
+
+    [Fact]
     public async Task A_send_that_breaks_does_not_stop_the_next_one()
     {
         _ = await Phone("aaaa");

@@ -9,6 +9,7 @@ public interface IPhoneSends
     public ValueTask Refresh(CancellationToken cancellationToken);
 
     /// <summary>Ends every open send: remote access goes off.</summary>
+    /// <param name="cancellationToken">Cancels the wait for its turn.</param>
     /// <returns>Done, once they ended.</returns>
-    public Task StopAll();
+    public Task StopAll(CancellationToken cancellationToken);
 }

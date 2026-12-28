@@ -9,5 +9,5 @@ public sealed class FakePhoneSends : IPhoneSends
     public ValueTask Refresh(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <inheritdoc/>
-    public Task StopAll() => Task.CompletedTask;
+    public Task StopAll(CancellationToken cancellationToken) => Task.CompletedTask;
 }

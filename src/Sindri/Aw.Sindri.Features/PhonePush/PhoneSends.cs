@@ -68,6 +68,20 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
     }
 
     /// <inheritdoc/>
+    public async ValueTask Still(int waiting, CancellationToken cancellationToken)
+    {
+        await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            _told = Math.Min(_told, waiting);   // why: what was answered must not come back with a later partial total
+        }
+        finally
+        {
+            _ = _turn.Release();
+        }
+    }
+
+    /// <inheritdoc/>
     public async ValueTask Refresh(CancellationToken cancellationToken)
     {
         await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -89,9 +103,9 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
     }
 
     /// <inheritdoc/>
-    public async Task StopAll()
+    public async Task StopAll(CancellationToken cancellationToken)
     {
-        await _turn.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             await End([.. _sends.Keys]).ConfigureAwait(false);

@@ -293,6 +293,7 @@ public sealed class TellWaitingServiceTests
         _ = await Look();
 
         Assert.Equal([(2, 2), (1, 3)], _heard.Batches);
+        Assert.Equal([2, 3], _heard.Waiting);
     }
 
     [Fact]
@@ -307,6 +308,7 @@ public sealed class TellWaitingServiceTests
         Assert.Contains("SND-TEST", failed.Message, StringComparison.Ordinal);   // the read's error is still reported
         _ = Assert.Single(_banners.Sent);
         Assert.True(_heard.Partial);
+        Assert.Empty(_heard.Waiting);
     }
 
     [Theory]
@@ -333,6 +335,14 @@ public sealed class TellWaitingServiceTests
         public List<(int New, int Total)> Batches { get; } = [];
 
         public bool Partial { get; private set; }
+
+        public List<int> Waiting { get; } = [];
+
+        public ValueTask Still(int waiting, CancellationToken cancellationToken)
+        {
+            Waiting.Add(waiting);
+            return ValueTask.CompletedTask;
+        }
 
         public ValueTask Tell(WaitingBatch batch, CancellationToken cancellationToken)
         {

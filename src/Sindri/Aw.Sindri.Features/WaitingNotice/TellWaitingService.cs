@@ -35,6 +35,12 @@ internal sealed class TellWaitingService(
 
     private async ValueTask<Result<TellWaitingResponse>> Tell(IReadOnlyList<Wait> waits, bool partial, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        var total = waits.DistinctBy(static w => w.Key, StringComparer.Ordinal).Count();
+        foreach (var teller in partial ? [] : tellers)
+        {
+            await teller.Still(total, cancellationToken).ConfigureAwait(false);
+        }
+
         var claimed = await Claim(waits, cancellationToken).ConfigureAwait(false);
         if (claimed.IsError)
         {
@@ -47,7 +53,7 @@ internal sealed class TellWaitingService(
             return new TellWaitingResponse(0);
         }
 
-        var batch = Batch(untold, now) with { Total = waits.DistinctBy(static w => w.Key, StringComparer.Ordinal).Count(), Partial = partial };
+        var batch = Batch(untold, now) with { Total = total, Partial = partial };
         foreach (var teller in tellers)
         {
             await teller.Tell(batch, cancellationToken).ConfigureAwait(false);

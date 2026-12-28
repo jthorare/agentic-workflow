@@ -58,4 +58,4 @@ Aw.Sindri.Core.Remote.IPairedDeviceStore.PushTargets(System.Threading.Cancellati
 Aw.Sindri.Core.Remote.IPairedDeviceStore.ForgetGonePushAddress(string! token, System.DateTimeOffset? goneSince, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.PhonePush.IPhoneSends
 Aw.Sindri.Core.PhonePush.IPhoneSends.Refresh(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-Aw.Sindri.Core.PhonePush.IPhoneSends.StopAll() -> System.Threading.Tasks.Task!
+Aw.Sindri.Core.PhonePush.IPhoneSends.StopAll(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!

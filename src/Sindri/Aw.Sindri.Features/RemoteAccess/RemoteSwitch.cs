@@ -101,7 +101,7 @@ internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener lis
         var held = false;
         try
         {
-            var ending = sends.StopAll();   // at once, not after the turn or the record, which can each wait for a locked ledger
+            var ending = sends.StopAll(CancellationToken.None);   // at once, not after the turn or the record, which can each wait for a locked ledger
             held = await _turn.WaitAsync(TimeSpan.Zero, CancellationToken.None).ConfigureAwait(false);
             if (!held)
             {
