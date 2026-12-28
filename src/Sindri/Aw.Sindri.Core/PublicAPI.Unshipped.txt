@@ -33822,6 +33822,8 @@ Aw.Sindri.Core.Events.ItemOpenRequested.ForMessage.init -> void
 Aw.Sindri.Core.Mate.IMateTranscript.ReadBefore(string! agentSession, long before, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateTranscript?>
 Aw.Sindri.Core.Mate.MateTranscript.Before.get -> long?
 Aw.Sindri.Core.Mate.MateTranscript.Before.init -> void
+Aw.Sindri.Core.Mate.MateTranscript.Provider.get -> string?
+Aw.Sindri.Core.Mate.MateTranscript.Provider.init -> void
 static readonly Aw.Sindri.Core.SindriErrors.MatePlaceRefused -> Aw.Kernel.ErrorDefinition!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.RuleStopped = "rule-stopped" -> string!
 const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.WorkflowBusy = "workflow-busy" -> string!

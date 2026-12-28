@@ -71,6 +71,19 @@ public sealed class GetSessionMessagesTests
         Assert.Null((await _world.Read(session: SessionChatWorld.Ref(provider: "codex"))).Value.Conversation);
     }
 
+    // why: the reader is asked by id alone, so what it found must be the asked agent's transcript
+    [Fact]
+    public async Task Another_agents_transcript_is_no_chat()
+    {
+        _world.Transcript.Provider = "codex";
+
+        var newest = (await _world.Read()).Value;
+        var older = await _world.Read(conversation: SessionChatWorld.Conversation(), before: 2);
+
+        Assert.Equal((null, 0), (newest.Conversation, newest.Messages.Count));
+        Assert.Equal(SindriErrors.SessionPlaceRefused.Code, older.Error.Code);
+    }
+
     [Theory]
     [InlineData("default", SessionChatWorld.Tmux)]
     [InlineData("team", SessionChatWorld.Tmux)]

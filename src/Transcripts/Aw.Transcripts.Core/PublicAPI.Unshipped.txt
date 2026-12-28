@@ -268,4 +268,6 @@ Aw.Transcripts.Core.Ports.ISessionMessages
 Aw.Transcripts.Core.Ports.ISessionMessages.Read(string! agentSession, long? after, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Transcripts.Core.Messages.SessionMessages?>
 Aw.Transcripts.Core.Messages.SessionMessages.Before.get -> long?
 Aw.Transcripts.Core.Messages.SessionMessages.Before.init -> void
+Aw.Transcripts.Core.Messages.SessionMessages.Provider.get -> Aw.Transcripts.Core.TranscriptProvider?
+Aw.Transcripts.Core.Messages.SessionMessages.Provider.init -> void
 Aw.Transcripts.Core.Ports.ISessionMessages.ReadBefore(string! agentSession, long before, int most, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Transcripts.Core.Messages.SessionMessages?>
