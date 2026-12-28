@@ -23,13 +23,14 @@ public sealed class CardKeepsAgentTests
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
     public async Task The_shipped_route_keeps_an_offered_agent_and_refuses_another()
     {
-        await using var host = await JobHost.Start(Token, more: static services => services.Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks())));
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct, more: static services => services.Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks())));
         var human = JobHost.Human(host);
         var board = Id(await Asked("/sindri/boards", """{"name":"Trailhead"}"""), "board");
         var card = Id(await Asked("/sindri/board-cards", $$"""{"board":"{{board}}","title":"Plan the route"}"""), "card");
 
         var kept = await host.Http.Ask(Post(Details, $$"""{"card":"{{card}}","agent":"codex"}""", human));
-        await ViewScenarios.CatchUp(host, Token);
+        await ViewScenarios.CatchUp(host, ct);
         var refused = await host.Http.Ask(Post(Details, $$"""{"card":"{{card}}","agent":"nobody"}""", human));
         var read = JsonDocument.Parse((await host.Http.Ask(Get($"/sindri/board-cards/{card}", human))).Body).RootElement;
 
@@ -42,7 +43,7 @@ public sealed class CardKeepsAgentTests
         {
             var answer = await host.Http.Ask(Post(route, body, human));
             Assert.True(answer.Status == HttpStatusCode.OK, answer.Body);
-            await ViewScenarios.CatchUp(host, Token);
+            await ViewScenarios.CatchUp(host, ct);
             return answer.Body;
         }
     }
