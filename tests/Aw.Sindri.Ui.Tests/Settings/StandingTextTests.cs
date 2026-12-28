@@ -138,6 +138,64 @@ public sealed class StandingTextTests
     }
 
     [Fact]
+    public async Task A_save_names_the_version_of_the_text_it_was_made_from()
+    {
+        var card = await Read();
+        card.General.Text = "Mine.";
+
+        await card.General.Save(Token);
+        card.General.Text = "Mine again.";
+        await card.General.Save(Token);
+
+        Assert.Equal(
+            [FakeSindriApi.StandingVersion("Write plain English."), FakeSindriApi.StandingVersion("Mine.")],
+            _server.StandingWrites.Select(static w => w.BaseVersion));
+    }
+
+    [Fact]
+    public async Task A_refused_save_shows_the_other_text_and_replacing_it_names_its_version()
+    {
+        var card = await Read();
+        card.General.Text = "Mine.";
+        _server.StandingAll = "Other.";
+
+        await card.General.Save(Token);
+        Assert.Equal("Other.", card.General.Theirs);
+        await card.General.KeepMine(Token);
+
+        Assert.Equal("Mine.", _server.StandingAll);
+        Assert.Equal(FakeSindriApi.StandingVersion("Other."), Assert.Single(_server.StandingWrites).BaseVersion);
+    }
+
+    [Fact]
+    public async Task A_refusal_because_somebody_saved_the_same_text_is_a_save()
+    {
+        var card = await Read();
+        card.General.Text = "Mine.";
+        _server.StandingAll = "Mine.";
+
+        await card.General.Save(Token);
+
+        Assert.False(card.General.HasConflict);
+        Assert.False(card.General.IsDirty);
+        Assert.Equal(Labels.InstructionsSaved, card.General.Status);
+    }
+
+    [Fact]
+    public async Task An_older_Sindri_is_read_again_before_the_write()
+    {
+        _server.StandingHasVersions = false;
+        var card = await Read();
+        card.General.Text = "Mine.";
+        _server.StandingAll = "Other.";
+
+        await card.General.Save(Token);
+
+        Assert.Equal("Other.", card.General.Theirs);
+        Assert.Empty(_server.StandingWrites);
+    }
+
+    [Fact]
     public async Task A_text_changed_elsewhere_is_not_overwritten()
     {
         var card = await Read();

@@ -1,0 +1,9 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+  "title": "SND-STANDING-001",
+  "status": 409,
+  "detail": "The text changed since it was read (fix: read it again, then write from that version)",
+  "currentText": "Write plain English.",
+  "currentVersion": "67ae509e29558360",
+  "traceId": "<trace>"
+}

@@ -851,7 +851,7 @@ static readonly Aw.Sindri.Core.SindriErrors.MateAskRefused -> Aw.Kernel.ErrorDef
 const Aw.Sindri.Core.Instructions.StandingTexts.MaxLength = 4000 -> int
 Aw.Sindri.Core.Instructions.IStandingInstructions
 Aw.Sindri.Core.Instructions.IStandingInstructions.Read(Aw.Sindri.Core.Ids.BoardId? board, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Instructions.StandingTexts!>!>
-Aw.Sindri.Core.Instructions.IStandingInstructions.Write(Aw.Sindri.Core.Ids.BoardId? board, string! text, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Instructions.IStandingInstructions.Write(Aw.Sindri.Core.Ids.BoardId? board, string! text, string? baseVersion, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Instructions.StandingTexts
 Aw.Sindri.Core.Instructions.StandingTexts.All.get -> string!
 Aw.Sindri.Core.Instructions.StandingTexts.Appended(string! message) -> string!
@@ -1008,3 +1008,6 @@ override Aw.Sindri.Core.Events.BoardLayoutUpdated.GetHashCode() -> int
 override Aw.Sindri.Core.Events.BoardLayoutUpdated.ToString() -> string!
 static Aw.Sindri.Core.Events.BoardLayoutUpdated.operator !=(Aw.Sindri.Core.Events.BoardLayoutUpdated? left, Aw.Sindri.Core.Events.BoardLayoutUpdated? right) -> bool
 static Aw.Sindri.Core.Events.BoardLayoutUpdated.operator ==(Aw.Sindri.Core.Events.BoardLayoutUpdated? left, Aw.Sindri.Core.Events.BoardLayoutUpdated? right) -> bool
+static Aw.Sindri.Core.Instructions.StandingTexts.Stale(string! current) -> Aw.Kernel.Error!
+static Aw.Sindri.Core.Instructions.StandingTexts.VersionOf(string! text) -> string!
+static readonly Aw.Sindri.Core.SindriErrors.StandingTextStale -> Aw.Kernel.ErrorDefinition!

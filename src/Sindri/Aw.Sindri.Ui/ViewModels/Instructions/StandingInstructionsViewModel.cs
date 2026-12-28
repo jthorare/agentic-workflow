@@ -140,8 +140,8 @@ internal sealed class StandingInstructionsViewModel : ObservableObject
             return;
         }
 
-        General.Take(texts.Value.All, generalTurn);
-        editor?.Take(texts.Value.Board, boardTurn);
+        General.Take(texts.Value.All, generalTurn, texts.Value.AllVersion);
+        editor?.Take(texts.Value.Board, boardTurn, texts.Value.BoardVersion);
         Say(_boardsFailed);
     }
 

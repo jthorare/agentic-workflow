@@ -58,4 +58,34 @@ public sealed class StandingInstructionsRouteTests
         Assert.Equal(HttpStatusCode.NotFound, missingRead.Status);
         Assert.Contains("SND-CLI-003", tooLong.Body, StringComparison.Ordinal);
     }
+
+    [Fact(Timeout = 120_000), Trait("Lane", "integration")]
+    public async Task A_stale_write_is_refused_with_the_whole_current_text()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);   // keeps the views current: a write waits for them
+        var stored = new string('a', 900);   // longer than what a problem's members are cut to
+        _ = await host.Http.Ask(Post(Route, $$"""{"text":"{{stored}}"}""", Human(host.Token.Value)));
+
+        var stale = await host.Http.Ask(Post(Route, """{"text":"mine","baseVersion":"0000000000000000"}""", Human(host.Token.Value)));
+
+        Assert.Equal(HttpStatusCode.Conflict, stale.Status);
+        Assert.Contains("SND-STANDING-001", stale.Body, StringComparison.Ordinal);
+        Assert.Contains($"\"currentText\":\"{stored}\"", stale.Body, StringComparison.Ordinal);
+        Assert.Contains("\"currentVersion\":\"", stale.Body, StringComparison.Ordinal);
+    }
+
+    [Fact(Timeout = 120_000), Trait("Lane", "integration")]
+    public async Task An_agent_session_with_a_stale_version_learns_nothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);   // keeps the views current: a write waits for them
+
+        using (AsSession())
+        {
+            var answer = await host.Http.Ask(Post(Route, """{"text":"x","baseVersion":"0000000000000000"}""", Human(host.Token.Value)));
+            Assert.Contains("SND-AUTH-002", answer.Body, StringComparison.Ordinal);
+            Assert.DoesNotContain("currentText", answer.Body, StringComparison.Ordinal);
+        }
+    }
 }
