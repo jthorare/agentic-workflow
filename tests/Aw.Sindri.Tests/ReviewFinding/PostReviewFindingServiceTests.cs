@@ -136,7 +136,7 @@ public sealed class PostReviewFindingServiceTests
         var caller = who switch
         {
             "mate" => Caller(CallerClass.Human) with { IsMate = true },
-            "phone" => CallerContext.Remote(_h.Ids.New<DeviceId>(), _h.Ids),
+            "phone" => CallerContext.Remote(DeviceId.New(_h.Ids), _h.Ids),
             _ => Caller(CallerClass.Human) with { Terminal = true },
         };
 
