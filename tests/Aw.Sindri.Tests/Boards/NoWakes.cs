@@ -31,6 +31,8 @@ internal sealed class NoWakes : ICardWakes
 
     public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public ValueTask<Result<Unit>> Resolve(string request, bool arrived, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken) => throw new NotSupportedException();

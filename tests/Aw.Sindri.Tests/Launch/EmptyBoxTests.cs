@@ -36,4 +36,19 @@ public sealed class EmptyBoxTests
 
         Assert.False(await claude.Host.ShowsEmptyBox(session, TestContext.Current.CancellationToken));
     }
+
+    // a resumed Claude Code reports its start while its screen is still blank (issue 7124)
+    [Theory(Timeout = 60_000)]
+    [InlineData("\n\n\n", false)]
+    [InlineData("Loading\n", false)]
+    [InlineData("\u2500\u2500\u2500\n\u276F \n\u2500\u2500\u2500\n", true)]
+    [InlineData("Resume this session?\n\u276F 1. From a summary\n  2. As it is\n", true)]
+    public async Task An_agent_has_drawn_once_its_box_or_a_question_shows(string screen, bool drawn)
+    {
+        using var claude = new FakeClaudePrompt("insert", next: screen);
+        var session = new HostRef(HostKind.Tmux, "snd-keys");
+        _ = await claude.Host.SendLine(session, "/model", TestContext.Current.CancellationToken);
+
+        Assert.Equal(drawn, await claude.Host.ShowsBoxOrQuestion(session, TestContext.Current.CancellationToken));
+    }
 }

@@ -101,7 +101,16 @@ public interface ICardWakes
     /// <returns>True when that message of the card is released; false when the card has no uncertain or released message with that id.</returns>
     public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken);
 
-    /// <summary>At start: a message that was being sent when the process stopped is uncertain. It is never sent again.</summary>
+    /// <summary>
+    /// Ends the doubt about an uncertain message (issue 7124): it is delivered, or it waits again as one more try. A message that a person released meanwhile stays released.
+    /// </summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="arrived">True when the agent's conversation holds it; false only when it is certain that it never got there.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Resolve(string request, bool arrived, CancellationToken cancellationToken);
+
+    /// <summary>At start: a message that was being sent when the process stopped is uncertain. Only <see cref="Resolve"/> lets it go again.</summary>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>How many became uncertain.</returns>
     public ValueTask<Result<int>> Restarted(CancellationToken cancellationToken);

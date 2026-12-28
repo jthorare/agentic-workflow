@@ -5,9 +5,57 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <content>Which agent a person's message is meant for.</content>
+/// <content>Which agent a person's message is meant for, and whether it can take one yet.</content>
 internal sealed partial class CardWakeDelivery
 {
+    private static readonly TimeSpan _drawsWithin = TimeSpan.Zero;
+
+    // the turn that takes a message now, or null: a session a person holds is left alone
+    private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, CancellationToken cancellationToken)
+    {
+        if (ports.Files.TakenOver(launch))
+        {
+            return null;
+        }
+
+        // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
+        if (!ports.Files.ReportsTurnEnds(launch))
+        {
+            if (!ports.Files.Started(launch))
+            {
+                return null;   // why: Sindri types only to an agent that has reported its start; text typed earlier can get lost
+            }
+
+            var now = clock.GetUtcNow();
+            return turns.Due(launch, now, now) ? now : null;
+        }
+
+        if ((ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is not { } turn || !turns.Due(launch, turn, clock.GetUtcNow()))
+        {
+            return null;
+        }
+
+        // the message before began no turn that was reported, so only an empty box says that the agent waits for text
+        var takes = turns.Took(launch, turn)
+            ? await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false)
+            : await Drawn(launch, turn, cancellationToken).ConfigureAwait(false);
+        return takes ? turn : null;
+    }
+
+    // why: a resumed Claude Code reports the end of a turn before it has drawn its conversation, and a long one takes seconds. Text typed until then can get
+    // lost, and nothing on the screen proves it (issue 7124). An agent that never draws a box is typed to in the end; its conversation then says what arrived
+    private async ValueTask<bool> Drawn(LaunchId launch, DateTimeOffset turn, CancellationToken cancellationToken)
+    {
+        if (clock.GetUtcNow() - turn >= _drawsWithin)
+        {
+            return true;
+        }
+
+        var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
+        return row is not { IsSuccess: true, Value: { Mode: LaunchMode.Resume, Target.Value: "claude-code" } }
+            || await ports.Terminal.HasDrawn(launch, cancellationToken).ConfigureAwait(false);
+    }
+
     // why: a person's message is for the agent they saw, so only its own conversation takes it. Once that agent is over, the card's next one does
     private async ValueTask<Result<bool>> Meant(CardWake wake, LaunchId launch, CancellationToken cancellationToken)
     {

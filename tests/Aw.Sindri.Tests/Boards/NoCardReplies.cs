@@ -22,5 +22,7 @@ internal sealed class NoCardReplies : ICardReplyStore, ICardReplyTerminal
 
     public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(false);
 
+    public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
     public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(CardReplySend.Refused);
 }
