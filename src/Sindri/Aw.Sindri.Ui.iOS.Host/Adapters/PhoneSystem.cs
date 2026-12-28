@@ -43,11 +43,9 @@ internal sealed class PhoneSystem : IPhoneSystem
     private void Changed(NWPath path)
     {
         var interfaces = new List<string>();
-        var names = new HashSet<string>(StringComparer.Ordinal);
         path.EnumerateInterfaces(one =>
         {
             interfaces.Add($"{one.Name}/{one.InterfaceType}");
-            names.Add(one.Name);
             return true; // go on to the next one
         });
         var gateways = new List<string>();
@@ -60,25 +58,25 @@ internal sealed class PhoneSystem : IPhoneSystem
 
             return true;
         });
-        if (_shape.Changed(path.Status == NWPathStatus.Satisfied, interfaces, Addresses(names), gateways))
+        if (_shape.Changed(path.Status == NWPathStatus.Satisfied, interfaces, Addresses(NetworkShape.InUse(interfaces)), gateways))
         {
             NetworkChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
-    // The path names no addresses, so they are read from the interfaces it names. Reading them asks for no permission.
-    private static List<IPAddress> Addresses(HashSet<string> names)
+    // The path names no addresses, so they are read from the interfaces in use. Reading them asks for no permission.
+    private static List<IPAddress>? Addresses(IReadOnlyList<string> names)
     {
         try
         {
             return [.. NetworkInterface.GetAllNetworkInterfaces()
-                .Where(one => names.Contains(one.Name))
+                .Where(one => names.Contains(one.Name, StringComparer.Ordinal))
                 .SelectMany(one => one.GetIPProperties().UnicastAddresses)
                 .Select(one => one.Address)];
         }
         catch (NetworkInformationException)
         {
-            return []; // the names and the gateways still tell most changes
+            return null; // not read is not gone
         }
     }
 }
