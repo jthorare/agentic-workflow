@@ -103,7 +103,6 @@ internal sealed class MateStarter(
     private static string[] Arguments(AgentEntry agent, string[] argv, MateStartExpected expected, MateConversation? watched) => watched is null
         ? [.. argv, .. expected.Arguments]
         : [.. argv, .. expected.Arguments, .. TaskArguments(agent, watched.Resumed ? MateSession.WatchAgainTask : MateSession.WatchTask)];
-
     // the fixed first task, as each launcher's prompt argument
     private static string[] TaskArguments(AgentEntry agent, string task) => string.Equals(agent.Id.Value, "antigravity", StringComparison.Ordinal)
         ? ["--prompt-interactive", task]

@@ -16,7 +16,7 @@ internal sealed partial class GitHubForge
         }
 
         var head = Uri.EscapeDataString($"{query.Repo.Owner}:{query.Head}");
-        var found = await _api.All(query.Repo.Host, $"/repos/{query.Repo.Owner}/{query.Repo.Name}/pulls?state=open&head={head}", cancellationToken).ConfigureAwait(false);
+        var found = await _api.Fresh.All(query.Repo.Host, $"/repos/{query.Repo.Owner}/{query.Repo.Name}/pulls?state=open&head={head}", cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
             return found.Error;
@@ -160,7 +160,7 @@ internal sealed partial class GitHubForge
             return refused;
         }
 
-        var runs = await CheckRuns(pull, sha, cancellationToken).ConfigureAwait(false);
+        var runs = await CheckRuns(_api.Fresh, pull, sha, cancellationToken).ConfigureAwait(false);
         if (runs.IsError)
         {
             return runs.Error;
