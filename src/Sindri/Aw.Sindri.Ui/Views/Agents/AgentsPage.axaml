@@ -25,6 +25,7 @@
     <Style Selector="StackPanel.pane-open TextBlock#EndedRepo"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="StackPanel.pane-open TextBlock#EndedResume"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="StackPanel.pane-open TextBlock#EndedAgo"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="StackPanel.pane-open Button#EndedMessage"><Setter Property="IsVisible" Value="False" /></Style>
     <!-- An ended row beside the pane is its name: the section header says "ended", so the status gives its room too. -->
     <Style Selector="Grid#EndedTitle"><Setter Property="Grid.Column" Value="1" /></Style>
     <Style Selector="StackPanel.pane-open TextBlock#EndedStatus"><Setter Property="IsVisible" Value="False" /></Style>

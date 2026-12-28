@@ -225,7 +225,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        Changed(nameof(DetailChatStatusText), nameof(HasDetailChatStatus), nameof(ShowReply), nameof(HasReplyHistory));
+        Changed(nameof(DetailChatStatusText), nameof(HasDetailChatStatus), nameof(ShowReply), nameof(HasReplyHistory), nameof(ShowReleaseRow));
         RailChanged();
     }
 }
