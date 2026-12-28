@@ -35,6 +35,42 @@ blocked "GitHub token" "echo gh""p_$(printf 'a%.0s' $(seq 36))"
 blocked "Bearer token" "curl -H 'Authorization: Bearer ""abcdefghijklmnopqrstuvwxyz' https://x.test"
 blocked "secret assignment" "export API_KEY=""abcdefghijklmnopqrstuvwxyz"
 
+
+# --- bytes and locales: the hook reads any byte in every locale ---
+# jq 1.7 turns invalid UTF-8 into U+FFFD. Another jq may pass the raw bytes, and then macOS awk stops ("multibyte
+# conversion failure") and macOS grep matches nothing past the bad byte. This stand-in prints the command's bytes as they are.
+mkdir -p "$WORK/shim"
+cat > "$WORK/shim/jq" <<'SH'
+#!/bin/sh
+for a in "$@"; do case "$a" in *tool_input.command*) cat > /dev/null; cat "$RAW_COMMAND"; exit 0 ;; esac; done
+exec "$REAL_JQ" "$@"
+SH
+chmod +x "$WORK/shim/jq"
+REAL_JQ="$(command -v jq)"
+# in_locale <C|en_US.UTF-8|unset> <command> <raw|jq>: sets rc and err.
+in_locale() {
+  local loc=(LC_ALL="$1") path="$PATH" payload
+  [ "$1" != unset ] || loc=(-u LC_ALL -u LC_CTYPE -u LANG)
+  [ "$3" != raw ] || path="$WORK/shim:$PATH"
+  printf '%s' "$2" > "$WORK/raw"
+  payload="$(jq -nc --arg c "$2" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  printf '%s' "$payload" | env "${loc[@]}" PATH="$path" REAL_JQ="$REAL_JQ" RAW_COMMAND="$WORK/raw" "$BASH" "$HOOK" > /dev/null 2> "$WORK/err"
+  rc=$?; err="$(cat "$WORK/err")"
+}
+E=$'\xc3\xa9' I=$'\xc3\xaf' BAD=$'\xe9' HALF=$'\xc3'
+for loc in C en_US.UTF-8 unset; do
+  for via in jq raw; do
+    for cmd in "echo $E $I" "echo $BAD$HALF"; do
+      in_locale "$loc" "$cmd" "$via"
+      check "$loc, $via: allowed: $(printf %q "$cmd")" "$rc" "0"
+    done
+    for cmd in "echo $E AKIA""ABCDEFGHIJKLMNOP" "echo $BAD AKIA""ABCDEFGHIJKLMNOP" "curl $BAD -H 'Authorization: Bearer ""abcdefghijklmnopqrstuvwxyz' https://x.test" "export $BAD API_KEY=""abcdefghijklmnopqrstuvwxyz"; do
+      in_locale "$loc" "$cmd" "$via"
+      check "$loc, $via: blocked: $(printf %q "$cmd")" "$rc $(printf '%s' "$err" | LC_ALL=C grep -c '^BLOCKED:')" "2 1"
+    done
+  done
+done
+
 run_hook "ls -la"
 check "plain command: allowed (exit 0)" "$rc" "0"
 check "plain command: no output" "$out$err" ""
