@@ -34,6 +34,10 @@
     <Setter Property="Background" Value="{DynamicResource Brush.PrimaryPressed}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryPressed}" />
   </Style>
+  <!-- A destructive button's red border (QueueStyles.axaml), also on the presenter, where the button theme draws its hover and press border (#7065) -->
+  <Style Selector="Button.command-control.destructive:not(.primary):pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.command-control.destructive:not(.primary):pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Error}" />
+  </Style>
   <!-- The danger primary button (the sheet's Remove): the ErrorFill, white text; hover and pressed use the darker fills. -->
   <Style Selector="Button.command-control.destructive.primary:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Brush.ErrorFill}" />
