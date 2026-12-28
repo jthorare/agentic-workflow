@@ -1,5 +1,7 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.ViewModels.Components;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -8,13 +10,16 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
 {
     private const int Shown = 3;
 
+    private readonly HashSet<string> _said = new(StringComparer.Ordinal);
     private IReadOnlyList<ComposedBoardView> _boards = [];
     private IReadOnlyList<SessionRowView> _live = [];
     private string _text = string.Empty;
     private string _repo = string.Empty;
+    private string _finished = string.Empty;   // the text without the words still being typed
+    private string _stable = string.Empty;   // the text at the last read
 
-    /// <summary>The sessions to name, three at most.</summary>
-    public IReadOnlyList<SimilarSessionRow> Rows { get; private set => Set(ref field, value); } = [];
+    /// <summary>The sessions to name, three at most; a row stays the same object while its session is named, so its button keeps focus.</summary>
+    public ObservableCollection<SimilarSessionRow> Rows { get; } = [];
 
     /// <summary>"and 2 more"; empty when all are listed.</summary>
     public string MoreText { get; private set => Set(ref field, value); } = string.Empty;
@@ -30,34 +35,104 @@ internal sealed class SimilarSessionsViewModel : ObservableObject
     public string Heading => Labels.NewAgentSimilarHeading;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>Takes what is read when the form opens.</summary>
+    /// <summary>The live region that says a session once.</summary>
+    public LiveAnnouncer Voice { get; } = new(Labels.NewAgentSimilarHeading);
+
+    /// <summary>The row whose button has focus; the view sets it.</summary>
+    internal SimilarSessionRow? Focused { get; set; }
+
+    /// <summary>Raised when the row with focus is no longer shown.</summary>
+    internal event EventHandler? FocusedRowEnded;
+
+    /// <summary>Drops the list and what was said, so the next read starts over.</summary>
+    internal void Forget()
+    {
+        _said.Clear();
+        Voice.Quiet();
+        Focused = null;
+        (_boards, _live, _stable) = ([], [], _text);
+        Draw();
+    }
+
+    /// <summary>Takes what a read says. What the read could not tell keeps what the last good one said.</summary>
     /// <param name="boards">The boards with their cards.</param>
     /// <param name="live">The live sessions.</param>
-    internal void Take(IReadOnlyList<ComposedBoardView> boards, IReadOnlyList<SessionRowView> live)
+    /// <param name="failed">The boards whose read failed.</param>
+    /// <param name="partial">True when the session list left some sources out.</param>
+    internal void Take(IReadOnlyList<ComposedBoardView> boards, IReadOnlyList<SessionRowView> live, IReadOnlyList<string>? failed = null, bool partial = false)
     {
-        (_boards, _live) = (boards, live);
+        _boards = [.. boards, .. _boards.Where(b => failed?.Contains(b.Board.Id, StringComparer.Ordinal) == true)];
+        _live = partial ? [.. live, .. _live.Where(old => !live.Any(fresh => string.Equals(fresh.Ref, old.Ref, StringComparison.Ordinal)))] : live;
         Draw();
+        if (string.Equals(_text, _stable, StringComparison.Ordinal))
+        {
+            SayAll();   // nothing was typed since the last read: the words at the end are finished too
+        }
+
+        _stable = _text;
     }
 
     /// <summary>Takes what the form now says.</summary>
     /// <param name="text">The text that names the work.</param>
     /// <param name="repo">The chosen repo, or null.</param>
-    internal void Check(string text, string? repo)
+    /// <param name="finished">The text without the words still being typed; null when all of it is finished.</param>
+    internal void Check(string text, string? repo, string? finished = null)
     {
-        (_text, _repo) = (text, repo ?? string.Empty);
+        (_text, _repo, _finished) = (text, repo ?? string.Empty, finished ?? text);
         Draw();
     }
 
+    /// <summary>Says every row not said yet: the person has left the box they were typing in.</summary>
+    internal void SayAll() => Say(Rows);
+
+    private IReadOnlyList<SimilarSessionRow> Find(string text) => SimilarSessions.Find(TicketRefs.Find(text), _repo, _boards, _live);
+
     private void Draw()
     {
-        var found = SimilarSessions.Find(TicketRefs.Find(_text), _repo, _boards, _live);
+        var found = Find(_text);
         MoreText = found.Count > Shown ? Labels.NewAgentSimilarMore(found.Count - Shown) : string.Empty;
         OnChanged(nameof(HasMore));
-        IReadOnlyList<SimilarSessionRow> rows = [.. found.Take(Shown)];
-        if (!rows.SequenceEqual(Rows))   // the same rows stay, so a focused button is not rebuilt on each key
+        var focused = Focused;
+        var next = found.Take(Shown).ToList();
+        if (focused is not null && found.Skip(Shown).FirstOrDefault(r => string.Equals(r.Ref, focused.Ref, StringComparison.Ordinal)) is { } later)
         {
-            Rows = rows;
+            next[^1] = later;   // the focused session is still there: it is not pushed out by the three-row limit
+        }
+
+        var had = HasRows;
+        Patch.To(Rows, [.. next.Select(Keep)], focused);
+        if (had != HasRows)
+        {
             OnChanged(nameof(HasRows));
+        }
+
+        var done = Find(_finished).Select(r => r.Ref).ToHashSet(StringComparer.Ordinal);
+        Say(Rows.Where(r => done.Contains(r.Ref)));
+        if (focused is not null && !Rows.Contains(focused))
+        {
+            Focused = null;
+            FocusedRowEnded?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // a session already shown keeps its row and takes the new words
+    private SimilarSessionRow Keep(SimilarSessionRow fresh)
+    {
+        if (Rows.FirstOrDefault(r => string.Equals(r.Ref, fresh.Ref, StringComparison.Ordinal)) is not { } shown)
+        {
+            return fresh;
+        }
+
+        shown.Take(fresh);
+        return shown;
+    }
+
+    private void Say(IEnumerable<SimilarSessionRow> rows)
+    {
+        var fresh = rows.Where(r => _said.Add(r.Ref)).Select(r => r.Spoken).ToList();
+        if (fresh.Count > 0)
+        {
+            Voice.Say(Heading + ": " + string.Join(". ", fresh));
         }
     }
 }

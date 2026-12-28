@@ -12,7 +12,7 @@ internal sealed partial class NewAgentFormViewModel
     /// <summary>Raised when the person asks to go to one of them.</summary>
     internal event EventHandler<SessionOpenRequestedEventArgs>? SessionRequested;
 
-    /// <summary>Raised when what the warning is made of has to be read again: the form opened, or a start left it open.</summary>
+    /// <summary>Raised when what the warning is made of has to be read again: the form opened, or a start left it open. While it stays open the shell reads by itself.</summary>
     internal event EventHandler? SimilarStale;
 
     /// <summary>Closes the form, keeping what was typed, and asks for a session the warning names.</summary>
@@ -31,7 +31,7 @@ internal sealed partial class NewAgentFormViewModel
     // an old list may name a session that has ended, so it goes before the new one is asked for
     private void ForgetSimilar()
     {
-        Similar.Take([], []);
+        Similar.Forget();
         SimilarStale?.Invoke(this, EventArgs.Empty);
     }
 }

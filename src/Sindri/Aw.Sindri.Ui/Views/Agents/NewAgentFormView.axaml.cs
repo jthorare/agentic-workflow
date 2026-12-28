@@ -18,6 +18,7 @@ internal sealed partial class NewAgentFormView : UserControl
             if (DataContext is NewAgentFormViewModel form)
             {
                 form.FocusRequested += (_, e) => FocusField(e.Field);
+                form.Similar.FocusedRowEnded += (_, _) => FocusField(NewAgentField.Ticket);   // the box that names the work: Enter there starts nothing
                 form.PropertyChanged += (_, e) =>
                 {
                     if (string.Equals(e.PropertyName, nameof(NewAgentFormViewModel.IsOpen), StringComparison.Ordinal) && form.IsOpen)
@@ -67,6 +68,24 @@ internal sealed partial class NewAgentFormView : UserControl
     private void OnCopyCommand(object? sender, RoutedEventArgs e) => Run(f => f.CopySignInCommand(CancellationToken.None));
 
     private void OnShowIt(object? sender, RoutedEventArgs e) => (DataContext as NewAgentFormViewModel)?.ShowIt();
+
+    private void OnTyped(object? sender, RoutedEventArgs e) => (DataContext as NewAgentFormViewModel)?.Similar.SayAll();
+
+    private void OnSimilarFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SimilarSessionRow row } && DataContext is NewAgentFormViewModel form)
+        {
+            form.Similar.Focused = row;
+        }
+    }
+
+    private void OnSimilarBlur(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SimilarSessionRow row } && DataContext is NewAgentFormViewModel form && ReferenceEquals(form.Similar.Focused, row))
+        {
+            form.Similar.Focused = null;
+        }
+    }
 
     private void OnSimilar(object? sender, RoutedEventArgs e)
     {

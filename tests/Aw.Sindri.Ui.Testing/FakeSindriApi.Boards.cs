@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -59,6 +60,9 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>Every board call, as 'list', 'get id', 'focus block', 'wall board', 'create-board name', 'add-card board|column|title', 'move-card card|column' or 'hands-off card|on'.</summary>
     public IReadOnlyList<string> BoardCallLog { get { lock (_gate) { return [.. _boardCalls]; } } }
+
+    /// <summary>When set, reads of this one board fail while the others answer.</summary>
+    public string? BrokenBoard { get; set; }
 
     /// <summary>Makes the boards exist, replacing the ones there.</summary>
     /// <param name="boards">The boards, each with its cards and radar.</param>
@@ -816,6 +820,11 @@ internal sealed partial class FakeSindriApi
         if (BoardsError is { } failed)
         {
             return failed;
+        }
+
+        if (board is not null && string.Equals(board, BrokenBoard, StringComparison.Ordinal))
+        {
+            return SindriUiErrors.Unreachable.With("this board's read fails");
         }
 
         if (NotReceived<BoardsView>(api) is { } unanswered)
