@@ -71,7 +71,7 @@ public sealed class BoardColumnRenameViewTests
     [Fact]
     public Task A_refusal_is_said_and_the_typed_name_stays() => OnSettings(async (window, hub) =>
     {
-        _server.BoardWriteError = new Error("SND-CLI-002", ErrorKind.Validation, "the columns changed meanwhile; nothing was renamed");
+        _server.BoardWriteError = new Error("SND-CLI-002", ErrorKind.Invalid, "the columns changed meanwhile; nothing was renamed");
         hub.DraftRenameColumn = "Backlog";
         hub.DraftColumnName = "Later";
 
