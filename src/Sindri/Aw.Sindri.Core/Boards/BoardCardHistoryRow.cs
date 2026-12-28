@@ -39,6 +39,9 @@ public sealed record BoardCardHistoryRow(
     string? Reason = null,
     bool? HandsOff = null)
 {
+    /// <summary>The <see cref="Reason"/> of the line an explicit rename left.</summary>
+    public const string RenameReason = "renamed";
+
     /// <summary>The row's key.</summary>
     /// <param name="card">The card.</param>
     /// <param name="sequence">The event's sequence.</param>

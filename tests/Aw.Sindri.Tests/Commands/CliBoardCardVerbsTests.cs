@@ -131,6 +131,7 @@ public sealed class CliBoardCardVerbsTests : IDisposable
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("--notes", "notes", "Ask for the log first")]
+    [InlineData("--title", "title", "Login times out on the web")]
     [InlineData("--priority", "priority", "High")]
     [InlineData("--due", "due", "2027-01-15")]
     [InlineData("--labels", "labels", "login, web")]
@@ -159,6 +160,7 @@ public sealed class CliBoardCardVerbsTests : IDisposable
             new(card.Id, card.Board, 3, KnownInstants.Epoch, "human:cli", BoardCardChange.Added) { Title = "Login times out", Column = "To Do" },
             new(card.Id, card.Board, 4, KnownInstants.Epoch, "service:host", BoardCardChange.Linked, "pr:" + Pr, "run:r1"),
             new(card.Id, card.Board, 5, KnownInstants.Epoch, "service:host", BoardCardChange.Primary, "pr:" + Pr),
+            new(card.Id, card.Board, 6, KnownInstants.Epoch, "human:cli", BoardCardChange.Updated, Title: "Login bug", Reason: BoardCardHistoryRow.RenameReason),
         ];
         var detail = BoardCardDetail.Of(card, history);
         var api = new RoutedApi().OnRaw("/sindri/board-cards/" + Card, HttpStatusCode.OK, Json(new GetBoardCardResponse(new AsOf(5, 5, KnownInstants.Epoch, Rebuilding: false, Stalled: false), card, detail.Links, detail.History)));
@@ -169,7 +171,8 @@ public sealed class CliBoardCardVerbsTests : IDisposable
         Assert.Contains("source linear 6f1c2a34-0b5d-4c8e-9a71-2d3e4f5a6b7c (acme)", Out, StringComparison.Ordinal);
         Assert.Contains("conflict pr:jthorare/web#8 is held by the card crd_other (SND-CARD-001)", Out, StringComparison.Ordinal);
         Assert.Contains($"links (1)\n  pr {Pr}  primary", Out, StringComparison.Ordinal);
-        Assert.Contains("history (3)", Out, StringComparison.Ordinal);
+        Assert.Contains("history (4)", Out, StringComparison.Ordinal);
+        Assert.Contains("renamed: Login bug  by human:cli", Out, StringComparison.Ordinal);
         Assert.Contains($"linked pr:{Pr} from run:r1  by service:host", Out, StringComparison.Ordinal);
         Assert.Contains($"primary PR {Pr}  by service:host", Out, StringComparison.Ordinal);
     }

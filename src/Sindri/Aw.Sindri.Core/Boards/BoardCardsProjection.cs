@@ -77,7 +77,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
                 (c, p) => (c with { Archived = p.Archived, Removed = p.Archived, HandsOff = c.HandsOff || p.Hold is not null, Version = p.Version, UpdatedAt = at, AutoMove = null },
                     fold.Line(c, p.Archived ? BoardCardChange.Removed : BoardCardChange.Restored) with { Reason = p.Hold })),
             EventTypes.BoardCardUpdated => Change<BoardCardUpdated>(fold, static p => p.Card,
-                (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey })),
+                (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey, Reason = p.Renamed ? BoardCardHistoryRow.RenameReason : null })),
             EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
                 (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = p.Archived, AutoMove = null }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column, From = p.Run is { } run ? "run:" + run.Value : null })),
             EventTypes.BoardCardDetailsSet => Change<BoardCardDetailsSet>(fold, static p => p.Card,

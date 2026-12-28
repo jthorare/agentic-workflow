@@ -27736,7 +27736,7 @@ static Aw.Sindri.Core.Events.BoardCardReopened.operator !=(Aw.Sindri.Core.Events
 static Aw.Sindri.Core.Events.BoardCardReopened.operator ==(Aw.Sindri.Core.Events.BoardCardReopened? left, Aw.Sindri.Core.Events.BoardCardReopened? right) -> bool
 Aw.Sindri.Core.Events.BoardCardUpdated
 Aw.Sindri.Core.Events.BoardCardUpdated.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardUpdated!
-Aw.Sindri.Core.Events.BoardCardUpdated.BoardCardUpdated(Aw.Sindri.Core.Ids.BoardCardId Card, string! Title, string? IssueKey, long Version) -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.BoardCardUpdated(Aw.Sindri.Core.Ids.BoardCardId Card, string! Title, string? IssueKey, long Version, bool Renamed = false) -> void
 Aw.Sindri.Core.Events.BoardCardUpdated.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Events.BoardCardUpdated.Card.init -> void
 Aw.Sindri.Core.Events.BoardCardUpdated.Title.get -> string!
@@ -27745,7 +27745,7 @@ Aw.Sindri.Core.Events.BoardCardUpdated.IssueKey.get -> string?
 Aw.Sindri.Core.Events.BoardCardUpdated.IssueKey.init -> void
 Aw.Sindri.Core.Events.BoardCardUpdated.Version.get -> long
 Aw.Sindri.Core.Events.BoardCardUpdated.Version.init -> void
-Aw.Sindri.Core.Events.BoardCardUpdated.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Title, out string? IssueKey, out long Version) -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Title, out string? IssueKey, out long Version, out bool Renamed) -> void
 Aw.Sindri.Core.Events.BoardCardUpdated.Equals(Aw.Sindri.Core.Events.BoardCardUpdated? other) -> bool
 override Aw.Sindri.Core.Events.BoardCardUpdated.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.BoardCardUpdated.GetHashCode() -> int
@@ -32803,12 +32803,14 @@ static Aw.Sindri.Core.Missions.StageDeps.operator ==(Aw.Sindri.Core.Missions.Sta
 static Aw.Sindri.Core.Missions.WaveRules.Waves(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Missions.StageDeps!>! stages) -> System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Ids.StageId, int>!
 Aw.Sindri.Core.Boards.BoardCardDetailing
 Aw.Sindri.Core.Boards.BoardCardDetailing.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardDetailing!
-Aw.Sindri.Core.Boards.BoardCardDetailing.BoardCardDetailing(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.BoardCardDetailing(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null, string? Title = null) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.Title.get -> string?
+Aw.Sindri.Core.Boards.BoardCardDetailing.Title.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Agent.get -> string?
 Aw.Sindri.Core.Boards.BoardCardDetailing.Agent.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Boards.BoardCardDetailing.Card.init -> void
-Aw.Sindri.Core.Boards.BoardCardDetailing.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels, out string? Agent) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels, out string? Agent, out string? Title) -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Due.get -> string?
 Aw.Sindri.Core.Boards.BoardCardDetailing.Due.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Equals(Aw.Sindri.Core.Boards.BoardCardDetailing? other) -> bool
@@ -34111,3 +34113,6 @@ Aw.Sindri.Core.Sessions.ChatAgents
 static Aw.Sindri.Core.Sessions.ChatAgents.HasChat(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Sessions.IProcessTable! processes) -> bool
 static Aw.Sindri.Core.Sessions.ChatAgents.Doing(Aw.Sindri.Core.Sessions.SessionState state) -> string!
 static Aw.Sindri.Core.Sessions.ChatAgents.OpensHelp(Aw.Sindri.Core.Sessions.SessionRef session, string! text) -> bool
+Aw.Sindri.Core.Events.BoardCardUpdated.Renamed.get -> bool
+Aw.Sindri.Core.Events.BoardCardUpdated.Renamed.init -> void
+const Aw.Sindri.Core.Boards.BoardCardHistoryRow.RenameReason = "renamed" -> string!

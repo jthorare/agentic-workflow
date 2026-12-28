@@ -107,6 +107,9 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Detail panel close button accessible name.</summary>
     public string DetailCloseName => Labels.BoardDetailClose;
 
+    /// <summary>Detail panel Title label.</summary>
+    public string DetailTitleLabel => Labels.BoardDetailTitle;
+
     /// <summary>Detail panel Status label.</summary>
     public string DetailStatusLabel => Labels.BoardDetailStatus;
 
