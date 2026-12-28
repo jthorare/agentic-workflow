@@ -13,7 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// The chat with the Mate. It follows new messages while a person is at the end. Further up, the message at the top stays there, whatever is added, taken away or folded,
 /// and a button says that there are new ones.
 /// </summary>
-internal sealed partial class MateChatView : UserControl
+internal sealed partial class MateChatView : UserControl, ChatRows.IReader
 {
     private const double Widest = 600;
     private const double Share = 0.82;
