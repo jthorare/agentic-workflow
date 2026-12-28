@@ -175,8 +175,8 @@
         <!-- No app-wide focus ring here: its own frame says whether typing goes in, and the ring stayed blue while it could not. -->
         <term:EmbeddedTerminalPane x:Name="DetailChatTerminal" Classes="one-line-end focus-bound" Classes.unconnected="{Binding !IsAttached}" Grid.Row="2" DataContext="{Binding DetailTerminal}" Focusable="True" FocusAdorner="{x:Null}" />
         <!-- No screen is known: an empty terminal, with Start or Resume in it (issue 6774) -->
-        <Border x:Name="DetailRailEmpty" Grid.Row="2" IsVisible="{Binding ShowRailEmpty}" Background="{StaticResource Brush.Canvas}"
-                BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="6" Padding="16">
+        <Border x:Name="DetailRailEmpty" Grid.Row="2" IsVisible="{Binding ShowRailEmpty}" Background="{DynamicResource Brush.Canvas}"
+                BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="6" Padding="16">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center">
               <TextBlock x:Name="DetailRailTitle" Classes="body-strong" Text="{Binding RailTitle}" TextWrapping="Wrap" TextAlignment="Center" />
