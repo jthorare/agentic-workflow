@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Json;
 
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Events;
 
 /// <summary>What allowed a merge (seam B of the work team).</summary>
 [JsonConverter(typeof(StrictEnumConverter<MergeAllowance>))]

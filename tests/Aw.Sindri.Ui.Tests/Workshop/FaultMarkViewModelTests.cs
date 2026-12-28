@@ -26,7 +26,7 @@ public sealed class FaultMarkViewModelTests
     {
         _server.SeedBoards(BoardSamples.Board(
             [new BoardCardView(new BoardCardRowView("crd_1", "To Do", "Checkout is slow")), new BoardCardView(new BoardCardRowView("crd_2", "Done", "Old"))], [], leftBehind: 0, BoardSamples.Github));
-        _marking = new FaultMarkViewModel(_server, () => _address, _page, _clock);
+        _marking = new FaultMarkViewModel(_server, () => _address, () => _page, _clock);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -338,7 +338,7 @@ public sealed class FaultMarkViewModelTests
     }
 
     [Fact]
-    public async Task A_page_that_never_answers_is_given_up_after_two_seconds()
+    public async Task A_page_that_never_answers_ends_the_marking_after_two_seconds()
     {
         await _marking.Start(Token);
         _page.Answer = static () => new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously).Task;
@@ -347,7 +347,7 @@ public sealed class FaultMarkViewModelTests
         _clock.Advance(TimeSpan.FromSeconds(2));
 
         Assert.False(await marked);
-        Assert.Equal(Labels.FaultNoPart, _marking.Problem);
+        Assert.Equal((false, Labels.FaultPageSilent), (_marking.IsMarking, _marking.Problem));
     }
 
     [Fact]

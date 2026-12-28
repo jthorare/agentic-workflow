@@ -31,8 +31,8 @@ internal sealed partial class BoardCards : IBoardCardDetails
         }
 
         var card = read.Value;
-        var set = new BoardCardDetailsSet(card.Id, Changed(details.Notes, card.Notes), Changed(details.Priority, card.Priority), Changed(details.Due, card.Due), Changed(details.Labels, card.Labels));
-        if (set is { Notes: null, Priority: null, Due: null, Labels: null })
+        var set = new BoardCardDetailsSet(card.Id, Changed(details.Notes, card.Notes), Changed(details.Priority, card.Priority), Changed(details.Due, card.Due), Changed(details.Labels, card.Labels), Changed(details.Agent, card.Agent));
+        if (set is { Notes: null, Priority: null, Due: null, Labels: null, Agent: null })
         {
             return new BoardCardWritten(card, Sequence: null, Changed: false);
         }
@@ -47,6 +47,7 @@ internal sealed partial class BoardCards : IBoardCardDetails
                 Priority = Now(set.Priority, card.Priority),
                 Due = Now(set.Due, card.Due),
                 Labels = Now(set.Labels, card.Labels),
+                Agent = Now(set.Agent, card.Agent),
                 UpdatedAt = entry.Envelope.OccurredAt,
             }, appended.Value.Sequence, Changed: true);
     }

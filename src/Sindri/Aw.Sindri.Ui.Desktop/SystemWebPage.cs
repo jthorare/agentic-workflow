@@ -9,7 +9,7 @@ namespace Aw.Sindri.Ui.Desktop;
 /// <see cref="GtkPageSignals"/> decides where the page may go and tells how a load ended: the package itself calls every load a success.
 /// What the page's scripts send (WebMessageReceived) is never listened to.
 /// </summary>
-internal sealed class SystemWebPage : IWebPage
+internal sealed partial class SystemWebPage : IWebPage, IMarkablePage
 {
     private readonly NativeWebView _view = new();
     private readonly Func<Uri, bool> _mayOpen;
@@ -25,7 +25,7 @@ internal sealed class SystemWebPage : IWebPage
         _view.EnvironmentRequested += OnEnvironment;
         _view.AttachedToVisualTree += (_, _) => _wasShown = true;
         _view.AdapterCreated += (_, _) => Connect();
-        _view.AdapterDestroyed += (_, _) => _signals = null;
+        _view.AdapterDestroyed += (_, _) => (_signals, _reads) = (null, null);
         _view.ProcessTerminated += (_, _) => Tell(new WebPageEventArgs(WebPageStep.Crashed, address: null));
         if (!OperatingSystem.IsLinux())
         {
@@ -116,6 +116,7 @@ internal sealed class SystemWebPage : IWebPage
         {
             _signals = new GtkPageSignals(page, _mayOpen, Tell);
             _signals.Connect();
+            _reads = new GtkPageReads(page);
         }
 
         IsReady = true;
