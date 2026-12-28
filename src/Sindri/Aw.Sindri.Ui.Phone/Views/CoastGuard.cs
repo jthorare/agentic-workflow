@@ -22,12 +22,16 @@ internal static class CoastGuard
     private static bool _watching;
     private static IPointer? _stopper;
     private static InputElement? _held;
+    private static Action? _again;
 
     // why: in points a second. Slower than this a list moves less than 5 points while a finger taps, and a person takes it to stand
     private const double Standing = 30;
 
     /// <summary>Gets or sets the clock a coast's age is read from.</summary>
     internal static TimeProvider Clock { get; set; } = TimeProvider.System;
+
+    /// <summary>Gets or sets how a job is put off until the event in hand is over.</summary>
+    internal static Action<Action> Later { get; set; } = static job => Dispatcher.UIThread.Post(job, DispatcherPriority.Send);
 
     /// <summary>Watches every scroll gesture from now on.</summary>
     internal static void Watch()
@@ -76,17 +80,28 @@ internal static class CoastGuard
         }
 
         var first = new PointerPressedEventArgs(e.Source, e.Pointer, root, e.GetPosition(root), e.Timestamp, e.Properties, e.KeyModifiers);
-        Dispatcher.UIThread.Post(
-            () =>
+        _again = () =>
+        {
+            _again = null;
+
+            // a press made for a finger that has lifted, or for a control that is gone, would never be let go
+            if (e.Pointer.Captured is not null && TopLevel.GetTopLevel(on) is not null)
             {
-                // a press made for a finger that has lifted, or for a control that is gone, would never be let go
-                if (e.Pointer.Captured is not null && TopLevel.GetTopLevel(on) is not null)
-                {
-                    ((Interactive)on).RaiseEvent(first);
-                }
-            },
-            DispatcherPriority.Send);
+                ((Interactive)on).RaiseEvent(first);
+            }
+        };
+        Later(static () => _again?.Invoke());
         return true;
+    }
+
+    /// <summary>
+    /// Tells of a lift. A press that still waits to be made again is made first: on a busy phone the lift can come before its turn.
+    /// </summary>
+    /// <returns>Whether <paramref name="pointer"/> is the finger that stopped a roll.</returns>
+    internal static bool Lifts(IPointer pointer)
+    {
+        _again?.Invoke();
+        return Stopped(pointer);
     }
 
     /// <summary>Whether <paramref name="pointer"/> is the finger that stopped a roll.</summary>

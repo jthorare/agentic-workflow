@@ -151,6 +151,31 @@ public sealed partial class StopRollTests
         phone.Window.TouchEnd(finger, spot);
     });
 
+    // why: on a busy phone the lift can be heard before the turn in which the press is made again. Here that turn is held back until after it
+    [Fact]
+    public Task A_lift_that_comes_before_the_press_is_made_again_is_still_a_click() => OnUi(() =>
+    {
+        using var phone = Lists(381);
+        var button = phone.Button("left 2");
+        using var coast = new Coast(Phone.Roller(button), step: -2);
+        var spot = Fingers.Middle(phone.Window, button);
+        phone.TouchAt(spot);
+        var (real, held) = (CoastGuard.Later, new List<Action>());
+        CoastGuard.Later = held.Add;
+        try
+        {
+            phone.TouchAt(spot);
+            held.ForEach(static late => late());
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            CoastGuard.Later = real;
+        }
+
+        Assert.Equal((1, 1, false), (held.Count, phone.Clicks, button.IsPressed));
+    });
+
     // what a finger's presses come to at one thing: the presses that nothing has taken on the way, and the taps
     private sealed class Presses
     {
