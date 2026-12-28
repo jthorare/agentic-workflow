@@ -22,12 +22,18 @@ internal sealed partial class BoardHubViewModel
         }
 
         PropertyChanged += OnBoardReadForMenu;
+        if (_url is not null)
+        {
+            // why: a board that failed or is empty already says nothing new, so it is read as unread and every answer is heard
+            (IsReading, IsFailed, IsEmpty, FailedText) = (true, false, false, string.Empty);
+            _ = Retry(CancellationToken.None);
+        }
     }
 
     /// <summary>The add box has the keys.</summary>
     internal void AddKeysTaken() => AddKeysFor = null;
 
-    // a request that still waits is let go: the person left the board, picked another, or there is none
+    // a request that still waits is let go: the person left the board, picked another or pressed Escape, or none can be read
     private void ForgetMenuAddCard()
     {
         PropertyChanged -= OnBoardReadForMenu;
@@ -36,7 +42,8 @@ internal sealed partial class BoardHubViewModel
 
     private void OnBoardReadForMenu(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(IsEmpty), StringComparison.Ordinal) && IsEmpty)
+        if ((string.Equals(e.PropertyName, nameof(IsEmpty), StringComparison.Ordinal) && IsEmpty)
+            || (string.Equals(e.PropertyName, nameof(IsFailed), StringComparison.Ordinal) && IsFailed))
         {
             ForgetMenuAddCard();
         }

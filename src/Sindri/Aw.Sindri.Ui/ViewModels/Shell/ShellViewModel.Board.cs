@@ -45,6 +45,10 @@ internal sealed partial class ShellViewModel
             {
                 BoardShownChanged();
             }
+            else if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.IsEnabled), StringComparison.Ordinal))
+            {
+                Reattend();   // the tray's "Add card" follows the board's switch
+            }
         };
         PropertyChanged += (_, e) =>
         {

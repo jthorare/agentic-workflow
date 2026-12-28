@@ -43,7 +43,7 @@ internal sealed partial class BoardView
         if (sender is Control form && e.NewSize.Height > 0)
         {
             ShowAddForm(form, ScrollPasses);
-            TakeAddKeys();
+            OnAddKeysAsked(this, EventArgs.Empty);   // posted: a page that is landed on takes the focus after this layout
         }
     }
 

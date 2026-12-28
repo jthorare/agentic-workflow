@@ -65,6 +65,11 @@ internal sealed record AttentionSummary(string Title, int Badge, TrayView Tray, 
     internal AttentionSummary WithLinearNew(int count) =>
         count > 0 && Tray.State is not (TrayState.NotRunning or TrayState.Stale) ? this with { Tray = Tray with { Tooltip = $"{Tray.Tooltip}\n{Labels.LinearNewLine(count)}" } } : this;
 
+    /// <summary>Takes the tray's "Add card" away while the board is turned off.</summary>
+    /// <param name="board">True while the board is on.</param>
+    /// <returns>The summary.</returns>
+    internal AttentionSummary WithBoard(bool board) => board ? this : this with { Tray = Tray with { AddCardLabel = "" } };
+
     /// <summary>Adds the todo counts to the tray's tooltip as a line, the way the Linear count does; the badge and the title stay.</summary>
     /// <param name="overdue">Open todos due before today.</param>
     /// <param name="toSortOut">Todos with an open conflict.</param>

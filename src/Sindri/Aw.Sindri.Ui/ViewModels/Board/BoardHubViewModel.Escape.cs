@@ -8,6 +8,7 @@ internal sealed partial class BoardHubViewModel
     /// <returns>True when Escape closed something on the board.</returns>
     internal bool HandleEscape(BoardCardViewModel? focused = null)
     {
+        ForgetMenuAddCard();
         if ((Asking(focused) ?? Asking(SelectedCard)) is { } asking) { asking.KeepColumn(); return true; }
         if (HasPeek) { ClosePeek(); return true; }
         if (HasSelectedCard) { CloseDetail(); return true; }
