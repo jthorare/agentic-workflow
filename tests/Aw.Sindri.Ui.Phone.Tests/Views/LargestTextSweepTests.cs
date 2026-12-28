@@ -42,6 +42,10 @@ public sealed class LargestTextSweepTests
 
                     var outside = string.Join('\n', Outside(window).Select(static line => line.ReplaceLineEndings(" ")));
                     Assert.True(outside.Length == 0, "Cut off or out of reach at the largest text:\n" + outside);
+                    if (!open)
+                    {
+                        MateLargestTextTests.AssertTitles(window, Largest);
+                    }
                 }
                 finally
                 {

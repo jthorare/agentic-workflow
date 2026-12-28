@@ -46,6 +46,7 @@ public sealed class ScreenTests
     {
         var window = Open(name, pose);
         Check(window);
+        AssertClosedTitles(window, pose, text: 1);
         if (string.Equals(pose, "duo-open", StringComparison.Ordinal))
         {
             // an open Duo shows a column, and only home takes the whole width
@@ -69,6 +70,7 @@ public sealed class ScreenTests
         {
             var window = Open(name, pose);
             Check(window);
+            AssertClosedTitles(window, pose, text: 1.5);
             Settle();
             FrameFile.Save(window, $"phone-large-{pose}-{name}");
             window.Close();
@@ -207,6 +209,14 @@ public sealed class ScreenTests
         AssertAbove(next, window, Left);
         window.Close();
     });
+
+    private static void AssertClosedTitles(Window window, string pose, double text)
+    {
+        if (string.Equals(pose, "duo-closed", StringComparison.Ordinal))
+        {
+            MateLargestTextTests.AssertTitles(window, text);
+        }
+    }
 
     private static Color? Colour(IBrush? brush) => (brush as ISolidColorBrush)?.Color;
 

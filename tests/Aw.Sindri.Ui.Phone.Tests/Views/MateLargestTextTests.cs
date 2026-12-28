@@ -41,7 +41,8 @@ public sealed class MateLargestTextTests
 
     public static MatrixTheoryData<string, double> ChatButtons => new(["9-mate", "9f-mate-not-arrived", "9k-mate-long-message"], [1, 1.8, 2.4, Largest]);
 
-    public static MatrixTheoryData<string, double> Titled => new(PhoneFixtures.Names, [1, 1.5, 2.4, Largest]);
+    // why: every page's titles at 1 and 1.5 are read by ScreenTests and at the largest size by LargestTextSweepTests, on the pages those draw anyway
+    public static MatrixTheoryData<string, double> Titled => new(PhoneFixtures.Names, [2.4]);
 
     [Theory]
     [MemberData(nameof(Questions))]
@@ -158,16 +159,7 @@ public sealed class MateLargestTextTests
     {
         var (window, _) = Open(fixture, open: false);
 
-        foreach (var title in window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text) && (t.Classes.Contains("phone-large") || t.Classes.Contains("phone-heading"))))
-        {
-            if (title.FontSize > LeastSize(text))
-            {
-                Whole(title.Text!, title.TextLayout.TextLines);
-            }
-
-            Tidy(title.Text!, title.TextLayout.TextLines);
-            Assert.True(title.TextLayout.Width <= title.Bounds.Width + 0.5, $"'{title.Text}' is cut at the side");
-        }
+        AssertTitles(window, text);
 
         window.Close();
     });
@@ -338,6 +330,21 @@ public sealed class MateLargestTextTests
 
     // PhoneTextScale's smaller text is 16 points at the default text size, and no title shrinks below it
     private static double LeastSize(double text) => 16 * text;
+
+    /// <summary>No title of the page breaks inside a word, leaves a line of signs only or is cut at the side.</summary>
+    internal static void AssertTitles(Window window, double text)
+    {
+        foreach (var title in window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text) && (t.Classes.Contains("phone-large") || t.Classes.Contains("phone-heading"))))
+        {
+            if (title.FontSize > LeastSize(text))
+            {
+                Whole(title.Text!, title.TextLayout.TextLines);
+            }
+
+            Tidy(title.Text!, title.TextLayout.TextLines);
+            Assert.True(title.TextLayout.Width <= title.Bounds.Width + 0.5, $"'{title.Text}' is cut at the side");
+        }
+    }
 
     private static Button ChatButton(Window window, string fixture)
     {
