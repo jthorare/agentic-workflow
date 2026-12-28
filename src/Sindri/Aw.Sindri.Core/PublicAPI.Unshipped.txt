@@ -33979,7 +33979,13 @@ Aw.Sindri.Core.Setup.IRepoCheckouts.Reach(string! path) -> Aw.Sindri.Core.Setup.
 Aw.Sindri.Core.Mate.ISessionReceiptStore
 Aw.Sindri.Core.Mate.ISessionTyping
 Aw.Sindri.Core.Mate.ISessionTyping.IsThere(string! tmuxSession, int pid, long startTicks, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
-Aw.Sindri.Core.Mate.ISessionTyping.Send(string! tmuxSession, int pid, long startTicks, bool codex, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>
+Aw.Sindri.Core.Mate.ISessionTyping.Send(Aw.Sindri.Core.Mate.TypingTarget! target, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Mate.MateSend>
+Aw.Sindri.Core.Mate.TypingTarget
+Aw.Sindri.Core.Mate.TypingTarget.Codex.get -> bool
+Aw.Sindri.Core.Mate.TypingTarget.Pid.get -> int
+Aw.Sindri.Core.Mate.TypingTarget.StartTicks.get -> long
+Aw.Sindri.Core.Mate.TypingTarget.TmuxSession.get -> string!
+Aw.Sindri.Core.Mate.TypingTarget.TypingTarget(string! tmuxSession, int pid, long startTicks, bool codex) -> void
 static readonly Aw.Sindri.Core.SindriErrors.SessionCannotSend -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SessionConversationChanged -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.SessionAsking -> Aw.Kernel.ErrorDefinition!
