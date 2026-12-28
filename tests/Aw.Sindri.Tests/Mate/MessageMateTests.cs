@@ -192,6 +192,18 @@ public sealed class MessageMateTests
     }
 
     [Theory]
+    [InlineData("exit")]
+    [InlineData(" QUIT ")]
+    public async Task A_word_that_would_end_the_mate_is_refused(string text)
+    {
+        var sent = await Send(1, text);
+
+        Assert.Equal(SindriErrors.InvalidInput.Code, sent.Error.Code);
+        Assert.Contains("would end the agent", sent.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_world.Terminal.Typed);
+    }
+
+    [Theory]
     [InlineData("look at src/Sindri and/or docs")]
     [InlineData("stop!")]
     [InlineData("what does /clear do?")]

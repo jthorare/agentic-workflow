@@ -25,6 +25,7 @@ public sealed class RemoteScopeTests
     [InlineData("ReleaseCardReply")]
     [InlineData("ChangeLinearIssue")]
     [InlineData("PairDevice")]
+    [InlineData("MessageSession")]
     public void A_paired_device_runs_the_named_commands(string action)
     {
         var row = Row(action);

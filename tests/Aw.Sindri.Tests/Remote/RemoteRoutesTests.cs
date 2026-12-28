@@ -37,6 +37,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/projects/{}/change"] = """{"opened":{"name":"a"},"set":{"name":"b"}}""",
         ["/sindri/linear/projects/{}/updates"] = """{"clientId":"00000000-0000-4000-8000-000000000001","health":"onTrack","body":"b"}""",
         ["/sindri/linear/triage/{}/act"] = """{"action":"accept","clientId":"00000000-0000-4000-8000-000000000001"}""",
+        ["/sindri/sessions/{}/{}/messages"] = """{"id":"0193f000-0000-7000-8000-000000000001","text":"t","conversation":"c"}""",   // to a session that doesn't exist
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = """{"text":"t"}""",
     };
 
@@ -50,6 +51,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/projects/{}/change"] = ["00000000-0000-4000-8000-000000000002"],
         ["/sindri/linear/projects/{}/updates"] = ["00000000-0000-4000-8000-000000000002"],
         ["/sindri/linear/triage/{}/act"] = ["ENG-1"],
+        ["/sindri/sessions/{}/{}/messages"] = ["claude-code", "00000000-0000-0000-0000-000000000000"],   // no agent makes an all-zero id, so no real chat is reached
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = ["nightly%403%3A12", "ask"],
     };
 

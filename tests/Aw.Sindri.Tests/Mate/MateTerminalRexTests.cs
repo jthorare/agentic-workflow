@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.Mate;
 
 /// <summary>Typing into a Mate that runs in Rex (issue 5668), against a made-up `rex`: a real one was never tried.</summary>
 [Lane(TestLane.Integration)]
-public sealed class MateTerminalRexTests : IDisposable
+public sealed partial class MateTerminalRexTests : IDisposable
 {
     private const string Rule = "\u2500\u2500\u2500\u2500";
     private const string Empty = "\u001b[2mdone\u001b[0m\n" + Rule + "\n\u001b[1m\u276F\u001b[0m \n" + Rule + "\n  -- INSERT --\n";
@@ -176,7 +176,9 @@ public sealed class MateTerminalRexTests : IDisposable
 
     private static Dictionary<string, string> InBlock(string block) => new(StringComparer.Ordinal) { ["REX_BLOCK"] = block };
 
-    private async Task<MateSend> Send(params string?[] screens)
+    private Task<MateSend> Send(params string?[] screens) => Type("hello Mate", screens);
+
+    private async Task<MateSend> Type(string line, params string?[] screens)
     {
         foreach (var screen in screens)
         {
@@ -184,6 +186,6 @@ public sealed class MateTerminalRexTests : IDisposable
         }
 
         var terminal = new MateTerminal(new TmuxSessionHost(new TmuxHostOptions(Executable: Path.Combine(_bin, "no-tmux"))), new RexCli(_rex, name => string.Equals(name, "PATH", StringComparison.Ordinal) ? _bin : null, []), _processes, TimeProvider.System, new FakeMateStart());
-        return await terminal.Send(new MateTarget(new MateRexBlock("sess-1", "blk_1"), 7, 100), "hello Mate", TestContext.Current.CancellationToken);
+        return await terminal.Send(new MateTarget(new MateRexBlock("sess-1", "blk_1"), 7, 100), line, TestContext.Current.CancellationToken);
     }
 }

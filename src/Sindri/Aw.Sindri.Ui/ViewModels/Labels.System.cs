@@ -185,4 +185,16 @@ internal static partial class Labels
     /// <param name="at">The time the views last caught up ("14:02"), or null when unknown.</param>
     /// <returns>"stalled at 14:02", or "stalled".</returns>
     internal static string ViewsStalledAt(string? at) => at is null ? "stalled" : "stalled at " + at;
+
+    /// <summary>The health pill's word for the status's health.word (E-14); a word this build doesn't know shows as served.</summary>
+    /// <param name="word">'healthy', 'degraded', 'stalled' or 'rebuilding'.</param>
+    /// <returns>The pill's word.</returns>
+    internal static string HealthWord(string word) => word switch
+    {
+        "healthy" => "Healthy",
+        "degraded" => "Degraded",
+        "stalled" => "Stalled",
+        "rebuilding" => "Rebuilding",
+        _ => word,
+    };
 }
