@@ -19,6 +19,8 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 [Trait("Lane", "integration")]
 public sealed class UsageInPlaceTests : IDisposable
 {
+    private const string LimitsRoute = "GET /sindri/usage-limits";
+
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
     private readonly UsageViewModel _tab;
@@ -55,9 +57,15 @@ public sealed class UsageInPlaceTests : IDisposable
         var passes = 0;
         window.LayoutUpdated += (_, _) => passes++;
 
-        await Read(window);
+        await ReadAndRunJobs();
 
         Assert.Equal((0, 0), (window.GetVisualDescendants().Count(v => !before.Contains(v)), passes));
+
+        // why: the 0 above says something only if a change is counted by the same read
+        Limits(5);
+        await ReadAndRunJobs();
+
+        Assert.NotEqual(0, passes);
     });
 
     [Fact]
@@ -70,6 +78,45 @@ public sealed class UsageInPlaceTests : IDisposable
 
         Assert.Equal(0, window.GetVisualDescendants().Count(v => !before.Contains(v)));
         Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.Text?.StartsWith("5% used", StringComparison.Ordinal) == true);
+    });
+
+    [Fact]
+    public Task A_read_problem_changes_to_another_one_and_clears() => OnView(async window =>
+    {
+        var alarm = window.GetVisualDescendants().OfType<Border>().Single(static b => b.Classes.Contains("alarm"));
+        _sindri.Drop(LimitsRoute);
+        await Read(window);
+        var dropped = _tab.Problem;
+
+        _sindri.On(LimitsRoute, "{}", System.Net.HttpStatusCode.InternalServerError);
+        await Read(window);
+
+        Assert.NotNull(dropped);
+        Assert.NotEqual(dropped, _tab.Problem);
+        Assert.Contains(alarm.GetVisualDescendants().OfType<TextBlock>(), t => string.Equals(t.Text, _tab.Problem, StringComparison.Ordinal));
+
+        Limits(4);
+        await Read(window);
+
+        Assert.Null(_tab.Problem);
+        Assert.DoesNotContain("shown", alarm.Classes, StringComparer.Ordinal);
+    });
+
+    [Fact]
+    public Task A_kept_card_says_the_new_time_of_its_figure_and_is_no_longer_old() => OnView(async window =>
+    {
+        var card = window.GetVisualDescendants().OfType<Border>().First(static b => b.Classes.Contains("phone-card") && b.DataContext is UsageProvider);
+        var codex = _tab.Providers[0];
+        Assert.Contains("old", card.Classes, StringComparer.Ordinal);
+
+        Limits(4, "\"2026-01-01T00:00:00Z\"");
+        await Read(window);
+
+        Assert.Same(codex, card.DataContext);
+        Assert.False(codex.IsOld);
+        Assert.DoesNotContain("old", card.Classes, StringComparer.Ordinal);
+        Assert.StartsWith("as of ", codex.AsOf, StringComparison.Ordinal);
+        Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), t => string.Equals(t.Text, codex.AsOf, StringComparison.Ordinal));
     });
 
     [Fact]
@@ -89,9 +136,9 @@ public sealed class UsageInPlaceTests : IDisposable
 
     private void Sessions() => _sindri.On("GET /sindri/sessions", """{"sessions":[],"recentlyEnded":[],"problems":[],"counts":{"live":0,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""");
 
-    private void Limits(int used) => _sindri.On(
-        "GET /sindri/usage-limits",
-        $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":null,"windows":[{"name":"5h","usedPct":{{{used}}},"resetsAt":null}]}]}""");
+    private void Limits(int used, string observedAt = "null") => _sindri.On(
+        LimitsRoute,
+        $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":{{{observedAt}}},"windows":[{"name":"5h","usedPct":{{{used}}},"resetsAt":null}]}]}""");
 
     private void Lanes(params string[] names) => _sindri.On(
         "GET /sindri/home",
@@ -102,9 +149,15 @@ public sealed class UsageInPlaceTests : IDisposable
 
     private async Task Read(Window window)
     {
+        await ReadAndRunJobs();
+        window.UpdateLayout();
+    }
+
+    // why: UpdateLayout raises LayoutUpdated even with nothing to lay out, so a counted read asks for no layout of its own
+    private async Task ReadAndRunJobs()
+    {
         await _tab.Load();
         Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
     }
 
     private Task<bool> OnView(Func<Window, Task> act) =>
