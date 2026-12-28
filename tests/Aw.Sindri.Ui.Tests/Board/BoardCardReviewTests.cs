@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
@@ -101,6 +103,19 @@ public sealed class BoardCardReviewTests : IDisposable
         await _hub.Refresh(_url, Token);
 
         Assert.Equal((1, 2, "Review · 1 finding"), (whileRunning, _server.WorkflowRunCalls, card.ReviewText));
+    }
+
+    [Fact]
+    public async Task A_review_shows_when_its_workflow_was_deleted_and_made_again()
+    {
+        Findings(2);
+        _server.WorkflowRunsAnswers["pr-review-2"] = _server.WorkflowRunsAnswers["pr-review"];
+        _ = _server.WorkflowRunsAnswers.Remove("pr-review");
+        var deleted = JsonNode.Parse(GoldenFiles.Api("workflows-slug", "found"))!.AsObject();
+        deleted["archivedAt"] = "2026-01-01T00:00:00Z";
+        _server.WorkflowAnswers["pr-review"] = new RouteAnswer(HttpStatusCode.OK, deleted.ToJsonString());
+
+        Assert.Equal("Review · 2 findings", (await Card(_served)).ReviewText);
     }
 
     [Fact]

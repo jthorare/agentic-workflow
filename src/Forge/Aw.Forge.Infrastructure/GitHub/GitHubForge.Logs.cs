@@ -16,13 +16,13 @@ internal sealed partial class GitHubForge
             return refused;
         }
 
-        var state = await ReadPull(pull, cancellationToken).ConfigureAwait(false);
+        var state = await ReadPull(_api, pull, cancellationToken).ConfigureAwait(false);
         if (state.IsError)
         {
             return state.Error;
         }
 
-        var runs = await CheckRuns(pull, state.Value.At("head")?.Str("sha") ?? string.Empty, cancellationToken).ConfigureAwait(false);
+        var runs = await CheckRuns(_api, pull, state.Value.At("head")?.Str("sha") ?? string.Empty, cancellationToken).ConfigureAwait(false);
         if (runs.IsError)
         {
             return runs.Error;

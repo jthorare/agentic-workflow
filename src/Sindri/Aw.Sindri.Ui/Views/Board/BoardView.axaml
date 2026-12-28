@@ -264,7 +264,7 @@
                       Classes.drafts="{Binding IsDrafts}" Classes.done="{Binding IsDone}" Classes.collapsed="{Binding IsCollapsed}"
                       DragDrop.AllowDrop="True"
                       AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-                <Grid RowDefinitions="Auto,*">
+                <Grid RowDefinitions="Auto,Auto,*">
                   <!-- Expanded Column Header: colored dot + name + count + collapse toggle + active workflow badges -->
                   <Border Classes="board-column-head" IsVisible="{Binding IsExpanded}">
                     <StackPanel Spacing="5">
@@ -293,7 +293,7 @@
                   </Border>
 
                   <!-- Collapsed Column Strip: centered expand button + colored dot + short label + count -->
-                  <StackPanel Grid.RowSpan="2" Spacing="8" HorizontalAlignment="Center" Margin="0,10,0,0" IsVisible="{Binding IsCollapsed}">
+                  <StackPanel Grid.RowSpan="3" Spacing="8" HorizontalAlignment="Center" Margin="0,10,0,0" IsVisible="{Binding IsCollapsed}">
                     <Button Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse" HorizontalAlignment="Center"
                             ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
                     <Ellipse Classes="board-col-dot" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}"
@@ -302,8 +302,23 @@
                     <TextBlock Classes="caption subtle" Text="{Binding CountText}" HorizontalAlignment="Center" />
                   </StackPanel>
 
-                  <!-- Expanded Column Body: Cards + Inline "+ Add card" -->
-                  <ScrollViewer Grid.Row="1" IsVisible="{Binding IsExpanded}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <!-- Inline "+ Add card" at the top of each column -->
+                  <StackPanel Grid.Row="1" IsVisible="{Binding IsExpanded}">
+                    <Button Classes="board-add-card" Content="{Binding AddCardText}" Click="OnBeginAddCard" IsVisible="{Binding ShowsAddButton}"
+                            AutomationProperties.Name="{Binding AddCardText}" />
+                    <StackPanel Spacing="6" Margin="8,6,8,8" IsVisible="{Binding IsAddingCard}" SizeChanged="OnAddFormSizeChanged" PropertyChanged="OnAddFormPropertyChanged">
+                      <!-- Enter adds, Shift and Enter makes a line: the view takes the keys before the box does -->
+                      <TextBox x:Name="BoardAddCardBox" Classes="board-quick-add" Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}"
+                               AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="{Binding AddCardPrompt}" />
+                      <Button Classes="board-btn-primary" HorizontalAlignment="Left" Content="{Binding AddAndStartText}" Click="OnAddAndStart"
+                              AutomationProperties.Name="{Binding AddAndStartText}" />
+                    </StackPanel>
+                    <TextBlock x:Name="BoardAddCardProblem" Classes="caption error" Text="{Binding AddProblem}" IsVisible="{Binding AddProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               TextWrapping="Wrap" Margin="8,6,8,0" AutomationProperties.LiveSetting="Polite" />
+                  </StackPanel>
+
+                  <!-- Expanded Column Body: Cards -->
+                  <ScrollViewer Grid.Row="2" IsVisible="{Binding IsExpanded}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,0,0,10">
                       <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Left" Margin="12,12,12,4" />
                       <!-- Only the cards near the viewport are built, half a viewport each way so Tab finds the next one (#2776). BoardView.Cards.cs keeps the Tab order and the focused card. -->
@@ -410,7 +425,7 @@
                                            Text="{Binding StatusLine}" IsVisible="{Binding ShowsStatusText}" TextTrimming="CharacterEllipsis" />
 
                                 <!-- Why Auto-move left the card here (issue 5567) -->
-                                <TextBlock x:Name="AutoMoveNote" Classes="board-card-status waiting" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}"
+                                <TextBlock x:Name="AutoMoveNote" Classes="board-card-status" Classes.waiting="{Binding AutoMoveWaits}" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}"
                                            TextWrapping="Wrap" />
 
                                 <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
@@ -501,18 +516,6 @@
                         </ContentControl>
                       </Panel>
 
-                      <!-- Inline "+ Add card" at the bottom of each column -->
-                      <Button Classes="board-add-card" Content="{Binding AddCardText}" Click="OnBeginAddCard" IsVisible="{Binding ShowsAddButton}"
-                              AutomationProperties.Name="{Binding AddCardText}" />
-                      <StackPanel Spacing="6" Margin="8,6,8,8" IsVisible="{Binding IsAddingCard}" SizeChanged="OnAddFormSizeChanged" PropertyChanged="OnAddFormPropertyChanged">
-                        <!-- Enter adds, Shift and Enter makes a line: the view takes the keys before the box does -->
-                        <TextBox x:Name="BoardAddCardBox" Classes="board-quick-add" Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}"
-                                 AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="{Binding AddCardPrompt}" />
-                        <Button Classes="board-btn-primary" HorizontalAlignment="Left" Content="{Binding AddAndStartText}" Click="OnAddAndStart"
-                                AutomationProperties.Name="{Binding AddAndStartText}" />
-                      </StackPanel>
-                      <TextBlock x:Name="BoardAddCardProblem" Classes="caption error" Text="{Binding AddProblem}" IsVisible="{Binding AddProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                 TextWrapping="Wrap" Margin="8,6,8,0" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                   </ScrollViewer>
                 </Grid>

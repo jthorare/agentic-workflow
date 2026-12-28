@@ -52,8 +52,10 @@ internal sealed partial class BoardHubViewModel
 
     private async Task ReadReviewsOnce(Uri url)
     {
-        var going = await _api.WorkflowRunsGoing(url, ReviewRunResult.Slug, CancellationToken.None).ConfigureAwait(true);
-        var newest = await _api.WorkflowRuns(url, ReviewRunResult.Slug, CancellationToken.None).ConfigureAwait(true);
+        var (found, _) = await ReviewWorkflow.Find(name => _api.Workflow(url, name, CancellationToken.None)).ConfigureAwait(true);
+        var slug = found ?? ReviewWorkflow.Template;
+        var going = await _api.WorkflowRunsGoing(url, slug, CancellationToken.None).ConfigureAwait(true);
+        var newest = await _api.WorkflowRuns(url, slug, CancellationToken.None).ConfigureAwait(true);
         if (going.IsError || newest.IsError)
         {
             return;   // what is known stays

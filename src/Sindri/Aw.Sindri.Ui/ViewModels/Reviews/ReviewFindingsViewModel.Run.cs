@@ -10,6 +10,7 @@ internal sealed partial class ReviewFindingsViewModel
     private const int RunsLookedAt = 10;
 
     private static readonly TimeSpan _poll = TimeSpan.FromSeconds(2);
+    private string _slug = ReviewWorkflow.Template;
 
     private async Task Run(Func<Uri, CancellationToken, Task> work, CancellationToken cancellationToken)
     {
@@ -40,19 +41,19 @@ internal sealed partial class ReviewFindingsViewModel
 
     private async Task ReadNewest(Uri url, CancellationToken cancellationToken)
     {
-        var workflow = await api.Workflow(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true);
+        var workflow = await Find(url, cancellationToken).ConfigureAwait(true);
         Notice = TurnsOn(workflow) ? Labels.ReviewTurnsOn : Labels.ReviewCost;
         // why: a run that isn't over wins, however many ended runs are newer; only without one is the newest ended review looked for.
         // While such a run can't be read it may be this pull request's, so the button stays off and it is asked for again.
-        var found = await WatchFirst(url, await api.WorkflowRunsGoing(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
+        var found = await WatchFirst(url, await api.WorkflowRunsGoing(url, _slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
         while (found is null)
         {
             Status = Labels.ReviewRunUnread;
             await Task.Delay(_poll, clock, cancellationToken).ConfigureAwait(true);
-            found = await WatchFirst(url, await api.WorkflowRunsGoing(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
+            found = await WatchFirst(url, await api.WorkflowRunsGoing(url, _slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true);
         }
 
-        if (found is true || await WatchFirst(url, await api.WorkflowRuns(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true) is true)
+        if (found is true || await WatchFirst(url, await api.WorkflowRuns(url, _slug, cancellationToken).ConfigureAwait(true), cancellationToken).ConfigureAwait(true) is true)
         {
             return;
         }
@@ -95,7 +96,7 @@ internal sealed partial class ReviewFindingsViewModel
         Notice = Labels.ReviewCost;
         DropFindings();   // only now: a press that just shows the notice leaves the findings on screen
         var payload = new System.Text.Json.Nodes.JsonObject { ["pull"] = _pull }.ToJsonString();
-        var started = await api.StartWorkflowRun(url, ReviewRunResult.Slug, payload, cancellationToken).ConfigureAwait(true);
+        var started = await api.StartWorkflowRun(url, _slug, payload, cancellationToken).ConfigureAwait(true);
         if (started.IsError || started.Value.Run.Length == 0)
         {
             Status = Labels.ReviewRunEnded("failed", started.IsError ? started.Error.Message : started.Value.Reason);
@@ -115,7 +116,7 @@ internal sealed partial class ReviewFindingsViewModel
     // True when the workflow runs as it is. It is made or turned on only after the page has said that a press does so; else false, and the page says it now.
     private async Task<Result<bool>> Ready(Uri url, CancellationToken cancellationToken)
     {
-        var workflow = await api.Workflow(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true);
+        var workflow = await Find(url, cancellationToken).ConfigureAwait(true);
         if (!TurnsOn(workflow))
         {
             return workflow.IsError ? workflow.Error : true;
@@ -129,15 +130,22 @@ internal sealed partial class ReviewFindingsViewModel
 
         if (workflow.IsError)
         {
-            var made = await api.CreateWorkflow(url, ReviewRunResult.Slug, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true);
+            var made = await api.CreateWorkflow(url, _slug, ReviewWorkflow.Template, cancellationToken).ConfigureAwait(true);
             if (made.IsError)
             {
                 return made.Error;
             }
         }
 
-        var on = await api.ActivateWorkflow(url, ReviewRunResult.Slug, cancellationToken).ConfigureAwait(true);
+        var on = await api.ActivateWorkflow(url, _slug, cancellationToken).ConfigureAwait(true);
         return on.IsError ? on.Error : true;
+    }
+
+    private async Task<Result<WorkflowView>> Find(Uri url, CancellationToken cancellationToken)
+    {
+        var (slug, workflow) = await ReviewWorkflow.Find(name => api.Workflow(url, name, cancellationToken)).ConfigureAwait(true);
+        _slug = slug ?? _slug;
+        return workflow;
     }
 
     // Whether a press has to make the workflow or turn it on first.

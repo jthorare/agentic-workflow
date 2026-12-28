@@ -83,8 +83,8 @@ public static class CardStatusRules
         _ => AfterLastRun(facts.Run),
     };
 
-    // no run, one that was cancelled, or one that did its work
-    private static bool EndedInIdle(BoardCardRunSummary? run) => run is null || (!Is(run, WorkflowRunStatus.Failed) && NotDoneOutcome(run) is null);
+    // no run, or one that did its work
+    private static bool EndedInIdle(BoardCardRunSummary? run) => run is null || (!Is(run, WorkflowRunStatus.Failed) && !Is(run, WorkflowRunStatus.Cancelled) && NotDoneOutcome(run) is null);
 
     // what a run that succeeded said, when that was not that the work is done
     private static RunOutcome? NotDoneOutcome(BoardCardRunSummary run) =>
@@ -109,9 +109,14 @@ public static class CardStatusRules
             return New(CardStatusWord.Stopped, CardStatusTone.Failed, $"Stopped · {run.CurrentStepTitle ?? run.Workflow} failed", run.EndedAt);
         }
 
+        if (Is(run, WorkflowRunStatus.Cancelled))
+        {
+            return New(CardStatusWord.Stopped, CardStatusTone.Quiet, $"Stopped · {run.CurrentStepTitle ?? run.Workflow} cancelled", run.EndedAt);
+        }
+
         return NotDoneOutcome(run) is { } said
             ? NotDone(said, run.EndedAt)
-            : New(CardStatusWord.Idle, CardStatusTone.Quiet, $"Idle · last: {LastStep(run)}, {Ended(run)}", run.EndedAt);
+            : New(CardStatusWord.Idle, CardStatusTone.Quiet, $"Idle · last: {LastStep(run)}, done", run.EndedAt);
     }
 
     // why: the run succeeded as a run, so the card is neither red nor done; it says what the run said
@@ -167,8 +172,6 @@ public static class CardStatusRules
 
     private static string LastStep(BoardCardRunSummary run) =>
         run.Steps?.LastOrDefault(static s => string.Equals(s.Status, RunWords.Of(WorkflowRunStatus.Succeeded), StringComparison.Ordinal))?.Title ?? run.Workflow;
-
-    private static string Ended(BoardCardRunSummary run) => Is(run, WorkflowRunStatus.Cancelled) ? "cancelled" : "done";
 
     private static bool Is(BoardCardRunSummary run, WorkflowRunStatus status) => string.Equals(run.Status, RunWords.Of(status), StringComparison.Ordinal);
 

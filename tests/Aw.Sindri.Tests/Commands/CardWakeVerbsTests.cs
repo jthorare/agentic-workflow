@@ -161,6 +161,17 @@ public sealed class CardWakeVerbsTests : IDisposable
         Assert.Equal((0, "step working  route wake  seat 4  waiting 1\n", string.Empty), (code, Out, Err));
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Agent_says_that_an_idle_agents_work_runs_in_the_background()
+    {
+        var api = new RoutedApi().OnRaw($"/sindri/boards/cards/{Card}/agent", HttpStatusCode.OK,
+            """{"generation":0,"occupant":"mate","state":"idle","route":"wake","resumable":true,"queued":0,"waiting":[],"backgroundSince":"2026-12-28T04:00:00Z"}""");
+
+        var code = await Run(api, "card", "agent", Card);
+
+        Assert.Equal((0, "mate idle · work runs in the background since 2026-12-28T04:00:00Z  route wake  seat 0  waiting 0\n", string.Empty), (code, Out, Err));
+    }
+
     // The command and both tools reach a running agent since #6661. A text that calls all of it 'not built yet' sends an agent session away from a call that works.
     [Fact, Trait("Lane", "unit")]
     public void The_help_says_what_the_wake_does_and_its_exit_codes()

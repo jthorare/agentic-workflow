@@ -43,12 +43,13 @@ internal sealed partial class ShellViewModel
         GoTo(PageId.Reviews);
         ReviewPageOpen = true;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
-        if (State is ShellState.NotRunning or ShellState.Unreadable)
+        var url = Health.ApiUrl();
+        if (url is null || State is ShellState.NotRunning or ShellState.Unreadable)
         {
-            _linkedReviewConnection = null;
+            _linkedReviewConnection = null;   // why: no address to read yet, or nothing answers there: the next round that can reads it
         }
 
-        if (Health.ApiUrl() is { } url)
+        if (url is not null)
         {
             _ = ReviewPage.Open(url, repo, number, CancellationToken.None);
         }

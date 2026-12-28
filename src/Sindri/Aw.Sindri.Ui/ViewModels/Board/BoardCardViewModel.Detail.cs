@@ -71,6 +71,7 @@ internal sealed partial class BoardCardViewModel
 
             Set(ref field, next);
             OnChanged(nameof(HasNotes));
+            NotesStateChanged();
         }
     } = string.Empty;
 
