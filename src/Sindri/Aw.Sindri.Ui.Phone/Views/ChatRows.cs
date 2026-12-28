@@ -103,10 +103,11 @@ internal sealed class ChatRows : Panel
             return row.DesiredSize.Height;
         }
 
-        // why: bigger text takes taller lines, and more of them
+        // why: bigger text takes taller lines, and more of them in a long message only; a short one and the space around the words grow less. So between the
+        // size's ratio and its square
         var was = row.GetValue(_measuredFor);
         var grown = was.Body > 0 ? _now.Body / was.Body : 1;
-        return Math.Round(row.DesiredSize.Height * grown * grown * was.Message / _now.Message, MidpointRounding.ToEven);
+        return Math.Round(row.DesiredSize.Height * grown * Math.Sqrt(grown) * was.Message / _now.Message, MidpointRounding.ToEven);
     }
 
     // The sizes go on the row, over the app's: a change of the app's then reaches no words until this row is measured again.
