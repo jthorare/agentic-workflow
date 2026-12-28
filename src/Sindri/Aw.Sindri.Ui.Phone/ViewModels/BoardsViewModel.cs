@@ -3,6 +3,7 @@ using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -130,7 +131,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 
     private void Show()
     {
-        Boards = _all.Count < 2 ? [] : [.. _all.Select(b => new PhoneChoice(b.Name, string.Equals(b.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(b.Id))))];
+        Boards = _all.Count < 2 ? [] : [.. _all.Select(BoardChoiceOf)];
         if (_board is null)
         {
             _cards.Clear();
@@ -148,6 +149,17 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         ShowCards(Listed());
         Panes.Update();
         ShowWords();
+    }
+
+    // The icon stands before the name. It is spoken only after a name that another board has too, where nothing else tells them apart.
+    private PhoneChoice BoardChoiceOf(BoardRowView row)
+    {
+        var icon = BoardText.CleanIcon(row.Icon);
+        var shared = icon.Length > 0 && _all.Count(b => string.Equals(b.Name, row.Name, StringComparison.Ordinal)) > 1;
+        return new PhoneChoice(icon.Length > 0 ? $"{icon} {row.Name}" : row.Name, string.Equals(row.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(row.Id)))
+        {
+            Spoken = shared ? $"{row.Name}, {icon}" : row.Name,
+        };
     }
 
     // What the page and an empty list say. They follow the list that shows now.
