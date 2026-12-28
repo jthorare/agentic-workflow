@@ -140,9 +140,15 @@ public sealed class GraphAgentTakeoverTests
         var runtime = new FakeAgentNodeRuntime { LaunchThrows = new InvalidOperationException("store error") };
         await using var rig = await GraphRig.StartAsync(runtime);
         var run = await AgentNodeRig.Start(rig);
-        await runtime.Launching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        while (runtime.Launches.Count < 6)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), limit.Token);
+        }
 
-        var final = await rig.Cancel(run, whenParked: false);
+        // why: parked in the back-off after the sixth launch (3.2 s); a timer that fires while the cancel is answered makes the time-skipping server refuse the answer for good (issue 7008)
+        var final = await rig.Cancel(run);
 
         Assert.Equal(WorkflowRunStatus.Cancelled, final.Status);
     }
