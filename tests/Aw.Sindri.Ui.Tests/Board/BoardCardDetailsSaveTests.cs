@@ -305,7 +305,7 @@ public sealed class BoardCardDetailsSaveTests
 
         card.PropertyChanged += Fail;
         var board = BoardSamples.Typical;
-        _server.SeedBoards(board with { Cards = [.. board.Cards.Select(c => string.Equals(c.Card.Id, card.Id, StringComparison.Ordinal) ? c with { Card = c.Card with { Notes = "from an agent" } } : c)] });
+        _server.SeedBoards(board with { Cards = [.. board.Cards.Select(c => string.Equals(c.Card.Id, card.Id, StringComparison.Ordinal) ? c with { Card = c.Card with { Notes = "from an agent", Priority = "Urgent" } } : c)] });
         _ = await Record.ExceptionAsync(() => hub.Refresh(_url, Token));
         card.PropertyChanged -= Fail;
         Assert.True(failed);
@@ -313,7 +313,9 @@ public sealed class BoardCardDetailsSaveTests
         card.LabelsText = "typed after";
         await hub.SaveDetails(card, Token);
 
-        Assert.Equal("typed after", Assert.Single(_server.DetailSaves).Labels);
+        // the boxes the redraw did not reach are old, not typed
+        var sent = Assert.Single(_server.DetailSaves);
+        Assert.Equal(("typed after", null), (sent.Labels, sent.Priority));
     }
 
     // The shutdown holds the UI thread, so what is posted back to it never runs.
