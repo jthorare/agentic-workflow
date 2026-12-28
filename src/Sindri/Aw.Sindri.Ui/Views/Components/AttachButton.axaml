@@ -38,7 +38,7 @@
     </StackPanel>
     <TextBlock x:Name="AttachNote" Classes="caption subtle" TextWrapping="Wrap" IsVisible="{Binding HasNote}"
                Text="{Binding Note}" AutomationProperties.Name="{Binding Note}" />
-    <StackPanel x:Name="ConfirmRow" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConfirmingCancel}">
+    <StackPanel Classes="asks" x:Name="ConfirmRow" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConfirmingCancel}">
       <TextBlock x:Name="ConfirmLine" Classes="body" VerticalAlignment="Center" TextWrapping="Wrap"
                  Text="{Binding ConfirmLine}" AutomationProperties.Name="{Binding ConfirmLine}" />
       <Button x:Name="ConfirmButton" Content="{Binding ConfirmLabel}" Click="OnConfirm" AutomationProperties.Name="{Binding ConfirmButtonName}" />

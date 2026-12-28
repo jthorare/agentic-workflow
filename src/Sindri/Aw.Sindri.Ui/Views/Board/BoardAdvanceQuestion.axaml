@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl Classes="asks" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
              x:Class="Aw.Sindri.Ui.Views.Board.BoardAdvanceQuestion"

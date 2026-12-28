@@ -11,8 +11,11 @@ using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Agents;
 using Aw.Sindri.Ui.Views.Board;
 using Aw.Sindri.Ui.Views.Palette;
+using Aw.Sindri.Ui.Views.Projects;
 using Aw.Sindri.Ui.Views.Shell;
 using Aw.Sindri.Ui.Views.Terminal;
+using Aw.Sindri.Ui.Views.Work;
+using Aw.Sindri.Ui.Views.Workflows;
 
 namespace Aw.Sindri.Ui.Controls.Tests.Views;
 
@@ -49,6 +52,7 @@ public sealed partial class CommandPaletteTests
     [InlineData("text box", null)]
     [InlineData("connecting terminal", null)]
     [InlineData("card's terminal", null)]
+    [InlineData("wall pane", null)]
     [InlineData("menu", null)]
     [InlineData("delete question", null)]
     [InlineData("move question", null)]
@@ -63,8 +67,9 @@ public sealed partial class CommandPaletteTests
             "text box" => Alone(new TextBox()),
             "connecting terminal" => Alone(new TerminalView()),
             "card's terminal" => Alone(new EmbeddedTerminalPane()),
+            "wall pane" => InItsBorder(new WallPaneCard()),
             "menu" => (new Menu { Items = { item } }, (Control)item),
-            "delete question" => (new StackPanel { Children = { new Border { Name = "WorkflowDeleteConfirm", Height = 20 }, button } }, button),
+            "delete question" => (new StackPanel { Children = { new Border { Classes = { "asks" }, Height = 20 }, button } }, button),
             "move question" => (new StackPanel { Children = { new BoardAdvanceQuestion(), button } }, button),
             _ => Alone(button),
         };
@@ -92,6 +97,71 @@ public sealed partial class CommandPaletteTests
     });
 
     private static (Control Shown, Control Target) Alone(Control control) => (control, control);
+
+    // the pane card gives the keys to its own border, above the terminal it holds
+    private static (Control Shown, Control Target) InItsBorder(WallPaneCard card) => (card, card.FindControl<Border>("PaneCardBorder")!);
+
+    // what changes while the clipboard is being read
+    [Theory]
+    [InlineData("nothing", "crd_12")]
+    [InlineData("a text box took the keys", null)]
+    [InlineData("a layer opened", null)]
+    [InlineData("the read failed", null)]
+    public Task The_paste_is_asked_about_again_after_the_read(string change, string? opened) => OnUi(async () =>
+    {
+        var (window, shell) = await WithCard12();
+        var view = window.GetVisualDescendants().OfType<ShellView>().Single();
+        TextBox box = new();
+        view.Get<Border>("Page").Child = box;
+        Settle(window);
+        TaskCompletionSource<string?> read = new();
+
+        var paste = view.OpenPasted(shell, () => read.Task);
+        if (string.Equals(change, "a text box took the keys", StringComparison.Ordinal))
+        {
+            box.Focus();
+        }
+        else if (string.Equals(change, "a layer opened", StringComparison.Ordinal))
+        {
+            shell.Palette.Open();
+        }
+
+        if (string.Equals(change, "the read failed", StringComparison.Ordinal))
+        {
+            read.SetException(new TimeoutException());
+        }
+        else
+        {
+            read.SetResult("https://github.com/acme/app/pull/12");
+        }
+
+        await paste;
+        Settle(window);
+
+        Assert.Equal(opened, shell.Board.SelectedCard?.Id);
+    });
+
+    [Theory]
+    [InlineData("RunInputForm")]
+    [InlineData("WorkflowDeleteConfirm")]
+    [InlineData("EditConfirm")]
+    [InlineData("EditorAsksSave")]
+    [InlineData("ProjectRemoveAsk")]
+    [InlineData("DetailMergeQuestion")]
+    public Task A_view_that_asks_is_marked(string name) => OnUi(() =>
+    {
+        Control view = name switch
+        {
+            "RunInputForm" or "WorkflowDeleteConfirm" => new WorkflowsPage(),
+            "EditConfirm" => new GraphEditBar(),
+            "EditorAsksSave" => new WorkflowEditorSheet(),
+            "ProjectRemoveAsk" => new ProjectSheetView(),
+            _ => new BoardCardDetailPanel(),
+        };
+
+        Assert.Contains("asks", view.FindControl<Control>(name)!.Classes);
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public Task The_typed_letters_are_drawn_bold_and_the_whole_title_is_read() => OnUi(async () =>
