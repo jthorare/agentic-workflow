@@ -51,6 +51,23 @@ public sealed class HomeLanesServiceTests
     }
 
     [Fact]
+    public async Task A_limited_subjects_reset_time_is_noted_on_the_board_and_a_new_title_moves_its_row()
+    {
+        var at = new DateTimeOffset(2026, 11, 14, 17, 0, 0, TimeSpan.Zero);
+        var id = HomeRowId.From("lane:limited:qa");
+        _team.Team = Box(recycle: false, queue: []) with { Usage = [new MetaUsage("qa", "Limited", "Weekly", at, Agent: null)] };
+        _ = await Tick();
+
+        Assert.Equal(at, _board.ResetsAt(id));
+
+        _team.Team = Box(recycle: false, queue: []) with { Usage = [new MetaUsage("qa", "Limited", "Weekly", ResetsAt: null, Agent: null)] };
+        _ = await Tick();
+
+        Assert.Null(_board.ResetsAt(id));
+        Assert.Equal("qa: stopped at its weekly limit, reset time unknown", (await _view.Get(id, Token)).Value?.Title);
+    }
+
+    [Fact]
     public async Task A_lane_under_the_mark_again_and_a_pr_gone_from_the_queue_clear_their_rows()
     {
         _ = await Tick();

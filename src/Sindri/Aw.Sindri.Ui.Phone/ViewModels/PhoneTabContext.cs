@@ -15,6 +15,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed record PhoneTabContext(
     Computer Computer, SindriApiClient Api, Func<Uri> Address, IAppLock Owner, ILinkSecrets Secrets, TimeProvider Clock, Action<PhonePage> Show)
 {
+    /// <summary>Gets what says whether the phone shows the time with 24 hours.</summary>
+    public Func<bool> Uses24HourClock { get; init; } = static () => false;
+
     /// <summary>Gets the way to a question in Needs You.</summary>
     public NeedsYouDoor NeedsYou { get; } = new();
 }

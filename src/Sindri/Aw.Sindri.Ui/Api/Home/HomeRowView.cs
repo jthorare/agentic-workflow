@@ -41,4 +41,8 @@ internal sealed record HomeRowView(
     string? Repo = null,
     HomeDecisionView? Decision = null,
     string? Urgency = null,
-    string? Channel = null);
+    string? Channel = null)
+{
+    /// <summary>Gets when the limit of an 'agent-limited' row resets; null on every other row, when none is known and from an older Sindri.</summary>
+    public DateTimeOffset? ResetsAt { get; init; }
+}

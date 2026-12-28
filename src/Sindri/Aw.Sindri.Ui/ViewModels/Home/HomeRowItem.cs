@@ -80,8 +80,9 @@ internal sealed class HomeRowItem : IRowItem
     /// <summary>Maps an API row.</summary>
     /// <param name="row">The row as served.</param>
     /// <param name="now">The time the age counts to.</param>
+    /// <param name="zone">The zone a reset time is said in; this computer's when not given.</param>
     /// <returns>The row to draw.</returns>
-    internal static HomeRowItem Of(HomeRowView row, DateTimeOffset now)
+    internal static HomeRowItem Of(HomeRowView row, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         var needsYou = string.Equals(row.Group, "needs-you", StringComparison.Ordinal);
@@ -94,7 +95,7 @@ internal sealed class HomeRowItem : IRowItem
         return new HomeRowItem(row)
         {
             Id = id,
-            SubLine = NextStep(row.Decision),
+            SubLine = NextStep(row.Decision) ?? ResetLine(row.ResetsAt, now, zone ?? TimeZoneInfo.Local),
             Kind = HomeSplits.GrammarKind(row.Kind),
             StateClass = StateOf(row, needsYou),
             StateKey = string.Equals(row.Kind, "mention", StringComparison.Ordinal) ? "mention" : null,
@@ -114,6 +115,21 @@ internal sealed class HomeRowItem : IRowItem
     // A decision's sub-line: what the owner does next, then its project when a source knows one.
     private static string? NextStep(HomeDecisionView? decision) =>
         decision is null ? null : string.IsNullOrEmpty(decision.Project) ? decision.NextAction : $"{decision.NextAction} · {decision.Project}";
+
+    private static string? ResetLine(DateTimeOffset? resetsAt, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (resetsAt is not { } at)
+        {
+            return null;
+        }
+
+        var local = TimeZoneInfo.ConvertTime(at, zone);
+        var isToday = local.Date == TimeZoneInfo.ConvertTime(now, zone).Date;
+        var date = local.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+        var time = local.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        // why: a lane stays listed past its reset while its screen still shows the stop
+        return at <= now ? Labels.HomeReset(isToday ? null : date, time) : Labels.HomeResets(isToday ? "today" : date, time);
+    }
 
     private static string? WhyText(HomeRowView row)
     {

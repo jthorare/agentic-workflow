@@ -6,14 +6,14 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>The sessions Sindri launched that stand on a usage limit, as the Usage tab says them (issue 5953).</summary>
 internal static class UsageSessionStops
 {
-    internal static IReadOnlyList<UsageStop> From(SessionList list, UsageLimitsView limits, TimeProvider clock) =>
-        [.. list.Sessions.Where(static s => s.LimitedSince is not null).Select(s => Stop(s, limits, clock))];
+    internal static IReadOnlyList<UsageStop> From(SessionList list, UsageLimitsView limits, PhoneTime time) =>
+        [.. list.Sessions.Where(static s => s.LimitedSince is not null).Select(s => Stop(s, limits, time))];
 
-    private static UsageStop Stop(SessionRowView session, UsageLimitsView limits, TimeProvider clock)
+    private static UsageStop Stop(SessionRowView session, UsageLimitsView limits, PhoneTime time)
     {
-        var since = "Since " + UsageCards.When(session.LimitedSince.GetValueOrDefault(), clock.GetUtcNow(), clock.LocalTimeZone);
+        var since = "Since " + time.Past(session.LimitedSince.GetValueOrDefault());
         // why: the figures are of the owner's own sign-in, and a session of another one must not be given them
-        var left = session.LimitOnOwnAccount ? UsageCards.Holding(session.Provider, limits, clock, session.LimitedSince.GetValueOrDefault()) : null;
+        var left = session.LimitOnOwnAccount ? UsageCards.Holding(session.Provider, limits, time, session.LimitedSince.GetValueOrDefault()) : null;
         return new(Place(session) + ": " + session.ProviderLabel + " stopped at its usage limit") { Detail = left is null ? since : since + ". " + left };
     }
 

@@ -29,6 +29,8 @@ internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPho
 
     public bool HasNetwork => true;
 
+    public bool Uses24HourClock => false;
+
     public void OpenSettings() => say("open-settings");
 
     public Task<bool> Unlock(UnlockMethod method, string reason, CancellationToken cancellationToken)
