@@ -88,6 +88,17 @@ public sealed class SessionWrapTests : IDisposable
 
         Expect.True(!_children.Child.Killed);
         Expect.Equal(0, code);
+        Expect.Equal(true, Expect.Only(_calls.Closed));
+    }
+
+    [Fact]
+    public async Task An_agent_that_ends_by_itself_does_not_report_a_closed_terminal()
+    {
+        var run = Command(new TaskCompletionSource().Task).Run(Args, TestContext.Current.CancellationToken);
+
+        _ = await Finish(run, 0);
+
+        Expect.Equal(false, Expect.Only(_calls.Closed));
     }
 
     [Fact]

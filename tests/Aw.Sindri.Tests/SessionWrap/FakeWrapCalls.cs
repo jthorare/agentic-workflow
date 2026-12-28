@@ -13,6 +13,7 @@ internal sealed class FakeWrapCalls(TimeProvider clock) : IWrapCalls
     private readonly List<(DateTimeOffset At, SessionId? Session)> _beats = [];
     private readonly List<(int Code, SessionId? Session, string Proof)> _exits = [];
     private readonly List<LimitEnd?> _limits = [];
+    private readonly List<bool> _closed = [];
     private readonly List<(LimitHitKind Kind, long Peak)> _hits = [];
 
     public IReadOnlyList<(DateTimeOffset At, SessionId? Session)> Beats { get { lock (_beats) { return [.. _beats]; } } }
@@ -21,6 +22,9 @@ internal sealed class FakeWrapCalls(TimeProvider clock) : IWrapCalls
 
     /// <summary>The limit each exit carried, in order (null for an ordinary exit).</summary>
     public IReadOnlyList<LimitEnd?> Limits { get { lock (_exits) { return [.. _limits]; } } }
+
+    /// <summary>Whether each exit said that the terminal was closed, in order.</summary>
+    public IReadOnlyList<bool> Closed { get { lock (_exits) { return [.. _closed]; } } }
 
     /// <summary>The limit hits the wrap reported, in order.</summary>
     public IReadOnlyList<(LimitHitKind Kind, long Peak)> Hits { get { lock (_hits) { return [.. _hits]; } } }
@@ -83,6 +87,7 @@ internal sealed class FakeWrapCalls(TimeProvider clock) : IWrapCalls
         {
             _exits.Add((ended.ExitCode, ended.Session, proof.Value));
             _limits.Add(ended.Limit);
+            _closed.Add(ended.TerminalClosed);
         }
 
         return ValueTask.FromResult(Answer());

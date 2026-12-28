@@ -142,3 +142,5 @@ Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Repo.get -> string?
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest.Repo.init -> void
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Session.get -> string?
 Aw.Sindri.Features.WakeCardAgent.WakeCardAgentResponse.Session.init -> void
+Aw.Sindri.Features.SessionExit.SessionExitRequest.TerminalClosed.get -> bool
+Aw.Sindri.Features.SessionExit.SessionExitRequest.TerminalClosed.init -> void

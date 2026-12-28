@@ -852,3 +852,9 @@ Aw.Sindri.Core.Launches.IWorkFolders
 Aw.Sindri.Core.Launches.IWorkFolders.Same(string! left, string! right) -> bool
 const Aw.Sindri.Core.Launch.LaunchFiles.WrapLogSuffix = ".wrap.log" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.WrapLogName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Events.SessionEnded.TerminalClosed.get -> bool
+Aw.Sindri.Core.Events.SessionEnded.TerminalClosed.init -> void
+Aw.Sindri.Core.Launches.LaunchEnd.TerminalClosed.get -> bool
+Aw.Sindri.Core.Launches.LaunchEnd.TerminalClosed.init -> void
+Aw.Sindri.Core.Launches.LaunchLiveness.Stopping(Aw.Sindri.Core.Launch.LaunchId launch, bool stopping) -> void
+Aw.Sindri.Core.Launches.LaunchLiveness.IsStopping(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
