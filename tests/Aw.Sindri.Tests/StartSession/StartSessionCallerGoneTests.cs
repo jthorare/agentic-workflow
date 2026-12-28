@@ -75,9 +75,7 @@ public sealed class StartSessionCallerGoneTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task Sindri_stopping_while_tmux_starts_ends_the_half_made_session_and_records_nothing()
     {
-        using var stopping = new CancellationTokenSource();
-        _r.Gate.Stopping = stopping.Token;
-        _r.Host.Starting = _ => stopping.Cancel();
+        _r.Host.Starting = _ => _r.Shutdown.Request();
 
         var failed = await _r.Service().Handle(Request(), Token);
 
@@ -88,17 +86,31 @@ public sealed class StartSessionCallerGoneTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_stop_during_a_replay_after_a_restart_answers_the_recorded_start_and_keeps_its_session()
+    public async Task A_replay_after_a_restart_makes_nothing_while_the_recorded_session_lives()
     {
         var first = await _r.Service().Handle(Request(), Token);
-        using var stopping = new CancellationTokenSource();
-        _r.Gate.Stopping = stopping.Token;
-        _r.Worktrees.BeforeMake = stopping.Cancel;
 
         var replay = await _r.Restarted().Handle(Request(), Token);
 
         Assert.True(replay.IsSuccess, replay.IsError ? replay.Error.ToString() : null);
         Assert.Equal(first.Value, replay.Value);
+        _ = Assert.Single(_r.Worktrees.Names);
+        Assert.Equal((1, 1), (_r.Host.LiveCount, Recorded()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_caller_while_the_first_start_runs_waits_and_gets_the_same_answer()
+    {
+        var service = _r.Service();
+        Task<Kernel.Result<StartedSession>>? second = null;
+        _r.Worktrees.BeforeMake = () => second ??= service.Handle(Request(), Token).AsTask();
+
+        var first = await service.Handle(Request(), _caller.Token);
+        var again = await second!;
+
+        Assert.True(first.IsSuccess, first.IsError ? first.Error.ToString() : null);
+        Assert.Equal(first.Value, again.Value);
+        _ = Assert.Single(_r.Host.Started);
         Assert.Equal((1, 1), (_r.Host.LiveCount, Recorded()));
     }
 }

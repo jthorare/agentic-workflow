@@ -45,6 +45,8 @@ internal sealed class StartRig : IDisposable
 
     public OpenGate Gate { get; } = new();
 
+    public FakeShutdown Shutdown { get; } = new();
+
     public IAgentCatalog Catalog { get; set; } = new AgentCatalog(SessionData.Agents);
 
     public StartedSessions Book => field ??= new(Base.Store, Base.Events);
