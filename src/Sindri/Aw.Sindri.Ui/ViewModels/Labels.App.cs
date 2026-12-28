@@ -20,6 +20,9 @@ internal static partial class Labels
     /// <summary>The tray menu's open item.</summary>
     internal const string TrayOpen = "Open Sindri";
 
+    /// <summary>The tray menu's item that adds a card.</summary>
+    internal const string TrayAddCard = "Add card…";
+
     /// <summary>The tray menu's quit item.</summary>
     internal const string TrayQuit = "Quit";
 
@@ -59,7 +62,7 @@ internal static partial class Labels
         DeepLinkKind.Project => "Project",
         DeepLinkKind.Issue => "Issue",
         DeepLinkKind.Connection => "Connection",
-        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.Review or DeepLinkKind.LibrarySheet or DeepLinkKind.FixTaskSheet or DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Memory or DeepLinkKind.WorkflowRun or DeepLinkKind.Card => string.Empty,
+        DeepLinkKind.HomeNeedsYou or DeepLinkKind.NeedsYou or DeepLinkKind.ContextItem or DeepLinkKind.Item or DeepLinkKind.Decision or DeepLinkKind.Setup or DeepLinkKind.Projects or DeepLinkKind.Reviews or DeepLinkKind.Review or DeepLinkKind.LibrarySheet or DeepLinkKind.FixTaskSheet or DeepLinkKind.ProjectAdd or DeepLinkKind.PageSheet or DeepLinkKind.AddSeveralPages or DeepLinkKind.PinSheet or DeepLinkKind.Memory or DeepLinkKind.WorkflowRun or DeepLinkKind.Card or DeepLinkKind.BoardAddCard => string.Empty,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
     };
 

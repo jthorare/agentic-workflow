@@ -74,6 +74,15 @@ internal sealed partial class ShellViewModel
         return true;
     }
 
+    // The menu bar's "Add card" (issue 6105). Nothing with the board hub's flag off.
+    private void OpenBoardAddCard()
+    {
+        if (OpenBoard())
+        {
+            Board.BeginAddCardFromMenu();
+        }
+    }
+
     // A banner's click. The board may not be read yet (the app was just started); the hub opens the card once it is.
     private void OpenLinkedCard(string board, string card)
     {

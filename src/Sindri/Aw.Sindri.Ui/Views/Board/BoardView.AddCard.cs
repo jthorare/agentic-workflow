@@ -43,6 +43,7 @@ internal sealed partial class BoardView
         if (sender is Control form && e.NewSize.Height > 0)
         {
             ShowAddForm(form, ScrollPasses);
+            TakeAddKeys();
         }
     }
 

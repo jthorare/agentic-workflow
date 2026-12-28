@@ -247,3 +247,6 @@ Aw.Sindri.Ui.Platform.WebPageStep.Failed = 3 -> Aw.Sindri.Ui.Platform.WebPageSte
 Aw.Sindri.Ui.Platform.WebPageStep.Finished = 2 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Refused = 5 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Started = 0 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.ITray.AddCardRequested -> System.EventHandler?
+Aw.Sindri.Ui.Platform.TrayView.AddCardLabel.get -> string!
+Aw.Sindri.Ui.Platform.TrayView.AddCardLabel.init -> void
