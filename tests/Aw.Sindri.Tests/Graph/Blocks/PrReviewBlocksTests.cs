@@ -281,8 +281,8 @@ public sealed class PrReviewBlocksTests
     [Fact]
     public async Task Reasons_go_before_comments_when_the_result_is_too_big()
     {
-        var files = new JsonArray([.. Enumerable.Range(0, 60).Select(i => (JsonNode)$"src/file{i}.cs")]);
-        var reasons = new JsonArray([.. Enumerable.Range(0, 60).Select(i => (JsonNode)new JsonObject { ["path"] = $"src/file{i}.cs", ["why"] = new string('r', 180) })]);
+        var files = new JsonArray([.. Enumerable.Range(0, 60).Select(i => (JsonNode)$"src/file{i.ToString(System.Globalization.CultureInfo.InvariantCulture)}.cs")]);
+        var reasons = new JsonArray([.. Enumerable.Range(0, 60).Select(i => (JsonNode)new JsonObject { ["path"] = $"src/file{i.ToString(System.Globalization.CultureInfo.InvariantCulture)}.cs", ["why"] = new string('r', 180) })]);
         var findings = Full(new string('x', 1000), new string('é', 1000));
         var withoutReasons = ResultOf(await Report("needsChanges", findings, files: files.ToJsonString()));
         var result = ResultOf(await Report("needsChanges", findings, files: files.ToJsonString(), reasons: reasons.ToJsonString()));
