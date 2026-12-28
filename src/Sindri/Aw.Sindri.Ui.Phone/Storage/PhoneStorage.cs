@@ -92,7 +92,8 @@ internal static class PhoneStorage
         saved.StartSent,
         saved.WantsNotices,
         saved.MayHoldAddress,
-        saved.AddressConfirmed);
+        saved.AddressConfirmed,
+        saved.LacksAppleKey);
 
     // A computer that the form would refuse is left out: the link would refuse it as well.
     private static SavedComputer? Saved(ComputerRecord record) =>
@@ -109,6 +110,7 @@ internal static class PhoneStorage
                 WantsNotices = record.WantsNotices,
                 MayHoldAddress = record.MayHoldAddress,
                 AddressConfirmed = record.AddressConfirmed,
+                LacksAppleKey = record.LacksAppleKey,
             }, static _ => null);
 
     // Half of a pin or of a pairing is damage, as a newer format is: dropping the half would read as a computer this phone never trusted.

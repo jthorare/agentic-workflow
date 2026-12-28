@@ -17,7 +17,8 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <item>POST /app/pair {code, name?}: with 'X-Sindri-Remote: 1'. Answers {deviceId, name, token} once; the client keeps the token and sends it in a header.</item>
 /// <item>POST /app/ticket {path}: a one-use ticket for one WebSocket of the paired device behind the call.</item>
 /// <item>GET /app/session: {deviceId, name} of the paired device behind the call.</item>
-/// <item>PUT /app/push {token, environment} and DELETE /app/push: the calling device's own Apple address for notifications. 204.</item>
+/// <item>PUT /app/push {token, environment}: stores the calling device's own Apple address for notifications. Answers {canSend}.</item>
+/// <item>DELETE /app/push: forgets it. 204.</item>
 /// </list>
 /// </summary>
 internal static class RemoteAppEndpoints
@@ -46,12 +47,15 @@ internal static class RemoteAppEndpoints
     private static async Task<IResult> SetPush(HttpContext context, PushAddressBody body, IService<SetPushAddressRequest, PushAddressResponse> service, CancellationToken ct) =>
         RemoteGate.Caller(context) is null
             ? Refused(Core.SindriErrors.RemotePageNotFound.With("There is no such page here"))
-            : NoContent(await service.Handle(new SetPushAddressRequest(body.Token, body.Environment), ct).ConfigureAwait(false));
+            : Stored(await service.Handle(new SetPushAddressRequest(body.Token, body.Environment), ct).ConfigureAwait(false));
 
     private static async Task<IResult> ClearPush(HttpContext context, IService<ClearPushAddressRequest, PushAddressResponse> service, CancellationToken ct) =>
         RemoteGate.Caller(context) is null
             ? Refused(Core.SindriErrors.RemotePageNotFound.With("There is no such page here"))
             : NoContent(await service.Handle(new ClearPushAddressRequest(), ct).ConfigureAwait(false));
+
+    private static IResult Stored(Result<PushAddressResponse> done) =>
+        done.IsError ? Refused(done.Error) : ((Result<PushAnswerBody>)new PushAnswerBody(done.Value.CanSend)).ToHttpResult();
 
     private static IResult NoContent(Result<PushAddressResponse> done) => done.IsError ? Refused(done.Error) : TypedResults.NoContent();
 

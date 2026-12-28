@@ -3,7 +3,9 @@ using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Auth;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Testing.PhonePush;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
@@ -36,7 +38,7 @@ public sealed class RemotePushAddressTests(RemoteHost host) : IClassFixture<Remo
         var on = (await Notified(phone), await Notified(laptop));
         var cleared = await host.Remote.Ask(CallerRequests.Delete("/app/push", RemoteHost.Bearer(credential)));
 
-        Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.NoContent), (set.Status, cleared.Status));
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.NoContent), (set.Status, cleared.Status));
         Assert.Equal((true, false), on);
         Assert.False(await Notified(phone));
     }
@@ -81,6 +83,22 @@ public sealed class RemotePushAddressTests(RemoteHost host) : IClassFixture<Remo
     }
 
     [Fact]
+    public async Task The_answer_says_whether_this_computer_can_send_and_nothing_else()
+    {
+        Assert.Equal(HttpStatusCode.OK, (await host.On()).Status);
+        var (_, credential) = await host.Device();
+        await using var keyed = new RemoteHost { More = static services => services.AddSingleton<IPhonePush>(new FakePhonePush()) };
+        await keyed.InitializeAsync();
+        Assert.Equal(HttpStatusCode.OK, (await keyed.On()).Status);
+        var (_, other) = await keyed.Device();
+
+        var without = await host.Remote.Ask(CallerRequests.Put("/app/push", Ask(Address, "sandbox"), RemoteHost.Bearer(credential)));
+        var with = await keyed.Remote.Ask(CallerRequests.Put("/app/push", Ask(Address, "sandbox"), RemoteHost.Bearer(other)));
+
+        Golden.Match(without.Body + "\n" + with.Body + "\n", typeof(RemotePushAddressTests).Assembly, "Golden/Remote/push-answers.txt", Normalization.None);
+    }
+
+    [Fact]
     public async Task Revoke_forgets_the_address()
     {
         Assert.Equal(HttpStatusCode.OK, (await host.On()).Status);
@@ -115,7 +133,7 @@ public sealed class RemotePushAddressTests(RemoteHost host) : IClassFixture<Remo
         var status = await owner.Ask(CallerRequests.Get("/sindri/remote", human));
         var ledger = await owner.Ask(CallerRequests.Get("/sindri/ledger?max=200", human));
 
-        Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.BadRequest), (set.Status, bad.Status));
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.BadRequest), (set.Status, bad.Status));
         Assert.Contains("\"notifications\":true", status.Body, StringComparison.Ordinal);
         Assert.Contains("SetPushAddress", ledger.Body, StringComparison.Ordinal);   // the ledger is the one these calls wrote to
         var lines = string.Join('\n', logs.Logger.Lines.Concat(logs.Logger.Exceptions.Select(static e => e.ToString())));

@@ -55,11 +55,15 @@ internal static class PushCalls
     // why the code of a 403: a Sindri without the route has no allow-list row for it either, and its gate refuses with this one before routing says 404 or 405.
     private static PushAnswer Read(HttpStatusCode status, byte[] body) => status switch
     {
+        HttpStatusCode.OK when SaysNoKey(body) => PushAnswer.NoKey,
         HttpStatusCode.NoContent or HttpStatusCode.OK => PushAnswer.Done,
         HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed => PushAnswer.NoRoute,
         HttpStatusCode.Forbidden when IsClosedRoute(body) => PushAnswer.NoRoute,
         _ => PushAnswer.Failed,
     };
+
+    // why only a plain no: a body that can't be read says nothing, and the address was stored
+    private static bool SaysNoKey(byte[] body) => AwJson.Deserialize<PushStoredWire>(body, _json) is { IsSuccess: true, Value.CanSend: false };
 
     private static bool IsClosedRoute(byte[] body) =>
         AwJson.Deserialize<ProblemWire>(body, _problems) is { IsSuccess: true } read && string.Equals(read.Value.Title, "SND-AUTH-002", StringComparison.Ordinal);

@@ -19,4 +19,5 @@ internal sealed record ComputerRecord(
     SentStart? StartSent = null,
     bool WantsNotices = false,
     bool MayHoldAddress = false,
-    bool AddressConfirmed = false);
+    bool AddressConfirmed = false,
+    bool LacksAppleKey = false);

@@ -155,8 +155,12 @@ The iPhone app has a Notifications switch for each computer, off at first. It as
 
 | Route on the remote port | Body | Answer |
 |---|---|---|
-| `PUT /app/push` | `{"token": "<hex>", "environment": "sandbox" or "production"}` | 204 |
+| `PUT /app/push` | `{"token": "<hex>", "environment": "sandbox" or "production"}` | 200 `{"canSend": true or false}` |
 | `DELETE /app/push` | none | 204 |
+
+`canSend` is false when the computer has no usable Apple key. The address is stored all the same, and the computer sends once the key is there. The answer never says why and names no path or id: `sindri doctor` on the computer does (`remote:push`). A well-formed key that Apple refuses still answers `canSend` true, since only Apple can tell. The phone's row then reads "Has no Apple key yet. See its Sindri settings.", with its switch on; the phone learns of a key at its next connect.
+
+Phones and computers of different ages work together. A phone app from before this answer reads the 200 as done. A computer whose Sindri is older answers 204, and the phone takes it that the computer can send.
 
 Both routes change the calling device only. The request names no device. The computer keeps the address with the paired device (`paired_devices.push_token`, `push_environment` and `push_given_at`, which says when the device gave it). A new address replaces the old one. A revoke forgets it in the same write. `sindri remote status` says `notifications on` or `off` for each device. The address is never printed, logged or written to an event.
 

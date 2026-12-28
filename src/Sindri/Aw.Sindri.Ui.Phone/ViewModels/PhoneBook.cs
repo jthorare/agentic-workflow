@@ -72,7 +72,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
-        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false });
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>
@@ -91,7 +91,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     {
         var next = change.Was is { } was ? With(saved, OnInstall(saved, was)) : saved;
         next = change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
-        return next with { MayHoldAddress = false, AddressConfirmed = false };
+        return next with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false };
     });
 
     /// <summary>The computer itself said that this phone's key is gone.</summary>
@@ -140,11 +140,12 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <summary>Saves whether the computer said, at this call, that it has the address.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="confirmed">Whether it did.</param>
-    internal void NoteAddressConfirmed(ComputerId id, bool confirmed) => Change(id, saved => saved with { AddressConfirmed = confirmed });
+    /// <param name="lacksKey">Whether it said that it has no Apple key.</param>
+    internal void NoteAddressConfirmed(ComputerId id, bool confirmed, bool lacksKey) => Change(id, saved => saved with { AddressConfirmed = confirmed, LacksAppleKey = lacksKey });
 
     /// <summary>The computer holds no address of this phone.</summary>
     /// <param name="id">Which computer.</param>
-    internal void NoteAddressGone(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = false, AddressConfirmed = false });
+    internal void NoteAddressGone(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
 
     /// <summary>The person has seen that saved computers couldn't be read.</summary>
     internal void SeenSetAside()
