@@ -51,7 +51,7 @@ public sealed partial class NewAgentShellTests
         Assert.False(late.IsCompleted);
         held.SetResult();
         await late;
-        Assert.Equal((false, (DeepLink?)null, true), (shell.NewAgent.IsOpen, asked, shell.NewAgent.Similar.HasRows));
+        Assert.Equal((false, (DeepLink?)null, false), (shell.NewAgent.IsOpen, asked, shell.NewAgent.Similar.HasRows));   // a closed form takes nothing
         var next = Hold();
         await shell.OpenNewAgent(Token);
 
