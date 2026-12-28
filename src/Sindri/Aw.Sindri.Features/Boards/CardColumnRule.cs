@@ -24,7 +24,7 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
         }
 
         var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, first.Skill, first.Input, string.Empty) { Output = first.Output }, cancellationToken).ConfigureAwait(false);
-        return line.IsError ? Refused(line.Error) : Results.Success<(string?, string)>((line.Value, string.Empty));
+        return line.IsError ? Refused(line.Error) : Results.Success<(string?, string)>((line.Value + ColumnSkills.Ask(first.Skill), string.Empty));
     }
 
     private static BoardBindingRow? Of(IReadOnlyList<BoardBindingRow> rules, BoardCardDetail card) =>

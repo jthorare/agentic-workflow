@@ -16,7 +16,8 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class CardReplyServiceTests
 {
     private const string Entry = "column:Doing:1:1:1";
-    private const string Line42 = "/prChampion 42";
+    // why: a column's line always asks for the report; without it a person never sees the skill end
+    private const string Line42 = "/prChampion 42 When this skill has ended, call board_card_finish with skill prChampion and outcome done, blocked or needs-answer.";
 
     [Fact]
     public async Task A_card_with_no_agent_starts_one_whose_whole_first_message_is_the_skill_line()
@@ -305,8 +306,8 @@ public sealed partial class CardReplyServiceTests
 
         if (expected.StartsWith('/'))
         {
-            Assert.Equal([expected], w.Terminal.Sent);
-            Assert.Equal(expected, Assert.Single(w.Files.SindriLines).Line);
+            Assert.Equal([expected + AsksForTheReport], w.Terminal.Sent);
+            Assert.Equal(expected + AsksForTheReport, Assert.Single(w.Files.SindriLines).Line);
             return;
         }
 
@@ -329,7 +330,7 @@ public sealed partial class CardReplyServiceTests
         card.Views.Runs.Clear();
         Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
 
-        Assert.Equal("/review", Assert.Single(await Requests(w)).Say);
+        Assert.Equal("/review" + AsksForTheReport, Assert.Single(await Requests(w)).Say);
     }
 
     [Fact]
@@ -624,6 +625,9 @@ public sealed partial class CardReplyServiceTests
         _ = Assert.Single(launcher.Stops);
         Assert.Contains((await w.Wakes.Open(_card, Token)).Value, static x => x.State == CardWakeState.Waiting && string.Equals(x.Payload, Line42, StringComparison.Ordinal));
     }
+
+    // why: a line that waited and is built again from the column's rule still asks for the report, or nobody sees the skill end
+    private const string AsksForTheReport = " When this skill has ended, call board_card_finish with skill review and outcome done, blocked or needs-answer.";
 
     private static ColumnSkill Champion(string key) => new(_card, "prChampion", ColumnSkillInput.Pull, key);
 

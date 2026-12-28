@@ -86,6 +86,30 @@ public sealed class ReviewPageLinkTests
         Assert.False(shell.IsSheetOpen);   // the page is a page, not a sheet
     }, Token);
 
+    // A link handed to the app as it starts: the control plane has answered the ping, its status is still on the way.
+    [Fact]
+    public Task A_review_link_before_the_first_status_is_read_when_the_status_comes() => UiThread.Run(async () =>
+    {
+        _records.Write(A.Record());
+        var gate = _server.StatusGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var shell = new ShellViewModel(_records, _server, new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        await shell.Restore(Token);
+        _ = shell.Run(Token);
+        await ShellWait.Until(shell, () => _server.StatusCalls > 0, Token);
+
+        shell.Navigate(DeepLink.ForReview("acme/api", 2071));
+        Assert.Empty(_server.ReviewPageReads);
+        gate.SetResult();
+        await ShellWait.Until(shell, () => shell.State == ShellState.Normal, Token);
+        for (var tries = 0; tries < 1000 && shell.ReviewPage.State != ReviewPageState.Ready; tries++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Token);
+        }
+
+        Assert.Equal(ReviewPageState.Ready, shell.ReviewPage.State);
+        Assert.Equal([("acme/api", 2071)], _server.ReviewPageReads);
+    }, Token);
+
     [Fact]
     public Task Closing_the_review_page_shows_the_list_again() => UiThread.Run(async () =>
     {

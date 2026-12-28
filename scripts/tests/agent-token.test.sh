@@ -58,7 +58,10 @@ PY
 
 start_server() { # $1 = mode (ok|err)
   stop_server
-  SRV="$WORK/srv-$1-$RANDOM"; mkdir -p "$SRV"
+  # A new folder each time: in a reused one, the round before's port and inflight pass for this round's (#7042).
+  # bash 3.2 (macOS) seeds $RANDOM with its pid plus the time in seconds, so some starts repeat a number every time.
+  # To see it fail: name the folder srv-$1-$RANDOM with `mkdir -p`, and set RANDOM=42 before each start_server slow.
+  SRV="$(mktemp -d "$WORK/srv-$1-XXXXXX")"
   python3 "$FAKE" "$SRV" "$WORK/pub.pem" "$1" 2>"$SRV/stderr" &
   SERVER_PID=$!
   # Up to 30 s: a cold CI runner's first python3 start can take several seconds.
@@ -273,6 +276,24 @@ DFL='import os, signal, sys
 for s in (signal.SIGINT, signal.SIGQUIT, signal.SIGHUP, signal.SIGTERM, signal.SIGPROF, signal.SIGUSR1, signal.SIGALRM):
     signal.signal(s, signal.SIG_DFL)
 os.execvp(sys.argv[1], sys.argv[1:])'
+# round_state: what a round left, for a failure that nobody can repeat (#7042). Files older than the round mean a reused
+# folder; a request that isn't the script's means another sender; an error line, that the wrapper couldn't write its pid.
+# Names, sizes and ages only: `ls -l` would print the account's name. Paths are cut to <work> and <repo>.
+round_state() {
+  {
+    echo "folder: $(basename "$SRV"), port $(cat "$SRV/port")"
+    python3 - "$SRV" "$WORK/curl.pid" <<'PY'
+import os, sys, time
+srv, pid = sys.argv[1:]
+for p in sorted(os.path.join(srv, n) for n in os.listdir(srv)) + [pid]:
+    st = os.stat(p)
+    print(f"{os.path.basename(p)}: {st.st_size} bytes, {time.time() - st.st_mtime:.2f} s old")
+PY
+    echo "curl.pid: [$(cat "$WORK/curl.pid")]"
+    echo "requests.jsonl:"; cat "$SRV/requests.jsonl"
+    echo "stderr of the script:"; cat "$WORK/sig.err"
+  } 2>&1 | sed -e "s#$WORK#<work>#g" -e "s#$ROOT#<repo>#g" -e 's/^/# /'
+}
 # signal_mid_request "SIG [SIG2 ...]" WANT [kill]: send the signals back to back
 # to the script while the fake holds the request. WANT is the exit code or
 # "nonzero". With "kill" (SIGKILL: nothing can clean up) the request job
@@ -289,7 +310,9 @@ signal_mid_request() {
     echo "not ok - $name: the request never reached the fake"; kill "$tpid" 2>/dev/null; exit 1
   fi
   if ! [ -s "$WORK/curl.pid" ]; then
-    echo "not ok - $name: curl pid not recorded"; kill "$tpid" 2>/dev/null; exit 1
+    echo "not ok - $name: curl pid not recorded"; kill "$tpid" 2>/dev/null
+    round_state
+    exit 1
   fi
   t0="$(ms)"
   for sig in $sigs; do kill "-$sig" "$tpid" 2>/dev/null || true; done

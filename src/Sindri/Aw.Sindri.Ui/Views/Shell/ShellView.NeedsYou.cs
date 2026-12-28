@@ -23,6 +23,7 @@ internal sealed partial class ShellView
             shell.HomeFocusRequested += OnHomeFocus;
             shell.SettingFilterRequested += OnSettingFilter;
             shell.NeedsYou.PropertyChanged += OnNeedsYouChanged;
+            shell.NeedsYou.PropertyChanged += OnNewRowsChanged;
             shell.NeedsYou.Seen.PropertyChanged += OnSeenChanged;
         }
         else
@@ -31,6 +32,7 @@ internal sealed partial class ShellView
             shell.HomeFocusRequested -= OnHomeFocus;
             shell.SettingFilterRequested -= OnSettingFilter;
             shell.NeedsYou.PropertyChanged -= OnNeedsYouChanged;
+            shell.NeedsYou.PropertyChanged -= OnNewRowsChanged;
             shell.NeedsYou.Seen.PropertyChanged -= OnSeenChanged;
         }
     }
@@ -91,6 +93,15 @@ internal sealed partial class ShellView
 
     private static bool IsInRow(Visual focused, string? rowId) =>
         focused.GetSelfAndVisualAncestors().OfType<NeedsYouRow>().Any(r => string.Equals(r.RowId, rowId, StringComparison.Ordinal));
+
+    // Mark all read goes with the last "new" word (pressed, or the rows were looked at): a focus on it moves on.
+    private void OnNewRowsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(NeedsYouViewModel.HasNewRows), StringComparison.Ordinal) && Shell?.NeedsYou.HasNewRows == false)
+        {
+            Dispatcher.UIThread.Post(KeepFocus, DispatcherPriority.Loaded);
+        }
+    }
 
     // The Undo offer ends (pressed, or the undo window ends): a focus on its button moves on.
     private void OnSeenChanged(object? sender, PropertyChangedEventArgs e)

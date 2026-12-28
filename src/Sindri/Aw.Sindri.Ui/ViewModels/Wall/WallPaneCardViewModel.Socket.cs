@@ -92,13 +92,8 @@ internal sealed partial class WallPaneCardViewModel
 #pragma warning restore CA2000
         var session = new TerminalSession(connector, Terminal, RaiseFrameDrawn);
         (_socketEnds, _socket) = (ends, session);
-        _ = session.Attend(_attention, CancellationToken.None);
+        TerminalSocketOps.Prime(session, _fit, _attention);
         var (cols, rows) = _fit ?? (DefaultCols, DefaultRows);
-        if (_fit.HasValue)
-        {
-            _ = session.FitSize(cols, rows, CancellationToken.None);
-        }
-
         _ = TerminalSocketOps.Pump(
             session,
             new TerminalOpen(apiUrl, Provider, Id, cols, rows),
