@@ -281,7 +281,7 @@ ticket ─► rootCause --investigate-only ─► check FAILS (baseline) ─► 
 
 ### Release & Retro (skills/shipRelease/, syncDocs/, weeklyRetro/)
 
-**`/shipRelease`** — Pre-flight checks (clean tree, branch exists), fetch and rebase on base, run tests, audit coverage, push, open PR via `gh`, then auto-invoke `/syncDocs`. Writes release report to `releases/`.
+**`/shipRelease`** — Pre-flight checks (clean tree, branch exists), fetch and rebase on base (merge base when the PR is already open), run tests, audit coverage, push, open PR via `gh`, then auto-invoke `/syncDocs`. Writes release report to `releases/`.
 
 **`/syncDocs`** — Post-ship documentation updater. Spawns parallel agents to update README, ARCHITECTURE.md, CHANGELOG, AGENTS.md, and the `.agents/rules/` rule files with targeted edits based on recent git changes. Commits updates. Writes sync report to `releases/`.
 

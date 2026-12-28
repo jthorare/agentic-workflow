@@ -7,7 +7,13 @@
              x:DataType="w:PhoneWallViewModel">
   <!-- The Live Wall tab (mobile mockup 8): pills to switch, one terminal closed and two from 700 points on, swipe between panes. -->
   <DockPanel>
-    <ScrollViewer DockPanel.Dock="Top" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+    <!-- The plus ends the row of the sessions, so it costs the terminal no row. -->
+    <DockPanel DockPanel.Dock="Top">
+    <Button x:Name="StartPlus" DockPanel.Dock="Right" Classes="phone small" MinWidth="{DynamicResource Phone.Tap}" HorizontalContentAlignment="Center" VerticalAlignment="Center"
+            Margin="{DynamicResource Phone.Row.End}" Command="{Binding StartAgent}" IsVisible="{Binding OffersPlus}" AutomationProperties.Name="Start an agent">
+      <Path Classes="plus" Data="M8,1 V15 M1,8 H15" />
+    </Button>
+    <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
       <ItemsControl x:Name="WallPills" ItemsSource="{Binding Pills}" Margin="16,4">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
@@ -25,8 +31,11 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </ScrollViewer>
+    </DockPanel>
     <TextBlock DockPanel.Dock="Top" Margin="16,8" TextWrapping="Wrap" Text="{Binding Message}"
                IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Button DockPanel.Dock="Top" Classes="phone primary" HorizontalAlignment="Center" MinWidth="{DynamicResource Phone.Button.MinWidth}" HorizontalContentAlignment="Center" Margin="{DynamicResource Phone.Form.Inset}"
+            Content="Start an agent" Command="{Binding StartAgent}" IsVisible="{Binding OffersStart}" />
     <!-- One key row for the panes: the typed one's. It lies outside the panes, so a swipe on it changes no session. -->
     <Panel x:Name="KeySlot" DockPanel.Dock="Bottom" Classes="terminal-tools" Margin="12,0,8,0" />
     <Border x:Name="WallPane" Background="Transparent">
@@ -63,6 +72,14 @@
     </Border>
   </DockPanel>
   <UserControl.Styles>
+    <Style Selector="Path.plus">
+      <Setter Property="Stroke" Value="{DynamicResource Brush.Link}" />
+      <Setter Property="StrokeThickness" Value="2" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="Width" Value="{DynamicResource Phone.Icon}" />
+      <Setter Property="Height" Value="{DynamicResource Phone.Icon}" />
+    </Style>
     <Style Selector="Ellipse"><Setter Property="Fill" Value="{DynamicResource Brush.InkMuted}" /></Style>
     <Style Selector="Ellipse.ok"><Setter Property="Fill" Value="{DynamicResource Brush.Success}" /></Style>
     <Style Selector="Ellipse.warning"><Setter Property="Fill" Value="{DynamicResource Brush.Attention}" /></Style>
