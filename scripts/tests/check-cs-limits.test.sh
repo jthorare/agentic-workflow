@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# scripts/check-cs-limits.sh: the real tree passes; each of CA1502, MA0051, AW1006 and AW1005 fails at its limit + 1 with
+# file:line, name, count and limit, and passes at the limit; what the analyzers do not count stays silent; --changed reads
+# the files changed since the merge base; usage exits 2.
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+CHECK="$ROOT/scripts/check-cs-limits.sh"
+TMP="$(mktemp -d)"
+trap 'rm -r "$TMP"' EXIT
+
+fails=0
+ok() { echo "PASS: $1"; }
+bad() { echo "FAIL: $1"; fails=$((fails + 1)); }
+
+R="$TMP/repo"
+mkdir -p "$R/src" "$R/tests"
+git -C "$R" init -q
+git -C "$R" config user.email t@example.invalid
+git -C "$R" config user.name t
+git -C "$R" config commit.gpgsign false
+
+out="$(bash "$CHECK" 2>&1)"; rc=$?
+[ "$rc" = 0 ] && ok "the real tree passes" || bad "real tree rc=$rc: $out"
+
+# check <path> <expected line, or empty for clean> <what>: the file is read from stdin
+check() {
+  local out rc
+  mkdir -p "$R/$(dirname "$1")"; cat > "$R/$1"; git -C "$R" add "$1"
+  out="$(bash "$CHECK" "$R" 2>&1)"; rc=$?
+  if [ -z "$2" ]; then
+    { [ "$rc" = 0 ] && [ -z "$out" ]; } && ok "$3" || bad "$3: rc=$rc out=$out"
+  else
+    { [ "$rc" = 1 ] && [ "$out" = "$1:$2" ]; } && ok "$3" || bad "$3: rc=$rc out=$out"
+  fi
+  git -C "$R" rm -qf "$1"
+}
+
+# rep <n> <text>: n lines of text
+rep() { local i; for ((i = 0; i < $1; i++)); do printf '%s\n' "$2"; done; }
+# wrap <body lines...>: a class with one method M whose body is stdin
+wrap() { printf 'class C\n{\n    void M(bool a, string? s)\n    {\n'; cat; printf '    }\n}\n'; }
+
+# CA1502: 1 + the branches
+rep 10 'if (a) { }' | wrap | check src/A.cs '3: CA1502 M 11 (10)' "ten ifs are complexity 11"
+rep 9 'if (a) { }' | wrap | check src/A.cs '' "nine ifs are complexity 10"
+{ rep 4 'foreach (var x in s ?? "") { }'; printf 'while (a && a || a) { }\n'; } | wrap | check src/A.cs '3: CA1502 M 12 (10)' "foreach, ??, while, && and || count"
+{ printf 'switch (s)\n{\n'; rep 7 'case "x": break;'; printf 'default: break;\n}\n'; rep 2 'var n = s?.Length;'; } | wrap | check src/A.cs '3: CA1502 M 11 (10)' "case, default: and ?. count"
+rep 5 'var n = a ? s?[0] : default;' | wrap | check src/A.cs '3: CA1502 M 11 (10)' "?: and ?[ count"
+rep 10 '_ = $"{(a ? 1 : 2),3} {s?.Length:N0}";' | wrap | check src/A.cs '3: CA1502 M 21 (10)' "a branch inside an interpolation hole counts"
+{ printf 'var n = s switch\n{\n'; rep 12 '"x" => 1,'; printf '_ => 2,\n};\n'; rep 8 's ??= "";'; rep 8 'try { } catch { }'; } | wrap | check src/A.cs '' "switch expression arms and ??= do not count"
+rep 12 'int? x = null; string?[] y = []; List<int?> z = new(); Foo(out string? w, b: 1); if (s is { Length: > 0 }) { }' | wrap | check src/A.cs '' "nullable types and named arguments are not ternaries"
+rep 12 '// if (a && a) // ?.
+_ = "if (a) && ??"; _ = @"x "" if ||"; _ = """ if ?: && """; _ = '"'"'?'"'"';' | wrap | check src/A.cs '' "comments, strings and chars are not read"
+
+# MA0051: the lines from the opening to the closing brace of the body
+rep 40 'a = true;' | wrap | check src/A.cs '3: MA0051 M 41 (40)' "a body over 40 lines fails"
+rep 39 'a = true;' | wrap | check src/A.cs '' "a body of 40 lines passes"
+{ printf 'class C\n{\n    void M(\n'; rep 40 '        // why'; printf '        int b)\n    {\n'; rep 39 'a = 1;'; printf '    }\n}\n'; } | check src/A.cs '' "the signature is not counted"
+{ printf 'class C\n{\n    int P\n    {\n        get\n        {\n'; rep 40 'x();'; printf '        }\n    }\n}\n'; } | check src/A.cs '5: MA0051 get 41 (40)' "an accessor has its own limit"
+{ printf 'class C\n{\n    string M() => string.Concat(\n'; rep 40 '        "x",'; printf '        "y");\n}\n'; } | check src/A.cs '3: MA0051 M 41 (40)' "an expression body counts from the arrow"
+{ printf 'class C\n{\n    static readonly string[] X =\n    [\n'; rep 60 '        "x",'; printf '    ];\n}\n'; } | check src/A.cs '' "a long field initializer is no method"
+{ printf 'class C\n{\n#if X\n    void M()\n    {\n#else\n    void M()\n    {\n#endif\n'; rep 3 'x();'; printf '    }\n}\n'; } | check src/A.cs '' "#else does not unbalance the braces"
+
+# AW1006
+check src/A.cs '3: AW1006 M 6 (5)' "six parameters fail" <<'X'
+class C
+{
+    (int, int) M(int a, (int, int) b, Dictionary<int, int> c, [Named(1, 2)] int d, int e = 1, int f = 2) => b;
+}
+X
+check src/A.cs '1: AW1006 S 6 (5)' "a struct's primary constructor is counted" <<'X'
+readonly struct S(int a, int b, int c, int d, int e, int f);
+X
+check src/A.cs '5: AW1006 Local 6 (5)' "a local function is counted" <<'X'
+class C
+{
+    void M()
+    {
+        static void Local(int a, int b, int c, int d, int e, int f) { }
+    }
+}
+X
+check src/A.cs '1: AW1006 D 6 (5)' "a delegate is counted" <<'X'
+delegate void D(int a, int b, int c, int d, int e, int f);
+X
+check src/A.cs '' "constructors of classes and records, overrides, implementations, calls and lambdas pass" <<'X'
+record R(int A, int B, int C, int D, int E, int F);
+record struct S(int A, int B, int C, int D, int E, int F);
+class C(int a, int b, int c, int d, int e, int f) : Base(a, b, c, d, e, f)
+{
+    public C(int a) : this(a, 1, 2, 3, 4, 5) { }
+    public override void M(int a, int b, int c, int d, int e, int f) { }
+    void I.N(int a, int b, int c, int d, int e, int f) { }
+    void Calls()
+    {
+        using (Open(1, 2, 3, 4, 5, 6)) { }
+        var x = new Thing(1, 2, 3, 4, 5, 6) { Y = 1 };
+        var f = (int a, int b, int c, int d, int e, int g) => 0;
+    }
+}
+X
+six='class C
+{
+    void M(int a, int b, int c, int d, int e, int f) { }
+}'
+printf '%s\n' "$six" | check tests/A.cs '' "AW1006 is off in tests"
+printf '%s\n' "$six" | check src/A.g.cs '' "a .g.cs file is skipped"
+printf '// <auto-generated/>\n%s\n' "$six" | check src/A.cs '' "an auto-generated file is skipped"
+printf '#pragma warning disable AW1006\n%s\n' "$six" | check src/A.cs '' "a #pragma disable is read"
+
+# AW1005
+rep 301 '// x' | check src/A.cs '301: AW1005 A.cs 301 (300)' "a file of 301 lines fails"
+rep 300 '// x' | check src/A.cs '' "a file of 300 lines passes"
+rep 301 '// x' | check tests/A.cs '' "AW1005 is off in tests"
+rep 40 'a = true;' | wrap | check tests/A.cs '3: MA0051 M 41 (40)' "MA0051 holds in tests"
+
+# --changed: an old fault before the base stays out; committed, edited and untracked faults since the base are found
+printf '%s\n' "$six" > "$R/src/Old.cs"
+printf 'class A;\n' > "$R/src/Edited.cs"
+git -C "$R" add -A && git -C "$R" commit -qm base && git -C "$R" branch base
+printf '%s\n' "$six" > "$R/src/Committed.cs"
+git -C "$R" add -A && git -C "$R" commit -qm change
+printf '%s\n' "$six" > "$R/src/Edited.cs"
+printf '%s\n' "$six" > "$R/src/New file.cs"
+out="$(bash "$CHECK" --changed --base base "$R" 2>&1)"; rc=$?
+[ "$rc" = 1 ] && ok "--changed fails on a changed file" || bad "--changed rc=$rc out=$out"
+for f in Committed.cs Edited.cs 'New file.cs'; do
+  grep -q "^src/$f:3: AW1006 " <<<"$out" && ok "--changed reads $f" || bad "--changed missed $f: $out"
+done
+grep -q Old.cs <<<"$out" && bad "--changed read a file from before the base" || ok "--changed leaves unchanged files"
+
+for args in "--changed --base nope $R" "--base base $R" "--what" "$TMP/missing" "$R $R"; do
+  # shellcheck disable=SC2086  # the words are the arguments
+  bash "$CHECK" $args >/dev/null 2>&1; rc=$?
+  [ "$rc" = 2 ] && ok "usage exit 2: ${args//$TMP/TMP}" || bad "rc=$rc for $args"
+done
+
+exit $((fails > 0))
