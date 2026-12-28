@@ -38,5 +38,8 @@ internal static class PhoneTextScale
             var most = name switch { "Tab" => TabMost, "Large" => LargeMost, "Beside" => BesideMost, "BesideButton" => BesideButtonMost, "Banner" or "BannerButton" or "Notice" => NoticeMost, "Terminal" => TerminalMost, _ => double.MaxValue };
             resources[Prefix + name] = size * Math.Clamp(scale, 1, most);
         }
+
+        // why: 120 holds one whole line of the largest text. Three lines' height of the body text holds two with the box's padding
+        resources[Prefix + "AnswerBox"] = Math.Max(120, 3 * _sizes["Body"] * scale);
     }
 }

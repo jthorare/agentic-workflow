@@ -35,6 +35,11 @@
   <x:Double x:Key="Phone.Button.MinWidth">240</x:Double>
   <!-- The smallest size of a live terminal's own text. -->
   <x:Double x:Key="Phone.Size.Terminal">11</x:Double>
+  <!-- The most a typed answer grows before it scrolls. -->
+  <x:Double x:Key="Phone.Size.AnswerBox">120</x:Double>
+  <!-- A switch's pill is 20 high: this much over and under it makes the switch 44, what a finger needs, with the pill in its middle. -->
+  <GridLength x:Key="ToggleSwitchPreContentMargin">12</GridLength>
+  <GridLength x:Key="ToggleSwitchPostContentMargin">12</GridLength>
   <!-- How far Home's banner and tab bar reach over the safe area; PhoneView.Fit sets them. -->
   <Thickness x:Key="Edge.Banner.Bleed">0</Thickness>
   <Thickness x:Key="Edge.Banner.Inset">0</Thickness>
