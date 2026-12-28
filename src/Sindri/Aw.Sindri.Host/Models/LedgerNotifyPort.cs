@@ -1,6 +1,5 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Digests;
 using Aw.Sindri.Core.Events;
@@ -20,19 +19,16 @@ namespace Aw.Sindri.Host.Models;
 /// <param name="profiles">The live profile, for the notes the owner opted in to quiet.</param>
 internal sealed class LedgerNotifyPort(ILedgerStore ledger, HeldLease held, EventFactory events, ICallerContextAccessor callers, IApprovedProfile profiles) : INotifyPort
 {
+    private const int BusyTries = 20;   // the step has one attempt, so a locked ledger is asked until its grant runs out and the pause begins (issue 7057)
+
     public async ValueTask<Result<Unit>> Post(NotifySource source, string title, string? body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(title);
-        if (held.Current is not { } grant)
-        {
-            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
-        }
-
         var (runId, node, item) = source;
         var by = callers.Current?.Actor ?? "service:workflow";
         var entry = events.Entry(EventTypes.WorkflowNotify, new WorkflowNotifyPayload(runId, node, title, body, by, await IsQuiet(runId, node, cancellationToken).ConfigureAwait(false)) { Item = item ?? 0 }, $"{EventTypes.WorkflowNotify}:{runId.Value}:{node.Value}{(item is null ? string.Empty : ":" + item.Value.ToString(CultureInfo.InvariantCulture))}");
-        var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
+        var appended = await PausedAppend.Append(ledger, held, entry, BusyTries, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }
 

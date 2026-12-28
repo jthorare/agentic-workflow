@@ -215,12 +215,37 @@ every 20 s.
 - **Renew** succeeds while the row still names this holder at this epoch, even past expiry (a process that slept, when
   nobody took over, lost nothing to fencing). Once another process took the lease, renew fails with `SND-LEASE-002` and
   the process stops (exit 1): it must not write under a stale epoch. Any other renewal error (a busy or unreadable
-  ledger) is logged and retried at the next tick, until the grant expires; past expiry the process stops too. A stop
+  ledger) is logged and retried until the grant expires. Past expiry a busy ledger pauses the writes (next point), and a
+  ledger with an unknown schema (`SND-LEDGER-001`) stops the process. A stop
   records `process.stopped`, removes `control.json` while it still holds the grant, clears the grant, requests the
   shutdown, and only then releases the lease. So `/sindri/ping` answers epoch 0 (after the clear, until the port
   closes) only once `control.json` is gone, and no client finds `control.json` once the lease is free for another
   process (unless removing it failed: the stop then answers that error, and serve removes it again on its way out). A renewal that finishes afterwards doesn't hold the grant again, and one that lost to the release ends
   quietly (a stop, not a loss: exit 0).
+- **Pause** (issue 7057): the grant ran out and the ledger was too busy to renew it. Sindri forgets the grant and refuses
+  every write to `ledger.db` with `SND-LEASE-004`. The check runs again after SQLite gave the write lock, so a write that
+  waited for the lock is refused too. Every 5 s the renewer reclaims the lease in one `BEGIN IMMEDIATE`:
+  - The row still names this process: it gets epoch + 1, `control.json` gets the new epoch, and the writes open again.
+  - The row names another holder, or it was released: another host took the lease in the pause. The process stops
+    (`SND-LEASE-002`, exit 1) and leaves the row as it is.
+
+  A job that ends in the pause waits, and records its end when the writes open again.
+
+  A workflow run lives through a pause. What it records waits inside its attempt (`PauseInterceptor`), so a refused write
+  costs none of the ten attempts (about 51 s) that end a run. The next step also waits before it starts. One wait lasts up
+  to 30 minutes. After that a step fails with `SND-LEASE-004` and says that the computer was too busy, and `sindri wf rerun`
+  runs it again. A record that waited 30 minutes counts one of its ten attempts. The `notify` and `ask_owner` steps wait
+  also when the pause begins while they write. Any other step that itself writes to the ledger at the moment the pause
+  begins fails: it may have effects outside Sindri, so it never runs twice.
+
+  In a pause `/sindri/ping` and `/sindri/status` answer the epoch that ran out, so no client takes Sindri for stopped.
+  Status names the pause, and for 12 hours after it how long nothing was saved. A person's stop ends the renewer, so a
+  Sindri that was stopped in a pause stays stopped.
+
+  A stop does the same during a pause: it ends what this process started, removes `control.json`, stops the Temporal server,
+  releases the lease and answers with the process and the epoch that ran out. Only `process.stopped` is missing in the
+  ledger, because nothing can be saved. When the ledger is still locked, the lease row stays. It ran out already, so the
+  next start takes it.
 - **Fencing:** every ledger append checks, in its own transaction, that the writer's grant is the current epoch;
   otherwise `SND-LEASE-003` and nothing is written.
 
@@ -1179,6 +1204,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LEASE-001` | Another live process holds the lease |
 | `SND-LEASE-002` | This process lost the lease (another took it after expiry) |
 | `SND-LEASE-003` | A write carried a stale epoch |
+| `SND-LEASE-004` | Nothing is saved right now: the ledger was too busy to renew the lease. Sindri goes on by itself |
 | `SND-LIB-001` | A bad `context.sources.library` key (the message names the key path and the allowed values), including a root at `/`, the home folder, or (for a vault) a folder holding `$AW_SINDRI_HOME`, or a root inside another |
 | `SND-LIB-404` | No design doc the caller may read has that id: "No design doc '<id>'; `sindri library list` names them" (`GET /sindri/library/{doc}`, 404; PR review page spec §9) |
 | `SND-LINEAR-002` | A Linear write with no usable write key (403): "Sindri has no Linear write key (fix: Settings, Connections, Linear, add a write key)" |
@@ -1437,6 +1463,8 @@ Not yet proven on real providers: the argument order `codex -c … resume <id>` 
 
 The default home (`$AW_STATE_DIR/sindri-app`, else `~/.agentic-workflow/sindri-app`) keeps the tmux socket `sindri-launch` and the Rex label `sindri-mate`. Any other home adds `-` and the first 8 hex digits of the SHA-256 of its full path: `sindri-launch-1a2b3c4d`, `sindri-mate-1a2b3c4d` (`HomeScope.Suffix`). A second Sindri on the box no longer finds, stops or replaces the first one's Mate and agents.
 
+A Sindri with its own `HOME` or `AW_STATE_DIR` has a default home of its own. It gets the plain names only when the account has no Sindri installed (issue 7062). Sindri looks for the folder `.agentic-workflow/sindri-app` in the account's own home folder. `HOME` doesn't count there: Linux reads `/etc/passwd`, macOS takes `/Users/<account>`. If that folder exists, only that Sindri has the plain names, and every other home gets the hash. Before this rule a scratch Sindri with its own `HOME` used `sindri-launch` too. tmux falls back to `/tmp` without a word when the folder in `TMUX_TMPDIR` is missing, so that scratch Sindri reached the installed one's server.
+
 ### The chat with the Mate (issue 5668)
 
 `GET /sindri/mate/messages?after=&conversation=&before=` reads what you and the Mate said, and `POST /sindri/mate/messages` with `{id, text, conversation}` types one line into its terminal. `sindri mate say <text>` does both from the command line.
@@ -1608,7 +1636,7 @@ first press only accepts the new destination.
 
 ## Waking a card's agent
 
-`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
+`sindri board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity>] [--request-id <uuid>]`, the MCP tool `card_agent_wake` and
 `POST /sindri/agents/wake` send text to the agent that runs for a card, a workflow step's agent too. The agent gets the text now or when its turn ends.
 The command prints `delivered` or `queued` with the card and the request id. The contract is `docs/teams/linux/seams.md`, section 1.
 

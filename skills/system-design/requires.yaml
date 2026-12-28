@@ -1,3 +1,4 @@
 bins: [git, node, python3]
 # Optional, used when registered (a per-repo server the owner registers, never setup; without it SKILL.md "Inputs"
 # falls back to the hand map of readers, writers and screens): mcp sindri
+# Step 14 also needs the sindri command.

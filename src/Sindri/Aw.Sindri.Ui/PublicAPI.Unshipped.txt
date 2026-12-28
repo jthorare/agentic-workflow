@@ -216,3 +216,34 @@ override Aw.Sindri.Ui.Platform.PagePicture.GetHashCode() -> int
 override Aw.Sindri.Ui.Platform.PagePicture.ToString() -> string!
 static Aw.Sindri.Ui.Platform.PagePicture.operator !=(Aw.Sindri.Ui.Platform.PagePicture? left, Aw.Sindri.Ui.Platform.PagePicture? right) -> bool
 static Aw.Sindri.Ui.Platform.PagePicture.operator ==(Aw.Sindri.Ui.Platform.PagePicture? left, Aw.Sindri.Ui.Platform.PagePicture? right) -> bool
+Aw.Sindri.Ui.Platform.IWebEngine
+Aw.Sindri.Ui.Platform.IWebEngine.Missing.get -> string?
+Aw.Sindri.Ui.Platform.IWebEngine.Open(System.Func<System.Uri!, bool>! mayOpen) -> Aw.Sindri.Ui.Platform.IWebPage!
+Aw.Sindri.Ui.Platform.IWebPage
+Aw.Sindri.Ui.Platform.IWebPage.Back() -> void
+Aw.Sindri.Ui.Platform.IWebPage.Changed -> System.EventHandler<Aw.Sindri.Ui.Platform.WebPageEventArgs!>?
+Aw.Sindri.Ui.Platform.IWebPage.Close() -> System.Threading.Tasks.Task!
+Aw.Sindri.Ui.Platform.IWebPage.Forward() -> void
+Aw.Sindri.Ui.Platform.IWebPage.Go(System.Uri! address) -> void
+Aw.Sindri.Ui.Platform.IWebPage.Reload() -> void
+Aw.Sindri.Ui.Platform.IWebPage.ShowIn(Avalonia.Controls.Decorator! place) -> void
+Aw.Sindri.Ui.Platform.SindriPlatform.Web.get -> Aw.Sindri.Ui.Platform.IWebEngine?
+Aw.Sindri.Ui.Platform.SindriPlatform.Web.init -> void
+Aw.Sindri.Ui.Platform.WebPageEventArgs
+Aw.Sindri.Ui.Platform.WebPageEventArgs.Address.get -> System.Uri?
+Aw.Sindri.Ui.Platform.WebPageEventArgs.CanGoBack.get -> bool
+Aw.Sindri.Ui.Platform.WebPageEventArgs.CanGoBack.init -> void
+Aw.Sindri.Ui.Platform.WebPageEventArgs.CanGoForward.get -> bool
+Aw.Sindri.Ui.Platform.WebPageEventArgs.CanGoForward.init -> void
+Aw.Sindri.Ui.Platform.WebPageEventArgs.Reason.get -> string?
+Aw.Sindri.Ui.Platform.WebPageEventArgs.Reason.init -> void
+Aw.Sindri.Ui.Platform.WebPageEventArgs.Step.get -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageEventArgs.WebPageEventArgs(Aw.Sindri.Ui.Platform.WebPageStep step, System.Uri? address) -> void
+Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Arrived = 1 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.BoxRefused = 6 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Crashed = 4 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Failed = 3 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Finished = 2 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Refused = 5 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.WebPageStep.Started = 0 -> Aw.Sindri.Ui.Platform.WebPageStep
