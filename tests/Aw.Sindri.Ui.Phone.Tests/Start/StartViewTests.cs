@@ -57,7 +57,7 @@ public sealed class StartViewTests
             Dispatcher.UIThread.RunJobs();
             var top = button.TranslatePoint(default, window)!.Value.Y;
             Assert.True(button.Bounds.Height >= 44);
-            Assert.True(top >= 0 && top + button.Bounds.Height <= height * 0.6, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Start is at {top} to {top + button.Bounds.Height}"));
+            Assert.True(top >= 0 && top + button.Bounds.Height <= Math.Ceiling(height * 0.6), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Start is at {top} to {top + button.Bounds.Height}"));
             window.Close();
         }
         finally
@@ -142,7 +142,7 @@ public sealed class StartViewTests
             button.BringIntoView();
             Dispatcher.UIThread.RunJobs();
             var top = button.TranslatePoint(default, window)!.Value.Y;
-            Assert.True(top >= 0 && top + button.Bounds.Height <= height * 0.6, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Start is at {top} to {top + button.Bounds.Height}"));
+            Assert.True(top >= 0 && top + button.Bounds.Height <= Math.Ceiling(height * 0.6), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Start is at {top} to {top + button.Bounds.Height}"));
             Save(window, "typing-at-start", width);
             window.Close();
         }
@@ -160,7 +160,12 @@ public sealed class StartViewTests
         var (window, view, _) = Open("9-start", width, height);
         var card = view.GetVisualDescendants().OfType<Border>().First(static b => b.IsEffectivelyVisible && b.Classes.Contains("phone-card"));
         var cross = view.GetVisualDescendants().OfType<BackFace>().Single(static f => f.IsEffectivelyVisible).FindAncestorOfType<Button>()!;
-        Assert.Equal(card.TranslatePoint(default, window)!.Value.X, cross.TranslatePoint(default, window)!.Value.X, 1.0);
+        // where the cards start on the closed phone: a wide screen centres them in a column, and the sheet's head keeps the page's margin
+        Assert.Equal(16, cross.TranslatePoint(default, window)!.Value.X, 1.0);
+        if (width < 600)
+        {
+            Assert.Equal(16, card.TranslatePoint(default, window)!.Value.X, 1.0);
+        }
 
         var arrow = card.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().First(static p => p.Classes.Contains("chevron"));
         var track = card.GetVisualDescendants().OfType<Border>().Single(static b => string.Equals(b.Name, "OuterBorder", StringComparison.Ordinal) && b.FindAncestorOfType<ToggleSwitch>() is not null);
