@@ -922,7 +922,9 @@ public sealed partial class CardReplyServiceTests
 
         public List<ItemRow> Items { get; } = [];
 
-        private IEnumerable<object> All => [board, .. Launches, .. Runs, .. Items];
+        public List<BoardBindingRow> Bindings { get; } = [];
+
+        private IEnumerable<object> All => [board, .. Launches, .. Runs, .. Items, .. Bindings];
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. All.OfType<TRow>()]));

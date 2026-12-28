@@ -389,10 +389,9 @@ public sealed partial class CardReplyServiceTests
 
         public IReadOnlyList<WorkflowRunRow> Runs { get; set; } = [];
 
-        public List<BoardBindingRow> Bindings { get; } = [];
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>(), .. Bindings.OfType<TRow>()]));
+            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>()]));
 
         /// <summary>Runs once, inside the next read of one row.</summary>
         public Func<Task>? Reading { get; set; }
