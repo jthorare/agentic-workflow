@@ -13,6 +13,9 @@ internal static partial class BoardTools
     /// <summary>linear_project_list's name.</summary>
     internal const string LinearProjectList = "linear_project_list";
 
+    // why: here and not in FencePlan, which is at its size limit
+    private static FencePlan LinearTeamProjects => new("sindri:linear", [new("projects[].name"), new("projects[].lead")]);
+
     // why: expression-bodied, as the other tools of BoardTools are (All reads them from another file)
     private static Tool LinearProjectListTool => new()
     {
@@ -32,6 +35,6 @@ internal static partial class BoardTools
         }
 
         var listed = await services.GetRequiredService<IService<ListLinearTeamProjectsRequest, ListLinearTeamProjectsResponse>>().Handle(new ListLinearTeamProjectsRequest(team.Value), ct).ConfigureAwait(false);
-        return McpResults.From(services, listed, static r => string.Create(CultureInfo.InvariantCulture, $"{r.Projects.Count} Linear project(s){(r.More ? ", and more in Linear" : string.Empty)}"), FencePlan.LinearTeamProjects);
+        return McpResults.From(services, listed, static r => string.Create(CultureInfo.InvariantCulture, $"{r.Projects.Count} Linear project(s){(r.More ? ", and more in Linear" : string.Empty)}"), LinearTeamProjects);
     }
 }

@@ -158,9 +158,6 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>GET /sindri/linear/connection for a session: each picked team's name.</summary>
     internal static FencePlan LinearConnection { get; } = new("sindri:linear", [new("teams[].name")]);
 
-    /// <summary>linear_project_list: each project's Linear name and lead's name.</summary>
-    internal static FencePlan LinearTeamProjects { get; } = new("sindri:linear", [new("projects[].name"), new("projects[].lead")]);
-
     /// <summary>GET /sindri/linear/since for a session: each item's title, then the names beside it (who, the old and the new state), inside an item the title already marks.</summary>
     internal static FencePlan LinearSince { get; } = new("sindri:linear", [new("items[].title"), new("items[].actor.name", Mark: false), new("items[].from", Mark: false), new("items[].to", Mark: false)]);
 
