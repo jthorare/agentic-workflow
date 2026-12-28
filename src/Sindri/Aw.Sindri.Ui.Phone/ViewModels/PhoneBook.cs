@@ -121,7 +121,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
         {
             if (Find(id) is { } saved && !string.Equals(saved.StartPrompt, prompt, StringComparison.Ordinal))
             {
-                (_data, _behind) = (With(id, saved with { StartPrompt = prompt }), true);
+                (_data, _behind) = (Holding(id, saved with { StartPrompt = prompt }), true);
                 writes.Later("computers", CatchUp);
             }
         }
@@ -215,12 +215,12 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
         {
             if (Find(id) is { } saved && change(saved) is var next && next != saved)
             {
-                Save(With(id, next), mustHold);
+                Save(Holding(id, next), mustHold);
             }
         }
     }
 
-    private PhoneData With(ComputerId id, SavedComputer next) => _data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] };
+    private PhoneData Holding(ComputerId id, SavedComputer next) => _data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] };
 
     // the write that waited; any other write since has already taken it along
     private void CatchUp()
