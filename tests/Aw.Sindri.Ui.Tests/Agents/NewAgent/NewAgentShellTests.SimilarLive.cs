@@ -229,22 +229,22 @@ public sealed partial class NewAgentShellTests
     }, Token);
 
     [Fact]
-    public Task The_warning_reads_two_boards_at_a_time_6113() => UiThread.Run(async () =>
+    public Task A_re_read_of_the_warning_reads_two_boards_at_a_time_6113() => UiThread.Run(async () =>
     {
         var shell = await OnAgents();
         var (first, _) = TwoRunning(shell);
         _server.SeedBoards(Linked("a", "ABC-7", first.Id), Linked("b", "ABC-7", first.Id), Linked("c", "ABC-7", first.Id));
-        var held = new TaskCompletionSource();
-        foreach (var repo in new[] { "a", "b", "c" })
-        {
-            _server.HoldBoardCall("get repo:o:" + repo, held.Task);
-        }
-
         await shell.OpenNewAgent(Token);
-        var reading = _server.BoardCallLog.Count(c => c.StartsWith("get repo:o:", StringComparison.Ordinal));
+        await shell.SimilarRead;
+        var held = new TaskCompletionSource();
+        Array.ForEach(["a", "b", "c"], repo => _server.HoldBoardCall("get repo:o:" + repo, held.Task));
+        int Gets() => _server.BoardCallLog.Count(c => c.StartsWith("get repo:o:", StringComparison.Ordinal));
+        var before = Gets();
+        _server.Push(A.Event(++_sequence, "session.ended"));
+        await Advance(HealthViewModel.RefreshEvery, () => Gets() >= before + 2);
+        var reading = Gets() - before;
         held.SetResult();
         await shell.SimilarRead;
-
         Assert.Equal(2, reading);
     }, Token);
 
