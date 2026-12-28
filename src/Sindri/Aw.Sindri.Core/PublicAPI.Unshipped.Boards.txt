@@ -369,10 +369,10 @@ Aw.Sindri.Core.Ids.MergeRequestId.ToString(System.IFormatProvider? provider) -> 
 Aw.Sindri.Core.Boards.MergeGesture
 Aw.Sindri.Core.Boards.MergeGesture.Press = 0 -> Aw.Sindri.Core.Boards.MergeGesture
 Aw.Sindri.Core.Boards.MergeGesture.Drag = 1 -> Aw.Sindri.Core.Boards.MergeGesture
-Aw.Sindri.Core.Boards.MergeAllowance
-Aw.Sindri.Core.Boards.MergeAllowance.Press = 0 -> Aw.Sindri.Core.Boards.MergeAllowance
-Aw.Sindri.Core.Boards.MergeAllowance.Drag = 1 -> Aw.Sindri.Core.Boards.MergeAllowance
-Aw.Sindri.Core.Boards.MergeAllowance.Permission = 2 -> Aw.Sindri.Core.Boards.MergeAllowance
+Aw.Sindri.Core.Events.MergeAllowance
+Aw.Sindri.Core.Events.MergeAllowance.Press = 0 -> Aw.Sindri.Core.Events.MergeAllowance
+Aw.Sindri.Core.Events.MergeAllowance.Drag = 1 -> Aw.Sindri.Core.Events.MergeAllowance
+Aw.Sindri.Core.Events.MergeAllowance.Permission = 2 -> Aw.Sindri.Core.Events.MergeAllowance
 Aw.Sindri.Core.Boards.MergeReason.Details.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Boards.MergeReason.Details.init -> void
 Aw.Sindri.Core.Boards.MergeReason.MergeReason(string! Code, string! Reason, System.Collections.Generic.IReadOnlyList<string!>? Details = null) -> void
@@ -944,6 +944,8 @@ static Aw.Sindri.Core.WaitingNotices.AskingCard.operator !=(Aw.Sindri.Core.Waiti
 static Aw.Sindri.Core.WaitingNotices.AskingCard.operator ==(Aw.Sindri.Core.WaitingNotices.AskingCard? left, Aw.Sindri.Core.WaitingNotices.AskingCard? right) -> bool
 Aw.Sindri.Core.WaitingNotices.IAskingCards
 Aw.Sindri.Core.WaitingNotices.IAskingCards.Due(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>
+static readonly Aw.Sindri.Core.SindriErrors.MergeNotReady -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.MergeUnknown -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Boards.CardFacts.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.CardFacts.BackgroundSince.init -> void
 Aw.Sindri.Core.Boards.ICardWakes.DeliveredSince(Aw.Sindri.Core.Ids.BoardCardId card, string! keyPrefix, System.DateTimeOffset since, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
