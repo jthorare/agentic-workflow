@@ -11,9 +11,9 @@ internal sealed class ProfileFacts(IProfileSource live, ContextEngineChecks cont
 
     /// <summary>The context engine's doctor rows: 'context:map', and 'context:retention' (S-3a).</summary>
     /// <param name="approved">The live profile, or null (the index checks then say 'not configured').</param>
-    /// <param name="onRow">Takes each row as soon as it and every row before it are known; null takes none.</param>
+    /// <param name="request">Takes each row as soon as it and every row before it are known, and the names of the checks that run.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The checks.</returns>
-    public ValueTask<DoctorCheck[]> Context(LoadedProfile? approved, Action<DoctorCheck>? onRow, CancellationToken cancellationToken) =>
-        context.Check(approved, new DoctorPartsOptions(onRow, timer), cancellationToken);
+    public ValueTask<DoctorCheck[]> Context(LoadedProfile? approved, RunDoctorRequest request, CancellationToken cancellationToken) =>
+        context.Check(approved, new DoctorPartsOptions(request.OnRow, timer) { Running = request.Running }, cancellationToken);
 }

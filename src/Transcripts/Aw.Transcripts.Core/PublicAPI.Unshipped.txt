@@ -229,7 +229,7 @@ static readonly Aw.Transcripts.Core.TranscriptsErrors.Invalid -> Aw.Kernel.Error
 static readonly Aw.Transcripts.Core.TranscriptsErrors.SessionNotFound -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Transcripts.Core.TranscriptsErrors.Unreadable -> Aw.Kernel.ErrorDefinition!
 Aw.Transcripts.Core.Ports.ILastAgentReply
-Aw.Transcripts.Core.Ports.ILastAgentReply.Of(string! agentSession, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Transcripts.Core.Ports.AgentReply?>
+Aw.Transcripts.Core.Ports.ILastAgentReply.Of(string! agentSession, Aw.Transcripts.Core.TranscriptProvider? provider, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Transcripts.Core.Ports.AgentReply?>
 Aw.Transcripts.Core.Messages.SessionMessage
 Aw.Transcripts.Core.Messages.SessionMessage.<Clone>$() -> Aw.Transcripts.Core.Messages.SessionMessage!
 Aw.Transcripts.Core.Messages.SessionMessage.SessionMessage(long Seq, bool FromHuman, System.DateTimeOffset At, string! Text) -> void

@@ -48,7 +48,7 @@ internal sealed partial class ShellViewModel
     // Everything the Needs-you list needs once it and the decision sheet exist (ShellViewModel's constructor calls this one line).
     private void InitNeedsYou(IClipboard clipboard)
     {
-        Health.Follow(ReadNeedsYou);
+        Health.FollowOnBeat(ReadNeedsYou);   // why: an agent answered in its terminal writes no event (issue 6878)
         NeedsYou.SheetIsSeen = () => IsSheetOpen;
         NeedsYou.SheetRequested += (_, e) => OpenNeedsYouRow(e.RowId);
         NeedsYou.ActionRequested += (_, e) => Decide(e);

@@ -18,7 +18,7 @@ public sealed class BoardCardLinkedPrTests
         var card = Linked("acme/app#42");
 
         Assert.Equal(("acme/app#42", "#42", "Pull requests (1)"), (card.PrText, card.PrNumberText, card.PullRequestsHeadText));
-        Assert.Equal((true, "https://github.com/acme/app/pull/42"), (card.CanOpenLink, card.LinkText));
+        Assert.Equal((true, "https://github.com/acme/app/pull/42"), (card.CanOpenLink, card.Link?.AbsoluteUri));
         Assert.Contains(card.Chips, static c => string.Equals(c.Text, Unknown, StringComparison.Ordinal) && c.Tone == BoardTone.Neutral);
         Assert.Contains("acme/app#42, " + Unknown, card.Name, StringComparison.Ordinal);
         Assert.False(card.HasPr);   // nobody knows that it is open, so the board does not count it as an open one

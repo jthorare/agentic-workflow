@@ -255,6 +255,7 @@ The API lane reviews these rows (spec §7; the ideas lane builds them in the pha
 | CA-0 | The launcher reader: `AgentId`, `IAgentCatalog` (`Resolve`, `All`), `AgentCatalog` over `builtins.json` merged with `launcher.json`'s `agents`, `LauncherConfigFile` (reads `agents` and `sessions`; accepts `viewer`, `host`, `meta` unread; rejects unknown keys per section) | CO-2a |
 | CA-1 | `GET /sessions?provider=&state=&repo=&inWorkflow=&board=` to `ListSessions`: `SessionList`, `SessionRow`, human-only fields, `problems[]` | CO-3 |
 | CA-2 | `GET /sessions/{provider}/{id}` to `GetSession`: the row plus human-only `cwd`, `host.socket`, `stateHistory[]` | CO-3 |
+| #7009 | `GET /sessions/{provider}/{id}/last-message` to `GetEndedSessionMessage`: what a session under "Recently ended" said last, as `state` (`said`, `missing`, `unrecorded`), `text` and `cut`. The text comes from the same reader as an agent step's last message ([sindri-graph.md](sindri-graph.md)). Only the owner reads it: an agent session, the Mate and a paired device get `SND-AUTH-002`. A session that is live, unknown or gone from the list is `SND-SESSION-404` | built |
 | CA-3 | `fleet.changed` event (`appeared`, `asking`, `gone`), public, no text, `Invalidates = [ApiViews.Status]` | CO-2a, CO-3 |
 | CA-4 | `POST /sessions/{provider}/{id}/focus` to `FocusSession` (class `desk`, human only), `sindri agents focus` | CO-4a |
 | CA-5 | Codes `SND-SESSION-002`, `-003`, `-404`, `-409` | CO-2a, CO-3, CO-4a |

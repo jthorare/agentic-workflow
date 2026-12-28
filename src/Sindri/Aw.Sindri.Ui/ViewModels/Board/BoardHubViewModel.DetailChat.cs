@@ -93,7 +93,7 @@ internal sealed partial class BoardHubViewModel
 
     private void SyncDetailChat(BoardCardViewModel? card)
     {
-        Changed(nameof(ShowReply), nameof(HasReplyHistory));
+        Changed(nameof(ShowReply), nameof(HasReplyHistory), nameof(ShowReleaseRow));
         if (card is not null)
         {
             SyncRailTerminal(card);

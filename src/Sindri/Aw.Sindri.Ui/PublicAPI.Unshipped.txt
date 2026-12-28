@@ -198,6 +198,24 @@ static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.IsBusyProperty -> Avaloni
 static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.KeyHintProperty -> Avalonia.AttachedProperty<string?>!
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.get -> System.Action<string!>?
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.init -> void
+Aw.Sindri.Ui.Platform.IMarkablePage
+Aw.Sindri.Ui.Platform.IMarkablePage.Picture(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Sindri.Ui.Platform.PagePicture?>!
+Aw.Sindri.Ui.Platform.IMarkablePage.Run(string! script, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
+Aw.Sindri.Ui.Platform.PagePicture
+Aw.Sindri.Ui.Platform.PagePicture.<Clone>$() -> Aw.Sindri.Ui.Platform.PagePicture!
+Aw.Sindri.Ui.Platform.PagePicture.Deconstruct(out System.ReadOnlyMemory<byte> Png, out System.ReadOnlyMemory<byte> Pixels) -> void
+Aw.Sindri.Ui.Platform.PagePicture.Equals(Aw.Sindri.Ui.Platform.PagePicture? other) -> bool
+Aw.Sindri.Ui.Platform.PagePicture.IsBlank.get -> bool
+Aw.Sindri.Ui.Platform.PagePicture.PagePicture(System.ReadOnlyMemory<byte> Png, System.ReadOnlyMemory<byte> Pixels) -> void
+Aw.Sindri.Ui.Platform.PagePicture.Pixels.get -> System.ReadOnlyMemory<byte>
+Aw.Sindri.Ui.Platform.PagePicture.Pixels.init -> void
+Aw.Sindri.Ui.Platform.PagePicture.Png.get -> System.ReadOnlyMemory<byte>
+Aw.Sindri.Ui.Platform.PagePicture.Png.init -> void
+override Aw.Sindri.Ui.Platform.PagePicture.Equals(object? obj) -> bool
+override Aw.Sindri.Ui.Platform.PagePicture.GetHashCode() -> int
+override Aw.Sindri.Ui.Platform.PagePicture.ToString() -> string!
+static Aw.Sindri.Ui.Platform.PagePicture.operator !=(Aw.Sindri.Ui.Platform.PagePicture? left, Aw.Sindri.Ui.Platform.PagePicture? right) -> bool
+static Aw.Sindri.Ui.Platform.PagePicture.operator ==(Aw.Sindri.Ui.Platform.PagePicture? left, Aw.Sindri.Ui.Platform.PagePicture? right) -> bool
 Aw.Sindri.Ui.Platform.IWebEngine
 Aw.Sindri.Ui.Platform.IWebEngine.Missing.get -> string?
 Aw.Sindri.Ui.Platform.IWebEngine.Open(System.Func<System.Uri!, bool>! mayOpen) -> Aw.Sindri.Ui.Platform.IWebPage!
