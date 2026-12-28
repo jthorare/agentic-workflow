@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Avalonia.Threading;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
@@ -78,6 +79,7 @@ public sealed class WallBoardScopeTests
 
         // why: the Wall's own wait on this read was registered first, so it has had its answer when this one goes on
         await old;
+        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
 
         Assert.True(Says(shell, "2 agent sessions"), shell.Wall.EmptyTitle);
     }, Token);
