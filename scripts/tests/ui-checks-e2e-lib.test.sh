@@ -11,7 +11,7 @@ LIB="$DIR/tests/ui-checks/e2e-lib.sh"
 RUN="$DIR/tests/ui-checks/run-e2e.sh"
 fail=0
 check_eq() { if [ "$2" == "$3" ]; then echo "ok - $1"; else echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; fi; }
-if [ ! -r /proc/self/stat ]; then echo "ok - skipped: no /proc on this system"; exit 0; fi
+if [ ! -r /proc/self/stat ]; then echo "SUITE SKIPPED: no /proc on this system"; exit 0; fi
 W="$(mktemp -d)"
 ( sleep 120; echo "not ok - the test timed out" >&2; kill -TERM "$$" 2>/dev/null ) </dev/null >/dev/null 2>&1 &
 WATCHDOG=$!

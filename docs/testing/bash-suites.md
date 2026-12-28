@@ -4,6 +4,14 @@ Every bash suite in the repo, with what it covers. `bash scripts/ci/bash-tests.s
 
 Each suite runs with its own fresh temp HOME and AW_STATE_DIR and without the lane environment (AW_META_LANE*, AW_SINDRI_CHILD, TMUX, ...). Tools keep working through GIT_CONFIG_GLOBAL, DOTNET_ROOT, NUGET_PACKAGES and npm_config_cache.
 
+## Skipped suites
+
+A suite that can't run on this box prints `SUITE SKIPPED: <reason>` as its last line and exits 0. The runner reports it as `SKIP`. The summary counts it apart from the passed suites and names it.
+
+On CI (`CI=true`) a skip fails the run, unless `MAY_SKIP` in `scripts/ci/bash-tests.sh` lists the suite. `--may-skip` prints that list with the reasons. Today it holds Linux-only suites, because CI's job runs on macOS. For a missing tool, install it in `.github/workflows/ci.yml`, as we do for tmux.
+
+A suite that skips only some of its cases still counts as passed. `main-watch.sh` counts a skipped suite as before, so a skip does not make a full run red.
+
 ## Temp dirs
 
 A suite removes every temp dir it makes. Each suite that called `mktemp` with no cleanup of its own wraps `mktemp` in a function that records each path. An `EXIT` trap removes them all and exits with the suite's own exit code.
@@ -176,7 +184,7 @@ bash scripts/tests/ci-changed-areas.test.sh
 bash scripts/tests/ci-test-branch.test.sh   # scripts/ci/test-branch.sh on a scratch repo with a stub dotnet (linux only): which test projects a change reaches (references, imported props, linked files), the split into runners, refused inputs (a filter word with a `*` in the middle), the result table and its three sentences: wrong filter, no test matched, a test failed
 bash scripts/tests/ci-draft-skip.test.sh   # ci.yml skips the long jobs on a draft PR, ready_for_review starts them, and the draft result check is named "skipped: draft" and passes only for those skips (#5936)
 bash scripts/tests/ci-cancel.test.sh   # ci-cancel.yml cancels a closed or merged PR's run: it yields ci.yml's concurrency group, starts on `closed` only, has no permission, checks nothing out and posts no check under a CI name (#6218)
-bash scripts/tests/ci-bash-tests.test.sh   # scripts/ci/bash-tests.sh: the suite list, exclusions, the pool and the serial phase, the sandbox and the stripped environment; plus a scan that fails with file:line when a suite with `pipefail` pipes into `grep -q` (#5309: use a here-string); a suite that leaves a file in its sandbox HOME or state dir fails by name, the listed tool folders aside (#6143)
+bash scripts/tests/ci-bash-tests.test.sh   # scripts/ci/bash-tests.sh: the suite list, exclusions, the pool and the serial phase, the sandbox and the stripped environment; plus a scan that fails with file:line when a suite with `pipefail` pipes into `grep -q` (#5309: use a here-string); a suite that leaves a file in its sandbox HOME or state dir fails by name, the listed tool folders aside (#6143); suites that skip themselves are counted and named apart, fail on CI unless on MAY_SKIP, and every whole-suite skip prints SUITE SKIPPED (#6749)
 bash scripts/tests/ci-runner-parity.test.sh   # the macos-15 runner's conditions on any box (#2534, #2584, #2757): scans the suites for forms bash 3.2 or BSD tools reject, then reruns them with BSD-style sed, touch, find and wc, without setsid and timeout, with TMPDIR behind a symlink and without /proc/meminfo; where a faked condition is native (macOS), that part prints SKIP, since bash-tests.sh already ran the suite there (#4133); the scans read code only (#5300): a trailing comment is cut, the two bash 3.2 scans of part 5f also skip quoted text on one line and catch `${var@U}` and its kind, the date scan flags a relative `date -d` with no `|| date -v` fallback, and one inside `touch -t` even with it, and sample rows prove each scan
 bash scripts/tests/tmp-leak-check.test.sh   # scripts/ci/tmp-leak-check.sh: a new aw-*, sindri-* or tmp.* entry the command leaves is named and exits 1, a clean command exits 0, the command's own exit code wins, old entries are ignored, nothing is deleted, usage exits 2 (#3262)
 bash scripts/tests/check-test-lanes.test.sh   # scripts/ci/check-test-lanes.sh: fake test programs in the layout of artifacts/bin; one that lists nothing passes, a listed test fails with LANE-TEST-002 and its project, a program that fails or prints no runner line exits 2, as does no built test project; --configuration picks the build

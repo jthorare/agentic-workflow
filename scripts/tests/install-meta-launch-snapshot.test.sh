@@ -9,7 +9,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOP="$DIR/.."
 fail=0
 check() { if [ "$2" == "$3" ]; then echo "ok - $1"; else echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; fi; }
-command -v tmux > /dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
+command -v tmux > /dev/null || { echo "SUITE SKIPPED: tmux not installed"; exit 0; }
 # the dry run asks tmux which sessions exist: on a private server (scripts/test-tmux.sh), never the box's own
 AW_TEST_TMUX=t1
 . "$DIR/test-tmux.sh" || exit 2

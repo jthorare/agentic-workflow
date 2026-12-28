@@ -9,8 +9,8 @@ FIX="$REPO/tests/fixtures/library"
 PASS=0
 FAIL=0
 
-if ! command -v node >/dev/null 2>&1; then echo "SKIP: node is not installed"; exit 0; fi
-if ! command -v jq >/dev/null 2>&1; then echo "SKIP: jq is not installed"; exit 0; fi
+if ! command -v node >/dev/null 2>&1; then echo "SUITE SKIPPED: node is not installed"; exit 0; fi
+if ! command -v jq >/dev/null 2>&1; then echo "SUITE SKIPPED: jq is not installed"; exit 0; fi
 
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/check-library-fixtures-test.XXXXXX")"
 trap 'rm -rf "$TMPROOT"' EXIT
@@ -21,7 +21,7 @@ fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
 # Ajv is a dev dependency of scripts/ (scripts/package.json); installed once under a lock, since suites run in parallel.
 # shellcheck source=scripts/lib/ensure-scripts-deps.sh
 . "$REPO/scripts/lib/ensure-scripts-deps.sh"
-ensure_scripts_deps "$REPO/scripts" || { echo "SKIP: Ajv is not installed in scripts/"; exit 0; }
+ensure_scripts_deps "$REPO/scripts" || { echo "SUITE SKIPPED: Ajv is not installed in scripts/"; exit 0; }
 
 run() { set +e; OUT="$(node "$CHECK" --dir "$1" 2>&1)"; RC=$?; set -e; }
 expect_rc() { if [ "$RC" -eq "$2" ]; then ok "$1 (exit $RC)"; else fail "$1: exit $RC, want $2"; printf '%s\n' "$OUT" | sed 's/^/      | /'; fi; }
