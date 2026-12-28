@@ -94,6 +94,13 @@ public interface IPairedDeviceStore
     /// <returns>Each device with its address. The address is never logged or printed.</returns>
     public ValueTask<Result<IReadOnlyList<(PairedDevice Device, PushAddress Address)>>> PushTargets(CancellationToken cancellationToken);
 
+    /// <summary>Forgets an address Apple no longer knows, on every device that holds it, unless the device gave it after Apple found it dead.</summary>
+    /// <param name="token">Apple's device token. Never logged, never printed.</param>
+    /// <param name="goneSince">When Apple found it dead; null forgets it whenever it was given.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success, or the ledger's error.</returns>
+    public ValueTask<Result<Unit>> ForgetGonePushAddress(string token, DateTimeOffset? goneSince, CancellationToken cancellationToken);
+
     /// <summary>Notes that a device made an authenticated request now.</summary>
     /// <param name="id">The device.</param>
     /// <param name="cancellationToken">Cancels the write.</param>

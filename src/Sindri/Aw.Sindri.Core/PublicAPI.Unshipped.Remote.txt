@@ -55,3 +55,4 @@ Aw.Sindri.Core.PhonePush.PushOutcome.Reason.init -> void
 Aw.Sindri.Core.PhonePush.PushOutcome.GoneSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.PhonePush.PushOutcome.GoneSince.init -> void
 Aw.Sindri.Core.Remote.IPairedDeviceStore.PushTargets(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<(Aw.Sindri.Core.Remote.PairedDevice! Device, Aw.Sindri.Core.PhonePush.PushAddress! Address)>!>!>
+Aw.Sindri.Core.Remote.IPairedDeviceStore.ForgetGonePushAddress(string! token, System.DateTimeOffset? goneSince, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>

@@ -206,6 +206,20 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
         }
     }
 
+    /// <inheritdoc/>
+    public ValueTask<Result<Unit>> ForgetGonePushAddress(string token, DateTimeOffset? goneSince, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            foreach (var id in _addresses.Where(p => p.Value.Address.DeviceToken == token && (goneSince is null || p.Value.GivenAt <= goneSince)).Select(static p => p.Key).ToList())
+            {
+                _ = Notifications(id, address: null);
+            }
+
+            return Done(Unit.Value);
+        }
+    }
+
     private ValueTask<Result<bool>> Notifications(DeviceId id, PushAddress? address)
     {
         lock (_gate)

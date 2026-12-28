@@ -22,6 +22,9 @@ internal static class PairedDeviceSql
     // why: the revoke test sits in the UPDATE, so an address that lost a race with a revoke is not stored
     internal const string SetPush = "UPDATE paired_devices SET push_token = $token, push_environment = $environment, push_given_at = $at WHERE id = $id AND revoked_at IS NULL";
 
+    internal const string ForgetGonePush =
+        "UPDATE paired_devices SET push_token = NULL, push_environment = NULL, push_given_at = NULL WHERE push_token = $token AND ($since IS NULL OR push_given_at <= $since)";
+
     internal const string Revoke =
         "UPDATE paired_devices SET revoked_at = $now, revoked_by = $by, push_token = NULL, push_environment = NULL, push_given_at = NULL WHERE id = $id AND revoked_at IS NULL";
 

@@ -132,6 +132,8 @@ Aw.Sindri.Core.WaitingNotices.WaitingBatch.DeepLink.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Equals(Aw.Sindri.Core.WaitingNotices.WaitingBatch? other) -> bool
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.get -> string!
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Identity.init -> void
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Total.get -> int
+Aw.Sindri.Core.WaitingNotices.WaitingBatch.Total.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.get -> int
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.Unboarded.init -> void
 Aw.Sindri.Core.WaitingNotices.WaitingBatch.WaitingBatch(string! Identity, int Count, System.Collections.Generic.IReadOnlyList<string!>! Boards, int Unboarded, string! DeepLink, System.DateTimeOffset At, string? CardTitle = null) -> void

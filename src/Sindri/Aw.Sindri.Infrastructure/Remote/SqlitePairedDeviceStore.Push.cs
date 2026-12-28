@@ -29,6 +29,23 @@ internal sealed partial class SqlitePairedDeviceStore
         return await Read(new SqlStatement(PairedDeviceSql.SelectPushTargets), PairedDeviceSql.TargetMapper.Instance, cancellationToken).ConfigureAwait(false);
     }
 
+    public async ValueTask<Result<Unit>> ForgetGonePushAddress(string token, DateTimeOffset? goneSince, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        var begun = await Begin(cancellationToken).ConfigureAwait(false);
+        if (begun.IsError)
+        {
+            return begun.Error;
+        }
+
+        await using (begun.Value.ConfigureAwait(false))
+        {
+            var since = goneSince is { } at ? PairedDeviceSql.Stamp(at) : null;
+            var write = new SqlStatement(PairedDeviceSql.ForgetGonePush, c => c.Bind("$token", token).Bind("$since", since), "paired_devices");
+            return await LeaseReads.WriteAndCommit(begun.Value, write, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     private async ValueTask<Result<bool>> WritePush(DeviceId id, string? token, string? environment, CancellationToken cancellationToken)
     {
         var begun = await Begin(cancellationToken).ConfigureAwait(false);

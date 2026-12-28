@@ -47,7 +47,7 @@ internal sealed class TellWaitingService(
             return new TellWaitingResponse(0);
         }
 
-        var batch = Batch(untold, now);
+        var batch = Batch(untold, now) with { Total = waits.DistinctBy(static w => w.Key, StringComparer.Ordinal).Count() };
         foreach (var teller in tellers)
         {
             await teller.Tell(batch, cancellationToken).ConfigureAwait(false);
