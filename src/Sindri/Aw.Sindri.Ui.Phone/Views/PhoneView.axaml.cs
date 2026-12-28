@@ -35,6 +35,8 @@ internal sealed partial class PhoneView : UserControl
         AddHandler(GotFocusEvent, OnFocus);
         AddHandler(LostFocusEvent, OnLostFocus);
         AddHandler(LosingFocusEvent, OnLosingFocus);
+        AddHandler(HoldingEvent, OnHeld, handledEventsToo: true);
+        AddHandler(ScrollGestureEvent, OnScrolled, handledEventsToo: true);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
@@ -136,7 +138,7 @@ internal sealed partial class PhoneView : UserControl
         {
             bubble.Hide();
         }
-        else if (bubble.IsOpen && e.NewFocusedElement is TextBox)
+        else if (bubble.IsOpen)
         {
             // why: all boxes share one bubble, and a long press opens it on the next box while this one still has the focus. This box would
             // take that for its own bubble and keep its selection, so it has none until it has lost the focus.
@@ -188,7 +190,7 @@ internal sealed partial class PhoneView : UserControl
             e.Handled = true;
         }
 
-        _closed = false;
+        (_closed, _held) = (false, null);
         _away?.Dispose();
     }
 
