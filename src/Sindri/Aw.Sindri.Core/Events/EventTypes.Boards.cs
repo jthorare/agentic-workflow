@@ -60,6 +60,12 @@ public static partial class EventTypes
     /// <summary>A card's own agent was stopped for a workflow step.</summary>
     public const string BoardCardAgentStopped = "board.card.agent.stopped";
 
+    /// <summary>A column's skill went to the card's agent.</summary>
+    public const string BoardColumnStarted = "board.column.started";
+
+    /// <summary>The card's agent said how a column's skill ended.</summary>
+    public const string BoardColumnReported = "board.column.reported";
+
     /// <summary>A PR bound to a tracked worktree closed or merged: its worktrees become reclaimable for the clean sweep (D14).</summary>
     public const string BoardPrClosed = "board.pr.closed";
 

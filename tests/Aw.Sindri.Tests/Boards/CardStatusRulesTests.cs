@@ -174,9 +174,15 @@ public sealed class CardStatusRulesTests
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("succeeded", "Idle · last: Build, done")]
-    [InlineData("cancelled", "Idle · last: Plan, cancelled")]
     public void Anything_else_is_idle_and_names_what_ran_last(string run, string line) =>
         Assert.Equal($"Idle|Quiet|{line}|False", Told(_quiet with { Run = Run(run, current: null) }));
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_cancelled_run_is_stopped_and_never_idle()
+    {
+        Assert.Equal("Stopped|Quiet|Stopped · Build cancelled|False", Told(_quiet with { Run = Run("cancelled") }));
+        Assert.Equal("Stopped|Quiet|Stopped · idea-to-shipped cancelled|False", Told(_quiet with { Run = Run("cancelled", current: null) }));
+    }
 
     [Fact, Trait("Lane", "unit")]
     public void A_card_nothing_ever_ran_on_is_idle_and_says_no_time()
@@ -223,7 +229,7 @@ public sealed class CardStatusRulesTests
     [InlineData("succeeded", null, true, true, false, "Merged|Quiet|Merged · not shipped yet|False")]
     [InlineData("succeeded", null, true, true, true, "Shipped|Ok|Shipped|False")]
     [InlineData("succeeded", null, false, false, false, "Running|Quiet|Running · work runs in the background|False")]
-    [InlineData("cancelled", null, false, false, false, "Running|Quiet|Running · work runs in the background|False")]
+    [InlineData("cancelled", null, false, false, false, "Stopped|Quiet|Stopped · Build cancelled|False")]
     public void Background_work_takes_the_place_of_idle_only(string run, string? outcome, bool finished, bool merged, bool shipped, string told) =>
         Assert.Equal(told, Told(_quiet with
         {

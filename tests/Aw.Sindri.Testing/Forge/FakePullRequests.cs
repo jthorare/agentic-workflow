@@ -469,6 +469,26 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <inheritdoc />
+    public ValueTask<Result<string>> BranchHead(PullRepo repo, string branch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        Calls.Add("BranchHead");
+        if (RecentFailure is { } down)
+        {
+            return Done<string>(down);
+        }
+
+        if (Refuse(repo.Host) is { } refused)
+        {
+            return Done<string>(refused);
+        }
+
+        return BranchChecks.TryGetValue(branch, out var commits) && commits.Count > 0
+            ? Done(Results.Success(commits[0].Sha))
+            : Done<string>(SindriErrors.ForgeUnavailable.With($"Unknown branch {branch}"));
+    }
+
+    /// <inheritdoc />
     public ValueTask<Result<IReadOnlyList<PullDigest>>> Digest(IReadOnlyList<string> links, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(links);

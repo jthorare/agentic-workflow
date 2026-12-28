@@ -19,9 +19,9 @@ public sealed class ListSessionsLaunchNameTests
     private readonly SessionsRig _r = new();
 
     private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock,
-        new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()), new ListSessionsBoardScope(new ViewsHarness().Views));
+        new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files), new ListSessionsBoardScope(new ViewsHarness().Views));
 
-    private GetSessionService Sheet() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber()));
+    private GetSessionService Sheet() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files));
 
     private Task Card(string title, string key) =>
         _r.Launches.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(BoardCardId.From("crd_0123"), BoardId.From("brd-1"), "Todo", title, key, PrimaryPr: null));

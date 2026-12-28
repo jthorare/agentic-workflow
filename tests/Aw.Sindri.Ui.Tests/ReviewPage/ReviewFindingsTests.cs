@@ -163,6 +163,25 @@ public sealed class ReviewFindingsTests
     }
 
     [Fact]
+    public async Task Review_this_change_makes_a_numbered_workflow_when_pr_review_was_deleted()
+    {
+        var archived = JsonNode.Parse(GoldenFiles.Api("workflows-slug", "found"))!.AsObject();
+        archived["archivedAt"] = "2026-01-01T00:00:00Z";
+        archived["activeRevision"] = null;
+        _f.Server.WorkflowAnswers["pr-review"] = new RouteAnswer(HttpStatusCode.OK, archived.ToJsonString());
+
+        var page = await Opened();
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "issue", "Off by one."));
+
+        await page.Findings.Review(Token);
+
+        Assert.Equal([("pr-review-2", "pr-review")], _f.Server.CreatedWorkflows);
+        Assert.Equal(["pr-review-2"], _f.Server.ActivatedWorkflows, StringComparer.Ordinal);
+        var (slug, payload) = Assert.Single(_f.Server.StartedWorkflowPayloads);
+        Assert.Equal(("pr-review-2", $$"""{"pull":"{{ReviewFindingsRun.Pull}}"}"""), (slug, payload));
+    }
+
+    [Fact]
     public async Task A_file_marked_Viewed_says_how_many_findings_it_holds_also_after_a_reopen()
     {
         ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "issue", "Off by one."));
