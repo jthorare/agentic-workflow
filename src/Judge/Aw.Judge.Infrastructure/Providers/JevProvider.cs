@@ -88,6 +88,11 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
 
         question = question with { Images = sent };
 
+        return await Ask(question, input, sent, budget, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<ProviderResult> Ask(QuestionRef question, JsonNode? input, List<ImageAttachment> sent, TimeSpan budget, CancellationToken cancellationToken)
+    {
         // The key read is inside the budget: with no key in the environment it asks the keychain, which can sit on its
         // unlock prompt, and that wait must end at the budget like the call itself.
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
