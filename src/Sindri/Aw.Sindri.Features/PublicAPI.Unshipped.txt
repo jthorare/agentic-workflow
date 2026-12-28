@@ -5649,8 +5649,8 @@ static Aw.Sindri.Features.StartSession.StartSessionRequest.operator !=(Aw.Sindri
 static Aw.Sindri.Features.StartSession.StartSessionRequest.operator ==(Aw.Sindri.Features.StartSession.StartSessionRequest? left, Aw.Sindri.Features.StartSession.StartSessionRequest? right) -> bool
 Aw.Sindri.Features.StartSession.StartedSession
 Aw.Sindri.Features.StartSession.StartedSession.<Clone>$() -> Aw.Sindri.Features.StartSession.StartedSession!
-Aw.Sindri.Features.StartSession.StartedSession.StartedSession(Aw.Sindri.Core.Ids.SessionId Id, Aw.Sindri.Core.Ids.ActId ActId, string! State, Aw.Sindri.Features.StartSession.StartedHost! Host) -> void
-Aw.Sindri.Features.StartSession.StartedSession.Deconstruct(out Aw.Sindri.Core.Ids.SessionId Id, out Aw.Sindri.Core.Ids.ActId ActId, out string! State, out Aw.Sindri.Features.StartSession.StartedHost! Host) -> void
+Aw.Sindri.Features.StartSession.StartedSession.StartedSession(Aw.Sindri.Core.Ids.SessionId Id, Aw.Sindri.Core.Ids.ActId ActId, string! State, Aw.Sindri.Features.StartSession.StartedHost? Host) -> void
+Aw.Sindri.Features.StartSession.StartedSession.Deconstruct(out Aw.Sindri.Core.Ids.SessionId Id, out Aw.Sindri.Core.Ids.ActId ActId, out string! State, out Aw.Sindri.Features.StartSession.StartedHost? Host) -> void
 Aw.Sindri.Features.StartSession.StartedSession.Equals(Aw.Sindri.Features.StartSession.StartedSession? other) -> bool
 Aw.Sindri.Features.StartSession.StartedSession.Id.get -> Aw.Sindri.Core.Ids.SessionId
 Aw.Sindri.Features.StartSession.StartedSession.Id.init -> void
@@ -5658,7 +5658,7 @@ Aw.Sindri.Features.StartSession.StartedSession.ActId.get -> Aw.Sindri.Core.Ids.A
 Aw.Sindri.Features.StartSession.StartedSession.ActId.init -> void
 Aw.Sindri.Features.StartSession.StartedSession.State.get -> string!
 Aw.Sindri.Features.StartSession.StartedSession.State.init -> void
-Aw.Sindri.Features.StartSession.StartedSession.Host.get -> Aw.Sindri.Features.StartSession.StartedHost!
+Aw.Sindri.Features.StartSession.StartedSession.Host.get -> Aw.Sindri.Features.StartSession.StartedHost?
 Aw.Sindri.Features.StartSession.StartedSession.Host.init -> void
 override Aw.Sindri.Features.StartSession.StartedSession.Equals(object? obj) -> bool
 override Aw.Sindri.Features.StartSession.StartedSession.GetHashCode() -> int

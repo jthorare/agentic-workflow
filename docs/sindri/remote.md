@@ -165,9 +165,10 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - The chat with the Mate: read what you and the Mate said, and send it a message. These routes refuse every agent session.
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
+- Start an agent: pick a repo of the profile and an agent, and send its first prompt (`POST /sindri/sessions`). The agent runs without permission prompts. The answer holds no tmux socket or pane. `GET /sindri/sessions/last-start` names the repos and agents, with no folders.
 - The app's shell: ping, status, the event stream, the command catalog.
 
-Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.
+Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.
 
 ### High-risk questions
 
@@ -178,13 +179,13 @@ A workflow can ask before it pushes, merges, deploys, deletes or spends extra us
 - Sindri looks the device up again right before the command runs. If you revoked it after its yes, the command doesn't run.
 - **The board's plan step doesn't look the device up.** In `board-plan-build`, a yes from a phone still starts the local build when you revoke the phone before the next step runs. After that yes an agent builds and commits on this machine, another agent reviews, and you get a report. No later step pushes, merges or runs a command by itself. But if your profile gives agents a GitHub push token, the build agent can push its own branch and open a PR. [Issue 5654](https://github.com/jthorare/agentic-workflow/issues/5654) closes this.
 
-**What a stolen phone can do until you revoke it.** It can do everything in this section: approve a push, a merge, a deploy or a delete that a workflow asks about, and type into a session's terminal. Face ID on the phone is the phone's own lock, not Sindri's. So revoke a lost phone first: `sindri remote revoke <device>`.
+**What a stolen phone can do until you revoke it.** It can do everything in this section: approve a push, a merge, a deploy or a delete that a workflow asks about, type into a session's terminal, and start agents. Those agents run without permission prompts, in any repo of your profile, and they cost usage. Face ID on the phone is the phone's own lock, not Sindri's. So revoke a lost phone first: `sindri remote revoke <device>`.
 
 To stop a paired device from approving, change `PairedDevicesCount` in `src/Sindri/Aw.Sindri.Core/Commands/OwnerApproval.cs`. Both routes that answer a question read it, and so does the step that runs the command.
 
 **A paired device can type into a session's terminal.** That is a shell on the host, as the host's user. Treat a paired device like an ssh key for this machine: pair only devices you own, and revoke one you lose.
 
-That includes the Mate's terminal. The Mate has the owner's full rights, so a paired device that types to it can get done what the list above refuses directly, such as launching an agent or running a workflow.
+That includes the Mate's terminal. The Mate has the owner's full rights, so a paired device that types to it can get done what the list above refuses directly, such as running a workflow.
 
 The ledger records each command with the actor `remote:<device id>`.
 

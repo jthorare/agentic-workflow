@@ -4,7 +4,7 @@ namespace Aw.Sindri.Core.Remote;
 
 /// <summary>
 /// What a paired device may do (boards PR 13, D10; issue 5561): two allow lists, so a command or a route added later is closed to a paired device until
-/// someone adds it here. The set is the spec's: Boards, NeedsYou, the Wall with its terminals, the Mate, the open-PR radar and Linear edits, plus what the shell of
+/// someone adds it here. The set is the spec's: Boards, NeedsYou, the Wall with its terminals, the Mate, the open-PR radar, Linear edits and starting an agent (issue 7039), plus what the shell of
 /// the app reads (ping, status, events, the catalog). Never on a list: pairing and revoking devices, turning remote access on or off, restart and stop, the
 /// profile, connections and their keys, setup, the ledger route, MCP, the sandbox, toolkits, workflows and their runs, todos and messages.
 /// </summary>
@@ -22,6 +22,8 @@ public static class RemoteScope
         "WakeCardAgent", "CancelCardWake",
         // the Mate: a restart too (the phone asks "are you sure" first). Its terminal is a wall route
         "RestartMate",
+        // a one-off agent in a repo of the profile (issue 7039): it runs without permission prompts, and it costs usage
+        "StartSession",
         // the owner's messages to the Mate (issue 5668), typed into its terminal
         "MessageMate",
         // Linear edits
