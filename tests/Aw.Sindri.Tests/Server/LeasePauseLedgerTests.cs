@@ -7,10 +7,14 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Toolkits;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Evolve;
 using Aw.Sindri.Infrastructure.Ledger;
+using Aw.Sindri.Infrastructure.Remote;
 using Aw.Sindri.Infrastructure.Toolkits;
+using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Sindri.Tests.Proposals;
 using Microsoft.Data.Sqlite;
 
 namespace Aw.Sindri.Tests.Server;
@@ -96,6 +100,30 @@ public sealed class LeasePauseLedgerTests : IDisposable
 
         Assert.Equal(SindriErrors.LeasePaused.Code, (await waiting).Error.Code);
         Assert.Empty((await _ledger.ReadAfter(0, 10, Token)).Value);
+    }
+
+    [Fact]
+    public async Task No_store_of_the_ledger_file_writes_in_a_pause()
+    {
+        var old = (await _lease.Acquire(_h.Probe.Self(), Token)).Value;
+        _h.Held.Hold(old);
+        Assert.True(_h.Held.PauseWrites(old, _h.Clock.GetUtcNow()));
+        var proposals = new SqliteProposalStore(_database, _h.Ids, _h.Clock);
+        var devices = new SqlitePairedDeviceStore(_database, _h.Ids, _h.Clock);
+        var ran = false;
+
+        var proposal = await proposals.Save(ProposalSeeds.Saving("Run the tests first"), Token);
+        var device = await devices.SetEnabled(enabled: false, "human:cli", Token);
+        var run = await RecipeSessions.Write(_database, (_, _) =>
+        {
+            ran = true;
+            return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+        }, Token);
+
+        Assert.Equal(SindriErrors.LeasePaused.Code, proposal.Error.Code);
+        Assert.Equal(SindriErrors.LeasePaused.Code, device.Error.Code);
+        Assert.Equal(SindriErrors.LeasePaused.Code, run.Error.Code);
+        Assert.False(ran);
     }
 
     private Task<Result<LedgerAppend>> Waiting(LeaseGrant grant) => Task.Run(async () => await _ledger.Append(Entry("waited"), grant, Token), Token);

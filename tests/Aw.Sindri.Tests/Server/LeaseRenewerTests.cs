@@ -147,6 +147,25 @@ public sealed class LeaseRenewerTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_stop_while_the_lease_is_taken_back_does_not_open_the_writes()
+    {
+        var old = await _h.HoldLease();
+        _ = await _endpoints.Write(new ControlEndpoint(new Uri("http://127.0.0.1:7499"), old.Holder.Pid, old.Epoch), Token);
+        _lease.RenewError = _busy;
+        await Run(steps: 3);
+
+        _lease.RenewError = null;
+        _lease.BeforeReclaim = _shutdown.Request;   // the ledger answers all the same
+        await Step(LeaseTiming.ReclaimEvery);
+        await _running!.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);   // why: Run started the renewer, so both are set
+
+        Assert.Null(_h.Held.Current);
+        Assert.True(_h.Held.IsPaused);
+        Assert.Equal(old.Epoch, (await _endpoints.Read(Token)).Value!.Epoch);   // why: the test wrote the record
+        Assert.Equal(0, _exit.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_ledger_this_build_does_not_know_still_stops_the_process()
     {
         _ = await _h.HoldLease();

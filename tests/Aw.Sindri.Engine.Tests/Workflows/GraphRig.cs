@@ -62,7 +62,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         Questions = new GraphTestQuestions();
         var probe = new FakeProcessProbe();
         _ledger = new InMemorySindriStore(clock, probe);
-        var held = new HeldLease();
+        var held = Held;
         held.Hold(_ledger.Acquire(probe.Self(), Token).AsTask().GetAwaiter().GetResult().Value);
         var ids = new SequentialIdGenerator();
         var mirror = new GraphMirror(_ledger, held, new EventFactory(EventScope.ControlPlane, clock, ids, SliceHarness.Json, new AsyncLocalCallerContextAccessor(ids)));
@@ -107,6 +107,15 @@ internal sealed partial class GraphRig : IAsyncDisposable
     public string Slug { get; }
 
     public GraphTestBlocks Blocks { get; }
+
+    /// <summary>The lease the run's events are written under; a test pauses its writes (issue 7057).</summary>
+    public HeldLease Held { get; } = new();
+
+    /// <summary>Takes the lease back after a pause, as the renewer does.</summary>
+    /// <param name="expired">The grant that ran out.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The new grant.</returns>
+    public ValueTask<Result<LeaseGrant>> Reclaim(LeaseGrant expired, CancellationToken cancellationToken) => _ledger.Reclaim(expired, cancellationToken);
 
     /// <summary>What the ask_owner blocks asked.</summary>
     public GraphTestQuestions Questions { get; }

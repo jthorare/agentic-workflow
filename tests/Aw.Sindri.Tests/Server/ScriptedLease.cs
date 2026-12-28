@@ -17,6 +17,11 @@ internal sealed class ScriptedLease(ILease inner) : ILease
 
     public Func<LeaseGrant, Task>? BeforeRenew { get; set; }
 
+    /// <summary>Runs while a reclaim is in flight.</summary>
+    public Action? BeforeReclaim { get; set; }
+
+    public Error? ReleaseError { get; set; }
+
     public Action? BeforeRelease { get; set; }
 
     /// <summary>The token the last release was given.</summary>
@@ -35,14 +40,17 @@ internal sealed class ScriptedLease(ILease inner) : ILease
         return RenewError is { } error ? error : await inner.Renew(grant, cancellationToken).ConfigureAwait(false);
     }
 
-    public async ValueTask<Result<LeaseGrant>> Reclaim(LeaseGrant expired, CancellationToken cancellationToken) =>
-        RenewError is { } error ? error : await inner.Reclaim(expired, cancellationToken).ConfigureAwait(false);
+    public async ValueTask<Result<LeaseGrant>> Reclaim(LeaseGrant expired, CancellationToken cancellationToken)
+    {
+        BeforeReclaim?.Invoke();
+        return RenewError is { } error ? error : await inner.Reclaim(expired, cancellationToken).ConfigureAwait(false);
+    }
 
     public ValueTask<Result<Unit>> Release(LeaseGrant grant, CancellationToken cancellationToken)
     {
         BeforeRelease?.Invoke();
         ReleasedWith = cancellationToken;
-        return inner.Release(grant, cancellationToken);
+        return ReleaseError is { } error ? ValueTask.FromResult<Result<Unit>>(error) : inner.Release(grant, cancellationToken);
     }
 
     public ValueTask<Result<LeaseRow?>> Read(CancellationToken cancellationToken) => inner.Read(cancellationToken);
