@@ -54,7 +54,7 @@ public interface IWorktreeInspector
     /// <summary>A process whose working folder is inside the worktree, for the release refusal.</summary>
     /// <param name="path">The worktree.</param>
     /// <param name="cancellationToken">Cancels the scan.</param>
-    /// <returns>A short description of the first one, or null when none is found (and always null where the process table can't be read).</returns>
+    /// <returns>A short description of the first one, or null when none is found. <see cref="WorktreeHolders.Unknown"/> when the look failed (macOS); null on a system with no look at all (see <see cref="SeesHolders"/>).</returns>
     public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken);
 
     /// <summary>The worktrees git lists for the repo, and the folders under '.claude/worktrees', that are not in <paramref name="tracked"/>. The main checkout is left out.</summary>

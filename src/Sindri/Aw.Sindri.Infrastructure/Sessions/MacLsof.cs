@@ -13,6 +13,37 @@ internal static class MacLsof
     internal static string? Cwd(string output) =>
         Records(output).Select(static r => r.Name).FirstOrDefault(static n => n is { Length: > 0 } && n[0] == '/');
 
+    /// <summary>The working folder of every process in "lsof -a -u UID -d cwd -F pcn".</summary>
+    /// <param name="output">lsof's output.</param>
+    /// <returns>One entry for each process whose folder lsof could read.</returns>
+    internal static IReadOnlyList<MacWorkingFolder> WorkingFolders(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        var found = new List<MacWorkingFolder>();
+        var pid = 0;
+        var command = string.Empty;
+        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            switch (line[0])
+            {
+                case 'p':
+                    pid = int.TryParse(line.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var read) ? read : 0;
+                    command = string.Empty;
+                    break;
+                case 'c':
+                    command = LsofText.Decode(line[1..]);
+                    break;
+                case 'n' when line.Length > 1 && line[1] == '/':
+                    found.Add(new MacWorkingFolder(pid, command, LsofText.Decode(line[1..])));
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        return found;
+    }
+
     /// <summary>The targets of the descriptors in "lsof -a -p PID -d 0-65535 -F ftdn": a file's path, and 'socket:[key]' for a unix socket (see <see cref="SocketKey"/>), the form a Linux descriptor link has.</summary>
     /// <param name="output">lsof's output.</param>
     /// <param name="limit">The most targets to keep.</param>

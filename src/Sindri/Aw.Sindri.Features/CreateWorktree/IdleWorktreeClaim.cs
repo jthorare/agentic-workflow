@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.CreateWorktree;
 /// A tree already on the branch is answered as it is, under the same base rule as a normal create. Null when none qualifies, the start can't be resolved or git refuses: the caller then makes a new tree as it always did.
 /// A tree a remove is deleting (issue 5497) is never taken, and asking for its branch again is SND-WT-007: the remove runs outside the command gate.
 /// It runs outside the command gate (issue 5975): the tree it takes is claimed for the switch, so a remove of it is refused meanwhile, and the record is written under the gate.
-/// The session bound to a tree is not read here: only a process working in its folder ('HeldBy', Linux only) keeps it.
+/// The session bound to a tree is not read here: only a process working in its folder ('HeldBy', Linux and macOS), or a look that failed, keeps it.
 /// </summary>
 internal sealed class IdleWorktreeClaim(ILaunchWorktrees worktrees, IWorktreeInspector inspector, TimeProvider clock, WorktreeCreateClaims claims)
 {

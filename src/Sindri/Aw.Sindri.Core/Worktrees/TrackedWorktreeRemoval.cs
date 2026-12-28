@@ -155,7 +155,7 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
     {
         if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
         {
-            return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}; end it first");
+            return Held(holder, worktree.Path);
         }
 
         var matchedMergedHead = await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false);
@@ -180,6 +180,10 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         var summary = removed.Error.Code == SindriErrors.WorktreeDirty.Code ? await inspector.StatusSummary(worktree.Path, CancellationToken.None).ConfigureAwait(false) : string.Empty;
         return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}{MoreLines(removed.Error.Message)}") : removed.Error;
     }
+
+    private static Error Held(string holder, string path) => SindriErrors.WorktreeInUse.With(string.Equals(holder, WorktreeHolders.Unknown, StringComparison.Ordinal)
+        ? $"{path} was left as it is: {holder}"
+        : $"{holder} still works in {path}; end it first");
 
     /// <summary>What a refusal says below its first line (an operation under way): a message that puts the status lines in its place keeps that.</summary>
     /// <param name="refusal">The refusal's message.</param>
