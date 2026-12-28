@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -21,7 +22,7 @@ public sealed partial class StopRollTests
     {
         var (phone, scroll, _, _) = Growing(width, height);
         using var shown = phone;
-        using var coast = new Coast(scroll.FindDescendantOfType<Avalonia.Controls.Presenters.ScrollContentPresenter>()!);
+        using var coast = new Coast(scroll.FindDescendantOfType<ScrollContentPresenter>()!);
         var first = BuiltRows(scroll);
 
         var row = RollOnto(phone, scroll, first);
@@ -45,7 +46,7 @@ public sealed partial class StopRollTests
     {
         var (phone, scroll, cards, panes) = Growing(width, height);
         using var shown = phone;
-        using var coast = new Coast(scroll.FindDescendantOfType<Avalonia.Controls.Presenters.ScrollContentPresenter>()!);
+        using var coast = new Coast(scroll.FindDescendantOfType<ScrollContentPresenter>()!);
         var first = BuiltRows(scroll);
         _ = RollOnto(phone, scroll, first);
 
