@@ -13,6 +13,9 @@ internal sealed partial class LinkSession
     private Computer? _wanted;
     private bool _away;
 
+    /// <summary>Gets or sets who is told that a call stopped because the phone couldn't save what has to be kept first.</summary>
+    internal Action<Computer>? NotSaved { get; set; }
+
     private Computer? Up => _up is { } up && IsUp(StateOf(up.Id)) ? up : null;
 
     // The current computer, unless its key is being removed.

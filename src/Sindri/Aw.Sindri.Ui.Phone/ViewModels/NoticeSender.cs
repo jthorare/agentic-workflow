@@ -218,13 +218,27 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
         }
 
         // Saved before the call: an answer that gets lost must not leave an address that nobody takes back.
-        if (address is not null)
+        if (address is not null && !Kept(id))
         {
-            book.NoteAddressGoes(id);
+            _faults[id] = NoticeFault.NotKept;
+            return;
         }
 
         var answer = await PushCalls.Send(ports.Sindri ?? RemoteSindri.Shared, forward, credential, address, ports.Clock).ConfigureAwait(true);
         Note(id, answer, given: address is not null);
+    }
+
+    private bool Kept(ComputerId id)
+    {
+        try
+        {
+            book.NoteAddressGoes(id);
+            return true;
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private void Note(ComputerId id, PushAnswer answer, bool given)

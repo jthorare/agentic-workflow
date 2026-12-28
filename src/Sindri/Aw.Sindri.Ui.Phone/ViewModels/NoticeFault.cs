@@ -11,4 +11,7 @@ internal enum NoticeFault
 
     /// <summary>The call didn't work.</summary>
     Failed,
+
+    /// <summary>The phone couldn't save that the computer gets the address, so it wasn't sent.</summary>
+    NotKept,
 }

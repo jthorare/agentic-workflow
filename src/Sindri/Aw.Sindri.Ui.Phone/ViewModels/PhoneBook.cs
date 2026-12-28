@@ -13,6 +13,7 @@ internal sealed class PhoneBook(IPhoneStore store)
 
     private readonly Lock _lock = new();
     private PhoneData _data = store.Load();
+    private bool _unsaved;   // a write failed, so the disk is behind what is held here
 
     /// <summary>Gets what is kept.</summary>
     internal PhoneData Data
@@ -57,7 +58,7 @@ internal sealed class PhoneBook(IPhoneStore store)
 
     /// <summary>This phone's key is about to be written to the computer, or its line is about to be shown: saved before that happens. Any thread.</summary>
     /// <param name="id">Which computer.</param>
-    internal void NoteKeyMayBeThere(ComputerId id) => Change(id, static saved => saved with { KeyMayBeThere = true });
+    internal void NoteKeyMayBeThere(ComputerId id) => Change(id, static saved => saved with { KeyMayBeThere = true }, mustHold: true);
 
     /// <summary>A password is about to go to the computer: saved before that happens. Any thread.</summary>
     /// <param name="id">Which computer.</param>
@@ -72,7 +73,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
-        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false }, mustHold: true);
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>
@@ -92,7 +93,7 @@ internal sealed class PhoneBook(IPhoneStore store)
         var next = change.Was is { } was ? With(saved, OnInstall(saved, was)) : saved;
         next = change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
         return next with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false };
-    });
+    }, mustHold: true);
 
     /// <summary>The computer itself said that this phone's key is gone.</summary>
     /// <param name="id">Which computer.</param>
@@ -136,7 +137,7 @@ internal sealed class PhoneBook(IPhoneStore store)
 
     /// <summary>This phone's address is about to go to a computer: saved before that happens.</summary>
     /// <param name="id">Which computer.</param>
-    internal void NoteAddressGoes(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = true });
+    internal void NoteAddressGoes(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = true }, mustHold: true);
 
     /// <summary>Saves whether the computer said, at this call, that it has the address.</summary>
     /// <param name="id">Which computer.</param>
@@ -164,7 +165,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     {
         lock (_lock)
         {
-            Save(_data with { LockOn = on, LockAfter = after });
+            Save(_data with { LockOn = on, LockAfter = after }, mustHold: true);
         }
     }
 
@@ -187,7 +188,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     {
         lock (_lock)
         {
-            if (Find(id) is { } saved && change(saved) is var next && next != saved)
+            if (Find(id) is { } saved && change(saved) is var next && (next != saved || _unsaved))
             {
                 Save(_data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] }, mustHold);
             }
@@ -195,16 +196,17 @@ internal sealed class PhoneBook(IPhoneStore store)
     }
 
     // why: most callers are a tap or the link's own word on the UI thread, where a throw ends the app. On a full disk the change holds in memory, and the next
-    // write that works takes all of it along.
+    // write that works takes all of it along. What must be on the disk before something goes out, or before the person is told it holds, is thrown instead.
     private void Save(PhoneData data, bool mustHold = false)
     {
         try
         {
             store.Save(data);
+            _unsaved = false;
         }
         catch (Exception failed) when (!mustHold && failed is IOException or UnauthorizedAccessException)
         {
-            // why: see above
+            _unsaved = true;   // why: see above
         }
 
         _data = data;

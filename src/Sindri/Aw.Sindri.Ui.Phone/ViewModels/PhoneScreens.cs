@@ -33,6 +33,7 @@ internal sealed partial class PhoneScreens
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside, OpenNotices);
         Notices = new NoticeSender(ports, book, session) { Listener = NoticesMoved };
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
+        _session.NotSaved = computer => ShowNotSaved(computer, () => TryAgain(computer));
         ShowComputers();
         _ = ShowNotices();
     }
