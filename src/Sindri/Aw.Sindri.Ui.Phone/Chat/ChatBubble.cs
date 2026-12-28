@@ -183,7 +183,6 @@ internal sealed partial class ChatBubble : ObservableObject
     internal void Say(string? mark, bool canRetry = false, bool doubtful = false)
     {
         (_mark, Caption, CanRetry) = (mark, Told(mark), canRetry);
-        OnChanged(nameof(CaptionSpoken));
         (IsDoubtful, _givenUp) = (doubtful, false);
         IsRefused = mark?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
         Offer();

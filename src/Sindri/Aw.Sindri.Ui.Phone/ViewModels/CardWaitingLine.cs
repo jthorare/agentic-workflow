@@ -12,8 +12,10 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed record CardWaitingLine(string Id, string Note, string? Text, string? From, bool CanTakeBack, PhoneCommand TakeBack)
 {
     /// <summary>Gets what a screen reader calls the button, so that two of them are told apart.</summary>
-    public string Spoken => !string.IsNullOrEmpty(Text) ? $"Take back: {Text}" : Number > 0 ? string.Create(CultureInfo.InvariantCulture, $"Take back, message {Number}") : "Take back";
+    public string Spoken => string.IsNullOrEmpty(Text) ? "Take back" + Which(", message ") : $"Take back: {Text}" + Which(", ");
 
-    /// <summary>Gets which of several waiting replies it is, counted from one; zero for the only one.</summary>
+    /// <summary>Gets which of several waiting replies it is, counted from one; zero for the only one of its text.</summary>
     public int Number { get; init; }
+
+    private string Which(string before) => Number > 0 ? before + Number.ToString(CultureInfo.InvariantCulture) : string.Empty;
 }

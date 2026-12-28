@@ -167,6 +167,15 @@ internal sealed partial class CardTalk
         }
     }
 
+    // two replies of the same text, or of none, would have "Take back" buttons of one name
+    private static IEnumerable<CardWaitingLine> Numbered(IEnumerable<CardWaitingLine> lines)
+    {
+        var all = lines.ToList();
+        return all.Select((line, at) => all.Count(l => Is(l.Text ?? string.Empty, line.Text ?? string.Empty)) is > 1
+            ? line with { Number = all.Take(at + 1).Count(l => Is(l.Text ?? string.Empty, line.Text ?? string.Empty)) }
+            : line);
+    }
+
     // why: a row that stays is not drawn again, so VoiceOver reads each sentence once
     private void Draw()
     {
@@ -175,7 +184,7 @@ internal sealed partial class CardTalk
         var before = _waiting.Count;
         var listed = Listed.ToList();
         _waiting.Follow(
-            [.. listed.Select((w, i) => Line(w) with { Number = listed.Count > 1 ? i + 1 : 0 })],
+            [.. Numbered(listed.Select(Line))],
             static l => string.Create(CultureInfo.InvariantCulture, $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}\n{l.Number}"));
         if (_waiting.Count != before)
         {

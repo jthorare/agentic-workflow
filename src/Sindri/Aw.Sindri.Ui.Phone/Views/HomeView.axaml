@@ -56,7 +56,7 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TabItem">
-            <Button Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Said}" AutomationProperties.HelpText="{Binding Badge}">
+            <v:TabButton Classes="phone tab" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Said}" AutomationProperties.HelpText="{Binding Badge}">
               <StackPanel Spacing="3">
                 <Panel Height="24">
                   <Path Classes="tab-icon" Data="{Binding Icon, Converter={x:Static v:HomeView.Drawing}}" />
@@ -66,7 +66,7 @@
                 </Panel>
                 <TextBlock Text="{Binding Label}" />
               </StackPanel>
-            </Button>
+            </v:TabButton>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
