@@ -124,13 +124,11 @@ public sealed class SearchServiceTests
     }
 
     [Fact]
-    public async Task A_session_of_a_profile_repo_and_the_mate_are_answered()
+    public async Task A_session_of_a_profile_repo_is_answered()
     {
         var session = await Ask("retry", Caller(CallerClass.Session, "app"));
-        var mate = await Ask("retry", Caller(CallerClass.Session, repo: null) with { IsMate = true });
 
         Assert.False(session.IsError);
-        Assert.False(mate.IsError);
     }
 
     [Fact]

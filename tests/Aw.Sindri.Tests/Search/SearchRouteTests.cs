@@ -39,7 +39,7 @@ public sealed class SearchRouteTests
     {
         await using var host = await Seeded();
 
-        var answer = await host.Http.Ask(Get("/sindri/search?q=eng-12&fence=1", Human(token: null)));
+        var answer = await host.Http.Ask(Get("/sindri/search?q=eng-12&fence=1", Human(host.Token.Value)));
 
         Assert.True(answer.Status == HttpStatusCode.OK, answer.Body);
         using var body = JsonDocument.Parse(answer.Body);

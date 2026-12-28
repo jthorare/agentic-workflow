@@ -75,6 +75,18 @@ public sealed class SearchVerbTests : IDisposable
     public void Nothing_found_says_so() => Assert.Equal("nothing found\n", SearchVerb.Text(new SearchResponse([], [], [])));
 
     [Fact]
+    public async Task A_text_over_the_limit_is_refused_before_it_is_sent()
+    {
+        using var api = new RoutedApi();
+
+        var code = await Run(api, terminal: true, ["search", new string('a', 501)]);
+
+        Assert.NotEqual(0, code);
+        Assert.Empty(api.Calls);
+        Assert.Contains("500", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task With_serve_down_it_says_why_and_asks_nothing()
     {
         using var api = new RoutedApi();
