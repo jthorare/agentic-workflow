@@ -11,6 +11,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
@@ -27,6 +28,7 @@ public sealed partial class CardReplyServiceTests
     [InlineData("readOnly", "dev@3:1", false)]
     [InlineData("", "other@1:1", true)]
     [InlineData("gone", "dev@3:1", true)]   // a repo the step reads left Sindri's settings
+    [InlineData("folderGone", "dev@3:1", true)]   // the folder of a repo the step reads is gone (#6964)
     public async Task Only_a_step_sindri_can_read_comes_back_by_itself(string limit, string run, bool held)
     {
         var slice = (await World.Start(_home.Path)).Slice;
@@ -35,7 +37,8 @@ public sealed partial class CardReplyServiceTests
         var config = new JsonObject { ["repo"] = "app", ["prompt"] = "go" };
         if (limit.Length > 0)
         {
-            config[limit == "readOnly" ? "readOnlyRepos" : "allowPush"] = limit == "readOnly" ? new JsonArray("web") : JsonValue.Create(limit == "push");
+            var reads = string.Equals(limit, "readOnly", StringComparison.Ordinal) || string.Equals(limit, "folderGone", StringComparison.Ordinal);
+            config[reads ? "readOnlyRepos" : "allowPush"] = reads ? new JsonArray("web") : JsonValue.Create(limit == "push");
         }
 
         if (limit == "gone")
@@ -54,15 +57,20 @@ public sealed partial class CardReplyServiceTests
         var views = new Launches();
         views.Rows.AddRange([first, again]);
 
-        var told = await new CardResumeGate(views, slice.Profiles, runs, workflows, new FakeRepoCheckouts()).Blocks(again, Token);
+        var told = await new CardResumeGate(views, slice.Profiles, runs, workflows, Checkouts(limit)).Blocks(again, Token);
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal(held, told.Value is not null);
         if (held)
         {
-            Assert.Contains(limit == "gone" ? "'nowhere' isn't in Sindri's settings" : "can't tell what settings", told.Value!.Note, StringComparison.Ordinal);
+            var why = limit switch { "gone" => "'nowhere' isn't in Sindri's settings", "folderGone" => "The folder /work/web is missing", _ => "can't tell what settings" };
+            Assert.Contains(why, told.Value!.Note, StringComparison.Ordinal);
         }
     }
+
+    // every folder is there, except the one the step reads in the folderGone case
+    private static FakeRepoCheckouts Checkouts(string limit) =>
+        string.Equals(limit, "folderGone", StringComparison.Ordinal) ? new FakeRepoCheckouts().Reaching("/work/web", FolderReach.Gone) : new FakeRepoCheckouts();
 
     // why: another tool's conversation can't be reopened, and without an id there is none to reopen
     [Theory]
