@@ -44,10 +44,11 @@ public sealed partial class SelectionBubbleTests
         window.Close();
     });
 
+    // why: a guard, not a proof of the repair: copy and paste from the bubble must stay with the box that was pressed
     [Theory]
     [InlineData(381, 678)]
     [InlineData(866, 669)]
-    public Task The_bubble_after_a_long_press_cuts_and_pastes_in_its_own_box(double width, double height) => OnUi(() =>
+    public Task Guard_the_bubble_after_a_long_press_still_cuts_and_pastes_in_its_own_box(double width, double height) => OnUi(() =>
     {
         var (window, first, second, bubble, mode) = Picked(width, height, "Host");
         var third = Named(window, "User");
@@ -129,6 +130,8 @@ public sealed partial class SelectionBubbleTests
         for (var turn = 0; !held && turn < 500; turn++)
         {
             RealTime.Sleep(TimeSpan.FromMilliseconds(10));
+            // why: a due timer is picked up after a job has run, and nothing else is queued here
+            Dispatcher.UIThread.Post(static () => { });
             Dispatcher.UIThread.RunJobs();
         }
 
