@@ -17,10 +17,10 @@
           <TextBlock Classes="eyebrow subtle" Text="{Binding Severity}" />
           <TextBlock Classes="caption" Text="{Binding Reason}" TextWrapping="Wrap" />
           <StackPanel Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowsDraft}">
-            <TextBlock Classes="eyebrow subtle" Text="{x:Static vm:Labels.ReviewCommentName}" />
+            <TextBlock Classes="eyebrow subtle" Text="{Binding CommentLabel}" />
             <TextBlock x:Name="ReviewFindingComment" Classes="caption" Text="{Binding Draft}" TextWrapping="Wrap" />
           </StackPanel>
-          <TextBox x:Name="ReviewFindingText" Text="{Binding Draft, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" IsVisible="{Binding IsEditing}" AutomationProperties.Name="{Binding FindingEditName}" />
+          <TextBox x:Name="ReviewFindingText" Text="{Binding Draft, Mode=TwoWay}" IsReadOnly="{Binding IsPosting}" AcceptsReturn="True" TextWrapping="Wrap" IsVisible="{Binding IsEditing}" AutomationProperties.Name="{Binding FindingEditName}" />
           <TextBlock x:Name="ReviewFindingWhy" Classes="caption subtle" Text="{Binding WhyNoPost}" TextWrapping="Wrap" IsVisible="{Binding HasWhyNoPost}" />
           <TextBlock x:Name="ReviewFindingNote" Classes="caption muted" Text="{Binding PostNote}" TextWrapping="Wrap" IsVisible="{Binding HasPostNote}" />
           <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}">

@@ -14,6 +14,7 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
     private string _head = string.Empty;
     private CancellationTokenSource? _work;
     private ReviewRunResult? _result;
+    private string _resultRun = string.Empty;
     private string _repo = string.Empty;
     private int _number;
 
@@ -133,9 +134,10 @@ internal sealed partial class ReviewFindingsViewModel(ISindriApi api, ReviewDiff
             return;
         }
 
-        if (string.Equals(run.Status, "succeeded", StringComparison.Ordinal) && ReviewRunResult.Read(run) is { } result)
+        // why: an ended run doesn't change, so a second read of it keeps the findings, with a comment being edited or posted
+        if (string.Equals(run.Status, "succeeded", StringComparison.Ordinal) && (_result is not null && string.Equals(run.Id, _resultRun, StringComparison.Ordinal) ? _result : ReviewRunResult.Read(run)) is { } result)
         {
-            _result = result;
+            (_result, _resultRun) = (result, run.Id);
             Draw(result);
             return;
         }

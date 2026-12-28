@@ -14,6 +14,7 @@ internal static partial class Labels
     public const string ReviewNoPostOlder = "Made for an older commit, so it can't be posted on a line. Run the review again.";
     public const string ReviewNoPostLine = "The change shows no line for this finding, so it can't be posted.";
     public const string ReviewUnsure = "Not sure it was posted, look on GitHub.";
+    public const string ReviewCommentPosted = "Comment posted";
     public const string ReviewCommentName = "Comment to post";
 
     internal static string ReviewNotPosted(string why) => why.StartsWith("Not posted", StringComparison.Ordinal) ? why : "Not posted: " + why;

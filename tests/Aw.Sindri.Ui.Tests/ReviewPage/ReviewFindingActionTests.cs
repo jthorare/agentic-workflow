@@ -200,6 +200,7 @@ public sealed class ReviewFindingActionTests
     [InlineData("a@b.com", "a@b.com")]
     [InlineData("a ` then @bob", "a ` then ``@bob``")]
     [InlineData("```\n@in\n```\n@out", "```\n@in\n```\n`@out`")]
+    [InlineData("The ` key fails.\n\nAsk @octocat about the ` key.", "The ` key fails.\n\nAsk ``@octocat`` about the ` key.")]
     public void A_mention_outside_code_is_quoted(string text, string quoted) =>
         Assert.Equal(quoted, ReviewMentions.Quoted(text));
 
@@ -264,6 +265,55 @@ public sealed class ReviewFindingActionTests
         await page.Findings.Post(Placed(page), Token);
 
         Assert.Equal(Labels.ReviewUnsure, Placed(page).PostNote);
+    }
+
+    [Fact]
+    public async Task The_words_stay_as_they_are_while_the_post_is_under_way()
+    {
+        Serve();
+        var page = await Opened();
+        var gate = _f.Server.ReviewFindingGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var post = page.Findings.Post(Placed(page), Token);
+        var during = Placed(page).IsPosting;
+        gate.SetResult();
+        await post;
+
+        Assert.True(during);
+        Assert.False(Placed(page).IsPosting);
+    }
+
+    [Theory]
+    [InlineData("""{"already":false}""", true)]
+    [InlineData("""{"already":true}""", false)]
+    public async Task After_a_reopen_a_posted_finding_shows_the_words_that_went_out_when_they_are_known(string answer, bool shown)
+    {
+        var finding = ReviewFindingsRun.Finding(File, 12, "issue", Why);
+        finding["comment"] = "The reviewer's words.";
+        ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: finding);
+        _f.Server.ReviewFindingAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, answer);
+        var page = await Opened();
+        Placed(page).Draft = "Said by me.";
+        await page.Findings.Post(Placed(page), Token);
+
+        var again = await Opened();
+
+        Assert.Equal(shown, Placed(again).ShowsDraft);
+        Assert.Equal(shown ? "Said by me." : "The reviewer's words.", Placed(again).Draft);
+    }
+
+    [Fact]
+    public async Task A_second_read_of_the_same_review_keeps_an_edited_comment()
+    {
+        Serve();
+        var page = await Opened();
+        Placed(page).Edit();
+        Placed(page).Draft = "Half written.";
+
+        page.Findings.Resume();
+        await page.Findings.Work;
+
+        Assert.Equal(("Half written.", true), (Placed(page).Draft, Placed(page).IsEditing));
     }
 
     private void Serve() => ReviewFindingsRun.Serve(_f.Server, "succeeded", findings: ReviewFindingsRun.Finding(File, 12, "issue", Why));

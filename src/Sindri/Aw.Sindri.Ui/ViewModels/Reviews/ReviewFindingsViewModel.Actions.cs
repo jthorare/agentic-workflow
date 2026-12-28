@@ -40,8 +40,9 @@ internal sealed partial class ReviewFindingsViewModel
             return;
         }
 
-        finding.Told(posted: true, told.Value.Already ? Labels.ReviewAlreadyPosted : Labels.ReviewPosted);
-        await Keep(pull, finding, Posted).ConfigureAwait(true);
+        var already = told.Value.Already;
+        finding.Told(posted: true, already ? Labels.ReviewAlreadyPosted : Labels.ReviewPosted, already);
+        await Keep(pull, finding, already ? Posted : $"{Posted}\n{send.Text.Trim()}").ConfigureAwait(true);
     }
 
     /// <summary>Folds the finding away.</summary>
@@ -128,7 +129,10 @@ internal sealed partial class ReviewFindingsViewModel
             var why = !current ? Labels.ReviewNoPostOlder : unplaced.Contains(finding) ? Labels.ReviewNoPostLine : string.Empty;
             finding.Stands(why);
             var mark = _marks.GetValueOrDefault(Stamp(finding));
-            finding.Marked(dismissed: string.Equals(mark, Dismissed, StringComparison.Ordinal), posted: string.Equals(mark, Posted, StringComparison.Ordinal));
+            // a posted mark is "posted", then a line break and the words that went out when they are known
+            var words = mark?.Split('\n', 2);
+            var posted = string.Equals(words?[0], Posted, StringComparison.Ordinal);
+            finding.Marked(dismissed: string.Equals(mark, Dismissed, StringComparison.Ordinal), posted, posted && words is [_, var sent] ? sent : null);
         }
     }
 }

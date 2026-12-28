@@ -25,7 +25,7 @@ internal static partial class ReviewMentions
         return before + mark + found.Value + mark + after;
     }
 
-    // a fence or a code span first, so what it holds is kept; then a backtick run with no partner; then a mention
-    [GeneratedRegex(@"~~~[\s\S]*?~~~|(?<ticks>(?<!`)`+(?!`))[\s\S]*?(?<!`)\k<ticks>(?!`)|(?<stray>`+)|(?<![A-Za-z0-9./])@(?<name>[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]*[A-Za-z0-9_-])?)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    // a fence or a code span first, so what it holds is kept (a span of one or two backticks ends with its paragraph, as on GitHub); then a backtick run with no partner; then a mention
+    [GeneratedRegex(@"~~~[\s\S]*?~~~|(?<fence>(?<!`)```+(?!`))[\s\S]*?(?<!`)\k<fence>(?!`)|(?<ticks>(?<!`)``?(?!`))((?!\r?\n[ \t]*\r?\n)[\s\S])*?(?<!`)\k<ticks>(?!`)|(?<stray>`+)|(?<![A-Za-z0-9./])@(?<name>[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]*[A-Za-z0-9_-])?)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Pattern { get; }
 }
