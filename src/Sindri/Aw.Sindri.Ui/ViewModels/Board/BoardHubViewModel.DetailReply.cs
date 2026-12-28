@@ -292,6 +292,6 @@ internal sealed partial class BoardHubViewModel
         FollowTerminal();
         RailChanged();
         Changed(nameof(WaitingReplies), nameof(HasWaitingReplies), nameof(ShowReply), nameof(ReplyDraft), nameof(ReplyHistoryText), nameof(HasReplyHistory), nameof(ReplyStatusText), nameof(CanSendReply), nameof(CanReleaseReply),
-        nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput));
+        nameof(HasReplyQuestion), nameof(ReplyQuestionText), nameof(ReplyObservedText), nameof(HasReplyObserved), nameof(ReplyChoices), nameof(ShowReplyInput), nameof(ShowReleaseRow), nameof(ReleaseText));
     }
 }

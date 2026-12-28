@@ -40,6 +40,12 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True when the reply box is offered: a card with choices is answered by its buttons alone.</summary>
     public bool ShowReplyInput => ReplyChoices.Count == 0 || _replyDetail?.Reply?.FreeText == true;
 
+    /// <summary>True when an uncertain send has no box to be released from, as under a live terminal (#5956).</summary>
+    public bool ShowReleaseRow => CanReleaseReply && !(ShowReply && ShowReplyInput);
+
+    /// <summary>The server's words about the uncertain send.</summary>
+    public string ReleaseText => BoardText.Clean(_replyDetail?.Reply?.Reason ?? string.Empty);
+
     /// <summary>Answers the question with one of its choices.</summary>
     internal async Task ChooseReply(CardReplyChoice choice, CancellationToken cancellationToken)
     {

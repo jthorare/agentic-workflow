@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -124,6 +125,29 @@ public sealed class BoardCardTerminalOnlyTests
                 FrameFile.Save(window, frame);
             }
 
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(true, "card-reply-uncertain")]
+    [InlineData(false, "card-reply-uncertain-no-terminal")]
+    public Task An_uncertain_send_can_be_released_and_no_box_opens_under_a_live_terminal(bool live, string frame)
+    {
+        var reply = Reply("terminal") with
+        {
+            Reply = new CardReplyStateView("uncertain", PendingReplyId: "req_1", Reason: "A message may not have arrived. Check the agent's terminal, then release it."),
+        };
+
+        return OnPanel(live ? Live : Quiet, reply, frame, (window, panel, _) =>
+        {
+            Assert.Equal((live, !live, !live), (Named<Grid>(panel, "DetailReleaseRow").IsEffectivelyVisible,
+                Named<StackPanel>(panel, "DetailReplySection").IsEffectivelyVisible, Named<TextBox>(panel, "DetailReplyBox").IsEffectivelyVisible));
+
+            Named<Button>(panel, live ? "DetailReleaseOnly" : "DetailReplyRelease").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle(window);
+
+            Assert.Equal(["req_1"], _server.ReleasedReplies, StringComparer.Ordinal);
             return Task.CompletedTask;
         });
     }

@@ -397,8 +397,14 @@ internal sealed partial class FakeSindriApi
 
     internal Error? ReplyError { get; set; }
 
-    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
+    /// <summary>The uncertain sends that were freed.</summary>
+    internal List<string> ReleasedReplies { get; } = [];
+
+    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken)
+    {
+        ReleasedReplies.Add(body.ReplyId);
+        return Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
+    }
 
     internal List<CardWakeBody> Woken { get; } = [];
 
