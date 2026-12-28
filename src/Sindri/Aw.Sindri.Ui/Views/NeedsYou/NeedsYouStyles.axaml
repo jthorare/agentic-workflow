@@ -192,7 +192,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
   </Style>
   <Style Selector="Button.bar-button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Brush.PrimaryHover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimaryHoverFill}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
   </Style>
   <Style Selector="Button.bar-button.asking, Button.bar-button.primary.asking">
