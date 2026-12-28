@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -18,13 +19,16 @@ public sealed partial class MateChatOlderViewTests
     private const int NearRows = 40;
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(0.5)]
-    [InlineData(1)]
-    public Task A_change_of_the_text_size_measures_as_few_rows_of_500_as_of_20(double place) => OnUi(() => WithTextSize(() =>
+    [InlineData(false, 0)]
+    [InlineData(false, 0.5)]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    [InlineData(true, 0.5)]
+    [InlineData(true, 1)]
+    public Task A_change_of_the_text_size_measures_as_few_rows_of_500_as_of_20(bool open, double place) => OnUi(() => WithTextSize(() =>
     {
-        var few = Measured(20, place);
-        var many = Measured(500, place);
+        var few = Measured(open, 20, place);
+        var many = Measured(open, 500, place);
 
         Assert.InRange(few, 1, 20);
         Assert.InRange(many, 1, Math.Min(NearRows, few + 5));
@@ -44,28 +48,33 @@ public sealed partial class MateChatOlderViewTests
         chat.Shown(on: true);
         var window = Opened(Closed, chat);
         ToTop(window);
-        var before = Layouts(window);
+        var (before, captions) = (Layouts(window), Captions(window));
         Assert.Equal(500, before.Count);
 
         TextSize(1.5);
 
         Assert.InRange(Changed(before, Layouts(window)), 1, NearRows);
+        Assert.InRange(Changed(captions, Captions(window)), 1, NearRows);
         window.Close();
     }));
 
     [Theory]
-    [InlineData(0, 1, 1.5)]
-    [InlineData(0.5, 1, 1.5)]
-    [InlineData(1, 1, 1.5)]
-    [InlineData(0, 1.5, 1)]
-    [InlineData(0.5, 1.5, 1)]
-    [InlineData(1, 1.5, 1)]
-    public Task A_change_of_the_text_size_keeps_the_read_row_with_true_heights(double place, double from, double to) => OnUi(() => WithTextSize(() =>
+    [InlineData(false, 0, 1, 1.5)]
+    [InlineData(false, 0.5, 1, 1.5)]
+    [InlineData(false, 1, 1, 1.5)]
+    [InlineData(false, 0, 1.5, 1)]
+    [InlineData(false, 0.5, 1.5, 1)]
+    [InlineData(false, 1, 1.5, 1)]
+    [InlineData(true, 0, 1, 1.5)]
+    [InlineData(true, 0.5, 1, 1.5)]
+    [InlineData(true, 1, 1, 1.5)]
+    [InlineData(true, 0.5, 1.5, 1)]
+    public Task A_change_of_the_text_size_keeps_the_read_row_with_true_heights(bool open, double place, double from, double to) => OnUi(() => WithTextSize(() =>
     {
         TextSize(to);
-        var truth = Heights(open: false, 150);
+        var truth = Heights(open, 150);
         TextSize(from);
-        var window = At(150, place);
+        var window = At(open, 150, place);
         var (row, share) = Edge(window);
 
         TextSize(to);
@@ -81,26 +90,27 @@ public sealed partial class MateChatOlderViewTests
     [InlineData(1)]
     public Task Two_changes_of_the_text_size_in_a_row_keep_the_read_row(double place) => OnUi(() => WithTextSize(() =>
     {
+        var atOne = Heights(open: false, 150);
         TextSize(1.3);
-        var truth = Heights(open: false, 150);
+        var atMore = Heights(open: false, 150);
         TextSize(1);
-        var window = At(150, place);
+        var window = At(open: false, 150, place);
         var (row, share) = Edge(window);
 
         TextSize(1.5);
         TextSize(1.3);
 
         AssertKept(window, place, row, share);
-        AssertTrue(window, truth);
+        AssertTrue(window, atMore);
 
         // why: two in one job, with no layout between them
         var resources = Application.Current!.Resources;
         PhoneTextScale.Apply(resources, 1.5);
-        PhoneTextScale.Apply(resources, 1.3);
+        PhoneTextScale.Apply(resources, 1);
         Dispatcher.UIThread.RunJobs();
 
         AssertKept(window, place, row, share);
-        AssertTrue(window, truth);
+        AssertTrue(window, atOne);
         window.Close();
     }));
 
@@ -112,7 +122,7 @@ public sealed partial class MateChatOlderViewTests
         TextSize(to);
         var truth = Heights(open: false, 150);
         TextSize(from);
-        var window = At(150, 0.5);
+        var window = At(open: false, 150, 0.5);
         TextSize(to);
         var scroll = Scroll(window);
 
@@ -153,30 +163,38 @@ public sealed partial class MateChatOlderViewTests
     }
 
     // A view with every row built, read at a share of the way down: 0 is the top, 1 the end.
-    private static Window At(int count, double place)
+    private static Window At(bool open, int count, double place)
     {
-        var (window, _) = Built(open: false, count);
+        var (window, _) = Built(open, count);
         ScrollTo(window, place * (Scroll(window).Extent.Height - Scroll(window).Viewport.Height));
         return window;
     }
 
     // How many messages were laid out again when the text grew.
-    private static int Measured(int count, double place)
+    private static int Measured(bool open, int count, double place)
     {
         TextSize(1);
-        var window = At(count, place);
-        var before = Layouts(window);
+        var window = At(open, count, place);
+        var (before, captions) = (Layouts(window), Captions(window));
         Assert.Equal(count, before.Count);
 
         TextSize(1.5);
 
-        var changed = Changed(before, Layouts(window));
+        var changed = Math.Max(Changed(before, Layouts(window)), Changed(captions, Captions(window)));
         Assert.All(Visible(window), static row => Assert.All(
             row.GetVisualDescendants().OfType<SelectableTextBlock>(),
             static text => Assert.Equal(25.5, text.FontSize)));
         window.Close();
         return changed;
     }
+
+    // The small line under each message, which a change must reach as rarely as its words.
+    private static Dictionary<object, TextLayout> Captions(Window window) => Talk(window).GetRealizedContainers()
+        .Where(static c => c.DataContext is ChatBubble)
+        .ToDictionary(static c => c.DataContext!, static c => Caption(c).TextLayout);
+
+    private static TextBlock Caption(Control row) => row.GetVisualDescendants().OfType<TextBlock>()
+        .Single(static t => t.Classes.Contains("phone-caption") && t.Parent is StackPanel message && message.Classes.Contains("message"));
 
     private static void AssertKept(Window window, double place, object? row, double share)
     {
