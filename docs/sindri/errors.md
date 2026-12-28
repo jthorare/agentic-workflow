@@ -55,14 +55,14 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-CONTEXT-031` | A map file or review file can't be used: bad path, too large, unreadable, a bad entry or an unlisted repo. Nothing changed. | Correct what the message names, then import or apply the file again. |
 | `SND-CONTEXT-034` | The map file changed after you confirmed its hash. Nothing was written. | Run `sindri context map import <file>` again and confirm the new hash. |
 | `SND-CONTEXT-037` | The name matches several nodes of the map. | Ask again with one of the keys that the message lists. |
-| `SND-CONTEXT-040` | Another heavy job held the lock too long, or the lock can't be used, so the map build didn't run. | Wait for the job that the message names, then run the build again. `sindri doctor` shows the holder. |
+| `SND-CONTEXT-040` | Another heavy job held the lock too long, or the lock can't be used, so the backtest or the map check didn't run. | Wait for the job that the message names, then run the same command again. `sindri doctor` shows the holder. |
 | `SND-CONTEXT-042` | Labeling is off or over its token cap, or no agent CLI gave an answer it can use. | Read the message. Turn on `context.labeling.enabled`, raise `maxTokens` or `maxTokensPerSync` there, or check the agent CLI. |
 | `SND-CONTEXT-044` | There is no draft map. | Run `sindri context map build` or `sindri context map propose <file>`, or leave out `--draft`. |
 | `SND-CONTEXT-046` | The draft can't become the current map: there is none, it has undecided items, or it changed meanwhile. | Run `sindri context map review` and decide the items, then run `sindri context map promote` again. |
 | `SND-CONTEXT-047` | A review decision or an undo names something that isn't there, is already undone or doesn't fit. | List again with `sindri context map review --list`, or `--history` for an undo. |
 | `SND-CONTEXT-056` | A sync of that source is running, so Sindri didn't start another one or change the source. | Wait for it to end. `sindri context sources status` shows it. |
 | `SND-CONTEXT-059` | A sync reached its time cap and stopped partway. It keeps what it read. | Nothing to do: the next run continues. `sindri context sources sync` starts one now. |
-| `SND-CONTEXT-070` | The profile's Linear address is neither Linear's API host nor an allowed loopback address. | Correct `context.sources.linear.url`, or remove the key to use Linear's own address. |
+| `SND-CONTEXT-070` | The profile's Linear address is malformed or not allowed, or a loopback address has a token that isn't `env:` or `file:`. | Correct what the message names under `context.sources.linear`, or remove `url` to use Linear's own address. |
 | `SND-CONTEXT-071` | Linear refused the key: it is missing, revoked or lacks read access. | Create a read-only personal API key and store it behind `context.sources.linear.token`. |
 | `SND-CONTEXT-072` | Linear's answer was incomplete or had a shape that this build doesn't know. | Sync again. If it repeats, report the message. |
 | `SND-CONTEXT-105` | You asked for a concept, and no map is built. | Run `sindri context map build`, then ask again. |
