@@ -35,7 +35,14 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     /// <summary>Gets a value indicating whether the oldest messages were let go.</summary>
     internal bool LetGo { get; private set; }
 
-    private int Held => All.OfType<ChatBubble>().Count() - _open.Count;
+    /// <summary>Gets how many times a message was looked at to count the messages.</summary>
+    internal int LinesCounted { get; private set; }
+
+    private int Held => All.OfType<ChatBubble>().Count(_ =>
+    {
+        LinesCounted++;
+        return true;
+    }) - _open.Count;
 
     /// <summary>Gets a value indicating whether a message of yours should turn up in the transcript any moment.</summary>
     internal bool Expects => _open.Exists(b => clock.GetUtcNow() - b.LastTried < _soon);

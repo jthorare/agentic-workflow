@@ -52,6 +52,9 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     /// <summary>Gets or sets how many items are built at a time; the taller they are, the fewer.</summary>
     public int Step { get; set; } = 20;
 
+    /// <summary>Gets how many times the whole list was gone through.</summary>
+    internal int Passes { get; private set; }
+
     /// <summary>Gets or sets what makes two items the same one.</summary>
     internal Func<object, string> KeyOf { get; set; } = static _ => string.Empty;
 
@@ -67,6 +70,7 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     // Builds as far as the picked item and the one being read, which may be further down than what was built.
     internal void Sync()
     {
+        Passes++;
         var count = 0;
         var needed = 0;
         foreach (var item in _items ?? [])
