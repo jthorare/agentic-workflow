@@ -7,6 +7,7 @@ internal sealed partial class BoardCardViewModel
 {
     private (string Notes, string Priority, string Due, string Labels) _saved = (string.Empty, "None", string.Empty, string.Empty);
     private string _savedTitle = string.Empty;
+    private SetBoardCardDetailsBody? _waiting;
 
     /// <summary>The title as it is being edited.</summary>
     public string TitleText { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
@@ -42,22 +43,63 @@ internal sealed partial class BoardCardViewModel
     /// <summary>Shows why a save failed on the card.</summary>
     internal void ShowProblem(string text) => NoteText = text;
 
-    /// <summary>What was typed and not yet saved, or null.</summary>
-    internal SetBoardCardDetailsBody? UnsavedDetails(string card)
+    /// <summary>The fields on their way to Sindri, or null. A card sends one save at a time.</summary>
+    internal SetBoardCardDetailsBody? Sending { get; set; }
+
+    /// <summary>The request of the last save, done or not, for the quit to wait for.</summary>
+    internal Task OnItsWay { get; set; } = Task.CompletedTask;
+
+    /// <summary>True while a read is put into the boxes. They change one by one, so nothing is saved from them then.</summary>
+    internal bool IsDrawing { get; private set; }
+
+    // why: the newest value of a field is what Sindri will have, so only what differs from it is news
+    private string KnownTitle => Newest(_waiting?.Title, Sending?.Title, _savedTitle);
+
+    /// <summary>Puts what was typed in line to be sent. A newer value of a field takes the place of the one that waits.</summary>
+    internal void LineUp(string card)
     {
-        var body = new SetBoardCardDetailsBody(card, Unsaved(Notes, _saved.Notes), Unsaved(Priority, _saved.Priority), Unsaved(DueText, _saved.Due), Unsaved(LabelsText, _saved.Labels));
-        return body is { Notes: null, Priority: null, Due: null, Labels: null } ? null : body;
+        var waiting = _waiting ?? Nothing(card);
+        var sending = Sending ?? Nothing(card);
+        var title = string.IsNullOrWhiteSpace(TitleText) ? null : TitleText;
+        _waiting = new(
+            card,
+            InLine(Notes, waiting.Notes, sending.Notes, _saved.Notes),
+            InLine(Priority, waiting.Priority, sending.Priority, _saved.Priority),
+            InLine(DueText, waiting.Due, sending.Due, _saved.Due),
+            InLine(LabelsText, waiting.Labels, sending.Labels, _saved.Labels),
+            Title: InLine(title, waiting.Title, sending.Title, _savedTitle));
     }
 
-    /// <summary>A new title waiting to be sent, or null. It goes by itself, so a refused one never holds back the other fields.</summary>
-    internal SetBoardCardDetailsBody? UnsavedTitle(string card) =>
-        string.IsNullOrWhiteSpace(TitleText) || Unsaved(TitleText, KnownTitle) is not { } title ? null : new(card, Notes: null, Priority: null, Due: null, Labels: null, Title: title);
+    /// <summary>Takes the waiting title out of the line, or null. It goes by itself, so a refused one never holds back the other fields.</summary>
+    internal SetBoardCardDetailsBody? TakeTitle()
+    {
+        if (_waiting is not { Title: { } title } waiting)
+        {
+            return null;
+        }
 
-    /// <summary>The title on its way to Sindri, or null.</summary>
-    internal string? SendingTitle { get; set; }
+        _waiting = waiting with { Title = null };
+        return Unsaved(title, Sending?.Title ?? _savedTitle) is null ? null : new(waiting.Card, Notes: null, Priority: null, Due: null, Labels: null, Title: title);
+    }
 
-    // why: a title on its way is what Sindri will have, so going back to the older one would send it again
-    private string KnownTitle => SendingTitle ?? _savedTitle;
+    /// <summary>Takes the other waiting fields out of the line, or null when Sindri has them all.</summary>
+    internal SetBoardCardDetailsBody? TakeDetails()
+    {
+        if (_waiting is not { } waiting)
+        {
+            return null;
+        }
+
+        _waiting = waiting with { Notes = null, Priority = null, Due = null, Labels = null };
+        var sending = Sending ?? Nothing(waiting.Card);
+        var body = new SetBoardCardDetailsBody(
+            waiting.Card,
+            News(waiting.Notes, sending.Notes, _saved.Notes),
+            News(waiting.Priority, sending.Priority, _saved.Priority),
+            News(waiting.Due, sending.Due, _saved.Due),
+            News(waiting.Labels, sending.Labels, _saved.Labels));
+        return body is { Notes: null, Priority: null, Due: null, Labels: null } ? null : body;
+    }
 
     /// <summary>Puts the title Sindri has, or is being sent, back in the box.</summary>
     internal void RestoreTitle() => TitleText = KnownTitle;
@@ -70,47 +112,56 @@ internal sealed partial class BoardCardViewModel
         NotesStateChanged();
     }
 
-    // a field with unsaved typing keeps it
+    // why: what is saved is set last, so a redraw that throws part way does not make the boxes it missed look typed
     private void DrawDetails(BoardCardRowView row)
     {
         var served = (Notes: row.Notes ?? string.Empty, Priority: row.Priority ?? "None", Due: row.Due ?? string.Empty, Labels: row.Labels ?? string.Empty);
-        var was = _saved;
-        _saved = served;
-        if (string.Equals(Notes, was.Notes, StringComparison.Ordinal))
+        var title = BoardText.Clean(row.Title);
+        IsDrawing = true;
+        try
         {
-            Notes = served.Notes;
+            DrawBoxes(served);
+            DrawTitle(row, title);
+            (_saved, _savedTitle) = (served, title);
+        }
+        finally
+        {
+            IsDrawing = false;
         }
 
-        if (string.Equals(Priority, was.Priority, StringComparison.Ordinal))
-        {
-            Priority = served.Priority;
-        }
-
-        if (string.Equals(DueText, was.Due, StringComparison.Ordinal))
-        {
-            DueText = served.Due;
-        }
-
-        if (string.Equals(LabelsText, was.Labels, StringComparison.Ordinal))
-        {
-            LabelsText = served.Labels;
-        }
-
-        DrawTitle(row);
         NotesStateChanged();
     }
 
-    private void DrawTitle(BoardCardRowView row)
+    private void DrawBoxes((string Notes, string Priority, string Due, string Labels) served)
+    {
+        var waiting = _waiting ?? Nothing(string.Empty);
+        var sending = Sending ?? Nothing(string.Empty);
+        Notes = Redrawn(Notes, _saved.Notes, served.Notes, waiting.Notes ?? sending.Notes);
+        Priority = Redrawn(Priority, _saved.Priority, served.Priority, waiting.Priority ?? sending.Priority);
+        DueText = Redrawn(DueText, _saved.Due, served.Due, waiting.Due ?? sending.Due);
+        LabelsText = Redrawn(LabelsText, _saved.Labels, served.Labels, waiting.Labels ?? sending.Labels);
+    }
+
+    private void DrawTitle(BoardCardRowView row, string title)
     {
         IsTitleFromIssue = string.Equals(row.Source?.Kind, "linear", StringComparison.Ordinal);
-        var title = BoardText.Clean(row.Title);
-        if (string.Equals(TitleText, _savedTitle, StringComparison.Ordinal))
-        {
-            TitleText = title;
-        }
-
-        _savedTitle = title;
+        TitleText = Redrawn(TitleText, _savedTitle, title, _waiting?.Title ?? Sending?.Title);
     }
+
+    // a box with unsaved typing, or whose field waits or is on its way, keeps what it holds
+    private static string Redrawn(string box, string was, string served, string? pending) =>
+        pending is null && string.Equals(box, was, StringComparison.Ordinal) ? served : box;
+
+    private static SetBoardCardDetailsBody Nothing(string card) => new(card, Notes: null, Priority: null, Due: null, Labels: null);
+
+    // the value Sindri will have
+    private static string Newest(string? waiting, string? sending, string saved) => waiting ?? sending ?? saved;
+
+    // what stays in line for a field: the typed value when it is news, else the one that waits
+    private static string? InLine(string? typed, string? waiting, string? sending, string saved) => Unsaved(typed, Newest(waiting, sending, saved)) ?? waiting;
+
+    // the waiting value, unless Sindri has it or is being sent it
+    private static string? News(string? waiting, string? sending, string saved) => Unsaved(waiting, sending ?? saved);
 
     private void NotesStateChanged()
     {
@@ -119,5 +170,5 @@ internal sealed partial class BoardCardViewModel
         OnChanged(nameof(NotesStateText));
     }
 
-    private static string? Unsaved(string typed, string saved) => string.Equals(typed, saved, StringComparison.Ordinal) ? null : typed;
+    private static string? Unsaved(string? typed, string saved) => string.Equals(typed, saved, StringComparison.Ordinal) ? null : typed;
 }
