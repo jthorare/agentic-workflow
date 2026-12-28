@@ -188,4 +188,51 @@ public sealed partial class SessionTabTests
 
         Assert.False(page.Chat.Lines.OfType<ChatBubble>().Last().CanDismiss);
     });
+
+    // why: a match with the earlier one would take the second away, and its "Try again" with it
+    [Fact]
+    public Task The_same_words_from_a_minute_before_do_not_settle_a_kept_one() => OnUi(async () =>
+    {
+        _computer.Now = View("idle", Said(1, "you", "go on") with { At = _clock.GetUtcNow().AddMinutes(-1) });
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        await Say(Page(), "go on");
+
+        var bubble = Page().Chat.Lines.OfType<ChatBubble>().Last();
+
+        Assert.True(bubble.CanRetry);
+        Assert.Equal("go on", Assert.Single(_computer.Kept!.Messages).Text);
+    });
+
+    [Fact]
+    public Task A_lost_retry_of_an_uncertain_one_can_still_be_taken_away_also_after_a_restart() => OnUi(async () =>
+    {
+        _computer.Answer = static b => new MateMessageResult(b.Id, "uncertain");
+        var first = Page();
+        await Say(first, "go on");
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        var bubble = first.Chat.Lines.OfType<ChatBubble>().Last();
+
+        await bubble.Retry.Run();
+
+        Assert.True(bubble is { CanDismiss: true, CanRetry: true });
+        first.Dispose();
+        Assert.True(Page().Chat.Lines.OfType<ChatBubble>().Last() is { CanDismiss: true, CanRetry: true });
+    });
+
+    [Fact]
+    public Task One_that_an_older_page_holds_leaves_the_kept_file() => OnUi(async () =>
+    {
+        _computer.Now = new SessionRead(new MateMessagesView("a", "idle", [Said(10, "mate", "Later.")], Earlier: true));
+        var page = Page();
+        _computer.Now = View("idle", Said(10, "mate", "Later."));
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        await Say(page, "go on");
+        _ = Assert.Single(_computer.Kept!.Messages);
+        _computer.Older = new MateMessagesView("a", "idle", [Said(2, "you", "go on") with { At = _clock.GetUtcNow() }]);
+
+        await page.Chat.LoadOlder();
+
+        Assert.Empty(_computer.Kept!.Messages);
+        Assert.Null(page.BoxLine);
+    });
 }
