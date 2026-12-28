@@ -428,6 +428,21 @@ internal sealed partial class FakeSindriApi
         return Wake?.Invoke(body) ?? Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
     }
 
+    internal CardMergeView? MergeLook { get; set; }
+
+    internal List<CardMergeBody> Merged { get; } = [];
+
+    public Task<Result<CardMergeView>> GetCardMerge(Uri api, string card, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<CardMergeView>>(MergeLook ?? new CardMergeView("acme/api#1", "0123456789abcdef0123456789abcdef01234567", "approved", Checks: "Passing", Base: "main"));
+
+    internal bool MergeAlready { get; set; }
+
+    public Task<Result<CardMergeResult>> MergeBoardCard(Uri api, CardMergeBody body, CancellationToken cancellationToken)
+    {
+        Merged.Add(body);
+        return Task.FromResult<Result<CardMergeResult>>(new CardMergeResult(body.Pull, body.Head, MergeAlready));
+    }
+
     /// <summary>The pictures kept for a card, in order.</summary>
     internal List<(string Card, byte[] Png)> KeptPictures { get; } = [];
 

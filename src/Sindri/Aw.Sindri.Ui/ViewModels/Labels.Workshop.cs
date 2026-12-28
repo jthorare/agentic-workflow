@@ -103,6 +103,12 @@ internal static partial class Labels
     /// <returns>The sentences.</returns>
     internal static string WorkshopFailedText(string? reason) => string.IsNullOrWhiteSpace(reason) ? WorkshopNext : $"{reason.Trim().TrimEnd('.')}. {WorkshopNext}";
 
+    // the commands that start a repo's app (issue 7047)
+    private static Dictionary<string, string> WorkshopActions() => new(StringComparer.Ordinal)
+    {
+        ["ApproveWorkshop"] = "Approve how the app starts",
+    };
+
     // A mailto: link has a host too, but it names no site.
     private static bool NamesSite(Uri address) => address.Host.Length > 0 && address.AbsoluteUri.Contains("://", StringComparison.Ordinal);
 }
