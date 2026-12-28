@@ -33,7 +33,7 @@ internal sealed class StartRig : IDisposable
 
     public SliceHarness Base { get; } = new();
 
-    public FakeSessionHost Host { get; } = new();
+    public FakeSessionHost Host { get; } = new() { AnswersPresence = true };
 
     public FakeStartChecks Checks { get; } = new();
 
