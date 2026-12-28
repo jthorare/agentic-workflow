@@ -42,11 +42,7 @@ public sealed class GraphPauseTests
     {
         var arrivals = new ActivityArrivals();
         await using var rig = await RestartableRig(arrivals);
-        var workflow = await rig.Define(GraphRig.Spec("queue",
-            [GraphRig.Node("start", "manual"), GraphRig.Node("busy", "hold"), GraphRig.Node("after", "echo")],
-            [GraphRig.Edge("start", "busy"), GraphRig.Edge("busy", "after")]));
-        var started = await rig.Trigger(workflow, 1, GraphConcurrency.Queue);
-        await rig.Blocks.Entered.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+        var started = await Busy(rig);
         var old = Pause(rig);
         var waits = arrivals.Next("GraphRecordNode", static () => { });
         rig.Blocks.Release();
@@ -54,9 +50,10 @@ public sealed class GraphPauseTests
 
         var stopped = await StopsInPause(rig, old);
         Assert.True(stopped, "the worker had not stopped after 5 seconds");
-        var run = await rig.Final(started.RunId);
+        var run = await rig.Final(started);
 
         Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
+        await EachNodeIsRecordedOnce(rig, started);
     }
 
     [Fact]
@@ -64,11 +61,7 @@ public sealed class GraphPauseTests
     {
         var arrivals = new ActivityArrivals();
         await using var rig = await RestartableRig(arrivals);
-        var workflow = await rig.Define(GraphRig.Spec("queue",
-            [GraphRig.Node("start", "manual"), GraphRig.Node("busy", "hold"), GraphRig.Node("after", "echo")],
-            [GraphRig.Edge("start", "busy"), GraphRig.Edge("busy", "after")]));
-        var started = await rig.Trigger(workflow, 1, GraphConcurrency.Queue);
-        await rig.Blocks.Entered.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+        var started = await Busy(rig);
         LeaseGrant? old = null;
         var waits = arrivals.Next("GraphRunBlock", () => old = Pause(rig));
         rig.Blocks.Release();
@@ -76,10 +69,93 @@ public sealed class GraphPauseTests
 
         var stopped = await StopsInPause(rig, old!);
         Assert.True(stopped, "the worker had not stopped after 5 seconds");
-        var run = await rig.Final(started.RunId);
+        var run = await rig.Final(started);
 
         Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
+        await EachNodeIsRecordedOnce(rig, started);
         _ = Assert.Single(rig.Blocks.Log, line => line.EndsWith("/after", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_record_that_a_pause_and_a_stop_met_halfway_is_whole_after_the_next_start()
+    {
+        var arrivals = new ActivityArrivals();
+        await using var rig = await RestartableRig(arrivals);
+        var started = await Busy(rig);
+        var halfway = new TaskCompletionSource<LeaseGrant>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.RunFaults.FailWhen = c =>
+        {
+            if (c.Op == RunOp.RecordNodeRun && !halfway.Task.IsCompleted)
+            {
+                _ = halfway.TrySetResult(Pause(rig));   // the node's row is written after this, its event is refused
+            }
+
+            return false;
+        };
+        rig.Blocks.Release();
+        var old = await halfway.Task.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+
+        Assert.True(await StopsInPause(rig, old), "the worker had not stopped after 5 seconds");
+        var run = await rig.Final(started);
+
+        Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
+        await EachNodeIsRecordedOnce(rig, started);
+    }
+
+    [Fact]
+    public async Task A_stop_in_the_last_attempt_of_a_record_does_not_lose_it()
+    {
+        const int Attempts = 10;
+        var arrivals = new ActivityArrivals();
+        await using var rig = await RestartableRig(arrivals);
+        var started = await Busy(rig);
+        var refused = 0;
+        LeaseGrant? old = null;
+        var last = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.RunFaults.FailWhen = c =>
+        {
+            if (c.Op != RunOp.RecordNodeRun || refused == Attempts - 1)
+            {
+                return false;
+            }
+
+            if (++refused == Attempts - 1)
+            {
+                last.SetResult(arrivals.Next("GraphRecordNode", () => old = Pause(rig)));
+            }
+
+            return true;
+        };
+        rig.Blocks.Release();
+        // why: the waits between the attempts take about 51 s, which the server skips; it holds its clock while the last attempt waits, so the skip ends only after the pause
+        var skip = rig.Environment.DelayAsync(TimeSpan.FromMinutes(2));
+        await (await last.Task.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token)).WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+
+        Assert.True(await StopsInPause(rig, old!), "the worker had not stopped after 5 seconds");
+        var run = await rig.Final(started);
+
+        Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
+        await skip;
+        await EachNodeIsRecordedOnce(rig, started);
+    }
+
+    /// <summary>Starts a run of three nodes and waits until the one in the middle holds.</summary>
+    private static async Task<WorkflowRunId> Busy(GraphRig rig)
+    {
+        var workflow = await rig.Define(GraphRig.Spec("queue",
+            [GraphRig.Node("start", "manual"), GraphRig.Node("busy", "hold"), GraphRig.Node("after", "echo")],
+            [GraphRig.Edge("start", "busy"), GraphRig.Edge("busy", "after")]));
+        var started = await rig.Trigger(workflow, 1, GraphConcurrency.Queue);
+        await rig.Blocks.Entered.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, Token);
+        return started.RunId;
+    }
+
+    private static async Task EachNodeIsRecordedOnce(GraphRig rig, WorkflowRunId run)
+    {
+        _ = await rig.RowsWith($"workflow.run.finished workflow.run.finished:{run.Value}");
+        var nodes = (await rig.Rows()).Where(static r => r.StartsWith("workflow.node.", StringComparison.Ordinal)).Select(static r => r.Split(' ')[1]);
+        string[] ids = ["start", "busy", "after"];
+        Assert.Equal(ids.SelectMany(n => new[] { $"workflow.node.started:{run.Value}:{n}:0", $"workflow.node.finished:{run.Value}:{n}:0" }), nodes, StringComparer.Ordinal);
     }
 
     // why: no cache: the time-skipping server never moves a workflow task off a stopped worker's sticky queue
@@ -101,7 +177,10 @@ public sealed class GraphPauseTests
     {
         var restart = rig.RestartWorker();
         var stopped = await Task.WhenAny(restart, Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, Token)) == restart;
-        _ = rig.Held.ResumeWrites((await rig.Reclaim(old, Token)).Value, KnownInstants.Epoch.AddMinutes(5));
+        Assert.Null(rig.Held.Current);
+        var next = (await rig.Reclaim(old, Token)).Value;
+        Assert.Equal(old.Epoch + 1, next.Epoch);   // nobody took the lease between the pause and here, the stop neither
+        _ = rig.Held.ResumeWrites(next, KnownInstants.Epoch.AddMinutes(5));
         await restart;
         return stopped;
     }

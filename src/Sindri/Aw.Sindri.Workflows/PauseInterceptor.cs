@@ -23,6 +23,14 @@ internal sealed class PauseInterceptor(HeldLease held) : IWorkerInterceptor
     /// <inheritdoc/>
     public ActivityInboundInterceptor InterceptActivity(ActivityInboundInterceptor nextInterceptor) => new Inbound(nextInterceptor, held);
 
+    /// <inheritdoc/>
+    public WorkflowInboundInterceptor InterceptWorkflow(WorkflowInboundInterceptor nextInterceptor) => new AskAgainInterceptor(nextInterceptor);
+
+    /// <summary>Whether an activity waits in a pause: a run's records and its steps.</summary>
+    /// <param name="type">The activity type.</param>
+    /// <returns>True when it waits.</returns>
+    internal static bool Waits(string type) => Records(type) || string.Equals(type, Step, StringComparison.Ordinal);
+
     // The graph's own activities are its records, all but the step.
     private static bool Records(string type) =>
         (type.StartsWith("Graph", StringComparison.Ordinal) && !string.Equals(type, Step, StringComparison.Ordinal)) || string.Equals(type, "CloseAgentNode", StringComparison.Ordinal);
@@ -32,12 +40,12 @@ internal sealed class PauseInterceptor(HeldLease held) : IWorkerInterceptor
         public override async Task<object?> ExecuteActivityAsync(ExecuteActivityInput input)
         {
             var activity = ActivityExecutionContext.Current;
-            var records = Records(activity.Info.ActivityType);
-            if (!records && !string.Equals(activity.Info.ActivityType, Step, StringComparison.Ordinal))
+            if (!Waits(activity.Info.ActivityType))
             {
                 return await base.ExecuteActivityAsync(input).ConfigureAwait(false);
             }
 
+            var records = Records(activity.Info.ActivityType);
             while (true)
             {
                 await Open(activity).ConfigureAwait(false);

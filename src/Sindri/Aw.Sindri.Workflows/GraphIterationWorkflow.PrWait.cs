@@ -33,7 +33,7 @@ internal sealed partial class GraphIterationWorkflow
         try
         {
             // why: a session outlives a plain activity and a person may take it over, so a run_agent or run_skill node runs the agent loop in the workflow, one session per item (#2470, #4915)
-            var first = await Agents.RunSession(node, item, () => StoppedBeforeStart.Again(() => Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block))).ConfigureAwait(true);
+            var first = await Agents.RunSession(node, item, () => Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block)).ConfigureAwait(true);
             return await RunWorkflowWait.After(node, first, () => WaitPass(node, item)).ConfigureAwait(true);
         }
         catch (ActivityFailureException e) when (RunWorkflowWait.CutFirst(node, item, e))
@@ -57,7 +57,7 @@ internal sealed partial class GraphIterationWorkflow
     {
         try
         {
-            return await StoppedBeforeStart.Again(() => Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block)).ConfigureAwait(true);
+            return await Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block).ConfigureAwait(true);
         }
         catch (ActivityFailureException e) when (RunWorkflowWait.Cut(e))
         {

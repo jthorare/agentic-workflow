@@ -239,8 +239,9 @@ every 20 s.
   begins fails: it may have effects outside Sindri, so it never runs twice.
 
   A stop ends these waits at once (`StoppedBeforeStart`, issue 7119), so the worker stops as fast as without a pause. The
-  record counts one of its ten attempts and runs again after the next start. A step that still waited did nothing yet, so
-  the run asks for it again after the next start.
+  record counts one of its ten attempts and runs again after the next start. When it was the last attempt, the run asks
+  for the record again with ten new ones (`AskAgainInterceptor`). A step that still waited did nothing yet, so the run
+  asks for it again too.
 
   In a pause `/sindri/ping` and `/sindri/status` answer the epoch that ran out, so no client takes Sindri for stopped.
   Status names the pause, and for 12 hours after it how long nothing was saved. A person's stop ends the renewer, so a
