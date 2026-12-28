@@ -37,14 +37,9 @@ internal sealed class WorktreeAgents(ISessionSnapshot sessions, IRepoScanTree fo
                 continue;
             }
 
-            if (Real(cwd) is not { } at)
+            if (Holds(session, cwd, root, path) is { } reason)
             {
-                return $"Sindri can't find where the folder {cwd} of the agent {session.Ref} really is, so it may be in {path}";
-            }
-
-            if (IsInside(at, root.TrimEnd('/')))
-            {
-                return $"the agent {session.Ref} still works in {path}";
+                return reason;
             }
         }
 
@@ -52,23 +47,43 @@ internal sealed class WorktreeAgents(ISessionSnapshot sessions, IRepoScanTree fo
         return unplaced is not null ? $"Sindri can't read the folder of the agent {unplaced.Ref}, so it may be in {path}" : Hidden(seen, path);
     }
 
+    // why an agent in this folder keeps the tree: it is in it, or nothing can say that it is not
+    private string? Holds(ObservedSession session, string cwd, string root, string path)
+    {
+        if (Real(cwd) is not { } at)
+        {
+            return $"Sindri can't find where the folder {cwd} of the agent {session.Ref} really is, so it may be in {path}";
+        }
+
+        return IsInside(at, root.TrimEnd('/')) switch
+        {
+            true => $"the agent {session.Ref} still works in {path}",
+            false => null,
+            null => $"Sindri can't compare the folder {cwd} of the agent {session.Ref} with {path}, so it may be in it",
+        };
+    }
+
     // why the second look: one folder has more than one spelling (letter case, the form of an accent, a macOS firmlink), which the text does not show
-    private bool IsInside(string folder, string root)
+    private bool? IsInside(string folder, string root)
     {
         if ((folder + "/").StartsWith(root + "/", StringComparison.Ordinal))
         {
             return true;
         }
 
+        bool? answer = false;
         for (var at = folder; at is not null; at = Path.GetDirectoryName(at))
         {
-            if (folders.Same(at, root))
+            var same = folders.Same(at, root);
+            if (same == true)
             {
                 return true;
             }
+
+            answer = same is null ? null : answer;
         }
 
-        return false;
+        return answer;
     }
 
     private static string? Hidden(SessionSnapshot seen, string path) =>

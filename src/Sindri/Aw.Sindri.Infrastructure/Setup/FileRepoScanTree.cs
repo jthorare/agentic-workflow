@@ -19,8 +19,22 @@ internal sealed class FileRepoScanTree(string home) : IRepoScanTree
         return RealPath.Of(path) is { } real && Directory.Exists(real) && Readable(real) ? real : null;
     }
 
-    public bool Same(string first, string second) =>
-        string.Equals(first, second, StringComparison.Ordinal) || (Libc.Identity(first) is { } one && Libc.Identity(second) == one);
+    public bool? Same(string first, string second)
+    {
+        if (string.Equals(first, second, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var one = Libc.Identity(first, out var firstGone);
+        var two = Libc.Identity(second, out var secondGone);
+        if (firstGone || secondGone)
+        {
+            return false;
+        }
+
+        return one is null || two is null ? null : one == two;
+    }
 
     public IReadOnlyList<string> Folders(string folder)
     {

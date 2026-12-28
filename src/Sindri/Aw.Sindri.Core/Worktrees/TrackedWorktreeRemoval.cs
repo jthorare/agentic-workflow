@@ -193,7 +193,7 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
 
     private async ValueTask<Error?> Busy(string path, CancellationToken cancellationToken) =>
         await inspector.HeldBy(path, cancellationToken).ConfigureAwait(false) is not { } holder ? null
-        : SindriErrors.WorktreeInUse.With(string.Equals(holder, WorktreeHolders.Unknown, StringComparison.Ordinal)
+        : SindriErrors.WorktreeInUse.With(holder.StartsWith(WorktreeHolders.Unknown, StringComparison.Ordinal)
             ? $"{path} was left as it is: {holder}"
             : $"{holder} still works in {path}; end it first");
 

@@ -25956,7 +25956,7 @@ Aw.Sindri.Core.Setup.IRepoScanTree.Home.get -> string!
 Aw.Sindri.Core.Setup.IRepoScanTree.Marker(string! folder) -> Aw.Sindri.Core.Setup.GitMarker
 Aw.Sindri.Core.Setup.IRepoScanTree.Origin(string! checkout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Setup.IRepoScanTree.Real(string! path) -> string?
-Aw.Sindri.Core.Setup.IRepoScanTree.Same(string! first, string! second) -> bool
+Aw.Sindri.Core.Setup.IRepoScanTree.Same(string! first, string! second) -> bool?
 Aw.Sindri.Core.Setup.IRepoScanTree.Worktrees(string! checkout) -> int
 Aw.Sindri.Core.Setup.RepoScanRules
 const Aw.Sindri.Core.Setup.RepoScanRules.Cap = 500 -> int
