@@ -14,4 +14,7 @@ public sealed record MergeCardRequest(string Head, MergeRequestId RequestId, str
 {
     /// <summary>The base branch of <see cref="Pull"/> as the caller saw it; a moved one is refused.</summary>
     public string? Base { get; init; }
+
+    /// <summary>Whether the caller saw that no finished review covers this head. Without it, a head nobody reviewed is refused.</summary>
+    public bool Unreviewed { get; init; }
 }

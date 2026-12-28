@@ -278,6 +278,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     private static string Words(BoardCardHistoryRow line) => line.Change switch
     {
         BoardCardChange.Added => $"added in {line.Column}: {line.Title}",
+        BoardCardChange.Updated when line.Reason is { } said => said,
         BoardCardChange.Updated => $"title or key changed: {line.Title}{Opt(" ", line.IssueKey)}",
         BoardCardChange.Linked => $"linked {line.Target}{Opt(" from ", line.From)}",
         BoardCardChange.Primary => $"primary PR {Opt(string.Empty, PrimaryTarget(line.Target))}{Opt(line.Target is null ? "taken away, was " : ", replaced ", line.Replaced)}",

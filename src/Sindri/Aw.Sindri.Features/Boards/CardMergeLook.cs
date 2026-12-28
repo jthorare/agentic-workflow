@@ -68,7 +68,7 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
     internal static bool IsMergedAt(PullView view, string? head) =>
         view.State == PullState.Merged && string.Equals(view.HeadSha, head, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The review that lets this head merge ('approved' or 'reviewed'), or why it can't merge now.</summary>
+    /// <summary>The review of this head ('approved', 'reviewed', 'none' or 'older'), or why it can't merge now.</summary>
     internal async ValueTask<Result<CardMergeReview>> Clear(BoardCardDetail detail, CardMergeTarget pull, CancellationToken cancellationToken)
     {
         var allowed = await CardAllows(detail, pull, cancellationToken).ConfigureAwait(false);
@@ -84,22 +84,10 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
 
         if (string.Equals(pull.View.ReviewDecision, "CHANGES_REQUESTED", StringComparison.Ordinal))
         {
-            return SindriErrors.MergeReviewHeld.With("Changes were asked for; nothing was merged");
+            return ChangesWereAskedFor();
         }
 
-        var review = await Review(pull, cancellationToken).ConfigureAwait(false);
-        if (review.IsError)
-        {
-            return review.Error;
-        }
-
-        // why: the owner's rule on issue 6029, "it merges once the review and the tests are done, or says why not"; to allow a press without a review, drop this
-        if (review.Value is not { } finished)
-        {
-            return SindriErrors.MergeReviewHeld.With("The review is not done; nothing was merged");
-        }
-
-        return finished;
+        return await Review(pull, cancellationToken).ConfigureAwait(false);
     }
 
     // the card's own reasons: off automation, another repository's pull request, or a question that waits
@@ -153,8 +141,8 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
         return Unit.Value;
     }
 
-    // why: only a review of this very head counts
-    private async ValueTask<Result<CardMergeReview?>> Review(CardMergeTarget pull, CancellationToken cancellationToken)
+    // why: the owner's own press merges a head without a finished review (2026-12-28), but never past a request for changes or a thread
+    private async ValueTask<Result<CardMergeReview>> Review(CardMergeTarget pull, CancellationToken cancellationToken)
     {
         var seen = await pulls.Observe(pull.Link, cancellationToken).ConfigureAwait(false);
         if (seen.IsError)
@@ -162,66 +150,78 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
             return seen.Error;
         }
 
+        // why: checks, threads and reviews of another head say nothing about this one
         if (!string.Equals(seen.Value.Target.Head, pull.View.HeadSha, StringComparison.OrdinalIgnoreCase))
         {
-            return NoReview();
+            return SindriErrors.MergeHeadMoved.With("The pull request changed while Sindri read it; nothing was merged (fix: look again, then press Merge)");
         }
 
-        if (OpenThreads(seen.Value) is { } unresolved)
-        {
-            return unresolved;
-        }
-
-        if (NotAPass(seen.Value.Checks) is { } stopped)
+        if ((OpenThreads(seen.Value) ?? ChangesAsked(seen.Value) ?? NotAPass(seen.Value.Checks)) is { } stopped)
         {
             return stopped;
         }
 
-        if (string.Equals(pull.View.ReviewDecision, "APPROVED", StringComparison.Ordinal) && Approver(seen.Value.Reviews, pull.View.HeadSha) is { } who)
+        var decision = pull.View.ReviewDecision;
+        var counts = string.IsNullOrEmpty(decision) || string.Equals(decision, "APPROVED", StringComparison.Ordinal);
+        if (counts && Approver(seen.Value.Reviews, pull.View.HeadSha) is { } who)
         {
             return new CardMergeReview("approved", who);
         }
 
-        return await Receipted(pull.Link, seen.Value.Target, cancellationToken).ConfigureAwait(false);
+        return await Receipted(pull, seen.Value, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<CardMergeReview?>> Receipted(string link, ObservedPullTarget target, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardMergeReview>> Receipted(CardMergeTarget pull, ObservedPull seen, CancellationToken cancellationToken)
     {
+        var target = seen.Target;
         var receipt = await receipts.Newest(target.RepoId, target.Number, cancellationToken).ConfigureAwait(false);
         if (receipt.IsError)
         {
             return receipt.Error;
         }
 
+        var earlier = seen.Reviews.Any(r => r.CanWrite && !r.Author.IsBot && string.Equals(r.State, "APPROVED", StringComparison.Ordinal) && !string.Equals(r.Commit, target.Head, StringComparison.OrdinalIgnoreCase))
+            || (receipt.Value is { } old && !string.Equals(old.Head, target.Head, StringComparison.OrdinalIgnoreCase));
+        var unfinished = new CardMergeReview(earlier ? "older" : "none", Reviewer: null);
         if (receipt.Value is null)
         {
-            return NoReview();
+            return unfinished;
         }
 
-        var files = await pulls.Files(link, cancellationToken).ConfigureAwait(false);
+        var files = await pulls.Files(pull.Link, cancellationToken).ConfigureAwait(false);
         if (files.IsError)
         {
             return files.Error;
         }
 
-        var diff = PullDiff.Digest(files.Value);
-        if (ReviewReadiness.Reviewed(receipt, target, diff))
-        {
-            return new CardMergeReview("reviewed", Reviewer: null);
-        }
-
-        // why: "not done" would be untrue for a review that is recorded and only lacks the proof about its reviewer
-        return ReviewReadiness.Reviewed(receipt.Value with { AuthorsVerified = true }, target, diff)
-            ? SindriErrors.MergeReviewHeld.With("A Sindri review of this head is recorded, but nothing yet proves its reviewer wrote none of the changes; nothing was merged")
-            : NoReview();
+        // why: a receipt whose authors nothing proves may be the author's own, so it is no finished review
+        return ReviewReadiness.Reviewed(receipt, target, PullDiff.Digest(files.Value)) ? new CardMergeReview("reviewed", Reviewer: null) : unfinished;
     }
 
-    // why: each reviewer's latest decision counts and a comment takes nothing back; anybody may approve on a public repository
-    private static string? Approver(IReadOnlyList<ObservedPullReview> reviews, string head) =>
+    // why: a repository without branch protection reports no decision, so each reviewer's latest one is read too; a comment takes nothing back
+    private static Error? ChangesAsked(ObservedPull seen)
+    {
+        if (seen.Gaps.Any(static g => string.Equals(g.Source, "reviews", StringComparison.Ordinal)))
+        {
+            return SindriErrors.MergeReviewHeld.With("Sindri could not read every review; nothing was merged (fix: try again, or merge it on GitHub)");
+        }
+
+        return Latest(seen.Reviews).Any(static r => string.Equals(r.State, "CHANGES_REQUESTED", StringComparison.Ordinal))
+            ? ChangesWereAskedFor()
+            : null;
+    }
+
+    private static Error ChangesWereAskedFor() => SindriErrors.MergeReviewHeld.With("Changes were asked for; nothing was merged");
+
+    private static IEnumerable<ObservedPullReview> Latest(IReadOnlyList<ObservedPullReview> reviews) =>
         reviews
-            .Where(static r => r.CanWrite && !r.Author.IsBot && !string.Equals(r.State, "COMMENTED", StringComparison.Ordinal) && !string.Equals(r.State, "PENDING", StringComparison.Ordinal))
+            .Where(static r => !string.Equals(r.State, "COMMENTED", StringComparison.Ordinal) && !string.Equals(r.State, "PENDING", StringComparison.Ordinal))
             .GroupBy(static r => r.Author.AccountId)
-            .Select(static g => g.Last())
+            .Select(static g => g.Last());
+
+    // why: anybody may approve on a public repository
+    private static string? Approver(IReadOnlyList<ObservedPullReview> reviews, string head) =>
+        Latest(reviews.Where(static r => r.CanWrite && !r.Author.IsBot).ToList())
             .FirstOrDefault(r => string.Equals(r.State, "APPROVED", StringComparison.Ordinal) && string.Equals(r.Commit, head, StringComparison.OrdinalIgnoreCase))?.Author.Login;
 
     // why: a thread that was not read may be open, and a rate limit ends the reading before the threads with no gap of their own
@@ -254,8 +254,6 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
 
         return counted.Exists(static c => string.Equals(c.Conclusion, "success", StringComparison.Ordinal)) ? null : NotReady("No check of this head ran to a pass");
     }
-
-    private static Result<CardMergeReview?> NoReview() => Results.Success<CardMergeReview?>(value: null);
 
     private static Error? Blocker(PullView view)
     {

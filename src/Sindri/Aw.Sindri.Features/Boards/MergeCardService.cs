@@ -3,6 +3,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
@@ -64,11 +65,22 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
         }
 
         var clear = await look.Clear(detail, pull, cancellationToken).ConfigureAwait(false);
-        return clear.IsError ? clear.Error : await Merge(pull, head, done).ConfigureAwait(false);
+        if (clear.IsError)
+        {
+            return clear.Error;
+        }
+
+        // why: merging without a review is the owner's own choice, so the press says they saw that there is none
+        if (clear.Value.Unfinished && !request.Unreviewed)
+        {
+            return SindriErrors.MergeReviewHeld.With("The review is not done; nothing was merged (fix: look again, then press Merge)");
+        }
+
+        return await MergeAndRecord(new Press(card, pull, done, clear.Value.Unfinished)).ConfigureAwait(false);
     }
 
     // why: no cancellation from here: a caller that hangs up must not turn a merge into an unknown one
-    private async ValueTask<Result<MergeCardResponse>> Merge(CardMergeTarget pull, string head, MergeCardResponse done)
+    private async ValueTask<Result<MergeCardResponse>> MergeAndRecord(Press press)
     {
         var live = await profile.Latest(CancellationToken.None).ConfigureAwait(false);
         if (live.IsError)
@@ -76,18 +88,33 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
             return live.Error;
         }
 
-        var merged = await pulls.Merge(new PullMerge(pull.Link, Method(MethodName(live.Value?.Profile.Workflow?.Pr?.MergeMethod)), head), CancellationToken.None).ConfigureAwait(false);
-        if (merged.IsError)
-        {
-            return await After(pull.Link, head, done, Said(merged.Error)).ConfigureAwait(false);
-        }
+        var (pull, done) = (press.Pull, press.Done);
+        var method = Method(MethodName(live.Value?.Profile.Workflow?.Pr?.MergeMethod));
+        var merged = await pulls.Merge(new PullMerge(pull.Link, method, done.Head), CancellationToken.None).ConfigureAwait(false);
+        var result = merged.IsError
+            ? await After(pull.Link, done.Head, done, Said(merged.Error)).ConfigureAwait(false)
+            : merged.Value.Status switch
+            {
+                PullMergeStatus.Merged => done,
+                PullMergeStatus.HeadMoved => Moved(),
+                PullMergeStatus.Blocked or _ => await After(pull.Link, done.Head, done, Refused(merged.Value.Reason)).ConfigureAwait(false),
+            };
+        await Record(press, result.IsSuccess, unanswered: merged.IsError && string.Equals(merged.Error.Code, SindriErrors.ForgeUnavailable.Code, StringComparison.Ordinal)).ConfigureAwait(false);
+        return result;
+    }
 
-        return merged.Value.Status switch
+    // why: GitHub has or may have the merge, so a line that can't be written must not change what the press says
+    private async ValueTask Record(Press press, bool merged, bool unanswered)
+    {
+        var (by, pull) = (press.Done.AllowedBy, press.Done.Pull);
+        if (merged)
         {
-            PullMergeStatus.Merged => done,
-            PullMergeStatus.HeadMoved => Moved(),
-            PullMergeStatus.Blocked or _ => await After(pull.Link, head, done, Refused(merged.Value.Reason)).ConfigureAwait(false),
-        };
+            _ = await cards.RecordMerge(new BoardCardMerged(press.Card, pull, press.Done.Head, by.How, by.Actor, by.At, press.Unreviewed), CancellationToken.None).ConfigureAwait(false);
+        }
+        else if (unanswered)
+        {
+            _ = await cards.RecordUnansweredMerge(new BoardCardMergeUnanswered(press.Card, pull, press.Done.Head, by.How, by.Actor, by.At, press.Unreviewed), CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     // why: a lost answer, or a second merge from elsewhere, must not read as 'not merged'
@@ -142,4 +169,6 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, IBoardCar
         "rebase" => PullMergeMethod.Rebase,
         _ => PullMergeMethod.Squash,
     };
+
+    private sealed record Press(BoardCardId Card, CardMergeTarget Pull, MergeCardResponse Done, bool Unreviewed);
 }

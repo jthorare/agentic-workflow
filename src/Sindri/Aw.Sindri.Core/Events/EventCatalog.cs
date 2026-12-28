@@ -178,6 +178,8 @@ public static class EventCatalog
         new(EventTypes.BoardCardUpdated, Public: true, typeof(BoardEventPublic), "board.card.updated:<card>:<textHash>:<afterSeq>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardLinked, Public: true, typeof(BoardEventPublic), "board.card.linked:<card>:<kind>:<refHash>[:<pickedAfter>]") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardLinkConflicted, Public: true, typeof(BoardEventPublic), "board.card.link.conflicted:<card>:<kind>:<refHash>:<heldBy>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardMergeUnanswered, Public: true, typeof(BoardEventPublic), "board.card.merge.unanswered:<card>:<prHash>:<head>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardMerged, Public: true, typeof(BoardEventPublic), "board.card.merged:<card>:<prHash>:<head>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardReopened, Public: true, typeof(BoardEventPublic), "board.card.reopened:<card>:<revertHash> | board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardPrClosed, Public: true, typeof(BoardEventPublic), "board.pr.closed:<owner/name#number>:<slot>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.SessionLinked, Public: true, typeof(BoardEventPublic), "session.linked:<session>:<ulid>") { Invalidates = [ApiViews.Boards] },

@@ -36,6 +36,9 @@ public static partial class EventTypes
     /// <summary>A card's pull request merged through Sindri's own call (issue 6029).</summary>
     public const string BoardCardMerged = "board.card.merged";
 
+    /// <summary>A merge was asked for and the forge gave no answer (issue 6029).</summary>
+    public const string BoardCardMergeUnanswered = "board.card.merge.unanswered";
+
     /// <summary>Records board.card.reply.requested.</summary>
     public const string BoardCardReplyRequested = "board.card.reply.requested";
 

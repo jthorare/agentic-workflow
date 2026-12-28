@@ -30,7 +30,7 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
-        var body = new CardMergeBody(card.Id, asked.Head, Guid.NewGuid().ToString("D"), asked.Pull, asked.Base);
+        var body = new CardMergeBody(card.Id, asked.Head, Guid.NewGuid().ToString("D"), asked.Pull, asked.Base, string.Equals(asked.Review, "none", StringComparison.Ordinal) || string.Equals(asked.Review, "older", StringComparison.Ordinal));
         var merged = await _api.MergeBoardCard(url, body, cancellationToken).ConfigureAwait(true);
         if (merged.IsError)
         {

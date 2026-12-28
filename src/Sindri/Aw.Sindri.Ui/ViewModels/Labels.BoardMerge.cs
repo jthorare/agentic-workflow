@@ -29,7 +29,12 @@ internal static partial class Labels
             return "Approved";
         }
 
-        return string.Equals(review, "reviewed", StringComparison.Ordinal) ? "Reviewed" : "No review yet";
+        if (string.Equals(review, "reviewed", StringComparison.Ordinal))
+        {
+            return "Reviewed";
+        }
+
+        return string.Equals(review, "older", StringComparison.Ordinal) ? "No review of this head yet" : "No review yet";
     }
 
     internal static string BoardMergeChecks(string checks) => string.Equals(checks, "Passing", StringComparison.Ordinal) ? "Checks passed" : "Checks not passed";
