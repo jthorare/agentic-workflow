@@ -5,8 +5,6 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
 {
     private static readonly string[] _state = [nameof(CanPost), nameof(CanEdit), nameof(CanDismiss), nameof(IsPosting), nameof(Draft), nameof(ShowsDraft), nameof(CommentLabel), nameof(WhyNoPost), nameof(HasWhyNoPost), nameof(IsDismissed), nameof(IsOpen), nameof(IsPosted), nameof(IsEditing), nameof(PostNote), nameof(HasPostNote)];
 
-    private bool _onLine;
-
     /// <summary>Tells this finding from the others of its pull request, also after a reopen.</summary>
     public string Key => string.Join('\n', Place, Reason);
 
@@ -30,6 +28,9 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
     /// <summary>Whether a post is under way: the words can't change then.</summary>
     public bool IsPosting { get; private set; }
 
+    // why: only a finding on a line of the head on screen can be posted
+    private bool OnLine { get; set; }
+
     // why: a post that was there already may hold other words than the box does
     private bool WordsUnknown { get; set; }
 
@@ -40,7 +41,7 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
     public string Words { get; } = reason;
 
     /// <summary>Whether it can be posted on a line now.</summary>
-    public bool CanPost => _onLine && !IsPosted && !IsDismissed && !IsPosting;
+    public bool CanPost => OnLine && !IsPosted && !IsDismissed && !IsPosting;
 
     /// <summary>Whether the text box can be opened: the same as posting.</summary>
     public bool CanEdit => CanPost && !IsEditing;
@@ -72,7 +73,7 @@ internal sealed partial class ReviewFindingViewModel : ObservableObject
     internal void Edit() => Change(() => IsEditing = CanPost);
 
     /// <summary>Where the finding stands on the page shown now; <paramref name="why"/> is empty when it has a line.</summary>
-    internal void Stands(string why) => Change(() => (_onLine, WhyNoPost) = (why.Length == 0, why));
+    internal void Stands(string why) => Change(() => (OnLine, WhyNoPost) = (why.Length == 0, why));
 
     /// <summary>What the viewer did with it before; <paramref name="sent"/> is the words that went out, when they were kept.</summary>
     internal void Marked(bool dismissed, bool posted, string? sent = null) => Change(() =>
