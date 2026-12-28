@@ -20,7 +20,7 @@ public sealed class BoardCardAgentTests
         _server.CardReplies = FakeSindriApi.NoAgentRead with
         {
             Agent = new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake", Choices:
-                [new("claude-code", "Claude Code", Picked: marked), new("codex", "Codex"), new("antigravity", "Antigravity", Missing: "not installed")]),
+                [new("antigravity", "Antigravity", Missing: "not installed"), new("claude-code", "Claude Code", Picked: marked), new("codex", "Codex")]),
         };
         _server.SeedBoards(new ComposedBoardView(
             new BoardRowView("brd_1", "Trailhead", ["To Do", "In Progress", "Done"], "acme/app"),
@@ -43,7 +43,7 @@ public sealed class BoardCardAgentTests
 
         Assert.True(hub.ShowRailAgent);
         Assert.Equal(
-            [new RailAgentChoice("claude-code", "Claude Code", Enabled: true), new RailAgentChoice("codex", "Codex", Enabled: true), new RailAgentChoice("antigravity", "Antigravity (not installed)", Enabled: false)],
+            [new RailAgentChoice("antigravity", "Antigravity (not installed)", Enabled: false), new RailAgentChoice("claude-code", "Claude Code", Enabled: true), new RailAgentChoice("codex", "Codex", Enabled: true)],
             hub.RailAgents);
         Assert.Equal(("claude-code", string.Empty), (hub.RailAgent?.Id, hub.RailAgentNote));
     }
