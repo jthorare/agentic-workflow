@@ -114,13 +114,17 @@ internal sealed partial class CommandPaletteViewModel
 
         // why: an offer the arrows chose must not turn into another row under Enter: the offer that replaces it, else nothing
         var offered = follows && held?.NewCardTitle is not null;
-        var same = Entries.FirstOrDefault(e => offered ? e.NewCardTitle is not null : string.Equals(e.Id, held?.Id, StringComparison.Ordinal));
+        var same = Successor(held, offered);
         if (offered || (same is not null && (!answered || follows || held?.IsFound != true)))
         {
             (FollowsSelection, Selected) = (follows, same);
             Announce();
         }
     }
+
+    // the row that stands where the held one did: for an offer the offer that replaces it, else the row of the same id
+    private PaletteEntry? Successor(PaletteEntry? held, bool offered) =>
+        Entries.FirstOrDefault(e => offered ? e.NewCardTitle is not null : string.Equals(e.Id, held?.Id, StringComparison.Ordinal));
 
     private void Filter()
     {
