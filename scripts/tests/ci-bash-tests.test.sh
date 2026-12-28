@@ -697,7 +697,7 @@ test_every_whole_suite_skip_uses_the_marker() {
     hits+="$(awk -v f="$f" '
       /^[[:space:]]*exit (0|\$fail)([[:space:]]|;|$)/ && said { print f ":" said }
       { said = 0 }
-      /(echo|printf) .*(SKIP|[Ss]kip)/ && !/SUITE SKIPPED: / { if (/exit (0|\$fail)([[:space:]]|;|}|$)/) print f ":" NR; else said = NR }
+      /(echo|printf) .?(ok - )?(# )?(SKIP|[Ss]kip)/ && !/SUITE SKIPPED: / { if (/exit (0|\$fail)([[:space:]]|;|}|$)/) print f ":" NR; else said = NR }
     ' "$ROOT/$f")"
   done < <(git -C "$ROOT" ls-files '*.test.sh')
   [ -z "$hits" ] || fail "a suite skips itself without the 'SUITE SKIPPED: <reason>' line: $hits"

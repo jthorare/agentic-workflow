@@ -105,7 +105,7 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: command -v tmux || brew install tmux
+        run: command -v tmux || brew install tmux || brew install tmux
       - name: Run every tracked bash test suite
         if: env.CHANGED == 'true'
         # The leak check fails the step when the run leaves a new aw-* or tmp.* entry in $TMPDIR (#3262); it deletes nothing.

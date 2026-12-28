@@ -6,7 +6,7 @@ Each suite runs with its own fresh temp HOME and AW_STATE_DIR and without the la
 
 ## Skipped suites
 
-A suite that can't run on this box prints one line, `SUITE SKIPPED: <reason>`, and exits 0. The runner reports it as `SKIP`. The summary counts it apart from the passed suites and names it.
+A suite that can't run on this box prints `SUITE SKIPPED: <reason>` as its last line and exits 0. The runner reports it as `SKIP`. The summary counts it apart from the passed suites and names it.
 
 On CI (`CI=true`) a skip fails the run, unless `MAY_SKIP` in `scripts/ci/bash-tests.sh` lists the suite. `--may-skip` prints that list with the reasons. Today it holds Linux-only suites, because CI's job runs on macOS. For a missing tool, install it in `.github/workflows/ci.yml`, as we do for tmux.
 

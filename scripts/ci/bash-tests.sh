@@ -4,7 +4,7 @@
 # new suite can't be missed by a glob; a suite is skipped only through EXCLUDED below,
 # with its reason.
 #
-# A suite that can't run on this box prints one line `SUITE SKIPPED: <reason>` and exits 0. It is counted and named as skipped,
+# A suite that can't run on this box prints `SUITE SKIPPED: <reason>` as its last line and exits 0. It is counted and named as skipped,
 # never as passed. On CI (CI=true) a skip fails the run unless the suite is in MAY_SKIP (#6749). A suite that skips only some
 # of its cases is not skipped. scripts/tests/ci-bash-tests.test.sh fails a whole-suite skip that lacks the line.
 #
@@ -114,7 +114,7 @@ if [ "${1:-}" = "--run-one" ]; then
   [ -z "${AW_TMP_LEAK_SUITES:-}" ] || printf '%s\t%s\t%s\n' "$began" "$(date +%s)" "$suite" >>"$AW_TMP_LEAK_SUITES"
   secs=$((SECONDS - start))
   echo "$rc" >"$out/$idx.rc"; echo "$secs" >"$out/$idx.secs"
-  why="$(sed -n 's/^SUITE SKIPPED: //p' "$out/$idx.log" | head -1)"
+  why="$(tail -n 1 "$out/$idx.log" | sed -n 's/^SUITE SKIPPED: //p')"
   if [ "$rc" -eq 0 ] && [ -n "$why" ]; then
     printf '%s\n' "$why" >"$out/$idx.skip"
     printf 'SKIP  %s  %s  %ss  %s\n' "$mode" "$suite" "$secs" "$why"
@@ -185,6 +185,7 @@ SERIAL=(
 MAY_SKIP=(
   "scripts/tests/aot-smoke-cleanup.test.sh	reads /proc, setsid and EPOCHREALTIME, which only Linux has"
   "scripts/tests/ci-test-branch.test.sh	tests the test-branch workflow, which runs on Linux only and needs flock"
+  "scripts/tests/main-watch-full.test.sh	all but its first checks of full-run.json test main-watch, which needs flock (Linux only)"
   "scripts/tests/main-watch.test.sh	tests main-watch, which runs on Linux only and needs flock"
   "scripts/tests/run-test-guard.test.sh	the guard reads /proc, which only Linux has"
   "scripts/tests/shm-tmp.test.sh	shm-tmp.sh is for Linux and reads /proc/meminfo"
