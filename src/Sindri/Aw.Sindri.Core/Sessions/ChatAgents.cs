@@ -32,7 +32,6 @@ public static class ChatAgents
     // why: only as the first key in an empty box, so a space before it makes it text
     public static bool OpensHelp(SessionRef session, string text)
     {
-        ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(text);
         return text.StartsWith('?') && string.Equals(session.Provider.Value, "claude-code", StringComparison.Ordinal);
     }
