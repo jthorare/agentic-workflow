@@ -39,6 +39,24 @@ internal static partial class Labels
     /// <summary>The palette section of Settings entries.</summary>
     internal const string PaletteSettings = "Settings";
 
+    /// <summary>A card's state on its palette row: a failed one.</summary>
+    internal const string PaletteStateFailed = "failed";
+
+    /// <summary>A card that waits.</summary>
+    internal const string PaletteStateWaiting = "waiting";
+
+    /// <summary>A card at work.</summary>
+    internal const string PaletteStateRunning = "running";
+
+    /// <summary>A found pull request's state: the search holds open ones only.</summary>
+    internal const string PalettePullOpen = "open";
+
+    /// <summary>The palette's keys, in one line at its bottom.</summary>
+    internal const string PaletteKeys = "Enter opens · Ctrl+Enter shows it on the board · Esc closes";
+
+    /// <summary>What Ctrl+Enter says of a row that no card of the board holds.</summary>
+    internal const string PaletteNotOnBoard = "No card on this board holds it";
+
     /// <summary>A ready entry's status.</summary>
     internal const string Ready = "ready";
 

@@ -130,13 +130,13 @@ internal sealed partial class CommandPaletteViewModel
             return [];
         }
 
-        var repo = BoardRepo?.Invoke();
+        var (repo, board) = (BoardRepo?.Invoke(), CardBoard?.Invoke());
 
         // ordered before the cut: a number typed whole, then a number holding it, then the title's words
         PaletteEntry[] found =
         [
             .. Cards().Where(card => Finds(card, query, repo))
-                .Select(card => (Entry: PaletteEntry.ForCard(card), ByWords: !Numbered(card, query)))
+                .Select(card => (Entry: PaletteEntry.ForCard(card, board), ByWords: !Numbered(card, query)))
                 .OrderBy(static match => match.ByWords)
                 .ThenBy(match => match.Entry.Rank(query))
                 .Take(FoundPerKind)

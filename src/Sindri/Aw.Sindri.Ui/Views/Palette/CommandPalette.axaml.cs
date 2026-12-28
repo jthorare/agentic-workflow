@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.ViewModels.Palette;
 namespace Aw.Sindri.Ui.Views.Palette;
 
 /// <summary>
-/// The command palette's view (UI spec §8): keys only. ↑/↓ move the selection, Enter runs it and Esc closes, caught
+/// The command palette's view (UI spec §8): keys only. ↑/↓ move the selection, Enter runs it, Ctrl+Enter (or ⌘Enter) shows its card on the board and Esc closes, caught
 /// before the query field sees them; a click on an entry runs it and a click on the scrim closes. Where focus goes when
 /// it opens and closes is the shell view's (ShellView).
 /// </summary>
@@ -47,6 +47,10 @@ internal sealed partial class CommandPalette : UserControl
         if (e.Key is Key.Down or Key.Up)
         {
             palette.Move(e.Key == Key.Down ? 1 : -1);
+        }
+        else if (e.Key == Key.Enter && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
+        {
+            palette.ShowOnBoard(palette.Selected);
         }
         else if (e.Key == Key.Enter)
         {
