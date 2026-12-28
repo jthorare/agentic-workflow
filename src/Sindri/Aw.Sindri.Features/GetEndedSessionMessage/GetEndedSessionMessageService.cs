@@ -28,7 +28,7 @@ internal sealed class GetEndedSessionMessageService(ISessionSnapshot snapshot, I
 
         // why: an id made of the process id names no conversation
         return ended.Session.IdKnown
-            ? Said(await conversations.Read(request.Ref.Id.Value, cancellationToken).ConfigureAwait(false))
+            ? Said(await conversations.Read(request.Ref.Id.Value, request.Ref.Provider, cancellationToken).ConfigureAwait(false))
             : new GetEndedSessionMessageResponse(EndedMessageStates.Unrecorded);
     }
 

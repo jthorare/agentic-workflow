@@ -63,8 +63,9 @@ internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, Transcr
         return read.Map(r => new SessionTranscript(Session(file, r.Parsed, r.HumanTurns, all), r.Turns, r.Parsed.SkippedLines));
     }
 
-    public async ValueTask<AgentReply?> Of(string agentSession, CancellationToken cancellationToken)
+    public async ValueTask<AgentReply?> Of(string agentSession, TranscriptProvider? provider, CancellationToken cancellationToken)
     {
+        _ = provider;
         var file = TranscriptFileFinder.Find(settings.Roots)
             .Where(f => !f.IsSubagentByPlace && Path.GetFileNameWithoutExtension(f.Path).EndsWith(agentSession, StringComparison.OrdinalIgnoreCase))
             .MaxBy(static f => f.ModifiedAt);

@@ -35,7 +35,7 @@ public sealed class GetEndedSessionMessageServiceTests
         var answer = await Ask();
 
         Assert.Equal(new GetEndedSessionMessageResponse("said", "All done. Shall I open the pull request?"), answer.Value);
-        Assert.Equal([SessionsRig.ClaudeId], _said.Asked);
+        Assert.Equal(["claude-code/" + SessionsRig.ClaudeId], _said.Asked);
     }
 
     [Fact]
@@ -92,13 +92,13 @@ public sealed class GetEndedSessionMessageServiceTests
     }
 
     [Fact]
-    public async Task No_agent_reads_it_not_even_in_its_own_repo_and_no_paired_device()
+    public async Task No_agent_reads_it_not_even_in_its_own_repo_no_service_and_no_paired_device()
     {
         End(SessionsRig.Claude());
         _said.Text = "private";
 
         List<string> codes = [];
-        foreach (var enter in (Func<IDisposable>[])[() => _r.SessionOf("api"), _r.SessionWithoutRepo, () => _r.Base.Callers.Enter(A.Caller().Mate().Build()), _r.PairedDevice])
+        foreach (var enter in (Func<IDisposable>[])[() => _r.SessionOf("api"), _r.SessionWithoutRepo, () => _r.Base.Callers.Enter(A.Caller().Mate().Build()), () => _r.Base.Callers.Enter(A.Caller().Service("workflow").Build()), _r.PairedDevice])
         {
             using var caller = enter();
             codes.Add((await Ask()).Error.Code);
@@ -117,9 +117,9 @@ public sealed class GetEndedSessionMessageServiceTests
 
         internal List<string> Asked { get; } = [];
 
-        public ValueTask<AgentConversation?> Read(string agentSession, CancellationToken cancellationToken)
+        public ValueTask<AgentConversation?> Read(string agentSession, AgentId? agent, CancellationToken cancellationToken)
         {
-            Asked.Add(agentSession);
+            Asked.Add($"{agent?.Value}/{agentSession}");
             return ValueTask.FromResult(HasFile ? new AgentConversation(Text, "/work/api", SessionData.T0) : null);
         }
     }
