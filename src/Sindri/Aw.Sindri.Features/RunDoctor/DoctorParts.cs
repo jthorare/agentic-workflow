@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Aw.Sindri.Core.Doctor;
 
@@ -34,7 +33,15 @@ internal static class DoctorParts
 
     private static async Task<DoctorCheck[]> One(DoctorPart part, TimeSpan limit, DoctorPartsOptions options, CancellationToken cancellationToken)
     {
-        var watch = Stopwatch.StartNew();
+        var start = options.Clock.GetTimestamp();
+        var rows = await Read(part, limit, options, cancellationToken).ConfigureAwait(false);
+        var elapsedMs = (long)options.Clock.GetElapsedTime(start).TotalMilliseconds;
+        options.Timer?.Took(part.Name, elapsedMs);
+        return [.. rows.Select(row => row with { ElapsedMs = elapsedMs })];
+    }
+
+    private static async ValueTask<DoctorCheck[]> Read(DoctorPart part, TimeSpan limit, DoctorPartsOptions options, CancellationToken cancellationToken)
+    {
         var work = Task.Run(async () => await part.Run(cancellationToken).ConfigureAwait(false), CancellationToken.None);
         try
         {
@@ -43,10 +50,6 @@ internal static class DoctorParts
         catch (TimeoutException)
         {
             return await AtTheLimit(work, new DoctorCheck(part.Name, CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"not checked: no answer within {limit.TotalSeconds:0.##} s"), SlowFix)).ConfigureAwait(false);
-        }
-        finally
-        {
-            options.Timer?.Took(part.Name, watch.ElapsedMilliseconds);
         }
     }
 

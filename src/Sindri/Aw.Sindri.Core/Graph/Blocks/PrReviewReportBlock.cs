@@ -14,12 +14,14 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// </summary>
 /// <param name="pulls">Reads the head as it is now.</param>
 /// <param name="scrubber">Redacts the findings' text.</param>
-public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrubber) : IGraphBlock
+public sealed partial class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrubber) : IGraphBlock
 {
     /// <summary>The block's type name.</summary>
     public const string TypeName = "pr_review_report";
 
     private const int MaxFindings = 30;
+    private const int MaxReasons = 100;
+    private const int MaxReasonCharacters = 200;
     private const int MaxUnread = 300;
     private const string CouldNotTell = "couldNotTell";
     private const string NeedsChanges = "needsChanges";
@@ -97,24 +99,33 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         var findings = (reported ?? []).OfType<JsonObject>().Select(f => Finding(f, shown)).OfType<Reported>().OrderBy(static f => f.Rank).ToList();
         var missed = Missed(context.Config, left.Count) ?? (files.Count == 0 ? "the pull request changes no file against its base" : null);
         var (verdict, reason) = Verdict(said, findings, readable: reported is not null && findings.Count == reported.Count, missed);
-        return new Review(verdict, reason, findings, [.. unread.Take(MaxUnread).Select(f => Short(f, MaxPathCharacters))]);
+        return new Review(verdict, reason, findings, [.. unread.Take(MaxUnread).Select(f => Short(f, MaxPathCharacters))], Reasons: Reasons(context, reviewer, shown));
     }
 
     private static JsonObject Fitted(Review review, string pull, string head, string? newHead)
     {
-        JsonObject Written(Review said) => new()
+        JsonObject Written(Review said)
         {
-            ["verdict"] = said.Verdict,
-            ["reason"] = said.Reason,
-            ["findings"] = new JsonArray([.. said.Findings.Select(static f => (JsonNode)f.Json())]),
-            ["more"] = said.More,
-            ["unread"] = new JsonArray([.. said.Unread.Select(static f => (JsonNode?)f)]),
-            ["commentsLeftOut"] = said.CommentsLeftOut,
-            ["pull"] = pull,
-            ["head"] = head,
-            ["moved"] = newHead is not null,
-            ["newHead"] = newHead,
-        };
+            var json = new JsonObject
+            {
+                ["verdict"] = said.Verdict,
+                ["reason"] = said.Reason,
+                ["findings"] = new JsonArray([.. said.Findings.Select(static f => (JsonNode)f.Json())]),
+                ["more"] = said.More,
+                ["unread"] = new JsonArray([.. said.Unread.Select(static f => (JsonNode?)f)]),
+                ["commentsLeftOut"] = said.CommentsLeftOut,
+                ["pull"] = pull,
+                ["head"] = head,
+                ["moved"] = newHead is not null,
+                ["newHead"] = newHead,
+            };
+            if (said.Reasons is { Count: > 0 } reasons)
+            {
+                json["reasons"] = new JsonArray([.. reasons.Select(static r => (JsonNode)new JsonObject { ["path"] = r.Path, ["why"] = r.Text })]);
+            }
+
+            return json;
+        }
 
         // why: counted as a step's output is stored: UTF-8 bytes of the JSON, where a letter outside ASCII takes six
         return Written(Smaller(review, said => Encoding.UTF8.GetByteCount(Written(said).ToJsonString()) > FittingBytes));
@@ -124,7 +135,10 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     private static Review Smaller(Review review, Func<Review, bool> tooBig)
     {
         var listed = review.Findings.Take(MaxFindings).ToList();
-        var said = review with { Findings = listed, More = review.Findings.Count - listed.Count };
+        var said = DropReasons(
+            review with { Findings = listed, More = review.Findings.Count - listed.Count },
+            tooBig);
+
         for (var i = listed.Count - 1; i >= 0 && tooBig(said); i--)
         {
             if (listed[i].Comment is not null)
@@ -144,6 +158,23 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
         {
             listed.RemoveAt(listed.Count - 1);
             said = said with { More = said.More + 1 };
+        }
+
+        return said;
+    }
+
+    private static Review DropReasons(Review said, Func<Review, bool> tooBig)
+    {
+        if (said.Reasons is not { Count: > 0 } existing)
+        {
+            return said;
+        }
+
+        var reasons = existing.ToList();
+        while (reasons.Count > 0 && tooBig(said))
+        {
+            reasons.RemoveAt(reasons.Count - 1);
+            said = said with { Reasons = reasons.Count > 0 ? reasons : null };
         }
 
         return said;
@@ -215,7 +246,9 @@ public sealed class PrReviewReportBlock(IPullRequests pulls, ITextScrubber scrub
     // why: redacted before it is cut, so a cut never leaves half a secret
     private string Short(string text, int most) => Cut(scrubber.Scrub(text), most);
 
-    private sealed record Review(string Verdict, string? Reason, List<Reported> Findings, List<string> Unread, int More = 0, int CommentsLeftOut = 0);
+    private sealed record Review(string Verdict, string? Reason, List<Reported> Findings, List<string> Unread, int More = 0, int CommentsLeftOut = 0, IReadOnlyList<Why>? Reasons = null);
+
+    private sealed record Why(string Path, string Text);
 
     // Rank: 0 blocking, 1 issue, 2 suggestion
     private sealed record Reported(int Rank, string? Path, int? Line, string Text, string? Comment, string? NamedPath, int? NamedLine)

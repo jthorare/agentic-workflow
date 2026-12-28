@@ -18,6 +18,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     {
         InitializeComponent();
         _typing = new TerminalTyping(DetailChatTerminal, DispatchChatKey);
+        OpenDetailsAtTheirTop();
         KeepPrFocus();
         DataContextChanged += (_, _) => FollowRail();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
