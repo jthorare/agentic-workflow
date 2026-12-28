@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Home;
 using Aw.Sindri.Ui.Views.Controls;
@@ -26,6 +27,8 @@ internal sealed partial class HomeRowsPage : UserControl
         HomeRowList.OpenRequested += (_, e) => OpenShowAll(e.Item);
         HomeRowList.AddHandler(TappedEvent, (_, e) => OpenShowAll((e.Source as Visual)?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext), handledEventsToo: true);   // why: the list takes a row's tap for the cursor
         HomeRowList.AddHandler(GotFocusEvent, (_, e) => _followed?.Held = (e.Source as Visual)?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext as HomeRowItem);
+        // why: posted below Loaded, so the list has put a moved row's focus back before this asks whether the focus left
+        HomeRowList.AddHandler(LostFocusEvent, (_, _) => Dispatcher.UIThread.Post(ForgetHeld, DispatcherPriority.Background));
     }
 
     /// <inheritdoc />
@@ -78,6 +81,15 @@ internal sealed partial class HomeRowsPage : UserControl
         foreach (var combo in combos.Where(c => c.DataContext is not HomeRowFilter f || !e.Staying.Contains(f)))
         {
             FocusHandOff.Before(combo, next);
+        }
+    }
+
+    // The row with the focus shows past Moving's cap; with the focus gone from the list, no row does.
+    private void ForgetHeld()
+    {
+        if (!HomeRowList.IsKeyboardFocusWithin)
+        {
+            _followed?.Held = null;
         }
     }
 

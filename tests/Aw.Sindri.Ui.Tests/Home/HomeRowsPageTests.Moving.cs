@@ -4,9 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Home;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Controls.Rows;
@@ -69,5 +68,26 @@ public sealed partial class HomeRowsPageTests
         Assert.Equal("Moving: 11 CI runs, 11 rows, collapsed", AutomationProperties.GetName(Head(page, "Moving")));
         ExpandMoving(home);
         Assert.Equal("Moving, 11 rows, expanded", AutomationProperties.GetName(Head(page, "Moving")));
+    });
+
+    [Fact]
+    public Task A_row_past_the_cap_leaves_once_the_focus_leaves_the_list() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(ElevenMoving()), HomePages.Now);
+        ExpandMoving(home);
+        home.FocusRows();
+        for (var i = 0; i < 7; i++)
+        {
+            Press(Key.J, PhysicalKey.J);
+        }
+
+        Read(home, [Moving("A"), .. ElevenMoving()]);
+        Assert.Equal(10, home.Groups[^1].Rows.Count);
+
+        _ = Tabs(page)[0].Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+        Read(home, [Moving("A"), .. ElevenMoving()]);
+
+        Assert.Equal(9, home.Groups[^1].Rows.Count);
     });
 }
