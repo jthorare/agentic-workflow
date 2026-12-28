@@ -90,6 +90,28 @@ public sealed class SpokenMarksPageTests
         Assert.Equal([(Changed, true)], shown.Said);
     });
 
+    // why: every changed question has the same words, and each card's is news of its own
+    [Fact]
+    public Task A_second_card_whose_question_changes_is_spoken_too() => OnUi(shown =>
+    {
+        var one = Note(Card("a"), words: null);
+        var two = Note(Card("b"), words: null);
+        shown.Rows.Children.Add(one);
+        shown.Rows.Children.Add(two);
+        shown.Open();
+        var changed = Note(Card("a"), Changed);
+        shown.Rows.Children.Remove(one);
+        shown.Rows.Children.Add(changed);
+        shown.Look();
+        shown.Clock.Advance(TimeSpan.FromSeconds(10));
+
+        shown.Rows.Children.Remove(two);
+        shown.Rows.Children.Add(Note(Card("b"), Changed));
+        shown.Look();
+
+        Assert.Equal([(Changed, true), (Changed, true)], shown.Said);
+    });
+
     private static NeedsYouCard Card(string id) => new("Title", "Line", "Question?", []) { Id = id, Key = id };
 
     private static TextBlock Note(NeedsYouCard card, string? words)
