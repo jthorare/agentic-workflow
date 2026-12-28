@@ -69,6 +69,19 @@ internal sealed class LinkFixture
         }
     }
 
+    /// <summary>
+    /// Waits for <paramref name="done"/> and leaves the clock alone. For an answer that is on its way after a return: a step there would pass
+    /// <see cref="LinkRules.ReturnPatience"/> and start a second dial.
+    /// </summary>
+    internal static async Task Eventually(Func<bool> done)
+    {
+        for (var waited = 0; !done(); waited += 2)
+        {
+            Assert.True(waited < 5000, "the link didn't get there within 5 s");
+            await Task.Delay(2, Ct);
+        }
+    }
+
     internal Task UntilPhase(LinkPhase phase, int times = 1) => Until(() => Phases.Where(p => p == phase).Skip(times - 1).Any());
 
     /// <summary>Everything the link could have shown or sent that holds text: states, commands, stored values.</summary>

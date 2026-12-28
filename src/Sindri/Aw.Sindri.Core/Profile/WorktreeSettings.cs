@@ -19,6 +19,13 @@ public sealed record WorktreeSettings(
     /// <summary>The clove strategy: a copy-on-write clone made by the clove CLI.</summary>
     public const string Clove = "clove";
 
+    /// <summary>How long the worktree of a failed or stopped workflow run stays, as a duration ('24h', '2d'); null for <see cref="DefaultKeepAfterRun"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? KeepAfterRun { get; init; }
+
+    /// <summary>The wait when the profile names none.</summary>
+    public static TimeSpan DefaultKeepAfterRun { get; } = TimeSpan.FromHours(24);
+
     /// <summary>Whether the profile picks clove; an absent block or strategy is git.</summary>
     /// <param name="settings">The profile's block, or null.</param>
     /// <returns>True for 'clove'.</returns>

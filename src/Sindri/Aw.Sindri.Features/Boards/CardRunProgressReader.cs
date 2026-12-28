@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
@@ -14,14 +15,18 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="clock">The time elapsed steps are measured against.</param>
 /// <param name="asks">Which steps wait on an answer; null reads none as waiting.</param>
 /// <param name="runs">The kept runs of each card; null lists the workflow-runs view on every read.</param>
+/// <param name="seats">Which steps wait for their card's agent; null says none.</param>
 internal sealed class CardRunProgressReader(
     LaunchLiveness? liveness = null,
     IWorkflowRunStore? workflowRuns = null,
     IWorkflowStore? workflows = null,
     TimeProvider? clock = null,
     QuestionAsks? asks = null,
-    CardRunIndex? runs = null)
+    CardRunIndex? runs = null,
+    CardStepSeats? seats = null)
 {
+    internal CardStepSeats? Seats { get; } = seats;
+
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     internal DateTimeOffset Now => _clock.GetUtcNow();
@@ -29,6 +34,22 @@ internal sealed class CardRunProgressReader(
     internal LaunchLiveness? Liveness { get; } = liveness;
 
     internal CardRunIndex? Runs { get; } = runs;
+
+    // why: a run that waits for its turn has no 'workflow.run.started' event yet, so the runs view doesn't hold it (issue 6927)
+    internal async ValueTask<Result<IReadOnlyList<WorkflowRunRow>>> Waiting(CancellationToken cancellationToken)
+    {
+        if (workflowRuns is null)
+        {
+            return Results.Success<IReadOnlyList<WorkflowRunRow>>([]);
+        }
+
+        var flight = await workflowRuns.InFlight(cancellationToken).ConfigureAwait(false);
+        return flight.IsError
+            ? flight.Error
+            : Results.Success<IReadOnlyList<WorkflowRunRow>>([.. flight.Value
+                .Where(static r => r.Status == WorkflowRunStatus.Queued && !string.Equals(r.Mode, WorkflowRunMode.Test, StringComparison.Ordinal))
+                .Select(static r => new WorkflowRunRow(r.Id, r.WorkflowId, r.Revision, r.Trigger, RunWords.Of(r.Status), Error: null, r.StartedAt, EndedAt: null, LastNodeId: null, r.ItemId, Sequence: 0, r.Mode))]);
+    }
 
     internal async ValueTask<CardRunStepLookup> Load(IEnumerable<WorkflowRunRow> runs, CancellationToken cancellationToken)
     {

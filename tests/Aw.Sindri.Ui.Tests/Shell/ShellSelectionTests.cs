@@ -82,7 +82,7 @@ public sealed class ShellSelectionTests
         shell.Navigate(new DeepLink(DeepLinkKind.Decision, "DEC-1"));
         Assert.Equal("decision:DEC-1", shell.NeedsYou.SheetRowId);
 
-        shell.OpenSheet(new DeepLink(DeepLinkKind.Item, "ITM-01JC8"));
+        _ = shell.OpenSheet(new DeepLink(DeepLinkKind.Item, "ITM-01JC8"));
 
         Assert.Null(shell.NeedsYou.SheetRowId);
     }, Token);

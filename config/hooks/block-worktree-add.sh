@@ -58,7 +58,7 @@ sindri_roots() {
   [ -f "$profile" ] || return 0
   # Top-level `repos:` only (sandbox.repos, launch.repos and projects[].repos are other keys): block list items, as
   # `sindri repo add` writes them, or flow-mapping items (`- { name: x, path: /p }`).
-  awk '
+  LC_ALL=C awk '
     function emit(v) {
       sub(/[ \t]+#.*$/, "", v); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
       if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
@@ -153,7 +153,9 @@ fi
 # Judge only real `git ... worktree add` and `clove ... new` invocations (same heredoc/quote/wrapper sanitizer as
 # block-push-main.sh). Tracks `cd <dir>` across chained commands and `git -C <dir>` / `clove -C <dir>` global options,
 # emitting "<git|clove><TAB><effective target dir>" per match.
-FLAT=$(printf '%s\n' "$COMMAND" | awk '
+# Every awk here runs in the C locale: it reads the command byte by byte, and the macOS awk stops on half a UTF-8
+# character. All the characters it looks for are ASCII, and every other byte passes through unchanged.
+FLAT=$(printf '%s\n' "$COMMAND" | LC_ALL=C awk '
 BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; acc = "" }
 {
   line = $0
@@ -201,7 +203,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
 }
 END { if (acc != "") print acc }')
 
-TARGETS=$(printf '%s\n' "$FLAT" | awk '
+TARGETS=$(printf '%s\n' "$FLAT" | LC_ALL=C awk '
 BEGIN { cur_dir = "." }
 function join_path(base, next_p) {
   if (next_p ~ /^(\/|~)/) return next_p

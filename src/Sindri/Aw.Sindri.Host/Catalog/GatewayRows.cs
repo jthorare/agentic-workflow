@@ -4,7 +4,7 @@ using Aw.Sindri.Features.MintGatewayToken;
 
 namespace Aw.Sindri.Host.Catalog;
 
-/// <summary>The gateway endpoint's write: mint a token. Desk class, and the service refuses a caller that isn't the owner (SND-AUTH-002, OwnerCaller).</summary>
+/// <summary>The gateway endpoint's write: mint a token. Desk class, and the service takes a person or an agent session (SND-AUTH-002 otherwise, OwnerCaller).</summary>
 internal static class GatewayRows
 {
     internal static IReadOnlyList<CommandRow> All { get; } =

@@ -141,7 +141,7 @@ skips generated code, and on .NET 10 it adds nothing at all. `/new-package` and 
 ```bash
 dotnet build src/<Pkg>/Aw.<Pkg>.Core 2>&1 \
   | sed -n "s/.*RS0016: Symbol '\(.*\)' is not part of the declared public API.*/\1/p" | sort -u \
-  >> src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt
+  >> src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt  # for Sindri: PublicAPI.Unshipped.Engine.txt
 ```
 
 Review the lines it adds; they are the id's public surface.

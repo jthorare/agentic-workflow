@@ -35,6 +35,8 @@ public sealed class McpSurfaceTests
     private static readonly HashSet<string> _allowed = new(StringComparer.Ordinal)
     {
         typeof(FileRequestRequest).FullName!,
+        // why: issue 6030: card_agent_wake reaches the wake call, Desk class with SessionOk; an agent session speaks as 'mate', and the service decides what that caller may do
+        "Aw.Sindri.Features.WakeCardAgent.WakeCardAgentRequest",
         typeof(CreateHandoffItemRequest).FullName!,   // sindri_handoff (#2258 PR 12): hands work to this machine's Sindri, the same item POST /sindri/handoff makes; Desk class, a non-launched session may run it
         typeof(AddConnectionRequest).FullName!,
         typeof(TestConnectionRequest).FullName!,
@@ -92,11 +94,14 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.Boards.CreateBoardRequest",
         "Aw.Sindri.Features.Boards.SyncBoardLinearRequest",
         "Aw.Sindri.Features.Boards.UpsertBoardCardRequest",
+        "Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest",   // issue 6102: board_card_details fills in a card's own fields
         "Aw.Sindri.Features.Boards.LinkBoardCardRequest",
         "Aw.Sindri.Features.Boards.MoveBoardCardRequest",
         "Aw.Sindri.Features.Boards.ReopenBoardCardRequest",
         "Aw.Sindri.Features.Boards.ArchiveBoardCardRequest",
         "Aw.Sindri.Features.Boards.SetBoardCardHandsOffRequest",
+        // why: board_card_finish, the agent reports the end of its own column skill; the request names no card, the card comes from the caller's session
+        "Aw.Sindri.Features.Boards.FinishColumnSkillRequest",
         // why: issue 5524 (Board Settings & Stage-to-Workflow Bindings): full human/agent parity for configuring stage workflow bindings and board auto-move via board_binding_* and board_settings_update MCP tools
         "Aw.Sindri.Features.Boards.SaveBoardBindingRequest",
         "Aw.Sindri.Features.Boards.SetBoardBindingStateRequest",
@@ -104,6 +109,10 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.Boards.ArchiveBoardRequest",
         // why: any agent may do anything against Sindri (owner rule): board_card_reply sends a card's reply as the session that calls it
         "Aw.Sindri.Features.Boards.ReplyToCardRequest",
+        // why: issue 6109: mate_ask lets a card's launched agent ask the home Mate (SessionOk; the service holds it to its own card), and mate_ask_answer records the answer;
+        // AnswerMateAsk has no SessionOk on its row because the service refuses every agent session except the Mate
+        "Aw.Sindri.Features.Mate.AskMateRequest",   // internal to Features, so named by its full name
+        "Aw.Sindri.Features.Mate.AnswerMateAskRequest",
     };
 
     private static readonly string[] _launchSecretMarkers = ["LAUNCH_SECRET", "Launch-Secret", "LaunchSecret"];

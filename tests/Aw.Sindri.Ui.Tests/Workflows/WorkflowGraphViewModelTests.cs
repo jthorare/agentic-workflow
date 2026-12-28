@@ -66,6 +66,41 @@ public sealed class WorkflowGraphViewModelTests
     }
 
     [Fact]
+    public async Task Two_exits_to_one_step_draw_one_arrow_that_names_both_in_saved_order_and_an_exit_to_another_step_keeps_its_own()
+    {
+        var graph = await GraphOf(
+            _f,
+            Branching,
+            """[{"from":"check","to":"yes","output":"done"},{"from":"check","to":"no","output":"failed"},{"from":"check","to":"yes","output":"noChange"}]""",
+            BranchPositions);
+
+        Assert.Equal([("check", "yes", "done, noChange"), ("check", "no", "failed")], graph.Edges.Select(e => (e.From, e.To, e.Label)));
+    }
+
+    [Fact]
+    public async Task A_plain_connection_beside_a_named_one_adds_nothing_to_the_label()
+    {
+        var graph = await GraphOf(_f, Branching, """[{"from":"check","to":"yes"},{"from":"check","to":"yes","output":"done"}]""", BranchPositions);
+
+        Assert.Equal([("check", "yes", "done")], graph.Edges.Select(e => (e.From, e.To, e.Label)));
+    }
+
+    [Fact]
+    public async Task A_condition_with_both_branches_to_one_step_draws_one_arrow_no_done_word_and_keeps_the_fork_gap()
+    {
+        var graph = await GraphOf(
+            _f,
+            """[{"id":"check","type":"condition","config":{}},{"id":"yes","type":"run_agent","config":{}}]""",
+            """[{"from":"check","to":"yes","output":"true"},{"from":"check","to":"yes","output":"false"}]""",
+            """[{"node":"check","x":0,"y":0},{"node":"yes","x":300,"y":0}]""");
+        _ = graph.Relayout(1280, 800, 1);
+
+        Assert.Equal([("check", "yes", "true, false")], graph.Edges.Select(e => (e.From, e.To, e.Label)));
+        Assert.DoesNotContain(graph.Ends, e => string.Equals(e.Node, "check", StringComparison.Ordinal));
+        Assert.Equal(WorkflowGraphViewModel.ForkGap, graph.Nodes[1].X - graph.Nodes[0].X - graph.Nodes[0].Width, 6);   // counted from the two saved connections, not the one arrow
+    }
+
+    [Fact]
     public async Task A_node_without_a_position_is_not_drawn_and_is_named()
     {
         var graph = await GraphOf(

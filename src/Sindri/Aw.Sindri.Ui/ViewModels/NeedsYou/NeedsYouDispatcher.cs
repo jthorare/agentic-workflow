@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Navigation;
 namespace Aw.Sindri.Ui.ViewModels.NeedsYou;
 
 /// <summary>
-/// Runs a ready action of a Home Needs-you row that is not a decision or approve-all: a service pause, resume or run, or the dismiss of a workflow's note.
+/// Runs a ready action of a Home Needs-you row that is not a decision or approve-all: a service pause, resume or run, a lost agent's bring back, or the dismiss of a workflow's note.
 /// One send per action, once per press, never retried; an action it has no send for says so (<see cref="DispatchOutcome.Unhandled"/>).
 /// </summary>
 internal sealed class NeedsYouDispatcher
@@ -18,9 +18,15 @@ internal sealed class NeedsYouDispatcher
     /// <summary>The catalog action that marks a workflow run seen; on a note it is Dismiss.</summary>
     internal const string SeenAction = "MarkWorkflowRunSeen";
 
+    /// <summary>The catalog action that brings a lost agent back (issue 6385).</summary>
+    internal const string ReviveAction = "ReviveSession";
+
+    private const string AgentBackPrefix = "agent-back:";
+
     private readonly ISindriApi _api;
     private readonly Func<Uri?> _apiUrl;
     private readonly HashSet<string> _services = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _launches = new(StringComparer.Ordinal);
     private readonly HashSet<string> _runs = new(StringComparer.Ordinal);
 
     internal NeedsYouDispatcher(ISindriApi api, Func<Uri?> apiUrl)
@@ -49,6 +55,11 @@ internal sealed class NeedsYouDispatcher
             return Seen(run, action.Cli);
         }
 
+        if (string.Equals(id, ReviveAction, StringComparison.Ordinal) && entry.Id.StartsWith(AgentBackPrefix, StringComparison.Ordinal))
+        {
+            return Revive(entry.Id[AgentBackPrefix.Length..], action.Cli);
+        }
+
         return Task.FromResult(new NeedsYouDispatch(DispatchOutcome.Unhandled, Labels.RowNotAvailable(action.Cli)));
     }
 
@@ -58,6 +69,23 @@ internal sealed class NeedsYouDispatcher
     // The run's own id, from the row's open target: its subject spells the '@' of a run id as '.', which no route takes.
     private static string? RunOf(NeedsYouEntry entry) =>
         DeepLink.TryParse(entry.Open?.Route, out var link) && link.Kind == DeepLinkKind.WorkflowRun ? link.Subject : null;
+
+    private async Task<NeedsYouDispatch> Revive(string launch, string cli)
+    {
+        if (_apiUrl() is not { } url || !_launches.Add(launch))
+        {
+            return Busy();
+        }
+
+        try
+        {
+            return Reply(await _api.ReviveSession(url, launch, CancellationToken.None).ConfigureAwait(true), cli: cli);
+        }
+        finally
+        {
+            _ = _launches.Remove(launch);
+        }
+    }
 
     private async Task<NeedsYouDispatch> Seen(string run, string cli)
     {

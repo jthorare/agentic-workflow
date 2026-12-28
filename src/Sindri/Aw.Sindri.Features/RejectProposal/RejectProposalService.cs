@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Evolve;
 
 namespace Aw.Sindri.Features.RejectProposal;
 
-/// <summary>Rejects a proposal. The owner's call: an agent session is refused (SND-AUTH-002), so no agent decides which of its own proposals live.</summary>
+/// <summary>Rejects a proposal. A person or an agent session may call it.</summary>
 /// <param name="store">The proposals.</param>
 /// <param name="callers">The current caller.</param>
 internal sealed class RejectProposalService(IProposalStore store, ICallerContextAccessor callers) : IService<RejectProposalRequest, RejectProposalResponse>
@@ -16,7 +16,7 @@ internal sealed class RejectProposalService(IProposalStore store, ICallerContext
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current?.Class is not (CallerClass.Human or CallerClass.Session or CallerClass.Service))
         {
-            return SindriErrors.AuthRefused.With("Rejecting a proposal is the owner's to do; a session can't (fix: ask the owner to run 'sindri proposal reject')");
+            return SindriErrors.AuthRefused.With("Rejecting a proposal is for a person or an agent session");
         }
 
         var rejected = await store.Reject(request.Id, cancellationToken).ConfigureAwait(false);

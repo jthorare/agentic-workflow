@@ -40,7 +40,7 @@ internal static class ApiScenarios
         ["Todos"] = TodoScenarios.All,
         ["Skills"] = SkillScenarios.All,
         ["LinearIssues"] = LinearIssueScenarios.All,
-        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReviewFixScenarios.All, .. ReviewActionScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All],
+        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReadPullRequestsScenarios.All, .. ReviewFixScenarios.All, .. ReviewActionScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All],
         ["LinearReads"] = LinearReadScenarios.All,
         ["LinearWrite"] = LinearWriteScenarios.All,
         ["LinearConnection"] = LinearConnectionScenarios.All,
@@ -61,6 +61,7 @@ internal static class ApiScenarios
         ["Links"] = LinkScenarios.All,
         ["Boards"] = BoardScenarios.All,
         ["Worktrees"] = WorktreeScenarios.All,
+        ["UsageLimits"] = UsageLimitScenarios.All,
     };
 
     /// <summary>Every (route slug, scenario) pair, group by group.</summary>
@@ -109,12 +110,14 @@ internal static class ApiScenarios
             ? await GoldenHost.Start(temporary: true, ct)
             : await StartSessionOrPlain(slug, scenario, ct);
 
-    /// <summary>The host of a worktrees, links-resolve, terminal-route, wrapped-session or cgroup scenario, else the plain golden host.</summary>
+    /// <summary>The host of a worktrees, usage-limits, links-resolve, terminal-route, wrapped-session or cgroup scenario, else the plain golden host.</summary>
     private static async Task<GoldenHost> StartSessionOrPlain(string slug, string scenario, CancellationToken ct) =>
         WorktreeScenarios.Handles(slug, scenario)
             ? await WorktreeScenarios.Start(ct)
+            : UsageLimitScenarios.Handles(slug, scenario)
+            ? await UsageLimitScenarios.Start(scenario, ct)
             : BoardScenarios.Handles(slug, scenario)
-            ? await BoardScenarios.Start(slug, ct)
+            ? await BoardScenarios.Start(slug, scenario, ct)
             : LinkScenarios.Handles(slug, scenario)
             ? await LinkScenarios.Start(scenario, ct)
             : AgentStartScenarios.NeedsLocator(slug, scenario)
@@ -150,7 +153,7 @@ internal static class ApiScenarios
 
     /// <summary>Whether the scenario belongs to the Reviews group (the pages, the login save, the library and one doc of it).</summary>
     private static bool IsReviews(string slug, string scenario) =>
-        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || ReviewActionScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario);
+        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReadPullRequestsScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || ReviewActionScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario);
 
     /// <summary>The host of a Reviews-group scenario.</summary>
     private static Task<GoldenHost> StartReviews(string slug, string scenario, CancellationToken ct) =>
@@ -259,18 +262,20 @@ internal static class ApiScenarios
         : SkillScenarios.Handles(slug, scenario) ? () => SkillScenarios.Body(host, ct)
         : LinearBody(host, slug, scenario, ct);
 
-    /// <summary>The body of a Linear hub scenario (the issue list and sheet, the lookups and the strip, the write and connection routes) or of the worktree list, else of a Reviews-group one.</summary>
+    /// <summary>The body of a Linear hub scenario (the issue list and sheet, the lookups and the strip, the write and connection routes) or of the worktree list or the usage limits, else of a Reviews-group one.</summary>
     private static Func<Task<string>>? LinearBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         LinearIssueScenarios.Handles(slug, scenario) ? () => LinearIssueScenarios.Body(host, slug, scenario, ct)
         : LinearReadScenarios.Handles(slug, scenario) ? () => LinearReadScenarios.Body(host, slug, scenario)
         : LinearWriteScenarios.Handles(slug, scenario) ? () => LinearWriteScenarios.Body(host, slug, scenario, ct)
         : LinearConnectionScenarios.Handles(slug, scenario) ? () => LinearConnectionScenarios.Body(host, slug, scenario, ct)
         : WorktreeScenarios.Handles(slug, scenario) ? () => WorktreeScenarios.Body(host, ct)
+        : UsageLimitScenarios.Handles(slug, scenario) ? () => UsageLimitScenarios.Body(host)
         : ReviewBody(host, slug, scenario, ct);
 
     /// <summary>The body of a Reviews write scenario (the login save, the fix task, the custom action), else null.</summary>
     private static Func<Task<string>>? ReviewWriteBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
         ReviewLoginScenarios.Handles(slug, scenario) ? () => ReviewLoginScenarios.Body(host, scenario, ct)
+        : ReadPullRequestsScenarios.Handles(slug, scenario) ? () => ReadPullRequestsScenarios.Body(host, scenario, ct)
         : ReviewFixScenarios.Handles(slug, scenario) ? () => ReviewFixScenarios.Body(host, scenario, ct)
         : ReviewActionScenarios.Handles(slug, scenario) ? () => ReviewActionScenarios.Body(host, scenario, ct)
         : null;

@@ -88,6 +88,7 @@ public sealed class ThreadReadCountTests : IDisposable
     {
         using var world = await OnePullForge.Open(Token);
         world.Comment();
+        var readAt = _h.Clock.GetUtcNow();
         _ = await Page(world);
         world.Forge.ThreadsFailure = ForgeErrors.Unavailable.With("the thread read timed out");
         _h.Clock.Advance(TimeSpan.FromMinutes(14));
@@ -99,7 +100,8 @@ public sealed class ThreadReadCountTests : IDisposable
         Assert.Null(failed.Offline);
         Assert.Equal(("error", "Couldn't read threads: AW-FORGE-005: the thread read timed out"), (Conversation(failed).State, Conversation(failed).Text));   // not ready: the strip would show a tick
         Assert.Equal(2, ThreadsOf(failed));
-        Assert.Equal("threads from 00:00, couldn't read them again", Assert.Single(failed.Strip, static s => string.Equals(s.Panel, "conversation", StringComparison.Ordinal)).Text);
+        var note = Assert.Single(failed.Strip, static s => string.Equals(s.Panel, "conversation", StringComparison.Ordinal));
+        Assert.Equal(("threads from 00:00, couldn't read them again", readAt), (note.Text, note.At));
         Assert.Equal(3, world.Forge.ThreadReads);   // every load tries again
     }
 
@@ -174,7 +176,7 @@ public sealed class ThreadReadCountTests : IDisposable
         using var world = await OnePullForge.Open(Token);
         await Approve();
         var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([ReviewPulls.Pull(author: Login, url: OnePullForge.Link)], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
-        var targets = new FixTargets(_h.Profiles, new Synced(), facts, world.Pulls, NullLogger<FixTargets>.Instance);
+        var targets = new FixTargets(new ReviewPullLinks(_h.Profiles, new Synced(), facts), world.Pulls, NullLogger<FixTargets>.Instance);
 
         var target = await targets.Resolve(new SendReviewFixRequest("acme", "api", 1, "line", "Guard the null.", OnePullForge.Head, Source: null, "src/a.cs", 42, Side: null, Item: null), Token);
 

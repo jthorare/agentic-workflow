@@ -179,7 +179,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         var tokens = spent + closed.Tokens;
         if (ending.Failure is { } reason)
         {
-            return Failed(started.Input, reason, ending.FailureOutput) with { Tokens = tokens };   // why: a failed session spent its tokens too (#3805)
+            return Failed(started.Input, reason, ending.FailureOutput) with { Tokens = tokens, Raw = TerminalText(ending.Terminal) };   // why: a failed session spent its tokens too (#3805)
         }
 
         return Succeeded(started.Input, ending.Outputs, started.Branch ?? address.WorkBranch, closed) with { Tokens = tokens };

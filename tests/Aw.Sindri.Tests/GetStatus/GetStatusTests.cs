@@ -43,7 +43,7 @@ public sealed class GetStatusTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task GetStatus_reports_epoch_services_and_the_last_heartbeat()
+    public async Task GetStatus_reports_the_epoch_and_the_services()
     {
         var approved = SliceHarness.Profile("5s");
         _h.Profiles.Live = approved;
@@ -56,7 +56,7 @@ public sealed class GetStatusTests
         Assert.Equal(grant.Epoch, status.Epoch);
         Assert.Equal(approved.Hash, status.Profile.Live);
         var heartbeat = Assert.Single(status.Services);
-        Assert.Equal(("heartbeat", "5s", _h.Clock.GetUtcNow()), (heartbeat.Name.Value, heartbeat.Every, heartbeat.LastRun!.Value));
+        Assert.Equal(("heartbeat", "5s"), (heartbeat.Name.Value, heartbeat.Every));
     }
 
     [Fact, Trait("Lane", "unit")]

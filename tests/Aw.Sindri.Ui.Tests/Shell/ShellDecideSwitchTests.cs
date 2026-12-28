@@ -48,4 +48,23 @@ public sealed class ShellDecideSwitchTests
         await shell.Decision.Choose("decline");
         Assert.Equal([("DEC-1", "accept"), ("DEC-2", "decline")], [.. _server.DecideCalls.Select(c => (c.Decision, c.Request.Choice))]);
     }, Token);
+
+    // why: a row's button reuses the sheet's form for its own decision, which resets the note
+    [Fact]
+    public Task Answering_another_decision_from_its_row_keeps_a_half_typed_note() => UiThread.Run(async () =>
+    {
+        _records.Write(A.Record());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        await shell.Restore(Token);
+        _ = shell.Run(Token);
+        await ShellWait.Until(shell, () => shell.State == ShellState.Normal, Token);
+        shell.ShowNeedsYou(new NeedsYouFeed([NeedsYouRows.Decision(), Second()], ""));
+        shell.Navigate(new DeepLink(DeepLinkKind.Decision, "DEC-1"));
+        shell.Decision.Note = "half written";
+
+        shell.NeedsYou.Press("decision:DEC-2", Second().Actions[0]);
+
+        Assert.Equal(("DEC-1", "half written"), (shell.Decision.DecisionId, shell.Decision.Note));
+        Assert.Empty(_server.DecideCalls);
+    }, Token);
 }

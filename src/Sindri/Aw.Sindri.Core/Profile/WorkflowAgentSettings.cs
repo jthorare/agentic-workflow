@@ -19,6 +19,10 @@ public sealed record WorkflowAgentSettings(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pick = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SwitchOnLimit = null)
 {
+    /// <summary>The least available memory a workflow's start needs (L31): '2GiB' without the key, '0' turns the brake off. It is no limit on agents.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MinFreeMemory { get; init; }
+
     /// <summary>The pick is asked for (once consent is recorded).</summary>
     public const string On = "on";
 

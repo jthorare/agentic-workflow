@@ -1,15 +1,17 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Aw.Sindri.Ui.ViewModels.Queue;
+using Aw.Sindri.Ui.Views.Controls;
 using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.Queue;
 
-/// <summary>One item row; a click on its title asks the page to open the item's sheet.</summary>
+/// <summary>One item row; a click on the row outside its buttons asks the page to open the item's sheet.</summary>
 internal sealed partial class ItemRow : UserControl
 {
-    /// <summary>Raised when the row asks to open its item's sheet (a title click).</summary>
+    /// <summary>Raised when the row asks to open its item's sheet (a row or title click).</summary>
     public static readonly RoutedEvent<RoutedEventArgs> OpenEvent =
         RoutedEvent.Register<ItemRow, RoutedEventArgs>(nameof(Open), RoutingStrategies.Bubble);
 
@@ -21,6 +23,7 @@ internal sealed partial class ItemRow : UserControl
     {
         InitializeComponent();
         AddHandler(GotFocusEvent, (_, _) => RaiseEvent(new RoutedEventArgs(SelectEvent, this)));
+        AddHandler(PointerReleasedEvent, OnPointerReleased);
     }
 
     /// <summary>Raised when the row asks to open its item's sheet.</summary>
@@ -49,4 +52,15 @@ internal sealed partial class ItemRow : UserControl
     }
 
     private void OnOpen(object? sender, RoutedEventArgs e) => RaiseEvent(new RoutedEventArgs(OpenEvent, this));
+
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!RowRelease.Opens(this, e, PrimaryAction))
+        {
+            return;
+        }
+
+        RaiseEvent(new RoutedEventArgs(OpenEvent, this));
+        e.Handled = true;
+    }
 }

@@ -21,6 +21,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         dir=${0%/*}
         shift 3
         printf '%s\n' "$*" >> "$dir/calls"
+        [ -e "$dir/dead" ] && exit 1
         case "$1" in
           version) echo "rex 1.0.2-preview.2" ;;
           block) /bin/cat "$dir/inspect.json" ;;
@@ -155,6 +156,38 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         Assert.DoesNotContain(Calls, static c => c.StartsWith("capture", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_rex_that_does_not_answer_is_snd_agent_020_not_gone()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_bin, "dead"), string.Empty, Token);
+
+        var opened = await Rex().Open(Ref(), size: null, Token);
+
+        Assert.Equal("SND-AGENT-020", opened.Error.Code);
+    }
+
+    [Fact]
+    public async Task A_rex_that_stops_answering_cancels_the_frames_as_a_call_that_took_too_long()
+    {
+        var opened = await Rex().Open(Ref(), size: null, Token);
+        await using var pane = opened.Value;
+        await File.WriteAllTextAsync(Path.Combine(_bin, "dead"), string.Empty, Token);
+        await using var frames = pane.Frames(Token).GetAsyncEnumerator(Token);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await frames.MoveNextAsync());
+    }
+
+    [Fact]
+    public async Task A_block_that_went_away_while_rex_answers_ends_the_frames()
+    {
+        var opened = await Rex().Open(Ref(), size: null, Token);
+        await using var pane = opened.Value;
+        File.Delete(Path.Combine(_bin, "screen"));
+        await using var frames = pane.Frames(Token).GetAsyncEnumerator(Token);
+
+        Assert.False(await frames.MoveNextAsync());
+    }
+
     [Theory]
     [InlineData("-S")]
     [InlineData("--json")]
@@ -195,6 +228,17 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         pane.Attend(PaneAttention.Visible);
         Assert.True(await next);
         Assert.Equal(["claude> changed while hidden"], frames.Current.Rows);
+    }
+
+    [Fact]
+    public async Task A_rex_block_says_it_is_not_resizable_and_a_size_leaves_the_block_alone()
+    {
+        await using var pane = (await Rex().Open(Ref(), size: null, Token)).Value;
+
+        Assert.True((await pane.Resize(new HostSize(45, 30), Token)).IsSuccess);
+
+        Assert.False(pane.Resizable);
+        Assert.DoesNotContain(Calls, static c => c.Contains("resize", StringComparison.Ordinal));
     }
 
     private int Captures() => Calls.Count(static c => c == "capture -s sess-9 -b blk_1 --format=vt --trim");

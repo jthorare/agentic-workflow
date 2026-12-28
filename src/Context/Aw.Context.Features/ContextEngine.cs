@@ -64,11 +64,19 @@ internal sealed class ContextEngine(
     public ValueTask<Result<LinearIssueDetail?>> IssueGet(LinearIssueKey key, ContextScope scope, CancellationToken cancellationToken) =>
         reads.IssueGet(key, scope, cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken) =>
+        reads.IssueSubtasks(identifiers, scope, cancellationToken);
+
     public ValueTask<Result<LinearIssueCounts>> IssueCounts(LinearIssueFilter filter, ContextScope scope, CancellationToken cancellationToken) =>
         reads.IssueCounts(filter, scope, cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<LinearCommentRow>>> IssueComments(RecordKey key, ContextScope scope, CancellationToken cancellationToken) =>
         reads.IssueComments(key, scope, cancellationToken);
+
+    public ValueTask<Result<UserRef?>> LinearViewer(CancellationToken cancellationToken) => reads.LinearViewer(cancellationToken);
+
+    public ValueTask<Result<IReadOnlyDictionary<ExternalId, string>>> ProjectTitles(IReadOnlyList<ExternalId> projects, ContextScope scope, CancellationToken cancellationToken) =>
+        reads.ProjectTitles(projects, scope, cancellationToken);
 
     public ValueTask<Result<string?>> WorkspaceUrlKey(ContextScope scope, CancellationToken cancellationToken) =>
         reads.WorkspaceUrlKey(scope, cancellationToken);
@@ -124,6 +132,8 @@ internal sealed class ContextEngine(
     public ValueTask<Result<SyncReport>> Tick(ContextScope scope, SourceId source, CancellationToken cancellationToken) => sources.Tick(scope, source, cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<SourceProgress>>> Progress(ContextScope scope, CancellationToken cancellationToken) => sources.Progress(scope, cancellationToken);
+
+    public ValueTask<Result<SourceProgress?>> LinearProgress(ContextScope scope, CancellationToken cancellationToken) => sources.LinearProgress(scope, cancellationToken);
 
     public ValueTask<Result<ConceptStatus>> ConceptStatus(ContextScope scope, CancellationToken cancellationToken) => sources.ConceptStatus(scope, cancellationToken);
 

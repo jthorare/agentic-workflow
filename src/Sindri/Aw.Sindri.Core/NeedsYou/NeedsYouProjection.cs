@@ -31,6 +31,7 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
         EventTypes.ConnectionNeedsSignIn, EventTypes.ConnectionSignedIn,
         EventTypes.WorkflowNotify, EventTypes.WorkflowNotesCleared, EventTypes.WorkflowRunFinished, EventTypes.WorkflowRunCancelled,
         EventTypes.WorkflowQuestion, EventTypes.WorkflowAnswered, EventTypes.WorkflowNodeFinished, EventTypes.WorkflowNodeFailed,
+        EventTypes.LaunchReturned, EventTypes.LaunchRevived,
     };
 
     /// <inheritdoc />
@@ -55,6 +56,7 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
             EventTypes.WorkflowNotesCleared => await NotesCleared(recorded, rows, cancellationToken).ConfigureAwait(false),
             EventTypes.WorkflowRunFinished => await RunFinished(recorded, rows, cancellationToken).ConfigureAwait(false),
             EventTypes.WorkflowRunCancelled => await RunCancelled(recorded, rows, cancellationToken).ConfigureAwait(false),
+            EventTypes.LaunchReturned or EventTypes.LaunchRevived => await AgentBack(recorded, rows, cancellationToken).ConfigureAwait(false),
             _ => Results.Success(Unit.Value),
         };
     }
@@ -136,7 +138,7 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
             : await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowQuestion(answered.Value.Run, answered.Value.Node, answered.Value.Item).Value, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>A node that finished or failed no longer asks: an 'ask_owner' node ends by an answer, by its timeout or by failing, and the row goes with it.</summary>
+    /// <summary>A node that finished or failed no longer waits or asks: an 'ask_owner' node ends by an answer, by its timeout or by failing, and the row goes with it.</summary>
     private async ValueTask<Result<Unit>> NodeEnded(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
     {
         Graph.Ids.WorkflowRunId run;
@@ -163,7 +165,15 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
             (run, node, item) = (failed.Value.RunId, failed.Value.NodeId, failed.Value.ItemIndex);
         }
 
-        return await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowQuestion(run, node, item > 0 ? item : null).Value, cancellationToken).ConfigureAwait(false);
+        var question = await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowQuestion(run, node, item > 0 ? item : null).Value, cancellationToken).ConfigureAwait(false);
+        if (question.IsError)
+        {
+            return question;
+        }
+
+        // why: a line written for a launch that names no item (a timer's, a continuation's) has the node's own id, so it goes with any item of the node
+        var own = await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowWaiting(run, node, item).Value, cancellationToken).ConfigureAwait(false);
+        return own.IsError || item == 0 ? own : await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.WorkflowWaiting(run, node).Value, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Unit>> Ran(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)

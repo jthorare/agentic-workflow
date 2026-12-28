@@ -11,6 +11,23 @@ public sealed class FakeMateTranscript : IMateTranscript
     /// <summary>The reads: the session and the place asked for.</summary>
     public IList<(string Session, long? After)> Reads { get; } = [];
 
+    /// <summary>The reads of older lines: the session and the place asked before.</summary>
+    public IList<(string Session, long Before)> EarlierReads { get; } = [];
+
+    /// <inheritdoc/>
+    public ValueTask<MateTranscript?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken)
+    {
+        EarlierReads.Add((agentSession, before));
+        if (!Lines.TryGetValue(agentSession, out var lines) || !lines.Any(l => l.Seq == before))
+        {
+            return ValueTask.FromResult<MateTranscript?>(null);
+        }
+
+        var older = lines.Where(l => l.Seq < before).ToList();
+        var page = older.TakeLast(most).ToList();
+        return ValueTask.FromResult<MateTranscript?>(new MateTranscript(page, Earlier: older.Count > most, More: false) { Before = older.Count > most ? page[0].Seq : null });
+    }
+
     /// <inheritdoc/>
     public ValueTask<MateTranscript?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken)
     {

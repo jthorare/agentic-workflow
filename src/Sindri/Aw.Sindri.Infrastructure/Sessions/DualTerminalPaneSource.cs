@@ -24,7 +24,7 @@ internal sealed class DualTerminalPaneSource(ITerminalPaneLocator locator, TmuxT
         if (found.Value.IsRex)
         {
             var rexRef = new SessionRef(session.Provider, SessionId.From(found.Value.Pane));
-            return await rex.Open(rexRef, size, cancellationToken).ConfigureAwait(false);
+            return await rex.Open(rexRef, size, found.Value.StartedBySindri, cancellationToken).ConfigureAwait(false);
         }
 
         return await tmux.Open(session, size, cancellationToken).ConfigureAwait(false);

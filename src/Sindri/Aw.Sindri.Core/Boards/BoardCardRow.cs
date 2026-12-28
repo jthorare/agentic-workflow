@@ -36,6 +36,10 @@ public sealed record BoardCardRow(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardCardAutoMove? AutoMove { get; init; }
 
+    /// <summary>The agent a person chose for the card's new conversations (issue 6916), or null for Claude Code.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Agent { get; init; }
+
     /// <summary>The person's notes on the card, or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Notes { get; init; }
@@ -51,4 +55,8 @@ public sealed record BoardCardRow(
     /// <summary>The labels as typed, or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Labels { get; init; }
+
+    /// <summary>Gets where the card stands in its column's skills, as of the last stay a skill was sent for.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ColumnSequence? ColumnRun { get; init; }
 }

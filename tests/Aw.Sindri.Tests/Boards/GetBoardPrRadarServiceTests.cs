@@ -29,7 +29,7 @@ public sealed class GetBoardPrRadarServiceTests
     private static string Pr(int number) => BoardPulls.Repo + "#" + number.ToString(CultureInfo.InvariantCulture);
 
     private GetBoardPrRadarService Service() => new(
-        _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot()), _h.Progress,
+        _h.Views, new OpenPrBoardComposer(_h.Views, _facts, new NoSummaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot())), _h.Progress,
         new FixedCallerContextAccessor(A.Caller().Session().Build()));
 
     private async Task Boards(int staleHours = 1)

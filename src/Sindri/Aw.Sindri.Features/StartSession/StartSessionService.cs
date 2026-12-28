@@ -12,14 +12,15 @@ namespace Aw.Sindri.Features.StartSession;
 /// Starts a one-off session (agents spec §15.8): checks the act id and the prompt, runs the checks (<see cref="StartPreflight"/>), makes the worktree and the session (<see cref="StartLaunch"/>) and records
 /// an 'agent.op' event keyed by the act id (<see cref="StartRecord"/>). Only a 2xx is stored: a refusal, or a failure after the worktree was made, removes the half-made session and worktree and leaves the act
 /// id free. A replayed act id after a 2xx answers the first result and starts nothing.
+/// Once the checks passed, the start no longer follows the caller's connection (<see cref="DetachedStart"/>).
 /// </summary>
 /// <param name="preflight">The checks before the start.</param>
-/// <param name="launch">Makes the worktree and the session.</param>
+/// <param name="start">Makes the worktree and the session.</param>
 /// <param name="record">Writes the event and the remembered choice.</param>
 /// <param name="panes">The socket of the started session.</param>
 /// <param name="book">The stored starts.</param>
-/// <param name="callers">The caller: only the person may start an agent (agents spec §15.2).</param>
-internal sealed partial class StartSessionService(StartPreflight preflight, StartLaunch launch, StartRecord record, ISessionPanes panes, IStartedSessions book, ICallerContextAccessor callers)
+/// <param name="callers">The caller: a person or an agent session may start an agent.</param>
+internal sealed partial class StartSessionService(StartPreflight preflight, DetachedStart start, StartRecord record, ISessionPanes panes, IStartedSessions book, ICallerContextAccessor callers)
     : IService<StartSessionRequest, StartedSession>
 {
     internal const int MaxPrompt = 8000;
@@ -29,7 +30,7 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Star
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session })
         {
-            return SindriErrors.AuthRefused.With("starting an agent is for the person: use the app or 'sindri agents start' in a terminal");
+            return SindriErrors.AuthRefused.With("starting an agent is for a person or an agent session: use the app or 'sindri agents start'");
         }
 
         if (!request.ActId.IsInitialized() || request.ActId.Value is not { } actId || !ActIdShape.IsMatch(actId))
@@ -61,10 +62,11 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Star
             return plan.Error;
         }
 
-        var launched = await launch.Run(request, plan.Value, actId, cancellationToken).ConfigureAwait(false);
+        // why: from here on things are made, so the start no longer takes the caller's token
+        var launched = await start.Run(request, plan.Value, actId).ConfigureAwait(false);
         if (launched.IsError)
         {
-            return await Replayed(launched.Error, actId, cancellationToken).ConfigureAwait(false);
+            return await Replayed(launched.Error, actId).ConfigureAwait(false);
         }
 
         book.Keep(request.ActId, launched.Value);
@@ -73,8 +75,8 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Star
     }
 
     /// <summary>A host failure: a name that already lives is a start that went through earlier (a replay after a restart), so it answers what was stored; any other failure is returned as it is.</summary>
-    private async ValueTask<Result<StartedSession>> Replayed(Error error, string actId, CancellationToken cancellationToken) =>
-        error.Kind == ErrorKind.Conflict && await book.Find(ActId.From(actId), cancellationToken).ConfigureAwait(false) is { } stored
+    private async ValueTask<Result<StartedSession>> Replayed(Error error, string actId) =>
+        error.Kind == ErrorKind.Conflict && await book.Find(ActId.From(actId), CancellationToken.None).ConfigureAwait(false) is { } stored
             ? Answer(actId, stored.Pane)
             : error.Kind == ErrorKind.Conflict ? SindriErrors.AgentStartFailed.With(error.Message) : error;
 

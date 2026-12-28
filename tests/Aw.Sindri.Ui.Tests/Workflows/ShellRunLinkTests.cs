@@ -9,7 +9,7 @@ using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 
 namespace Aw.Sindri.Ui.Tests.Workflows;
 
-/// <summary>A link to a workflow run (#5368): a note's or a failed run's Needs-you row opens its page on Workflows, which marks an ended run seen; a question's row opens itself.</summary>
+/// <summary>A link to a workflow run (#5368): a note's or a failed run's Needs-you row opens its page on Workflows, which marks an ended run seen; a question's row does too, where the question shows in full with its choices (#6179).</summary>
 [Lane(TestLane.Unit)]
 public sealed class ShellRunLinkTests
 {
@@ -104,7 +104,7 @@ public sealed class ShellRunLinkTests
     }, Token);
 
     [Fact]
-    public Task Opening_a_question_row_opens_the_row_and_not_its_run() => UiThread.Run(async () =>
+    public Task Opening_a_question_row_lands_on_the_run_that_asks() => UiThread.Run(async () =>
     {
         const string id = "question:morning-check@1:1:ask";
         ServeRow(id, "question");
@@ -112,10 +112,26 @@ public sealed class ShellRunLinkTests
         await Until(() => shell.NeedsYou.Row(id) is not null);
 
         shell.OpenNeedsYouRow(id);
+        await Landed(shell, RunId);
 
-        Assert.Equal((PageId.Home, true, id), (shell.CurrentPage, shell.IsNeedsYouInbox, shell.NeedsYou.SelectedId));
-        Assert.Equal((false, 0), (shell.Workflows.HasLinkedRun, _server.WorkflowRunCalls));
-        Assert.Empty(_server.SeenWorkflowRuns);
+        Assert.Equal((PageId.Workflows, false), (shell.CurrentPage, shell.IsSheetOpen));
+    }, Token);
+
+    [Fact]
+    public Task The_inbox_card_of_a_question_opens_the_run_that_asks() => UiThread.Run(async () =>
+    {
+        const string id = "question:morning-check@1:1:ask";
+        ServeRow(id, "question");
+        var shell = await Shell();
+        await Until(() => shell.NeedsYou.Row(id) is not null);
+        shell.OpenNeedsYouInbox();
+        shell.Inbox.Select(id);
+        Assert.True(shell.Inbox.Card?.AnswersOnRun);
+
+        shell.Inbox.OpenRun();
+        await Landed(shell, RunId);
+
+        Assert.Equal(PageId.Workflows, shell.CurrentPage);
     }, Token);
 
     [Fact]

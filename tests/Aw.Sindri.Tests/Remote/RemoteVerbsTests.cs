@@ -93,6 +93,16 @@ public sealed class RemoteVerbsTests
         Assert.StartsWith("remote access: on, but 127.0.0.1:7411 is closed: another program holds 127.0.0.1:7411 (fix: close that program)\n", text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("SND-REMOTE-024", "is closed: the port is still opening (run this again)")]
+    [InlineData(null, "is closed: no reason is known (run 'sindri doctor')")]
+    public void A_closed_port_with_no_reason_is_called_opening_only_with_the_opening_code(string? code, string says)
+    {
+        var status = new RemoteStatusResponse(Enabled: true, Running: true, Listening: false, ClosedReason: null, 7411, Install, "dev", Tunnel, Url, []) { ClosedCode = code };
+
+        Assert.Contains(says, RemoteVerbs.StatusText(status, fence: false), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_devices_name_is_escaped_always_and_fenced_for_a_reader_that_may_be_an_agent()
     {

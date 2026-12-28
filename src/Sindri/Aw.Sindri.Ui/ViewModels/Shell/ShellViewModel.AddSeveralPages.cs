@@ -22,7 +22,7 @@ internal sealed partial class ShellViewModel
         ActiveAddSeveralPages = Context.AddSeveralPages;
         if (ActiveAddSeveralPages is not null)
         {
-            OpenSheet(DeepLink.AddSeveralPages);
+            _ = OpenSheet(DeepLink.AddSeveralPages);
         }
         else if (IsAddSeveralPages)
         {

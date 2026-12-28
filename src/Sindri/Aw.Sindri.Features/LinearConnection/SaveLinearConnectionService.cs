@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Features.LinearConnection;
 
 /// <summary>
-/// Saves a pasted Linear key (Linear hub spec 2026-11-04 §3). Owner only. A read key is checked against Linear first (every ticked team must be readable) and stored with its teams; a write key must differ from the read key,
+/// Saves a pasted Linear key (Linear hub spec 2026-11-04 §3). A person or an agent session. A read key is checked against Linear first (every ticked team must be readable) and stored with its teams; a write key must differ from the read key,
 /// is checked against Linear, and goes to the keychain only. The pointer goes into the live profile at once (edits apply on save). Nothing is stored when a check fails, and the key is never in an answer.
 /// </summary>
 /// <param name="checks">Asks Linear.</param>

@@ -177,6 +177,22 @@ public sealed class StaleSandboxFilesSweepTests : IDisposable
         Assert.False(Directory.Exists(dead));
     }
 
+    // A session home says the launch still has files of its own: SweepSessionHomes keeps a young one, and the agent's files stay with it.
+    [Fact]
+    public void Old_agent_files_beside_a_session_home_stay_even_when_their_launch_is_not_live()
+    {
+        var sindriHome = Path.Combine(_home, "sindri");
+        var sessionHome = Directory.CreateDirectory(SessionHomePaths.For(sindriHome, Dead)).FullName;
+        Directory.SetLastWriteTimeUtc(sessionHome, KnownInstants.Epoch.AddHours(1).AddSeconds(-10).UtcDateTime);
+        var files = MakeAgentFiles(Dead);
+        var store = new LaunchFileStore(new LauncherOptions(_home) { SindriHome = sindriHome }, new StaleSweepSeams(Mac: true, TempRoot: _tmp, Owned: static _ => true, Alive: static _ => false));
+
+        _ = Sweep(store);
+
+        Assert.True(Directory.Exists(sessionHome));
+        Assert.True(Directory.Exists(files));
+    }
+
     [Fact]
     public void Fresh_agent_files_without_a_session_home_stay()
     {

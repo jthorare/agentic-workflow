@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Lease;
 using Microsoft.Extensions.Logging;
 using Temporalio.Client;
 using Temporalio.Worker;
@@ -14,9 +15,10 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="settings">The namespace and the task queue.</param>
 /// <param name="activities">The activity classes the worker serves.</param>
 /// <param name="logger">The log.</param>
+/// <param name="held">The lease this process holds.</param>
 /// <param name="receipts">The command receipts: the ones still 'started' when the worker starts are marked interrupted; null marks none.</param>
 internal sealed partial class SindriWorkerHost(
-    TemporalSettings settings, WorkerActivities activities, ILogger<SindriWorkerHost> logger, Core.Graph.Timers.ICommandReceipts? receipts = null) : ITemporalWorker
+    TemporalSettings settings, WorkerActivities activities, ILogger<SindriWorkerHost> logger, HeldLease held, Core.Graph.Timers.ICommandReceipts? receipts = null) : ITemporalWorker
 {
     public async Task Run(TemporalEndpoint endpoint, CancellationToken cancellationToken)
     {
@@ -41,7 +43,7 @@ internal sealed partial class SindriWorkerHost(
 
         try
         {
-            using var worker = new TemporalWorker(client, SindriWorker.Options(settings, activities));
+            using var worker = new TemporalWorker(client, SindriWorker.Options(settings, activities, held));
             Polling(logger, target, settings.TaskQueue);
             await worker.ExecuteAsync(cancellationToken).ConfigureAwait(false);
         }

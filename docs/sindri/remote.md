@@ -44,6 +44,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `running` | Sindri answered. |
 | `listening` | The remote port is open now. |
 | `closedReason` | Why the port is closed while `enabled` is true, with the fix. `null` when the port listens, is off, or is still opening. |
+| `closedCode` | `SND-REMOTE-024` while the port is still opening, so a client can wait and ask again. Left out otherwise, and by an older Sindri. |
 | `remotePort` | The port on `127.0.0.1` to forward to. Read it on every connect: it is 7411, a port the owner named, or a free port Sindri picked when 7411 was taken. `null` when Sindri isn't running. |
 | `installId` | 32 hex characters, made once per Sindri home. |
 | `version` | The build stamp, or `dev`. |
@@ -78,7 +79,7 @@ On macOS, Antigravity runs a language server on a localhost port, so its profile
 - An agent session outside a sandbox can make a pair code and use it, and then holds a paired device's rights. A sandboxed one can't make a code, and can't reach the remote port to use someone else's.
 - The code is only in the answer to whoever asked for it. It is not in the events, the ledger or the logs. An agent's own transcript does hold the code its command printed.
 - A code has 128 random bits, lives 5 minutes and pairs one device.
-- When a device pairs, Sindri writes a notice with its name, the time, who let it in and the command that removes it, to `notifications.jsonl`. On macOS with `terminal-notifier` it also shows a banner. Linux shows no banner.
+- When a device pairs, Sindri writes a notice with its name, the time, who let it in and the command that removes it, to `notifications.jsonl`. It also shows a banner on macOS with `terminal-notifier`, and on Linux with `notify-send`.
 
 ## What the remote port checks
 

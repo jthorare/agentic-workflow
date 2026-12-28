@@ -35,9 +35,18 @@ internal sealed partial class BoardHubViewModel
             while (true)
             {
                 await Task.Delay(SessionReadEvery, _clock, cancellationToken).ConfigureAwait(true);
-                if (_url is { } url && _drawn is { } board && _cards.Values.Any(static c => c.SessionCount > 0))
+                if (_url is { } url && _drawn is { } board && _cards.Values.Any(static c => c.SessionCount > 0 || c.HasSeatWait))
                 {
                     await ReadSessions(url, board, cancellationToken).ConfigureAwait(true);
+                }
+
+                if (HasWaitingReplies)
+                {
+                    await ReadWaiting(cancellationToken).ConfigureAwait(true);
+                }
+                else if (PressedLately)
+                {
+                    await ReadSeatAgain().ConfigureAwait(true);
                 }
             }
         }
@@ -51,12 +60,15 @@ internal sealed partial class BoardHubViewModel
     private async Task ReadSessions(Uri url, string board, CancellationToken cancellationToken)
     {
         var asked = ++_asked;
-        var one = await _api.GetBoard(url, board, cancellationToken).ConfigureAwait(true);
+        var one = await ReadBoard(url, board, cancellationToken).ConfigureAwait(true);
         if (asked > _answered && one.IsSuccess && one.Value.Board is { } composed && string.Equals(board, _board, StringComparison.Ordinal))
         {
             _answered = asked;   // an event's read asked for earlier holds older data
             _boardCache[composed.Board.Id] = composed;
             Show(composed);
+            LoadQuestions(url);
+            LoadLastMessage();
+            FollowDecision();
         }
     }
 }

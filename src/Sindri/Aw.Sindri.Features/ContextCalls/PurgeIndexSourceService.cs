@@ -6,7 +6,7 @@ using Aw.Sindri.Core;
 
 namespace Aw.Sindri.Features.ContextCalls;
 
-/// <summary>Counts, and on confirm deletes, one source's rows in the record store through the context engine's facade. The caller rule (a human at a terminal) is the catalog row's.</summary>
+/// <summary>Counts, and on confirm deletes, one source's rows in the record store through the context engine's facade. Who may call it is decided by the catalog row and the authorization table.</summary>
 /// <param name="engine">Context's facade: its record-feed members are Counts and Purge.</param>
 internal sealed class PurgeIndexSourceService(IContextEngine engine) : IService<PurgeIndexSourceRequest, IndexPurgeView>
 {

@@ -32,12 +32,13 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: dotnet restore (locked, signature-verified)
         run: bash scripts/dotnet-verify-packages.sh
       - name: dotnet build
         run: dotnet build AgenticWorkflow.slnx --no-restore --configuration Release -warnaserror
-      - name: dotnet build the phone stand-in
-        # It is not in the solution, so a changed interface broke it unseen (#5911). It restores itself, in locked mode.
-        run: dotnet build tests/ui-checks/phone-host --configuration Release

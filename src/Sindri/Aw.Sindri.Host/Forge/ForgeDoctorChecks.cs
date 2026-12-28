@@ -11,9 +11,10 @@ namespace Aw.Sindri.Host.Forge;
 /// </summary>
 /// <param name="effective">Resolves the effective forge configuration.</param>
 /// <param name="pulls">The pull-request port; its Self is the check.</param>
-/// <param name="environment">Reads an environment variable (wrapped with <see cref="ForgeEnvironment"/> when registered).</param>
+/// <param name="environment">Reads an environment variable.</param>
 /// <param name="limit">How long Self may take (5 s in the app).</param>
-internal sealed class ForgeDoctorChecks(EffectiveForge effective, IPullRequests pulls, Func<string, string?> environment, TimeSpan limit) : IDoctorChecks
+/// <param name="connected">The environment with the connected GitHub account behind it, read for github.com only.</param>
+internal sealed class ForgeDoctorChecks(EffectiveForge effective, IPullRequests pulls, Func<string, string?> environment, TimeSpan limit, Func<string, string?>? connected = null) : IDoctorChecks
 {
     private const string Name = "forge:credential";
     private const string DefaultCredential = "env:AW_FORGE_TOKEN";
@@ -33,7 +34,7 @@ internal sealed class ForgeDoctorChecks(EffectiveForge effective, IPullRequests 
 
         var github = forge.Adapter == "github";
         var credential = forge.Credential is { Length: > 0 } named ? named : DefaultCredential;
-        if (github && credential.StartsWith("env:", StringComparison.Ordinal) && string.IsNullOrEmpty(environment(credential[4..])))
+        if (github && credential.StartsWith("env:", StringComparison.Ordinal) && string.IsNullOrEmpty(ForgeEnvironment.For(forge, environment, connected)(credential[4..])))
         {
             return [new DoctorCheck(Name, CheckState.Fail, $"the forge credential {Source(credential)} is not set", $"export {credential[4..]}=<token> where sindri runs, or set workflow.forge.credential")];
         }

@@ -71,7 +71,9 @@ public sealed class MacSourcesIntegrationTests
             var sockets = MacSessionSources.Sockets().Read();
             var keys = table.OpenFiles(Environment.ProcessId).Select(static f => f.StartsWith("socket:[", StringComparison.Ordinal) && long.TryParse(f.AsSpan(8, f.Length - 9), out var key) ? (long?)key : null).OfType<long>();
 
-            Assert.Contains(keys, key => sockets.TryGetValue(key, out var found) && found.EndsWith(Path.GetFileName(path), StringComparison.Ordinal));
+            // Two asserts, so a failure names the read that broke.
+            var listening = Assert.Single(sockets, s => s.Value.EndsWith(Path.GetFileName(path), StringComparison.Ordinal)).Key;
+            Assert.Contains(listening, keys);
         }
         finally
         {

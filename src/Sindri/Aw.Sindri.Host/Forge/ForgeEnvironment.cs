@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Host.Forge;
 
@@ -11,6 +12,14 @@ internal static class ForgeEnvironment
 {
     private const string DefaultVariable = "AW_FORGE_TOKEN";
     private static readonly TimeSpan _cacheTtl = TimeSpan.FromSeconds(30);
+
+    /// <summary>Picks the environment a forge reads: the one with the connection behind it only when every host is github.com.</summary>
+    /// <param name="settings">The forge the profile names.</param>
+    /// <param name="environment">The real environment.</param>
+    /// <param name="connected">The environment <see cref="WithConnection"/> made, or null for none.</param>
+    /// <returns>The environment for this forge.</returns>
+    internal static Func<string, string?> For(ForgeSettings settings, Func<string, string?> environment, Func<string, string?>? connected) =>
+        connected is not null && (settings.Hosts ?? []).All(GitHubHosts.IsGitHubCom) ? connected : environment;
 
     /// <summary>Wraps the environment, caching non-empty connection tokens briefly so per-request GitHub calls do not re-read SQLite or spawn keychain/gh subprocesses.</summary>
     /// <param name="environment">The real environment.</param>

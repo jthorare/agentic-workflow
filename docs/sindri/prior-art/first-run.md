@@ -29,7 +29,7 @@ Coverage gaps, said up front: Superhuman's help center (help.superhuman.com) ret
 **What we take**: nobody in this set scans for repos, so a scan with checkboxes (#3019 item 1) is ours to design. Take GitHub Desktop's drag-a-folder-onto-the-window as the fallback beside the scan, and Conductor's "from GitHub" as a second source.
 **Where one app wins**: the scan can pre-tick repos that have open PRs or Linear issues, because Sindri already sees those.
 **Desktop gain**: scan of `~/` to depth 3 under 2 s with a visible list that fills as it finds repos (perf can time the first 10 hits).
-**Sindri today**: `SetupRepoForm` (`src/Sindri/Aw.Sindri.Ui/Views/Setup/SetupRepoForm.axaml`) has a path field only; no scan route (#3049). `repo add <path>` and `repo onboard` exist in the CLI.
+**Sindri today**: `GET /sindri/setup/repos` and `sindri setup scan` walk the home folder and stream NDJSON; `SetupRepoForm` (`src/Sindri/Aw.Sindri.Ui/Views/Setup/SetupRepoForm.axaml`) streams scanned repos with checkboxes (known pre-ticked) and keeps the manual path fallback (#3049); it takes no dropped folder yet. `repo add <path>` and `repo onboard` exist in the CLI.
 **Verdict**: take and change (scan is new ground).
 
 ## 3. Connect GitHub, Linear and Slack in one sitting
@@ -109,7 +109,7 @@ Coverage gaps, said up front: Superhuman's help center (help.superhuman.com) ret
 | problem | best tool | verdict | Sindri today (issue) |
 |---|---|---|---|
 | 1 start without commands | Tailscale `up` | take and change | partial; home with no profile still CLI (#3019, #2954) |
-| 2 pick repos | GitHub Desktop drag + Conductor buttons | take and change (scan is new) | path field only (#3049) |
+| 2 pick repos | GitHub Desktop drag + Conductor buttons | take and change (scan is new) | scan with checkboxes; no folder drop (#3049) |
 | 3 connect accounts | Linear integration pages | take and change | pasted-key form, not in setup (#3050) |
 | 4 map-build progress | Cursor (unstable), Docker (sticks) | ours behind own setup row | #3015, #2945, #3010 |
 | 5 one-button fix | Docker, Tailscale | take and change | #2954; no restart route (#3052) |

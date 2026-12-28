@@ -116,7 +116,7 @@ public sealed class WorkflowsPageContractTests
     public void The_new_response_shapes_serialise_in_camel_case()
     {
         var events = JsonSerializer.Serialize(new ListTriggerEventsResponse("github.pr.opened", [new TriggerEventView("github:1", "github:work", DateTimeOffset.UnixEpoch, "PR #1 opened", [], WouldMatch: true)], Example: null), _json);
-        var templates = JsonSerializer.Serialize(new ListWorkflowTemplatesResponse([new WorkflowTemplateView("A", "Review new PRs", "github.pr.opened", 3, ["connection:github"], LastRunAt: null)]), _json);
+        var templates = JsonSerializer.Serialize(new ListWorkflowTemplatesResponse([new WorkflowTemplateView("A", "Review new PRs", "github.pr.opened", 3, ["connection:github"], LastRunAt: null)], []), _json);
 
         Assert.Contains("\"wouldMatch\":true", events, StringComparison.Ordinal);
         Assert.Contains("\"lastRunAt\":null", templates, StringComparison.Ordinal);

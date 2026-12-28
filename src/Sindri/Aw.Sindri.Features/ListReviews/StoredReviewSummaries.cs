@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Reviews;
 namespace Aw.Sindri.Features.ListReviews;
 
 /// <summary>
-/// The CI and open required checks the Reviews list shows, from the stored summaries only (#5996). A PR whose head has no finished summary shows what is stored for that head (CI still running) or nothing,
+/// The CI and open required checks the Reviews list shows, from the stored summaries only (#5996). A PR whose head has no finished summary shows what is stored for that head (CI still running, failed or cancelled) or nothing,
 /// never an older head's, and goes to <see cref="ReviewHeadReads"/>, so the forge is read behind the list (<see cref="ReviewSummaryReader"/>).
 /// </summary>
 /// <param name="cache">The stored summaries.</param>
@@ -29,7 +29,8 @@ internal sealed class StoredReviewSummaries(IReviewSummaries cache, ReviewHeadRe
             }
 
             var summary = await OfHead(pull, reference, cancellationToken).ConfigureAwait(false);
-            if (ReviewSummaryReader.Settled(summary) is null && pull is { Url: not null, HeadSha: not null })
+            var mayRunAgain = summary is { Ci: ReviewCi.Fail or ReviewCi.Cancelled, Known: not null };
+            if (ReviewSummaryReader.Settled(summary) is null && pull is { Url: not null, HeadSha: not null } && !(mayRunAgain && behind.AnsweredLately(pull)))
             {
                 unread.Add(pull);
             }

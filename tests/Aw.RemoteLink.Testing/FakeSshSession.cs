@@ -11,6 +11,9 @@ public sealed class FakeSshSession(FakeSshTransport transport, FakeComputer comp
     /// <inheritdoc />
     public Task<string> Dropped(CancellationToken cancellationToken) => _dropped.Task.WaitAsync(cancellationToken);
 
+    /// <summary>Gets or sets what runs as the dispose starts, on the thread that starts it: a test's way to act between two steps of the link.</summary>
+    public Action? OnDispose { get; set; }
+
     /// <summary>Gets a value indicating whether a dispose was started.</summary>
     public bool Disposed { get; private set; }
 
@@ -48,6 +51,7 @@ public sealed class FakeSshSession(FakeSshTransport transport, FakeComputer comp
     {
         Disposed = true;
         transport.CountSessionDisposed();
+        OnDispose?.Invoke();
         return transport.HangOnDispose ? new ValueTask(new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task) : ValueTask.CompletedTask;
     }
 

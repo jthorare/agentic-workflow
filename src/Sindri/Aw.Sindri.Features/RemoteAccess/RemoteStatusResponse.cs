@@ -24,6 +24,10 @@ internal sealed record RemoteStatusResponse(bool Enabled, bool Running, bool Lis
     internal const string NoTool = "no-tool";
     internal const string NotHeld = "not-held";
 
+    /// <summary>Gets the error code of a port that is closed only because it is still opening (SND-REMOTE-024); null (omitted) otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ClosedCode { get; init; }
+
     /// <summary>Gets what idle sleep does while the port is open: "kept-awake", "switched-off", "on-battery", "no-tool" or "not-held"; null (omitted) when the port is closed.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Sleep { get; init; }

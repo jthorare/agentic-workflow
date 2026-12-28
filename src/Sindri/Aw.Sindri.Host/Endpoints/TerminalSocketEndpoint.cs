@@ -32,7 +32,8 @@ internal static class TerminalSocketEndpoint
         }
 
         var pane = await find.Handle(new FindTerminalPaneRequest(session.Value), context.RequestAborted).ConfigureAwait(false);
-        if (pane.IsError)
+        // why: "can't tell yet" is upgraded and closed with 4017. As an HTTP refusal it would be a 503, which a paired device reads as "remote access is off" (#6261)
+        if (pane.IsError && !string.Equals(pane.Error.Code, SindriErrors.AgentPaneUnknown.Code, StringComparison.Ordinal))
         {
             return Refused(pane.Error);
         }
@@ -49,11 +50,14 @@ internal static class TerminalSocketEndpoint
         var time = context.RequestServices.GetRequiredService<TimeProvider>();
         var held = (await tokens.Read(context.RequestAborted).ConfigureAwait(false)).Match(static token => token, static _ => null);
         using var socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
-        using var channel = new WebSocketTerminalChannel(socket);
+        var stopping = context.RequestServices.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+        using var cut = CancellationTokenSource.CreateLinkedTokenSource(Remote.RemoteGate.Withdrawn(context), stopping);
+        using var channel = new WebSocketTerminalChannel(socket, cut.Token);
+        using var ends = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, cut.Token);
         // why: a paired device has no human token; the remote gate already proved its credential on this connection, and a revoke aborts it (boards PR 13)
         var paired = Remote.RemoteGate.Caller(context) is { RemoteDevice: not null };
-        var terminal = new TerminalSocketSession(source, token => paired || held?.Matches(token) == true, time, limiter);
-        await terminal.Run(session.Value, channel, context.RequestAborted).ConfigureAwait(false);
+        var terminal = new TerminalSocketSession(source, token => paired || held?.Matches(token) == true, time, limiter, context.RequestServices.GetService<TerminalInputTimes>());
+        await terminal.Run(session.Value, channel, ends.Token).ConfigureAwait(false);
         return TypedResults.Empty;
     }
 

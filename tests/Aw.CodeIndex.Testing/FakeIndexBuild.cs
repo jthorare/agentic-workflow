@@ -99,21 +99,30 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
         return Done();
     }
 
+    public ValueTask<Result<EdgeShares>> ReadEdgeShares(CancellationToken cancellationToken)
+        => Ok(EdgeShares.Of([.. data.Edges.Where(static e => e.Basis == EdgeBasis.Syntax)]));
+
     public async ValueTask<Result<EdgeSync>> SyncEdges(EdgeBasis basis, IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken)
     {
         var before = Sites(basis);
         _ = data.Edges.RemoveAll(e => e.Basis == basis);
         _ = await AddEdges(edges, cancellationToken).ConfigureAwait(false);
         var after = Sites(basis);
-        return new EdgeSync(Changed(before, after), Changed(after, before));
+        var recounted = before.Where(site => after.TryGetValue(site.Key, out var now) && Recounted(site.Value, now)).ToDictionary(static site => site.Key, site => after[site.Key]);
+        var updated = recounted.Sum(site => site.Value.Zip(before[site.Key]).Count(static pair => pair.First.Candidates != pair.Second.Candidates));
+        return new EdgeSync(Changed(before, after, recounted), Changed(after, before, recounted), updated);
     }
 
     private Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> Sites(EdgeBasis basis)
         => data.Edges.Where(e => e.Basis == basis).GroupBy(static e => (e.Source, e.Line, e.TargetName, e.Kind)).ToDictionary(static g => g.Key, static g => g.ToList());
 
     // the rows of the sites in one side that the other side doesn't hold row for row
-    private static int Changed(Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> mine, Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> theirs)
-        => mine.Where(site => !theirs.TryGetValue(site.Key, out var other) || !other.SequenceEqual(site.Value)).Sum(static site => site.Value.Count);
+    private static int Changed(Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> mine, Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> theirs, Dictionary<(SymbolRef, int, string, EdgeKind), List<EdgeRecord>> recounted)
+        => mine.Where(site => !recounted.ContainsKey(site.Key) && (!theirs.TryGetValue(site.Key, out var other) || !other.SequenceEqual(site.Value))).Sum(static site => site.Value.Count);
+
+    // the same rows in the same order, with another candidate count on at least one: the SQLite store updates those in place
+    private static bool Recounted(List<EdgeRecord> then, List<EdgeRecord> now)
+        => then.Count == now.Count && !then.SequenceEqual(now) && then.Zip(now).All(static pair => pair.First with { Candidates = pair.Second.Candidates } == pair.Second);
 
     public ValueTask<Result<Unit>> ReplaceGraph(GraphSnapshot graph, CancellationToken cancellationToken)
     {

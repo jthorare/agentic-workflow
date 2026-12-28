@@ -154,4 +154,20 @@ public sealed class RequiredChecksTests
         Assert.Equal(ReviewCi.None, RequiredChecks.RollUp([], Head));
         Assert.Equal(ReviewCi.None, RequiredChecks.RollUp([Run("a", "failure", Old)], Head));
     }
+
+    [Theory]
+    [InlineData(ReviewCi.Cancelled, "success", "cancelled")]
+    [InlineData(ReviewCi.Running, "pending", "cancelled")]   // CI is still going; the cancelled check is named once the rest has ended (#6903)
+    [InlineData(ReviewCi.Fail, "failure", "cancelled")]
+    [InlineData(ReviewCi.Fail, "timed_out", "cancelled")]
+    public void A_cancelled_run_is_neither_a_failure_nor_a_pass_and_a_real_failure_beside_it_wins(ReviewCi ci, params string[] conclusions) =>
+        Assert.Equal(ci, RequiredChecks.RollUp([.. conclusions.Select(static (c, i) => Run("job-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), c))], Head));
+
+    [Fact]
+    public void A_required_check_that_was_cancelled_stays_open_and_is_not_a_failure()
+    {
+        var result = One(Check("ui", new PrReviewNeed(Ci: "ui-tests")), [Run("ui-tests", "success", app: "a"), Run("ui-tests", "cancelled", app: "b")]);
+
+        Assert.Equal((RequiredCheckStatus.Cancelled, true, "ui-tests: cancelled on " + Head[..7]), (result.Status, result.IsOpen, result.Detail));
+    }
 }

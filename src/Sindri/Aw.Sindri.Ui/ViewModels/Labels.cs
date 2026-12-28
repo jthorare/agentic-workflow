@@ -111,9 +111,6 @@ internal static partial class Labels
     /// <summary>The not-running panel's last line: how often the app looks for the control plane again (HealthViewModel.RetryEvery).</summary>
     internal const string LooksAgain = "Looks again every 2 s";
 
-    /// <summary>The unreadable banner's fix prompt.</summary>
-    internal const string CheckIt = "Check it:";
-
     /// <summary>The detail sheet's close button.</summary>
     internal const string CloseSheet = "Close";
 
@@ -154,9 +151,6 @@ internal static partial class Labels
     /// <summary>The command that starts Sindri.</summary>
     internal const string StartFix = "sindri";
 
-    /// <summary>The health check to run.</summary>
-    internal const string DoctorFix = "sindri doctor";
-
     /// <summary>The version-mismatch panel's sentence (API §9).</summary>
     internal const string VersionMismatch = "Sindri and the app are different versions";
 
@@ -167,10 +161,7 @@ internal static partial class Labels
     internal const string VersionMismatchFixLead = "quit both and run";
 
     /// <summary>After three failed refreshes while the process still answers ping (§4.1 Stale, DB §5).</summary>
-    internal const string NotResponding = "Sindri not responding: run sindri doctor";
-
-    /// <summary>The not-responding banner's words before its <see cref="DoctorFix"/> chip.</summary>
-    internal const string NotRespondingLead = "Sindri not responding: run";
+    internal const string NotResponding = "Sindri not responding";
 
     // The health line's labels (§4.8): Home's strip cells and the Health page's rows.
 

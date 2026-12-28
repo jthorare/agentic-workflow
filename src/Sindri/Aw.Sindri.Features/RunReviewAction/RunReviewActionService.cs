@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Reviews;
 namespace Aw.Sindri.Features.RunReviewAction;
 
 /// <summary>
-/// Runs a custom shell action of the review bar (#5525 R3). Only the human may: the command is a shell script, and a session's own sandbox is the place for its commands. The PR's values are
+/// Runs a custom shell action of the review bar (#5525 R3). A person or an agent session may: the command is a shell script. The PR's values are
 /// quoted into the script by <see cref="ReviewActionScript"/>, the shell runs for at most 60 s, and a non-zero exit is part of the answer.
 /// </summary>
 /// <param name="callers">The caller.</param>

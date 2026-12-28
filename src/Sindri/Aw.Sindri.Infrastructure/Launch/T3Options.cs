@@ -11,4 +11,9 @@ internal sealed record T3Options(string MapDirectory, string T3Home, string Cli)
 
     /// <summary>How long one call to T3 (a tool call, or minting a token with the CLI) may take.</summary>
     public TimeSpan CallBudget { get; init; } = TimeSpan.FromSeconds(15);
+
+    // why: the SDK's 5 s default for its first question ('server/discover') races a slow answer and ends in a refused version header
+    // (#6341). Under CallBudget, so a server that never answers the question still gets the fallback to 'initialize'.
+    /// <summary>How long T3 has for its first answer.</summary>
+    public static readonly TimeSpan DiscoverLimit = TimeSpan.FromSeconds(7);
 }

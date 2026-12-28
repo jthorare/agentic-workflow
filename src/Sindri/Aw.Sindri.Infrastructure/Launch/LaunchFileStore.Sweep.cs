@@ -1,7 +1,7 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
@@ -70,7 +70,7 @@ internal sealed partial class LaunchFileStore
             if (LaunchId.TryParse(Path.GetFileName(area), provider: null, out var launch) && Directory.Exists(files)
                 && !live(launch) && !HasSessionHome(launch) && now - new DateTimeOffset(Directory.GetLastWriteTimeUtc(files)) > olderThan)
             {
-                PolicyFiles.Remove(files);
+                AgentFilesFolder.Remove(files);
             }
         }
     }
@@ -83,8 +83,13 @@ internal sealed partial class LaunchFileStore
         var stale = new Staleness(now, olderThan, live);
         return SweepOwned(options.SecretsDirectory, "*.secret", stale)
             + SweepOwned(options.SecretsDirectory, "*.hash", stale)
+            + SweepOwned(options.SecretsDirectory, "*.lost", stale with { OlderThan = LaunchRules.Lease })   // why: a serve restart must not take the hash a lost agent can still come back with
             + SweepOwned(options.PolicyDirectory, "LCH-*.settings.json", stale)
-            + SweepOwned(options.PolicyDirectory, "LCH-*.cursor-path", stale, CursorPolicyFile.DeleteSidecar);   // a cursor-config launch whose host died: its cli.json goes with its sidecar, or the reused worktree refuses every later cursor Step
+            + SweepOwned(options.PolicyDirectory, "LCH-*.start.json", stale)
+            + SweepOwned(options.PolicyDirectory, "LCH-*.turn-hooks", stale with { OlderThan = TimeSpan.FromDays(30) })   // why: an ended session that can be resumed still counts as one that reports its turns
+            + SweepOwned(options.PolicyDirectory, "LCH-*.start-hook", stale with { OlderThan = TimeSpan.FromDays(30) })
+            + SweepOwned(options.PolicyDirectory, "LCH-*.cursor-path", stale, CursorPolicyFile.DeleteSidecar)   // a cursor-config launch whose host died: its cli.json goes with its sidecar, or the reused worktree refuses every later cursor Step
+            + SweepOwned(options.WrapsDirectory, "LCH-*.log", stale);
     }
 
     private readonly record struct Staleness(DateTimeOffset Now, TimeSpan OlderThan, Func<LaunchId, bool> Live);

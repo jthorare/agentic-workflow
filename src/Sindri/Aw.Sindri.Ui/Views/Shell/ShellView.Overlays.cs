@@ -12,6 +12,7 @@ using Aw.Sindri.Ui.Views.Layout;
 using Aw.Sindri.Ui.Views.Linear;
 using Aw.Sindri.Ui.Views.Palette;
 using Aw.Sindri.Ui.Views.Todo;
+using Aw.Sindri.Ui.Views.Tour;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
@@ -26,7 +27,7 @@ internal sealed partial class ShellView
             return false;
         }
 
-        if (MateByKey(e, shell) || QuickAddByKey(e))
+        if (UnderTour(e, shell) || MateByKey(e, shell) || QuickAddByKey(e))
         {
             return true;
         }
@@ -41,7 +42,7 @@ internal sealed partial class ShellView
             return true;
         }
 
-        if (IsQuestionMark(e) && e.Source is not TextBox && !shell.Palette.IsOpen)
+        if (IsQuestionMark(e) && !IsTyping(e) && !shell.Palette.IsOpen)
         {
             shell.Shortcuts.Open();
             return true;
@@ -49,6 +50,10 @@ internal sealed partial class ShellView
 
         return OpenSettingsByKey(e, shell);
     }
+
+    // The tour covers the window: the Mate and quick-add chords are swallowed rather than opening a layer under it (#6111).
+    private static bool UnderTour(KeyEventArgs e, ShellViewModel shell) =>
+        shell.Tour.IsOpen && e.Key is Key.M or Key.N && e.KeyModifiers == (_command | KeyModifiers.Shift);
 
     // Cmd+Shift+M (Ctrl+Shift+M off macOS) opens and closes the Centralized Mate's drawer, from any page and from inside its own terminal (Boards PR 8).
     private static bool MateByKey(KeyEventArgs e, ShellViewModel shell) =>
@@ -69,10 +74,10 @@ internal sealed partial class ShellView
             return shell.PressQuickAdd();
         }
 
-        return e.KeyModifiers == KeyModifiers.None && e.Source is not TextBox && !shell.IsAgents && !AnyLayerOpen(shell) && shell.PressQuickAdd();
+        return e.KeyModifiers == KeyModifiers.None && !IsTyping(e) && !shell.IsAgents && !AnyLayerOpen(shell) && shell.PressQuickAdd();
     }
 
-    private static bool FormOpen(ShellViewModel shell) => shell.Create.IsOpen || shell.NewIssue.IsOpen;
+    private static bool FormOpen(ShellViewModel shell) => shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.Tour.IsOpen;
 
     // ⌘K opens the palette, ⌘N the Create form (like C): one layer at a time, so the one open goes first (focus goes back to the original opener first, OnOverlayChanged).
     private static bool OpenLayerByChord(KeyEventArgs e, ShellViewModel shell)
@@ -99,7 +104,7 @@ internal sealed partial class ShellView
 
     // The Create and New issue forms are modal (L10, §11.2; U5'): ⌘K, ⌘, and ? are swallowed. ? is a character in a field, so it types there.
     private static bool SwallowedByForm(KeyEventArgs e) =>
-        (e.Key is Key.K or Key.OemComma && e.KeyModifiers == _command) || (IsQuestionMark(e) && e.Source is not TextBox);
+        (e.Key is Key.K or Key.OemComma && e.KeyModifiers == _command) || (IsQuestionMark(e) && !IsTyping(e));
     private bool _openingSettings;
 
     // A palette Settings entry shows Settings from the top, as ⌘, does (#3362).
@@ -142,11 +147,13 @@ internal sealed partial class ShellView
     // A page's button is about to open an overlay: closing it returns focus there even when a click left focus on the page region.
     private void NoteInvoker(object? sender, OpenerNoteEventArgs e) => _invoker = e.Invoker;
 
-    private bool OverlayOpen => Shell is { } shell && (shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen);
+    private bool OverlayOpen => Shell is { } shell && (shell.Palette.IsOpen || shell.Shortcuts.IsOpen || shell.Tour.IsOpen || shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.QuickAdd.IsOpen || shell.NewAgent.IsOpen || shell.Mate.IsOpen);
 
     // `?` is Shift+/ on most layouts; the key symbol says so on the rest.
+#pragma warning disable RS0030 // why: a question mark has a Key of its own, so its symbol is never empty, and the key alone answers too
     private static bool IsQuestionMark(KeyEventArgs e) =>
         e.KeySymbol == "?" || (e.Key == Key.OemQuestion && e.KeyModifiers == KeyModifiers.Shift);
+#pragma warning restore RS0030
 
     // The palette, the ? sheet, the Create form or the Start form opened: remember what had focus and move focus into it. Closed: give focus back to what
     // had it (the ⌘K field, a page), or the ⌘K field when that is gone.
@@ -218,7 +225,7 @@ internal sealed partial class ShellView
             DispatcherPriority.Loaded);
 
     private static bool IsOpen(object? sender, ShellViewModel shell) =>
-        sender == shell.Palette ? shell.Palette.IsOpen : sender == shell.Create ? shell.Create.IsOpen : sender == shell.NewIssue ? shell.NewIssue.IsOpen : sender == shell.QuickAdd ? shell.QuickAdd.IsOpen : shell.Shortcuts.IsOpen;
+        sender == shell.Palette ? shell.Palette.IsOpen : sender == shell.Tour ? shell.Tour.IsOpen : sender == shell.Create ? shell.Create.IsOpen : sender == shell.NewIssue ? shell.NewIssue.IsOpen : sender == shell.QuickAdd ? shell.QuickAdd.IsOpen : shell.Shortcuts.IsOpen;
 
     // Where focus goes when what opened the overlay is gone: the Create form falls back to the Queue page's "Create item"
     // button, the others to the ⌘K field.
@@ -252,6 +259,10 @@ internal sealed partial class ShellView
         else if (sender == shell.QuickAdd)
         {
             Built<QuickAddBox>("QuickAddBox")?.FocusField();
+        }
+        else if (sender == shell.Tour)
+        {
+            Built<FirstTourOverlay>("FirstTourOverlay")?.FocusTour();
         }
         else
         {

@@ -27,6 +27,8 @@ public sealed class WorkflowsRunRevisionOnceTests : IDisposable
         var shown = Golden("workflows-slug", "found");
         shown["activeRevision"] = active;
         _f.Server.WorkflowAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, shown.ToJsonString());
+        shown["revision"] = 2;   // Run revision 2 once reads that revision first, for what it takes (issue 6397)
+        _f.Server.WorkflowAtAnswers[(Slug, 2)] = new RouteAnswer(HttpStatusCode.OK, shown.ToJsonString());
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
         return page;

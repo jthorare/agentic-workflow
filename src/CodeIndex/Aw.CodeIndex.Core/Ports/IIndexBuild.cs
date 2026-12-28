@@ -66,6 +66,10 @@ public interface IIndexBuild : IAsyncDisposable
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> AddEdges(IReadOnlyList<EdgeRecord> edges, CancellationToken cancellationToken);
 
+    /// <summary>The shares of the syntax edges the file holds, for a build that resolves nothing again.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    public ValueTask<Result<EdgeShares>> ReadEdgeShares(CancellationToken cancellationToken);
+
     /// <summary>
     /// Makes the stored edges of a basis exactly the given ones, as clearing that basis and adding them would, but writes only the sites (source, line, target name
     /// and kind) whose rows differ. A site's rows keep the order they were given in.

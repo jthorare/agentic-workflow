@@ -91,6 +91,19 @@ public sealed class RemoveSessionWorktreeTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Remove_of_a_tree_with_changes_keeps_the_further_lines_of_the_refusal()
+    {
+        _ = await Started();
+        _r.Worktrees.Status = " M src/Checkout.cs";
+        _r.Worktrees.RefusalMore = "\na merge is under way in it";
+
+        var kept = await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From(Act)), Token);
+
+        Assert.Contains("M src/Checkout.cs", kept.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("a merge is under way", kept.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Remove_of_an_actId_no_start_recorded_is_SND_AGENT_018_and_removes_nothing()
     {
         var kept = await _r.RemoveService().Handle(new RemoveSessionWorktreeRequest(ActId.From("never0000")), Token);

@@ -194,10 +194,7 @@ public sealed partial class SeatbeltMacOsRealExecTests : IDisposable
     [SupportedOSPlatform("macos")]
     public async Task Real_sandbox_exec_opens_every_folder_above_the_agents_files_and_refuses_to_change_them()
     {
-        if (!OperatingSystem.IsMacOS())
-        {
-            return;
-        }
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "needs sandbox-exec, which only a Mac has");
 
         var processes = new SandboxProcesses();
         var options = new SeatbeltOptions("/usr/bin/sandbox-exec", "/usr/bin/git", TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30));
@@ -232,10 +229,7 @@ public sealed partial class SeatbeltMacOsRealExecTests : IDisposable
     [SupportedOSPlatform("macos")]
     public async Task Real_sandbox_exec_path_look_canary_fails_on_a_folder_under_one_it_cannot_examine()
     {
-        if (!OperatingSystem.IsMacOS())
-        {
-            return;
-        }
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "needs sandbox-exec, which only a Mac has");
 
         var processes = new SandboxProcesses();
         var options = new SeatbeltOptions("/usr/bin/sandbox-exec", "/usr/bin/git", TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30));
@@ -322,14 +316,16 @@ public sealed partial class SeatbeltMacOsRealExecTests : IDisposable
         "[ \"$h\" = \"hello-heredoc\" ] || { echo \"zsh heredoc failed: $h\"; exit 1; }",
     ]);
 
-    private async Task<RealExecFixture> CreateFixtureAsync(SandboxProcesses processes, CancellationToken ct)
+    private Task<RealExecFixture> CreateFixtureAsync(SandboxProcesses processes, CancellationToken ct) => CreateFixtureUnderAsync(_root, _root + "/home", processes, ct);
+
+    private static async Task<RealExecFixture> CreateFixtureUnderAsync(string root, string repoHome, SandboxProcesses processes, CancellationToken ct)
     {
-        var home = _root + "/home";
+        var home = root + "/home";
         var stateDir = home + "/.agentic-workflow";
         var sindriHome = stateDir + "/sindri-app";
         var area = sindriHome + "/workflow/areas/run-1";
         var runDir = sindriHome + "/workflow/runs/x/s/1";
-        var repo = home + "/personal/repo";
+        var repo = repoHome + "/personal/repo";
         var worktree = repo + "/.claude/worktrees/wf-real";
         var sshKey = home + "/.ssh/id_ed25519";
         var sindriDb = sindriHome + "/control.sqlite";

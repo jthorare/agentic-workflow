@@ -16,6 +16,15 @@ public sealed class TunnelTextTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_starting_line_says_it_in_plain_words_and_json_leaves_the_change_out()
+    {
+        var starting = new TunnelStatus("box", TunnelPhase.Connecting, LocalPort: null, Code: null, Reason: null) { SindriStarting = true };
+
+        Assert.Equal("Sindri on box is still starting. This command tries again by itself.\n", TunnelText.Line(starting));
+        Assert.Equal((true, false, true), (TunnelText.Printed(starting, json: false), TunnelText.Printed(starting, json: true), TunnelText.Printed(starting with { SindriStarting = false }, json: true)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_connected_line_names_the_local_url()
     {
         var line = TunnelText.Line(new TunnelStatus("box", TunnelPhase.Connected, LocalPort: 50001, Code: null, Reason: null));

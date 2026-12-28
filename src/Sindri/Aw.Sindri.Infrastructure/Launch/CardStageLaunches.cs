@@ -23,7 +23,9 @@ internal sealed class CardStageLaunches(LedgerDatabase database)
 
     private const string Reserve =
             "INSERT INTO card_stage_session(card_id,stage_id,state,launch_id,provider,worktree) " +
-            "VALUES ($card,$stage,'starting',$launch,$agent,$worktree) " +
+            "SELECT $card,$stage,'starting',$launch,$agent,$worktree " +
+            // One seat per card, whatever the stage. A paused row holds it too: no exit of that agent is proven.
+            "WHERE NOT EXISTS (SELECT 1 FROM card_stage_session WHERE card_id=$card AND state<>'ended') " +
             "ON CONFLICT(card_id,stage_id) DO UPDATE SET " +
             "generation=generation+1, launch_id=excluded.launch_id, state='starting', worktree=excluded.worktree " +
             "WHERE provider=excluded.provider AND provider_session IS NULL AND launch_id<>excluded.launch_id " +
@@ -138,7 +140,7 @@ internal sealed class CardStageLaunches(LedgerDatabase database)
             return written.Error;
         }
 
-        return written.Value == 1 ? Unit.Value : SindriErrors.LaunchSessionWait.With("The stage already has an agent. Wait for confirmed exit before starting another.");
+        return written.Value == 1 ? Unit.Value : SindriErrors.LaunchSessionWait.With("The card already has an agent. Wait for confirmed exit before starting another.");
     }
 
     private sealed record Move(long Sequence, string Type, string? Column);

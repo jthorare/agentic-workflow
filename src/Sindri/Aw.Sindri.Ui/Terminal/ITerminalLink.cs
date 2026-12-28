@@ -6,6 +6,9 @@ internal interface ITerminalLink : IAsyncDisposable
     /// <summary>The WebSocket close code once the socket ended; null while it is open.</summary>
     public int? CloseCode { get; }
 
+    /// <summary>The WebSocket close reason once the socket ended; null while it is open or when none came.</summary>
+    public string? CloseReason => null;
+
     /// <summary>Reads server messages until the socket ends.</summary>
     /// <param name="cancellationToken">Ends the read.</param>
     /// <returns>The messages in order.</returns>

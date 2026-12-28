@@ -8,4 +8,7 @@ internal sealed class ReviewDiffHunkRow(ReviewDiffHunkViewModel hunk, bool isLas
 
     /// <summary>The hunk.</summary>
     public ReviewDiffHunkViewModel Hunk { get; } = hunk;
+
+    /// <inheritdoc />
+    internal override object Content => Hunk;
 }

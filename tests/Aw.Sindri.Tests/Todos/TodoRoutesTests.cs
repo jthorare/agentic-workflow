@@ -121,6 +121,8 @@ public sealed partial class TodoRoutesTests
     {
         await using var host = await Start();
         var session = ItemScenarios.Session("demo");
+        // why: the 25 writes queue at the command gate, one at a time, so the last one's limit covers all of them; the fake clock never ends the gate's own 5 s wait (#4041)
+        host.Http.Timeout = TimeSpan.FromSeconds(60);
 
         var answers = await Task.WhenAll(Enumerable.Range(0, 25).Select(n => Add(host, session, $"todo {TodoHarness.Num(n)}", $"c-{TodoHarness.Num(n)}")));
 

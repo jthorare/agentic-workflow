@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.ViewModels.Palette;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
@@ -10,4 +11,16 @@ internal sealed partial class ShellViewModel
 
     /// <summary>The shortcuts sheet (§8: ?).</summary>
     public ShortcutsViewModel Shortcuts { get; }
+
+    // The live sessions for the palette; a read that fails leaves its Agents section out.
+    private async Task<IReadOnlyList<SessionRowView>> ReadPaletteAgents()
+    {
+        if (Health.ApiUrl() is not { } url)
+        {
+            return [];
+        }
+
+        var read = await _api.Sessions(url, new SessionQuery(), CancellationToken.None).ConfigureAwait(true);
+        return read.IsError ? [] : read.Value.Sessions;
+    }
 }

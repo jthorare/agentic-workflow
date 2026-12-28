@@ -8,6 +8,9 @@ internal sealed record CardReplyTarget(string Route, string Canonical, string To
 {
     internal LaunchId? Terminal { get; init; }
 
+    /// <summary>The agent that gets the reply, as the card's session link names it; null for a question a workflow asks (issue 6393).</summary>
+    internal string? Agent { get; init; }
+
     /// <summary>True for a question an agent session asked: the answer is typed into that session (issue 5956).</summary>
     internal bool AskedInTerminal { get; init; }
 
@@ -16,6 +19,12 @@ internal sealed record CardReplyTarget(string Route, string Canonical, string To
     internal long QuestionSequence { get; init; }
 
     internal string? Question { get; init; }
+
+    /// <summary>The run that asks, or null for a terminal.</summary>
+    internal string? Run => Answer?.Run.Value;
+
+    /// <summary>The step that asks, or null for a terminal.</summary>
+    internal string? Node => Answer?.Node.Value;
 
     internal IReadOnlyList<string> Choices { get; init; } = [];
 

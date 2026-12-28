@@ -22,7 +22,7 @@ public static class SetupActions
     public const string ConnectAccount = "ConnectAccount";
 
     /// <summary>
-    /// The exact command an agent runs for a step's action, as the catalog row's form says it; null for an owner-only action or no action. A test holds each of these equal to its catalog row,
+    /// The exact command an agent runs for a step's action, as the catalog row's form says it; null for an action with no command, or no action. A test holds each of these equal to its catalog row,
     /// so the two can't drift.
     /// </summary>
     /// <param name="action">The step's action id, or null.</param>

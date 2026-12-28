@@ -6,6 +6,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Effects;
+using Aw.Sindri.Tests.Worktrees;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -109,6 +110,43 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
 
         Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
         Assert.DoesNotContain(await File.ReadAllLinesAsync(_log, Token), l => l.Contains(" remove ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_clone_with_a_bisect_under_way_stays_and_clove_is_not_asked_to_remove_it()
+    {
+        var path = await Made("bisecting");
+        await TempGitRepo.GitIn(path, "bisect", "start");
+
+        var removed = await Clove().Remove(path, Token);
+
+        Assert.Equal(SindriErrors.WorktreeInUse.Code, removed.Error.Code);
+        Assert.DoesNotContain(await File.ReadAllLinesAsync(_log, Token), l => l.Contains(" remove ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_conflicted_clone_is_SND_WT_004_and_names_the_operation_too()
+    {
+        var path = await Made("conflicted");
+        await File.WriteAllTextAsync(Path.Combine(path, "new.txt"), "x", Token);
+        var side = await _repo.Git("-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "side");
+        await TempGitRepo.GitIn(path, [.. IsolatedGit.NoHooks, "-c", "user.email=t@example.invalid", "-c", "user.name=t", "merge", "-q", "--no-ff", "--no-commit", "-s", "ours", side]);
+
+        var removed = await Clove().Remove(path, Token);
+
+        Assert.Equal(SindriErrors.WorktreeDirty.Code, removed.Error.Code);
+        Assert.Contains("a merge is under way", removed.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Remove_runs_no_fsmonitor_program_the_clones_config_names()
+    {
+        var path = await Made("watched");
+        var marker = await FsmonitorMarker.Set(_repo, _temp.Path);
+
+        _ = await Clove().Remove(path, Token);
+
+        Assert.False(File.Exists(marker), "the clone's fsmonitor program ran");
     }
 
     [Fact]

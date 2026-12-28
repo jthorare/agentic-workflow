@@ -252,6 +252,7 @@ public sealed class SandboxLaunchStagesTests : IDisposable
         var folder = mechanism == SandboxMechanism.Seatbelt ? asked.Paths.RunArea + "/agent-files" : Home;
         Expect.Equal(Path.Combine(folder, plan.Launch.Value + ".settings.json"), written.Value.To);
         Expect.True(File.Exists(written.Value.To));
+        Expect.True(StepPolicyFile.Hooked(_inputs.PolicyDirectory(), plan.Launch));   // the settings moved, and the session still reports its turns
         await stages.Release(plan.Launch, CancellationToken.None);
     }
 

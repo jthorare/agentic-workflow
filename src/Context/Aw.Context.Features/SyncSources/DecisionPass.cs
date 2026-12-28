@@ -19,7 +19,6 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
     private const int VerdictTries = 3;
     private static readonly TimeSpan _askBudget = TimeSpan.FromSeconds(60);
 
-    private bool _stopped;
     private bool _capped;
     private int _answered;   // pairs the run's conflict checks stored with a verdict: progress, so the cap isn't "can never fit"
 
@@ -31,6 +30,9 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
 
     public string? Failure { get; private set; }
 
+    /// <summary>True once the pass asks the model nothing more (the cap, or a failure): what is queued waits for the next run.</summary>
+    public bool Stopped { get; private set; }
+
     public async ValueTask Run(IReadOnlyList<PendingRecord> pending, CancellationToken cancellationToken)
     {
         foreach (var record in pending)
@@ -40,7 +42,7 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
             {
                 _ = await store.SaveDecisions(new DecisionBatch(record.Record.Key, record.Record.Version, [], []), cancellationToken).ConfigureAwait(false);   // nothing it could decide: not queued
             }
-            else if (!labeling.Enabled || _stopped)
+            else if (!labeling.Enabled || Stopped)
             {
                 await HoldBack(record, cancellationToken).ConfigureAwait(false);
             }
@@ -77,7 +79,7 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
         if (saved.IsError)
         {
             Failure = saved.Error.Code;
-            _stopped = true;
+            Stopped = true;
             return;
         }
 
@@ -100,7 +102,7 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
             if (saved.IsError)
             {
                 Failure = saved.Error.Code;
-                _stopped = true;
+                Stopped = true;
             }
         }
     }
@@ -116,7 +118,7 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
         if (queued.IsError)
         {
             Failure = queued.Error.Code;
-            _stopped = true;
+            Stopped = true;
         }
     }
 
@@ -151,7 +153,7 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
             if (stored.IsError)
             {
                 Failure = stored.Error.Code;
-                _stopped = true;
+                Stopped = true;
                 return false;
             }
 
@@ -171,7 +173,7 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
         if (layer.IsError)
         {
             Failure = layer.Error.Code;
-            _stopped = true;
+            Stopped = true;
             return null;
         }
 
@@ -193,7 +195,7 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
         if (skipped.IsError)
         {
             Failure = skipped.Error.Code;
-            _stopped = true;
+            Stopped = true;
         }
     }
 
@@ -215,7 +217,7 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
             if (stored.IsError)
             {
                 Failure = stored.Error.Code;
-                _stopped = true;
+                Stopped = true;
                 return false;
             }
         }
@@ -230,18 +232,18 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
 
     private async ValueTask<string?> Ask(ModelPurpose purpose, string prompt, int answerTokens, CancellationToken cancellationToken)
     {
-        if (_stopped || Tokens + Cost(prompt, answerTokens) > labeling.MaxTokensPerSync)
+        if (Stopped || Tokens + Cost(prompt, answerTokens) > labeling.MaxTokensPerSync)
         {
             HeldBack = true;
-            _capped |= !_stopped;   // the cap stopped it, not an earlier failure
-            _stopped = true;
+            _capped |= !Stopped;   // the cap stopped it, not an earlier failure
+            Stopped = true;
             return null;
         }
 
         var answer = await model.Ask(new ModelRequest(purpose, prompt, answerTokens, _askBudget), cancellationToken).ConfigureAwait(false);
         if (answer.IsError)
         {
-            _stopped = true;
+            Stopped = true;
             if (IsHarnessDown(answer.Error.Code))
             {
                 HeldBack = true;   // every model harness is at its limit or none is installed (240, 241): the record stays queued for the next sync, which is no failure (model routing spec §5.4)

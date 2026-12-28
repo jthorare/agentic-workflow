@@ -3,6 +3,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host;
 
@@ -17,8 +18,6 @@ namespace Aw.Sindri.Host;
 /// </summary>
 internal static partial class CallerContextMiddleware
 {
-    private const string MateActor = "human:mate";
-
     internal static WebApplication UseCallerContext(this WebApplication app)
     {
         _ = app.Use(Invoke);
@@ -54,7 +53,8 @@ internal static partial class CallerContextMiddleware
             return;
         }
 
-        if (caller.Launch is { } launch && !context.RequestServices.GetRequiredService<ILaunchFiles>().Launches().Contains(launch))
+        // why: a lost launch has no open launch files; a route that checks the launch secret itself still hears its heartbeat (issue 6385)
+        if (caller.Launch is { } launch && context.GetEndpoint()?.Metadata.GetMetadata<OwnProofRoute>() is null && !context.RequestServices.GetRequiredService<ILaunchFiles>().Launches().Contains(launch))
         {
             LogUnknownLaunch(log, method, path);
             await ApiProblems.Write(context, SindriErrors.AuthLaunchSecret.Code, StatusCodes.Status403Forbidden,
@@ -91,7 +91,7 @@ internal static partial class CallerContextMiddleware
     // why: a request verified by Host.Auth on /sindri/mate/mcp is the Centralized Mate acting with full owner authority (no Step launch binding, human:mate actor); ordinary Step launches stay CallerClass.Session
     private static CallerContext ResolveCaller(HttpContext context, ParsedCaller caller, IIdGenerator ids) =>
         MateLaunchAuthMiddleware.IsVerified(context)
-            ? CallerContext.Http(new HttpCaller(CallerClass.Human, Terminal: false, caller.Client, caller.Repo, Launch: null), ids) with { Actor = MateActor, IsMate = true }
+            ? CallerContext.Http(new HttpCaller(CallerClass.Human, Terminal: false, caller.Client, caller.Repo, Launch: null), ids) with { Actor = CallerContext.MateActor, IsMate = true }
             : CallerContext.Http(new HttpCaller(caller.Class, caller.Terminal, caller.Client, caller.Repo, caller.Launch), ids);
 
     /// <summary>A request carrying a launch secret comes from a session Sindri launched: it is a session whatever X-Sindri-Caller and X-Sindri-Token say (#1002).</summary>

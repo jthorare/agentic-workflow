@@ -34,9 +34,10 @@
       "possible": false,
       "why": "not-built"
     },
-    "title": "private title",
+    "title": "<untrusted source=\"sindri:session\">private title</untrusted>",
     "launch": null,
-    "pid": 111
+    "pid": 111,
+    "trust": "untrusted"
   },
   "cwd": "/work/api/.claude/worktrees/ideas",
   "stateHistory": [

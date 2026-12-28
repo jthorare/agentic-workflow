@@ -62,9 +62,9 @@ public sealed class ShellItemsTests
         Assert.Equal("12", shell.Navigation[3].Count);
     }
 
-    // corr-11: an empty first answer still ends the tab's blank: the Queue tab says 0, not nothing.
+    // #4286: a zero count hides on every top bar tab, so an empty queue leaves Work's badge hidden.
     [Fact]
-    public async Task An_empty_first_queue_gives_the_queue_tab_a_zero()
+    public async Task An_empty_first_queue_leaves_the_work_tab_count_hidden()
     {
         _server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
         _records.Write(A.Record());
@@ -73,8 +73,8 @@ public sealed class ShellItemsTests
 
         _ = shell.Run(Token);
 
-        await Until(() => shell.State == ShellState.Normal && !shell.Queue.IsLoading && shell.Navigation[3].Count == "0");
-        Assert.Equal(("0", 0), (shell.Navigation[3].Count, shell.Queue.Total));
+        await Until(() => shell.State == ShellState.Normal && !shell.Queue.IsLoading);
+        Assert.Equal((string.Empty, false, 0), (shell.Navigation[3].Count, shell.Navigation[3].HasCount, shell.Queue.Total));
     }
 
     // §3.3 deep link item/<ItemId>: the sheet shows the item; every event re-reads it too.

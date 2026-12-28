@@ -23,7 +23,7 @@ internal sealed record ProposalVerbLine(string Verb, string? Id, string? State, 
         };
     }
 
-    /// <summary>Gets a value indicating whether this verb is the owner's write (reject or release): it may start the control plane and takes no fence flag.</summary>
+    /// <summary>Gets a value indicating whether this verb writes (reject or release): it may start the control plane and takes no fence flag.</summary>
     internal bool OwnerWrite => IsOwnerWrite(Verb);
 
     private static bool IsOwnerWrite(string verb) =>

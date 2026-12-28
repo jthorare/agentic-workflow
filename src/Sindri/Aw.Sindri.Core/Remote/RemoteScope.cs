@@ -18,6 +18,8 @@ public static class RemoteScope
         "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardHandsOff", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession", "ReplyToCard", "ReleaseCardReply",
         // what needs you
         "ActOnDecision", "Decide", "AnswerQuestion",
+        // a card's agent (issue 6030): wake it, and take a waiting message back
+        "WakeCardAgent", "CancelCardWake",
         // the Mate: a restart too (the phone asks "are you sure" first). Its terminal is a wall route
         "RestartMate",
         // the owner's messages to the Mate (issue 5668), typed into its terminal
@@ -32,7 +34,7 @@ public static class RemoteScope
         // the device's own session, and what the app's shell reads
         "/app/session", "/sindri/ping", "/sindri/status", "/sindri/events", "/sindri/events/catalog", "/sindri/commands",
         // boards
-        "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/bindings", "/sindri/board-cards/{}",
+        "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/bindings", "/sindri/board-cards/{}", "/sindri/boards/cards/{}/agent",
         // what needs you
         "/sindri/needs-you", "/sindri/decisions", "/sindri/home", "/sindri/home/done", "/sindri/home/rank/{}", "/sindri/home/rows/{}",
         // how much of each provider is left: percentages and times only

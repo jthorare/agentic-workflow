@@ -29,6 +29,7 @@ internal sealed partial class SqliteIndexBuild
         // The swap is the only step a reader can see.
         await target.Files.SwapPointer(target.Repo, target.Ulid, CancellationToken.None).ConfigureAwait(false);
         _published = true;
+        target.Files.RecordPublished(target.Repo, target.Ulid);
         target.Files.ClearBuild(target.Repo, target.Ulid);
         target.Files.ClearInterruptible(target.Repo, target.Ulid);
         return header;

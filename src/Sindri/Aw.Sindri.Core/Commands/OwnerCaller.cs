@@ -8,6 +8,12 @@ namespace Aw.Sindri.Core.Commands;
 /// </summary>
 public static class OwnerCaller
 {
+    /// <summary>Whether the caller is a person: the owner at this computer (not the home Mate) or a paired device.</summary>
+    /// <param name="caller">The caller.</param>
+    /// <returns>True for a person.</returns>
+    public static bool IsPerson(CallerContext caller) =>
+        caller is { Class: CallerClass.Human, IsMate: false } or { Class: CallerClass.RemoteHuman, RemoteDevice: not null };
+
     /// <summary>SND-AUTH-002 when <paramref name="callers"/>' caller is not a person or an agent session.</summary>
     /// <param name="callers">The caller of the code running now.</param>
     /// <param name="what">The command, in words ("restarting Sindri").</param>
@@ -16,6 +22,15 @@ public static class OwnerCaller
         callers.Current is { Class: CallerClass.Human or CallerClass.Session } or { IsMate: true }
             ? null
             : SindriErrors.AuthRefused.With($"{what} is for a person or an agent session");
+
+    /// <summary>SND-AUTH-002 unless the caller is the owner in person: no agent session, no home Mate, no paired device.</summary>
+    /// <param name="callers">The caller of the code running now.</param>
+    /// <param name="what">The command, in words ("changing a merge permission").</param>
+    /// <returns>The refusal, or null for the owner.</returns>
+    public static Error? RefusalUnlessOwner(ICallerContextAccessor callers, string what) =>
+        callers.Current is { Class: CallerClass.Human, IsMate: false }
+            ? null
+            : SindriErrors.AuthRefused.With($"Only the owner may do this: {what}");
 
     /// <summary>
     /// The same as <see cref="Refusal"/>, plus the owner on a paired device (boards PR 13, D10). Only for a command that <see cref="Remote.RemoteScope"/> lists:

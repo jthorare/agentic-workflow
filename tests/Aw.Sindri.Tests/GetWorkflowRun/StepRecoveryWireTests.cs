@@ -13,7 +13,7 @@ namespace Aw.Sindri.Tests.GetWorkflowRun;
 [Lane(TestLane.Unit)]
 public sealed class StepRecoveryWireTests
 {
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly JsonSerializerOptions _json = SindriJson.CreateOptions();
 
     private static NodeRunView Node(StepRecovery? recovery) =>
         new(NodeId.From("agent"), 0, "running", Input: null, Output: null, Truncated: false, Error: null) { Recovery = recovery };

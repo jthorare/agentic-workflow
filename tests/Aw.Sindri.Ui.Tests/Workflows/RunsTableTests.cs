@@ -47,8 +47,41 @@ public sealed class RunsTableTests
 
         var row = page.Runs.Rows.Single();
         Assert.Equal(("7h ago", "From the CLI", "r2", "9 s", "tell failed: the notification was not delivered"), (row.TimeText, row.TriggerWords, row.RevisionShort, row.DurationText, row.ResultText));
-        Assert.Equal("Wed 31 Dec 2025 · 16:23:00\n7h 42m ago", row.TimeTip);   // the absolute date and time, then the exact age: two lines
+        Assert.Equal("Wed 31 Dec 2025 · 16:23:00\n7h 42m ago\n" + row.Id, row.TimeTip);   // the absolute date and time, the exact age, then the id: three lines
         Assert.DoesNotContain(row.TimeText, row.Id, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_run_that_succeeded_without_doing_the_work_is_not_drawn_as_a_success()
+    {
+        var run = Run(3, "succeeded", TimeSpan.FromMinutes(3));
+        run["outcome"] = "nothing";
+        var page = await Open(run);
+
+        var row = page.Runs.Rows.Single();
+        Assert.Equal(("Nothing to do", "○", "neutral"), (row.ChipWord, row.ChipGlyph, row.ChipToneWord));
+        Assert.Equal("Nothing to do", row.ResultText);
+    }
+
+    [Fact]
+    public async Task A_stopped_run_with_outputs_says_Stopped_in_front_of_them()
+    {
+        var run = Run(3, "succeeded", TimeSpan.FromMinutes(3), result: "{\"count\":0}");
+        run["outcome"] = "stopped";
+        var page = await Open(run);
+
+        Assert.Equal("Stopped · {\"count\":0}", page.Runs.Rows.Single().ResultText);
+    }
+
+    [Fact]
+    public async Task A_run_rows_accessible_name_leads_with_the_workflow_name_and_when_it_ran_not_its_id()
+    {
+        var page = await Open(Run(7, "failed", TimeSpan.FromMinutes(22), trigger: "schedule", seconds: 9));
+
+        var row = page.Runs.Rows.Single();
+
+        Assert.StartsWith("Morning check, Ended ", row.Name, StringComparison.Ordinal);
+        Assert.DoesNotContain(row.Id, row.Name, StringComparison.Ordinal);
     }
 
     [Theory]

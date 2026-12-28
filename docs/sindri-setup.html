@@ -229,13 +229,13 @@ details.more .body li { margin: 4px 0; }
   <h1 tabindex="-1">Set up Sindri</h1>
   <p class="lede">Eight steps take a new Mac to this picture: Sindri running, your sources connected, agents able to reach it, and the app open.</p>
   <figure class="sys"></figure>
-  <p><span class="chip human">HUMAN-ONLY</span> type it in your own terminal, not in an agent session. <span class="chip agent">AGENT OK</span> an agent may run it for you.</p>
+  <p><span class="chip human">BY HAND</span> it asks for you or changes your setup: type it in your own terminal. <span class="chip agent">AGENT OK</span> an agent may run it for you.</p>
   <details class="more"><summary>Sindri's hints</summary><div class="body">
     <p>Sindri's hints say <code>sindri …</code>: type them as written.</p>
   </div></details>
-  <details class="more"><summary>Why some commands are human-only (<code>SND-AUTH-002</code>)</summary><div class="body">
-    <p>Approving the profile, starting Sindri, <code>index connect</code>, MCP registration and every later approval are a person's decisions: an agent that could run them could widen its own config and approve its own work.</p>
-    <p>The CLI acts for a person only at a real terminal with no agent among its parent processes. Otherwise Sindri refuses with <code>SND-AUTH-002</code> and names what it saw. Run those commands yourself; don't try to get around the check.</p>
+  <details class="more"><summary>May an agent session run the <b>By hand</b> ones?</summary><div class="body">
+    <p>Yes, unless a command's own message refuses an agent session. <code>SND-AUTH-002</code> is that refusal, a command that never goes through the API, or a call with no caller. Read its message for the fix.</p>
+    <p>A command that asks you to type <code>yes</code> needs a terminal: <code>sindri index purge</code> and <code>sindri onyx down --purge</code>.</p>
   </div></details>
 </section>
 
@@ -244,8 +244,8 @@ details.more .body li { margin: 4px 0; }
   <h1 tabindex="-1">Prepare the Mac</h1>
   <p class="lede">Install Docker yourself (Serena, the code-navigation server, runs in it). The script fetches the rest.</p>
   <figure class="sys"></figure>
-  <div class="cmd human"><div class="head"><span class="chip human">HUMAN-ONLY</span><span class="what">uv, graphify, the pinned Temporal binaries and any missing system packages (<code>AW_DRY_RUN=1</code> prints only, agent OK)</span></div>
-  <pre><code>scripts/install-deps.sh</code></pre><p class="note">Your own terminal, not an agent session.</p></div>
+  <div class="cmd human"><div class="head"><span class="chip human">BY HAND</span><span class="what">uv, graphify, the pinned Temporal binaries and any missing system packages (<code>AW_DRY_RUN=1</code> prints only, agent OK)</span></div>
+  <pre><code>scripts/install-deps.sh</code></pre><p class="note">In your own terminal.</p></div>
   <div class="see"><p class="lbl">You should see</p>
 <pre class="term">=== External tools (uv, graphify, Temporal, system packages) ===
   uv: already installed (uv 0.12.24 …)
@@ -266,8 +266,8 @@ details.more .body li { margin: 4px 0; }
   <h1 tabindex="-1">Build and link <code>sindri</code></h1>
   <p class="lede">One script builds the C# Sindri for this Mac and puts <code>sindri</code> on your PATH.</p>
   <figure class="sys"></figure>
-  <div class="cmd human"><div class="head"><span class="chip human">HUMAN-ONLY</span><span class="what">From the agentic-workflow checkout (a heavy build)</span></div>
-  <pre><code>scripts/install-cs.sh &amp;&amp; sindri status</code></pre><p class="note">Your own terminal, not an agent session.</p></div>
+  <div class="cmd human"><div class="head"><span class="chip human">BY HAND</span><span class="what">From the agentic-workflow checkout (a heavy build)</span></div>
+  <pre><code>scripts/install-cs.sh &amp;&amp; sindri status</code></pre><p class="note">In your own terminal.</p></div>
   <div class="see"><p class="lbl">You should see</p>
 <pre class="term">install-cs: linked ~/.local/bin/sindri
 install-cs: built ~/.agentic-workflow/bin/cs/1538a9f30cfc7caf
@@ -323,8 +323,8 @@ hash 73ce9910…470b, <span class="ok">approved</span></pre></div>
   <h1 tabindex="-1">Start Sindri</h1>
   <p class="lede">Start it once; it keeps running when you close the terminal. <code>doctor</code> checks every part.</p>
   <figure class="sys"></figure>
-  <div class="cmd human"><div class="head"><span class="chip human">HUMAN-ONLY</span><span class="what">Starts it in the background (plain <code>sindri</code> also opens the app)</span></div>
-  <pre><code>sindri --headless</code></pre><p class="note">Your own terminal, not an agent session.</p></div>
+  <div class="cmd human"><div class="head"><span class="chip human">BY HAND</span><span class="what">Starts it in the background (plain <code>sindri</code> also opens the app)</span></div>
+  <pre><code>sindri --headless</code></pre><p class="note">In your own terminal.</p></div>
   <div class="see"><p class="lbl">You should see (<code>sindri doctor</code>, agent OK)</p>
 <pre class="term"><span class="ok">ok</span>    lease             held by my-mac/53290 since …, epoch 6
 <span class="ok">ok</span>    ledger            schema 6/6
@@ -352,9 +352,9 @@ hash 73ce9910…470b, <span class="ok">approved</span></pre></div>
   <div class="strip" role="group" aria-label="What connecting a source does, in order">
     <span class="you">you: list sources in the profile</span><b aria-hidden="true">→</b><span class="you">you: paste a token</span><b aria-hidden="true">→</b><span>token and every repo or channel checked</span><b aria-hidden="true">→</b><span>token saved in the keychain</span><b aria-hidden="true">→</b><span>sync</span>
   </div>
-  <div class="cmd human"><div class="head"><span class="chip human">HUMAN-ONLY</span><span class="what">Asks for the token once; checks it and every listed repo or channel before saving anything</span></div>
+  <div class="cmd human"><div class="head"><span class="chip human">BY HAND</span><span class="what">Asks for the token once; checks it and every listed repo or channel before saving anything</span></div>
   <pre><code>sindri index connect github
-sindri index connect slack</code></pre><p class="note">Your own terminal, not an agent session.</p></div>
+sindri index connect slack</code></pre><p class="note">In your own terminal.</p></div>
   <div class="cmd agent"><div class="head"><span class="chip agent">AGENT OK</span><span class="what">One line per source: usable, complete, waiting, needs token, needs access or error</span></div>
   <pre><code>sindri index sync
 sindri index status</code></pre></div>
@@ -383,8 +383,8 @@ sindri index status</code></pre></div>
   <h1 tabindex="-1">Let Sindri launch agents</h1>
   <p class="lede">A launcher file tells Sindri how this Mac opens a terminal; the profile names the agent it starts there.</p>
   <figure class="sys"></figure>
-  <div class="cmd human"><div class="head"><span class="chip human">HUMAN-ONLY</span><span class="what">Finds your terminal and writes <code>~/.agentic-workflow/launcher.json</code> (your call: Sindri doesn't refuse an agent here)</span></div>
-  <pre><code>sindri launch init</code></pre><p class="note">Your own terminal, not an agent session.</p></div>
+  <div class="cmd human"><div class="head"><span class="chip human">BY HAND</span><span class="what">Finds your terminal and writes <code>~/.agentic-workflow/launcher.json</code> (your call: Sindri doesn't refuse an agent here)</span></div>
+  <pre><code>sindri launch init</code></pre><p class="note">In your own terminal.</p></div>
   <div class="cmd file"><div class="head"><span class="chip file">PROFILE</span><span class="what">Add to the profile (it applies on save)</span></div>
   <pre><code>workflow:
   agent: { target: claude-code }</code></pre></div>
@@ -410,9 +410,9 @@ cursor       builtin  ~/.local/bin/agent        sha256:1e0a…9495  Steps: <span
   <h1 tabindex="-1">Connect agent sessions over MCP</h1>
   <p class="lede">Register Sindri in your work repo, so agent sessions there can ask it for context.</p>
   <figure class="sys"></figure>
-  <div class="cmd human"><div class="head"><span class="chip human">HUMAN-ONLY</span><span class="what">In the work repo: Claude Code, Cursor and Codex, for this repo only</span></div>
+  <div class="cmd human"><div class="head"><span class="chip human">BY HAND</span><span class="what">In the work repo: Claude Code, Cursor and Codex, for this repo only</span></div>
   <pre><code>cd ~/code/my-app
-sindri mcp register --apply --providers all</code></pre><p class="note">Your own terminal, not an agent session.</p></div>
+sindri mcp register --apply --providers all</code></pre><p class="note">In your own terminal.</p></div>
   <div class="see"><p class="lbl">You should see (<code>sindri doctor</code>)</p>
 <pre class="term"><span class="ok">ok</span>    context:sources   2 of 2 sources ok; session reads on
 <span class="ok">ok</span>    context:mcp-scope no user-wide 'sindri' MCP entry for Claude Code, Codex or Cursor</pre></div>
@@ -433,8 +433,8 @@ sindri mcp register --apply --providers all</code></pre><p class="note">Your own
   <h1 tabindex="-1">Open the app</h1>
   <p class="lede">The app is a window onto Sindri: what needs you, its health, and your workflows.</p>
   <figure class="sys"></figure>
-  <div class="cmd human"><div class="head"><span class="chip human">HUMAN-ONLY</span><span class="what">Finds the running Sindri and opens the app</span></div>
-  <pre><code>sindri</code></pre><p class="note">Your own terminal, not an agent session.</p></div>
+  <div class="cmd human"><div class="head"><span class="chip human">BY HAND</span><span class="what">Finds the running Sindri and opens the app</span></div>
+  <pre><code>sindri</code></pre><p class="note">In your own terminal.</p></div>
   <div class="see"><p class="lbl">You should see</p>
 <pre class="term">  profile   ~/.agentic-workflow/sindri-app/profile/profile.yaml (approved, hash 73ce99)
   health    <span class="ok">healthy</span>

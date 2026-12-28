@@ -37,17 +37,6 @@ public sealed partial class GraphWorkflowParkingTests
         return await rig.Client.GetWorkflowHandle(run.Value).GetResultAsync<GraphWorkflowResult>(rpcOptions: new RpcOptions { CancellationToken = limit.Token });
     }
 
-    // why: the server did not skip time on its own while GetResultAsync waited (both timer tests hung), so the test skips it; again until the run ends, because the timer may start after the first skip
-    private static async Task SkipUntilEnded(GraphRig rig, WorkflowRunId run, TimeSpan step)
-    {
-        using var limit = Limit();
-        while ((await rig.Runs.Get(run, limit.Token)).Value.Status is not (WorkflowRunStatus.Succeeded or WorkflowRunStatus.Failed or WorkflowRunStatus.Cancelled))
-        {
-            await rig.Environment.DelayAsync(step);
-            await Task.Delay(TimeSpan.FromMilliseconds(100), limit.Token);
-        }
-    }
-
     private static CancellationTokenSource Limit()
     {
         var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -141,6 +130,7 @@ public sealed partial class GraphWorkflowParkingTests
         Assert.Equal([$"{rig.Slug}@1:1/ask"], rig.Questions.Asked);
         var output = JsonNode.Parse(ask.Output!)!;
         Assert.Equal(("no", "timeout"), (output["answer"]!.GetValue<string>(), output["answeredBy"]!.GetValue<string>()));
+        Assert.Equal(string.Empty, output["note"]!.GetValue<string>());
     }
 
     [Fact]
@@ -160,6 +150,20 @@ public sealed partial class GraphWorkflowParkingTests
         Assert.Equal(NodeRunStatus.Skipped, nodes["no"]);
         var output = JsonNode.Parse(ask.Output!)!;
         Assert.Equal(("yes", "session:abc123"), (output["answer"]!.GetValue<string>(), output["answeredBy"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task The_note_sent_with_an_answer_is_in_the_node_output()
+    {
+        await using var rig = await GraphRig.StartAsync();
+        var workflow = await rig.Define(AskSpec());
+        var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited);
+
+        await AnswerWhenWaiting(rig, started.RunId, new GraphAnswerInput("ask", Text: null, Choice: "yes", "session:abc123") { Note = "after the freeze" });
+        _ = await Result(rig, started.RunId);
+        var ask = (await rig.Runs.NodeRuns(started.RunId, Token)).Value.Single(static n => n.NodeId.Value == "ask");
+
+        Assert.Equal("after the freeze", JsonNode.Parse(ask.Output!)!["note"]!.GetValue<string>());
     }
 
     [Fact]

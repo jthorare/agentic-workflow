@@ -20,6 +20,7 @@ internal static class GraphCardLine
         ["condition"] = "If",
         ["http"] = "HTTP request",
         ["notify"] = "Send notification",
+        ["run_outcome"] = "Record how the run ended",
         ["wait"] = "Wait",
         ["collect"] = "Collect",
         ["prompt"] = "Prompt",
@@ -83,6 +84,7 @@ internal static class GraphCardLine
         ["condition"] = static c => Prefixed("If ", Str(c, "when")),
         ["http"] = Http,
         ["notify"] = static c => Prefixed("Notify: ", Str(c, "title")),
+        ["run_outcome"] = static c => Prefixed("Outcome: ", Str(c, "kind")),
         ["wait"] = Wait,
         ["collect"] = static c => Prefixed("Collect ", Str(c, "items")),
         ["prompt"] = Prompt,
@@ -127,7 +129,7 @@ internal static class GraphCardLine
         }
 
         var lines = code.Split('\n').Count(l => l.Trim().Length > 0);
-        return string.Create(CultureInfo.InvariantCulture, $"JavaScript · {lines} {(lines == 1 ? "line" : "lines")}");
+        return string.Create(CultureInfo.InvariantCulture, $"C# · {lines} {(lines == 1 ? "line" : "lines")}");
     }
 
     private static string? Wait(JsonElement config) =>

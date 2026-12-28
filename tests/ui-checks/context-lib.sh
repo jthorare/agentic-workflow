@@ -6,6 +6,7 @@
 #
 #   ctx_init <check-name>          home, driver dir, $OUT (CTXUX_OUT, default a new temp dir), the cleanup trap (the app's own process group is TERMed then KILLed, `fixture down` runs, then ctx_reap stops what serve left with this run's AW_SINDRI_HOME; #1331)
 #   ctx_start [<w> <h>]            fixture up + context up, the app, the window at w x h (default 1280x900), the Context page open
+#   ctx_app <w> <h>                only the app and its window, on a fixture home the check brought up itself
 #   ctx_window <w> <h>             resize the window and let the layout settle
 #   ctx_text <driver search args>  the text of the first visible match (empty when none)
 #   ctx_node <driver search args>  the first visible match with a size, as JSON (empty when none)
@@ -91,10 +92,9 @@ shot() { "$DRIVER" screenshot --out "$OUT/$1.png" >/dev/null 2>&1 || true; }
 setup_fail() { shot setup-failed; echo "$CTX_NAME: setup failed: $* (screenshot in $OUT)" >&2; exit 2; }
 fail() { shot failed; echo "FAIL: $* (screenshot in $OUT)" >&2; exit 1; }
 
-ctx_start() {
-  local w="${1:-1280}" h="${2:-900}"
-  bash "$FIXTURE" up >/dev/null 2>&1 || setup_fail "sindri-ui-fixture up"
-  bash "$FIXTURE" context up >"$OUT/context-up.log" 2>&1 || setup_fail "sindri-ui-fixture context up (see $OUT/context-up.log)"
+# ctx_app <w> <h>: this checkout's sindri-ui under xvfb on the home that is up, its window at w x h.
+ctx_app() {
+  local w="$1" h="$2"
   if [ -z "${AW_SINDRI_UI:-}" ]; then
     dotnet build "$CTX_ROOT/src/Sindri/Aw.Sindri.Ui.Desktop" -nologo -v q >"$OUT/ui-build.log" 2>&1 \
       || setup_fail "the sindri-ui build failed (see $OUT/ui-build.log)"
@@ -106,6 +106,13 @@ ctx_start() {
   APP_WRAPPER_PID=$!
   "$DRIVER" ready --wait-ms 120000 >/dev/null 2>&1 || setup_fail "the app's driver never answered (see $OUT/app.log)"
   "$DRIVER" window --width "$w" --height "$h" >/dev/null 2>&1 || setup_fail "could not size the window"
+}
+
+ctx_start() {
+  local w="${1:-1280}" h="${2:-900}"
+  bash "$FIXTURE" up >/dev/null 2>&1 || setup_fail "sindri-ui-fixture up"
+  bash "$FIXTURE" context up >"$OUT/context-up.log" 2>&1 || setup_fail "sindri-ui-fixture context up (see $OUT/context-up.log)"
+  ctx_app "$w" "$h"
   "$DRIVER" click --type ListBoxItem --name Context >/dev/null 2>&1 || setup_fail "no Context tab"
   "$DRIVER" wait-for --type TextBlock --contains "links" --state visible --wait-ms 60000 >/dev/null 2>&1 \
     || setup_fail "the whole map never showed its size line"

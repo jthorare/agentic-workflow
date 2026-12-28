@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -24,10 +23,12 @@ internal sealed partial class BoardView : UserControl
             Hub?.DetailTerminal.Tick();
         };
         WireRunProgressTimer();
+        WireTopLine();
         DataContextChanged += OnBoardDataContextChanged;
         DetachedFromVisualTree += (_, _) => _peekTick.Stop();
         SizeChanged += OnViewportSizeChanged;
         KeyDown += OnBoardKeyDown;
+        AddHandler(KeyDownEvent, OnQuickAddKeyDown, RoutingStrategies.Tunnel);
         AddHandler(DragDrop.DragOverEvent, OnColumnDragOver);
         AddHandler(DragDrop.DropEvent, OnColumnDrop);
         AddHandler(PointerMovedEvent, OnBoardPointerMoved);
@@ -42,6 +43,7 @@ internal sealed partial class BoardView : UserControl
         {
             _wiredHub.DrawPeekFrame = null;
             _wiredHub.DrawDetailFrame = null;
+            _wiredHub.RevealCard = null;
             _wiredHub.PropertyChanged -= OnHubPropertyChanged;
         }
 
@@ -50,6 +52,7 @@ internal sealed partial class BoardView : UserControl
         {
             _wiredHub.DrawPeekFrame = grid => BoardPeekTerminal.PaneDrawing.Draw(grid);
             _wiredHub.DrawDetailFrame = grid => BoardCardDetail.ChatTerminal.PaneDrawing.Draw(grid);
+            _wiredHub.RevealCard = ShowNewCard;
             _wiredHub.PropertyChanged += OnHubPropertyChanged;
             _peekTick.IsEnabled = _wiredHub.HasPeek || _wiredHub.HasDetailChat;
         }
@@ -61,6 +64,7 @@ internal sealed partial class BoardView : UserControl
 
     private void OnHubPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        RefitTopLine(e.PropertyName);
         if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.HasPeek), StringComparison.Ordinal)
             || string.Equals(e.PropertyName, nameof(BoardHubViewModel.HasDetailChat), StringComparison.Ordinal))
         {
@@ -78,30 +82,11 @@ internal sealed partial class BoardView : UserControl
 
     private void OnBoardKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Hub?.HandleEscape() == true)
+        if (e.Key == Key.Escape && Hub?.HandleEscape(CardAt(e.Source)) == true)
         {
             e.Handled = true;
         }
     }
-
-    // A toggle flips itself on a click; the filter shown is the view model's.
-    private void OnRadar(object? sender, RoutedEventArgs e)
-    {
-        if (Hub is not { } board)
-        {
-            return;
-        }
-
-        board.ToggleRadar();
-        if (sender is ToggleButton pill)
-        {
-            pill.SetCurrentValue(ToggleButton.IsCheckedProperty, board.IsRadarOn);
-        }
-    }
-
-    private void OnConnect(object? sender, RoutedEventArgs e) => Hub?.RequestConnect();
-
-    private void OnNeedsYou(object? sender, RoutedEventArgs e) => Hub?.JumpToFirstNeedsYou();
 
     private void OnBeginAddBoard(object? sender, RoutedEventArgs e)
     {
@@ -124,8 +109,6 @@ internal sealed partial class BoardView : UserControl
     }
 
     private void OnToggleColumnCollapse(object? sender, RoutedEventArgs e) => Column(sender)?.ToggleCollapsed();
-
-    private void OnBeginAddCard(object? sender, RoutedEventArgs e) => Column(sender)?.BeginAddCard();
 
     private void OnPeekCard(object? sender, RoutedEventArgs e) => Card(sender)?.Peek();
 
@@ -187,9 +170,9 @@ internal sealed partial class BoardView : UserControl
         }
 
         await hub.ToggleSettingsAsync(CancellationToken.None).ConfigureAwait(true);
-        if (sender is ToggleButton toggle)
+        if (sender is MenuItem item)
         {
-            toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, hub.IsSettingsOpen);
+            item.SetCurrentValue(MenuItem.IsCheckedProperty, hub.IsSettingsOpen);
         }
     }
 
@@ -252,17 +235,18 @@ internal sealed partial class BoardView : UserControl
         }
     }
 
-    private async void OnQuickAddKeyDown(object? sender, KeyEventArgs e)
+    private void OnQuickAddKeyDown(object? sender, KeyEventArgs e)
     {
-        if (Column(sender) is not { } col || Hub is not { } hub)
+        if (e.Source is not TextBox box || !box.Classes.Contains("board-quick-add") || Column(box) is not { } col || Hub is not { } hub)
         {
             return;
         }
 
-        if (e.Key == Key.Enter)
+        if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             e.Handled = true;
-            await hub.SubmitAddCard(col, CancellationToken.None).ConfigureAwait(true);
+            var start = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != KeyModifiers.None;
+            _ = start ? hub.AddAndStartCard(col, CancellationToken.None) : hub.SubmitAddCard(col, CancellationToken.None);
         }
         else if (e.Key == Key.Escape)
         {

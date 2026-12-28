@@ -8,4 +8,6 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Priority">The priority word, or null.</param>
 /// <param name="Due">The due date as typed, or null.</param>
 /// <param name="Labels">The labels as typed, or null.</param>
-public sealed record BoardCardDetailsSet(BoardCardId Card, string? Notes, string? Priority, string? Due, string? Labels);
+/// <param name="Agent">The agent chosen for the card's new conversations, or null to leave it.</param>
+/// <param name="Model">The model chosen with <paramref name="Agent"/>, or null for the agent's own default.</param>
+public sealed record BoardCardDetailsSet(BoardCardId Card, string? Notes, string? Priority, string? Due, string? Labels, string? Agent = null, string? Model = null);

@@ -23,9 +23,10 @@ public static class RunSkillLaunches
         // why: the run directory is the launcher's ('$AW_SINDRI_RUN_DIR'); the session has the variable, so the seed names it
         var seed = SkillSeed.Render(launch, "$" + StepEnvironment.RunDirectory);
         var files = launch.Inputs.ToDictionary(static p => p.Key + ".json", static p => JsonValue.Create(p.Value).ToJsonString(), StringComparer.Ordinal);
-        var request = RunAgentLaunches.WithPush(RunAgentLaunches.RequestFor(address, target, config, seed, pushes ? ["github"] : []), pushes);
+        // why: a skill's seed is one '/skill args' line, so text after it becomes its arguments: a skill launch gets no repo rules (issue 6324)
+        var request = RunAgentLaunches.WithPush(RunAgentLaunches.RequestFor(address, target with { RepoRules = null }, config, seed, pushes ? ["github"] : []), pushes);
         var step = request.Step ?? throw new InvalidOperationException("RunAgentLaunches.RequestFor always sets the Step");
-        var policy = (step.Policy ?? throw new InvalidOperationException("RunAgentLaunches.RequestFor always sets the policy")) with { TurnMarkers = true };
+        var policy = (step.Policy ?? throw new InvalidOperationException("RunAgentLaunches.RequestFor always sets the policy")) with { TurnMarkers = true, DeniedTools = null };   // why: a skill session may ask: its turn end is shown in Needs you and its owner answers (issue 6647 denies the question tool for 'run_agent' only)
         return request with
         {
             Step = step with { Policy = policy, Ref = new StepRef(address.Node.Value, "run_skill"), Facts = files },

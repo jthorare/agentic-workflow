@@ -115,4 +115,30 @@ public sealed class TmuxWindowSizeTests
         sizes.Leave(target, server: 7);
         Assert.NotSame(window, sizes.Enter(target, server: 7));
     }
+
+    [Fact]
+    public void One_server_is_one_server_however_its_socket_is_written()
+    {
+        var sizes = new TmuxWindowSizes();
+        var named = new TerminalTarget("launch", SocketIsPath: false, "sindri-1", "sindri-1", Foreign: false);
+        var pathed = new TerminalTarget("/tmp/tmux-1/launch", SocketIsPath: true, "sindri-1", "%1", Foreign: false);
+        var window = sizes.Enter(named, server: 7);
+
+        Assert.Same(window, sizes.Enter(pathed, server: 7));
+        sizes.Leave(pathed, server: 7);
+        Assert.Same(window, sizes.Enter(pathed, server: 7));
+        sizes.Leave(named, server: 7);
+        sizes.Leave(pathed, server: 7);
+        Assert.NotSame(window, sizes.Enter(named, server: 7));
+    }
+
+    [Fact]
+    public void Two_sockets_whose_server_is_not_known_stay_two_windows()
+    {
+        var sizes = new TmuxWindowSizes();
+        var one = new TerminalTarget("one", SocketIsPath: false, "work", "work", Foreign: false);
+        var other = new TerminalTarget("other", SocketIsPath: false, "work", "work", Foreign: false);
+
+        Assert.NotSame(sizes.Enter(one, server: 0), sizes.Enter(other, server: 0));
+    }
 }

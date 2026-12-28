@@ -38,6 +38,14 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
     /// <summary>When true, typing text or a key throws <see cref="OperationCanceledException"/> without any cancel: a slow send that hit the source's call budget.</summary>
     public bool SendTimesOut { get; set; }
 
+    /// <summary>When set, typed text is not taken until this ends: a send that waits for a tmux which does not answer. A cancel ends the wait, as it does there.</summary>
+    public Task? TextHeld { get; set; }
+
+    /// <summary>Ends when a text send has started to wait for <see cref="TextHeld"/>.</summary>
+    public Task TextWaiting => _textWaiting.Task;
+
+    private readonly TaskCompletionSource _textWaiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>The rows of history above the live screen, oldest first: what 'scroll' reads (spec §15.8). Empty by default.</summary>
     public IReadOnlyList<string> History { get; set; } = [];
 
@@ -63,6 +71,12 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
 
     /// <summary>When true, the streams are read-only previews: keys, text and paste are refused and nothing is recorded in <see cref="Sent"/>.</summary>
     public bool ReadOnly { get; set; }
+
+    /// <summary>What the streams say in <see cref="IOpenTerminalPane.StartedBySindri"/>.</summary>
+    public bool StartedBySindri { get; set; }
+
+    /// <summary>What the streams say in <see cref="IOpenTerminalPane.Resizable"/>.</summary>
+    public bool Resizable { get; set; }
 
     /// <summary>What the streams were sent, in order: 'key:Enter', 'text:hi', 'paste:…', 'size:120x36', 'scroll:5' (the offset after the clamp), 'attention:Visible'.</summary>
     public IList<string> Sent { get; } = [];
@@ -134,6 +148,10 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
 
         public bool ReadOnly => _owner.ReadOnly;
 
+        public bool StartedBySindri => _owner.StartedBySindri;
+
+        public bool Resizable => _owner.Resizable;
+
         public void Attend(PaneAttention attention) => _owner.Sent.Add("attention:" + attention.ToString());
 
         public async IAsyncEnumerable<TerminalFrame> Frames([EnumeratorCancellation] CancellationToken cancellationToken)
@@ -192,6 +210,11 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
             if (text.Length > 4096)
             {
                 return Refuse("text is over 4 KiB");
+            }
+
+            if (_owner.TextHeld is { } held)
+            {
+                return Held(held, $"text:{text}", cancellationToken);
             }
 
             if (!_owner.EchoText || _last is null)
@@ -311,6 +334,13 @@ public sealed class FakeTerminalPaneSource(TerminalHost host, IEnumerable<Termin
             }
 
             return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+        }
+
+        private async ValueTask<Result<Unit>> Held(Task held, string what, CancellationToken cancellationToken)
+        {
+            _ = _owner._textWaiting.TrySetResult();
+            await held.WaitAsync(cancellationToken);
+            return await Sent(what);
         }
 
         private void Capture()

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Values;
@@ -23,8 +24,8 @@ public sealed class RepoHealthTests
         [new LayerStatus(LayerName.Structure, LayerState.Ok, Code: null, "ok"), new LayerStatus(LayerName.Embeddings, Enum.Parse<LayerState>(embeddings, ignoreCase: true), Code: null, detail)],
         new IndexCounts(Files: 1, Symbols: 2, Edges: 3));
 
-    private static JobRow Job(JobState state, TimeSpan endedAgo, string? outcome = null) => new(JobId.From("JOB-" + (++_next).ToString("x32", System.Globalization.CultureInfo.InvariantCulture)), JobKind.From("BuildCodeIndex"), JobKey.From("index:demo"), Item: null, Repo: null, Service: null, state,
-        "service:code-index-main-move", _now - endedAgo - TimeSpan.FromSeconds(5), state == JobState.Running ? null : _now - endedAgo, [], Rounds: 0, Summary: null, Code: null,
+    private static JobRow Job(JobState state, TimeSpan endedAgo, string? outcome = null, string? code = null) => new(JobId.From("JOB-" + (++_next).ToString("x32", System.Globalization.CultureInfo.InvariantCulture)), JobKind.From("BuildCodeIndex"), JobKey.From("index:demo"), Item: null, Repo: null, Service: null, state,
+        "service:code-index-main-move", _now - endedAgo - TimeSpan.FromSeconds(5), state == JobState.Running ? null : _now - endedAgo, [], Rounds: 0, Summary: null, Code: code,
         outcome is null ? null : JsonSerializer.SerializeToElement(new { outcome }), CancelledBy: null, _next);
 
     private static RepoHealth Of(RepoStatus status, IndexRepoHead? head, params JobRow[] jobs) => RepoHealth.Of(status, head, jobs, _now);
@@ -57,6 +58,30 @@ public sealed class RepoHealthTests
     public void A_failed_build_in_backoff_is_waiting_with_the_retry_words()
     {
         var health = Of(Built(), new IndexRepoHead(_repo, _new, OnDefaultBranch: true), Job(JobState.Failed, TimeSpan.FromSeconds(10)));
+
+        Assert.Equal("waiting", health.State);
+        Assert.StartsWith("retrying in ", health.Waiting, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_build_a_restart_interrupted_is_no_failure_and_the_words_say_it_starts_again_gh6322()
+    {
+        var status = Built();
+        var health = Of(status, new IndexRepoHead(_repo, _new, OnDefaultBranch: true), Job(JobState.Failed, TimeSpan.FromSeconds(10), code: "SND-JOB-001"));
+
+        Assert.Equal(("stale", null), (health.State, health.Waiting));
+        var problem = CodeIndexProblems.For(status, health);
+        Assert.NotNull(problem);
+        Assert.Equal(CodeIndexErrors.IndexBehind.Code, problem.Code);
+        Assert.Contains("a restart interrupted its build", problem.Text, StringComparison.Ordinal);
+    }
+
+    // why: a build that takes the control plane down with it ends the same way, so a third such end in a row is a failure (issue 5680)
+    [Fact, Trait("Lane", "unit")]
+    public void A_third_interrupted_build_in_a_row_counts_as_a_failure_gh6322()
+    {
+        var health = Of(Built(), new IndexRepoHead(_repo, _new, OnDefaultBranch: true),
+            [.. Enumerable.Range(1, 3).Select(static n => Job(JobState.Failed, TimeSpan.FromSeconds(n * 10), code: "SND-JOB-001"))]);
 
         Assert.Equal("waiting", health.State);
         Assert.StartsWith("retrying in ", health.Waiting, StringComparison.Ordinal);

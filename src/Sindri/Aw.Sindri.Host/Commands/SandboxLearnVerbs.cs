@@ -8,7 +8,7 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri sandbox learn off [--repo &lt;repo&gt;] [--json]' (sandbox spec §3.6): ends network learn mode early for a repo, or every repo, through the running control plane (POST /sindri/sandbox/learn-off).
-/// It only tightens, so there is no approval. It never starts the control plane (API spec §7). Exit 0 done; 1 when Sindri isn't running (SND-API-001); 2 on usage or a refusal (a launched session gets SND-AUTH-002).
+/// It only tightens, so there is no approval. It never starts the control plane (API spec §7). Exit 0 done; 1 when Sindri isn't running (SND-API-001); 2 on usage or a refusal.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>

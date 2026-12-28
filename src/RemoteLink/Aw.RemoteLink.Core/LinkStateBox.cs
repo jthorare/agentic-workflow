@@ -11,6 +11,7 @@ internal sealed class LinkStateBox(ComputerId computer, ILinkObserver observer)
     private LinkState _state = LinkState.Idle;
     private bool _suspended;
     private int _round;
+    private int _told;
 
     /// <summary>Gets the state now.</summary>
     internal LinkState Current
@@ -24,7 +25,30 @@ internal sealed class LinkStateBox(ComputerId computer, ILinkObserver observer)
         }
     }
 
-    /// <summary>Gets the number a proof remembers when it begins and hands to <see cref="Prove"/> when it ends; every resume makes a new one.</summary>
+    /// <summary>Gets how many states were told: a call remembers it when it begins, to know later that it has said something.</summary>
+    internal int Told
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _told;
+            }
+        }
+    }
+
+    /// <summary>Gets a value indicating whether a call that began at <paramref name="told"/> has said how it ended.</summary>
+    /// <param name="told">The <see cref="Told"/> the call began with.</param>
+    /// <returns>True when a state was told since, and it is one a call ends in.</returns>
+    internal bool EndedSince(int told)
+    {
+        lock (_lock)
+        {
+            return _told != told && _state.Phase is LinkPhase.Idle or LinkPhase.CheckingHostKey or LinkPhase.Failed or LinkPhase.Connected;
+        }
+    }
+
+    /// <summary>Gets the number a proof remembers when it begins and hands to <see cref="Prove"/> when it ends; every resume and every changed network makes a new one.</summary>
     internal int Round
     {
         get
@@ -102,6 +126,23 @@ internal sealed class LinkStateBox(ComputerId computer, ILinkObserver observer)
         }
     }
 
+    /// <summary>The phone has another network: what was proven before now is old. With the app off the screen nothing changes.</summary>
+    /// <returns>True when the app is on the screen.</returns>
+    internal bool Moved()
+    {
+        lock (_lock)
+        {
+            if (_suspended)
+            {
+                return false;
+            }
+
+            _round++;
+            Doubt();
+            return true;
+        }
+    }
+
     private void Doubt()
     {
         if (_state.Phase == LinkPhase.Connected)
@@ -118,6 +159,7 @@ internal sealed class LinkStateBox(ComputerId computer, ILinkObserver observer)
         }
 
         _state = next;
+        _told++;
         observer.Changed(computer, next);
     }
 }

@@ -9,6 +9,12 @@ public static class LinkRules
     /// <summary>How often a connected link is probed.</summary>
     public static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(15);
 
+    /// <summary>How long the old link has to answer after a return or a changed network before a new tunnel is dialled beside it.</summary>
+    public static readonly TimeSpan ReturnPatience = TimeSpan.FromSeconds(1.5);
+
+    /// <summary>The dials of a lost or raced link begin at least this far apart, so however often returns and network changes come there are at most 30 a minute.</summary>
+    public static readonly TimeSpan DialGap = TimeSpan.FromSeconds(2);
+
     /// <summary>How long a new forward has to answer.</summary>
     public static readonly TimeSpan ReadyWithin = TimeSpan.FromSeconds(20);
 
@@ -24,6 +30,9 @@ public static class LinkRules
     /// <summary>The wait between two status reads while a started Sindri comes up.</summary>
     public static readonly TimeSpan StartPollEvery = TimeSpan.FromSeconds(1);
 
+    /// <summary>The wait before the next try at a Sindri whose remote port is still opening.</summary>
+    public static readonly TimeSpan StartingRetry = TimeSpan.FromSeconds(10);
+
     /// <summary>Failed probes in a row that make a connected link a dropped one (a phone that slept keeps a dead session for a while).</summary>
     public const int ProbeFailures = 2;
 
@@ -35,6 +44,9 @@ public static class LinkRules
 
     /// <summary>The cleaned text is cut to this many characters.</summary>
     public const int CleanLimit = 300;
+
+    /// <summary>The code Sindri gives a remote port that is closed only because it is still opening.</summary>
+    internal const string PortOpeningCode = "SND-REMOTE-024";
 
     private const int NotFoundExit = 127;
 
@@ -59,7 +71,7 @@ public static class LinkRules
     /// <param name="attempt">The try that failed, from 1.</param>
     /// <returns>True to wait and try again.</returns>
     public static bool Retries(LinkFailure failure, int attempt) =>
-        failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other or LinkFailure.SindriDataUnreadable || (failure is LinkFailure.SindriNotRunning or LinkFailure.ForwardingRefused && attempt < RestartTries);
+        failure is LinkFailure.Unreachable or LinkFailure.ConnectionRefused or LinkFailure.Other or LinkFailure.SindriDataUnreadable or LinkFailure.SindriStarting || (failure is LinkFailure.SindriNotRunning or LinkFailure.ForwardingRefused && attempt < RestartTries);
 
     /// <summary>
     /// Makes text from a remote machine safe to show: drops every control character (C0 and C1, so no terminal escape survives), turns each run

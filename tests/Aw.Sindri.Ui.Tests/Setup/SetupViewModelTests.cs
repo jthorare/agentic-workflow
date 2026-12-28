@@ -76,7 +76,7 @@ public sealed class SetupViewModelTests
         await sources.Action!.Cli!.Copy(Token);
 
         Assert.Equal(("Connect your accounts", "To do", "To do"), (sources.Title, sources.ChipWord, sources.Chip.Word));
-        Assert.Equal(("ConnectAccount", false, null, null), (sources.Action.Action, sources.Action.IsInApp, sources.Action.Protected, sources.Repo));
+        Assert.Equal(("ConnectAccount", false, null), (sources.Action.Action, sources.Action.IsInApp, sources.Repo));
         Assert.Equal("sindri setup connect <provider>", _f.Clipboard.Text);   // the catalog row's own form
     }
 

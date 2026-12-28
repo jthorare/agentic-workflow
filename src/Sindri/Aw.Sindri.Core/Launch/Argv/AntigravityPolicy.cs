@@ -23,6 +23,10 @@ internal static class AntigravityPolicy
             }
 
             allow.Add((JsonNode)permission);
+            if (string.Equals(permission, "mcp(sindri/*)", StringComparison.Ordinal))
+            {
+                allow.Add((JsonNode)"mcp(sindri-launch/*)");   // the same tools under the name a launch gives them (AntigravityLaunchMcp)
+            }
         }
 
         var settings = new JsonObject

@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Xunit;
 
 namespace Aw.Sindri.Testing.Connections;
 
@@ -33,6 +34,15 @@ public sealed class FakeMcpServer : IDisposable
         Url = baseUri.AbsoluteUri.TrimEnd('/');
         _ = Serve();
     }
+
+    /// <summary>Gets or sets how long it takes to answer 'server/discover'; <see cref="Timeout.InfiniteTimeSpan"/> never answers.</summary>
+    public TimeSpan DiscoverDelay { get; set; }
+
+    /// <summary>Gets or sets whether it speaks 2026-07-28: it then answers 'server/discover' instead of 'method not found'.</summary>
+    public bool Discovers { get; set; }
+
+    /// <summary>Gets or sets the only version its 'initialize' answers with; null answers with the version asked for.</summary>
+    public string? OnlyVersion { get; set; }
 
     /// <summary>Gets the server's base URL.</summary>
     public string Url { get; }
@@ -157,7 +167,7 @@ public sealed class FakeMcpServer : IDisposable
         var method = request["method"]!.GetValue<string>();
         if (request["id"] is { } unknownId && method is not ("initialize" or "tools/list" or "tools/call"))
         {
-            MethodNotFound(context, unknownId);   // newer clients try 'server/discover' first and fall back; it is not one of the methods this fake records
+            _ = Unknown(context, unknownId.DeepClone());   // newer clients try 'server/discover' first and fall back; it is not one of the methods this fake records
             return;
         }
 
@@ -178,14 +188,50 @@ public sealed class FakeMcpServer : IDisposable
         Reply(context, 200, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["result"] = result });
     }
 
+    // Beside the accept loop, so that a slow answer holds back no other request.
+    private async Task Unknown(HttpListenerContext context, JsonNode id)
+    {
+        try
+        {
+            await Task.Delay(DiscoverDelay, TestContext.Current.CancellationToken);
+            if (Discovers)
+            {
+                Reply(context, 200, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = Discovery() });
+            }
+            else
+            {
+                MethodNotFound(context, id);
+            }
+        }
+        catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or IOException or OperationCanceledException)
+        {
+            // the client stopped waiting, or the test ended
+        }
+    }
+
+    private static JsonObject Discovery()
+        => Current(new JsonObject { ["supportedVersions"] = new JsonArray("2026-07-28", "2025-11-25"), ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = "fake-mcp", ["version"] = "1.0.0" } });
+
+    // the members a 2026-07-28 result carries
+    private static JsonObject Current(JsonObject result)
+    {
+        result["resultType"] = "complete";
+        result["ttlMs"] = 0;
+        result["cacheScope"] = "private";
+        return result;
+    }
+
     private JsonObject ResultOf(string method, JsonObject request)
         => method switch
         {
-            "initialize" => new JsonObject { ["protocolVersion"] = request["params"]?["protocolVersion"]?.GetValue<string>() ?? "2025-03-26", ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = "fake-mcp", ["version"] = "1.0.0" } },
-            "tools/list" => new JsonObject { ["tools"] = new JsonArray([.. Tools.Select(static t => (JsonNode)new JsonObject { ["name"] = t, ["description"] = t, ["inputSchema"] = new JsonObject { ["type"] = "object" } })]) },
+            "initialize" => new JsonObject { ["protocolVersion"] = OnlyVersion ?? request["params"]?["protocolVersion"]?.GetValue<string>() ?? "2025-03-26", ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = "fake-mcp", ["version"] = "1.0.0" } },
+            "tools/list" => Discovers ? Current(ToolList()) : ToolList(),
             "tools/call" => CallResult(CallOf(request).Tool, CallOf(request).Arguments),
             _ => [],
         };
+
+    private JsonObject ToolList()
+        => new() { ["tools"] = new JsonArray([.. Tools.Select(static t => (JsonNode)new JsonObject { ["name"] = t, ["description"] = t, ["inputSchema"] = new JsonObject { ["type"] = "object" } })]) };
 
     private static (string Tool, string Arguments) CallOf(JsonObject request)
         => (request["params"]?["name"]?.GetValue<string>() ?? string.Empty, request["params"]?["arguments"]?.ToJsonString() ?? "{}");

@@ -62,6 +62,18 @@ public sealed class NeedsYouDispatcherTests
     }
 
     [Fact]
+    public async Task Bring_back_revives_the_launch_the_row_names()
+    {
+        var row = NeedsYouRows.Failure() with { };
+        var lost = new NeedsYouEntry("agent-back:LCH-00000000000000000000000000000001", NeedsYouUrgency.Colour) { Chip = row.Chip, Title = "A lost agent is still running", Label = "agent · back" };
+
+        var result = await Dispatcher().Run(lost, new NeedsYouAction("ReviveSession", Labels.BringBack, ActionReadiness.Ready, "sindri agents revive x", RejectLike: false));
+
+        Assert.Equal(["LCH-00000000000000000000000000000001"], _server.ReviveSessionCalls, StringComparer.Ordinal);
+        Assert.Equal(DispatchOutcome.Sent, result.Outcome);
+    }
+
+    [Fact]
     public async Task An_action_the_app_cannot_send_says_so_and_sends_nothing()
     {
         var other = new NeedsYouAction("SomethingNew", "Something new", ActionReadiness.Ready, "sindri something new", RejectLike: false);

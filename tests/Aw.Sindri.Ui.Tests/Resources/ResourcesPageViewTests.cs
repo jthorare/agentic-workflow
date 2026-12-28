@@ -1,10 +1,12 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Resources;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Resources;
+using Aw.Sindri.Ui.Views.Controls;
 using Aw.Sindri.Ui.Views.Resources;
 
 namespace Aw.Sindri.Ui.Tests.Resources;
@@ -68,6 +70,53 @@ public sealed class ResourcesPageViewTests : FrameHost
         Settle(window);
 
         Assert.False(Visible(window, "ResourceConfirm"));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Each_button_wears_its_shared_kind() => OnPage(Database, window =>
+    {
+        Assert.Equal("plain", Kinds(window, "ResourcesRetry"));
+        Assert.Equal("plain", Kinds(window, "ResourcePurge"));
+
+        Click(window, "ResourcePurge");
+        Settle(window);
+
+        Assert.Equal("main danger", Kinds(window, "ResourcePurgeConfirm"));
+        Assert.Equal("plain", Kinds(window, "ResourcePurgeKeep"));
+        return Task.CompletedTask;
+    });
+
+    private static string Kinds(Window window, string name) => string.Join(' ', Named<Button>(window, name).Classes.Where(c => c[0] != ':'));
+
+    [Fact]
+    public Task A_new_read_leaves_the_focus_on_Keep() => OnPage(Database, async window =>
+    {
+        Click(window, "ResourcePurge");
+        Settle(window);
+        var keep = Named<Button>(window, "ResourcePurgeKeep");
+        Assert.True(keep.Focus(NavigationMethod.Tab));
+        var page = (ResourcesPageViewModel)((ResourcesPage)((ScrollViewer)window.Content!).Content!).DataContext!;
+
+        await page.Refresh(_url, Token);
+        Settle(window);
+
+        Assert.Same(keep, window.FocusManager?.GetFocusedElement());
+    });
+
+    [Fact]
+    public Task The_confirm_button_is_busy_while_the_purge_runs() => OnPage(Database, window =>
+    {
+        var gate = _server.PurgeGate = new TaskCompletionSource();
+        Click(window, "ResourcePurge");
+        Settle(window);
+        var confirm = Assert.IsType<BusyButton>(Named<Button>(window, "ResourcePurgeConfirm"));
+
+        Click(window, "ResourcePurgeConfirm");
+        Settle(window);
+
+        Assert.Equal((true, false), (confirm.IsBusy, Named<Button>(window, "ResourcePurgeKeep").IsEnabled));
+        gate.SetResult();
         return Task.CompletedTask;
     });
 

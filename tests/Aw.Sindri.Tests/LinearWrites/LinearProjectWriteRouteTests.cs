@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Aw.Context.Testing.Linear;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 
@@ -20,7 +19,7 @@ public sealed class LinearProjectWriteRouteTests
     {
         var ct = TestContext.Current.CancellationToken;
         var writes = LinearProjectWriteScenarios.Writes(slug, scenario);
-        await using var host = await Start(writes, ct);
+        await using var host = await LinearProjectWriteScenarios.Start(writes, ct);
 
         var answer = await host.Http.Ask(LinearProjectWriteScenarios.Request(slug, scenario, ItemScenarios.Human(host)));
 
@@ -31,7 +30,7 @@ public sealed class LinearProjectWriteRouteTests
     public async Task A_conflict_names_the_field_both_values_and_Linears_project()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var host = await Start(LinearProjectWriteScenarios.Writes("linear-project-change", "conflict"), ct);
+        await using var host = await LinearProjectWriteScenarios.Start(LinearProjectWriteScenarios.Writes("linear-project-change", "conflict"), ct);
 
         var answer = await host.Http.Ask(LinearProjectWriteScenarios.Request("linear-project-change", "conflict", ItemScenarios.Human(host)));
 
@@ -41,13 +40,5 @@ public sealed class LinearProjectWriteRouteTests
         var field = Assert.Single(root.GetProperty("fields").EnumerateArray());
         Assert.Equal(("name", "Sync", "Sync worker"), (field.GetProperty("field").GetString(), field.GetProperty("opened").GetString(), field.GetProperty("linear").GetString()));
         Assert.Equal("linear:project/" + LinearProjectWriteScenarios.ProjectId, root.GetProperty("project").GetProperty("project").GetString());
-    }
-
-    private static async Task<GoldenHost> Start(FakeContextLinearProjectWrites writes, CancellationToken ct)
-    {
-        var host = await GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: services => LinearProjectWriteScenarios.Wire(services, writes));
-        await ViewScenarios.Approve(host, ct);
-        await ViewScenarios.CatchUp(host, ct);
-        return host;
     }
 }

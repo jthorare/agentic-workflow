@@ -6,11 +6,19 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <summary>The control plane's health (<see cref="HealthViewModel"/>, continued): the unreadable and mismatch states and how a state and its reason change together.</summary>
 internal sealed partial class HealthViewModel
 {
-    private Uri? Unreadable(Error error)
+    /// <summary>
+    /// Where the last answer the app couldn't read came from, or null when none came. <see cref="ApiUrl"/> learns an address only from
+    /// a status the app could read, so Restart Sindri in the Unreadable banner asks this one (issue 6635).
+    /// </summary>
+    internal Uri? UnreadableFrom { get; private set; }
+
+    private Uri? Unreadable(Error error, Uri api)
     {
         lock (_gate)
         {
+            UnreadableFrom = api;
             _decisions++;
+            IsNotRunning = false;   // something answered
             Become(ShellState.Unreadable, $"{error.Code}: {error.Message}");
             Word();
         }
@@ -23,6 +31,7 @@ internal sealed partial class HealthViewModel
         lock (_gate)
         {
             _decisions++;
+            IsNotRunning = false;
             Detail.Mismatch(version);
             HealthLine = Labels.VersionMismatch;
             Become(ShellState.VersionMismatch, Labels.Versions(version, SindriApiClient.AppApiVersion));

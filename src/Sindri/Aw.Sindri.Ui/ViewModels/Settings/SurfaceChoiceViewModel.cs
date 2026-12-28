@@ -3,8 +3,8 @@ using Aw.Sindri.Ui.Api;
 namespace Aw.Sindri.Ui.ViewModels.Settings;
 
 /// <summary>
-/// Settings' read-only product-surface-choice line (model routing spec 8.5): off, on but needing a Jev key, or on, from what Sindri serves in the status (the app derives none of it), and the sentence under it.
-/// There is no edit verb: the profile changes it, and an approval puts it in force.
+/// Settings' read-only product-surface-choice line (model routing spec 8.5): off, on but needing an API key, or on, from what Sindri serves in the status (the app derives none of it), and the sentence under it.
+/// There is no edit verb: the profile changes it, and saving puts it in force.
 /// </summary>
 internal sealed class SurfaceChoiceViewModel : ObservableObject
 {

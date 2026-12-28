@@ -57,7 +57,7 @@ public sealed class CliClientTests : IDisposable
     {
         using var client = Client(new CliStubApi(HttpStatusCode.Forbidden, Problem("SND-AUTH-002", Refusal)), new AgentSession(Terminal: true, Prover: false), human: false);
 
-        var code = await Verbs(client).Stop(Token);
+        var code = await Verbs(client).Stop(agents: false, Token);
 
         Assert.Equal(2, code);
         Assert.Equal($"SND-AUTH-002 {Refusal}\n", _error.ToString().ReplaceLineEndings("\n"));
@@ -69,7 +69,7 @@ public sealed class CliClientTests : IDisposable
         using var client = Client(new CliStubApi(HttpStatusCode.Forbidden, Problem("SND-AUTH-001", "A human caller needs the per-start token")),
             new AgentSession(Terminal: true, Prover: false));
 
-        var code = await Verbs(client).Stop(Token);
+        var code = await Verbs(client).Stop(agents: false, Token);
 
         Assert.Equal((2, "SND-AUTH-001 A human caller needs the per-start token\n"), (code, _error.ToString().ReplaceLineEndings("\n")));
     }
@@ -80,7 +80,7 @@ public sealed class CliClientTests : IDisposable
         var api = new CliStubApi(HttpStatusCode.Forbidden, Problem("SND-AUTH-002", Refusal));
         using var client = Client(api, new AgentSession(Terminal: true, Prover: false), human: false, repo: "demo");
 
-        _ = await Verbs(client).Stop(Token);
+        _ = await Verbs(client).Stop(agents: false, Token);
 
         var (route, headers) = Assert.Single(api.Calls);
         Assert.Equal(("/sindri/stop", "session", "cli", "demo"), (route, headers[SindriHeaders.Caller], headers[SindriHeaders.Client], headers[SindriHeaders.Repo]));

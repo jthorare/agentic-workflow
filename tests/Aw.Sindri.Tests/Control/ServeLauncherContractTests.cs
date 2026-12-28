@@ -19,6 +19,8 @@ namespace Aw.Sindri.Tests.Control;
 public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, IDisposable
 {
     private const string Perl = "/usr/bin/perl";
+    private const int BackgroundPriority = 4;   // what 'ps -o pri' shows for macOS's background class
+    private const int AppPriority = 46;          // and for a process with the application policy
     private const UnixFileMode OwnerFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private readonly TempHome _home = new();
 
@@ -92,6 +94,77 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
     }
 
     [Fact]
+    public void The_child_of_a_background_parent_runs_at_normal_priority()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the background class that children inherit is macOS's");
+        // 'sleep' stands for serve, and the process it starts for serve's own children (Temporal)
+        var path = Stub("sleep 60 &\necho \"grandchild $!\"\nwait");
+        using var child = new ServeLauncher(Settings, path, ["/usr/sbin/taskpolicy", "-b"]).Launch().Value;
+        var grandchild = 0;
+        try
+        {
+            WaitFor(() => (grandchild = Grandchild(child.LogPath)) != 0, TimeSpan.FromSeconds(60));
+
+            Assert.Equal(AppPriority, Priority(child.Pid));   // without 'taskpolicy -a' it is 31, and a launchd Background job stays at 4
+            Assert.True(Priority(grandchild) > BackgroundPriority, "serve's child is in the background class");
+        }
+        finally
+        {
+            using var running = Process.GetProcessById(child.Pid);
+            running.Kill(entireProcessTree: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_process_in_the_background_class_is_read_as_held_back()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the background class is macOS's");
+        using var child = Process.Start("/usr/sbin/taskpolicy", ["-b", "/bin/sleep", "60"]);
+        try
+        {
+            var launcher = Over("/bin/sleep");
+            var held = false;
+            for (var waited = 0; waited < 5000 && !held; waited += 20)   // taskpolicy takes a moment to apply before it becomes sleep
+            {
+                RealTime.Sleep(TimeSpan.FromMilliseconds(20));
+                held = await launcher.InBackground(child.Id, TestContext.Current.CancellationToken);
+            }
+
+            Assert.True(held, "ps didn't show the background priority");
+        }
+        finally
+        {
+            child.Kill();
+        }
+    }
+
+    [Fact]
+    public async Task A_mac_without_taskpolicy_still_starts_serve()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS() && File.Exists(Perl), "taskpolicy is only put in front on macOS");
+        var missing = Path.Combine(_home.Path, "no-taskpolicy");
+
+        using var child = new ServeLauncher(Settings, Stub("echo started"), taskPolicy: missing).Launch().Value;
+        await Exited(child);
+
+        Assert.Contains("started", await File.ReadAllTextAsync(child.LogPath, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_executable_that_cannot_be_spawned_is_the_reason_the_start_reports()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS() && File.Exists(Perl), "taskpolicy is only put in front on macOS");
+        var broken = Path.Combine(_home.Path, "no-interpreter");
+        await File.WriteAllTextAsync(broken, "#!/no/such/interpreter\n", TestContext.Current.CancellationToken);
+        File.SetUnixFileMode(broken, OwnerFile | UnixFileMode.UserExecute);
+
+        using var child = Over(broken).Launch().Value;
+        await Exited(child);
+
+        Assert.StartsWith("taskpolicy: posix_spawn: ", child.LastError(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_exec_that_fails_leaves_an_error_line_in_the_log()
     {
         Assert.SkipUnless(File.Exists(Perl), "without /usr/bin/perl the exec error is the shell's own text");
@@ -103,7 +176,17 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
         Assert.StartsWith($"SND-CLI-002 exec {missing}: ", child.LastError(), StringComparison.Ordinal);
     }
 
-    private ServeLauncher Over(string executable) => new(new SindriSettings(SindriHome, Path.Combine(_home.Path, "profile.yaml")), executable);
+    private SindriSettings Settings => new(SindriHome, Path.Combine(_home.Path, "profile.yaml"));
+
+    private ServeLauncher Over(string executable) => new(Settings, executable);
+
+    private static int Priority(int pid) => int.Parse(Ps("pri", pid), CultureInfo.InvariantCulture);
+
+    private static int Grandchild(string log)
+    {
+        var line = File.Exists(log) ? File.ReadAllLines(log).LastOrDefault(l => l.StartsWith("grandchild ", StringComparison.Ordinal)) : null;
+        return line is null ? 0 : int.Parse(line.AsSpan("grandchild ".Length), CultureInfo.InvariantCulture);
+    }
 
     private string Stub(string body)
     {
@@ -123,11 +206,12 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
         return text;
     }
 
-    private static void WaitFor(Func<bool> condition)
+    private static void WaitFor(Func<bool> condition, TimeSpan? within = null)
     {
+        var limit = within ?? TimeSpan.FromSeconds(5);
         for (var waited = 0; !condition(); waited += 20)
         {
-            Assert.True(waited < 5000, "the condition didn't hold within 5 s");
+            Assert.True(waited < limit.TotalMilliseconds, "the condition didn't hold in time");
             RealTime.Sleep(TimeSpan.FromMilliseconds(20));
         }
     }

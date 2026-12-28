@@ -51,6 +51,14 @@ internal sealed partial class WorkflowsPage
         }
     }
 
+    private void OnOpenPullRequest(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkflowsPageViewModel { Run.PullRequestUrl: { } url })
+        {
+            _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(url);
+        }
+    }
+
     private async void OnOpenReusedSource(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: NodeRunViewModel { IsReused: true } row } && DataContext is WorkflowsPageViewModel page)

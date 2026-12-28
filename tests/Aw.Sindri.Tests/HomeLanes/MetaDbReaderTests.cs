@@ -198,6 +198,24 @@ public sealed class MetaDbReaderTests : MetaTeamReaderContract, IDisposable
     public void A_kv_list_entry_reads_like_aw_metas_own_parser(string stored, int pr, long? expected) =>
         Assert.Equal(expected, MetaDbReader.KvEntry(stored, pr));
 
+    [Fact]
+    public async Task The_newest_answers_are_those_answered_last_not_those_with_the_highest_number()
+    {
+        const string Insert = "INSERT INTO owner_questions (asked_by, text, asked_at, answer, answered_at) VALUES ('lane', 'q', $at, 'yes', $answered)";
+        await using (var db = await Create("teams/boards/meta.db"))
+        {
+            await Exec(db, Insert, ("$at", Stamp(_at)), ("$answered", Stamp(_at.AddDays(1))));
+            for (var n = 0; n < MetaBoardRead.MaxAnswered; n++)
+            {
+                await Exec(db, Insert, ("$at", Stamp(_at)), ("$answered", Stamp(_at.AddMinutes(n))));
+            }
+        }
+
+        var board = await Reader(new FakeMetaTeamReader(Team)).ReadBoard("boards", Token);
+
+        Assert.Equal((MetaBoardRead.MaxAnswered, 1), (board.AnsweredQuestions.Count, board.AnsweredQuestions[0].Number));
+    }
+
     protected override IMetaTeamReader Create(MetaTeamRead team) => Reader(new FakeMetaTeamReader(team));
 
     private MetaDbReader Reader(IMetaTeamReader program) => new(_root.FullName, program);

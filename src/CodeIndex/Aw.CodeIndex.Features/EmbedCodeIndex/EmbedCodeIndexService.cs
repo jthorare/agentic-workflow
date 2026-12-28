@@ -73,7 +73,7 @@ public sealed class EmbedCodeIndexService(IIndexStore store, EmbeddingsLayer lay
             var published = await begun.Value.Publish(previous.Meta with { BuiltAt = clock.GetUtcNow() }, cancellationToken).ConfigureAwait(false);
             if (published.IsSuccess)
             {
-                // the copy this chunk replaced is no longer named by the pointer; drop it once it is old enough to have no reader (#3128)
+                // the copy this chunk replaced is no longer named by the pointer; drop it unless a reader holds it (#3128, #6149)
                 _ = await store.Sweep(repo.Name, cancellationToken).ConfigureAwait(false);
             }
 

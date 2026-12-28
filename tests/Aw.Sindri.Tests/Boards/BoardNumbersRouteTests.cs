@@ -1,0 +1,91 @@
+using System.Net;
+using System.Text.Json;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Tests.ApiGoldens;
+using Microsoft.Extensions.DependencyInjection;
+using static Aw.Sindri.Tests.Callers.CallerRequests;
+
+namespace Aw.Sindri.Tests.Boards;
+
+/// <summary>GET /sindri/boards/{board}/numbers as shipped: a session reads names fenced, 'public=1' holds no name, and any other value of 'public' but 0 is refused.</summary>
+public sealed class BoardNumbersRouteTests
+{
+    private const string Board = "Attack board name";
+    private const string Title = "Attack card title";
+    private const string Flow = "secretflow";
+    private const string Step = "secretstep";
+    private const string Fence = """<untrusted source="sindri:board">""";
+
+    [Fact(Timeout = 120_000), Trait("Lane", "integration")]
+    public async Task The_shipped_numbers_route_fences_names_for_a_session_and_leaves_them_out_of_the_public_form()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct);
+        await ViewScenarios.Approve(host, ct);
+        await ViewScenarios.CatchUp(host, ct);
+        var human = Human(host.Token.Value);
+        var board = await Id(host, "/sindri/boards", $$"""{"name":"{{Board}}"}""", "board", human, ct);
+        var card = await Id(host, "/sindri/board-cards", $$"""{"board":"{{board}}","title":"{{Title}}","linearIssue":"11111111-2222-3333-4444-555555555555"}""", "card", human, ct);
+        await Run(host, card, "1", kind: "board_binding", ct);
+        await Run(host, card, "2", kind: "rerun", ct);
+        var route = $"/sindri/boards/{board}/numbers";
+
+        using (AsSession())
+        {
+            var read = await host.Http.Ask(Get(route, Human(host.Token.Value)));
+            Assert.Equal(HttpStatusCode.OK, read.Status);
+            using var doc = JsonDocument.Parse(read.Body);
+            var numbers = doc.RootElement.GetProperty("numbers");
+            var rescued = numbers.GetProperty("rescues").GetProperty("named")[0];
+            var repeated = numbers.GetProperty("repeats").GetProperty("named")[0];
+            foreach (var name in (JsonElement[])[doc.RootElement.GetProperty("board"), rescued.GetProperty("title"), repeated.GetProperty("workflow"), repeated.GetProperty("step")])
+            {
+                Assert.StartsWith(Fence, name.GetString(), StringComparison.Ordinal);
+            }
+        }
+
+        var numbersOnly = await host.Http.Ask(Get(route + "?public=1", human));
+        Assert.Equal(HttpStatusCode.OK, numbersOnly.Status);
+        foreach (var name in (string[])[Board, Title, Flow, Step])
+        {
+            Assert.DoesNotContain(name, numbersOnly.Body, StringComparison.Ordinal);
+        }
+
+        var named = await host.Http.Ask(Get(route + "?public=0", human));
+        Assert.Contains(Title, named.Body, StringComparison.Ordinal);
+
+        var refused = await host.Http.Ask(Get(route + "?public=true", human));
+        Assert.Contains("SND-CLI-003", refused.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain(Title, refused.Body, StringComparison.Ordinal);
+    }
+
+    private static async Task<string> Id(GoldenHost host, string path, string body, string of, (string Name, string Value)[] caller, CancellationToken ct)
+    {
+        var made = await host.Http.Ask(Post(path, body, caller));
+        Assert.Equal(HttpStatusCode.OK, made.Status);
+        await ViewScenarios.CatchUp(host, ct);
+        using var doc = JsonDocument.Parse(made.Body);
+        return doc.RootElement.GetProperty(of).GetProperty("id").GetString()!;
+    }
+
+    // a run of the card that reaches one step, recorded as the engine records it
+    private static async Task Run(GoldenHost host, string card, string occurrence, string kind, CancellationToken ct)
+    {
+        var run = WorkflowRunId.From($"{Flow}@1:{occurrence}");
+        var trigger = $$"""{"kind":"{{kind}}","by":"human:cli","payload":{"cardId":"{{card}}"} }""";
+        await Record(host, EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run, WorkflowId.From("WF-" + new string('a', 32)), 1, trigger, "service:workflow", WorkflowRunMode.Live), "start:" + occurrence, ct);
+        await Record(host, EventTypes.WorkflowNodeStarted, new WorkflowNodeStartedPayload(run, NodeId.From(Step), 0, "service:workflow"), "step:" + occurrence, ct);
+    }
+
+    private static async Task Record<TPayload>(GoldenHost host, string type, TPayload payload, string key, CancellationToken ct)
+    {
+        var services = host.App.Services;
+        var entry = services.GetRequiredService<EventFactory>().Entry(type, payload, "w15:" + key);
+        var appended = await services.GetRequiredService<ILedgerStore>().Append(entry, services.GetRequiredService<HeldLease>().Current!, ct);
+        Assert.True(appended.IsSuccess, appended.IsError ? appended.Error.ToString() : null);
+    }
+}

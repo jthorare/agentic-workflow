@@ -63,4 +63,20 @@ public sealed class RunAgentBriefFenceTests
         Assert.Contains("data", brief, StringComparison.Ordinal);
         Assert.Contains("check it", brief, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_brief_tells_the_agent_to_report_its_question_and_never_to_ask_at_its_terminal()
+    {
+        var plain = RunAgentBrief.Render(_address, RunToken.For(entry: 3, number: 1), Config("check it"));
+        var withBlocked = RunAgentBrief.Render(_address, RunToken.For(entry: 3, number: 1), Config("check it") with
+        {
+            Outputs = new Dictionary<string, string>(StringComparer.Ordinal) { ["summary"] = "string", ["blocked"] = "boolean" },
+        });
+
+        Assert.Contains("Never ask a question at your terminal", plain, StringComparison.Ordinal);
+        Assert.Contains("write the question into an output of your report", plain, StringComparison.Ordinal);
+        Assert.DoesNotContain("blocked", plain, StringComparison.Ordinal);   // this node declares no 'blocked' output
+        Assert.Contains("report blocked as true", withBlocked, StringComparison.Ordinal);
+        Assert.True(plain.IndexOf("Never ask", StringComparison.Ordinal) < plain.IndexOf("Report with:", StringComparison.Ordinal));
+    }
 }

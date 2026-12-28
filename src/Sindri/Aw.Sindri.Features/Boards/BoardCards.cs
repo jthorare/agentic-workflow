@@ -51,7 +51,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         var id = BoardCardIds.For(upsert.Board, wanted.Value.Source);
         for (var attempt = 0; attempt < Tries; attempt++)
         {
-            var written = await UpsertOnce(wanted.Value, id, grant, cancellationToken).ConfigureAwait(false);
+            var written = await UpsertOnce(wanted.Value, grant, cancellationToken).ConfigureAwait(false);
             if (written.IsError)
             {
                 return written.Error;
@@ -113,15 +113,15 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
         : SindriErrors.InvalidInput.With("a PR is named owner/name#42");
 
     // one read and one decision: the card, or null when another writer recorded the add or the update first
-    private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, BoardCardId id, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardCardWritten?>> UpsertOnce(BoardCardUpsert upsert, LeaseGrant grant, CancellationToken cancellationToken)
     {
-        var found = await Upserting(upsert, id, cancellationToken).ConfigureAwait(false);
+        var found = await Upserting(upsert, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
             return found.Error;
         }
 
-        var (board, card) = found.Value;
+        var (board, id, card) = found.Value;
         var step = new UpsertStep(Keyed(upsert, board, card), id, board, grant);
         var prLines = await CheckOptionalPrimaryPr(step, card, cancellationToken).ConfigureAwait(false);
         if (prLines.IsError)
@@ -129,7 +129,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return prLines.Error;
         }
 
-        var written = await WriteUpsert(step, card, cancellationToken).ConfigureAwait(false);
+        var written = await WriteStanding(step, card, cancellationToken).ConfigureAwait(false);
         if (written.IsError || written.Value is not { } done)
         {
             return written;
@@ -146,8 +146,8 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             ? upsert with { IssueKey = key }
             : upsert;
 
-    // the live board and the card the upsert lands on (null when it adds one)
-    private async ValueTask<Result<(BoardRow Board, BoardCardRow? Card)>> Upserting(BoardCardUpsert upsert, BoardCardId id, CancellationToken cancellationToken)
+    // the live board, the id of the card the upsert lands on and that card (null when it adds one)
+    private async ValueTask<Result<(BoardRow Board, BoardCardId Id, BoardCardRow? Card)>> Upserting(BoardCardUpsert upsert, CancellationToken cancellationToken)
     {
         var board = await Fresh<BoardRow>(ViewNames.Boards, upsert.Board.Value, cancellationToken).ConfigureAwait(false);
         if (board.IsError || board.Value is not { Archived: false })
@@ -155,6 +155,13 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {upsert.Board.Value} (sindri board list shows them)");
         }
 
+        var standing = await BoardCardStanding.Of(views, upsert.Board, upsert.Source, upsert.IssueKey, cancellationToken).ConfigureAwait(false);
+        if (standing.IsError)
+        {
+            return standing.Error;
+        }
+
+        var id = standing.Value;
         var card = await views.Get<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
         if (card.IsError)
         {
@@ -166,7 +173,7 @@ internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger,
             return SindriErrors.InvalidInput.With("this board only holds your assigned Linear issues; add this card to a manual board");
         }
 
-        return (board.Value, card.Value);
+        return (board.Value, id, card.Value);
     }
 
     private async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>?>> CheckOptionalPrimaryPr(UpsertStep step, BoardCardRow? card, CancellationToken cancellationToken)

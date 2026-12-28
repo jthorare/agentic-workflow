@@ -43,16 +43,25 @@ internal sealed class StartRig : IDisposable
 
     public FakeEnvironment Environment { get; } = new();
 
-    public IAgentCatalog Catalog { get; } = new AgentCatalog(SessionData.Agents);
+    public OpenGate Gate { get; } = new();
+
+    public FakeShutdown Shutdown { get; } = new();
+
+    public IAgentCatalog Catalog { get; set; } = new AgentCatalog(SessionData.Agents);
 
     public StartedSessions Book => field ??= new(Base.Store, Base.Events);
 
-    public StartSessionService Service() =>
+    public StartSessionService Service() => Service(Book);
+
+    /// <summary>The service as a later process has it: the same ledger and host, nothing in memory.</summary>
+    public StartSessionService Restarted() => Service(new StartedSessions(Base.Store, Base.Events));
+
+    private StartSessionService Service(IStartedSessions book) =>
         new(
             new StartPreflight(Base.Profiles, Catalog, Checks, Host),
-            new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock),
-            new StartRecord(Choices, Base.Store, Base.Held, Base.Events, new OpenGate()),
-            Host, Book, Base.Callers);
+            new DetachedStart(new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock), book, Host, Shutdown, Base.Clock),
+            new StartRecord(Choices, Base.Store, Base.Held, Base.Events, Gate),
+            Host, book, Base.Callers);
 
     public Features.RemoveSessionWorktree.RemoveSessionWorktreeService RemoveService() => new(Book, Worktrees, Base.Callers, Host, new OpenGate(), Removals);
 

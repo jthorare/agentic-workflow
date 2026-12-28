@@ -46,6 +46,9 @@ internal static class WorkflowRunSql
     // why: live failed runs the owner has not opened, across every workflow; the filter is in the query, so a test row or a seen run takes no room (Home spec §3.3, E1)
     internal const string FailedUnseen = SelectRun + " WHERE status = 'failed' AND seen_at IS NULL AND mode = 'live' ORDER BY started_at DESC, id DESC LIMIT $limit";
 
+    // workflow_call (issue 6774): no index, since a box holds thousands of runs at most and a call is rare; a re-run copies the source trigger's fields, so only the hand start counts
+    internal const string SelectByRequest = SelectRun + " WHERE mode = 'live' AND json_extract(trigger, '$.call.requestId') = $request AND json_extract(trigger, '$.kind') = 'manual'";
+
     internal const string MarkSeen = "UPDATE workflow_run SET seen_at = $at WHERE id = $id AND seen_at IS NULL AND status = 'failed'";
 
     // why: the budget a run started with (#4550): the first write wins, and -1 on a read is "none recorded" (a NULL, or no such run), 0 is "started with no cap"
@@ -105,6 +108,9 @@ internal static class WorkflowRunSql
 
     internal const string SelectNodeRuns =
         "SELECT run_id, node_id, item_index, status, input, output, truncated, error, usage, raw, started_at, ended_at FROM workflow_node_run WHERE run_id = $run ORDER BY node_id, item_index";
+
+    internal const string SelectNodeRunsOf =
+        "SELECT run_id, node_id, item_index, status, input, output, truncated, error, usage, raw, started_at, ended_at FROM workflow_node_run WHERE run_id IN (SELECT value FROM json_each($runs)) ORDER BY run_id, node_id, item_index";
 
     internal const string SelectNodeRunsForItem =
         "SELECT run_id, node_id, item_index, status, input, output, truncated, error, usage, raw, started_at, ended_at FROM workflow_node_run WHERE run_id = $run AND (item_index = 0 OR item_index = $item) ORDER BY node_id, item_index";

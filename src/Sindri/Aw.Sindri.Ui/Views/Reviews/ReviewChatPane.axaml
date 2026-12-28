@@ -17,7 +17,7 @@
       </Grid>
       <StackPanel x:Name="ReviewChatStart" Grid.Row="1" Spacing="8" IsVisible="{Binding ShowsStart}">
         <TextBlock x:Name="ReviewChatStatus" Classes="caption muted" TextWrapping="Wrap" Text="{Binding StatusText}" />
-        <Button x:Name="ReviewChatStartButton" HorizontalAlignment="Left" Click="OnStart" Content="Start review chat" AutomationProperties.Name="Start review chat" />
+        <Button x:Name="ReviewChatStartButton" HorizontalAlignment="Left" Click="OnStart" IsEnabled="{Binding !IsHeld}" Content="Start review chat" AutomationProperties.Name="Start review chat" />
       </StackPanel>
       <Grid x:Name="ReviewChatLive" Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding ShowsTerminal}">
         <TextBlock Classes="caption subtle" Text="{Binding TerminalStatusText}" />

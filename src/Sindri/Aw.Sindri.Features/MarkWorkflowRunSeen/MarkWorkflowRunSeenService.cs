@@ -8,7 +8,7 @@ namespace Aw.Sindri.Features.MarkWorkflowRunSeen;
 
 /// <summary>
 /// The owner has seen a run: a failed live run is marked seen so its Home row clears (Home spec 2026-11-12 §3.2, E1), and any run's notes leave Needs you (issue 5368).
-/// The notes are cleared by a ledger event, so a views rebuild clears them again. A person's write: a session is refused (SND-AUTH-002). A run with neither is left alone
+/// The notes are cleared by a ledger event, so a views rebuild clears them again. A person or an agent session may mark a run. A run with neither is left alone
 /// and answers ok; an unknown run is SND-GRAPH-101.
 /// </summary>
 /// <param name="runs">The run store.</param>
@@ -22,7 +22,7 @@ internal sealed class MarkWorkflowRunSeenService(IWorkflowRunStore runs, ICaller
         ArgumentNullException.ThrowIfNull(request);
         if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session or CallerClass.Service } caller)
         {
-            return SindriErrors.AuthRefused.With("Marking a run seen is the owner's to do; a session can't (fix: ask the owner to open the run)");
+            return SindriErrors.AuthRefused.With("Marking a run seen is for a person or an agent session");
         }
 
         var run = await runs.Get(request.Run, cancellationToken).ConfigureAwait(false);

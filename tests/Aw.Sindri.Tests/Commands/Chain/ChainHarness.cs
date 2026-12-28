@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Profile;
@@ -61,6 +62,7 @@ internal sealed class ChainHarness : IAsyncDisposable
             .AddSingleton(new HeldHumanToken())
             .AddSingleton(prover ?? new ProverLabel(Allowed: false))
             .AddSingleton<IHumanTokenStore>(new InMemoryHumanTokenStore())
+            .AddSingleton<IViewReader>(new InMemoryViewStore(SliceHarness.Json)).AddSingleton(new LaunchLiveness()).AddScoped<SessionsToEnd>()   // a stop reads the live launches
             .AddScoped<ServeRecords>().AddScoped<ServeWork>()
             .AddSingleton(new TemporalRuntime(new FakeTemporalServer(), H.Clock))   // the stop's Temporal side, with no server running
             .AddSingleton<IProfileSource>(H.Profiles)

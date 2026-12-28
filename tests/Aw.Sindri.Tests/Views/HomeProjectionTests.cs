@@ -65,6 +65,17 @@ public sealed class HomeProjectionTests
         Assert.Equal("demo", (await Row())!.Repo?.Value);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_change_that_names_a_new_since_moves_the_rows_age()
+    {
+        await _h.Fold(EventTypes.HomeRowRaised, new HomeRowRaised(HomeRowSamples.Row(), _edges));
+        var again = HomeRowSamples.Since.AddDays(4);
+
+        await _h.Fold(EventTypes.HomeRowChanged, new HomeRowChanged(_id, Version: 2, Title: null, Facts: null, WaitsOn: null, Rank: null, BlocksList: null, Links: null, Actions: null, Source: null, Edges: null) { Since = again });
+
+        Assert.Equal(again, (await Row())!.Since);
+    }
+
     private static HomeRowChanged InRepo(long version, string repo) =>
         new(_id, version, Title: null, Facts: null, WaitsOn: null, Rank: null, BlocksList: null, Links: null, Actions: null, Source: null, Edges: null, Decision: null, RepoName.From(repo));
 

@@ -15,11 +15,11 @@ internal sealed partial class WorkflowsPageViewModel
     public string FocusFieldName => FixFieldName ?? (Editor.Fields.FirstOrDefault(static f => f.IsRequired) ?? Editor.Fields.FirstOrDefault())?.Name ?? string.Empty;
 
     // Add step picked a kind: the sheet opens on that kind's settings, nothing is sent.
-    private void BeginNewStep(WorkflowBlock block, string id, string? after)
+    private void BeginNewStep(WorkflowBlock block, string id, string? after, string? exit)
     {
         AsksSaveFirst = false;
         _edits++;   // an Edit read still on the way must not select a node over this form
-        Editor.BeginNewStep(block, id, after);
+        Editor.BeginNewStep(block, id, after, exit);
         (IsEditing, IsSettingsOpen, GraphEdit.SheetOpen) = (true, true, true);
         OnChanged(nameof(IsNewStep));
         OnChanged(nameof(NoFieldsText));

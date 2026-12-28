@@ -11,7 +11,7 @@ internal static partial class UsageLimitParser
     /// <summary>Whether the text starts (after any marks and spaces) with a usage-limit message.</summary>
     /// <param name="text">A line, or the text of a message.</param>
     /// <returns>True for "You've hit your … limit" and "Claude usage limit reached".</returns>
-    internal static bool Mentions(string text) => Message.IsMatch(text);
+    internal static bool Mentions(string text) => Find(Message, Head(text)).Success;
 
     /// <summary>Parses the usage-limit message the text starts with.</summary>
     /// <param name="text">A line (or two) from a pane or a transcript.</param>
@@ -23,7 +23,7 @@ internal static partial class UsageLimitParser
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(local);
-        var message = Message.Match(text);
+        var message = Find(Message, Head(text));
         if (!message.Success)
         {
             return null;
@@ -36,8 +36,8 @@ internal static partial class UsageLimitParser
 
     private static DateTimeOffset? ResetsAt(string rest, DateTimeOffset reference, TimeZoneInfo local, bool seenNow)
     {
-        var reset = Reset.Match(rest);
-        var clock = reset.Success ? Clock.Match(reset.Groups["when"].Value) : Match.Empty;
+        var reset = Find(Reset, Head(rest));
+        var clock = reset.Success ? Find(Clock, reset.Groups["when"].Value) : Match.Empty;
         if (!clock.Success || ZoneOf(reset, local) is not { } zone || WallOf(clock) is not { } wall)
         {
             return null;
@@ -45,6 +45,32 @@ internal static partial class UsageLimitParser
 
         var at = TimeZoneInfo.ConvertTime(reference, zone);
         return clock.Groups["mon"].Success ? OnDate(clock, wall, at, zone, reference) : NextClock(wall, at, zone, reference, seenNow);
+    }
+
+    // A message and its reset time stand at the start, so the patterns never see more than this: a long line costs no more than a short one.
+    private const int HeadLength = 1000;
+
+    private const int Tries = 3;
+
+    private static string Head(string text) => text.Length <= HeadLength ? text : text[..HeadLength];
+
+    // why: the time limit of a pattern is wall-clock time. On a busy computer a thread can wait longer than that before its
+    // first step, and on a head this short nothing else can use the time up. So a timeout is tried again, and no match after that.
+    private static Match Find(Regex pattern, string text)
+    {
+        for (var i = 0; i < Tries; i++)
+        {
+            try
+            {
+                return pattern.Match(text);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // tried again below
+            }
+        }
+
+        return Match.Empty;
     }
 
     // The zone the message names; the local one when it names none; null when it names one that does not exist.
@@ -115,12 +141,12 @@ internal static partial class UsageLimitParser
 
     private sealed record Wall(int Hour, int Minute);
 
-    [GeneratedRegex(@"^[^A-Za-z0-9]*(?:you['’]ve\s+hit\s+your\s+(?<what>[A-Za-z0-9 ._-]*?)\s*limit|(?:claude\s+)?usage\s+limit\s+reached)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^[^A-Za-z0-9]*(?:you['’]ve\s+hit\s+your\s+(?<what>[A-Za-z0-9 ._-]*?)\s*limit|(?:claude\s+)?usage\s+limit\s+reached)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Message { get; }
 
-    [GeneratedRegex(@"\bresets?\b(?:\s+at)?\s*(?<when>[^()]*)(?:\((?<zone>[^)]*)\))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"\bresets?\b(?:\s+at)?\s*(?<when>[^()]*)(?:\((?<zone>[^)]*)\))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Reset { get; }
 
-    [GeneratedRegex(@"^\s*(?:(?<mon>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?\s*(?:,|at)?\s*)?(?<h>\d{1,2})(?::(?<m>\d{2}))?\s*(?<ap>[ap]m)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex(@"^\s*(?:(?<mon>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(?<day>\d{1,2})(?:st|nd|rd|th)?\s*(?:,|at)?\s*)?(?<h>\d{1,2})(?::(?<m>\d{2}))?\s*(?<ap>[ap]m)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Clock { get; }
 }

@@ -1,6 +1,7 @@
 GET /app/session
 GET /sindri/board-cards/{}
 GET /sindri/boards
+GET /sindri/boards/cards/{}/agent
 GET /sindri/boards/{}
 GET /sindri/boards/{}/bindings
 GET /sindri/commands
@@ -34,6 +35,8 @@ GET /sindri/status
 GET /sindri/usage-limits
 POST /app/pair
 POST /app/ticket
+POST /sindri/agents/wake
+POST /sindri/agents/wake/cancel
 POST /sindri/board-cards
 POST /sindri/board-cards/hands-off
 POST /sindri/board-cards/link

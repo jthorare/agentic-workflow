@@ -35,13 +35,14 @@ public sealed class LaunchAgentKeysTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task The_yaml_profile_reads_launch_and_agents_with_one_hash_or_a_list()
     {
-        _files.Write(Base + "launch:\n  default: claude-code\n  confirmWindow: 90m\n  repos:\n    web: { default: aider }\n"
+        _files.Write(Base + "launch:\n  default: claude-code\n  confirmWindow: 90m\n  keepOnStop: false\n  repos:\n    web: { default: aider }\n"
             + "agents:\n  softLimit: 0.9\n  claude-code: { dailyBudget: 12.5 }\n  aider: { stepArgvHash: abc123 }\n  codex: { stepArgvHash: [h1, h2] }\n");
 
         var profile = (await _files.Source.Load(Token)).Value.Profile;
 
         Assert.Equal("claude-code", profile.Launch!.Default!.Value.Value);
         Assert.Equal("90m", profile.Launch.ConfirmWindow);
+        Assert.False(profile.Launch.KeepOnStop);
         Assert.Equal("aider", profile.Launch.Repos!["web"].Default!.Value.Value);
         Assert.Equal(0.9m, profile.Agents!.SoftLimit);
         Assert.Equal(12.5m, profile.Agents.Targets!["claude-code"].DailyBudget);

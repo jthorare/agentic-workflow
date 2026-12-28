@@ -11,8 +11,8 @@ using Aw.Sindri.Core.Triage;
 namespace Aw.Sindri.Features.InboxTriage;
 
 /// <summary>
-/// Who may answer for the owner (Boards PR 7, REQ-11): a live run of the 'inbox-triage' workflow's active revision whose newest 'workflow.activated' event names that revision and a human. It reads the run
-/// row, the workflow row and the ledger, which no graph, trigger payload or session writes directly. A workflow a session wrote and activated by itself, or one with another slug, is refused (SND-AUTH-002).
+/// Who may answer for the owner (Boards PR 7, REQ-11): a live run of the 'inbox-triage' workflow's active revision whose newest 'workflow.activated' event names that revision and a person or an agent session. It reads the run
+/// row, the workflow row and the ledger, which no graph or trigger payload writes directly. A workflow with another slug, or a revision that only a service activated, is refused (SND-AUTH-002).
 /// </summary>
 /// <param name="runs">The run rows.</param>
 /// <param name="workflows">The workflows and their active revision.</param>
@@ -54,7 +54,7 @@ internal sealed class TriageAuthority(IWorkflowRunStore runs, IWorkflowStore wor
 
         return activated.Value is { } newest && newest.Revision == found.Value.Revision && (newest.By.StartsWith("human:", StringComparison.Ordinal) || newest.By.StartsWith("session:", StringComparison.Ordinal))
             ? null
-            : Refused(string.Create(CultureInfo.InvariantCulture, $"no record says the owner activated revision {found.Value.Revision} of '{WorkflowSlug}'"));
+            : Refused(string.Create(CultureInfo.InvariantCulture, $"no record says a person or an agent session activated revision {found.Value.Revision} of '{WorkflowSlug}'"));
     }
 
     private static string? RunProblem(WorkflowRun run, WorkflowRecord record)

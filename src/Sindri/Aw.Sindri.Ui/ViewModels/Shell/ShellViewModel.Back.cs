@@ -24,13 +24,14 @@ internal sealed partial class ShellViewModel
             if (string.Equals(e.PropertyName, nameof(CurrentPage), StringComparison.Ordinal))
             {
                 Changed(nameof(IsEdgeTabShown));
+                OnSheetPageChanged();
             }
         };
         Item.PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(ItemSheetViewModel.Title), StringComparison.Ordinal))
             {
-                Changed(nameof(EdgeTabText), nameof(SheetName), nameof(EdgeTabName));
+                Changed(nameof(SheetTitle), nameof(SheetTitleIsMono), nameof(EdgeTabText), nameof(SheetName), nameof(EdgeTabName));
             }
         };
     }

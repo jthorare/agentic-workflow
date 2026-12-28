@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -13,22 +14,31 @@ internal sealed partial class BoardCardViewModel
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
         nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
         nameof(CanRerun), nameof(CanContinue), nameof(RerunText), nameof(RerunName), nameof(RerunTip), nameof(ContinueName), nameof(RerunStatusText), nameof(IsRerunning), nameof(CanPressRerun),
-        nameof(HasRunSteps), nameof(RunProgressHeader),
+        nameof(HasRunSteps), nameof(RunProgressHeader), nameof(HasSeatWait),
         nameof(RunActivityText), nameof(HasRunActivity), nameof(IsRunActivityStale),
+        nameof(ShowsRunChip), nameof(OutcomeText), nameof(HasOutcomeText),
     ];
 
     private BoardCardRunSummaryView? _latestRun;
-    private IReadOnlyList<string> _decisions = [];
+
+    /// <summary>The card's open decisions, open ones before snoozed ones.</summary>
+    internal IReadOnlyList<string> DecisionIds { get; private set; } = [];
 
     private DateTimeOffset RunClockNow => (_ports.Clock ?? TimeProvider.System).GetUtcNow();
 
     private bool IsActivityStale =>
-        IsRunRunning && !IsRunWaiting && _latestRun?.LockWait is null   // a queued run's wait file is its sign of life
+        IsRunRunning && !IsRunWaiting && _latestRun?.LockWait is null && _latestRun?.SeatWait is null   // a queued run's wait file is its sign of life, and a waiting step says why
         && BoardRunFormatting.ActivityAge(_latestRun, RunClockNow) is { } age
         && age >= BoardRunFormatting.StaleThreshold(_latestRun);
 
     /// <summary>True when the card has a linked or bound workflow run summary.</summary>
     public bool HasLatestRun => _latestRun is not null;
+
+    /// <summary>The card's long run chip: only for what the served line can't say, a quiet agent or a queued test lock.</summary>
+    public bool ShowsRunChip => HasLatestRun && (!HasServedStatus || IsRunChipStale || _latestRun?.LockWait is not null || LineLeavesTheRunOut || ChipAloneSaysTheWait);
+
+    // the line says what the step waits for while nobody works; else the chip does
+    private bool ChipAloneSaysTheWait => _latestRun?.SeatWait is { } wait && !CardLine.Contains(BoardText.Clean(wait.Reason), StringComparison.Ordinal);
 
     /// <summary>True when the card's latest workflow run is currently queued or running.</summary>
     private bool IsRunRunning => _latestRun is not null
@@ -38,7 +48,10 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when the card's latest workflow run is waiting on the owner.</summary>
     private bool IsRunWaiting => _latestRun is not null
         && (string.Equals(_latestRun.Status, "waiting", StringComparison.OrdinalIgnoreCase)
-            || (IsRunRunning && _decisions.Count > 0));
+            || (IsRunRunning && DecisionIds.Count > 0));
+
+    /// <summary>True while a step of the run waits for the card's agent: only a read of the board says that it is over.</summary>
+    public bool HasSeatWait => _latestRun?.SeatWait is not null;
 
     /// <summary>True when the card's latest workflow run failed.</summary>
     private bool IsRunFailed => _latestRun is not null
@@ -67,7 +80,7 @@ internal sealed partial class BoardCardViewModel
     public bool IsRunChipFailed => IsRunFailed && !IsDoneColumn;
 
     /// <summary>True when the inline run chip draws in green (succeeded).</summary>
-    public bool IsRunChipSucceeded => IsRunSucceeded;
+    public bool IsRunChipSucceeded => IsRunSucceeded && !EndedUndone;
 
     /// <summary>The cleaned run id ('&lt;slug&gt;@&lt;revision&gt;:&lt;occurrence&gt;') of the latest workflow run, or empty.</summary>
     public string LatestRunId => _latestRun is { RunId: { Length: > 0 } id } ? BoardText.Clean(id) : string.Empty;
@@ -122,6 +135,24 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when Auto-move left the card and says why.</summary>
     public bool HasAutoMoveNote => AutoMoveNote.Length > 0;
 
+    /// <summary>True when the note asks for the person, and so draws in the attention colour.</summary>
+    public bool AutoMoveWaits { get; private set; }
+
+    // why: the server says "N of M: skill[ - outcome]" for a column's skill; a skill that runs or is done asks nothing of the person, and a column with one needs no count
+    private void DrawAutoMove(BoardCardAutoMoveView? auto)
+    {
+        var note = BoardText.Clean(auto?.Text);
+        var quiet = false;
+        if (string.Equals(auto?.Reason, "column-skill", StringComparison.Ordinal))
+        {
+            note = note.StartsWith("1 of 1: ", StringComparison.Ordinal) ? note["1 of 1: ".Length..] : note;
+            quiet = !note.Contains(" - ", StringComparison.Ordinal) || note.EndsWith(" - done", StringComparison.Ordinal);
+        }
+
+        AutoMoveWaits = note.Length > 0 && !quiet;
+        AutoMoveNote = note;
+    }
+
     /// <summary>Cleaned question text when the run's live skill session waits on the owner, or empty.</summary>
     public string WaitingQuestion => _latestRun is { WaitingQuestion: { Length: > 0 } question } ? BoardText.Clean(question) : string.Empty;
 
@@ -132,13 +163,11 @@ internal sealed partial class BoardCardViewModel
     internal string LatestRunLaunchSession => _latestRun is { LaunchSession: { Length: > 0 } session } ? BoardText.Clean(session) : string.Empty;
 
     /// <summary>Short issue tag for display ('#5430' for 'GH-5430', otherwise the issue key as-is).</summary>
-    public string DisplayIssueTag =>
-        IssueKey.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) && IssueKey.Length > 3
-            ? "#" + IssueKey[3..]
-            : IssueKey;
+    public string DisplayIssueTag => IssueTitle.Tag(IssueKey);
 
     /// <summary>Card title with any redundant leading issue number/key stripped when <see cref="HasIssue"/> is true.</summary>
-    public string DisplayTitle => StripLeadingIssuePrefix(Title, IssueKey, DisplayIssueTag);
+    // a title that is only its number stays, so the card still has a heading
+    public string DisplayTitle => IssueTitle.Split(Title, IssueKey) is { Text.Length: > 0 } cut ? cut.Lead + cut.Text : Title;
 
     /// <summary>Readable card heading: title plus issue number/key (never a raw session or launch id).</summary>
     public string DisplayHeading => HasIssue ? $"{DisplayTitle} {DisplayIssueTag}" : Title;
@@ -166,51 +195,12 @@ internal sealed partial class BoardCardViewModel
             RunSteps = next;
         }
 
+        RefreshShownSteps();
+
         foreach (var name in _runProgressProperties)
         {
             OnChanged(name);
         }
-    }
-
-    private static string StripLeadingIssuePrefix(string title, string issueKey, string tag)
-    {
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(issueKey))
-        {
-            return title;
-        }
-
-        var (lead, body) = SplitLeadingBracketTag(title);
-        var trimmed = TrimIssuePrefix(body, issueKey) ?? TrimIssuePrefix(body, tag);
-        return trimmed is not null ? lead + trimmed : title;
-    }
-
-    private static (string Lead, string Body) SplitLeadingBracketTag(string title)
-    {
-        if (!title.StartsWith('['))
-        {
-            return (string.Empty, title);
-        }
-
-        var close = title.IndexOf(']', StringComparison.Ordinal);
-        return close > 1 && close + 1 < title.Length
-            ? (title[..(close + 1)] + " ", title[(close + 1)..].TrimStart())
-            : (string.Empty, title);
-    }
-
-    private static string? TrimIssuePrefix(string body, string prefix)
-    {
-        if (prefix.Length == 0 || body.Length <= prefix.Length)
-        {
-            return null;
-        }
-
-        if (!body.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || char.IsLetterOrDigit(body[prefix.Length]))
-        {
-            return null;
-        }
-
-        var rest = body[prefix.Length..].TrimStart(' ', '\t', ':', '-', '\u2013', '\u2014', '\u00b7', '/');
-        return rest.Length > 0 ? rest : null;
     }
 
     private string BuildLatestRunText()
@@ -238,7 +228,7 @@ internal sealed partial class BoardCardViewModel
 
         if (IsRunSucceeded)
         {
-            return BoardRunFormatting.FormatSucceededText(run, wf);
+            return UndoneOutcome is { } said ? Labels.BoardRunEnded(said.Kind, wf) : BoardRunFormatting.FormatSucceededText(run, wf);
         }
 
         if (string.Equals(run.Status, "cancelled", StringComparison.OrdinalIgnoreCase))
@@ -259,7 +249,7 @@ internal sealed partial class BoardCardViewModel
 
     private string BuildRunProgressHeader()
     {
-        if (_latestRun is { TotalSteps: > 0 } run)
+        if (_latestRun is { TotalSteps: > 0 } run && !EndedUndone)   // why: the served count takes skipped steps as done; the pills below do not
         {
             var done = Math.Clamp(run.CompletedSteps ?? 0, 0, run.TotalSteps.Value);
             return string.Create(CultureInfo.InvariantCulture, $"STEPS · {done}/{run.TotalSteps.Value}");

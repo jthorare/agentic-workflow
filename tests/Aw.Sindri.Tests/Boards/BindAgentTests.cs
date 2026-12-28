@@ -57,6 +57,21 @@ public sealed class BindAgentTests
         Assert.True(new BindAgentValidator().Validate(new BindAgentRequest("AW-4916", RexBlock: "-S")).IsError);
     }
 
+    // why: an agent Sindri starts has no REX_BLOCK, so its --rex-block "$REX_BLOCK" sends an empty string
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_empty_rex_block_is_not_given()
+    {
+        var request = new BindAgentRequest(Issue: "AW-4916", RexBlock: "");
+        _ = await _h.Slice.HoldLease();
+        using var entered = _h.Slice.Callers.Enter(A.Caller().Launched(Launch).Build());
+
+        var result = await Service().Handle(request, Token);
+
+        Assert.True(new BindAgentValidator().Validate(request).IsSuccess);
+        Assert.Null(request.RexBlock);
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_launched_session_binds_the_session_of_its_own_launch_and_the_event_carries_its_actor()
     {

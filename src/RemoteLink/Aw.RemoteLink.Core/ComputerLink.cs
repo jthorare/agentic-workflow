@@ -6,7 +6,8 @@ namespace Aw.RemoteLink.Core;
 /// <summary>
 /// The ssh link from this phone to one computer's Sindri. One object per computer; the view model reads <see cref="State"/> (the observer is told of
 /// every change) and makes the calls. Calls end in a resting state: connected, waiting for the person to trust a host key, or failed. One call runs at a
-/// time (a second one is refused with 'AW-LINK-002'); <see cref="Disconnect"/> and <see cref="Resume"/> are always accepted.
+/// time: a second one is refused with 'AW-LINK-002', but one made after the running call has told how it ended waits until the link is free.
+/// <see cref="Disconnect"/> and <see cref="Resume"/> are always accepted.
 /// Disposing it is a <see cref="Disconnect"/>.
 /// </summary>
 public sealed partial class ComputerLink : IAsyncDisposable
@@ -17,14 +18,16 @@ public sealed partial class ComputerLink : IAsyncDisposable
     private readonly LinkStateBox _box;
     private readonly LinkDialer _dialer;
     private bool _busy;
+    private int _busySince;   // how many states were told when the running call began
     private Task _active = Task.CompletedTask;
     private CancellationTokenSource? _running;
     private LinkKeeper? _keeper;
     private CancellationTokenSource? _keeperStop;
     private Task _keeperTask = Task.CompletedTask;
-    private Task _resumed = Task.CompletedTask;
-    private int _resumedAt;
+    private bool _redialing;
+    private Redial _wanted;
     private int _closes;
+    private bool _wasUp;   // a link was up, with no pair, install or trust call since: a failed dial after a return goes on as a reconnect
     private PendingCall _pending;
 
     /// <summary>Makes the link of one computer. It does nothing until <see cref="Connect"/>.</summary>
@@ -38,8 +41,11 @@ public sealed partial class ComputerLink : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(environment);
         (Computer, _ports, _environment) = (computer, ports, environment);
         _box = new LinkStateBox(computer.Id, environment.Observer);
-        _dialer = new LinkDialer(computer, ports, environment, _box);
+        _dialer = new LinkDialer(computer, ports, environment, _box, new DialPace(environment.Clock));
     }
+
+    // For a test: holds a call that waited for the link, before it takes it.
+    internal Func<Task>? AfterTheWait { get; set; }
 
     /// <summary>Gets the computer this link goes to.</summary>
     public Computer Computer { get; }
@@ -54,6 +60,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
         lock (_lock)
         {
             _closes++;
+            _wanted = Redial.None;
         }
 
         while (true)
@@ -77,75 +84,6 @@ public sealed partial class ComputerLink : IAsyncDisposable
     public ValueTask<Result<LinkState>> ConnectWithoutPairing(CancellationToken cancellationToken) =>
         Operate(token => KeeperRuns ? Resting() : DialWithKey(pairAgain: false, afterInstall: false, token, mayPair: false), cancellationToken);
 
-    /// <summary>
-    /// Tells the link the app leaves the screen. iOS may freeze the app from here on, and a frozen session can die without a word, so a connected link turns into
-    /// <see cref="LinkPhase.CheckingLink"/>. Nothing closes. Until <see cref="Resume"/> nothing is probed and nothing ends connected.
-    /// </summary>
-    /// <returns>The state now.</returns>
-    public LinkState Suspend()
-    {
-        _box.Suspend();
-        return _box.Current;
-    }
-
-    /// <summary>
-    /// Tells the link that a call through it was refused, so the next probe starts at once. The probe decides what it means: only its own refused check ends the
-    /// link with <see cref="LinkFailure.AccessEnded"/>. A probe that finds nothing counts as one miss, as on the timer. With no link up it does nothing.
-    /// </summary>
-    public void CheckNow()
-    {
-        LinkKeeper? keeper;
-        lock (_lock)
-        {
-            keeper = _keeper;
-        }
-
-        keeper?.Wake();
-    }
-
-    /// <summary>
-    /// Tells the link the app is back on the screen. What was proven before this call is old, so a connected link reads <see cref="LinkPhase.CheckingLink"/> until a
-    /// new probe ends. The probe starts at once. When the session died while the phone slept, the link goes the same way as a drop: reconnecting, then
-    /// connected again, maybe on another local port. From idle, and after <see cref="LinkFailure.ConnectionLost"/>, it dials again in the background when a device
-    /// credential is stored; with none stored, idle stays idle. It never pairs and never needs a password. In every other state it does nothing.
-    /// A caller that disconnects when the app locks awaits that <see cref="Disconnect"/> before it resumes.
-    /// </summary>
-    /// <returns>The state now; the change follows through the observer.</returns>
-    public LinkState Resume()
-    {
-        _box.Resume();
-        CheckNow();
-        if (_box.Current is { Phase: LinkPhase.Idle } or { Phase: LinkPhase.Failed, Failure: LinkFailure.ConnectionLost })
-        {
-            StartConnectAgain();
-        }
-
-        return _box.Current;
-    }
-
-    // The dial that Resume starts runs in the background. The task is kept, and a failure ends in a Failed state, never unobserved. A Disconnect ends the dials
-    // that were asked for before it, also one that has not begun yet; a Resume after that Disconnect starts its own.
-    private void StartConnectAgain()
-    {
-        lock (_lock)
-        {
-            if (!_resumed.IsCompleted && _resumedAt == _closes)
-            {
-                return;
-            }
-
-            var (before, closes) = (_resumed, _closes);
-            _resumedAt = closes;
-            _resumed = Task.Run(
-                async () =>
-                {
-                    await before.ConfigureAwait(false);
-                    await BackgroundWork.Observe(async () => _ = await Operate(token => ResumeDial(closes, token), CancellationToken.None).ConfigureAwait(false), _box, "the dial after resume", CancellationToken.None).ConfigureAwait(false);
-                },
-                CancellationToken.None);
-        }
-    }
-
     private bool ClosedSince(int closes)
     {
         lock (_lock)
@@ -168,7 +106,7 @@ public sealed partial class ComputerLink : IAsyncDisposable
         var finished = false;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(caller);
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!TryBegin(cts, done.Task))
+        if (!await Begins(cts, done.Task, caller).ConfigureAwait(false))
         {
             return RemoteLinkErrors.Busy.With("another call on this computer's link is still running");
         }
@@ -204,23 +142,67 @@ public sealed partial class ComputerLink : IAsyncDisposable
     // Where a call that broke off leaves the link. The person sees why and can try again; nothing above this catches it.
     private static LinkState Ended(Exception failure, bool cancelled) => failure switch
     {
-        CryptographicException => LinkState.Failed(LinkFailure.Other, LinkKeeper.KeyRefused(failure)),
+        CryptographicException => LinkState.Failed(LinkFailure.Other, LinkKeeper.KeyRefused(failure)) with { KeyUnusable = true },
         // Only the person or Disconnect cancels the call's token. Any other cancellation is a port's own timeout, and the person must see it.
         _ when cancelled => LinkState.Idle,
         _ => LinkState.Failed(LinkFailure.Other, $"a step of the connect gave up: {failure.Message}"),
     };
 
-    private bool TryBegin(CancellationTokenSource running, Task active)
+    // why: a call tells how it ended before it lets go of the link, and the person can tap in between. That tap waits here (#6987); a Disconnect
+    // asked in the meantime drops it, so it never dials after the Disconnect
+    private async ValueTask<bool> Begins(CancellationTokenSource running, Task active, CancellationToken caller)
     {
+        int closes;
         lock (_lock)
         {
-            if (_busy)
+            closes = _closes;
+        }
+
+        while (true)
+        {
+            var told = _box.Told;   // why: read outside the lock. The observer is told under the box's lock and may call back into this one
+            var (taken, ahead) = TakeUnlessClosed(closes, running, active, told);
+            if (ahead is not { } other)
+            {
+                return taken;
+            }
+
+            if (!_box.EndedSince(other.Since))
             {
                 return false;
             }
 
-            (_busy, _running, _active) = (true, running, active);
-            return true;
+            await other.End.WaitAsync(caller).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (caller.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            if (AfterTheWait is { } held)
+            {
+                await held().ConfigureAwait(false);
+            }
+        }
+    }
+
+    // Takes the link for a call, unless a Disconnect was asked after the call was made. When another call has the link, that call comes back to wait for.
+    // why: both are asked in the lock that takes it, so no Disconnect can run between the question and the take
+    private (bool Taken, (Task End, int Since)? Ahead) TakeUnlessClosed(int closes, CancellationTokenSource running, Task active, int told)
+    {
+        lock (_lock)
+        {
+            if (_closes != closes)
+            {
+                return (false, null);
+            }
+
+            if (_busy)
+            {
+                return (false, (_active, _busySince));
+            }
+
+            (_busy, _busySince, _running, _active) = (true, told, running, active);
+            return (true, null);
         }
     }
 
@@ -263,13 +245,20 @@ public sealed partial class ComputerLink : IAsyncDisposable
 
     private void StartKeeper(LiveLink live)
     {
-        var keeper = new LinkKeeper(Computer, _ports, _environment, _box, _dialer);
+        _wasUp = true;
+        Keep(NewKeeper(), live, lost: null);
+    }
+
+    private LinkKeeper NewKeeper() => new(Computer, _ports, _environment, _box, _dialer);
+
+    private void Keep(LinkKeeper keeper, LiveLink? live, WatchEnd? lost)
+    {
         lock (_lock)
         {
             _keeperStop = new CancellationTokenSource();
             var token = _keeperStop.Token;
             _keeper = keeper;
-            _keeperTask = Task.Run(() => BackgroundWork.Observe(() => keeper.Run(live, token), _box, "the link keeper", token), CancellationToken.None);
+            _keeperTask = Task.Run(() => BackgroundWork.Observe(() => keeper.Run(live, lost, token), _box, "the link keeper", token), CancellationToken.None);
         }
     }
 

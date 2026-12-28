@@ -8,6 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context;
 internal sealed partial class ContextPageViewModel
 {
     private int _generation;
+    private bool _searching;   // the newest search still runs; only BeginSearch, EndSearch and DropSearch write it
 
     /// <summary>The map of the last answer (F3 spec 1), or null before a read and after a refusal.</summary>
     internal ContextMapViewModel? Map { get; private set; }
@@ -76,7 +77,47 @@ internal sealed partial class ContextPageViewModel
             return;
         }
 
-        var generation = ++_generation;   // a read still in flight must not draw over this one
+        var generation = BeginSearch();
+        try
+        {
+            await Search(api, words, generation, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            EndSearch(generation);   // an answer, a refusal, a failure and a cancel all end here
+        }
+    }
+
+    // A search starts: a read still in flight must not draw over this one.
+    private int BeginSearch()
+    {
+        _searching = true;
+        ChangedSearchNote();
+        return ++_generation;
+    }
+
+    // A search ended; one that a newer action replaced has no say over the note.
+    private void EndSearch(int generation)
+    {
+        if (generation == _generation)
+        {
+            _searching = false;
+            ChangedSearchNote();
+        }
+    }
+
+    // Something other than a search replaces the one still running: its late answer is dropped and the note goes now.
+    private void DropSearch()
+    {
+        if (_searching)
+        {
+            EndSearch(++_generation);
+        }
+    }
+
+    // The search itself, on the concept layer or through the lenses.
+    private async Task Search(Uri api, List<string> words, int generation, CancellationToken cancellationToken)
+    {
         if (ShowConcepts)
         {
             await SearchConcepts(api, words, generation, cancellationToken).ConfigureAwait(true);   // the concept layer has no nodes to draw: its own filter

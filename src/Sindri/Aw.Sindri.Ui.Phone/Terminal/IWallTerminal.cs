@@ -7,4 +7,12 @@ internal interface IWallTerminal : IDisposable
 {
     /// <summary>Gets what draws the screen.</summary>
     public Control View { get; }
+
+    /// <summary>Takes "Type" and "Fit to phone" out of the view, for a screen that puts them beside the session's name.</summary>
+    /// <returns>The buttons, or null for a terminal without any.</returns>
+    public Control? TakeTools() => null;
+
+    /// <summary>Takes the key row out of the view, for a screen with one row for several terminals.</summary>
+    /// <returns>The row, or null for a terminal without one.</returns>
+    public Control? TakeKeys() => null;
 }
