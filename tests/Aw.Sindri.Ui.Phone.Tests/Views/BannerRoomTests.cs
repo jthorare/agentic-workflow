@@ -127,7 +127,9 @@ public sealed class BannerRoomTests
 
         Assert.Contains("Try again", said.Select(static p => p.GetName()), StringComparer.Ordinal);
         // why: the room for the longest word has the same words, and draws none
-        Assert.All(said.OfType<ControlAutomationPeer>().Where(static p => p.Owner is WordRoom), static p => Assert.Empty(p.GetName()));
+        var rooms = said.OfType<ControlAutomationPeer>().Where(static p => p.Owner is WordRoom).ToList();
+        Assert.NotEmpty(rooms);
+        Assert.All(rooms, static p => Assert.Empty(p.GetName()));
         home.Drop();
         window.Close();
     });

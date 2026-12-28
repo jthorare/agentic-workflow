@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -95,6 +96,22 @@ public sealed class SpokenReadFailureTests : IDisposable
         Assert.NotNull(problem());
         Assert.Empty(_said);
         window.Close();
+    });
+
+    // why: a person who scrolled the list down has asked for nothing, and the failure over it is news all the same
+    [Fact]
+    public Task A_failure_above_what_is_scrolled_to_is_said() => OnUi(() =>
+    {
+        using var page = new SpokenPage();
+        page.Urgent.Classes.Add("once");
+        page.Urgent.Margin = new Thickness(0, -2000, 0, 2000);
+        page.Open();
+
+        page.Urgent.Text = "Couldn't read the boards";
+        page.Look();
+
+        Assert.Equal([("Couldn't read the boards", true)], page.Said);
+        return Task.CompletedTask;
     });
 
     // why: on the closed phone the card's page hides the list and the failure over it, which is not a new failure when it shows again
