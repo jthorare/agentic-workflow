@@ -39,8 +39,8 @@ internal sealed partial class CommandPaletteViewModel
     /// <summary>True when a source could not be read.</summary>
     public bool HasUnread { get; private set => Set(ref field, value); }
 
-    // the same floor as Sindri's: fewer letters and no digit finds nothing
-    private static bool Searchable(string query) => query.Length >= FewestLetters || query.Any(char.IsAsciiDigit);
+    // the same bounds as Sindri's: it refuses fewer letters with no digit, and more than 500 characters
+    private static bool Searchable(string query) => query.Length <= 500 && (query.Length >= FewestLetters || query.Any(char.IsAsciiDigit));
 
     // true from a key press until Sindri has answered that text
     private bool Waiting(string query) => Search is not null && Searchable(query) && !string.Equals(query, _answered, StringComparison.Ordinal);

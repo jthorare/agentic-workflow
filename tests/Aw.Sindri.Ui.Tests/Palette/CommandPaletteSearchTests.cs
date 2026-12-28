@@ -72,6 +72,17 @@ public sealed class CommandPaletteSearchTests
     }, Token);
 
     [Fact]
+    public Task Text_over_sindris_limit_is_not_searched_and_nothing_is_called_unread() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+
+        await Typed(shell, new string('a', 501));
+
+        Assert.Empty(_server.SearchQueries);
+        Assert.False(shell.Palette.HasUnread);
+    }, Token);
+
+    [Fact]
     public Task Enter_on_a_pull_request_opens_its_review_page() => UiThread.Run(async () =>
     {
         _server.Found["zebra"] = _retry;
