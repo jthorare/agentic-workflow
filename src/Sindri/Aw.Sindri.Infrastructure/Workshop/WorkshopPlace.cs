@@ -13,7 +13,7 @@ internal static class WorkshopPlace
     /// <param name="path">The path as the workshop file writes it.</param>
     /// <returns>The real place, or null.</returns>
     internal static string? Of(string root, string path) =>
-        RealPath.Of(Path.Combine(root, path)) is { } real ? real : null;
+        RealPath.Of(Path.Combine(root, path)) is { } real && (string.Equals(real, root, StringComparison.Ordinal) || real.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) ? real : null;
 
     /// <summary>Reads a plain file without waiting, at most one byte more than fits: a longer answer than <see cref="MaxBytes"/> means it is too large.</summary>
     /// <param name="file">Its real place.</param>
