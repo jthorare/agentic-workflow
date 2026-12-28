@@ -549,7 +549,7 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal(
             [new CardSeatChoice(AgentId.From("claude-code"), "Claude Code", Picked: false), new CardSeatChoice(AgentId.From("codex"), "Codex", Picked: true), new CardSeatChoice(AgentId.From("antigravity"), "Antigravity", Picked: false)],
-            seat.Choices!);
+            seat.Choices);
     }
 
     // why: the mark in the list and a start with nothing chosen read one rule, CardAgents.Of
