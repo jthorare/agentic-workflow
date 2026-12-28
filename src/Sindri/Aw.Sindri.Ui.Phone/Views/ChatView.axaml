@@ -142,13 +142,20 @@
           </Border.IsVisible>
           <TextBlock Classes="phone-caption" Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
         </Border>
-        <!-- A failure stays, so it stands low, where a short chat has nothing and a long one can be scrolled. A button: VoiceOver can't scroll up from the top. -->
-        <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,60" Click="OnOlderAgain" IsVisible="{Binding HasOlderFailed}"
-                AutomationProperties.Name="{Binding OlderNote}" AutomationProperties.LiveSetting="Polite">
-          <TextBlock Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" />
-        </Button>
-        <!-- Not filled: Send below may be. -->
-        <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
+        <!-- Low, one above the other, so that neither covers the other at any text size. -->
+        <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,8" Spacing="8">
+          <!-- A failure stays, so it stands low, where a short chat has nothing and a long one can be scrolled. A button: VoiceOver can't scroll up from the top.
+               It takes no focus, so a press leaves the keyboard open and hides nothing that has the focus. It lies over the chat, so a drag on it scrolls the chat. -->
+          <Button x:Name="OlderAgain" Classes="phone small" HorizontalAlignment="Center" Focusable="False" Click="OnOlderAgain" IsVisible="{Binding HasOlderFailed}"
+                  AutomationProperties.Name="{Binding OlderNote}" AutomationProperties.LiveSetting="Polite">
+            <Button.GestureRecognizers>
+              <ScrollGestureRecognizer CanVerticallyScroll="True" IsScrollInertiaEnabled="True" />
+            </Button.GestureRecognizers>
+            <TextBlock Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" />
+          </Button>
+          <!-- Not filled: Send below may be. -->
+          <Button Classes="phone small" HorizontalAlignment="Center" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
+        </StackPanel>
       </Panel>
       <!-- First in line for the room that a keyboard leaves. Send stands beside the box, or under it at large text, and the keyboard never covers it while the box shows. -->
       <DockPanel IsVisible="{Binding $parent[v:ChatView].Host.ShowsFoot, FallbackValue=True}">
