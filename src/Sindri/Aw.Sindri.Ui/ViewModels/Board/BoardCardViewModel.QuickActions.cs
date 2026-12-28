@@ -22,6 +22,8 @@ internal sealed partial class BoardCardViewModel
         nameof(IsPrimaryQuickActionWorkflow),
         nameof(ShowQuickActionWorkflowGlyph),
         nameof(QuickActionMenuItems),
+        nameof(OffersFinish),
+        nameof(IsQuickActionPaused),
     ];
 
     private bool _runningQuickAction;
@@ -80,8 +82,8 @@ internal sealed partial class BoardCardViewModel
     public bool CanRunPrimaryQuickAction =>
         PrimaryQuickAction is { } action
         && !IsRunningQuickAction
-        && !(action.Kind == BoardCardQuickActionKind.Wake && (!CanStart || HasStartResult))
-        && (!IsHandsOff || action.Kind is BoardCardQuickActionKind.OpenLink or BoardCardQuickActionKind.Wake);
+        && !(action.Kind == BoardCardQuickActionKind.Wake && !CanWake)
+        && (!IsQuickActionPaused || action.Kind is BoardCardQuickActionKind.OpenLink or BoardCardQuickActionKind.Wake);
 
     /// <summary>True when the secondary Quick Action menu chevron can be opened right now.</summary>
     public bool CanOpenQuickActionMenu => IsDraggable && !IsRunningQuickAction && QuickActionMenuItems.Count > 0;
@@ -98,7 +100,7 @@ internal sealed partial class BoardCardViewModel
     /// <summary>Tooltip explaining what the primary Quick Action does (or why Hands-off paused it).</summary>
     public string? PrimaryQuickActionTip =>
         PrimaryQuickAction is not { } action ? null
-        : IsHandsOff && action.Kind != BoardCardQuickActionKind.OpenLink ? Labels.BoardQuickActionPausedTip
+        : IsQuickActionPaused && action.Kind != BoardCardQuickActionKind.OpenLink ? Labels.BoardQuickActionPausedTip
         : action.Tooltip;
 
     /// <summary>True when the primary Quick Action dispatches a workflow directly.</summary>
@@ -128,10 +130,7 @@ internal sealed partial class BoardCardViewModel
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that completes when the action finishes.</returns>
     internal Task RunPrimaryQuickActionAsync(CancellationToken cancellationToken) =>
-        CanRunPrimaryQuickAction && PrimaryQuickAction is { } action
-            // why: not ExecuteQuickActionAsync, whose button says "Running…": a busy Resume keeps its word
-            ? action.Kind == BoardCardQuickActionKind.Wake ? Start(cancellationToken, resumes: AgentEnded && !ConversationLost) : ExecuteQuickActionAsync(action, cancellationToken)
-            : Task.CompletedTask;
+        CanRunPrimaryQuickAction && PrimaryQuickAction is { } action ? ExecuteQuickActionAsync(action, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Executes one Quick Action (primary or menu item), updating in-flight state and inline feedback or error. A move into a done column may ask first.</summary>
     /// <param name="action">The action to execute.</param>
@@ -145,7 +144,11 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        if (action.Kind != BoardCardQuickActionKind.MoveToColumn || !AsksBeforeAdvance(action.TargetColumn))
+        if (action.Kind == BoardCardQuickActionKind.Wake)
+        {
+            await WakeAsync(cancellationToken).ConfigureAwait(true);
+        }
+        else if (action.Kind != BoardCardQuickActionKind.MoveToColumn || !AsksBeforeAdvance(action.TargetColumn))
         {
             await RunQuickActionAsync(action, cancellationToken).ConfigureAwait(true);
         }
@@ -180,7 +183,7 @@ internal sealed partial class BoardCardViewModel
         BoardCardQuickActionKind.OpenLink => ExecuteOpenLinkQuickActionAsync(cancellationToken),
         BoardCardQuickActionKind.OpenInRex => OpenInRex(cancellationToken),
         BoardCardQuickActionKind.RemoveFromBoard => ExecuteRemoveQuickActionAsync(cancellationToken),
-        BoardCardQuickActionKind.Wake => Task.CompletedTask,   // never here: RunPrimaryQuickActionAsync runs Start
+        BoardCardQuickActionKind.Wake => Task.CompletedTask,   // never here: ExecuteQuickActionAsync runs Start
         _ => Task.CompletedTask,
     };
 
