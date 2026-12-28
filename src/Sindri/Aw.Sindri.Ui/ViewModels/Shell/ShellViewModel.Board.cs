@@ -106,12 +106,23 @@ internal sealed partial class ShellViewModel
         var sent = new BoardColumnViewModel(Board.Columns[0].Key) { NewCardTitle = title };
         await Board.SubmitAddCard(sent, CancellationToken.None).ConfigureAwait(true);
 
-        // why: a refused card's title must not be lost, so it goes to the column's form when that one is free
-        if (sent.NewCardTitle.Length > 0 && Board.Columns.Count > 0 && Board.Columns[0] is { IsAddingCard: false } column)
+        if (sent.NewCardTitle.Length > 0 && Board.Columns.Count > 0)
         {
-            column.BeginAddCard();
-            (column.NewCardTitle, column.AddProblem) = (sent.NewCardTitle, sent.AddProblem);
+            KeepRefused(sent, Board.Columns[0]);
         }
+    }
+
+    // why: a refused card's title must not be lost: it goes to the column's form when that one is free, and is named under a draft when not
+    private void KeepRefused(BoardColumnViewModel sent, BoardColumnViewModel column)
+    {
+        if (column.IsAddingCard)
+        {
+            column.AddProblem = Labels.PaletteCardNotAdded(sent.NewCardTitle, sent.AddProblem.Length > 0 ? sent.AddProblem : Board.FailedText);
+            return;
+        }
+
+        column.BeginAddCard();
+        (column.NewCardTitle, column.AddProblem, column.Unfinished) = (sent.NewCardTitle, sent.AddProblem, sent.Unfinished);
     }
 
     private void OpenHeldCard(BoardCardViewModel card)

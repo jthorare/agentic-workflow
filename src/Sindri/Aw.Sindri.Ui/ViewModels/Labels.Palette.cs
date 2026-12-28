@@ -74,6 +74,12 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string PaletteNewCard(string board, string title) => "Add a card to " + board + ": " + title;
 
+    /// <summary>What a form with a draft in it says of a card the palette could not add.</summary>
+    /// <param name="title">The title that was sent.</param>
+    /// <param name="reason">Why it was not added.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteCardNotAdded(string title, string reason) => "Not added: \"" + title + "\". " + reason;
+
     /// <summary>A cli-only entry's status: "Copy: sindri doctor".</summary>
     /// <param name="cli">The catalog's CLI.</param>
     /// <returns>The words.</returns>

@@ -91,8 +91,23 @@ internal sealed partial class CommandPaletteViewModel
         before?.Cancel();
     }
 
-    // the rows of the last answer stay until the next one lands, so the list doesn't empty at every key
-    private SearchAnswer? Kept(string query) => Searchable(query) ? _found : null;
+    // until the next answer lands, only the old rows that hold the new text stay: Enter must not open one the text no longer names
+    private SearchAnswer? Kept(string query)
+    {
+        if (!Searchable(query) || _found is not { } found)
+        {
+            return null;
+        }
+
+        return !Waiting(query) ? found : new SearchAnswer(
+            [.. found.PullRequests.Where(p => Holds(PaletteEntry.ForPull(p), query))],
+            [.. found.Issues.Where(i => Holds(PaletteEntry.ForIssue(i), query))],
+            []);
+    }
+
+    // the whole text in one piece: the scattered-letters match of the commands would keep a row by chance
+    private static bool Holds(PaletteEntry entry, string query) =>
+        entry.Label.Replace(" ", string.Empty, StringComparison.Ordinal).Contains(query, StringComparison.OrdinalIgnoreCase);
 
     private IEnumerable<PaletteSection> KeptSections(string query)
     {
