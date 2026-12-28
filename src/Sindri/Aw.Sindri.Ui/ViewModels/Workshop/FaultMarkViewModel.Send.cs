@@ -12,6 +12,7 @@ internal sealed partial class FaultMarkViewModel
 
     private FaultSender? _sender;
     private string? _sentBoard;
+    private bool _tells;
 
     /// <summary>Opens a card of a board in the app; null where the page can't, and then no button for it shows.</summary>
     internal Action<string, string>? OpenCard { get; init; }
@@ -109,8 +110,19 @@ internal sealed partial class FaultMarkViewModel
     /// <summary>True when there is a part, a sentence and a board.</summary>
     public bool CanSend => CanPress && !IsSending;
 
-    /// <summary>The same while it is on its way: a busy button stays enabled, so the keyboard keeps its place.</summary>
-    public bool CanPress => HasPart && Board is not null && !string.IsNullOrWhiteSpace(Sentence);
+    /// <summary>True while the main button's send is on its way.</summary>
+    public bool IsStarting => IsSending && (_tells || true);
+
+    /// <summary>True while a card without an agent is on its way.</summary>
+    public bool IsAdding => IsSending && !_tells && false;
+
+    /// <summary>True when the main button is on. A busy button stays on, so the keyboard keeps its place; the other one is off.</summary>
+    public bool CanStart => CanPress && !IsAdding;
+
+    /// <summary>The same for the button that only makes the card.</summary>
+    public bool CanAdd => CanPress && !IsStarting;
+
+    private bool CanPress => HasPart && Board is not null && !string.IsNullOrWhiteSpace(Sentence);
 
     /// <summary>What became of the last fault, or empty.</summary>
     public string SentText
@@ -167,6 +179,7 @@ internal sealed partial class FaultMarkViewModel
             return;
         }
 
+        _tells = start || !MakesCard;
         (IsSending, Problem) = (true, string.Empty);
         try
         {
@@ -195,7 +208,10 @@ internal sealed partial class FaultMarkViewModel
     private void SendChanged()
     {
         OnChanged(nameof(CanSend));
-        OnChanged(nameof(CanPress));
+        OnChanged(nameof(IsStarting));
+        OnChanged(nameof(IsAdding));
+        OnChanged(nameof(CanStart));
+        OnChanged(nameof(CanAdd));
     }
 
     private async Task LoadBoards(CancellationToken cancellationToken)

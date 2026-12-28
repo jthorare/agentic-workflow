@@ -20,5 +20,12 @@ internal sealed class FakeMarkablePage : IMarkablePage
         return Answer();
     }
 
-    public Task<PagePicture?> Picture(CancellationToken cancellationToken) => Takes?.Invoke() ?? Task.FromResult(Shows);
+    /// <summary>Where the marked part stood for each picture.</summary>
+    internal List<PartBox> Framed { get; } = [];
+
+    public Task<PagePicture?> Picture(PartBox marked, CancellationToken cancellationToken)
+    {
+        Framed.Add(marked);
+        return Takes?.Invoke() ?? Task.FromResult(Shows);
+    }
 }

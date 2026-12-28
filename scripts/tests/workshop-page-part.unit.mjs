@@ -56,6 +56,7 @@ function h(tag, { box = [0, 0, 0, 0], style = {}, shadow = null, frame, type, la
     querySelectorAll: (selector) => below(self).filter((n) => n.matches(selector)),
     querySelector: (selector) => below(self).find((n) => n.matches(selector)) ?? null,
     getRootNode: () => self.root,
+    contains: (other) => other === self || below(self).includes(other),
     get ownerDocument() { return { defaultView: { getComputedStyle: (e) => ({ display: ["B", "SPAN", "A"].includes(e.tagName) ? "inline" : "block", visibility: "visible", pointerEvents: "auto", ...e.style }) } }; },
     all: [], root: null,
   };
@@ -78,6 +79,7 @@ const below = (element) => element.all.filter((n) => n.nodeType === 1).flatMap((
 function rootOf(...elements) {
   const everything = elements.flatMap((n) => [n, ...below(n)]);
   const root = guard({
+    querySelectorAll: (selector) => everything.filter((n) => n.matches(selector)),
     getElementById: (id) => everything.find((n) => n.getAttribute("id") === id) ?? null,
     elementFromPoint: (x, y) => everything.findLast((n) => {
       const box = n.getBoundingClientRect();
@@ -88,10 +90,12 @@ function rootOf(...elements) {
   return root;
 }
 
-function raw(x, y, ...elements) {
-  const window = guard({ innerWidth: WIDE, innerHeight: HIGH, location: guard({ pathname: "/shop/checkout" }, "location") }, "window");
-  return vm.runInNewContext(`(${script})(${x / WIDE}, ${y / HIGH})`, { window, document: rootOf(...elements) });
+function run(call, hash, ...elements) {
+  const window = guard({ innerWidth: WIDE, innerHeight: HIGH, location: guard({ pathname: "/shop/checkout", hash }, "location") }, "window");
+  return vm.runInNewContext(`(${script})(${call})`, { window, document: rootOf(...elements) });
 }
+
+const raw = (x, y, ...elements) => run(`${x / WIDE}, ${y / HIGH}`, "", ...elements);
 
 function part(x, y, ...elements) {
   const answer = raw(x, y, ...elements);
@@ -174,4 +178,27 @@ test("a word in two colours stays one word, so a secret in it is still seen as o
 
 test("a point beside the page names nothing", () => {
   assert.equal(raw(1600, 10, h("p", { box: [0, 0, 300, 30] }, "Text")), "null");
+});
+
+test("a number names the parts in view in the page's order, and counts round", () => {
+  const page = () => h("main", { box: [0, 0, 800, 900] },
+    h("h1", { box: [0, 0, 300, 30] }, "Shop"),
+    h("button", { style: { visibility: "hidden" }, box: [0, 40, 60, 30] }, "Hidden"),
+    h("label", { box: [0, 80, 60, 30] }, "Name"),
+    h("input", { "aria-label": "Name", typed: TYPED, box: [100, 80, 60, 30] }),
+    h("button", { disabled: "", style: { pointerEvents: "none" }, box: [0, 120, 60, 30] }, "Send"),
+    h("button", { box: [0, 160, 60, 30] }, "Under"), h("div", { box: [0, 155, 200, 40] }, "A window above it"),
+    h("a", { href: "/more", box: [0, 880, 60, 60] }, "More"),
+    h("button", { box: [0, 1000, 60, 30] }, "Below the view"));
+  const names = [0, 1, 2, 3, 4, -1].map((n) => JSON.parse(run(`0, 0, ${n}`, "", page())).name);
+  assert.deepEqual(names, ["Shop", "Name", "Send", "More", "Shop", "More"]);
+  assert.equal(run("0, 0, 0", "", h("p", { box: [0, 0, 300, 30] }, "Only words")), "null");
+});
+
+test("another address of the page is another view, and only a number of it leaves the page", () => {
+  const view = (hash) => JSON.parse(run("0.01, 0.01", hash, h("p", { box: [0, 0, 300, 30] }, "Text")));
+  assert.equal(view("#/cart").view, view("#/cart").view);
+  assert.notEqual(view("#/cart").view, view("#/pay").view);
+  assert.equal(typeof view("#/cart").view, "number");
+  assert.ok(!JSON.stringify(view("#/cart")).includes("cart"));
 });

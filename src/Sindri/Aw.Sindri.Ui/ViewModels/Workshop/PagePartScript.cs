@@ -13,6 +13,11 @@ internal static class PagePartScript
     /// <returns>One expression to run in the page.</returns>
     internal static string At(double across, double down) => string.Create(CultureInfo.InvariantCulture, $"({Body})({across:F6}, {down:F6})");
 
+    /// <summary>The call for one of the parts in view, in the page's order.</summary>
+    /// <param name="number">Its number from 0. It counts round, so -1 is the last.</param>
+    /// <returns>One expression to run in the page.</returns>
+    internal static string Number(int number) => string.Create(CultureInfo.InvariantCulture, $"({Body})(0, 0, {number})");
+
     // why: the notes on top would put a line comment in front of the bracket, so the expression starts at the function
     private static string Load()
     {

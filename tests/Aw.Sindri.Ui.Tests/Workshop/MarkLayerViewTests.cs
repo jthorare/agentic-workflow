@@ -5,12 +5,16 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Workshop;
+using Aw.Sindri.Ui.Views.Controls;
 using Aw.Sindri.Ui.Views.Workshop;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Workshop;
 
@@ -130,6 +134,74 @@ public sealed class MarkLayerViewTests
         Assert.False(Find<Button>(window, "FaultUndo").IsEffectivelyVisible);
     });
 
+    [Fact]
+    public Task Tab_goes_from_part_to_part_Enter_takes_it_and_Esc_stops() => OnPage((window, marking) =>
+    {
+        Start(window, marking);
+        Key(window, PhysicalKey.Tab);
+        Key(window, PhysicalKey.Tab);
+        Assert.Equal("(0, 0, 1)", _page.Asked[^1]);
+        Assert.True(Find<Border>(window, "MarkOutline").IsVisible);
+        Assert.True(Find<TextBlock>(window, "FaultNear").IsEffectivelyVisible);
+        Key(window, PhysicalKey.Tab, RawInputModifiers.Shift);
+        Assert.Equal("(0, 0, 0)", _page.Asked[^1]);
+
+        Key(window, PhysicalKey.Enter);
+        Assert.True(marking.HasPart);
+        Assert.True(Find<TextBox>(window, "FaultSentence").IsFocused);
+
+        Key(window, PhysicalKey.Escape);
+        Assert.Equal((false, 0), (marking.IsMarking, _pressed));
+    });
+
+    [Fact]
+    public Task Only_make_the_card_shows_its_own_spinner() => OnPage((window, marking) =>
+    {
+        Start(window, marking);
+        Click(window, new Point(100, 200));
+        window.KeyTextInput("Broken");
+        Settle(window);
+        List<(bool, bool, bool)> seen = [];
+        marking.PropertyChanged += (_, e) => seen.AddRange(marking.IsSending && string.Equals(e.PropertyName, nameof(marking.CanAdd), StringComparison.Ordinal)
+            ? [(Find<BusyButton>(window, "FaultSend").IsBusy, Find<BusyButton>(window, "FaultSend").IsEnabled, Find<BusyButton>(window, "FaultAddOnly").IsBusy)] : []);
+
+        Press(window, "FaultAddOnly");
+
+        Assert.Equal((false, false, true), seen[^1]);
+    });
+
+    [Fact]
+    public Task Make_the_card_and_start_goes_to_the_end() => OnPage((window, marking) =>
+    {
+        Start(window, marking);
+        Click(window, new Point(100, 200));
+        window.KeyTextInput("Broken");
+        Settle(window);
+
+        Press(window, "FaultSend");
+
+        Assert.Equal(("crd_new_1", "crd_new_1"), (Assert.Single(_server.Woken).Card, marking.SentCard));
+        Assert.Equal("The card is made. Agent started.", Find<TextBlock>(window, "FaultSentLine").Text);
+    });
+
+    [Fact]
+    public Task A_start_that_fails_leaves_the_card_and_the_person_reads_why() => OnPage((window, marking) =>
+    {
+        _server.Wake = static _ => Task.FromResult<Result<CardWakeResult>>(new Error("SND-WAKE-009", ErrorKind.Unavailable, "no login"));
+        Start(window, marking);
+        Click(window, new Point(100, 200));
+        window.KeyTextInput("Broken");
+        Settle(window);
+
+        Press(window, "FaultSend");
+
+        Assert.Equal("Broken", Assert.Single(_server.AddedCards).Title);
+        Assert.Equal("crd_new_1", marking.SentCard);
+        var line = Find<TextBlock>(window, "FaultSentLine");
+        Assert.True(line.IsEffectivelyVisible);
+        Assert.Equal("The card is made. The agent's app isn't installed or signed in on this computer. Sign in to it, then try again.", line.Text);
+    });
+
     private static void Start(Window window, FaultMarkViewModel marking)
     {
         _ = marking.Start(Token);
@@ -153,10 +225,10 @@ public sealed class MarkLayerViewTests
         Settle(window);
     }
 
-    private static void Key(Window window, PhysicalKey key)
+    private static void Key(Window window, PhysicalKey key, RawInputModifiers with = RawInputModifiers.None)
     {
-        window.KeyPressQwerty(key, RawInputModifiers.None);
-        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        window.KeyPressQwerty(key, with);
+        window.KeyReleaseQwerty(key, with);
         Settle(window);
     }
 
@@ -171,7 +243,7 @@ public sealed class MarkLayerViewTests
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MarkLayerViewTests).Assembly).Dispatch(() =>
         {
             _server.SeedBoards(BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github));
-            var marking = new FaultMarkViewModel(_server, static () => new Uri("http://127.0.0.1:7410/"), () => _page, TimeProvider.System);
+            var marking = new FaultMarkViewModel(_server, static () => new Uri("http://127.0.0.1:7410/"), () => _page, new FakeTimeProvider());
             var app = new Button { Content = "The running app", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
             app.Click += (_, _) => _pressed++;
             var form = new FaultForm { DataContext = marking, Margin = new Thickness(12) };

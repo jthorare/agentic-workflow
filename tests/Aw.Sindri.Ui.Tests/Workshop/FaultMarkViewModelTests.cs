@@ -300,7 +300,7 @@ public sealed class FaultMarkViewModelTests
         await _marking.Hover(0.9, 0.9, Token);
 
         Assert.Equal(asked, _page.Asked.Count);
-        Assert.Equal("(0.300000, 0.500000)", _page.Asked[0]);
+        Assert.Equal(["(0.500000, 0.500000)", "(0.300000, 0.500000)"], _page.Asked[..2], StringComparer.Ordinal);   // the first one learns which view the page shows
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public sealed class FaultMarkViewModelTests
         first.SetResult(null);
         await looking;
 
-        Assert.Equal(["(0.100000, 0.100000)", "(0.300000, 0.300000)"], _page.Asked, StringComparer.Ordinal);
+        Assert.Equal(["(0.100000, 0.100000)", "(0.300000, 0.300000)"], _page.Asked[1..], StringComparer.Ordinal);
     }
 
     [Fact]

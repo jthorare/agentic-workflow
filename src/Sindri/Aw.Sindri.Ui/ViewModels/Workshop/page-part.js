@@ -1,11 +1,14 @@
 // Names the part of a page under a point. It only reads: it changes nothing on the page, adds no listener and sends no event, so the page can't notice it.
 // The app calls it with the point as fractions of the window (0 to 1) and gets one JSON text back, or "null".
+// With a third number it names the part with that number among those in view, for the keyboard. It counts round: after the last comes the first.
 // It never reads what a person typed: no field's value, no text of an editable area. The one exception is the caption of a submit, reset or plain button input.
-(function (across, down) {
+(function (across, down, number) {
   'use strict';
   var LIMIT = 2000;
   var NODES = 400;
   var ACTS = 'a[href],button,input,select,textarea,summary,label,[contenteditable=""],[contenteditable="true"],[role="button"],[role="link"],[role="menuitem"],[role="tab"],[role="checkbox"],[role="radio"],[role="switch"],[role="option"]';
+  var STOPS = ACTS.replace(',label', '') + ',h1,h2,h3,h4,h5,h6,img,[data-testid],[data-test-id],[data-test],[data-cy],[data-qa]';
+  var MOST = 2000;
   var ITEMS = 'li,tr,[role="listitem"],[role="row"],[role="option"],[role="menuitem"]';
   var TYPED = 'input,select,textarea,[contenteditable=""],[contenteditable="true"]';
   var TEST_IDS = ['data-testid', 'data-test-id', 'data-test', 'data-cy', 'data-qa'];
@@ -78,6 +81,32 @@
     return label || attr(element, 'alt') || attr(element, 'placeholder') || attr(element, 'title') || attr(element, 'name');
   }
 
+  // A part in view, whose middle shows: not one that a list or a window above it hides.
+  function stands(element, wide, high) {
+    var box = element.getBoundingClientRect();
+    var left = Math.max(box.left, 0), right = Math.min(box.right, wide), top = Math.max(box.top, 0), bottom = Math.min(box.bottom, high);
+    if (right - left < 1 || bottom - top < 1) { return false; }
+    var style = styleOf(element);
+    if (style.visibility === 'hidden') { return false; }
+    var x = (left + right) / 2, y = (top + bottom) / 2, hit = document.elementFromPoint(x, y);
+    return !!hit && (element === hit || element.contains(hit) || disabledAt(hit, x, y) === element);
+  }
+
+  function numbered(wide, high) {
+    var all = document.querySelectorAll(STOPS), parts = [];
+    for (var i = 0; i < all.length && i < MOST; i++) {
+      if (stands(all[i], wide, high)) { parts.push(all[i]); }
+    }
+    return parts.length ? parts[((number % parts.length) + parts.length) % parts.length] : null;
+  }
+
+  // The view of a page that changes without loading, as a number: its address stays on the page.
+  function viewOf() {
+    var address = window.location.pathname + window.location.hash, sum = 7;
+    for (var i = 0; i < address.length && i < LIMIT; i++) { sum = (sum * 31 + address.charCodeAt(i)) % 99991; }
+    return 0;
+  }
+
   function nameOf(element) {
     var given = attr(element, 'aria-label').trim() || labelled(element);
     if (given) { return given; }
@@ -125,8 +154,10 @@
   try {
     var wide = window.innerWidth, high = window.innerHeight;
     var x = across * wide, y = down * high, left = 0, top = 0;
-    var hit = deepest(document, x, y);
-    for (var inside = hit && frameDocument(hit), depth = 0; inside && depth < 5; inside = frameDocument(hit), depth++) {
+    var chosen = null;
+    if (typeof number === 'number' && !chosen) { return 'null'; }
+    var hit = chosen || deepest(document, x, y);
+    for (var inside = hit && !chosen && frameDocument(hit), depth = 0; inside && depth < 5; inside = frameDocument(hit), depth++) {
       var frame = hit.getBoundingClientRect();
       left += frame.left + hit.clientLeft;
       top += frame.top + hit.clientTop;
@@ -136,7 +167,7 @@
     }
     if (!hit) { return 'null'; }
 
-    var part = disabledAt(hit, x - left, y - top) || hit.closest(ACTS) || hit.closest('svg') || hit;
+    var part = chosen || disabledAt(hit, x - left, y - top) || hit.closest(ACTS) || hit.closest('svg') || hit;
     var box = part.getBoundingClientRect(), place = placeOf(part);
     return JSON.stringify({
       tag: cut(part.tagName).toLowerCase(),
@@ -151,7 +182,7 @@
       items: place.items,
       path: cut(window.location.pathname),
       left: (box.left + left) / wide, top: (box.top + top) / high, width: box.width / wide, height: box.height / high,
-      windowWidth: wide, windowHeight: high
+      windowWidth: wide, windowHeight: high, view: viewOf()
     });
   } catch (e) {
     return 'null';

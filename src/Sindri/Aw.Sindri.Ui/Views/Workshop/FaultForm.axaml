@@ -11,6 +11,8 @@
             controls:BusyButton.KeyHint="Esc" IsVisible="{Binding IsMarking}" AutomationProperties.Name="{x:Static vm:Labels.FaultMarkStop}" />
     <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.FaultMarkHint}" IsVisible="{Binding ShowsHint}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
 
+    <TextBlock x:Name="FaultNear" Classes="mono" Text="{Binding Near}" IsVisible="{Binding HasNear}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
     <StackPanel x:Name="FaultFields" Spacing="{StaticResource Space.XS}" IsVisible="{Binding HasPart}">
       <TextBlock x:Name="FaultPart" Classes="mono" Text="{Binding PartText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
       <!-- Enter sends, Shift and Enter makes a line: the form takes the keys before the box does -->
@@ -36,8 +38,8 @@
         <ComboBox x:Name="FaultTargets" HorizontalAlignment="Stretch" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target, Mode=TwoWay}" AutomationProperties.Name="{x:Static vm:Labels.FaultTargetLabel}" />
       </StackPanel>
       <WrapPanel ItemSpacing="{StaticResource Space.XS}" LineSpacing="{StaticResource Space.XS}">
-        <controls:BusyButton x:Name="FaultSend" Classes="main" Margin="0" Content="{Binding SendLabel}" IsBusy="{Binding IsSending}" IsEnabled="{Binding CanPress}" Click="OnSend" AutomationProperties.Name="{Binding SendLabel}" />
-        <Button x:Name="FaultAddOnly" Classes="plain" Margin="0" Content="{x:Static vm:Labels.FaultAddOnly}" IsVisible="{Binding MakesCard}" IsEnabled="{Binding CanSend}" Click="OnAddOnly" AutomationProperties.Name="{x:Static vm:Labels.FaultAddOnly}" />
+        <controls:BusyButton x:Name="FaultSend" Classes="main" Margin="0" Content="{Binding SendLabel}" IsBusy="{Binding IsStarting}" IsEnabled="{Binding CanStart}" Click="OnSend" AutomationProperties.Name="{Binding SendLabel}" />
+        <controls:BusyButton x:Name="FaultAddOnly" Classes="plain" Margin="0" Content="{x:Static vm:Labels.FaultAddOnly}" IsVisible="{Binding MakesCard}" IsBusy="{Binding IsAdding}" IsEnabled="{Binding CanAdd}" Click="OnAddOnly" AutomationProperties.Name="{x:Static vm:Labels.FaultAddOnly}" />
       </WrapPanel>
     </StackPanel>
 
