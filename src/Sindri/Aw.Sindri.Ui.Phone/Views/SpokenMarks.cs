@@ -10,8 +10,9 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// <summary>
 /// Speaks the texts of one view that are marked with <c>AutomationProperties.LiveSetting</c>, when what they show changes. Avalonia 12.1.6 on iOS reads no
 /// such mark. Silent are: a page in its first second, a text that is hidden or off the screen, everything behind the cover, and words that a marked text
-/// showed at the last look, as a row that is made anew does. An assertive text that changes while its page opens is spoken after, if it still stands. A text of
-/// class <c>on-change</c> is quiet when it comes with its words.
+/// showed at the last look, as a row that is made anew does. What stands at a page's first look is recorded as seen. An assertive text that changes after that
+/// look, in the page's first second, is spoken after it, if it still stands. A new text on a Needs You card is quiet when its row did not show at the last look,
+/// and one of class <c>on-change</c> is quiet whenever it comes with its words.
 /// </summary>
 /// <param name="view">The view.</param>
 /// <param name="voice">What speaks.</param>
@@ -26,6 +27,8 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
 
     private readonly ConditionalWeakTable<UserControl, Mark> _pages = [];
     private HashSet<string> _showing = new(StringComparer.Ordinal);
+    private HashSet<string> _rows = new(StringComparer.Ordinal);
+    private int _looks;
     private bool _again;
 
     /// <summary>Notes every text that gets a mark from now on. Only texts: what a person types is never read.</summary>
@@ -50,7 +53,9 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
             return;
         }
 
+        _looks++;
         var now = voice.Clock.GetUtcNow();
+        var rows = new HashSet<string>(StringComparer.Ordinal);
         var showing = new HashSet<string>(StringComparer.Ordinal);
         List<(string Words, bool Urgent)> news = [];
         foreach (var (text, mark) in _marked)
@@ -59,13 +64,13 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
             {
                 (mark.Words, mark.Of) = (null, Mark.Nobody);
             }
-            else if (See(text, mark, IsSettled(text, now), showing) is { } heard)
+            else if (See(text, mark, AgeOfPage(text, now), showing, rows) is { } heard)
             {
                 news.Add(heard);
             }
         }
 
-        _showing = showing;
+        (_showing, _rows) = (showing, rows);
         foreach (var (words, urgent) in news.OrderByDescending(static one => one.Urgent))
         {
             voice.SayMarked(words, urgent);
@@ -73,17 +78,22 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
     }
 
     // What one text of the view has to say now, or null.
-    private (string Words, bool Urgent)? See(TextBlock text, Mark mark, bool settled, HashSet<string> showing)
+    private (string Words, bool Urgent)? See(TextBlock text, Mark mark, Age page, HashSet<string> showing, HashSet<string> rows)
     {
         var words = Shows(text);
         var urgent = AutomationProperties.GetLiveSetting(text) == AutomationLiveSetting.Assertive;
         var old = IsOld(text, mark);
-        if (IsKeptBack(mark, words, urgent, opening: !settled && !old))
+        if (text.DataContext is NeedsYouCard card)
+        {
+            _ = rows.Add(card.Id);
+        }
+
+        if (IsKeptBack(mark, words, urgent, opening: page == Age.Opening && !old))
         {
             return null;
         }
 
-        var say = settled && !old && IsNew(words, mark) && IsOnScreen(text);
+        var say = page == Age.Open && !old && IsNew(words, mark) && IsOnScreen(text);
         var first = words is not null && showing.Add(words);
         mark.Words = words;
         return say && first ? (words!, urgent) : null;
@@ -104,12 +114,12 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         return true;
     }
 
-    // why: picking a card shows the refusal it already had, and the person only opened it
-    private static bool IsOld(TextBlock text, Mark mark)
+    // why: picking a card shows what it already had, and the person only opened it. A changed question comes on a new card too, under a row that showed.
+    private bool IsOld(TextBlock text, Mark mark)
     {
-        var old = !ReferenceEquals(mark.Of, text.DataContext) && text.Classes.Contains("on-change");
+        var comes = !ReferenceEquals(mark.Of, text.DataContext);
         mark.Of = text.DataContext;
-        return old;
+        return comes && (text.Classes.Contains("on-change") || (text.DataContext is NeedsYouCard card && !_rows.Contains(card.Id)));
     }
 
     private async Task LookAgain()
@@ -129,26 +139,39 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
 
     private bool IsOnScreen(TextBlock text) => text.TranslatePoint(default, view) is { } at && new Rect(at, text.Bounds.Size).Intersects(new Rect(view.Bounds.Size));
 
-    // False while the page around the text is only being opened.
-    private bool IsSettled(TextBlock text, DateTimeOffset now)
+    // How long the page around the text has been up.
+    private Age AgeOfPage(TextBlock text, DateTimeOffset now)
     {
         if (text.FindAncestorOfType<UserControl>() is not { } page)
         {
-            return true;
+            return Age.Open;
         }
 
         if (!page.IsEffectivelyVisible)
         {
             _ = _pages.Remove(page);
-            return false;
+            return Age.New;
         }
 
         if (!_pages.TryGetValue(page, out var opened))
         {
-            _pages.Add(page, opened = new Mark { At = now });
+            _pages.Add(page, opened = new Mark { At = now, Look = _looks });
         }
 
-        return now - opened.At >= _opening;
+        if (opened.Look == _looks)
+        {
+            return Age.New;
+        }
+
+        return now - opened.At >= _opening ? Age.Open : Age.Opening;
+    }
+
+    // New at its first look, then opening for a second.
+    private enum Age
+    {
+        New,
+        Opening,
+        Open,
     }
 
     private sealed class Mark
@@ -161,5 +184,7 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         internal string? Words { get; set; }
 
         internal DateTimeOffset At { get; init; }
+
+        internal int Look { get; init; }
     }
 }

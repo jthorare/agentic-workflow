@@ -19,7 +19,7 @@
                 </Grid>
                 <StackPanel Classes="keep" Spacing="6" IsVisible="{Binding TakesReply}">
                   <TextBox Classes="phone" Padding="12,8" MaxHeight="120" Text="{Binding Draft.Text}" PlaceholderText="Your answer" TextWrapping="Wrap" AutomationProperties.Name="{Binding BoxName}" />
-                  <TextBlock Classes="phone-problem on-change" Margin="0" Text="{Binding Draft.Note}" TextWrapping="Wrap" IsVisible="{Binding Draft.Changed}" AutomationProperties.LiveSetting="Assertive" />
+                  <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Draft.Note}" TextWrapping="Wrap" IsVisible="{Binding Draft.Changed}" AutomationProperties.LiveSetting="Assertive" />
                   <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Send answer" Command="{Binding SendReply}" IsEnabled="{Binding Draft.CanSend}" />
                 </StackPanel>
                 <ItemsControl ItemsSource="{Binding Choices}" ItemsPanel="{x:Static v:NeedsYouView.Answers}">
