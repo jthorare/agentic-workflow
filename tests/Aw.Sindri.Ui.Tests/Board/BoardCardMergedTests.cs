@@ -119,6 +119,19 @@ public sealed class BoardCardMergedTests
     }
 
     [Fact]
+    public void A_refused_resume_leaves_done_on_the_button_with_the_arrow_and_no_resume_in_the_menu()
+    {
+        var refused = new CardSeatRefusalView("SND-WAKE-008", "An earlier message to this card may not have arrived.", "Release it first.");
+
+        var card = Card(Merged("In Progress") with { AgentEnded = true, ResumeRefusal = refused });
+
+        Assert.True(card.ShowsResumeRefusal);
+        Assert.Equal(("Move to Done", true), (card.PrimaryQuickActionLabel, card.CanRunPrimaryQuickAction));
+        Assert.Equal("▾", card.ColumnMenuText);
+        Assert.DoesNotContain(card.QuickActionMenuItems, static a => a is null || a.Kind == BoardCardQuickActionKind.Wake);
+    }
+
+    [Fact]
     public void A_columns_workflow_leaves_done_on_the_button_and_the_run_in_the_menu()
     {
         foreach (var column in _unfinished)
