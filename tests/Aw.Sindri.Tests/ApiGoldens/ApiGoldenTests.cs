@@ -128,6 +128,7 @@ public sealed class ApiGoldenTests
     private static readonly HashSet<string> _refusedSlugs = new(StringComparer.Ordinal)
     {
         "remote-pair-codes",   // why: these sessions don't send this start's token, so they can't be told from a sandboxed one: SND-AUTH-002 (issue 5561)
+        "instructions",   // why: only the owner writes a text; the golden writes are the owner's (issue 6089)
         "remote",   // why: the same for reading who may connect
         "sessions-id-last-message",   // why: only the owner reads what an ended session said (issue 7009)
         "workflow-runs-run-last-message",   // why: a session reads the steps of its own repo only, and these sessions name none (issue 6762)

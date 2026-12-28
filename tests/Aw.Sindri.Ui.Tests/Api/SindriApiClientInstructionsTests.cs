@@ -40,7 +40,20 @@ public sealed class SindriApiClientInstructionsTests
         Assert.Equal(4, written.Value.Characters);
     }
 
-    private sealed class Canned(string answer) : HttpMessageHandler
+    [Fact]
+    public async Task The_three_answers_Sindri_serves_are_read()
+    {
+        var read = await Client(new Canned(RouteAnswer.Api("instructions", "read").Body)).StandingInstructions(_api, board: null, Token);
+        var written = await Client(new Canned(RouteAnswer.Api("instructions", "written").Body)).SetStandingInstructions(_api, new StandingTextBody("One."), Token);
+        var stale = await Client(new Canned(RouteAnswer.Problem("instructions", "stale").Body, HttpStatusCode.Conflict))
+            .SetStandingInstructions(_api, new StandingTextBody("One.", BaseVersion: "0"), Token);
+
+        Assert.Equal(("67ae509e29558360", "e3b0c44298fc1c14"), (read.Value.AllVersion, read.Value.BoardVersion));
+        Assert.Equal("67ae509e29558360", written.Value.Version);
+        Assert.Equal(("Write plain English.", "67ae509e29558360"), StandingRefusal.Of(stale.Error));
+    }
+
+    private sealed class Canned(string answer, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         public string Seen { get; private set; } = string.Empty;
 
@@ -50,7 +63,7 @@ public sealed class SindriApiClientInstructionsTests
         {
             Seen = request.RequestUri!.PathAndQuery; // why: HttpClient always sets the URI
             Body = request.Content is { } content ? await content.ReadAsStringAsync(cancellationToken) : string.Empty;
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
+            return new HttpResponseMessage(status) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
         }
     }
 }

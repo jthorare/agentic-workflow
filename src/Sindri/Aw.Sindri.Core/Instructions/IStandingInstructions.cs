@@ -15,7 +15,8 @@ public interface IStandingInstructions
     /// <summary>Replaces one text.</summary>
     /// <param name="board">The board whose text it is, or null for the general one.</param>
     /// <param name="text">The new text; empty takes it away.</param>
+    /// <param name="baseVersion">The version of the text the new one was made from (<see cref="StandingTexts.VersionOf"/>), or null to replace whatever is there.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>Nothing, or why it could not be written.</returns>
-    public ValueTask<Result<Unit>> Write(BoardId? board, string text, CancellationToken cancellationToken);
+    /// <returns>Nothing, or why it was not written: <see cref="StandingTexts.Stale"/> when the stored text has another version. The compare and the write are one step.</returns>
+    public ValueTask<Result<Unit>> Write(BoardId? board, string text, string? baseVersion, CancellationToken cancellationToken);
 }

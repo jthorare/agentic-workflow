@@ -37,6 +37,8 @@ internal sealed class GetStandingInstructionsService(IViewReader views, IStandin
         }
 
         var read = await store.Read(board, cancellationToken).ConfigureAwait(false);
-        return read.IsError ? read.Error : new GetStandingInstructionsResponse(read.Value.All, read.Value.Board);
+        return read.IsError
+            ? read.Error
+            : new GetStandingInstructionsResponse(read.Value.All, read.Value.Board, StandingTexts.VersionOf(read.Value.All), StandingTexts.VersionOf(read.Value.Board));
     }
 }

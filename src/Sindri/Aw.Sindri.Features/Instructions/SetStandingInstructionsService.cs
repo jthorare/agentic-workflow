@@ -34,8 +34,8 @@ internal sealed class SetStandingInstructionsService(ICallerContextAccessor call
             return board.Error;
         }
 
-        var written = await store.Write(board.Value.Id, text, cancellationToken).ConfigureAwait(false);
-        return written.IsError ? written.Error : new SetStandingInstructionsResponse(request.Board, text.Length);
+        var written = await store.Write(board.Value.Id, text, request.BaseVersion, cancellationToken).ConfigureAwait(false);
+        return written.IsError ? written.Error : new SetStandingInstructionsResponse(request.Board, text.Length, StandingTexts.VersionOf(text));
     }
 
     // the board the text is for; no id is the general text
