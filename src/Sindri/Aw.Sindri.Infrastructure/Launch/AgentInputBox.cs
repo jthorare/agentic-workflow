@@ -7,6 +7,7 @@ internal static partial class AgentInputBox
 {
     private const int ProbeLength = 30;
     private const char Rule = '─';
+    private const char Corner = '╰';
     private const char Command = '!';
 
     /// <summary>Whether the box still holds <paramref name="line"/>.</summary>
@@ -98,7 +99,7 @@ internal static partial class AgentInputBox
 
     private static int LowestMark(string[] rows) => Array.FindLastIndex(rows, static row => IsPrompt(row.TrimStart(' ', '\u2502')));
 
-    // The rows from the mark on hold the whole text and nothing else, and no numbered row stands right above it or anywhere below it.
+    // The rows from the mark on hold the whole text and nothing else, no numbered row stands right above it or anywhere below it, and the box ends below it.
     private static bool IsTyped(string[] rows, int at, string typed)
     {
         var shown = Unframed(rows[at])[1..];
@@ -108,8 +109,13 @@ internal static partial class AgentInputBox
             shown += Unframed(rows[next++]);
         }
 
-        return string.Equals(shown, typed, StringComparison.Ordinal) && !(at > 0 && NumberedRow.IsMatch(rows[at - 1])) && !rows.Skip(next).Any(NumberedRow.IsMatch);
+        return string.Equals(shown, typed, StringComparison.Ordinal) && !(at > 0 && NumberedRow.IsMatch(rows[at - 1])) && !rows.Skip(next).Any(NumberedRow.IsMatch) && BoxEnds(rows[next..]);
     }
+
+    // why: a list whose other options are off the screen has nothing below its mark, or the rest of the option. A box has its frame there, or a blank row and a footer.
+    // What the footer says is not asked: Codex changes it while text stands in the box (issue 7127).
+    private static bool BoxEnds(string[] below) =>
+        below.Length > 0 && (below[0].TrimStart() is [Rule or Corner, ..] || (string.IsNullOrWhiteSpace(below[0]) && below.Any(static row => !string.IsNullOrWhiteSpace(row))));
 
     private static string Unframed(string text) => Squeeze(text).Replace("\u2502", string.Empty, StringComparison.Ordinal);
 

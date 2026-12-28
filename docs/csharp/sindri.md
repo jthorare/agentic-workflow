@@ -1635,7 +1635,7 @@ Before Sindri types a line to Claude Code, it reads the screen (issue 7089). The
 
 1. A draft in the input box stops the send. Sindri types nothing, says so and leaves the draft alone. A prompt that Claude only suggests, in dim text, is no draft.
 2. The prompt can use vim keys. In visual mode Sindri presses Escape, but only when the agent has reported the end of its turn, because Escape stops a running turn. Without that report, and for the Mate, it types nothing and says so. Then it types `i` where no `-- INSERT --` shows, and takes the letter out again when it was text.
-3. Sindri types the line and looks for it in the input box. When the line isn't there, Sindri presses no Enter and the delivery is unknown.
+3. Sindri types the line and looks for it in the input box. When the line isn't there, Sindri presses no Enter and the delivery is unknown. In a prompt without a frame, a line that starts with a number looks like a marked option of a question. It gets Enter only when a footer stands below it.
 4. After Enter the line must be gone from the box. Only then the message is `delivered`.
 
 When a delivered message begins no turn, the card's next message goes in after 30 seconds, once the input box shows and is empty.
