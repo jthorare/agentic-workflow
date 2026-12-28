@@ -15,9 +15,37 @@ public sealed class AgentPicker(IAgentCatalog catalog, IStartChecks checks, IApp
     /// <returns>The agent and the ones passed over; SND-LAUNCH-003 with each reason when none can start.</returns>
     public async ValueTask<Result<AgentPick>> First(CancellationToken cancellationToken)
     {
-        _ = (catalog, checks, profile);
-        await Task.CompletedTask.ConfigureAwait(false);
-        throw new NotSupportedException();
+        var usable = await Usable(AgentOrder.Agents, cancellationToken).ConfigureAwait(false);
+        if (usable.IsError)
+        {
+            return usable.Error;
+        }
+
+        List<AgentSkip> skipped = [];
+        foreach (var agent in usable.Value)
+        {
+            if (await Lacks(agent, cancellationToken).ConfigureAwait(false) is not { } reason)
+            {
+                return new AgentPick(agent, skipped);
+            }
+
+            skipped.Add(new AgentSkip(agent, reason));
+        }
+
+        return SindriErrors.LaunchAgentMissing.With(skipped.Count == 0
+            ? $"{AgentUse.Key} lists no agent that Sindri starts on its own (fix: add one of {string.Join(", ", AgentOrder.Agents.Select(static a => a.Value))})"
+            : $"no agent can start here: {AgentSkip.List(skipped)} (fix: install one or sign in; {AgentUse.Key} says which agents this computer may use)");
+    }
+
+    private async ValueTask<string?> Lacks(AgentId agent, CancellationToken cancellationToken)
+    {
+        if (catalog.Resolve(agent) is not { } entry)
+        {
+            return "not installed";
+        }
+
+        var ready = await checks.Agent(entry, cancellationToken).ConfigureAwait(false);
+        return ready.Installed ? ready.SignedIn ? null : "not signed in" : "not installed";
     }
 
     /// <summary>Which of <paramref name="agents"/> this computer may use, in the order given.</summary>
@@ -26,7 +54,8 @@ public sealed class AgentPicker(IAgentCatalog catalog, IStartChecks checks, IApp
     /// <returns>The ones that 'workflow.agent.use' lists, or all without the key.</returns>
     public async ValueTask<Result<IReadOnlyList<AgentId>>> Usable(IReadOnlyList<AgentId> agents, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask.ConfigureAwait(false);
-        throw new NotSupportedException();
+        ArgumentNullException.ThrowIfNull(agents);
+        var latest = await profile.Latest(cancellationToken).ConfigureAwait(false);
+        return latest.IsError ? latest.Error : agents.Where(a => AgentUse.Allows(latest.Value?.Profile, a)).ToList();
     }
 }

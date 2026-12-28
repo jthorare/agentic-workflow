@@ -19,12 +19,14 @@ public static class AgentUse
     /// <param name="agent">The agent.</param>
     /// <returns>True when it is in the list or there is no list.</returns>
     public static bool Allows(SindriProfile? profile, AgentId agent) =>
-        throw new NotSupportedException();
+        Names(profile?.Workflow?.Agent?.Use) is not { } names || names.Contains(agent.Value, StringComparer.Ordinal);
 
     /// <summary>Why <paramref name="agent"/> can't start on this computer.</summary>
     /// <param name="profile">The live profile, or null when there is none.</param>
     /// <param name="agent">The agent.</param>
     /// <returns>SND-LAUNCH-003 naming the key and the fix, or null when the agent is allowed.</returns>
     public static Error? Refusal(SindriProfile? profile, AgentId agent) =>
-        throw new NotSupportedException();
+        Allows(profile, agent)
+            ? null
+            : SindriErrors.LaunchAgentMissing.With($"this computer may not use {AgentOrder.Name(agent)}: {Key} is '{profile?.Workflow?.Agent?.Use}' (fix: add {agent.Value} to {Key}, or pick another agent)");
 }

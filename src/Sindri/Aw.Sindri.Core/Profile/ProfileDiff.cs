@@ -250,7 +250,8 @@ public static partial class ProfileDiff
             .Concat(Ordered(agent?.Cap).Select(static p => ($"workflow.agent.cap.{p.Key}", (string?)p.Value)))
             .Append(("workflow.agent.pick", agent?.Pick))
             .Append(("workflow.agent.minFreeMemory", agent?.MinFreeMemory))
-            .Append(("workflow.agent.switchOnLimit", agent?.SwitchOnLimit));
+            .Append(("workflow.agent.switchOnLimit", agent?.SwitchOnLimit))
+            .Append((AgentUse.Key, agent?.Use));
 
     private static IEnumerable<KeyValuePair<string, T>> Ordered<T>(IReadOnlyDictionary<string, T>? map) =>
         (map ?? new Dictionary<string, T>(StringComparer.Ordinal)).OrderBy(static p => p.Key, StringComparer.Ordinal);

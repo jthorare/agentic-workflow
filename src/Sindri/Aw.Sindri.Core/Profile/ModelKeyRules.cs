@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Profile;
 
-/// <summary>The checks on 'workflow.agent.models', 'pin', 'cap' and 'pick' (model-pick spec §8).</summary>
+/// <summary>The checks on 'workflow.agent.models', 'pin', 'cap', 'pick' and 'use' (model-pick spec §8).</summary>
 public static partial class ModelKeyRules
 {
     private const string IdHint = "letters, digits, '.', '_' or '-', 1 to 64 characters";
@@ -16,7 +16,7 @@ public static partial class ModelKeyRules
     /// <param name="agent">The 'workflow.agent' block, or null.</param>
     /// <returns>SND-PROFILE-002 naming the key path, or null.</returns>
     public static Error? Shape(WorkflowAgentSettings? agent) =>
-        agent is null ? null : PickShape(agent.Pick) ?? SwitchShape(agent.SwitchOnLimit) ?? ModelsShape(agent.Models) ?? PinShape(agent.Pin) ?? CapShape(agent.Cap) ?? MemoryShape(agent.MinFreeMemory);
+        agent is null ? null : PickShape(agent.Pick) ?? SwitchShape(agent.SwitchOnLimit) ?? ModelsShape(agent.Models) ?? PinShape(agent.Pin) ?? CapShape(agent.Cap) ?? MemoryShape(agent.MinFreeMemory) ?? UseShape(agent.Use);
 
     /// <summary>The checks that need the box: agent ids against the catalog and pin states against the recipes, plus 'default' being in 'list'.</summary>
     /// <param name="agent">The 'workflow.agent' block, or null.</param>
@@ -24,7 +24,7 @@ public static partial class ModelKeyRules
     /// <param name="states">The states of the embedded and approved recipes, or null to skip the state check.</param>
     /// <returns>SND-MODEL-001 with the nearest id, or null.</returns>
     public static Error? Check(WorkflowAgentSettings? agent, IReadOnlyCollection<AgentId>? agentIds, IReadOnlyList<RecipeStateRef>? states) =>
-        agent is null ? null : ModelsCheck(agent.Models, agentIds) ?? PinCheck(agent.Pin, agentIds, states) ?? CapCheck(agent.Cap, agentIds);
+        agent is null ? null : ModelsCheck(agent.Models, agentIds) ?? PinCheck(agent.Pin, agentIds, states) ?? CapCheck(agent.Cap, agentIds) ?? UseCheck(agent.Use, agentIds);
 
     /// <summary>What each pin and cap matches, one line each: 'pin claude-code/questions = haiku: matches workflow.scoping state questions, workflow.design state questions'.</summary>
     /// <param name="agent">The 'workflow.agent' block, or null.</param>
@@ -72,6 +72,14 @@ public static partial class ModelKeyRules
 
     private static Error? MemoryShape(string? value) =>
         value is null || string.Equals(value, "0", StringComparison.Ordinal) || SandboxRules.Size.IsMatch(value) ? null : Invalid("workflow.agent.minFreeMemory", $"'{value}' is not a size such as 2GiB, or 0");
+
+    private static Error? UseShape(string? use) =>
+        AgentUse.Names(use)?.FirstOrDefault(static n => !AgentId.TryParse(n, provider: null, out _)) is { } bad
+            ? Invalid(AgentUse.Key, $"'{bad}' is not an agent id: write agent names with commas between them, such as antigravity, claude-code, codex")
+            : null;
+
+    private static Error? UseCheck(string? use, IReadOnlyCollection<AgentId>? agentIds) =>
+        AgentUse.Names(use)?.Select(n => AgentProblem(AgentUse.Key, n, agentIds)).FirstOrDefault(static e => e is not null);
 
     private static Error? SwitchShape(string? value) =>
         value is null || string.Equals(value, WorkflowAgentSettings.On, StringComparison.Ordinal) || string.Equals(value, WorkflowAgentSettings.Off, StringComparison.Ordinal) ? null : Invalid("workflow.agent.switchOnLimit", $"'{value}' is not on or off");

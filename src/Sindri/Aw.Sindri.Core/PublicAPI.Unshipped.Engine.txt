@@ -919,5 +919,5 @@ Aw.Sindri.Core.Profile.WorkflowAgentSettings.Use.get -> string?
 Aw.Sindri.Core.Profile.WorkflowAgentSettings.Use.init -> void
 Aw.Sindri.Core.Launches.AgentPicker
 Aw.Sindri.Core.Launches.AgentPicker.AgentPicker(Aw.Sindri.Core.Launch.IAgentCatalog! catalog, Aw.Sindri.Core.Launch.IStartChecks! checks, Aw.Sindri.Core.Profile.IApprovedProfile! profile) -> void
-Aw.Sindri.Core.Launches.AgentPicker.First(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launches.AgentPick!>>
-Aw.Sindri.Core.Launches.AgentPicker.Usable(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentId>! agents, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentId>!>>
+Aw.Sindri.Core.Launches.AgentPicker.First(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launches.AgentPick!>!>
+Aw.Sindri.Core.Launches.AgentPicker.Usable(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentId>! agents, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentId>!>!>
