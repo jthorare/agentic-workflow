@@ -25,6 +25,25 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
         LinearWritePipeline.Live(scope, settings => reads.Project(settings, projectId, cancellationToken), Missing(projectId));
 
     /// <inheritdoc />
+    public async ValueTask<Result<LinearTeamProjects>> TeamProjects(string team, ContextScope scope, CancellationToken cancellationToken)
+    {
+        var listed = await LinearWritePipeline.Live(scope, linear => reads.TeamProjects(linear, team, cancellationToken), $"{team} isn't one of your Linear teams.").ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var settings = LinearWritePipeline.Read(scope);
+        var made = settings.IsError ? settings.Error : scrubbers.For(settings.Value.ExtraPatterns);
+        if (made.IsError)
+        {
+            return made.Error;
+        }
+
+        return listed.Value with { Projects = [.. listed.Value.Projects.Select(p => Cleaned(p, made.Value))] };
+    }
+
+    /// <inheritdoc />
     public Result<LinearProjectView> AsStored(LinearProjectView live, ContextScope scope)
     {
         ArgumentNullException.ThrowIfNull(live);
@@ -130,6 +149,13 @@ internal sealed class ContextLinearProjectWrites(ILinearProjectWrites writes, IL
 
         var project = LinearWritePipeline.Resolve(await reads.Project(settings.Value, projectId, cancellationToken).ConfigureAwait(false), Missing(projectId));
         return project.IsError ? project.Error : (settings.Value, project.Value);
+    }
+
+    private static LinearTeamProject Cleaned(LinearTeamProject project, Scrubbers clean)
+    {
+        var key = LinearRecordKeys.Project(project.Id)?.Value ?? project.Id.Value;
+        var lead = project.LeadName is { } name ? RecordBatches.Stored(name, description: null, key, clean).Name : null;
+        return project with { Name = RecordBatches.Stored(project.Name, description: null, key, clean).Name, LeadName = lead };
     }
 
     private static string Missing(ExternalId projectId) => $"No Linear project {projectId.Value} in your teams (deleted, or moved).";
