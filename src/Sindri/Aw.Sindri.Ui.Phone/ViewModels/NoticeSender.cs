@@ -17,6 +17,9 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
     private readonly HashSet<ComputerId> _up = [];
     private readonly Dictionary<ComputerId, NoticeFault> _faults = [];
 
+    // The removal that turned a switch off, which alone may turn it back on. A tap takes the mark away, and a newer removal puts its own in its place.
+    private readonly Dictionary<ComputerId, object> _offBy = [];
+
     /// <summary>Gets or sets who is told that a switch, or what a computer holds, may have changed.</summary>
     internal Action? Listener { get; set; }
 
@@ -58,6 +61,7 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
 
         var on = !saved.WantsNotices;
         book.NoteWanted(id, on);
+        _ = _offBy.Remove(id);
         _ = _faults.Remove(id);
         Listener?.Invoke();
         if (on)
@@ -100,9 +104,16 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
     /// The computer is to leave the list: its switch goes off and it is told to forget the address. It waits a few seconds, not for every call before it.
     /// </summary>
     /// <param name="id">Which computer.</param>
+    /// <param name="removal">Stands for the removal; give it to <see cref="Restore"/>.</param>
     /// <returns>False when it is connected and may still hold the address.</returns>
-    internal async Task<bool> Forget(ComputerId id)
+    internal async Task<bool> Forget(ComputerId id, object removal)
     {
+        // A mark that is there says that an earlier removal turned it off, and the person has not touched it since.
+        if (book.Find(id)?.WantsNotices == true || _offBy.ContainsKey(id))
+        {
+            _offBy[id] = removal;
+        }
+
         book.NoteWanted(id, wanted: false);
         try
         {
@@ -116,14 +127,25 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
         return session.StateOf(id).Phase != LinkPhase.Connected || book.Find(id)?.MayHoldAddress != true;
     }
 
-    /// <summary>The computer stays after all: its switch goes back on.</summary>
+    /// <summary>The computer stays after all: a switch that this removal turned off goes back on.</summary>
     /// <param name="id">Which computer.</param>
-    internal void Restore(ComputerId id)
+    /// <param name="removal">What <see cref="Forget"/> was given.</param>
+    internal void Restore(ComputerId id, object removal)
     {
+        if (!_offBy.TryGetValue(id, out var by) || by != removal)
+        {
+            return;
+        }
+
+        _ = _offBy.Remove(id);
         book.NoteWanted(id, wanted: true);
         _ = Queue(id);
         Listener?.Invoke();
     }
+
+    /// <summary>The computer left the list.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void Gone(ComputerId id) => _ = _offBy.Remove(id);
 
     // One call after another, so that a late "here it is" can't follow a "forget it".
     private Task Queue(ComputerId id) => Settled = After(Settled, id);

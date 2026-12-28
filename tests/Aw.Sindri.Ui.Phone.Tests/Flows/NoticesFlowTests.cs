@@ -304,7 +304,7 @@ public sealed class NoticesFlowTests
         var page = await _rig.TurnOnWhileConnected();
 
         var saved = Encoding.UTF8.GetString(PhoneStorage.Write(Phone.Store.Data));
-        var shown = string.Join('\n', page.Rows.Select(static r => r.ToString()));
+        var shown = string.Join('\n', page.Rows.Select(static r => r.Name + r.Line));
         Assert.DoesNotContain(FakePhoneNotices.First, saved + Phone.Everything() + shown, StringComparison.Ordinal);
         Assert.Equal("PushAddress", new PushAddress(FakePhoneNotices.First, "sandbox").ToString());
     });

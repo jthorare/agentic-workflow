@@ -117,9 +117,9 @@ internal static class PhoneFixtures
         var page = new NoticesViewModel(Wait, Skip, Skip);
         NoticeRow[] rows =
         [
-            new("studio-mac", "Tells this phone when a question waits", IsOn: true, Nothing()),
-            new("work laptop", "Turned on at the next connect", IsOn: true, Nothing()),
-            new("build-box", "Its Sindri is too old for notifications. Update Sindri on it.", IsOn: false, Nothing()),
+            new(ComputerId.Create("studio-mac").Value, "studio-mac", "Tells this phone when a question waits", isOn: true, Nothing()),
+            new(ComputerId.Create("work-laptop").Value, "work laptop", "Turned on at the next connect", isOn: true, Nothing()),
+            new(ComputerId.Create("build-box").Value, "build-box", "Its Sindri is too old for notifications. Update Sindri on it.", isOn: false, Nothing()),
         ];
         page.Show(refused, rows, canTryAgain: true);
         return page;
