@@ -65,7 +65,7 @@ public sealed class PhoneWallLargestTextTests
         var name = wall.Area(label);
         var chat = wall.Area(Assert.Single(wall.Buttons("Chat with " + label.Text)));
 
-        Assert.True(chat is { Width: >= 44, Height: >= 44 } && chat.Top >= name.Bottom - 0.5 && chat.Right <= 240.5, string.Create(CultureInfo.InvariantCulture, $"Chat is {chat}, the name {name}"));
+        Assert.True(chat is { Width: >= 44, Height: >= 44 } && chat.Top >= name.Bottom - 0.5 && chat.Right <= 240.5, $"Chat is {chat}, the name {name}");
         FrameFile.Save(wall.Window, "phone-largest-wall-buttons-below");
     });
 
