@@ -83,7 +83,7 @@ internal sealed partial class PaletteEntry : ObservableObject
     public string Name => IsFailed ? $"{Label}, {Status}: {ErrorDetail}"
         : Control is { IsAccepted: true } ? Status   // the outcome names the command already: "Rebuild views: done"
         : Status.Length > 0 ? Label + ", " + Status
-        : Link is not null ? Label + ", " + Key   // an agent's state, shown where a page shows its key
+        : HasDot ? WorkName
         : Label;
 
     /// <summary>True for a catalog row.</summary>
@@ -110,20 +110,37 @@ internal sealed partial class PaletteEntry : ObservableObject
     /// <summary>Where an agent's entry goes, or null.</summary>
     internal DeepLink? Link { get; private init; }
 
-    /// <summary>A live session's entry: its name, with its state where a page shows its key.</summary>
+    /// <summary>A live session's entry: its name and program, with its repository and state under it.</summary>
     /// <param name="row">The session.</param>
     /// <returns>The entry.</returns>
     internal static PaletteEntry ForAgent(SessionRowView row) =>
-        new("agent:" + row.Ref, SessionPresentation.Title(row), SessionChips.Word(row.State), enabled: true, control: null, page: null) { Link = new DeepLink(DeepLinkKind.Session, row.Ref) };
+        new("agent:" + row.Ref, BoardText.Clean(SessionPresentation.Title(row)), key: string.Empty, enabled: true, control: null, page: null)
+        {
+            Link = new DeepLink(DeepLinkKind.Session, row.Ref),
+            Tag = BoardText.Clean(row.ProviderLabel),
+            Detail = Line(BoardText.Clean(row.Repo), BoardText.Clean(SessionChips.Word(row.State))),
+            Dot = SessionChips.For(row.State).Tone switch { "working" => PaletteDot.Running, "waiting" => PaletteDot.Waiting, _ => PaletteDot.Quiet },
+            HeldBy = card => card.HasSession(row.Ref),
+        };
 
     /// <summary>A board card's entry, under its issue's number, else its pull request's.</summary>
     /// <param name="card">The card.</param>
+    /// <param name="board">The board's name, or null.</param>
     /// <returns>The entry.</returns>
-    internal static PaletteEntry ForCard(BoardCardViewModel card)
+    internal static PaletteEntry ForCard(BoardCardViewModel card, string? board = null)
     {
         var tag = card.HasIssue ? card.DisplayIssueTag : card.PrNumberText;
         var label = tag.Length == 0 ? card.DisplayTitle : tag + " " + card.DisplayTitle;
-        return new("card:" + card.Id, label, key: string.Empty, enabled: true, control: null, page: null) { Card = card };
+        var (dot, state) = StateOf(card);
+        return new("card:" + card.Id, label, key: string.Empty, enabled: true, control: null, page: null)
+        {
+            Card = card,
+            Title = card.DisplayTitle,
+            Tag = tag,
+            Detail = Line(board, state),
+            Dot = dot,
+            HeldBy = other => string.Equals(other.Id, card.Id, StringComparison.Ordinal),
+        };
     }
 
     /// <summary>A page entry's page, or null.</summary>
