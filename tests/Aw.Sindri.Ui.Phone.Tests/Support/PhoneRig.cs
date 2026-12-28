@@ -45,6 +45,8 @@ internal sealed class PhoneRig
 
     internal FakePhoneSystem System { get; } = new();
 
+    internal FakePhoneNotices Notices { get; } = new();
+
     internal MemoryClipboard Clipboard { get; } = new();
 
     internal FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
@@ -57,7 +59,7 @@ internal sealed class PhoneRig
     /// <summary>Gets or sets the tabs of a connected computer; set it before the app is first asked for.</summary>
     internal IReadOnlyList<PhoneTabKind> Tabs { get; set; } = PhoneTabs.All;
 
-    private PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock)
+    private PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Notices, Clipboard, new SequentialIdGenerator(), Clock)
     {
         Sindri = Sindri,
     };

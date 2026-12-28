@@ -30,9 +30,11 @@ internal sealed partial class PhoneScreens
     {
         (_ports, _book, _session, _tabs) = (ports, book, session, tabs);
         _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, () => _ports.System.HasNetwork, Sent, Pages, Live, ports.Clock));
-        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
+        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside, OpenNotices);
+        Notices = new NoticeSender(ports, book, session) { Listener = NoticesMoved };
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
+        _ = ShowNotices();
     }
 
     private LiveReads Live(Computer computer, Func<Uri> address, Func<Task<long>> readAll) =>
@@ -47,7 +49,11 @@ internal sealed partial class PhoneScreens
     internal void NetworkChanged() => _link.NetworkChanged();
 
     /// <summary>The app is back on the screen.</summary>
-    internal void Returned() => _link.Away(away: false);
+    internal void Returned()
+    {
+        _link.Away(away: false);
+        _ = ShowNotices();
+    }
 
     private List<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
     {
@@ -102,7 +108,7 @@ internal sealed partial class PhoneScreens
         }
     }
 
-    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter), _book.Data.SetAside);
+    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter), _book.Data.SetAside, NoticesLine());
 
     private void SeenSetAside()
     {
@@ -182,6 +188,7 @@ internal sealed partial class PhoneScreens
             }
         }
 
+        Notices.Follow(id, state.Phase);
         Fill();
         Follow();
     }

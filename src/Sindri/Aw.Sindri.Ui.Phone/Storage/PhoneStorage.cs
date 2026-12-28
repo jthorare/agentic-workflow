@@ -87,7 +87,10 @@ internal static class PhoneStorage
         saved.KeyMayBeThere,
         saved.PasswordWentOut,
         saved.KeysElsewhere,
-        saved.PinnedHost);
+        saved.PinnedHost,
+        saved.WantsNotices,
+        saved.MayHoldAddress,
+        saved.AddressConfirmed);
 
     // A computer that the form would refuse is left out: the link would refuse it as well.
     private static SavedComputer? Saved(ComputerRecord record) =>
@@ -99,6 +102,9 @@ internal static class PhoneStorage
                 // An empty list stays the one empty value, so a computer read back equals the one saved.
                 KeysElsewhere = record.KeysElsewhere is { Count: > 0 } places ? places : [],
                 PinnedHost = record.PinnedHost,
+                WantsNotices = record.WantsNotices,
+                MayHoldAddress = record.MayHoldAddress,
+                AddressConfirmed = record.AddressConfirmed,
             }, static _ => null);
 
     // Half of a pin or of a pairing is damage, as a newer format is: dropping the half would read as a computer this phone never trusted.

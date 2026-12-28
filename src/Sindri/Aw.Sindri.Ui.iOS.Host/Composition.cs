@@ -12,8 +12,9 @@ namespace Aw.Sindri.Ui.iOS.Host;
 internal static class Composition
 {
     /// <summary>Makes the ports. The phone app keeps its own links, so only the link's adapters come from the container.</summary>
+    /// <param name="notices">The notifications, which the app delegate tells what iOS answers.</param>
     /// <returns>The ports.</returns>
-    internal static PhonePorts Ports()
+    internal static PhonePorts Ports(PhoneNotices notices)
     {
         var keychain = new KeychainLinks();
         var name = UIDevice.CurrentDevice.Name;
@@ -29,6 +30,7 @@ internal static class Composition
             new PhoneFile(),
             new OwnerCheck(),
             new PhoneSystem(),
+            notices,
             new PhoneClipboard(),
             new GuidIds(),
             TimeProvider.System);
