@@ -168,7 +168,7 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
 
     private static Error Ended() => SindriErrors.AgentStartEnded.With("the agent this start made has ended, so nothing new was started; start again for a new agent");
 
-    private static Error CantTell() => SindriErrors.AgentPaneUnknown.With("this start ran before and its session can't be asked about now; try again");
+    private static Error CantTell() => SindriErrors.AgentPaneUnknown.With("tmux can't be asked about this start's session now, so nothing was started; try again");
 
     /// <summary>The answer to a repeated act id. A computer restart ends the session and keeps the stored start: its old answer would point at nothing, and a new start would be a second agent nobody asked for.</summary>
     private async ValueTask<Result<StartedSession>> Replay(string actId, StartedEntry first, CancellationToken cancellationToken) =>

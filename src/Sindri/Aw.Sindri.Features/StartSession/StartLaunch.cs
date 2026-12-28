@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
@@ -58,8 +60,9 @@ internal sealed class StartLaunch(IOneOffWorktrees worktrees, ISessionHost host,
         return new StartedEntry(pane, made.Value?.Path);
     }
 
-    /// <summary>What a session of a one-off start runs: its agent and repo folder.</summary>
-    internal static string Mark(AgentId agent, string repoPath) => $"{agent.Value}|{repoPath}";
+    /// <summary>What a session of a one-off start runs: its agent and a hash of its repo folder.</summary>
+    /// <remarks>A hash, because tmux takes a trailing ';' off a path, and without a UTF-8 locale it prints a letter such as 'é' as '_'.</remarks>
+    internal static string Mark(AgentId agent, string repoPath) => $"{agent.Value}|{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(repoPath)))}";
 
     private async ValueTask<Result<OneOffWorktree?>> Worktree(StartSessionRequest request, string repoPath, CancellationToken cancellationToken)
     {
