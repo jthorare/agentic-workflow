@@ -245,23 +245,10 @@ internal sealed partial class BoardHubViewModel
         _detailSessionEnds = ends;
         var session = new TerminalSession(_connector, DetailTerminal, grid => DrawLive(key, grid, DrawDetailFrame));
         _detailSession = session;
-        SeedDetailSessionState(session);
+        TerminalSocketOps.Prime(session, _detailFit, _detailAttention);
 
         var open = new TerminalOpen(api, provider, sessionId, _detailFit?.Cols ?? DetailDefaultCols, _detailFit?.Rows ?? DetailDefaultRows);
         _ = TerminalSocketOps.Pump(session, open, ends.Token, () => ClearDetailSession(session));
-    }
-
-    private void SeedDetailSessionState(TerminalSession session)
-    {
-        if (_detailFit is { } fit)
-        {
-            _ = session.FitSize(fit.Cols, fit.Rows, CancellationToken.None);
-        }
-
-        if (_detailAttention is { } attention)
-        {
-            _ = session.Attend(attention, CancellationToken.None);
-        }
     }
 
     private void ClearDetailSession(TerminalSession session)

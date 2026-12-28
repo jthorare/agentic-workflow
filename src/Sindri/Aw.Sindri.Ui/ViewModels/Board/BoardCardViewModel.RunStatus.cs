@@ -135,6 +135,24 @@ internal sealed partial class BoardCardViewModel
     /// <summary>True when Auto-move left the card and says why.</summary>
     public bool HasAutoMoveNote => AutoMoveNote.Length > 0;
 
+    /// <summary>True when the note asks for the person, and so draws in the attention colour.</summary>
+    public bool AutoMoveWaits { get; private set; }
+
+    // why: the server says "N of M: skill[ - outcome]" for a column's skill; a skill that runs or is done asks nothing of the person, and a column with one needs no count
+    private void DrawAutoMove(BoardCardAutoMoveView? auto)
+    {
+        var note = BoardText.Clean(auto?.Text);
+        var quiet = false;
+        if (string.Equals(auto?.Reason, "column-skill", StringComparison.Ordinal))
+        {
+            note = note.StartsWith("1 of 1: ", StringComparison.Ordinal) ? note["1 of 1: ".Length..] : note;
+            quiet = !note.Contains(" - ", StringComparison.Ordinal) || note.EndsWith(" - done", StringComparison.Ordinal);
+        }
+
+        AutoMoveWaits = note.Length > 0 && !quiet;
+        AutoMoveNote = note;
+    }
+
     /// <summary>Cleaned question text when the run's live skill session waits on the owner, or empty.</summary>
     public string WaitingQuestion => _latestRun is { WaitingQuestion: { Length: > 0 } question } ? BoardText.Clean(question) : string.Empty;
 
