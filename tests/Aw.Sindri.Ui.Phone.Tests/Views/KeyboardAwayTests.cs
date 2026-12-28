@@ -140,32 +140,39 @@ public sealed class KeyboardAwayTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task A_double_tap_beside_the_words_puts_the_keyboard_away_and_presses_nothing(bool open) => OnUi(1, () =>
+    public Task A_double_tap_beside_the_words_puts_the_keyboard_away_and_presses_nothing(bool open) => OnUi(1, () => AsADoubleTap(() =>
     {
         var (window, view, box) = Typing("9-mate", open);
         var spot = Spot(window, view, "bubble");
-        var (pressed, taps) = (0, 0);
+        var pressed = 0;
         view.AddHandler(Button.ClickEvent, (_, _) => pressed++);
-        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => taps = e.ClickCount, RoutingStrategies.Tunnel, handledEventsToo: true);
+        var presses = Presses(window);
 
         Touch(window, spot);
         view.Fit(default, 0);
         Dispatcher.UIThread.RunJobs();
         Touch(window, spot);
 
-        Assert.Equal((2, false, Typed, 0), (taps, box.IsFocused, box.Text, pressed));
+        if (TooFarApart(presses))
+        {
+            window.Close();
+            return false;
+        }
+
+        Assert.Equal((2, false, Typed, 0), (presses[^1].Clicks, box.IsFocused, box.Text, pressed));
         window.Close();
-    });
+        return true;
+    }));
 
     // why: the first tap closes the keyboard and the page moves down, so the second tap of a double tap can find Send under the finger
     [Fact]
-    public Task A_double_tap_never_presses_the_button_that_moved_under_the_finger() => OnUi(1, () =>
+    public Task A_double_tap_never_presses_the_button_that_moved_under_the_finger() => OnUi(1, () => AsADoubleTap(() =>
     {
         var (window, view, box) = Typing("6c-card", open: false);
         var (send, spot) = SendAfterTheKeyboard(window, view);
-        var (pressed, taps) = (0, 0);
+        var pressed = 0;
         send.Click += (_, _) => pressed++;
-        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => taps = e.ClickCount, RoutingStrategies.Tunnel, handledEventsToo: true);
+        var presses = Presses(window);
         Assert.DoesNotContain(window.GetVisualsAt(spot), static hit => hit.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox));
 
         Touch(window, spot);
@@ -173,9 +180,35 @@ public sealed class KeyboardAwayTests
         ToTheEnd(window, send);
         Touch(window, spot);
 
-        Assert.Equal((2, 0, false, Typed), (taps, pressed, box.IsFocused, box.Text));
+        if (TooFarApart(presses))
+        {
+            window.Close();
+            return false;
+        }
+
+        Assert.Equal((2, 0, false, Typed), (presses[^1].Clicks, pressed, box.IsFocused, box.Text));
         window.Close();
-    });
+        return true;
+    }));
+
+    // why: headless stamps each touch with a real clock, and two presses more than 500 ms apart are two single taps, which is not what these
+    // tests are about. Only such a pair is made again, on a new window; whatever else it does fails at once.
+    private static void AsADoubleTap(Func<bool> attempt)
+    {
+        for (var turn = 0; !attempt(); turn++)
+        {
+            Assert.True(turn < 5, "the two taps came more than 500 ms apart every time");
+        }
+    }
+
+    private static List<(int Clicks, ulong At)> Presses(Window window)
+    {
+        var presses = new List<(int Clicks, ulong At)>();
+        window.AddHandler(InputElement.PointerPressedEvent, (_, e) => presses.Add((e.ClickCount, e.Timestamp)), RoutingStrategies.Tunnel, handledEventsToo: true);
+        return presses;
+    }
+
+    private static bool TooFarApart(List<(int Clicks, ulong At)> presses) => presses[1].At - presses[0].At > 500;
 
     [Fact]
     public Task A_quick_single_tap_on_Send_after_the_keyboard_closed_still_sends() => OnUi(1, () =>

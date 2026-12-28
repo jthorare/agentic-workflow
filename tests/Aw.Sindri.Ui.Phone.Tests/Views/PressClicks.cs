@@ -17,9 +17,9 @@ internal static class PressClicks
         button.AddHandler(Button.ClickEvent, (_, _) => clicked = true);
         // why: without its transition the pressed picture is there at once, so this always reads the pressed button, never one part way (#6787)
         button.Transitions = null;
+        Fingers.Draw(window);
         var before = Middle(window, button);
 
-        Fingers.Draw(window);
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();

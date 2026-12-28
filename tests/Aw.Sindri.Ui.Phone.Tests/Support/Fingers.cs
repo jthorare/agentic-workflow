@@ -24,7 +24,7 @@ internal static class Fingers
         var coasted = false;
         void Coasting(object? sender, RoutedEventArgs e) => coasted = true;
         window.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, Coasting, handledEventsToo: true);
-        // why: the press lands on the last frame drawn
+        // why: headless ticks the render timer once before it sends a press, and that may draw a frame that was already waiting
         Draw(window);
         var finger = window.TouchBegin(from);
         for (var step = 1; step <= 20; step++)
@@ -48,7 +48,10 @@ internal static class Fingers
         return target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
     }
 
-    /// <summary>Returns when what is on the screen now has been drawn: a hit test, a press and a release read the last frame drawn.</summary>
+    /// <summary>
+    /// Returns when what is on the screen now has been drawn. A hit test reads the last frame drawn, so a test calls this before it aims or
+    /// hit-tests. The headless input (TouchBegin, TouchMove, TouchEnd, MouseDown) already ticks the render timer before it sends.
+    /// </summary>
     internal static void Draw(Window window)
     {
         Dispatcher.UIThread.RunJobs();

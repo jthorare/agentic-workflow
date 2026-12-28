@@ -385,8 +385,8 @@ public sealed class MateStateTests
     private static void Tap(Window window, string words)
     {
         var button = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Equals(b.Content, words));
-        var spot = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         Fingers.Draw(window);
+        var spot = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         window.MouseUp(spot, MouseButton.Left);

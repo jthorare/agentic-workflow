@@ -379,8 +379,8 @@ public sealed partial class LargestTextScrollTests
     private static async Task Press(MenuItem item)
     {
         var root = TopLevel.GetTopLevel(item)!;
-        var spot = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), root)!.Value;
         Fingers.Draw(Assert.IsType<Window>(root, exactMatch: false));
+        var spot = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), root)!.Value;
         root.MouseDown(spot, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
         root.MouseUp(spot, MouseButton.Left);

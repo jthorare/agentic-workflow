@@ -61,11 +61,11 @@ public sealed class SelectionBubbleTests
     public Task A_handle_still_moves_the_selection() => OnUi(() =>
     {
         var (window, box) = Selected(381, 678);
+        Fingers.Draw(window);
         var end = Handles(window).MaxBy(h => Fingers.Middle(window, h).X)!;
         var from = Fingers.Middle(window, end);
         var before = box.SelectedText.Length;
 
-        Fingers.Draw(window);
         var finger = window.TouchBegin(from);
         for (var step = 1; step <= 10; step++)
         {
