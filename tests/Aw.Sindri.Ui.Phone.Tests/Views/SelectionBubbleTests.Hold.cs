@@ -119,8 +119,8 @@ public sealed partial class SelectionBubbleTests
         Fingers.Draw(window);
     }
 
-    // Holds a finger on the spot until the long press is timed, drags it by "drag", and lifts it.
-    private static void Hold(Window window, Point spot, Vector drag = default)
+    // Holds a finger on the spot until the long press is timed, drags it by "drag", does "whileDown" and lifts it.
+    private static void Hold(Window window, Point spot, Vector drag = default, Action? whileDown = null)
     {
         var (held, scrolled) = (false, false);
         void Held(object? sender, HoldingRoutedEventArgs e) => held |= e.HoldingState == HoldingState.Started;
@@ -150,10 +150,12 @@ public sealed partial class SelectionBubbleTests
             RealTime.Sleep(TimeSpan.FromMilliseconds(50));
         }
 
+        var dragScrolled = scrolled;
+        whileDown?.Invoke();
         window.TouchEnd(finger, spot + drag);
         window.RemoveHandler(InputElement.HoldingEvent, Held);
         window.RemoveHandler(InputElement.ScrollGestureEvent, Scrolled);
-        Assert.Equal(drag != default, scrolled);
+        Assert.Equal(drag != default, dragScrolled);
         Fingers.Draw(window);
     }
 }

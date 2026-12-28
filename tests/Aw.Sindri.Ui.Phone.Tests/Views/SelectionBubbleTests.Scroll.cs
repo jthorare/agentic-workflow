@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -9,7 +10,8 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 /// <summary>A long press in another box that turns into a scroll, so the finger never lifts on that box (issue 7052).</summary>
 public sealed partial class SelectionBubbleTests
 {
-    // The Duo closed and open. The drag is downwards: the page is at its top, so the first box stays where it is.
+    // The Duo closed and open. The drag is upwards, as the page is at its top and can't be scrolled further that way, and short, so that the
+    // first box stays on the screen.
     [Theory]
     [InlineData(381, 678)]
     [InlineData(866, 669)]
@@ -60,12 +62,29 @@ public sealed partial class SelectionBubbleTests
         window.Close();
     });
 
+    // why: a list in the other pane of the open Duo can still coast, and its scroll says nothing about the finger that holds a box
+    [Fact]
+    public Task A_scroll_somewhere_else_leaves_the_held_box_its_selection() => OnUi(() =>
+    {
+        var (window, _, second, bubble, mode) = Picked(866, 669, "Host");
+        Touch(window, new Point(866 / 2, 30));
+        Fingers.Draw(window);
+        var elsewhere = window.GetVisualDescendants().OfType<Button>().First(static b => b.IsEffectivelyVisible);
+
+        Hold(window, Word(window, second), whileDown: () => elsewhere.RaiseEvent(new ScrollGestureEventArgs(1, new Vector(0, 5))));
+
+        Assert.Equal((true, "please"), (second.IsFocused, second.SelectedText));
+        bubble.Hide();
+        bubble.ShowMode = mode;
+        window.Close();
+    });
+
     private static void HoldAndScroll(Window window, double width, TextBox box)
     {
         // why: beside the controls, so the tap only closes the first box's bubble
         Touch(window, new Point(width / 2, 30));
         box.Text = "please wait for me";
         Fingers.Draw(window);
-        Hold(window, Word(window, box), new Vector(0, 60));
+        Hold(window, Word(window, box), new Vector(0, -20));
     }
 }
