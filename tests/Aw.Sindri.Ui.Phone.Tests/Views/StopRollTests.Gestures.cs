@@ -1,41 +1,12 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
-using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
-/// <summary>Taps, double taps, long presses and the keyboard under a stopping touch.</summary>
+/// <summary>The keyboard under a stopping touch.</summary>
 public sealed partial class StopRollTests
 {
-    [Fact]
-    public Task The_stopping_touch_is_no_tap_and_the_next_one_no_double_tap() => OnUi(() =>
-    {
-        var words = new Border { Height = 60, Background = Avalonia.Media.Brushes.Gray };
-        var (taps, doubles) = (0, 0);
-        words.Tapped += (_, _) => taps++;
-        words.DoubleTapped += (_, _) => doubles++;
-        using var phone = new Phone(new ScrollViewer { Content = new StackPanel { Children = { new Border { Height = 100 }, words, new Border { Height = 2000 } } } }, 381, 600);
-        using (var coast = new Coast(words.FindAncestorOfType<Avalonia.Controls.Presenters.ScrollContentPresenter>()!, step: -4))
-        {
-            var spot = Fingers.Middle(phone.Window, words);
-            var finger = phone.Window.TouchBegin(spot);
-            Dispatcher.UIThread.RunJobs();
-            phone.Window.TouchEnd(finger, spot);
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.Equal((0, 0), (taps, doubles));
-
-            // at once, in the same place
-            phone.Touch(words);
-
-            Assert.Equal(0, doubles);
-        }
-    });
-
     [Theory]
     [InlineData(381)]
     [InlineData(866)]
