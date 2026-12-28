@@ -38,7 +38,19 @@ public sealed class BoardCardProofTests
 
         _server.CardProof = new CardProofView("d");
 
-        Assert.Equal("Check not run yet", (await Opened()).Proof.Title);
+        Assert.Equal("No verdict yet", (await Opened()).Proof.Title);
+    }
+
+    [Fact]
+    public async Task The_card_says_what_was_checked_and_how_often()
+    {
+        _server.CardProof = new CardProofView("d", BoardProofSamples.Proof("fixed") with { OldNamedBy = "session:cli" }, "current") { Tally = new ProofTallyView(5, 3, 1, 1) };
+
+        var proof = (await Opened()).Proof;
+
+        Assert.Equal(2, proof.Steps.Count);
+        Assert.Equal("Checked 5 times. Another verdict 3 times, once on these two commits. No verdict once.", proof.Tally);
+        Assert.Equal("The old commit was named by hand by an agent (session:cli)", proof.OldNamed);
     }
 
     [Fact]

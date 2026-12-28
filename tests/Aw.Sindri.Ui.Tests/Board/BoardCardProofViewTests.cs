@@ -45,6 +45,7 @@ public sealed class BoardCardProofViewTests
                 var section = window.GetVisualDescendants().OfType<BoardCardProofSection>().Single();
                 Assert.True(section.IsEffectivelyVisible);
                 Assert.Equal("Fixed", section.GetVisualDescendants().OfType<TextBlock>().Single(static t => string.Equals(t.Name, "ProofVerdict", StringComparison.Ordinal)).Text);
+                Assert.Contains(section.GetVisualDescendants().OfType<TextBlock>(), static t => t.Text?.StartsWith("2. Click the button", StringComparison.Ordinal) == true);
                 var pictures = section.GetVisualDescendants().OfType<Image>().ToDictionary(static i => i.Name!, static i => i.Source, StringComparer.Ordinal);
                 Assert.NotNull(pictures["ProofBefore"]);
                 Assert.NotNull(pictures["ProofAfter"]);

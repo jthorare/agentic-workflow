@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -10,8 +11,11 @@ internal static partial class Labels
     /// <summary>Over the picture of the new commit.</summary>
     public const string ProofAfter = "With the repair";
 
+    /// <summary>Over the steps of the check.</summary>
+    public const string ProofChecked = "What was checked";
+
     /// <summary>The section when a check was handed in and never ran.</summary>
-    internal const string ProofNotRun = "Check not run yet";
+    internal const string ProofNotRun = "No verdict yet";
 
     /// <summary>The word of a verdict.</summary>
     /// <param name="verdict">The verdict's wire name.</param>
@@ -35,6 +39,32 @@ internal static partial class Labels
         "check-changed" => "Out of date: the check was changed",
         _ => "The card's commit can't be read, so this may be out of date",
     };
+
+    /// <summary>How often a card was checked.</summary>
+    /// <param name="tally">The counts, or null when it never was.</param>
+    /// <returns>One line; every other verdict and every start without one is in it.</returns>
+    internal static string ProofTally(ProofTallyView? tally)
+    {
+        if (tally is null)
+        {
+            return string.Empty;
+        }
+
+        var others = tally.Others == 0 ? string.Empty : $" Another verdict {Times(tally.Others)}, {(tally.OthersHere == 0 ? "never" : Times(tally.OthersHere))} on these two commits.";
+        var none = tally.WithoutVerdict == 0 ? string.Empty : $" No verdict {Times(tally.WithoutVerdict)}.";
+        return $"Checked {Times(tally.Times)}.{others}{none}";
+    }
+
+    /// <summary>That a hand named the old commit.</summary>
+    /// <param name="actor">Who, as Sindri recorded it; null when nobody did.</param>
+    /// <returns>The sentence, or an empty text.</returns>
+    internal static string ProofOldNamed(string? actor) =>
+        actor is null ? string.Empty
+        : actor.StartsWith("human:", StringComparison.Ordinal) ? $"The old commit was named by hand by a person ({actor})"
+        : actor.StartsWith("session:", StringComparison.Ordinal) ? $"The old commit was named by hand by an agent ({actor})"
+        : $"The old commit was named by hand by {actor}";
+
+    private static string Times(int count) => count == 1 ? "once" : string.Create(CultureInfo.InvariantCulture, $"{count} times");
 
     /// <summary>The two commits a proof compares.</summary>
     /// <param name="old">Before the repair.</param>
