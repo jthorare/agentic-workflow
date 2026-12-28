@@ -12,6 +12,7 @@ namespace Aw.Sindri.Infrastructure.Instructions;
 internal sealed class FileStandingInstructions(ISindriHome home) : IStandingInstructions
 {
     private readonly string _folder = Path.Combine(home.Path, "instructions");
+    private readonly Lock _gate = new();   // why: a compare outside it would let two writes from one version both pass; serve is the only writer
 
     public async ValueTask<Result<StandingTexts>> Read(BoardId? board, CancellationToken cancellationToken)
     {
@@ -30,30 +31,52 @@ internal sealed class FileStandingInstructions(ISindriHome home) : IStandingInst
         }
     }
 
-    public ValueTask<Result<Unit>> Write(BoardId? board, string text, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Write(BoardId? board, string text, string? baseVersion, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(text);
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            if (text.Length == 0)
+            lock (_gate)
             {
-                if (File.Exists(PathOf(board)))
-                {
-                    File.Delete(PathOf(board));
-                }
+                return ValueTask.FromResult(Replace(PathOf(board), text, baseVersion));
             }
-            else
-            {
-                OwnerOnly.EnsureDirectory(_folder);
-                OwnerOnly.WriteAtomically(PathOf(board), Encoding.UTF8.GetBytes(text));
-            }
-
-            return ValueTask.FromResult(Results.Success(default(Unit)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return ValueTask.FromResult<Result<Unit>>(SindriErrors.ProfileUnwritable.With($"The standing instructions can't be written: {exception.Message}"));
+        }
+    }
+
+    private Result<Unit> Replace(string path, string text, string? baseVersion)
+    {
+        if (baseVersion is not null && Stored(path) is var current && !string.Equals(StandingTexts.VersionOf(current), baseVersion, StringComparison.Ordinal))
+        {
+            return StandingTexts.Stale(current);
+        }
+
+        if (text.Length > 0)
+        {
+            OwnerOnly.EnsureDirectory(_folder);
+            OwnerOnly.WriteAtomically(path, Encoding.UTF8.GetBytes(text));
+        }
+        else if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+
+        return Results.Success(default(Unit));
+    }
+
+    private static string Stored(string path)
+    {
+        try
+        {
+            return File.ReadAllText(path).TrimEnd();
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return string.Empty;
         }
     }
 

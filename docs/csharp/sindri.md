@@ -865,7 +865,10 @@ Sindri adds the general text after its own words.
 
 A card's agent that Sindri starts gets both texts, the board's last. A running agent doesn't see a change.
 
-The desktop app's Settings has the same two texts under Instructions. It uses `GET` and `POST /sindri/instructions`. A save reads the text first: when somebody changed it since the page showed it, the page overwrites nothing until you choose. The route takes no version, so a change in the instant between that read and the write is still lost. Text you haven't saved stays while the app runs.
+The desktop app's Settings has the same two texts under Instructions. It uses `GET` and `POST /sindri/instructions`. A save reads the text first. When somebody changed it since the page showed it, the page asks you before it overwrites anything. Text you haven't saved stays while the app runs.
+
+Each text has a version: the first 16 hex characters of the SHA-256 of the stored text.
+`GET` answers `allVersion` and `boardVersion`; `POST` answers `version`. A `POST` may name a `baseVersion`. When the stored text has another version, Sindri writes nothing. It answers 409 `SND-STANDING-001` with `currentText` and `currentVersion`. A `POST` without it replaces the text, as `sindri instructions set` does.
 
 Only you can write a text. Sindri refuses an agent session, the Mate and a paired phone (`SND-AUTH-002`). A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do. What Sindri itself says to the agent wins over it.
 
