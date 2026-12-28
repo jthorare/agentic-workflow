@@ -96,7 +96,7 @@
       </StackPanel>
     <StackPanel Spacing="8" IsVisible="{Binding IsReady}">
       <TextBlock x:Name="PageSheetNote" Classes="body" Foreground="{DynamicResource Brush.Error}" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Note}" />
-      <Border x:Name="PageSheetRemoveAsk" Classes="card" IsVisible="{Binding IsConfirmingRemove}">
+      <Border x:Name="PageSheetRemoveAsk" Classes="asks card" IsVisible="{Binding IsConfirmingRemove}">
         <StackPanel Spacing="8">
           <TextBlock Classes="body" Text="{Binding RemoveQuestion}" TextWrapping="Wrap" AutomationProperties.Name="{Binding RemoveQuestion}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -105,7 +105,7 @@
           </StackPanel>
         </StackPanel>
       </Border>
-      <Border x:Name="PageSheetDiscardAsk" Classes="card" IsVisible="{Binding IsConfirmingDiscard}">
+      <Border x:Name="PageSheetDiscardAsk" Classes="asks card" IsVisible="{Binding IsConfirmingDiscard}">
         <StackPanel Spacing="8">
           <TextBlock Classes="body" Text="{Binding DiscardQuestion}" TextWrapping="Wrap" AutomationProperties.Name="{Binding DiscardQuestion}" />
           <StackPanel Orientation="Horizontal" Spacing="8">

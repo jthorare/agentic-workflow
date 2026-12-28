@@ -88,7 +88,7 @@
             <Button x:Name="LinearWriteRemove" Classes="command-control" Content="{Binding Text.Remove}" Click="OnAskRemove" AutomationProperties.Name="{Binding Text.Remove}" />
           </StackPanel>
         </Grid>
-        <StackPanel x:Name="LinearRemoveAsk" Orientation="Horizontal" Spacing="{StaticResource Space.SM}" IsVisible="{Binding IsConfirmingRemove}" AutomationProperties.Name="{Binding Text.RemoveName}">
+        <StackPanel Classes="asks" x:Name="LinearRemoveAsk" Orientation="Horizontal" Spacing="{StaticResource Space.SM}" IsVisible="{Binding IsConfirmingRemove}" AutomationProperties.Name="{Binding Text.RemoveName}">
           <TextBlock Classes="caption" Text="{Binding Text.RemoveAsk}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="{Binding Text.RemoveAsk}" />
           <Button x:Name="LinearRemoveKeep" Classes="command-control" Content="{Binding Text.Keep}" Click="OnKeepWrite" AutomationProperties.Name="{Binding Text.Keep}" />
           <Button x:Name="LinearRemoveConfirm" Classes="command-control destructive" Content="{Binding Text.RemoveIt}" Click="OnRemoveWrite" AutomationProperties.Name="{Binding Text.RemoveIt}" />

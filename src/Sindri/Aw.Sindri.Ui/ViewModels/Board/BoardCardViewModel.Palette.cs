@@ -3,6 +3,9 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>What the command palette asks a card (<see cref="BoardCardViewModel"/>, continued; issue 6088).</summary>
 internal sealed partial class BoardCardViewModel
 {
+    /// <summary>Its pull request's tests as served ("pass", "fail", "running"), or null.</summary>
+    internal string? Checks => _pr?.Ci;
+
     /// <summary>True while an agent is starting or at work on the card; an idle linked session is not enough.</summary>
     internal bool IsWorking => IsStarting || IsAtWork;
 
