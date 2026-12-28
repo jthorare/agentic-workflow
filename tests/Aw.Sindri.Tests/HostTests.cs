@@ -39,7 +39,7 @@ public sealed class HostTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task The_hosts_ledger_refuses_every_write_while_the_lease_is_paused()
     {
-        using var provider = Compose().BuildServiceProvider();
+        await using var provider = Compose().BuildServiceProvider();
         _ = provider.GetRequiredService<TelemetryRuntime>();   // so the container disposes it, as Program.cs does
         var held = provider.GetRequiredService<HeldLease>();
         var grant = new LeaseGrant(FakeProcessProbe.Holder(1), 1, DateTimeOffset.UnixEpoch);

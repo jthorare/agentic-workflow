@@ -41,7 +41,7 @@ public sealed class JobStopTests
 
         Assert.True(runtime.H.Held.PauseWrites(grant, runtime.H.Clock.GetUtcNow()));
         _ = runtime.Latch.Release.TrySetResult();   // the work ends now, and nothing can be saved
-        _ = await Task.WhenAny(runtime.Runner.Idle(), Task.Delay(TimeSpan.FromMilliseconds(300), Token));
+        _ = await Task.WhenAny(runtime.Runner.Idle(), Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, Token));
         Assert.False(Wrote(runtime, EventTypes.JobFinished));
         var next = (await runtime.H.Store.Reclaim(grant, Token)).Value;
         Assert.True(runtime.H.Held.ResumeWrites(next, runtime.H.Clock.GetUtcNow()));

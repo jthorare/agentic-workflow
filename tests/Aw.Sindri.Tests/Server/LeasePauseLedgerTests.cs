@@ -47,7 +47,8 @@ public sealed class LeasePauseLedgerTests : IDisposable
     [Fact(Timeout = Deadline)]
     public async Task A_ledger_locked_for_longer_than_the_grant_works_again_and_holds_nothing_new_of_the_old_epoch()
     {
-        var old = (await _lease.Acquire(_h.Probe.Self(), Token)).Value;
+        var ct = TestContext.Current.CancellationToken;   // the test's own deadline trips it
+        var old = (await _lease.Acquire(_h.Probe.Self(), ct)).Value;
         _h.Held.Hold(old);
         Assert.True((await _ledger.Append(Entry("before"), old, Token)).IsSuccess);
         var clock = new SteppedClock(_h.Clock);
@@ -81,13 +82,14 @@ public sealed class LeasePauseLedgerTests : IDisposable
     [Fact(Timeout = Deadline)]
     public async Task A_write_that_waited_for_the_lock_while_the_grant_ran_out_is_refused()
     {
-        var old = (await _lease.Acquire(_h.Probe.Self(), Token)).Value;
+        var ct = TestContext.Current.CancellationToken;   // the test's own deadline trips it
+        var old = (await _lease.Acquire(_h.Probe.Self(), ct)).Value;
         _h.Held.Hold(old);
         Task<Result<LedgerAppend>> waiting;
         await using (var busy = await Lock())
         {
             waiting = Waiting(old);
-            await Task.Delay(TimeSpan.FromMilliseconds(300), Token);   // the write waits for SQLite's lock by now
+            await Task.Delay(TimeSpan.FromMilliseconds(300), TimeProvider.System, ct);   // the write waits for SQLite's lock by now
             Assert.False(waiting.IsCompleted);
             Assert.True(_h.Held.PauseWrites(old, _h.Clock.GetUtcNow()));
         }
@@ -115,7 +117,7 @@ public sealed class LeasePauseLedgerTests : IDisposable
     {
         while (!holds())
         {
-            await Task.Delay(20, Token);   // the test's own deadline ends a wait that never comes true
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, Token);   // the test's own deadline ends a wait that never comes true
         }
     }
 }

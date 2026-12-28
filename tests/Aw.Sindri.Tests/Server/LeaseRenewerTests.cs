@@ -138,7 +138,7 @@ public sealed class LeaseRenewerTests : IDisposable
 
         _lease.RenewError = null;
         _shutdown.Request();
-        await _running!.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10), Token);   // why: Run started the renewer, so both are set
+        await _running!.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Token);   // why: Run started the renewer, so both are set
         _h.Clock.Advance(LeaseTiming.ReclaimEvery * 2);
 
         Assert.Null(_h.Held.Current);
