@@ -72,7 +72,7 @@ bash "$FIXTURE" up >"$OUT/up.log" 2>&1 || setup_fail "sindri-ui-fixture up"
 unset AW_SINDRI_LAUNCH AW_SINDRI_LAUNCH_SECRET AW_SINDRI_LAUNCH_SECRET_FILE AW_SINDRI_ITEM AW_SINDRI_WORKTREE
 "$SINDRI" board create Shop --json --no-start >"$OUT/board.json" 2>"$OUT/board.log" || setup_fail "no board (see $OUT/board.log)"
 mkdir -p "$AW_SINDRI_HOME/ui"
-printf '{"theme":"%s"}\n' "${THEME:-dark}" >"$AW_SINDRI_HOME/ui/preferences.json"
+printf '{"version":1,"seenIds":[],"paletteHistory":[],"seenPages":{},"sheetWidth":480,"lastPage":"home","textScale":1,"theme":"%s"}\n' "${THEME:-dark}" >"$AW_SINDRI_HOME/ui/preferences.json"
 ctx_app 1280 900
 for _ in $(seq 1 50); do [ -s "$OUT/site.port" ] && break; sleep 0.1; done
 PORT="$(cat "$OUT/site.port")"; [ -n "$PORT" ] || setup_fail "the page's server never started (see $OUT/seen.log)"
@@ -106,6 +106,10 @@ workshop() {
 shown --text Skip && "$DRIVER" click --text Skip >/dev/null 2>&1   # the first-run tour lies over a fresh home
 sleep 1
 workshop; go /shop; grab 1-page
+if [ -s "$OUT/1-page.png" ]; then   # the theme is the one asked for: a point of the app's own background
+  shade="$(ffmpeg -loglevel error -i "$OUT/1-page.png" -vf crop=8:8:640:120,scale=1:1,format=gray -f rawvideo - | od -An -tu1 | tr -d ' ')"
+  case "${THEME:-dark}" in light) [ "$shade" -gt 180 ] ;; *) [ "$shade" -lt 80 ] ;; esac || setup_fail "the app is not in the ${THEME:-dark} theme (shade $shade)"
+fi
 
 # 1. Hover, then mark the button: the page notices nothing.
 : >"$OUT/seen.log"
