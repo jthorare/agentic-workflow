@@ -126,11 +126,17 @@ public sealed class FailureTextTests
         "It met an error (SND-STORE-001) that this phone can't explain. Run 'sindri doctor' on the computer.",
         Assert.Single(Card(LinkFailure.Other, line).Lines));
 
+    // why: the reason stays, without the name of the person
     [Theory]
-    [InlineData("can't read /home/alex/.config/sindri/profile.yaml")]
-    [InlineData("can't read /Users/alex/.ssh/config")]
-    public void A_line_that_names_a_home_folder_is_not_shown(string line) =>
-        Assert.Equal("It met an error that this phone can't explain. Run 'sindri doctor' on the computer.", Assert.Single(Card(LinkFailure.Other, line).Lines));
+    [InlineData("can't read /home/alex/.config/sindri/profile.yaml", "can't read ~/.config/sindri/profile.yaml")]
+    [InlineData("can't read /Users/dev/.ssh/authorized_keys", "can't read ~/.ssh/authorized_keys")]
+    public void A_home_folder_is_written_as_a_tilde(string line, string shown)
+    {
+        Assert.Equal(shown, Assert.Single(Card(LinkFailure.Other, line).Lines));
+        Assert.Equal(
+            $"C{shown[1..]}. Try again.",
+            KeyRemovalText.WhyNot(PhoneRig.Studio, LinkState.Failed(LinkFailure.Other, line)));
+    }
 
     // why: LinkDialer's own lines say what to do; a time of day is no port
     [Theory]
