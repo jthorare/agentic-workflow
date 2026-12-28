@@ -28,13 +28,13 @@ internal sealed class CardReplyTry
     /// <summary>The id of a try with this text whose fate isn't known, wherever it went.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The id, or null.</returns>
+    internal string? Pending(string text) => _pending.FirstOrDefault(pair => string.Equals(pair.Value.Text, text, StringComparison.Ordinal)).Key;
+
     /// <summary>Puts back a try that the app was ended in the middle of.</summary>
     /// <param name="id">Its id.</param>
     /// <param name="text">What was sent.</param>
     /// <param name="target">The way it holds its id under.</param>
     internal void Restore(string id, string text, string target) => (_latest, _pending[id]) = (id, (text, target));
-
-    internal string? Pending(string text) => _pending.FirstOrDefault(pair => string.Equals(pair.Value.Text, text, StringComparison.Ordinal)).Key;
 
     /// <summary>The text that went under an id that still awaits a verdict.</summary>
     /// <param name="id">The id.</param>

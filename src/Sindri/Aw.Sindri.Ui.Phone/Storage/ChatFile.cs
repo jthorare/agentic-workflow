@@ -9,6 +9,8 @@ namespace Aw.Sindri.Ui.Phone.Storage;
 /// <summary>One chat's unsent text, in a file of its own in its computer's folder.</summary>
 internal sealed class ChatFile : IChatMemory
 {
+    // the card files of a computer, in a folder of their own
+    private const string Cards = "cards";
     private static readonly TimeSpan _keptFor = TimeSpan.FromDays(30);
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(StorageJsonContext.Default);
 
@@ -29,37 +31,50 @@ internal sealed class ChatFile : IChatMemory
         DropOld(root, clock.GetUtcNow() - _keptFor);
     }
 
+    private ChatFile(string folder, string name)
+    {
+        _folder = folder;
+        _path = Path.Combine(folder, Hash(name) + ".json");
+    }
+
     /// <summary>The file of one card's reply box, apart from the chats so that it can be forgotten alone.</summary>
     /// <param name="root">The folder of everything kept.</param>
     /// <param name="computer">The computer.</param>
     /// <param name="card">The card's id.</param>
-    /// <param name="clock">The clock.</param>
     /// <returns>The file.</returns>
-    internal static ChatFile Card(string root, string computer, string card, TimeProvider clock) => new(root, computer, $"card/{card}", clock);
+    internal static ChatFile Card(string root, string computer, string card) => new(Path.Combine(root, Hash(computer), Cards), card);
 
     /// <summary>Drops what is too old, once, for those who open many files.</summary>
     /// <param name="root">The folder of everything kept.</param>
     /// <param name="clock">The clock.</param>
-    internal static void Sweep(string root, TimeProvider clock) => _ = (root, clock);
+    internal static void Sweep(string root, TimeProvider clock) => DropOld(root, clock.GetUtcNow() - _keptFor);
 
     /// <summary>Removes a computer's card files and leaves its chats.</summary>
     /// <param name="root">The folder of everything kept, or null.</param>
     /// <param name="computer">The computer.</param>
-    internal static void ForgetCards(string? root, string computer) => _ = (root, computer);
+    internal static void ForgetCards(string? root, string computer)
+    {
+        if (root is not null)
+        {
+            Delete(Path.Combine(root, Hash(computer), Cards));
+        }
+    }
 
     /// <summary>Removes what one computer's chats kept.</summary>
     /// <param name="root">The folder of all of them, or null on a phone that keeps none.</param>
     /// <param name="computer">The computer's id.</param>
     internal static void Forget(string? root, string computer)
     {
-        if (root is null)
+        if (root is not null)
         {
-            return;
+            Delete(Path.Combine(root, Hash(computer)));
         }
+    }
 
+    private static void Delete(string folder)
+    {
         try
         {
-            var folder = Path.Combine(root, Hash(computer));
             if (Directory.Exists(folder))
             {
                 Directory.Delete(folder, recursive: true);

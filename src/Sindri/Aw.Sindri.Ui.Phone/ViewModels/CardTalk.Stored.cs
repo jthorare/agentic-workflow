@@ -27,7 +27,10 @@ internal sealed partial class CardTalk
                 }
             }
 
+            // why: offline after a restart no read draws the box, and a text that nobody sees is as good as lost
+            _aim.Shows(destination: null, typed: false);
             Draft = kept.Draft;
+            ShowsBox = Draft.Length > 0;
             if (Draft.Length > 0 && kept.TypedFor is { } meant)
             {
                 _aim.GivesBack(meant);
@@ -38,6 +41,9 @@ internal sealed partial class CardTalk
 
         _memory = memory;
     }
+
+    /// <summary>Stops writing: the tab is gone, and an answer that comes late no longer owns what is kept.</summary>
+    internal void LetGo() => _memory = null;
 
     private void Store() => _memory?.Save(new KeptCard(
         Draft,

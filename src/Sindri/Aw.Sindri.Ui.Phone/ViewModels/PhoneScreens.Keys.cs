@@ -129,7 +129,16 @@ internal sealed partial class PhoneScreens
             _book.NoteNewInstall(computer.Id, change);
         }
 
+        ForgetCards(computer);
+
         return Start(computer, _session.UseNewInstall);
+    }
+
+    // why: a send kept for the Sindri that was there would reach an agent of the new one with one tap. The tabs go first, so none writes it back
+    private void ForgetCards(Computer computer)
+    {
+        _link.Drop(computer.Id);
+        _book.ForgetCards(computer.Id);
     }
 
     private Task Trust()
@@ -137,6 +146,7 @@ internal sealed partial class PhoneScreens
         if (_session is { Current: { } computer, State.HostKey: { IsChanged: true } key })
         {
             _book.NoteNewMachine(computer.Id, key.OldSha256);
+            ForgetCards(computer);
         }
 
         return Go(_session.Trust);

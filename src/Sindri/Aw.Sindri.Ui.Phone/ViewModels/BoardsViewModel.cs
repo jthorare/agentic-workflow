@@ -22,6 +22,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     private string? _column;
     private int _generation;
     private bool _moving;
+    private bool _gone;
 
     /// <summary>The boards of one computer.</summary>
     /// <param name="api">Sindri on it.</param>
@@ -78,6 +79,12 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     /// <inheritdoc />
     public void Dispose()
     {
+        _gone = true;
+        ((IPhoneTab)this).Shown(on: false);
+        foreach (var card in _known.Values)
+        {
+            card.Talk?.LetGo();
+        }
     }
 
     bool IPhoneTab.HoldsText => _known.Values.Any(static c => c.Talk is { Draft.Length: > 0 });

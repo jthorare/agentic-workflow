@@ -132,7 +132,7 @@ public sealed class CardReplyKeptTests : IDisposable
         var old = Assert.Single(Files());
         File.SetLastWriteTimeUtc(old, KnownInstants.Epoch.UtcDateTime.AddDays(-31));
 
-        _ = ChatFile.Card(_folder.Path, "studio", "card_2", _clock);
+        _ = ChatFile.Card(_folder.Path, "studio", "card_2");
         Assert.True(File.Exists(old));
         ChatFile.Sweep(_folder.Path, _clock);
         Assert.False(File.Exists(old));
@@ -155,7 +155,7 @@ public sealed class CardReplyKeptTests : IDisposable
             static () => RemoteSindri.Address(5000),
             "card_1",
             _clock,
-            new CardChatMemory(ChatFile.Card(_folder.Path, "studio", "card_1", _clock)));
+            new CardChatMemory(ChatFile.Card(_folder.Path, "studio", "card_1")));
     }
 
     private static async Task Type(CardTalk talk, string text)

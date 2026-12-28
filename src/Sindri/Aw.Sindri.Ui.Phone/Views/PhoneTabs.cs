@@ -44,13 +44,19 @@ internal static class PhoneTabs
 
     // why: the chat's own store, so removing the computer removes these files too. A phone without a folder keeps nothing
     private static CardChatMemory? CardMemory(PhoneTabContext context, string card) => context.ChatFolder is { } root
-        ? new CardChatMemory(new ChatFile(root, context.Computer.Id.Value, $"card/{card}", context.Clock))
+        ? new CardChatMemory(ChatFile.Card(root, context.Computer.Id.Value, card))
         : null;
 
     // why: a card opens a terminal, and the view models know neither terminals nor views (ARCH-CYCLE-001)
     private static BoardsViewModel Boards(PhoneTabContext context)
     {
         Func<WallTarget, IWallTerminal>? open = null;
+        // why: once for the tab, not once for each of its cards
+        if (context.ChatFolder is { } root)
+        {
+            ChatFile.Sweep(root, context.Clock);
+        }
+
         // why: the session's page holds its terminal too, so only a session without a chat opens the terminal alone
         void Terminal(string title, WallTarget target) => context.Show(target.HasChat
             ? new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())

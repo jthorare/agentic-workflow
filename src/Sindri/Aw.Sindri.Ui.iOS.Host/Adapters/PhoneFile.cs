@@ -35,6 +35,9 @@ internal sealed class PhoneFile : IPhoneStore
     public void ForgetChats(string computer) => ChatFile.Forget(ChatFolder, computer);
 
     /// <inheritdoc />
+    public void ForgetCards(string computer) => ChatFile.ForgetCards(ChatFolder, computer);
+
+    /// <inheritdoc />
     public PhoneData Load() => PhoneStorage.Load(_path, TimeProvider.System);
 
     /// <inheritdoc />
