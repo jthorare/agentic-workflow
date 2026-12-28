@@ -42,7 +42,7 @@ internal sealed partial class ShellView
             return true;
         }
 
-        if (IsQuestionMark(e) && e.Source is not TextBox && !shell.Palette.IsOpen)
+        if (IsQuestionMark(e) && !IsTyping(e) && !shell.Palette.IsOpen)
         {
             shell.Shortcuts.Open();
             return true;
@@ -74,7 +74,7 @@ internal sealed partial class ShellView
             return shell.PressQuickAdd();
         }
 
-        return e.KeyModifiers == KeyModifiers.None && e.Source is not TextBox && !shell.IsAgents && !AnyLayerOpen(shell) && shell.PressQuickAdd();
+        return e.KeyModifiers == KeyModifiers.None && !IsTyping(e) && !shell.IsAgents && !AnyLayerOpen(shell) && shell.PressQuickAdd();
     }
 
     private static bool FormOpen(ShellViewModel shell) => shell.Create.IsOpen || shell.NewIssue.IsOpen || shell.Tour.IsOpen;
@@ -104,7 +104,7 @@ internal sealed partial class ShellView
 
     // The Create and New issue forms are modal (L10, §11.2; U5'): ⌘K, ⌘, and ? are swallowed. ? is a character in a field, so it types there.
     private static bool SwallowedByForm(KeyEventArgs e) =>
-        (e.Key is Key.K or Key.OemComma && e.KeyModifiers == _command) || (IsQuestionMark(e) && e.Source is not TextBox);
+        (e.Key is Key.K or Key.OemComma && e.KeyModifiers == _command) || (IsQuestionMark(e) && !IsTyping(e));
     private bool _openingSettings;
 
     // A palette Settings entry shows Settings from the top, as ⌘, does (#3362).

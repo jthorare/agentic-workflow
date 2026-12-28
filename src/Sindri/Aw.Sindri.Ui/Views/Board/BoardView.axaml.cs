@@ -43,6 +43,7 @@ internal sealed partial class BoardView : UserControl
         {
             _wiredHub.DrawPeekFrame = null;
             _wiredHub.DrawDetailFrame = null;
+            _wiredHub.RevealCard = null;
             _wiredHub.PropertyChanged -= OnHubPropertyChanged;
         }
 
@@ -51,6 +52,7 @@ internal sealed partial class BoardView : UserControl
         {
             _wiredHub.DrawPeekFrame = grid => BoardPeekTerminal.PaneDrawing.Draw(grid);
             _wiredHub.DrawDetailFrame = grid => BoardCardDetail.ChatTerminal.PaneDrawing.Draw(grid);
+            _wiredHub.RevealCard = ShowNewCard;
             _wiredHub.PropertyChanged += OnHubPropertyChanged;
             _peekTick.IsEnabled = _wiredHub.HasPeek || _wiredHub.HasDetailChat;
         }
