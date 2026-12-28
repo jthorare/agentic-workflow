@@ -33,6 +33,7 @@ internal sealed partial class NewAgentFormView : UserControl
         (field switch
         {
             NewAgentField.Prompt => (Control?)this.FindControl<TextBox>("NewAgentPrompt"),
+            NewAgentField.Ticket => this.FindControl<TextBox>("NewAgentTicket"),
             NewAgentField.Repo => this.FindControl<ComboBox>("NewAgentRepo"),
             NewAgentField.Agent => this.FindControl<ComboBox>("NewAgentAgent"),
             NewAgentField.Worktree => this.FindControl<ToggleSwitch>("NewAgentWorktree"),
@@ -66,6 +67,14 @@ internal sealed partial class NewAgentFormView : UserControl
     private void OnCopyCommand(object? sender, RoutedEventArgs e) => Run(f => f.CopySignInCommand(CancellationToken.None));
 
     private void OnShowIt(object? sender, RoutedEventArgs e) => (DataContext as NewAgentFormViewModel)?.ShowIt();
+
+    private void OnSimilar(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SimilarSessionRow row })
+        {
+            (DataContext as NewAgentFormViewModel)?.GoToSession(row.Ref);
+        }
+    }
 
     private void Run(Func<NewAgentFormViewModel, Task> action)
     {
