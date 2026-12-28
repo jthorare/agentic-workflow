@@ -49,7 +49,7 @@ internal sealed class MateTerminal(TmuxSessionHost tmux, RexCli rexCli, IProcess
             : Of(await tmux.SendReply(_session, line, cancellationToken, () => IsThere(target, cancellationToken)).ConfigureAwait(false));
     }
 
-    private static MateSend Of(CardReplySend sent) => sent switch
+    internal static MateSend Of(CardReplySend sent) => sent switch
     {
         CardReplySend.Refused => MateSend.Refused,
         CardReplySend.Asking => MateSend.Asking,

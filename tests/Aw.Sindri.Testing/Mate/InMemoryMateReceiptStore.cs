@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Mate;
 namespace Aw.Sindri.Testing.Mate;
 
 /// <summary>The receipts in memory. Kept honest by <see cref="MateReceiptStoreContract"/>.</summary>
-public sealed class InMemoryMateReceiptStore : IMateReceiptStore
+public sealed class InMemoryMateReceiptStore : ISessionReceiptStore
 {
     /// <summary>True: a save fails like a full disk.</summary>
     public bool Full { get; set; }

@@ -213,7 +213,7 @@ internal static partial class CardRuns
         var latestByCard = new Dictionary<string, WorkflowRunRow>(StringComparer.Ordinal);
         foreach (var card in cards.Select(static c => c.Card.Id.Value))
         {
-            foreach (var run in runs.Of(card))
+            foreach (var run in runs.Shown(card))
             {
                 if (!latestByCard.TryGetValue(card, out var existing) || IsNewer(run, existing))
                 {

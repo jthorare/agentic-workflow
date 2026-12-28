@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Features.Mate;
 
@@ -9,7 +10,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="Earlier">True when messages before the first one here (and after the asked place) are left out.</param>
 /// <param name="More">True when newer messages follow: ask again with the last one's place.</param>
 /// <param name="Continues">True when this is still the transcript of the asked conversation, also after a restart that resumed it: the messages follow the asked place.</param>
-internal sealed record GetMateMessagesResponse(string? Conversation, string State, IReadOnlyList<MateMessage> Messages, bool Earlier, bool More, bool Continues)
+internal sealed record GetMateMessagesResponse(string? Conversation, string State, IReadOnlyList<ChatMessage> Messages, bool Earlier, bool More, bool Continues)
 {
     /// <summary>What to send as 'before' next: on an answer that has <see cref="Earlier"/> true, when 'before' was asked or no message is here. Left out otherwise.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
