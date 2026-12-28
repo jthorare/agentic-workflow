@@ -13,6 +13,25 @@ internal static class MacLsof
     internal static string? Cwd(string output) =>
         Records(output).Select(static r => r.Name).FirstOrDefault(static n => n is { Length: > 0 } && n[0] == '/');
 
+    /// <summary>The working folder of every process in "lsof -a -u UID -d cwd -F pcn".</summary>
+    /// <param name="output">lsof's output.</param>
+    /// <returns>One entry for each process.</returns>
+    internal static IReadOnlyList<MacWorkingFolder> WorkingFolders(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        return [.. ("\n" + output).Split("\np", StringSplitOptions.RemoveEmptyEntries).Where(static block => !string.IsNullOrWhiteSpace(block)).Select(WorkingFolder)];
+    }
+
+    // one process's lines, the first of them its pid without the 'p'
+    private static MacWorkingFolder WorkingFolder(string block)
+    {
+        var lines = block.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var pid = int.TryParse(lines[0], NumberStyles.None, CultureInfo.InvariantCulture, out var read) ? read : 0;
+        var command = lines.FirstOrDefault(static line => line[0] == 'c')?[1..] ?? string.Empty;
+        var folder = lines.FirstOrDefault(static line => line.StartsWith("n/", StringComparison.Ordinal))?[1..];
+        return new MacWorkingFolder(pid, LsofText.Decode(command) ?? command, folder is null ? null : LsofText.Decode(folder));
+    }
+
     /// <summary>The targets of the descriptors in "lsof -a -p PID -d 0-65535 -F ftdn": a file's path, and 'socket:[key]' for a unix socket (see <see cref="SocketKey"/>), the form a Linux descriptor link has.</summary>
     /// <param name="output">lsof's output.</param>
     /// <param name="limit">The most targets to keep.</param>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Worktrees;
@@ -13,6 +14,15 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 internal sealed class GitWorktreeInspector : IWorktreeInspector
 {
     private static readonly string[] _mains = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"];
+
+    private readonly MacWorktreeHolders? _mac;
+
+    public GitWorktreeInspector()
+        : this(OperatingSystem.IsMacOS() ? MacSessionSources.Holders() : null)
+    {
+    }
+
+    internal GitWorktreeInspector(MacWorktreeHolders? mac) => _mac = mac;
 
     public async ValueTask<bool> IsBranchName(string repoRoot, string branch, CancellationToken cancellationToken)
     {
@@ -158,57 +168,16 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         }
     }
 
-    public bool SeesHolders => OperatingSystem.IsLinux() && Directory.Exists("/proc");
+    public bool SeesHolders => _mac is not null || (OperatingSystem.IsLinux() && Directory.Exists("/proc"));
 
     public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc"))
+        if (_mac is not null)
         {
-            return ValueTask.FromResult<string?>(null);
+            return ValueTask.FromResult(_mac.HeldBy(path, cancellationToken));
         }
 
-        var prefix = Path.GetFullPath(path).TrimEnd('/');
-        foreach (var process in Directory.EnumerateDirectories("/proc"))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var name = Path.GetFileName(process);
-            if (name.Length == 0 || !name.All(char.IsAsciiDigit))
-            {
-                continue;
-            }
-
-            var cwd = Cwd(process);
-            if (cwd is not null && (string.Equals(cwd, prefix, StringComparison.Ordinal) || cwd.StartsWith(prefix + "/", StringComparison.Ordinal)))
-            {
-                return ValueTask.FromResult<string?>($"process {name} ({Comm(process)})");
-            }
-        }
-
-        return ValueTask.FromResult<string?>(null);
-    }
-
-    private static string? Cwd(string process)
-    {
-        try
-        {
-            return new DirectoryInfo(process + "/cwd").LinkTarget;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;   // boundary: another user's process, or one that just ended
-        }
-    }
-
-    private static string Comm(string process)
-    {
-        try
-        {
-            return File.ReadAllText(process + "/comm").Trim();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return "?";   // boundary: the process ended between the two reads
-        }
+        return ValueTask.FromResult(OperatingSystem.IsLinux() && Directory.Exists("/proc") ? ProcWorktreeHolders.HeldBy(path, cancellationToken) : null);
     }
 
     public async ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken)

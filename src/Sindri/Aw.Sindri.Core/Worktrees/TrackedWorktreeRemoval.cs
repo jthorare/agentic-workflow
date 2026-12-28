@@ -153,9 +153,9 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
     // step 2, outside the gate: only this tree is busy
     private async ValueTask<Result<Unit>> Delete(ManagedWorktree worktree, string? mergedHead, bool keepIgnored, CancellationToken cancellationToken)
     {
-        if (await inspector.HeldBy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } holder)
+        if (await Busy(worktree.Path, cancellationToken).ConfigureAwait(false) is { } busy)
         {
-            return SindriErrors.WorktreeInUse.With($"{holder} still works in {worktree.Path}; end it first");
+            return busy;
         }
 
         var matchedMergedHead = await WorktreeMergedHead.Matches(inspector, worktree.Path, mergedHead, cancellationToken).ConfigureAwait(false);
@@ -164,10 +164,9 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
             return SindriErrors.WorktreeDirty.With($"{worktree.Path} was left as it is: {unpushed}");
         }
 
-        // why: the last thing before git, which does not count ignored files; the checks above take long enough for one to appear
-        if (keepIgnored && await IgnoredFiles.KeptFor(inspector, worktree.Path, cancellationToken).ConfigureAwait(false) is { } kept)
+        if (await LastLook(worktree.Path, keepIgnored, cancellationToken).ConfigureAwait(false) is { } late)
         {
-            return SindriErrors.WorktreeDirty.With(kept);
+            return late;
         }
 
         // why: git's own check still guards a tree that became dirty since the checks above; its refusal comes back here
@@ -180,6 +179,23 @@ public sealed class TrackedWorktreeRemoval(ILaunchWorktrees worktrees, IWorktree
         var summary = removed.Error.Code == SindriErrors.WorktreeDirty.Code ? await inspector.StatusSummary(worktree.Path, CancellationToken.None).ConfigureAwait(false) : string.Empty;
         return summary.Length > 0 ? SindriErrors.WorktreeDirty.With($"{worktree.Path} has changes and was left as it is:\n{summary}{MoreLines(removed.Error.Message)}") : removed.Error;
     }
+
+    // why: the last thing before git. It does not count ignored files or processes, and the checks above take long enough for either to appear
+    private async ValueTask<Error?> LastLook(string path, bool keepIgnored, CancellationToken cancellationToken)
+    {
+        if (keepIgnored && await IgnoredFiles.KeptFor(inspector, path, cancellationToken).ConfigureAwait(false) is { } kept)
+        {
+            return SindriErrors.WorktreeDirty.With(kept);
+        }
+
+        return await Busy(path, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Error?> Busy(string path, CancellationToken cancellationToken) =>
+        await inspector.HeldBy(path, cancellationToken).ConfigureAwait(false) is not { } holder ? null
+        : SindriErrors.WorktreeInUse.With(holder.StartsWith(WorktreeHolders.Unknown, StringComparison.Ordinal)
+            ? $"{path} was left as it is: {holder}"
+            : $"{holder} still works in {path}; end it first");
 
     /// <summary>What a refusal says below its first line (an operation under way): a message that puts the status lines in its place keeps that.</summary>
     /// <param name="refusal">The refusal's message.</param>
