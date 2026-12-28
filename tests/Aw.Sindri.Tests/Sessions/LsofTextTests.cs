@@ -20,9 +20,30 @@ public sealed class LsofTextTests
     [InlineData(@"/tmp/del\x7fx", "/tmp/del\u007fx")]
     public void A_printed_name_is_the_name_on_disk(string printed, string onDisk) => Assert.Equal(onDisk, LsofText.Decode(printed), StringComparer.Ordinal);
 
-    // why: lsof prints the other control characters as ^A and a real caret as itself, so the two can't be told apart; a caret is the likelier name
-    [Fact, Trait("Lane", "unit")]
-    public void A_caret_stays_a_caret() => Assert.Equal("/tmp/caret^A^?^", LsofText.Decode("/tmp/caret^A^?^"), StringComparer.Ordinal);
+    // why: lsof prints the other control characters as ^A and a real caret as itself, so such a name can be either. A guessed path reads as "no agent here" and
+    // the tree may be removed; no folder keeps the tree
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/tmp/ctl^Ax")]
+    [InlineData("/tmp/vt^Kx")]
+    [InlineData("/tmp/^@")]
+    [InlineData("/tmp/^_")]
+    [InlineData(@"/tmp/bad\qescape")]
+    [InlineData(@"/tmp/bad\xZZ")]
+    [InlineData(@"/tmp/cut\x4")]
+    [InlineData(@"/tmp/cut\")]
+    [InlineData(@"/tmp/half\xc3")]
+    [InlineData(@"/tmp/no-utf8\xff")]
+    public void A_name_that_cannot_be_read_back_for_sure_is_no_name(string printed)
+    {
+        Assert.Null(LsofText.Decode(printed));
+        Assert.Null(MacLsof.Cwd($"p1\nfcwd\nn{printed}\n"));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/tmp/a^b")]
+    [InlineData("/tmp/a^?")]
+    [InlineData("/tmp/a^")]
+    public void A_caret_that_stands_for_no_control_character_stays(string printed) => Assert.Equal(printed, LsofText.Decode(printed), StringComparer.Ordinal);
 
     [Fact, Trait("Lane", "unit")]
     public void The_working_folder_open_files_and_socket_paths_are_all_read_back()
