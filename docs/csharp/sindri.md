@@ -239,6 +239,11 @@ every 20 s.
   also when the pause begins while they write. Any other step that itself writes to the ledger at the moment the pause
   begins fails: it may have effects outside Sindri, so it never runs twice.
 
+  A stop ends these waits at once (`StoppedBeforeStart`, issue 7119), so the worker stops as fast as without a pause. The
+  record counts one of its ten attempts and runs again after the next start. When it was the last attempt, the run asks
+  for the record again with ten new ones (`AskAgainInterceptor`). A step that still waited did nothing yet, so the run
+  asks for it again too.
+
   In a pause `/sindri/ping` and `/sindri/status` answer the epoch that ran out, so no client takes Sindri for stopped.
   Status names the pause, and for 12 hours after it how long nothing was saved. A person's stop ends the renewer, so a
   Sindri that was stopped in a pause stays stopped.
@@ -977,7 +982,7 @@ The `board-linear-sync` service refreshes these boards every two minutes.
 
 ## Board cards (`sindri board card`)
 
-One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb, with one exception: a card's own agent can't remove it (see "Remove from board and restore"); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).
+One piece of work is one card. Its id comes from the board and the work (the Linear issue's id, or `--local-key` for work with no ticket), so the same work sent twice is one card. `IBoardCards` is the only writer: the verbs, MCP `board_*` tools, workflows (`board_create`, `board_card_upsert`) and the PR sweep all write through it. Both the owner and an authenticated agent session may run every board and card verb, with two exceptions: a card's own agent can't remove it (see "Remove from board and restore"), and only the owner merges a card's pull request (`docs/teams/work/seams.md`); every ledger event carries the real caller (`human:*`, `session:*`, or `service:workflow`). Background automation (workflow runs, PR sweep, revert watch) still obeys `hands_off` (`SND-BOARD-003`).
 
 MCP gives an agent the same card work as a person, apart from the one removal above, through these `board_*` tools: `board_list`, `board_get`, `board_create`, `board_card_get`, `board_card_upsert`, `board_card_link`, `board_card_move`, `board_card_reopen`, `board_card_remove`, `board_card_hands_off`, and `board_card_details` (notes, priority, due date and labels; an empty text clears a field). A `board_card_upsert` title that is only an issue key or link makes that issue's card. Such a title takes no `pr`, `localKey` or `issueKey`. It leaves a removed card removed for an agent session, and `board_card_remove` with `restore` puts it back. `repo_list` names the profile's repos and `linear_team_list` the Linear teams it picks. Every MCP board and card response fences untrusted names, titles, issue keys, reasons, links and PR text (`FencePlan.Boards`, `FencePlan.BoardCreated`, `FencePlan.BoardCard`). Workflows can create boards and upsert cards with the `board_create` and `board_card_upsert` output blocks (fenced under `sindri wf test`).
 
@@ -1653,7 +1658,7 @@ The command prints `delivered` or `queued` with the card and the request id. The
 - Repeat a `--request-id` to try again: Sindri never sends the same id twice. Without the flag the command makes an id, and a refusal prints it.
 - `sindri board card wake --cancel <uuid>` takes a message back while it waits. Only the owner or the paired phone may do that.
 - `sindri board card agent <card>` (MCP `card_agent_get`) reads who works there, where typed text goes and how many messages wait. It starts nothing. For an idle agent whose own work runs in the background it adds `work runs in the background since <time>` (`backgroundSince` in the JSON).
-- In the app, the Add card form lists the agents under **Add and start** (`GET /sindri/boards/{board}/agents`), with the same lines as an opened card. The agent that a plain Start takes is marked. Change nothing, and the start names no agent.
+- In the app, the Add card form lists the agents under **Add and start** (`GET /sindri/boards/{board}/agents`), with the same lines as an opened card. The agent that a plain Start takes is marked. Change nothing, and the start names no agent. Enter adds the card without a start; the card then keeps the agent you picked, and its next Start takes it (`agent` of `POST /sindri/board-cards/details`, which takes only an agent that the card's own list offers now).
 - A card that never had an agent gets one: Claude Code, in a worktree of its own, with the card and your text as its first message. Two calls at the same moment start one agent.
 - A card whose agent ended (exit, ended by a person, its limit, a stop by Sindri, as idle, or a loss that a later scan confirms) resumes the same conversation. When that conversation is gone, a new agent starts. While the resume starts, the card reads `starting`.
 - The last workflow step's agent goes on once the card's runs are over, in the step's worktree, as a session of the card. The finished run stays as it is. It can't go on when that worktree was removed.

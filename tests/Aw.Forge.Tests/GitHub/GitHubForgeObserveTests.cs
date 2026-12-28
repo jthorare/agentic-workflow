@@ -33,6 +33,51 @@ public sealed class GitHubForgeObserveTests
     private static ObservationGap Gap(PullObservation observation, ObservationGapKind kind) =>
         Assert.Single(observation.Gaps, g => g.Kind == kind);
 
+    [Fact]
+    public async Task Only_an_approver_the_forge_says_can_write_is_marked_so()
+    {
+        var server = new ObserveServer { Threads = 0 };
+        foreach (var (login, id) in new[] { ("writer", "1"), ("reader", "2"), ("unknown", "3") })
+        {
+            server.Reviews.Add($$$"""{"id":{{{id}}},"state":"APPROVED","commit_id":"abc","body":"","user":{"login":"{{{login}}}","id":{{{id}}},"type":"User"}}""");
+        }
+
+        server.Permissions["writer"] = "write";
+        server.Permissions["reader"] = "read";
+
+        var observation = await Observe(server);
+
+        Assert.Equal([true, false, false], observation.Reviews.Select(static r => r.CanWrite));
+    }
+
+    [Theory]
+    [InlineData("cancelled", "success", 5, true)]
+    [InlineData("success", "cancelled", 5, false)]
+    [InlineData("cancelled", null, 5, false)]
+    [InlineData("cancelled", "success", 6, false)]
+    public async Task A_run_is_replaced_only_by_a_newer_deciding_run_of_its_workflow(string older, string? newer, int newerWorkflow, bool replaced)
+    {
+        var server = new ObserveServer
+        {
+            Threads = 0,
+            Workflows = Inv.S($$$"""{"workflow_runs":[{"check_suite_id":10,"workflow_id":5,"event":"pull_request"},{"check_suite_id":20,"workflow_id":{{{newerWorkflow}}},"event":"pull_request"}]}"""),
+        };
+        server.CheckRuns.Clear();
+        server.CheckRuns.Add(SuiteRun(1, 10, older));
+        if (newer is not null)
+        {
+            server.CheckRuns.Add(SuiteRun(2, 20, newer));
+        }
+
+        var observation = await Observe(server);
+
+        Assert.Equal(replaced, observation.Checks.Single(c => c.Conclusion == older).Replaced);
+        Assert.Equal(replaced ? 1 : 0, observation.Checks.Count(static c => c.Replaced));
+    }
+
+    private static string SuiteRun(int id, int suite, string conclusion) =>
+        Inv.S($$$"""{"id":{{{id}}},"name":"build","status":"completed","conclusion":"{{{conclusion}}}","head_sha":"{{{ObserveServer.Head}}}","app":{"id":1,"slug":"github-actions"},"check_suite":{"id":{{{suite}}}},"completed_at":"2026-12-01T10:00:00Z"}""");
+
     // TP-1
     [Fact]
     public async Task ThreadBeyondFirstPage_reads_every_page_and_finds_the_unresolved_thread_at_130()

@@ -22,8 +22,14 @@ internal sealed partial class NeedsYouProjection
             return back.Error;
         }
 
-        return back.Value.Running
-            ? await Put(rows, NeedsYouRows.ForAgentBack(back.Value, recorded.Envelope.OccurredAt), recorded, cancellationToken).ConfigureAwait(false)
-            : await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.AgentBack(back.Value.Launch).Value, cancellationToken).ConfigureAwait(false);
+        if (!back.Value.Running)
+        {
+            return await rows.Delete(ViewNames.NeedsYou, NeedsYouRowIds.AgentBack(back.Value.Launch).Value, cancellationToken).ConfigureAwait(false);
+        }
+
+        var item = await rows.Get<ItemRow>(ViewNames.Items, back.Value.Item.Value, cancellationToken).ConfigureAwait(false);
+        return item.IsError
+            ? item.Error
+            : await Put(rows, NeedsYouRows.ForAgentBack(back.Value, recorded.Envelope.OccurredAt, item.Value?.Repo), recorded, cancellationToken).ConfigureAwait(false);
     }
 }

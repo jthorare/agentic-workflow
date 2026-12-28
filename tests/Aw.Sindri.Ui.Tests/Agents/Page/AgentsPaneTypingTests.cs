@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -131,5 +133,31 @@ public sealed class AgentsPaneTypingTests : FrameHost
 
         Assert.Equal(ViewModels.Agents.TerminalSide.Pane, shell.Agents.Terminal.Side);
         Assert.Equal(["A"], typed);
+    });
+
+    // issue 7082: the Wall lost the keyboard on such a re-read; this page keeps it
+    [Fact]
+    public Task Another_session_starting_and_ending_leaves_the_keys_in_the_pane() => OnUi(async () =>
+    {
+        var (window, shell, typed) = await PaneOpen();
+        Tap(window, Key.Enter, PhysicalKey.Enter);
+        Settle(window);
+        Tap(window, Key.A, PhysicalKey.A, "a");
+        var before = SessionAnswers.List();
+        var body = JsonNode.Parse(before.Body)!.AsObject();   // why: the golden is a JSON document
+        var started = body["sessions"]![0]!.DeepClone();   // why: the golden has rows
+        (started["ref"], started["id"]) = ("claude-code/started", "started");
+        body["sessions"]!.AsArray().Insert(0, started);   // why: read above
+
+        foreach (var answer in new[] { new RouteAnswer(HttpStatusCode.OK, body.ToJsonString()), before })
+        {
+            Server.SessionAnswer = answer;
+            await shell.Agents.Refresh(new Uri("http://127.0.0.1:7410/"), TestContext.Current.CancellationToken);
+            Settle(window);
+            Assert.Equal(ReferenceEquals(answer, before), !shell.Agents.Groups.SelectMany(static g => g.Rows).Any(static r => string.Equals(r.Ref, "claude-code/started", StringComparison.Ordinal)));
+            Tap(window, Key.A, PhysicalKey.A, "a");
+        }
+
+        Assert.Equal(["A", "A", "A"], typed);
     });
 }

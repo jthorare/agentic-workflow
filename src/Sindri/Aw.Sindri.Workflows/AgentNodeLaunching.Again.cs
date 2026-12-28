@@ -30,7 +30,7 @@ internal sealed partial class AgentNodeLaunching : IStepResumes
     {
         ArgumentNullException.ThrowIfNull(node);
         var read = await reading.Read(node, cancellationToken).ConfigureAwait(false);
-        var parsed = RunAgentConfig.Parse(read.Config);
+        var parsed = Parsed(read, node);
         var run = parsed.IsError || !node.Pivot ? parsed : parsed.Value with { Agent = PivotAgent(node.From) };   // why: a timer resume of the continuation resumes the continuation's agent
         var again = run.IsError ? run.Error : await Rebuilt(read, node, run.Value, (launch, ended.Session, ended.Model), cancellationToken).ConfigureAwait(false);
         if (again.IsError)
@@ -76,7 +76,7 @@ internal sealed partial class AgentNodeLaunching : IStepResumes
             return Refused("A skill step's agent can't come back to its conversation.");
         }
 
-        var parsed = StoredJson.ReadFailure(read.Scope, read.CutNode) is { } unreadable ? unreadable : RunAgentConfig.Parse(read.Config);
+        var parsed = StoredJson.ReadFailure(read.Scope, read.CutNode) is { } unreadable ? unreadable : Parsed(read, node);
         var again = parsed.IsError ? parsed.Error : await Rebuilt(read, node, parsed.Value with { Agent = step.Target.Value }, (next.Launch, next.Session, step.Model), cancellationToken).ConfigureAwait(false);
         var made = again.IsError ? again.Error : await resources.Ensure(read.Run.WorkflowId, read.Spec, cancellationToken).ConfigureAwait(false);
         if (again.IsError || made.IsError)
