@@ -50,6 +50,8 @@ public sealed class BoardCardDetailsTests : IDisposable
     [InlineData("To Do", ""","due":"due Friday" """, "due Friday")]
     [InlineData("To Do", ""","priority":"High priority" """, "high priority")]
     [InlineData("To Do", ""","due":"due yesterday" """, "Overdue: yesterday")]
+    [InlineData("To Do", ""","handsOff":true """, "Hands-off")]
+    [InlineData("Done", ""","handsOff":true """, "Hands-off")]
     [InlineData("To Do", ""","due":"Due: yesterday" """, "Overdue: yesterday")]
     public Task The_card_says_what_was_saved_on_it(string column, string fields, string said) => OnUi(async () =>
     {
@@ -92,6 +94,7 @@ public sealed class BoardCardDetailsTests : IDisposable
     [Theory]
     [InlineData(""","priority":"High","due":"2000-01-01","labels":"api, ops" """, "high priority \u00B7 Overdue: 2000-01-01")]
     [InlineData(""","priority":"High","due":"2099-01-01","labels":"a, b, c, d" """, "high priority")]
+    [InlineData(""","priority":"High","handsOff":true """, "Hands-off \u00B7 high priority")]
     public Task The_list_row_keeps_the_priority_and_an_overdue_date_only(string fields, string row) => OnUi(async () =>
     {
         Card("To Do", fields);
@@ -151,6 +154,20 @@ public sealed class BoardCardDetailsTests : IDisposable
         Assert.Equal(2, chips.Count);
         Assert.All(chips, chip => Assert.Equal(red, chip.Classes.Contains("error")));
         Assert.DoesNotContain(chips, static c => c.Classes.Contains("warning"));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("To Do", true)]
+    [InlineData("Done", false)]
+    public Task Hands_off_is_orange_and_not_on_a_done_card(string column, bool orange) => OnUi(async () =>
+    {
+        Card(column, ""","handsOff":true """);
+
+        var window = await Open();
+
+        var chip = Assert.Single(window.GetVisualDescendants().OfType<Border>(), static b => b.IsEffectivelyVisible && b.Classes.Contains("chip"));
+        Assert.Equal(orange, chip.Classes.Contains("warning"));
         window.Close();
     });
 
