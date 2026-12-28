@@ -44,7 +44,8 @@ internal sealed partial class CommandPaletteViewModel
         var entry = PaletteEntry.ForAgent(row);
         if (Held.FirstOrDefault(card => card.HasSession(row.Ref)) is { } card)
         {
-            entry.OnCard(CardBoard?.Invoke(), card, row.State);
+            // why: the step is from the last board read, so it is said only while that read is kept current
+            entry.OnCard(CardBoard?.Invoke(), card, row.State, BoardIsCurrent?.Invoke() == true);
         }
 
         return entry;
@@ -83,7 +84,7 @@ internal sealed partial class CommandPaletteViewModel
         return all;
     }
 
-    // the last row under found work, so it moves no other and Enter never lands on it by itself
+    // in a group of its own at the end, so it moves no other row; Filter never selects it by itself
     private IReadOnlyList<PaletteSection> WithAnotherCard(IReadOnlyList<PaletteSection> sections, string query)
     {
         if (!sections.Any(static s => s.Entries.Any(static e => e.HasDot)) || !IsTitle(query) || Waiting(query) || CardBoard?.Invoke() is not { } board)
@@ -91,28 +92,17 @@ internal sealed partial class CommandPaletteViewModel
             return sections;
         }
 
-        var offer = PaletteEntry.ForAnotherCard(board, Query.Trim());
-        List<PaletteSection> all = [.. sections];
-        var actions = all.FindIndex(static s => string.Equals(s.Heading, Labels.PaletteActions, StringComparison.Ordinal));
-        if (actions < 0)
-        {
-            all.Add(new(Labels.PaletteActions, [offer]));
-        }
-        else
-        {
-            all[actions] = all[actions] with { Entries = [.. all[actions].Entries, offer] };
-        }
-
-        return all;
+        return [.. sections, new(Labels.PaletteAddHeading, [PaletteEntry.ForAnotherCard(board, Query.Trim())])];
     }
 
     // the groups that could not be read have no row to select, so their words follow the selection's
     private string Unheard() => string.Concat(Sections.Where(static s => s.HasNote).Select(static s => ". " + s.Note));
 
-    // words, not a number, a key or a link
-    private static bool IsTitle(string query)
+    // words, not a number, a key or a link; a number or a key has no space in it
+    private bool IsTitle(string query)
     {
         var tail = query[(query.LastIndexOf('-') + 1)..].TrimStart('#');
-        return query.Length >= FewestLetters && !IsLink(query) && !(tail.Length > 0 && tail.All(char.IsAsciiDigit));
+        var numbered = !Query.Trim().Any(char.IsWhiteSpace) && tail.Length > 0 && tail.All(char.IsAsciiDigit);
+        return query.Length >= FewestLetters && !IsLink(query) && !numbered;
     }
 }

@@ -20,6 +20,7 @@ internal static partial class Labels
 
     /// <summary>The palette's section of catalog actions.</summary>
     internal const string PaletteActions = "Actions";
+    internal const string PaletteAddHeading = "Add";
 
     /// <summary>The palette's section of pages.</summary>
     internal const string PaletteGoTo = "Go to";

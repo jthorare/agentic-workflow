@@ -65,14 +65,18 @@ internal sealed partial class PaletteEntry
     /// <param name="title">The title.</param>
     /// <returns>The entry.</returns>
     internal static PaletteEntry ForAnotherCard(string board, string title) =>
-        new("newcard", Labels.PaletteAddNamed(title), key: string.Empty, enabled: true, control: null, page: null)
+        new("newcard:another", Labels.PaletteAddNamed(title), key: string.Empty, enabled: true, control: null, page: null)
         {
+            IsAfterthought = true,
             NewCardTitle = title,
             Detail = Labels.PaletteOnBoard(board),
         };
 
     /// <summary>True for the button shown when nothing has the typed name.</summary>
     public bool IsOffer { get; private init; }
+
+    /// <summary>True for the offer under found rows: Enter runs it only once the arrows chose it.</summary>
+    public bool IsAfterthought { get; private init; }
 
     /// <summary>True for a row that adds, drawn with a plus where work has its dot.</summary>
     public bool HasPlus => NewCardTitle is not null && !IsOffer;

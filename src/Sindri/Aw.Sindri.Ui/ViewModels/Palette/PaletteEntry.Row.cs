@@ -53,8 +53,9 @@ internal sealed partial class PaletteEntry
     /// <param name="board">The board's name, or null.</param>
     /// <param name="card">The card.</param>
     /// <param name="state">The session's state as served.</param>
-    internal void OnCard(string? board, BoardCardViewModel card, string state) =>
-        Detail = Line(board, string.Equals(state, "running", StringComparison.Ordinal) && card.StepWords is { } step ? step : BoardText.Clean(SessionChips.Word(state)));
+    /// <param name="current">True while the board read is kept current: only then is the step said.</param>
+    internal void OnCard(string? board, BoardCardViewModel card, string state, bool current) =>
+        Detail = Line(board, string.Equals(state, "running", StringComparison.Ordinal) && current && card.StepWords is { } step ? step : BoardText.Clean(SessionChips.Word(state)));
 
     /// <summary>Marks the typed letters in a work row's title. A command matches letter by letter, so none of it is marked.</summary>
     /// <param name="query">The query, lower case, without spaces.</param>

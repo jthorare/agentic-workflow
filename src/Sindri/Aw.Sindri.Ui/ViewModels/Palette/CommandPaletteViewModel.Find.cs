@@ -88,7 +88,7 @@ internal sealed partial class CommandPaletteViewModel
 
         OnChanged(nameof(IsEmpty));
         FollowsSelection = false;
-        Selected = Entries.FirstOrDefault(e => e.IsEnabled);
+        Selected = Entries.FirstOrDefault(e => e is { IsEnabled: true, IsAfterthought: false });
         Announce();
     }
 
