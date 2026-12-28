@@ -127,6 +127,13 @@ public interface IPullRequests
     /// <returns>The branch name, or the error.</returns>
     public ValueTask<Result<string>> DefaultBranch(PullRepo repo, CancellationToken cancellationToken);
 
+    /// <summary>Reads the newest commit of a branch of a repository.</summary>
+    /// <param name="repo">The repository.</param>
+    /// <param name="branch">The branch name.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The newest commit sha, or the error.</returns>
+    public ValueTask<Result<string>> BranchHead(PullRepo repo, string branch, CancellationToken cancellationToken);
+
     /// <summary>
     /// Reads the cheap digest of many pull requests, in order. The adapter sends them to the forge at most <see cref="DigestBatchSize"/> at a time, so a long
     /// list is several calls; one link the forge refuses or can't find fails the whole read.

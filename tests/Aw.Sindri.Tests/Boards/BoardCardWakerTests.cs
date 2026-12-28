@@ -256,13 +256,31 @@ public sealed class BoardCardWakerTests
         var pull = rig.OnForge();
         pull.Mergeable = false;
         pull.BaseSha = "ba5e111";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
 
         var first = await rig.Conflict();
         var same = await rig.Conflict();
-        pull.BaseSha = "ba5e222";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
         var moved = await rig.Conflict();
 
         Assert.Equal((BoardWakeBranch.Start, BoardWakeBranch.Skip, BoardWakeBranch.Start), (first.Branch, same.Branch, moved.Branch));
+    }
+
+    [Fact]
+    public async Task A_conflict_against_a_newer_base_branch_wakes_again_even_when_pull_base_sha_stays()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        pull.BaseSha = "ba5e111";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
+
+        var first = await rig.Conflict();
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
+        var moved = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Start, BoardWakeBranch.Start), (first.Branch, moved.Branch));
     }
 
     [Fact]

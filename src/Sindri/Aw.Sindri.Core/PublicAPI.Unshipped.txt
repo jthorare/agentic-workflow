@@ -33864,3 +33864,4 @@ Aw.Sindri.Core.Setup.FolderReach.Gone = 1 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Present = 0 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.FolderReach.Unreadable = 2 -> Aw.Sindri.Core.Setup.FolderReach
 Aw.Sindri.Core.Setup.IRepoCheckouts.Reach(string! path) -> Aw.Sindri.Core.Setup.FolderReach
+Aw.Sindri.Core.Forge.IPullRequests.BranchHead(Aw.Sindri.Core.Forge.PullRepo! repo, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
