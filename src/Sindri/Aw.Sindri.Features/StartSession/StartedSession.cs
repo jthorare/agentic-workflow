@@ -8,4 +8,4 @@ namespace Aw.Sindri.Features.StartSession;
 /// <param name="State">'starting'.</param>
 /// <param name="Host">The tmux socket, session and pane; left out for a paired device.</param>
 public sealed record StartedSession(SessionId Id, ActId ActId, string State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StartedHost? Host);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StartedHost? Host = null);
