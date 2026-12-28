@@ -53,7 +53,7 @@ A red commit fires one event, so no second run comes for it. In these cases the 
 
 ## One message per commit
 
-The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. For a conflict the key is `conflict:<head sha>:<base sha>`, so a conflict with a newer base is told again. A conflict wakes nobody once the forge says the pull request merges. When the pull request can't be read, the step asks again. The step never starts a second agent beside one that is not proven gone. A session that Sindri did not start, linked to the card, doesn't hide the card's own conversation: that one gets the line. An ended agent that is not Claude Code can't be resumed, so the step leaves by `start`.
+The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. For a conflict the key is `conflict:<head sha>:<base sha>`, where `<base sha>` is the base branch's newest commit, so a conflict with a newer base is told again. The poll fires a conflict only when a pull request turns from mergeable to conflicting. A conflict wakes nobody once the forge says the pull request merges. When the pull request can't be read, the step asks again. The step never starts a second agent beside one that is not proven gone. A session that Sindri did not start, linked to the card, doesn't hide the card's own conversation: that one gets the line. An ended agent that is not Claude Code can't be resumed, so the step leaves by `start`.
 
 A test run records "would have: wake the agent" and takes `skip`.
 

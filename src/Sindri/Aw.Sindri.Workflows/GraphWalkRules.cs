@@ -34,6 +34,12 @@ internal static class GraphWalkRules
     /// <returns>The outcome, or the failure.</returns>
     public static GraphBlockOutcome Routed(GraphSpec spec, GraphNode node, GraphBlockOutcome outcome)
     {
+        // why: a cut command must never count as a success: without a 'failed' edge the step fails, as it did before (issue 6979)
+        if (CommandGateCut.Interrupted(node, outcome) && !spec.Edges.Any(e => e.From == node.Id && string.Equals(e.Output, "failed", StringComparison.Ordinal)))
+        {
+            return outcome with { Status = NodeRunStatus.Failed, Taken = [], Error = CommandGateCut.Reason };
+        }
+
         if (outcome.Status != NodeRunStatus.Succeeded || outcome.Taken is not [RunSkillBlock.NoChangeOutcome])
         {
             return outcome;
