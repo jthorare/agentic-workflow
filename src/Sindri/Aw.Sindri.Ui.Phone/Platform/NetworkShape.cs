@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.Phone.Platform;
 /// </summary>
 public sealed class NetworkShape
 {
-    private static readonly Seen Nothing = new(string.Empty, [], []);
+    private static readonly Seen _nothing = new(string.Empty, [], []);
 
     private Seen? _last;
 
@@ -33,7 +33,7 @@ public sealed class NetworkShape
         if (!usable)
         {
             // No network has nothing to keep, so whatever comes after it is told.
-            (_last, HasNetwork) = (Nothing, false);
+            (_last, HasNetwork) = (_nothing, false);
             return false;
         }
 
