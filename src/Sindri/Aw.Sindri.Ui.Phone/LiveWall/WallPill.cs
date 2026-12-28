@@ -14,6 +14,9 @@ internal sealed class WallPill(string session, PhoneCommand select) : Observable
     /// <summary>Gets a value indicating whether its pane shows.</summary>
     public bool IsSelected { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets what VoiceOver reads.</summary>
+    public string Spoken => Name;
+
     /// <summary>Gets what shows it.</summary>
     public PhoneCommand Select { get; } = select;
 
