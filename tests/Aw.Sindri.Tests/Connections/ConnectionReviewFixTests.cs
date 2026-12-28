@@ -141,7 +141,7 @@ public sealed class ConnectionReviewFixTests
         }
 
         Assert.Equal(SindriErrors.ConnectionConsentDenied.Code, denied.Error.Code);
-        Assert.Contains(world.Logs.Lines, static l => l.Contains("SND-CONN-009", StringComparison.Ordinal));   // logged by code
+        _ = await Eventually(() => world.Logs.Lines.FirstOrDefault(static l => l.Contains("SND-CONN-009", StringComparison.Ordinal)));   // logged by code, a moment after Get can answer with it
         Assert.Empty(world.Store.Rows);
     }
 

@@ -1557,7 +1557,7 @@
   },
   {
     "name": "card_agent_get",
-    "description": "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get. 'lastFailure' says why the last start failed; a wake still works.",
+    "description": "Read the seat of a board card: who works there, where typed text goes ('route') and what waits. It starts nothing. Route 'none' comes with the refusal a send would get. 'lastFailure' says why the last start failed; a wake still works. 'backgroundSince' says since when an idle agent's own background work runs: it goes on by itself, so the card is not free.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,

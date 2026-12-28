@@ -106,6 +106,7 @@ internal sealed class BoardWakeRig : IDisposable
         var pull = OnForge();
         pull.ChecksState = PullChecksState.Failing;
         pull.Mergeable = false;
+        Forge.BranchChecks[pull.Base] = [new BranchCommitChecks(pull.BaseSha ?? "ba5e000", [])];
     }
 
     internal void Later() => Cards.H.Boards.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
