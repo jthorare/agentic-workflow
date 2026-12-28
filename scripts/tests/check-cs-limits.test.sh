@@ -122,6 +122,8 @@ printf '#pragma warning disable AW1006\n%s\n' "$six" | check src/A.cs '' "a #pra
 
 # array types of a nullable element are no `?[` branch
 rep 10 'var n = new string?[2]; string?[,] v; var m = new A.B<int>?[2];' | wrap | check src/A.cs '' "new T?[n] and T?[,] are types"
+# a comparison before `? [` is no generic bracket: the walk back must not reach an older `new`
+rep 10 'var l = new List<int>(); var m = s.Length > Max ? [a] : b;' | wrap | check src/A.cs '3: CA1502 M 11 (10)' "x > y ? [a] : b after a new List<T> counts"
 rep 10 'var n = s?[0];' | wrap | check src/A.cs '3: CA1502 M 11 (10)' "s?[0] still counts"
 
 # a generic local function with a nullable return type is not a ternary
