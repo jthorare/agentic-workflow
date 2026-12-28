@@ -7,7 +7,7 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | Code | Meaning | Fix |
 |---|---|---|
 | `SND-CHAT-003` | The agent shows a list to pick from, so nothing was typed. | Answer in the agent's terminal. |
-| `SND-CHAT-004` | The message id was used for another message, or is too old to tell whether it was typed, so nothing was typed. | Send with a new id. |
+| `SND-CHAT-004` | The message id was used for another message, or is too old to tell whether it was typed, so nothing was typed. | Look at the conversation first, then send with a new id. |
 | `SND-CHAT-006` | The place to read older messages before isn't in the session's transcript, or the transcript can't be read. | Ask without `before`. |
 | `SND-CHAT-007` | Sindri can't read the agent's screen, so it can't tell what Enter would do and typed nothing. | Try again. |
 | `SND-CLI-001` | Unknown command. | sindri help |
@@ -37,7 +37,7 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-EVOLVE-017` | A private repo has no usable built code index (none, unbuilt or damaged), so publish can't check proposals for its identifiers. | sindri index build --repo &lt;name&gt; (remove a damaged index file first), then rerun sindri evolve publish |
 | `SND-EVOLVE-018` | The English word list publish uses to tell private identifiers from ordinary words is missing. | install a word list at /usr/share/dict/words (or point SINDRI_WORDS at one), then rerun sindri evolve publish |
 | `SND-EVOLVE-019` | Publish couldn't list a private repo's tracked files, so it can't check proposals for their names. | check that the repo file's path is that repo's git checkout on this machine, then rerun sindri evolve publish |
-| `SND-FORGE-001` | No forge is configured. | Set `workflow.forge.adapter` in the profile. |
+| `SND-FORGE-001` | No forge is configured. | Set `workflow.forge.adapter` in the profile, or run `git remote add origin <url>`. |
 | `SND-GW-001` | The MCP gateway got a line that isn't a JSON-RPC request. | Send one JSON-RPC message per line. |
 | `SND-GW-002` | Sindri didn't answer the MCP gateway in time. | `sindri status`; the gateway reconnects on its own once Sindri is back. |
 | `SND-GW-003` | Sindri's answer to the MCP gateway wasn't a JSON-RPC reply. | `sindri doctor`; check that the repo header names a profiled repo. |
@@ -72,15 +72,10 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-LEDGER-001` | The ledger was written by a newer sindri. | Upgrade sindri (`git pull` then `scripts/install-cs.sh`), then rerun. |
 | `SND-LOCK-001` | Another sindri run holds the lock. | wait a moment and rerun; `sindri doctor` shows the holder |
 | `SND-LOCK-003` | This run's fencing epoch is stale; another run took over. | Nothing to do; the newer run continues. Check `sindri doctor` if this repeats. |
-| `SND-MATE-001` | The Mate isn't running, so there is no session to attach to. | `sindri mate restart` |
+| `SND-MATE-001` | A request reached the Mate's forwarder while no Mate launch is open. | `sindri mate restart` |
 | `SND-MATE-011` | The Mate shows a list to pick from, so nothing was typed. | Answer in the Mate's terminal. |
-| `SND-MATE-012` | The message id was used for another text, or is too old to tell whether it was typed, so nothing was typed. | Send with a new id. |
+| `SND-MATE-012` | The message id was used for another text, or is too old to tell whether it was typed, so nothing was typed. | Look at the conversation first, then send with a new id. |
 | `SND-MATE-014` | The place to read older messages before isn't in the Mate's transcript, or the transcript can't be read. | Ask without `before`. |
-| `SND-MSG-001` | Messages has no Slack connection for this workspace. | `sindri messages connect` |
-| `SND-MSG-002` | Slack says the token is revoked or invalid. | Make a new token, then `sindri messages connect`. |
-| `SND-MSG-003` | The Slack token lacks a scope. | Add the scope in the Slack app, reinstall it, then reconnect. |
-| `SND-MSG-019` | The workspace blocks the Slack app. | Ask the admin to approve the app. |
-| `SND-MSG-024` | The token is for a different Slack workspace. | Connect the right token. |
 | `SND-PROFILE-001` | No profile was found. | Run `sindri profile init`, then `sindri repo add <path>`. |
 | `SND-PROFILE-002` | The profile is invalid (doesn't parse, doesn't match the schema, or has a layout Sindri won't edit). | Run `sindri profile validate` and fix each listed key. |
 | `SND-PROFILE-003` | The `--if-hash` you passed isn't the live profile's: the file changed since you read it. | Read the profile again and retry with the new hash. |
@@ -98,8 +93,8 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-PROFILE-015` | Removed (#2258): the live profile is what Sindri reads. | nothing to do |
 | `SND-PROFILE-016` | This worktree has no main checkout to add (a bare repo, a separate git dir or a submodule). | pass the main checkout's path; a bare repo has no checkout to index |
 | `SND-PROP-001` | No such proposal. | `sindri proposals` |
-| `SND-QUOTA-001` | The daily cap leaves no room for this stream. | Wait for a running stream to settle, or raise the agent's `dailyCapUsd`. |
-| `SND-QUOTA-002` | Usage couldn't be read, so the governor won't move to a paid stage. | `sindri doctor`; the next read may succeed. |
+| `SND-QUOTA-001` | The daily cap leaves no room for this stream. | Wait for a running stream to settle, or raise `AW_SINDRI_PROXY_DAILY_USD` and restart Sindri. |
+| `SND-QUOTA-002` | The model proxy has a bad budget or connection setting, no provider credential, or can't use `telemetry.db`. | Check `AW_SINDRI_PROXY_DAILY_USD` and the `AW_SINDRI_PROXY_ANTHROPIC` / `_OPENAI` pointers, then restart Sindri. |
 | `SND-SCOPE-001` | No allowed provider can run scoping. | add anthropic to providers.allowed |
 | `SND-SCOPE-002` | A model job failed, timed out or returned junk. | rerun; the message carries the CLI's own error. If it repeats, run `claude -p hello` to check the CLI and its login |
 | `SND-SCOPE-004` | The model's answer didn't match the required shape. | rerun; the next round gets the reasons. Persistent: try another models.scoping |
@@ -166,10 +161,6 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-RES-006` | A resource owner, name or size is malformed, or a path exists as the wrong type (a folder where a database goes). | fix the declaration, or move the stray path away |
 | `SND-RES-007` | A disk holds too many files and folders to measure (over 100,000). | delete files you don't need from the disk |
 | `SND-RES-008` | A purge could not move or delete the owner's folder (a file is locked or not writable). The message names the folder; it is put back when it can be. | fix the permission or close what holds the file, then purge again |
-| `SND-SETUP-001` | That folder can't be added as a repo. | Pick the repo's top folder. |
-| `SND-SETUP-002` | That repo is already in the profile, or its name is taken. | Pick another folder, or give a different name. |
-| `SND-SETUP-003` | The confirmation wasn't given. | For a held one, hold the button for the full time or type the text; for a typed one, type the text exactly. |
-| `SND-SETUP-004` | The profile doesn't name that repo. | Add the repo, then try again. |
 | `SND-TK-001` | The toolkit is unbuilt, or its source changed since the last good build. | `sindri toolkit build <name>` |
 | `SND-TK-002` | The toolkit's `dotnet build -warnaserror` or its tests failed; it stays `failed` and can't start. | read the build job's output, fix, build again |
 | `SND-TK-003` | `toolkit.json` isn't the SDK's manifest, or a tool name can't become a client tool name. | rebuild with the toolkit SDK; keep `<toolkit>__<tool>` within 64 characters |
@@ -244,6 +235,10 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 
 | Code | Meaning | Fix |
 |---|---|---|
+| `SND-SETUP-001` | That folder can't be added as a repo. | Pick the repo's top folder. |
+| `SND-SETUP-002` | That repo is already in the profile, or its name is taken. | Pick another folder, or give a different name. |
+| `SND-SETUP-003` | The confirmation wasn't given. | For a held one, hold the button for the full time or type the text; for a typed one, type the text exactly. |
+| `SND-SETUP-004` | The profile doesn't name that repo. | Add the repo, then try again. |
 | `SND-SETUP-008` | The scan root is missing, unreadable or outside the home folder. | `sindri setup scan --root DIR` |
 | `SND-SETUP-009` | Restart refused: workflow runs or jobs are open, or agent sessions that a stop of Sindri ends (in a sandbox, or with `launch.keepOnStop: false`). | `sindri restart --wait`; `sindri wf run-show <run>` for each run |
 | `SND-SETUP-010` | `sindri setup --apply` named no repo and none here is one you worked on in GitHub lately. | `sindri setup --apply --repo <path>` |
