@@ -60,7 +60,7 @@ internal sealed partial class ChatTalk : ObservableObject
             Set(ref field, value ?? string.Empty);
             _typedFor = Draft.Length == 0 ? null : _typedFor ?? _conversation;
             OnChanged(nameof(CanSend));
-            Keep();
+            Keep(soon: true);
         }
     } = string.Empty;
 
@@ -138,6 +138,11 @@ internal sealed partial class ChatTalk : ObservableObject
     /// <param name="on">True while it is.</param>
     internal void Shown(bool on)
     {
+        if (!on)
+        {
+            _memory?.Flush();
+        }
+
         if (on && _running is null)
         {
             _running = new CancellationTokenSource();

@@ -15,7 +15,10 @@ internal sealed partial class SessionTab
     internal static SessionTab For(PhoneTabContext context, WallTarget target)
     {
         IChatMemory memory = context.ChatFolder is { } root
-            ? new ChatFile(root, context.Computer.Id.Value, $"{target.Provider}/{target.Id}", context.Clock)
+            ? new LateChatMemory(
+                new ChatFile(root, context.Computer.Id.Value, $"{target.Provider}/{target.Id}", context.Clock),
+                $"{context.Computer.Id.Value}/{target.Provider}/{target.Id}",
+                context.Writes)
             : new Unkept();
         var terminals = PhoneTerminal.For(context);
         var page = new SessionTab(target, new RemoteSessionSource(context.Api, context.Address, target), () => terminals(target), memory, context.Clock);

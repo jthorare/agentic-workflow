@@ -14,6 +14,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
 
     private readonly Lock _lock = new();
     private PhoneData _data = store.Load();
+    private bool _behind;   // the file lacks something that is held here
 
     /// <summary>Gets the writes that wait, or null when every change is written at once.</summary>
     internal LateWrites? Writes => writes;
@@ -105,7 +106,26 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     /// <summary>Saves what is typed in the form that starts an agent on a computer.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="text">The text; an empty one forgets it.</param>
-    internal void NoteStartPrompt(ComputerId id, string text) => Change(id, saved => saved with { StartPrompt = text.Length == 0 ? null : text });
+    internal void NoteStartPrompt(ComputerId id, string text)
+    {
+        var prompt = text.Length == 0 ? null : text;
+
+        // why: a cleared prompt is written at once, or an app that ends now would offer a started text again
+        if (writes is null || prompt is null)
+        {
+            Change(id, saved => saved with { StartPrompt = prompt });
+            return;
+        }
+
+        lock (_lock)
+        {
+            if (Find(id) is { } saved && !string.Equals(saved.StartPrompt, prompt, StringComparison.Ordinal))
+            {
+                (_data, _behind) = (With(id, saved with { StartPrompt = prompt }), true);
+                writes.Later("computers", CatchUp);
+            }
+        }
+    }
 
     /// <summary>Saves a start of an agent that was sent to a computer and is not settled.</summary>
     /// <param name="id">Which computer.</param>
@@ -124,6 +144,8 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     /// <param name="install">The install it was paired with, kept so that a late notification of it can be named; null when unknown.</param>
     internal void Remove(ComputerId id, InstallId? install = null)
     {
+        // why: a chat written after its folder went would bring the folder back. Before the lock: a waiting write takes it
+        writes?.Flush();
         lock (_lock)
         {
             // The last few installs that were removed: a notification of theirs can still arrive, and the phone says whose it is not.
@@ -193,7 +215,21 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
         {
             if (Find(id) is { } saved && change(saved) is var next && next != saved)
             {
-                Save(_data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] }, mustHold);
+                Save(With(id, next), mustHold);
+            }
+        }
+    }
+
+    private PhoneData With(ComputerId id, SavedComputer next) => _data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] };
+
+    // the write that waited; any other write since has already taken it along
+    private void CatchUp()
+    {
+        lock (_lock)
+        {
+            if (_behind)
+            {
+                Save(_data);
             }
         }
     }
@@ -205,6 +241,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
         try
         {
             store.Save(data);
+            _behind = false;
         }
         catch (Exception failed) when (!mustHold && failed is IOException or UnauthorizedAccessException)
         {

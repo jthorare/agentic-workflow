@@ -1,5 +1,3 @@
-#pragma warning disable CS9113, CA1822, MA0041 // why: a stub until the tests go green
-
 using Aw.Sindri.Ui.Phone.Chat;
 
 namespace Aw.Sindri.Ui.Phone.Storage;
@@ -11,14 +9,19 @@ namespace Aw.Sindri.Ui.Phone.Storage;
 internal sealed class LateChatMemory(IChatMemory kept, string place, LateWrites writes) : IChatMemory
 {
     /// <inheritdoc />
-    public KeptChat? Load() => throw new NotSupportedException();
+    public KeptChat? Load()
+    {
+        // why: another page of this chat may still have a write waiting
+        writes.Flush();
+        return kept.Load();
+    }
 
     /// <inheritdoc />
-    public void Save(KeptChat chat) => throw new NotSupportedException();
+    public void Save(KeptChat chat) => writes.Now(place, () => kept.Save(chat));
 
     /// <inheritdoc />
-    public void SaveSoon(KeptChat chat) => throw new NotSupportedException();
+    public void SaveSoon(KeptChat chat) => writes.Later(place, () => kept.Save(chat));
 
     /// <inheritdoc />
-    public void Flush() => throw new NotSupportedException();
+    public void Flush() => writes.Flush();
 }
