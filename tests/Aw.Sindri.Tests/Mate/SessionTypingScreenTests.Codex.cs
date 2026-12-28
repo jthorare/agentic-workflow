@@ -48,5 +48,27 @@ public sealed partial class SessionTypingScreenTests
         Assert.Empty(Keys());
     }
 
+    // why: the status row shows git state and what is left of the context too, and those move while the text waits for its Enter
+    [Fact]
+    public async Task A_status_that_moves_after_the_typing_still_gets_enter()
+    {
+        var after = Codex("hello", Wide.Replace("Context 100% left", "Context 99% left", StringComparison.Ordinal), Silent);
+        var typing = new SessionTyping(Host(shownAfterText: after, shownBefore: Codex(Placeholder, Wide, Shortcuts)), _processes);
+
+        Assert.Equal(MateSend.Delivered, await Send(typing, "hello"));
+        Assert.Equal(2, Keys().Length);
+    }
+
+    // why: a list's hint stands where the status row does
+    [Fact]
+    public async Task A_pick_lists_hint_is_not_taken_for_the_status_row()
+    {
+        var after = "  Continue?\n\u001b[1m\u203a\u001b[0m hello\n\n  enter confirm \u00b7 esc skip\n";
+        var typing = new SessionTyping(Host(shownAfterText: after, shownBefore: Codex(Placeholder, Narrow, Shortcuts)), _processes);
+
+        Assert.Equal(MateSend.Uncertain, await Send(typing, "hello"));
+        _ = Assert.Single(Keys());
+    }
+
     private static string Codex(string box, string status, string hints) => Header + "\u001b[1m\u203a\u001b[0m " + box + "\n\n" + status + hints;
 }
