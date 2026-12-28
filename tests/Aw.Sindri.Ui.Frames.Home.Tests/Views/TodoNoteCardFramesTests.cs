@@ -74,6 +74,7 @@ public sealed class TodoNoteCardFramesTests : IDisposable
         var card = new TodoNoteCardViewModel(() => _api, _server, _clock, importServed);
         await card.Refresh(_api, Token);
         var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { TodoNoteCard = card };
+        settings.Open(SettingsSection.Connections);
         var window = new Window { Width = 900, Height = 1200, Content = new SettingsView { DataContext = settings } };
         _windows.Add(window);
         window.Show();

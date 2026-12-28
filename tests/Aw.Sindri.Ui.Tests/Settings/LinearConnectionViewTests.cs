@@ -29,6 +29,7 @@ public sealed class LinearConnectionViewTests : FrameHost
     private (Window Window, SettingsViewModel Settings) ShowSettings(LinearConnectionViewModel card)
     {
         var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }) { LinearConnection = card };
+        settings.Open(SettingsSection.Connections);
         var window = new Window { Width = 900, Height = 900, Content = new SettingsView { DataContext = settings } };
         window.Show();
         Settle(window);

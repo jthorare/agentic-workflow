@@ -19,7 +19,7 @@ namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 
 /// <summary>
 /// Key frames of the setup checklist (setup spec §7), in Settings at 1440 and 900: a first run, a failed map, a setup that finished; and Home's one line. Rows are named for assistive tech,
-/// the first section of Settings is the checklist, This app comes below it, and the page never scrolls sideways.
+/// the first section of Settings is the checklist, This app is listed last, and the page never scrolls sideways.
 /// </summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
@@ -29,8 +29,10 @@ public sealed class SetupFramesTests : FrameHost
     {
         Server.SetupAnswer = SetupFixture.Answer(scenario);
         var (window, shell) = await Connected(s => s.Setup.Steps.Count > 0, width, 900);
-        window.SettingsSlot.Content = new SettingsView { DataContext = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }, shell.Setup) };
+        var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }, shell.Setup);
+        window.SettingsSlot.Content = new SettingsView { DataContext = settings };
         shell.GoTo(PageId.Settings);
+        settings.Open(SettingsSection.Setup);
         Settle(window);
         return (window, shell);
     }
@@ -73,20 +75,15 @@ public sealed class SetupFramesTests : FrameHost
     });
 
     [Fact]
-    public Task The_checklist_is_the_first_section_and_This_app_comes_below_it() => OnUi(async () =>
+    public Task The_list_names_setup_first_and_This_app_last_on_a_first_run() => OnUi(async () =>
     {
         var (window, _) = await OnSettings("first-run", 1440);
 
-        var checklist = Named<Control>(window, "SetupChecklist");
-        var title = Named<TextBlock>(window, "TitleText");
-        var thisApp = Named<Border>(window, "ThisAppName");
-        var switchRow = Named<ToggleSwitch>(window, "ReduceMotionSwitch");
+        var listed = Named<ListBox>(window, "SettingsSections").Items.OfType<SettingsSectionEntry>().Select(static e => e.Section).ToList();
 
-        Assert.True(checklist.Bounds.Height > 0);
-        Assert.True(checklist.TranslatePoint(default, window)!.Value.Y > title.TranslatePoint(default, window)!.Value.Y);
-        Assert.True(thisApp.TranslatePoint(default, window)!.Value.Y >= checklist.TranslatePoint(new Point(0, checklist.Bounds.Height), window)!.Value.Y);
-        Assert.True(switchRow.TranslatePoint(default, window)!.Value.Y > thisApp.TranslatePoint(default, window)!.Value.Y);
-        Assert.Equal("This app", Heard.Name(thisApp));
+        Assert.Equal((SettingsSection.Setup, SettingsSection.ThisApp), (listed[0], listed[^1]));
+        Assert.True(Named<Control>(window, "SetupChecklist").Bounds.Height > 0);
+        Assert.False(Named<Border>(window, "ThisAppName").IsEffectivelyVisible);
     });
 
     [Fact]
