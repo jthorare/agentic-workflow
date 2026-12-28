@@ -1,5 +1,6 @@
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Start;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -12,10 +13,28 @@ internal static class PhoneTabs
     [
         new("Boards", Boards, static () => new BoardsView(), PhoneIcons.Boards),
         new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
-        new("Wall", PhoneWallViewModel.For, static () => new PhoneWallView(), PhoneIcons.LiveWall),
+        new("Wall", static c => Offer(PhoneWallViewModel.For(c), c), static () => new PhoneWallView(), PhoneIcons.LiveWall),
         new("Mate", MateTab.For, static () => new PhoneMateView(), PhoneIcons.Mate) { Beside = static () => new MateRowView() },
         new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock), static () => new UsageView(), PhoneIcons.Usage),
     ];
+
+    // why: the form and the wall don't know each other (ARCH-CYCLE-001): a start says the session's name, and the wall follows it
+    internal static PhoneWallViewModel Offer(PhoneWallViewModel wall, PhoneTabContext context)
+    {
+#pragma warning disable CA2000 // why: the form lasts as long as the tabs; disposing it only says that it left the screen
+        var form = StartViewModel.For(context, (session, onScreen) =>
+        {
+            // why: somebody who left the form is doing something else; the wall keeps what they look at
+            if (onScreen)
+            {
+                wall.Follow(session);
+                context.BringUp(wall);
+            }
+        });
+#pragma warning restore CA2000
+        wall.StartAgent = new PhoneCommand(() => context.Show(new PhonePage(StartWords.Title, form.Opened(), static () => new StartView()) { Closes = true }));
+        return wall;
+    }
 
     // why: a card opens a terminal, and the view models know neither terminals nor views (ARCH-CYCLE-001)
     private static BoardsViewModel Boards(PhoneTabContext context)
