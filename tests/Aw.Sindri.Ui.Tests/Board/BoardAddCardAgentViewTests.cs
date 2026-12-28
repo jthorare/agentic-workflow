@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -28,10 +29,10 @@ public sealed class BoardAddCardAgentViewTests
     [Fact]
     public Task The_list_stands_under_the_button_with_the_whole_name_and_its_pick_starts() => OnBoard(async window =>
     {
-        _server.BoardAgents = new BoardAgentsView([new("claude-code", "Claude Code", Picked: true), new("codex", "Codex"), new("antigravity", "Antigravity", Missing: "not installed")]);
+        _server.BoardAgents = new BoardAgentsView([new("antigravity", "Antigravity", Missing: "not installed"), new("claude-code", "Claude Code", Picked: true), new("codex", "Codex")]);
         Press(window, "+ Add card");
         Settle(window);
-        FrameFile.Save(window, "add-card-agent-list");
+        Frames(window, "add-card-agent");
 
         var list = Agents(window);
         var button = Button(window, "Add and start");
@@ -40,9 +41,13 @@ public sealed class BoardAddCardAgentViewTests
         var name = list.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "Claude Code", StringComparison.Ordinal));
         Assert.False(name.TextLayout.TextLines[0].HasCollapsed, "the agent's name is cut");
 
-        list.SelectedIndex = 1;
+        list.IsDropDownOpen = true;
         Settle(window);
-        FrameFile.Save(window, "add-card-agent-codex");
+        Frames(window, "add-card-agent-open");
+        list.IsDropDownOpen = false;
+        list.SelectedIndex = 2;
+        Settle(window);
+        Frames(window, "add-card-agent-codex");
         window.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Name, "BoardAddCardBox", StringComparison.Ordinal)).Text = "Plan the route";
         Press(window, "Add and start");
         for (var tries = 0; tries < 100 && _server.Woken.Count == 0; tries++)
@@ -65,6 +70,17 @@ public sealed class BoardAddCardAgentViewTests
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<ComboBox>(), static b => b.IsEffectivelyVisible && string.Equals(b.Name, "BoardAddCardAgent", StringComparison.Ordinal));
         return Task.CompletedTask;
     });
+
+    // the frame in the dark theme, then in the light one
+    private static void Frames(Window window, string name)
+    {
+        FrameFile.Save(window, name);
+        window.RequestedThemeVariant = ThemeVariant.Light;
+        Settle(window);
+        FrameFile.Save(window, name + "-light");
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        Settle(window);
+    }
 
     private static ComboBox Agents(Window window) =>
         window.GetVisualDescendants().OfType<ComboBox>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Name, "BoardAddCardAgent", StringComparison.Ordinal));

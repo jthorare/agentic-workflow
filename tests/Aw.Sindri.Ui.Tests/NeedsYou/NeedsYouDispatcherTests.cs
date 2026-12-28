@@ -65,7 +65,7 @@ public sealed class NeedsYouDispatcherTests
     public async Task Bring_back_revives_the_launch_the_row_names()
     {
         var row = NeedsYouRows.Failure() with { };
-        var lost = new NeedsYouEntry("agent-back:LCH-00000000000000000000000000000001", NeedsYouUrgency.Colour) { Chip = row.Chip, Title = "A lost agent is still running", Label = "agent · back" };
+        var lost = new NeedsYouEntry("agent-back:LCH-00000000000000000000000000000001", NeedsYouUrgency.Colour) { Chip = row.Chip, Title = "A lost agent is still running", Label = "lost at 11:39" };
 
         var result = await Dispatcher().Run(lost, new NeedsYouAction("ReviveSession", Labels.BringBack, ActionReadiness.Ready, "sindri agents revive x", RejectLike: false));
 
