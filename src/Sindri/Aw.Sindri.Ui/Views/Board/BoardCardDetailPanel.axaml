@@ -314,6 +314,10 @@
                        PlaceholderText="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesPrompt}"
                        AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
             </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="DetailNotesSave" Content="{Binding NotesSaveText}" Click="OnDetailEdited" IsEnabled="{Binding HasUnsavedNotes}" AutomationProperties.Name="{Binding NotesSaveText}" />
+              <TextBlock x:Name="DetailNotesState" Classes="caption subtle" Text="{Binding NotesStateText}" IsVisible="{Binding ShowsNotesState}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
           </StackPanel>
 
           <!-- AGENT · REX Section -->

@@ -56,7 +56,7 @@ internal sealed partial class BoardView
             if (!fold.IsEffectivelyVisible)
             {
                 // the last finished card is back, so the fold is gone: the column's "+ Add card" is next
-                next = fold.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault()?.GetVisualDescendants().OfType<Button>().FirstOrDefault(static b => b.Classes.Contains("board-add-card"));
+                next = fold.GetVisualAncestors().OfType<Border>().FirstOrDefault(static b => b.Classes.Contains("board-column"))?.GetVisualDescendants().OfType<Button>().FirstOrDefault(static b => b.Classes.Contains("board-add-card"));
             }
 
             _ = next?.Focus(NavigationMethod.Tab);
