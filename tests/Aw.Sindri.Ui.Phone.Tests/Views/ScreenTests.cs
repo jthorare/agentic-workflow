@@ -38,8 +38,6 @@ public sealed class ScreenTests
         ["duo-open-upright"] = new(585, 951),
     };
 
-    public static TheoryData<string> Names => [.. PhoneFixtures.Names];
-
     public static MatrixTheoryData<string, string> Screens => new(PhoneFixtures.Names, _poses.Keys);
 
     [Theory]
@@ -48,6 +46,13 @@ public sealed class ScreenTests
     {
         var window = Open(name, pose);
         Check(window);
+        if (string.Equals(pose, "duo-open", StringComparison.Ordinal))
+        {
+            // an open Duo shows a column, and only home takes the whole width
+            var screen = window.GetVisualDescendants().OfType<UserControl>().Single(static c => c.FindAncestorOfType<UserControl>() is PhoneView);
+            Assert.Equal(screen is HomeView ? _poses[pose].Width : Column, screen.Bounds.Width);
+        }
+
         Settle();
         FrameFile.Save(window, $"phone-{pose}-{name}");
         window.Close();
@@ -132,16 +137,6 @@ public sealed class ScreenTests
         Assert.Equal(2, answers.Count);
         Assert.Equal(first, answers[0].Content);
         Assert.Equal([true, false], answers.Select(static b => b.Classes.Contains("primary")));
-        window.Close();
-    });
-
-    [Theory]
-    [MemberData(nameof(Names))]
-    public Task An_open_duo_shows_a_column_and_only_home_takes_the_whole_width(string name) => OnUi(() =>
-    {
-        var window = Open(name, "duo-open");
-        var screen = window.GetVisualDescendants().OfType<UserControl>().Single(static c => c.FindAncestorOfType<UserControl>() is PhoneView);
-        Assert.Equal(screen is HomeView ? _poses["duo-open"].Width : Column, screen.Bounds.Width);
         window.Close();
     });
 
