@@ -51,6 +51,24 @@ public static class BoardAutoMoveReasons
     /// <summary>The card's pull request merged and the board's Auto-move is off (issue 6811).</summary>
     public const string PullRequestMerged = "pull-request-merged";
 
+    /// <summary>The column's workflow runs for another card and its spec lets no run wait (issue 6927).</summary>
+    public const string WorkflowBusy = "workflow-busy";
+
+    /// <summary>The rule of a waiting card was paused, changed or removed before its turn (issue 6927).</summary>
+    public const string RuleStopped = "rule-stopped";
+
+    /// <summary>The card's pull request is red and its base branch fails the same checks, so its agent was not woken (issue 6950).</summary>
+    public const string MainRed = "main-red";
+
+    /// <summary>The base branch no longer fails the same checks, so the card's agent was told (issue 6950).</summary>
+    public const string MainRedOver = "main-red-over";
+
+    /// <summary>The base branch still failed the same checks when the run stopped asking, so nobody was told for the commit (issue 6950).</summary>
+    public const string MainRedGaveUp = "main-red-gave-up";
+
+    /// <summary>The line about the base branch is about an older commit, so the card drops it (issue 6986). It shows nothing.</summary>
+    public const string MainRedCleared = "main-red-cleared";
+
     /// <summary>A column's skill was refused; the decision's detail says why.</summary>
     public const string SkillNotSent = "skill-not-sent";
 
@@ -71,7 +89,12 @@ public static class BoardAutoMoveReasons
         PullRequestOpen => $"Its pull request is open. Auto-move is off for this board, so this card didn't go to {column}.",
         PullRequestMerged => $"Its pull request is merged. Auto-move is off for this board, so this card didn't go to {column}.",
         PullRequestOld => $"Auto-move left this card here: its pull request was opened more than a day ago{Instead(column)}.",
+        MainRed => detail is null ? "The base branch fails the same checks, so this waits for it." : $"The base branch fails the same checks (commit {detail}), so this waits for it.",
+        MainRedGaveUp => "The checks are red and the base branch fails the same ones; nobody was told for this commit.",
+        MainRedOver => "The base branch no longer fails the same checks, so the card's agent was told.",
         ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
+        RuleStopped => $"Not started: this column's rule was paused or changed while the card waited. When the rule is on, move this card out of {column} and back.",
+        WorkflowBusy => $"Not started: this column's workflow is busy with another card. When it is done, move this card out of {column} and back.",
         SkillNotSent => detail is null ? null : $"The column's skill was not sent. {detail}",
         _ => null,
     };

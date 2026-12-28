@@ -55,9 +55,13 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         }
     }
 
+    /// <summary>Runs as a start arrives, before the session counts as started.</summary>
+    public Action<HostSession>? Starting { get; set; }
+
     /// <inheritdoc/>
     public ValueTask<Result<HostRef>> Start(HostSession session, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        Starting?.Invoke(session);
         ArgumentNullException.ThrowIfNull(session);
         if (_nextStartFailure is { } failure)
         {

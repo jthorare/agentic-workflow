@@ -43,9 +43,15 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
     <Setter Property="Padding" Value="8,6" />
   </Style>
-  <Style Selector="Button.board-side-item.selected, Button.board-agent-row.selected">
+  <Style Selector="Button.board-side-item.selected">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
+  </Style>
+  <!-- The open card's row has the frame of the open card on the board (#6970); the padding gives back the half pixel -->
+  <Style Selector="Button.board-agent-row.selected">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="Padding" Value="7.5,5.5" />
   </Style>
   <!-- The frame says "open on the right" and nothing else; the state is the dot and the word (#6945) -->
   <Style Selector="Button.board-agent-row TextBlock.agent-state">

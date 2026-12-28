@@ -100,6 +100,14 @@ internal static class StepPolicyFile
         return path;
     }
 
+    /// <summary>Writes a settings file whose only hook touches <paramref name="report"/> when the session starts.</summary>
+    internal static string WriteStartTouching(string path, string report)
+    {
+        var hooks = new ClaudeHooks { SessionStart = [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Touch(report))])] };
+        OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, hooks), _json), .. "\n"u8]);
+        return path;
+    }
+
     /// <summary>Where the launch's settings file lives under <paramref name="directory"/>.</summary>
     /// <param name="directory">The launcher's policy directory.</param>
     /// <param name="launch">The launch.</param>

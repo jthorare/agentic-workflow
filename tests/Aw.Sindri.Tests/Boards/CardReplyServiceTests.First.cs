@@ -798,7 +798,7 @@ public sealed partial class CardReplyServiceTests
             WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
             var targets = new CardReplyTargets(Views, WorkflowRuns, World.LedgerReader, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
-            var catalog = new AgentCatalog([AgentEntries.ClaudeCode]);
+            var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
@@ -808,11 +808,11 @@ public sealed partial class CardReplyServiceTests
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
             Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
-            var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock));
+            var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, World.Terminal), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
+                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets)), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
             Seats = new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look);

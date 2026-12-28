@@ -210,7 +210,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var code = string.Equals(sent.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
         return parsed.Has("--json")
             ? await output.Raw(body, code).ConfigureAwait(false)
-            : await output.Text($"{sent.Outcome} {sent.ReplyId.Value}\n", code).ConfigureAwait(false);
+            : await output.Text($"{sent.Outcome} {sent.ReplyId.Value}{Opt(" to ", sent.To)}\n", code).ConfigureAwait(false);
     }
 
     private async Task<int> Show(BoardCardArgs parsed, CancellationToken ct)
@@ -245,7 +245,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {line.At:u}  {Words(line)}  by {line.Actor}");
         }
 
-        _ = text.AppendLine(CultureInfo.InvariantCulture, $"replies ({read.Replies.Count}){(read.Reply is { } state ? "  next: " + state.Availability + Opt(" via ", state.Route) + Opt("  ", state.Reason) + Opt("  outstanding ", state.PendingReplyId?.Value) : string.Empty)}");
+        _ = text.AppendLine(CultureInfo.InvariantCulture, $"replies ({read.Replies.Count}){(read.Reply is { } state ? "  next: " + state.Availability + Opt(" via ", state.Route) + Opt(" to ", state.Agent) + Opt("  ", state.Reason) + Opt("  outstanding ", state.PendingReplyId?.Value) : string.Empty)}");
         foreach (var reply in read.Replies.Reverse())
         {
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {reply.At:u}  {reply.Caller}: {reply.Text}");

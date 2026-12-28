@@ -48,4 +48,9 @@
     <None Include="../Aw.Sindri.Tests/Golden/FreshHome/*.json" Link="Golden/FreshHome/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Aw.Sindri.Tests/Golden/Sandbox/**/*" Link="Golden/Sandbox/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- The check that names a test which touches Avalonia on a plain thread (#6920). -->
+  <ItemGroup>
+    <AssemblyAttribute Include="Aw.Sindri.Ui.Tests.PlainThreadUiCheckAttribute" />
+  </ItemGroup>
 </Project>

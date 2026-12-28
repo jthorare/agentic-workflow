@@ -9,7 +9,7 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri sandbox exec &lt;launch|run-area&gt; [--json] [-- &lt;command...&gt;]' (sandbox spec §3.6): the human's way to see what a sandboxed session saw. It runs the command (a shell without one) in a fresh sandbox built from the launch's
-/// stored plan, with the worktree, the run's ref directories and the run directory read-only, a fresh scratch, no launch secret and no GitHub token, in the Steps' slice and counted against the session cap.
+/// stored plan, with the worktree, the run's ref directories and the run directory read-only, a fresh scratch, no launch secret and no GitHub token, in the Steps' slice.
 /// Not an API route; the owner and an agent session run it alike. Exit code: the command's; 2 for usage, a refusal or a sandbox that can't be made.
 /// </summary>
 /// <param name="output">Where the verb writes.</param>
