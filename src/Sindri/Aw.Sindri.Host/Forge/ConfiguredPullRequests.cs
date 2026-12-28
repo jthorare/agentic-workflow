@@ -75,6 +75,9 @@ internal sealed class ConfiguredPullRequests(EffectiveForge effective, Func<stri
     public ValueTask<Result<string>> DefaultBranch(PullRepo repo, CancellationToken cancellationToken)
         => Call(pulls => pulls.DefaultBranch(repo, cancellationToken), cancellationToken);
 
+    public ValueTask<Result<string>> BranchHead(PullRepo repo, string branch, CancellationToken cancellationToken)
+        => Call(pulls => pulls.BranchHead(repo, branch, cancellationToken), cancellationToken);
+
     public ValueTask<Result<IReadOnlyList<PullDigest>>> Digest(IReadOnlyList<string> links, CancellationToken cancellationToken)
         => Call(pulls => pulls.Digest(links, cancellationToken), cancellationToken);
 
