@@ -84,6 +84,7 @@ public sealed class BoardCardDetailsTests : IDisposable
     [Theory]
     [InlineData(""","priority":"None","due":"","labels":"" """)]
     [InlineData(""","priority":"No priority" """)]
+    [InlineData(""","priority":"priority: none" """)]
     public Task No_priority_and_nothing_saved_add_no_chip(string fields) => OnUi(async () =>
     {
         Card("To Do", fields);
@@ -147,6 +148,7 @@ public sealed class BoardCardDetailsTests : IDisposable
     [Theory]
     [InlineData("not high priority")]
     [InlineData("highway")]
+    [InlineData("low, was high priority")]
     public Task Words_that_only_hold_high_get_no_colour(string saved) => OnUi(async () =>
     {
         Card("To Do", $""","priority":"{saved}" """);

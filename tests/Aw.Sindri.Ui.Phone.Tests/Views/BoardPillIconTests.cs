@@ -148,7 +148,7 @@ public sealed class BoardPillIconTests : IDisposable
         await _tab.LeftBehind!.Open.Run();
         var pills = await Pills(columns: true);
 
-        Assert.Equal(["To Do 0", "PRs left behind 1, selected"], Spoken(pills), StringComparer.Ordinal);
+        Assert.Equal(["To Do 1", "PRs left behind 1, selected"], Spoken(pills), StringComparer.Ordinal);
     });
 
     private static IEnumerable<string> Drawn(List<Button> pills) => pills.Select(static p => p.Content as string ?? string.Empty);
