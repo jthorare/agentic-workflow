@@ -39,7 +39,7 @@ internal sealed class WorkshopLiveRun : IDisposable
         _target = approved.Target;
         _holders = new WorkshopPortHolders(parts.Processes);
         _mask = new WorkshopMask(parts.Scrubber);
-        _mask.Hide(_plan.SettingsFiles.Take(0).SelectMany(static f => f.Values.Values));   // of every step, because an earlier one can print a later one's file
+        _mask.Hide(_plan.SettingsFiles.SelectMany(static f => f.Values.Values));   // of every step, because an earlier one can print a later one's file
         _record = new WorkshopRunRecord(id, parts.Processes.Boot, _target.Repo, _target.Worktree, parts.Clock.GetUtcNow(), []);
         parts.Records.Write(_record);
         _steps = [.. _plan.Steps.Select(s => new WorkshopLiveStep(s, s.Kind == WorkshopStepKind.Server ? parts.Ports.Take() : null))];
