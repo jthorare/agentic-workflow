@@ -49,6 +49,9 @@ internal sealed class PhoneViewModel : ObservableObject
     /// <summary>Gets what lies over the <see cref="Page"/> while the app is away, or null. The phone's app switcher shows it.</summary>
     public ObservableObject? Cover => _gate.IsAway ? _cover : null;
 
+    /// <summary>Gets what keeps the computers in step with the notifications switch.</summary>
+    internal NoticeSender Notices => _screens.Notices;
+
     /// <summary>Gets the link the screens follow.</summary>
     internal LinkSession Session { get; }
 
