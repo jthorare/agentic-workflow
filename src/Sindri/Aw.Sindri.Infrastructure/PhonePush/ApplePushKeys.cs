@@ -32,7 +32,7 @@ internal sealed class ApplePushKeys(string folder, Func<string, SafeFileHandle>?
 
             if (!File.Exists(KeyPath))
             {
-                return new ApplePushKeyRead(Key: null);
+                return Missing();
             }
 
             using var handle = (open ?? Open)(KeyPath);
@@ -48,6 +48,12 @@ internal sealed class ApplePushKeys(string folder, Func<string, SafeFileHandle>?
             return new ApplePushKeyRead(Key: null, "the key files can't be read", "check the owner and mode of " + folder);
         }
     }
+
+    // why: a folder with something in it was meant to send, and "off" would not say what is left to do
+    private ApplePushKeyRead Missing() =>
+        Directory.Exists(folder) && (File.Exists(Path.Combine(folder, SettingsFile)) || Directory.EnumerateFiles(folder, "*.p8").Any())
+            ? new ApplePushKeyRead(Key: null, KeyFile + " is missing", "give the key file that Apple let you download the name " + KeyPath)
+            : new ApplePushKeyRead(Key: null);
 
     private static SafeFileHandle Open(string path) => File.OpenHandle(path);
 
@@ -67,10 +73,18 @@ internal sealed class ApplePushKeys(string folder, Func<string, SafeFileHandle>?
 
         var settings = Path.Combine(folder, SettingsFile);
         var key = File.Exists(settings) ? Parse(File.ReadAllText(settings), pem) : null;
+        if (key is not null && !(AppleId(key.KeyId) && AppleId(key.TeamId)))
+        {
+            return new ApplePushKeyRead(Key: null, "keyId and teamId in " + SettingsFile + " must each be 10 capital letters or digits",
+                "copy the Key ID and the Team ID from the Apple developer account into " + settings);
+        }
+
         return key is null
             ? new ApplePushKeyRead(Key: null, SettingsFile + " is missing or doesn't name keyId, teamId and topic", $"write {settings} as {{\"keyId\":\"...\",\"teamId\":\"...\",\"topic\":\"<the app's bundle id>\"}}")
             : new ApplePushKeyRead(key);
     }
+
+    private static bool AppleId(string id) => id.Length == 10 && id.All(static c => char.IsAsciiDigit(c) || char.IsAsciiLetterUpper(c));
 
     private static bool Signs(string pem)
     {

@@ -1,22 +1,29 @@
 using System.Collections.Frozen;
+using System.Globalization;
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core.PhonePush;
+using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Infrastructure.PhonePush;
 
 /// <summary>Doctor's 'remote:push' line: off (no Apple key), on, or why a notification would not get through, with the fix for that cause. It asks Apple nothing.</summary>
 /// <param name="keys">The owner's key.</param>
 /// <param name="refusal">Why the last send to a phone didn't get through.</param>
-internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refusal) : IDoctorChecks
+/// <param name="store">The paired phones, their addresses and whether remote access is on.</param>
+/// <param name="clock">Says which phones are live.</param>
+internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refusal, IPairedDeviceStore store, TimeProvider clock) : IDoctorChecks
 {
     internal const string Name = "remote:push";
 
     private const string Network = "check that this computer reaches api.push.apple.com on port 443; the next notification tries again";
 
-    private const string Address = "open the app on the phone, so that it gives its address again";
+    private const string Address = "open the app on the phone, so that it gives its address again; when it stays, the address is for the other service of Apple (a build from Xcode uses sandbox, a TestFlight build production) or topic in key.json is another app's";
 
-    private const string Account = "check keyId and teamId in key.json against the key in the Apple developer account, and this computer's clock";
+    private const string Account = "check keyId and teamId in key.json against the key in the Apple developer account, and this computer's clock; a key that was revoked there is refused too, so make a new one";
 
     private const string Topic = "check that topic in key.json is the app's bundle id and that the key's team owns it";
+
+    private const string Rights = "check in the Apple developer account that the key may send notifications to this app";
 
     private const string Busy = "nothing to change: Apple was busy, and the next notification tries again";
 
@@ -35,6 +42,7 @@ internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refu
         ["InvalidProviderToken"] = Account,
         ["MissingProviderToken"] = Account,
         ["ExpiredProviderToken"] = Account,
+        ["Forbidden"] = Rights,
         ["BadEnvironmentKeyInToken"] = OneService,
         ["BadEnvironmentKeyIdInToken"] = OneService,
         ["TooManyRequests"] = Busy,
@@ -45,9 +53,9 @@ internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refu
         ["KeyNotUsable"] = "check the files in the apns folder of Sindri's home",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
-    public ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken) => ValueTask.FromResult<IReadOnlyList<DoctorCheck>>([Row()]);
+    public async ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken) => [await Row(cancellationToken).ConfigureAwait(false)];
 
-    private DoctorCheck Row()
+    private async ValueTask<DoctorCheck> Row(CancellationToken cancellationToken)
     {
         var read = keys.Read();
         if (read.Problem is { } problem)
@@ -60,10 +68,38 @@ internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refu
             return new DoctorCheck(Name, CheckState.Ok, "off: no Apple key at " + keys.KeyPath, Fix: null);
         }
 
+        var state = await store.State(cancellationToken).ConfigureAwait(false);
+        if (state.IsSuccess && !state.Value.Enabled)
+        {
+            return new DoctorCheck(Name, CheckState.Ok, "on hold: remote access is off, so nothing is sent (turn it on: sindri remote on)", Fix: null);
+        }
+
         var reasons = refusal.Read();
         return reasons.Count > 0
             ? new DoctorCheck(Name, CheckState.Warn, "the last notification to a phone didn't get through: " + string.Join(", ", reasons), FixFor(reasons))
-            : new DoctorCheck(Name, CheckState.Ok, "on: the Apple key can sign", Fix: null);
+            : await Ready(cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a key alone sends nothing, and nothing else says that no phone gave an address
+    private async ValueTask<DoctorCheck> Ready(CancellationToken cancellationToken)
+    {
+        const string On = "on: the Apple key can sign";
+        var targets = await store.PushTargets(cancellationToken).ConfigureAwait(false);
+        if (targets.IsError)
+        {
+            return new DoctorCheck(Name, CheckState.Warn, On + ", but the phones can't be read: " + targets.Error.Message, "sindri doctor again; when it stays, sindri restart");
+        }
+
+        var now = clock.GetUtcNow();
+        var live = targets.Value.Where(t => t.Device.LiveAt(now)).Select(static t => t.Address).ToList();
+        if (live.Count == 0)
+        {
+            return new DoctorCheck(Name, CheckState.Warn, "the Apple key can sign, but no paired phone has given an address, so nothing is sent",
+                "in the phone app: Computers, Notifications, turn this computer on");
+        }
+
+        var sandbox = live.Count(static a => a.Environment == PushEnvironment.Sandbox);
+        return new DoctorCheck(Name, CheckState.Ok, string.Create(CultureInfo.InvariantCulture, $"{On}; phone addresses: {sandbox} sandbox, {live.Count - sandbox} production"), Fix: null);
     }
 
     private static string FixFor(IReadOnlyList<string> reasons) => string.Join("; ", reasons

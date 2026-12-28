@@ -242,7 +242,18 @@ A computer that should send them needs two files in the `apns` folder of the Sin
 
 The mode keeps other users of the computer out. It does not keep out an agent session that runs outside the sandbox: that session runs as you and can read the key.
 
-Without the two files nothing is sent and nothing is said. A notification says only how many questions wait. It names no repo, card, computer or question. Sindri tries a busy Apple again for 10 minutes. `sindri doctor` has a `remote:push` row: off (no key), on, or why the last notification did not get through.
+Without the two files nothing is sent and nothing is said. A notification says only how many questions wait. It names no repo, card, computer or question. Sindri tries a busy Apple again for 10 minutes. `sindri doctor` has a `remote:push` row. It says one of these:
+
+- off: no key file.
+- a problem with the files: a missing key file, its rights, or an id that Apple can't have given.
+- on hold: remote access is off.
+- no paired phone has given an address.
+- why the last notification did not get through, with the fix.
+- on, with the count of phone addresses for each of Apple's two services (sandbox and production).
+
+Doctor asks Apple nothing. A wrong or revoked key shows only after a notification was tried.
+
+The iPhone app is not signed with the Push Notifications capability yet. Apple gives an app without it no address, so no notification arrives on a real iPhone.
 
 ## Starting serve over ssh
 
