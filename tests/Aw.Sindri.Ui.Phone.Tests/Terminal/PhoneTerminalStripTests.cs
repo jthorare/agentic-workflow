@@ -4,6 +4,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -162,6 +164,20 @@ public sealed class PhoneTerminalStripTests
         Assert.True(Says(window, Full));
         return window;
     }
+
+    [Fact]
+    public Task The_ground_round_the_picture_stays_dark_in_the_light_look() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Terminal();
+        var window = await Told(terminal, link);
+        window.RequestedThemeVariant = ThemeVariant.Light;
+        Dispatcher.UIThread.RunJobs();
+
+        var screen = window.GetVisualDescendants().OfType<TerminalPaneControl>().Single().FindAncestorOfType<ScrollViewer>()!.GetVisualParent<Panel>()!; // why: the pane lies in the screen's scroller
+        Assert.Equal(Color.Parse("#08090a"), Assert.IsType<ISolidColorBrush>(screen.Background, exactMatch: false).Color);
+        window.Close();
+    });
 
     private PhoneTerminal Terminal() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"), _clock);
 
