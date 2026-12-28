@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.Testing;
 
@@ -53,5 +54,23 @@ internal sealed partial class FakeSindriApi
         _ = Interlocked.Increment(ref _sessionCalls);
         LastSessionRef = provider + "/" + id;
         return Task.FromResult(Answer<SessionView>(api, SessionRoutes.One(provider, id), SessionOneAnswer(provider, id)));
+    }
+
+    private readonly List<string> _endedMessageCalls = [];
+
+    /// <summary>What GET /sessions/{provider}/{id}/last-message answers.</summary>
+    public RouteAnswer EndedMessageAnswer { get; set; } = RouteAnswer.Api("sessions-id-last-message", "missing");
+
+    /// <summary>Every read of an ended session's last message, in order, as provider/id.</summary>
+    public IReadOnlyList<string> EndedMessageCalls { get { lock (_gate) { return [.. _endedMessageCalls]; } } }
+
+    public Task<Result<StepMessageView>> EndedSessionMessage(Uri api, string provider, string id, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _endedMessageCalls.Add(provider + "/" + id);
+        }
+
+        return Task.FromResult(Answer<StepMessageView>(api, SessionRoutes.LastMessage(provider, id), EndedMessageAnswer));
     }
 }

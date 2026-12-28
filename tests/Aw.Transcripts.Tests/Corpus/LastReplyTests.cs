@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Transcripts.Core;
 using Aw.Transcripts.Core.Ports;
 using Aw.Transcripts.Testing;
 using Aw.Transcripts.Tests.Fixtures;
@@ -17,7 +18,7 @@ public sealed class LastReplyTests : IDisposable
 
     public void Dispose() => _roots.Dispose();
 
-    private async Task<AgentReply?> Read() => await _roots.Corpus().Of(Id, TestContext.Current.CancellationToken);
+    private async Task<AgentReply?> Read(string id = Id, TranscriptProvider? provider = null) => await _roots.Corpus().Of(id, provider, TestContext.Current.CancellationToken);
 
     private void Claude(params string[] lines) => _ = _roots.Write($"claude/projects/-work/{Id}.jsonl", _t.AddHours(1), lines);
 
@@ -70,6 +71,34 @@ public sealed class LastReplyTests : IDisposable
 
         Assert.Equal((StandardCorpus.Repo, _t), ((await Read())?.Folder, (await Read())?.BeganAt));
     }
+
+    [Theory]
+    [InlineData("claude-code")]
+    [InlineData("codex")]
+    [InlineData("cursor")]
+    [InlineData("antigravity")]
+    public async Task A_session_is_found_by_its_own_whole_id(string agent)
+    {
+        Worked(agent);
+
+        Assert.NotNull(await Read(Id));
+        Assert.All([await Read(Id[^12..]), await Read(Id[1..]), await Read("-" + Id), await Read("")], Assert.Null);
+    }
+
+    [Theory]
+    [InlineData("claude-code", "codex")]
+    [InlineData("codex", "claude-code")]
+    [InlineData("cursor", "claude-code")]
+    [InlineData("antigravity", "cursor")]
+    public async Task A_session_is_found_among_those_of_its_own_agent(string agent, string another)
+    {
+        Worked(agent);
+
+        Assert.NotNull(await Read(provider: Provider(agent)));
+        Assert.Null(await Read(provider: Provider(another)));
+    }
+
+    private static TranscriptProvider Provider(string name) => TranscriptProviderNames.TryParse(name, out var provider) ? provider : throw new ArgumentException(name, nameof(name));
 
     [Fact]
     public async Task A_cursor_conversation_names_no_folder()

@@ -88,12 +88,12 @@ internal sealed class GetStepMessageService(IWorkflowRunStore runs, IWorkflowSto
     // why: a session id alone does not say whose conversation it is. One counts as the step's only when it began in the step's own work folder after the step started; what a transcript doesn't say counts as no
     private async ValueTask<GetStepMessageResponse> Said(GetStepMessageResponse unrecorded, LaunchRow? launch, DateTimeOffset? started, CancellationToken cancellationToken)
     {
-        if (launch is not { ResumableId: { } session, Folder: { } folder })
+        if (launch is not { ResumableId: { } session, Folder: { } folder, Target: var agent })
         {
             return unrecorded;
         }
 
-        if (await conversations.Read(session.Value, cancellationToken).ConfigureAwait(false) is not { } conversation)
+        if (await conversations.Read(session.Value, agent, cancellationToken).ConfigureAwait(false) is not { } conversation)
         {
             return unrecorded with { State = StepMessageStates.Missing };
         }
