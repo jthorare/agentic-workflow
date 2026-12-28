@@ -178,6 +178,15 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-REMOTE-021` | The host's folder under `$AW_SINDRI_HOME/remote/hosts/` can't be read or written. | Check the folder's owner and mode (700). |
 | `SND-REMOTE-023` | The name now reaches another Sindri than the one this computer paired with, or the tunnel's far end isn't that host's Sindri. | `sindri remote disconnect <host> --forget`, then `sindri remote connect <host>`. |
 
+## SND-WORKSHOP (how a repo's app starts)
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `SND-WORKSHOP-001` | The worktree has no `.agentic-workflow/workshop.json`. | Write the file: `docs/sindri/workshop.md`. |
+| `SND-WORKSHOP-002` | The workshop file breaks a rule, or a path leads out of the repo. The message names the step. | Correct that step. |
+| `SND-WORKSHOP-003` | The steps changed since the person read them. | `sindri workshop show`, then approve the new hash. |
+| `SND-WORKSHOP-004` | The file with the approvals can't be read or written. Nothing counts as approved. | Check `$AW_SINDRI_HOME/workshop/approvals.json`. |
+
 ## Retired (reserved, never reused)
 
 These codes went with Onyx (#1598). They are never given to a new error, so an old log line can't be read as something else.

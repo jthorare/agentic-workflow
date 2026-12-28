@@ -1,0 +1,134 @@
+using System.Net;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Features.GetWorkshop;
+using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Testing;
+
+namespace Aw.Sindri.Tests.Commands;
+
+/// <summary>'sindri workshop show|approve' (issue 7047) over a routed API: the checkout it asks for, what it prints and bad usage.</summary>
+[Lane(TestLane.Unit)]
+public sealed class CliWorkshopVerbsTests : IDisposable
+{
+    private static readonly FakeControlPlaneProbe _probe = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3));
+    private static readonly WorkshopApproval _approval = new("demo", "/work/demo", "abc", DateTimeOffset.UnixEpoch, "human:cli");
+    private readonly StringWriter _out = new();
+    private readonly StringWriter _error = new();
+    private readonly StringWriter _asked = new();
+    private string _typed = string.Empty;
+    private bool _terminal = true;
+
+    public void Dispose()
+    {
+        _out.Dispose();
+        _error.Dispose();
+        _asked.Dispose();
+    }
+
+    [Fact]
+    public async Task Show_reads_the_current_folder_and_prints_every_part_a_person_approves()
+    {
+        var api = Steps();
+
+        Assert.Equal(0, await Run(api, "show"));
+
+        Assert.Equal(Printed + "not approved. A person approves exactly these steps with: sindri workshop approve abc\n", _out.ToString());
+        Assert.EndsWith("worktree=%2Fwork%2Fdemo%2Fsrc", api.Calls[^1].Query, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Approve_shows_the_steps_and_sends_the_yes_a_person_types()
+    {
+        var api = Steps().OnPost("/sindri/workshop/approve", HttpStatusCode.OK, _approval);
+        _typed = "yes\n";
+
+        Assert.Equal(0, await Run(api, "approve", "abc", "--worktree", "../other"));
+
+        Assert.Equal(Printed + "Approve exactly these steps? Type yes: ", _asked.ToString());
+        Assert.Equal("approved for demo\n", _out.ToString().ReplaceLineEndings("\n"));
+        Assert.EndsWith("worktree=%2Fwork%2Fdemo%2Fother", api.Calls[0].Query, StringComparison.Ordinal);
+        Assert.Equal("""{"hash":"abc","repo":"demo","worktree":"/work/demo"}""", api.Calls[^1].Body);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\n")]
+    [InlineData("no\n")]
+    [InlineData("abc\n")]
+    public async Task Anything_but_yes_approves_nothing(string typed)
+    {
+        var api = Steps();
+        _typed = typed;
+
+        Assert.Equal(2, await Run(api, "approve", "abc"));
+
+        Assert.Equal("/sindri/workshop", Assert.Single(api.Calls).Path);
+    }
+
+    [Fact]
+    public async Task A_hash_of_other_steps_asks_nothing()
+    {
+        var api = Steps();
+        _typed = "yes\n";
+
+        Assert.Equal(2, await Run(api, "approve", "abd"));
+
+        Assert.Empty(_asked.ToString());
+        Assert.Equal("/sindri/workshop", Assert.Single(api.Calls).Path);
+        Assert.Contains("SND-WORKSHOP-003", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Approve_without_a_terminal_calls_nothing_and_names_the_way()
+    {
+        var api = new RoutedApi();
+        _typed = "yes\n";
+        _terminal = false;
+
+        Assert.Equal(2, await Run(api, "approve", "abc"));
+
+        Assert.Empty(api.Calls);
+        Assert.Contains("a person approves at the keyboard (fix: run sindri workshop approve abc in a terminal)", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("show", "extra")]
+    [InlineData("approve")]
+    [InlineData("approve", "abc", "--repo")]
+    [InlineData("other")]
+    [InlineData]
+    public async Task Bad_usage_calls_nothing(params string[] args)
+    {
+        var api = new RoutedApi();
+
+        Assert.Equal(2, await Run(api, args));
+        Assert.Empty(api.Calls);
+        Assert.Contains("usage: sindri workshop", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    private const string Printed =
+        "demo  '/work/demo'\n" +
+        "  1. install  command\n" +
+        "       run       npm ci\n" +
+        "       dir       'web'\n" +
+        "  2. api  server\n" +
+        "       run       serve 'a b' {port} opens\n" +
+        "       settings  '.env'\n" +
+        "       ready     '/health'\n" +
+        "       opens\n";
+
+    private static RoutedApi Steps() => new RoutedApi().On("/sindri/workshop", HttpStatusCode.OK, new GetWorkshopResponse("demo", "/work/demo", "abc", Approved: false, Approval: null,
+    [
+        new WorkshopStep("install", WorkshopStepKind.Command, ["npm", "ci"], Dir: "web"),
+        new WorkshopStep("api", WorkshopStepKind.Server, ["serve", "a b", "{port}", "opens"], Ready: "/health", Settings: ".env", Open: true),
+    ]));
+
+    private async Task<int> Run(RoutedApi api, params string[] args)
+    {
+        using var client = new ControlPlaneClient(_probe, SliceHarness.Json, handler: api);
+        using var typed = new StringReader(_typed);
+        return await new WorkshopVerbs(client, new Output(_out, _error, SliceHarness.Json), "/work/demo/src", new KeyboardPrompt(typed, _asked, _terminal)).Run(["workshop", .. args], TestContext.Current.CancellationToken);
+    }
+}
