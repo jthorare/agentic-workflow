@@ -1,7 +1,5 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Infrastructure.Workflows;
 using Temporalio.Common;
-using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -14,7 +12,7 @@ public sealed class RunWorkflowOldHistoryTests
     public async Task A_history_of_a_waiting_run_workflow_from_before_the_passes_replays()
     {
         var json = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Workflows", "Fixtures", "run-workflow-wait-before-passes.json"), TestContext.Current.CancellationToken);
-        var replayer = new WorkflowReplayer(new WorkflowReplayerOptions().AddWorkflow<GraphWorkflow>());
+        var replayer = GraphReplay.Replayer();
 
         var result = await replayer.ReplayWorkflowAsync(WorkflowHistory.FromJson("recorded", json), throwOnReplayFailure: false, TestContext.Current.CancellationToken);
 
@@ -29,7 +27,7 @@ public sealed class RunWorkflowOldHistoryTests
     public async Task A_history_with_a_lost_wait_from_before_the_passes_replays(string fixture)
     {
         var json = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Workflows", "Fixtures", fixture), TestContext.Current.CancellationToken);
-        var replayer = new WorkflowReplayer(new WorkflowReplayerOptions().AddWorkflow<GraphWorkflow>().AddWorkflow<GraphIterationWorkflow>());
+        var replayer = GraphReplay.Replayer();
 
         var result = await replayer.ReplayWorkflowAsync(WorkflowHistory.FromJson("recorded", json), throwOnReplayFailure: false, TestContext.Current.CancellationToken);
 
