@@ -9,6 +9,7 @@ public sealed class HeldLease
     private readonly Lock _gate = new();
     private LeaseGrant? _grant;
     private LeasePause? _pause;
+    private TaskCompletionSource _resumed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>The current grant, or null.</summary>
     public LeaseGrant? Current => Volatile.Read(ref _grant);
@@ -18,6 +19,17 @@ public sealed class HeldLease
 
     /// <summary>True while the writes are paused.</summary>
     public bool IsPaused => Pause is { Until: null };
+
+    /// <summary>Waits until the writes are open again; it returns at once when they are not paused.</summary>
+    /// <param name="cancellationToken">Ends the wait (a stop): a process that is stopping never opens its writes again.</param>
+    /// <returns>A task that completes when a pause ended.</returns>
+    public Task WhenResumed(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return IsPaused ? _resumed.Task.WaitAsync(cancellationToken) : Task.CompletedTask;
+        }
+    }
 
     /// <summary>Records <paramref name="grant"/> as held.</summary>
     /// <param name="grant">The grant.</param>
@@ -64,6 +76,7 @@ public sealed class HeldLease
                 return false;
             }
 
+            _resumed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Volatile.Write(ref _pause, new LeasePause(expired, at, until: null));   // before the grant goes: a write that still read it is refused by the ledger
             Volatile.Write(ref _grant, value: null);
             return true;
@@ -85,6 +98,7 @@ public sealed class HeldLease
 
             Volatile.Write(ref _grant, next);
             Volatile.Write(ref _pause, new LeasePause(pause.Expired, pause.From, at));
+            _ = _resumed.TrySetResult();
             return true;
         }
     }

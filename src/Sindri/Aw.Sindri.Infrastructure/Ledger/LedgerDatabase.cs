@@ -82,9 +82,22 @@ internal sealed class LedgerDatabase : IDisposable
     /// <returns>The transaction, SND-LEASE-004 while the lease is paused, or SND-LEDGER-001/002.</returns>
     public async ValueTask<Result<SqliteUnitOfWork>> BeginWrite(CancellationToken cancellationToken)
     {
-        _ = _held;   // red: the pause is not asked yet
-        return await BeginLeaseWrite(cancellationToken).ConfigureAwait(false);
+        if (_held is { IsPaused: true })
+        {
+            return Paused;
+        }
+
+        var begun = await BeginLeaseWrite(cancellationToken).ConfigureAwait(false);
+        if (begun.IsSuccess && _held is { IsPaused: true })
+        {
+            await begun.Value.DisposeAsync().ConfigureAwait(false);   // nothing was written: the transaction rolls back
+            return Paused;
+        }
+
+        return begun;
     }
+
+    private static Error Paused => SindriErrors.LeasePaused.With("This computer is very busy, so Sindri saves nothing right now. It goes on by itself (fix: wait a moment and try again)");
 
     /// <summary>Begins a write transaction for the lease row, which is also taken again while the other writes are paused.</summary>
     /// <param name="cancellationToken">Cancels the operation.</param>

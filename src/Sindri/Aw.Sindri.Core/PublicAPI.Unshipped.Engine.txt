@@ -861,6 +861,7 @@ Aw.Sindri.Core.Lease.HeldLease.Pause.get -> Aw.Sindri.Core.Lease.LeasePause?
 Aw.Sindri.Core.Lease.HeldLease.IsPaused.get -> bool
 Aw.Sindri.Core.Lease.HeldLease.PauseWrites(Aw.Sindri.Core.Lease.LeaseGrant! expired, System.DateTimeOffset at) -> bool
 Aw.Sindri.Core.Lease.HeldLease.ResumeWrites(Aw.Sindri.Core.Lease.LeaseGrant! next, System.DateTimeOffset at) -> bool
+Aw.Sindri.Core.Lease.HeldLease.WhenResumed(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
 Aw.Sindri.Core.Lease.ILease.Reclaim(Aw.Sindri.Core.Lease.LeaseGrant! expired, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Lease.LeaseGrant!>!>
 static Aw.Sindri.Core.Lease.LeaseDecision.Reclaim(Aw.Sindri.Core.Lease.LeaseRow? row, Aw.Sindri.Core.Lease.LeaseGrant! expired, System.DateTimeOffset now) -> Aw.Kernel.Result<Aw.Sindri.Core.Lease.LeaseGrant!>!
 static readonly Aw.Sindri.Core.Lease.LeaseTiming.ReclaimEvery -> System.TimeSpan
