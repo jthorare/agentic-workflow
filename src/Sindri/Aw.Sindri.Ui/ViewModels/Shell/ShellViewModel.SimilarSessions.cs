@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.ViewModels.Agents;
@@ -9,6 +10,10 @@ internal sealed partial class ShellViewModel
 {
     // SND-SESSION-001, a source that failed: the only problem row that means the list may miss sessions. Others last for days (launcher.json, a test override).
     private const string SourceFailed = "SND-SESSION-001";
+
+    // SND-SESSION-002 is a refusal, its message the reason. 'disabled' is the owner's own switch; with the other reasons a named session may well run.
+    private const string CannotSee = "SND-SESSION-002";
+    private const string TurnedOff = "disabled";
 
     private int _similarReads;
     private int _similarOpened;   // the read the latest open asked for: an older one is of an earlier open
@@ -44,6 +49,12 @@ internal sealed partial class ShellViewModel
         var sessions = await _api.Sessions(url, new SessionQuery(), cancellationToken).ConfigureAwait(true);
         if (!sessions.IsSuccess)
         {
+            // why: any other refusal keeps what is named; with the collector off nothing can be checked, so nothing stays
+            if (IsTurnedOff(sessions.Error) && IsLatest(form, read))
+            {
+                form.Similar.Take([], []);
+            }
+
             return;
         }
 
@@ -54,13 +65,27 @@ internal sealed partial class ShellViewModel
             boards = await ReadBoards(url, opening, cancellationToken).ConfigureAwait(true);
         }
 
-        // no list of boards: the rows of the last good read stay. A read is dropped when the form opened again after it was asked, or a newer one is already in;
-        // one that only was asked later, and may still wait for its turn, throws nothing away
-        if (boards is { } taken && read >= _similarOpened && read > _similarTaken && IsWatched(form))
+        // no list of boards: the rows of the last good read stay
+        if (boards is { } taken && IsLatest(form, read))
         {
-            _similarTaken = read;
-            form.Similar.Take(taken.Boards, sessions.Value.Sessions, taken.Failed, partial);
+            form.Similar.Take(taken.Boards, sessions.Value.Sessions, taken.Failed, partial, sessions.Value.RecentlyEnded);
         }
+    }
+
+    private static bool IsTurnedOff(Error error) =>
+        string.Equals(error.Code, CannotSee, StringComparison.Ordinal) && string.Equals(error.Message, TurnedOff, StringComparison.Ordinal);
+
+    // True once for a read the form should take, which is then the newest one in. A read is dropped when the form opened again after it was asked, or a
+    // newer one is already in; one that only was asked later, and may still wait for its turn, throws nothing away
+    private bool IsLatest(NewAgentFormViewModel form, int read)
+    {
+        if (read < _similarOpened || read <= _similarTaken || !IsWatched(form))
+        {
+            return false;
+        }
+
+        _similarTaken = read;
+        return true;
     }
 
     // Every board's cards, a few reads at a time (InTurn; the read an open form waits for takes no turn), and the boards whose read failed; null when the list of boards can't be read.
