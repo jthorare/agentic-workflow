@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Aw.Forge.Core.Pulls;
 using Aw.Forge.Core.Refs;
 using Aw.Forge.Infrastructure.Credentials;
 using Aw.Forge.Infrastructure.Git;
@@ -96,6 +97,22 @@ public sealed class GitHubApiKeptAnswersTests
         Assert.False(http.Answers[2].Conditional);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, "{\"message\":\"You have exceeded a secondary rate limit\"}")]
+    [InlineData(HttpStatusCode.TooManyRequests, "{}")]
+    [InlineData(HttpStatusCode.BadGateway, "{}")]
+    public async Task A_rate_limit_or_an_outage_leaves_the_kept_answer_for_the_next_read(HttpStatusCode status, string body)
+    {
+        var http = new EtagHandler(new StubHandler().Sequence(HttpMethod.Get, Path, (HttpStatusCode.OK, "{}"), (status, body), (HttpStatusCode.OK, "{}")));
+        var api = Api(http);
+
+        _ = await Get(api);
+        Assert.True((await Get(api)).IsError);
+        _ = await Get(api);
+
+        Assert.Equal(HttpStatusCode.NotModified, http.Answers[2].Status);
+    }
+
     [Fact]
     public async Task A_write_and_a_query_send_no_etag_and_keep_nothing()
     {
@@ -162,6 +179,58 @@ public sealed class GitHubApiKeptAnswersTests
         Assert.False(http.Answers[1].Conditional);
     }
 
+    [Theory]
+    [InlineData(100, 1)]
+    [InlineData(150, 1)]
+    [InlineData(150, 60)]
+    [InlineData(199, 2)]
+    [InlineData(250, 0)]
+    [InlineData(150, -1)]
+    [InlineData(101, -1)]
+    [InlineData(250, -120)]
+    public async Task A_list_that_changed_between_two_reads_never_mixes_old_and_new_pages(int before, int change)
+    {
+        var server = new ListServer { Items = [.. Enumerable.Range(1000, before)] };
+        var api = Api(new EtagHandler(server));
+
+        _ = await api.All("github.com", Path + "/files", Ct);
+        server.Items = change >= 0 ? [.. Enumerable.Range(1, change), .. server.Items] : [.. server.Items.Skip(-change)];
+        var atTheFront = await api.All("github.com", Path + "/files", Ct);
+        server.Items = change >= 0 ? [.. server.Items, .. Enumerable.Range(5000, change)] : [.. server.Items.SkipLast(1)];
+        var atTheEnd = await api.All("github.com", Path + "/files", Ct);
+
+        Assert.Equal(before + change, atTheFront.Value.Count);
+        Assert.Equal(server.Items, atTheEnd.Value.Select(static i => (int)i.Long("n")));
+    }
+
+    [Fact]
+    public async Task What_decides_an_act_is_read_in_full()
+    {
+        var pull = new ForgeRef(ForgeKind.GitHub, "github.com", "acme", "widgets", 7);
+        var http = new EtagHandler(new StubHandler()
+            .On(HttpMethod.Get, Path + "/reviews", HttpStatusCode.OK, "[]")
+            .On(HttpMethod.Get, Path + "/comments", HttpStatusCode.OK, "[]")
+            .On(HttpMethod.Get, "/repos/acme/widgets/issues/7/comments", HttpStatusCode.OK, "[]")
+            .On(HttpMethod.Get, "/repos/acme/widgets/commits/", HttpStatusCode.OK, "{\"check_runs\":[],\"statuses\":[]}")
+            .On(HttpMethod.Get, "/repos/acme/widgets/pulls?", HttpStatusCode.OK, "[]")
+            .On(HttpMethod.Get, Path, HttpStatusCode.OK, "{\"state\":\"open\",\"head\":{\"sha\":\"abc\"}}")
+            .On(HttpMethod.Post, "/", HttpStatusCode.Created, "{}"));
+        var signIn = new SignIn();
+        var forge = new GitHubForge(Api(http, signIn), signIn, new GitPusher(Redactor.Default), Redactor.Default);
+        Good(await forge.GetPull(pull, Ct));
+        _ = await forge.ListThreads(pull, Ct);
+        var polled = http.Answers.Count;
+
+        Good(await forge.SubmitReview(new SubmitReviewRequest(pull, "abc", ReviewVerdict.Comment, "text", [], "sindri:review:1"), Ct));
+        Good(await forge.Reply(new ReplyRequest(pull, "pull", "text", "sindri:reply:1"), Ct));
+        Good(await forge.FindPull(new FindPullQuery(new ForgeRepo("github.com", "acme", "widgets"), "feat", Author: null, Marker: null), Ct));
+        Good(await forge.RerunChecks(pull, "abc", Ct));
+        _ = await forge.Observe(pull, Ct);
+
+        Assert.All(http.Answers.Skip(polled), static a => Assert.False(a.Conditional, a.PathAndQuery));
+        Assert.True(http.Answers.Count > polled + 10);
+    }
+
     [Fact]
     public async Task Fifty_cards_and_ten_open_pull_requests_cost_no_counted_request_while_nothing_changes()
     {
@@ -213,6 +282,27 @@ public sealed class GitHubApiKeptAnswersTests
         if (result.IsError)
         {
             throw new XunitException(result.Error.Message);
+        }
+    }
+
+    // a list endpoint, 100 items a page, with GitHub's Link header
+    private sealed class ListServer : HttpMessageHandler
+    {
+        internal IReadOnlyList<int> Items { get; set; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            var at = url.IndexOf("&page=", StringComparison.Ordinal);
+            var page = at < 0 ? 1 : int.Parse(url[(at + 6)..], CultureInfo.InvariantCulture);
+            var items = Items.Skip((page - 1) * 100).Take(100).Select(static n => string.Create(CultureInfo.InvariantCulture, $"{{\"n\":{n}}}"));
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"[{string.Join(',', items)}]", System.Text.Encoding.UTF8, "application/json") };
+            if (Items.Count > page * 100)
+            {
+                response.Headers.Add("Link", string.Create(CultureInfo.InvariantCulture, $"<{(at < 0 ? url : url[..at])}&page={page + 1}>; rel=\"next\""));
+            }
+
+            return Task.FromResult(response);
         }
     }
 
