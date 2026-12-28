@@ -15,9 +15,9 @@ internal sealed class FakePhoneSystem : IPhoneSystem
 
     public void OpenSettings() => SettingsOpened++;
 
-    internal List<string> Announced { get; } = [];
+    internal List<(string Words, bool Interrupts)> Announced { get; } = [];
 
-    public void Announce(string words) => Announced.Add(words);
+    public void Announce(string words, bool interrupts) => Announced.Add((words, interrupts));
 
     internal void ChangeNetwork() => NetworkChanged?.Invoke(this, EventArgs.Empty);
 }

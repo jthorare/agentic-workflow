@@ -17,5 +17,6 @@ public interface IPhoneSystem
 
     /// <summary>Has VoiceOver speak a sentence once. Without VoiceOver nothing happens.</summary>
     /// <param name="words">The sentence.</param>
-    public void Announce(string words);
+    /// <param name="interrupts">True to cut off what is being said; false to wait for its end.</param>
+    public void Announce(string words, bool interrupts);
 }

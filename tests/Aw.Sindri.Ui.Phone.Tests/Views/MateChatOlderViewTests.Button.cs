@@ -34,6 +34,8 @@ public sealed partial class MateChatOlderViewTests
         ToTop(window);
         var note = Note(window);
         AssertInReach(window, note);
+        // why: a failed read that nobody pressed for is not spoken, and the chat speaks a pressed one itself
+        Assert.Equal(AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(note));
         List<string> said = [];
         chat.Announce = said.Add;
 

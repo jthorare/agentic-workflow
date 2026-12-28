@@ -55,12 +55,15 @@ internal sealed partial class PhoneScreens
             computer, Sindri(computer), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show)
         {
             ChatFolder = _ports.Store.ChatFolder,
-            Announce = _ports.System.Announce,
+            Announce = words => Voice.Say(words, urgent: false),
         };
         List<PhonePage> pages = [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon, Beside = kind.Beside })];
         context.NeedsYou.Show = () => pages.Where(p => ReferenceEquals(p.Model, context.NeedsYou.Tab)).ToList().ForEach(show);
         return pages;
     }
+
+    /// <summary>Gets what speaks to a person who uses VoiceOver.</summary>
+    internal required PhoneVoice Voice { get; init; }
 
     /// <summary>Gets or sets who is told that another screen shows.</summary>
     internal Action? Listener { get; set; }
