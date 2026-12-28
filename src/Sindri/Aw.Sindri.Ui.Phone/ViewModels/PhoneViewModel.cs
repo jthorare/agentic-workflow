@@ -70,7 +70,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
     /// <returns>Ends when nothing secret is held any more.</returns>
     internal Task Leave()
     {
-        _book.Writes?.Flush();   // first: iOS may stop the app at any time from here on
+        _book.Flush();   // first: iOS may stop the app at any time from here on
         _tap = null;   // a tap counts for the visit it was made in
         _gate.Leave(_ports.Clock.GetUtcNow());
         Changed();

@@ -69,7 +69,7 @@ internal sealed partial class PhoneScreens
                 () => _book.Find(computer.Id)?.StartSent,
                 sent => _book.NoteStartSent(computer.Id, sent))
             {
-                Flush = writes.Flush,
+                Flush = _book.Flush,
             },
             Writes = writes,
             ChatFolder = _ports.Store.ChatFolder,

@@ -20,7 +20,13 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     internal LateWrites? Writes => writes;
 
     /// <summary>Writes what still waits, and what an earlier write could not put on the disk, before it returns.</summary>
-    internal void Flush() => writes?.Flush();
+    internal void Flush()
+    {
+        writes?.Flush();
+
+        // why: a write that failed no longer waits, so it is made here
+        CatchUp();
+    }
 
     /// <summary>Gets what is kept.</summary>
     internal PhoneData Data
@@ -225,7 +231,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
 
     private PhoneData Holding(ComputerId id, SavedComputer next) => _data with { Computers = [.. _data.Computers.Select(c => c.Computer.Id == id ? next : c)] };
 
-    // the write that waited; any other write since has already taken it along
+    // writes the file only when it lacks something; any write since the last change has taken it along
     private void CatchUp()
     {
         lock (_lock)
