@@ -98,9 +98,9 @@
           <TextBox x:Name="ProjectsSearch" BorderBrush="{DynamicResource Brush.Hairline}" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="{Binding SearchPlaceholder}" Padding="8,4,64,4"
                    KeyDown="OnSearchKey" GotFocus="OnSearchFocus" LostFocus="OnSearchFocus" AutomationProperties.Name="{Binding SearchName}">
             <TextBox.Resources>
-              <SolidColorBrush x:Key="TextControlBorderBrush" Color="{StaticResource Color.Hairline}" />
-              <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{StaticResource Color.Hairline}" />
-              <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource Color.Primary}" />
+              <SolidColorBrush x:Key="TextControlBorderBrush" Color="{DynamicResource Color.Hairline}" />
+              <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{DynamicResource Color.Hairline}" />
+              <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{DynamicResource Color.Primary}" />
             </TextBox.Resources>
           </TextBox>
           <TextBlock Classes="caption subtle" Text="{Binding SearchCount}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
