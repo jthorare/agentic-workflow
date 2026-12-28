@@ -8,13 +8,22 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <content>What the board says about each card.</content>
 internal sealed partial class BoardsViewModel
 {
+    /// <summary>Gets how many cards' words were built, for a test to count.</summary>
+    internal int FactsBuilt { get; private set; }
+
+    private CardFacts Built(CardFacts facts)
+    {
+        FactsBuilt++;
+        return facts;
+    }
+
     private List<CardFacts> In(string column) =>
     [
-        .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Stored),
+        .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(c => Built(Stored(c))),
         .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(PullRequestOnly),
+            .Select(c => Built(PullRequestOnly(c))),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(static c => new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [] }),
+            .Select(c => Built(new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [] })),
     ];
 
     private CardFacts Stored(BoardCardView card) => WithRun(
