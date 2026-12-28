@@ -7,7 +7,7 @@ using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Tests.Agents.NewAgent;
 
-/// <summary>The warning about running sessions while its reads are late, fail or are out of date (issue 6113): a board read is held, so the order of the answers is the test's.</summary>
+/// <summary>The warning about running sessions when its reads are late, fail or are out of date (issue 6113). Where the order of the answers matters, the test holds a board read.</summary>
 public sealed partial class NewAgentShellTests
 {
     private const string SindriRead = "get repo:o:sindri";
@@ -51,12 +51,14 @@ public sealed partial class NewAgentShellTests
         Assert.False(late.IsCompleted);
         held.SetResult();
         await late;
-        var closed = (shell.NewAgent.IsOpen, asked);
-        _server.SeedBoards();
+        Assert.Equal((false, (DeepLink?)null, true), (shell.NewAgent.IsOpen, asked, shell.NewAgent.Similar.HasRows));
+        var next = Hold();
         await shell.OpenNewAgent(Token);
-        await shell.SimilarRead;
 
-        Assert.Equal(((false, (DeepLink?)null), false), (closed, shell.NewAgent.Similar.HasRows));
+        Assert.False(shell.SimilarRead.IsCompleted);
+        Assert.False(shell.NewAgent.Similar.HasRows);
+        next.SetResult();
+        await shell.SimilarRead;
     }, Token);
 
     [Fact]
