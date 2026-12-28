@@ -50,15 +50,15 @@
   <SolidColorBrush x:Key="Brush.ErrorFillHover" Color="{StaticResource Color.ErrorFillHover}" />
   <Color x:Key="Color.ErrorFillPressed">#9c2222</Color>
   <SolidColorBrush x:Key="Brush.ErrorFillPressed" Color="{StaticResource Color.ErrorFillPressed}" />
-  <Color x:Key="Color.Success">#126932</Color>
+  <Color x:Key="Color.Success">#11652f</Color>
   <SolidColorBrush x:Key="Brush.Success" Color="{StaticResource Color.Success}" />
   <Color x:Key="Color.Overlay">#000000</Color>
   <SolidColorBrush x:Key="Brush.Overlay" Color="{StaticResource Color.Overlay}" Opacity="0.4" />
-  <Color x:Key="Color.Attention">#944706</Color>
+  <Color x:Key="Color.Attention">#8f4406</Color>
   <SolidColorBrush x:Key="Brush.Attention" Color="{StaticResource Color.Attention}" />
   <Color x:Key="Color.Error">#c42b2b</Color>
   <SolidColorBrush x:Key="Brush.Error" Color="{StaticResource Color.Error}" />
-  <Color x:Key="Color.ErrorChipText">#b02222</Color>
+  <Color x:Key="Color.ErrorChipText">#aa2020</Color>
   <SolidColorBrush x:Key="Brush.ErrorChipText" Color="{StaticResource Color.ErrorChipText}" />
   <Color x:Key="Color.AttentionSoft">#fdf0e1</Color>
   <SolidColorBrush x:Key="Brush.AttentionSoft" Color="{StaticResource Color.AttentionSoft}" />
@@ -86,7 +86,7 @@
   <SolidColorBrush x:Key="Brush.Violet" Color="{StaticResource Color.Violet}" />
   <Color x:Key="Color.VioletSoft">#f0ebfc</Color>
   <SolidColorBrush x:Key="Brush.VioletSoft" Color="{StaticResource Color.VioletSoft}" />
-  <Color x:Key="Color.Area1">#2558bd</Color>
+  <Color x:Key="Color.Area1">#2253b3</Color>
   <SolidColorBrush x:Key="Brush.Area1" Color="{StaticResource Color.Area1}" />
   <Color x:Key="Color.Area2">#996008</Color>
   <SolidColorBrush x:Key="Brush.Area2" Color="{StaticResource Color.Area2}" />
