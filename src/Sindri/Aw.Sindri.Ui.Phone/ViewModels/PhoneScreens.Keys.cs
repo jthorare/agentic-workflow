@@ -6,7 +6,46 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>Where this phone's key is, and taking it off. A saved computer leaves the list only when no place is left that may have the key, or the person was told.</summary>
 internal sealed partial class PhoneScreens
 {
-    private async Task<string?> Remove(Computer computer, bool alsoKey)
+    private async Task<string?> Remove(Computer computer, bool alsoKey, object removal)
+    {
+        // First, while the link that can tell it is still up: taking the key off closes it.
+        var (stopped, forgotten) = await ForgetAddress(computer, removal).ConfigureAwait(true);
+        if (!stopped && !forgotten)
+        {
+            return PhoneLabels.AddressNotRemoved(computer);
+        }
+
+        return await Kept(computer, removal, stopped ? Task.FromResult<string?>(KeyRemovalText.Stopped) : TakeOff(computer, alsoKey, removal)).ConfigureAwait(true);
+    }
+
+    // A computer that stays in the list has its switch as the person left it.
+    private async Task<string?> Kept(Computer computer, object removal, Task<string?> removing)
+    {
+        var why = await removing.ConfigureAwait(true);
+        if (why is not null)
+        {
+            Notices.Restore(computer.Id, removal);
+        }
+
+        return why;
+    }
+
+    // Stopped when the person went back, or the app locked, while the computer was being told.
+    private async Task<(bool Stopped, bool Forgotten)> ForgetAddress(Computer computer, object removal)
+    {
+        var held = _session.BeginRemoval(computer);
+        try
+        {
+            var forgotten = await Notices.Forget(computer.Id, removal).ConfigureAwait(true);
+            return (held.Stopped, forgotten);
+        }
+        finally
+        {
+            _session.EndRemoval(held);
+        }
+    }
+
+    private async Task<string?> TakeOff(Computer computer, bool alsoKey, object removal)
     {
         if (alsoKey && await _session.RemoveKey(computer).ConfigureAwait(true) is { } why)
         {
@@ -16,7 +55,7 @@ internal sealed partial class PhoneScreens
         var places = _book.Find(computer.Id)?.KeysElsewhere ?? [];
         if (places.Count == 0)
         {
-            return await Drop(computer).ConfigureAwait(true);
+            return await Drop(computer, removal).ConfigureAwait(true);
         }
 
         // Two installs can answer under one name and one fingerprint, so then nobody knows which of them took the key off.
@@ -28,8 +67,14 @@ internal sealed partial class PhoneScreens
         return PhoneLabels.KeysElsewhere(computer, places);
     }
 
-    private async Task<string?> Drop(Computer computer)
+    private async Task<string?> Drop(Computer computer, object removal)
     {
+        // "From this phone only" goes on whatever the computer answered.
+        if ((await ForgetAddress(computer, removal).ConfigureAwait(true)).Stopped)
+        {
+            return KeyRemovalText.Stopped;
+        }
+
         await _session.Disconnect(computer.Id).ConfigureAwait(true);
         try
         {
@@ -41,6 +86,7 @@ internal sealed partial class PhoneScreens
         }
 
         _book.Remove(computer.Id);
+        Notices.Gone(computer.Id);
         ShowComputers();
         return null;
     }

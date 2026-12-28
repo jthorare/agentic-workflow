@@ -8,7 +8,7 @@ using Aw.Sindri.Ui.Platform;
 namespace PhoneHost.Testing;
 
 // Everything the iPhone would keep or ask: kept in memory for the life of the process.
-internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPhoneStore, IAppLock, IPhoneSystem, IClipboard, IIdGenerator
+internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPhoneStore, IAppLock, IPhoneSystem, IPhoneNotices, IClipboard, IIdGenerator
 {
     // The pictures never change the network.
     public event EventHandler? NetworkChanged
@@ -36,6 +36,16 @@ internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPho
         say($"owner-check {method}: {reason}");
         return Task.FromResult(true);
     }
+
+    public Task<NoticePermission> Permission() => Task.FromResult(NoticePermission.NotAsked);
+
+    public Task<NoticePermission> Ask()
+    {
+        say("notices-asked");
+        return Task.FromResult(NoticePermission.Allowed);
+    }
+
+    public Task<PushAddress?> Address(CancellationToken cancellationToken) => Task.FromResult<PushAddress?>(new PushAddress(new string('a', 64), "sandbox"));
 
     public PhoneData Load() => _data;
 

@@ -50,6 +50,8 @@ internal sealed class ApplePush(ApplePushKeys keys, ApplePushRefusal refusal, Ht
         return outcome;
     }
 
+    public bool CanSend() => keys.Read().Key is not null;
+
     public void Keep(IReadOnlyCollection<PushAddress> addresses) => refusal.Keep(addresses);
 
     private static void Check(PushNote note)

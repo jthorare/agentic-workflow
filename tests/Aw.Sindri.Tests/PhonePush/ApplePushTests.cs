@@ -214,6 +214,16 @@ public sealed class ApplePushTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Without_a_key_or_with_one_others_can_read_it_cannot_send()
+    {
+        using var empty = new PushFolder(withKey: false);
+        var without = new ApplePush(empty.Keys, empty.Refusal, _http, _apple.Hosts, _clock).CanSend();
+        _folder.Mode(ApplePushKeys.KeyFile, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
+
+        Assert.Equal((false, false), (without, Sender().CanSend()));
+    }
+
+    [Fact]
     public async Task An_address_that_is_not_hexadecimal_never_becomes_a_path()
     {
         var outcome = await Sender().Send(new PushAddress("../3/other", PushEnvironment.Production), new PushNote(1, "tap-1"), Cancel);

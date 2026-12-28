@@ -1,5 +1,6 @@
 namespace Aw.Sindri.Features.PhonePush;
 
-/// <summary>Whether the calling device gets notifications now. The route answers 204 and sends nothing of it.</summary>
+/// <summary>Whether the calling device gets notifications now.</summary>
 /// <param name="Notifications">True after an address was stored.</param>
-internal sealed record PushAddressResponse(bool Notifications);
+/// <param name="CanSend">After an address was stored: whether this computer can send to it. Only this goes to the device.</param>
+internal sealed record PushAddressResponse(bool Notifications, bool CanSend = false);
