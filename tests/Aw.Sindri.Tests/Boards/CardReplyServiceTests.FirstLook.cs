@@ -25,7 +25,7 @@ public sealed partial class CardReplyServiceTests
     [InlineData(SessionEndReason.Lost, false)]   // no scan proves it gone
     public async Task A_newer_agent_that_cannot_be_resumed_is_replaced_only_once_it_has_really_ended(SessionEndReason end, bool starts)
     {
-        var own = Ended(end) with { Target = AgentId.From("codex"), Sequence = 2 };
+        var own = Ended(end) with { Target = AgentId.From("codex"), SessionId = null, Sequence = 2 };
         var card = (await new OneCard().Get(_card, Token)).Value!;
 
         var found = await Look(card, lost: false, Run(StepRun, "succeeded"), Step(_runLaunch, sequence: 1), own);

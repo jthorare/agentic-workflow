@@ -100,7 +100,7 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
     private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
 
     // what a new session is told first: a card's agent its instructions, then the card. With the card beside it, what is said goes alone
-    private static string? Opening(Core.Events.ItemOpenRequested request) =>
+    internal static string? Opening(Core.Events.ItemOpenRequested request) =>
         request.CardFile is null && request.Brief is { Length: > 0 } brief ? brief + " " + request.Say : request.Say;
 
     private static LaunchRow? Ended(Core.Events.ItemOpenRequested request, IReadOnlyList<LaunchRow> history) =>

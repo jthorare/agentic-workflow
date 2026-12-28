@@ -9,15 +9,16 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Asked before a card brings an ended agent back by itself: the repo's folder must be in the settings, and a step's agent, which comes back with
+/// Asked before a card brings an ended agent back by itself: the repo's folder must be in the settings and usable, and a step's agent, which comes back with
 /// its step's settings, must have a step Sindri can still read (issue 6752).
 /// </summary>
-internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profiles, IWorkflowRunStore runs, IWorkflowStore workflows)
+internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profiles, IWorkflowRunStore runs, IWorkflowStore workflows, IRepoCheckouts folders)
 {
     private const string Unknown = "Sindri can't tell what settings this step's agent had, so it doesn't come back by itself. Your message waits. Take it back, or run the card's workflow again.";
 
@@ -37,13 +38,50 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         }
 
         var repos = approved.Value?.Profile.Repos;
-        if (Missing(last, item.Value?.Repo ?? last.Repo, repos) is not { } name)
+        var repo = item.Value?.Repo ?? last.Repo;
+        if (Missing(last, repo, repos) is { } name)
         {
-            return Results.Success<CardResumeHold?>(value: null);
+            return Absent(name);
         }
 
-        return Absent(name);
+        return Results.Success(Unusable(last, repo, repos));
     }
+
+    // why: a start in a folder that isn't there fails three times before the message is given back (#6964), so nothing is asked
+    private CardResumeHold? Unusable(LaunchRow last, RepoName? repo, IReadOnlyList<RepoEntry>? repos)
+    {
+        var path = ResumeChain.RepoOfFolder(last.Folder, repos) ?? repos?.FirstOrDefault(r => string.Equals(r.Name, repo?.Value, StringComparison.Ordinal))?.Path;
+        if (path is null)
+        {
+            return null;
+        }
+
+        return At(path) ?? (Elsewhere(last.Folder, path, repos) is { } was ? LeftBehind(was) : null);
+    }
+
+    // why: a conversation is found only in the folder it began in, which a changed path in the settings no longer leads to
+    private static string? Elsewhere(string? ran, string path, IReadOnlyList<RepoEntry>? repos) =>
+        ran is not null && ResumeChain.RepoOfFolder(ran, repos) is null && !string.Equals(ran.TrimEnd('/'), path.TrimEnd('/'), StringComparison.Ordinal) ? ran : null;
+
+    private CardResumeHold? LeftBehind(string folder) =>
+        folders.Reach(folder) == FolderReach.Present
+            ? null
+            : Folder($"The folder {folder} where this agent worked is missing, so put it back and the agent comes back by itself. Your message waits.");
+
+    private CardResumeHold? At(string path)
+    {
+        var reach = folders.Reach(path);
+        if (reach == FolderReach.Present)
+        {
+            return null;
+        }
+
+        return Folder(reach == FolderReach.Gone
+            ? $"The folder {path} is missing, so put it back and the agent comes back by itself. Your message waits."
+            : $"Sindri can't read the folder {path}, so let your user read it and the agent comes back by itself. Your message waits.");
+    }
+
+    private static CardResumeHold Folder(string note) => new(SindriErrors.LaunchRepoMissing.With(note), note);
 
     private static CardResumeHold Absent(string repo)
     {
@@ -95,7 +133,15 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
 
         var missing = config.Value.ReadOnlyRepos.Prepend(config.Value.Repo)
             .FirstOrDefault(name => !name.Contains("${", StringComparison.Ordinal) && !repos.Any(r => string.Equals(r.Name, name, StringComparison.Ordinal)));
-        return missing is null ? Results.Success<CardResumeHold?>(value: null) : Absent(missing);
+        if (missing is not null)
+        {
+            return Absent(missing);
+        }
+
+        var unusable = config.Value.ReadOnlyRepos.Prepend(config.Value.Repo)
+            .Select(name => repos.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.Ordinal)) is { } named ? At(named.Path) : null)
+            .FirstOrDefault(static hold => hold is not null);
+        return Results.Success(unusable);
     }
 
     // what the run's own revision still says the step's run_agent node was, or null: a resume takes its settings from it

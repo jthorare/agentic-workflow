@@ -41,6 +41,11 @@ internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubb
             return Unheld(next.IsError && !CardAgentStarts.Lost(next.Error) ? next.Error : null);
         }
 
+        if (!CardAgents.ComesBackUnasked(gone.Target.Value))
+        {
+            return CardAgents.OnlyByPress(gone.Target.Value).Note;
+        }
+
         var hold = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(gone, cancellationToken).ConfigureAwait(false);
         return hold.IsError ? hold.Error : hold.Value?.Note;
     }

@@ -125,7 +125,7 @@ public sealed class CardStatusRulesTests
     {
         var status = CardStatusRules.Of(_quiet with { Run = Run("queued", current: null) });
 
-        Assert.Equal((CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting"), (status.Word, status.Tone, status.Line));
+        Assert.Equal((CardStatusWord.Waiting, CardStatusTone.Quiet, "Waiting for its turn: the workflow is working on another card"), (status.Word, status.Tone, status.Line));
         Assert.Null(status.Since);
     }
 

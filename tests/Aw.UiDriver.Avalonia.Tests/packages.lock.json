@@ -258,6 +258,13 @@
       "aw.kernel": {
         "type": "Project"
       },
+      "aw.kernel.testing": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "xunit.v3.extensibility.core": "[4.0.2, 4.0.2]"
+        }
+      },
       "aw.uidriver.avalonia": {
         "type": "Project",
         "dependencies": {
