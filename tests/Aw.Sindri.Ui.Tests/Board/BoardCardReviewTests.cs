@@ -5,6 +5,7 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.ReviewPage;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Tests.Board;
@@ -123,7 +124,7 @@ public sealed class BoardCardReviewTests : IDisposable
         var askedBeforeThePick = _asked.Count;
         card.ReviewPull(pick[1]);
 
-        Assert.Equal(["acme/api#2071", "acme/api#7"], pick);
+        Assert.Equal(["acme/api#2071", "acme/api#7"], pick, StringComparer.Ordinal);
         Assert.Equal(("acme/api#2071 · Fix the login timeout", "acme/api#7"), (card.ReviewChoice(pick[0]), card.ReviewChoice(pick[1])));
         Assert.Equal(0, askedBeforeThePick);
         Assert.Equal([("crd_1", "acme/api", 7)], _asked);

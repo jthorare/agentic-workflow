@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Aw.Sindri.Ui.ViewModels;
 
 /// <summary>The app's own copy (<see cref="Labels"/>, continued): "Review" on a board card (issue 7055).</summary>

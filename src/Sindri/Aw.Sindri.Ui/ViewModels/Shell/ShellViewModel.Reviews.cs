@@ -38,7 +38,7 @@ internal sealed partial class ShellViewModel
             CloseSheet();   // one waiting over Reviews would come back over this PR
         }
 
-        ReviewCameFrom(null);
+        ReviewCameFrom(from: null);
         (_linkedReview, _linkedReviewConnection) = ((repo, number), Health.ConnectionEpoch);   // before GoTo, so coming to the tab reads nothing
         GoTo(PageId.Reviews);
         ReviewPageOpen = true;
@@ -87,7 +87,7 @@ internal sealed partial class ShellViewModel
     internal void CloseReviewPage()
     {
         ReviewPage.Cancel();
-        ReviewCameFrom(null);
+        ReviewCameFrom(from: null);
         ReviewPageOpen = false;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
     }
