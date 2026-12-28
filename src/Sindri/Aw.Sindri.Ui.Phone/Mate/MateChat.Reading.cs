@@ -50,24 +50,31 @@ internal sealed partial class MateChat
         _typedFor = Draft.Length == 0 ? null : _typedFor ?? conversation;
         if (view.Earlier)
         {
-            LeftBefore(view.Messages ?? []);
+            LeftBefore(view);
         }
 
         _after = _lines.Take(view.Messages ?? [], _after);
         TellStart();
-        Status = Lines.Count == 0 ? MateChatWords.Nothing : null;
+        Status = Lines.Count == 0 && !HasMore ? MateChatWords.Nothing : null;
     }
 
     // Older messages are above the first ones, where they can be read; between two reads they are only left out.
-    private void LeftBefore(IReadOnlyList<MateMessageView> messages)
+    private void LeftBefore(MateMessagesView view)
     {
-        if (_after is null && _lines.IsBare)
+        if (_after is not null)
         {
-            Began(messages);
+            _lines.Divide(MateChatWords.LeftOut);
         }
-        else
+        else if (!_began)
         {
-            _lines.Divide(_after is null ? MateChatWords.Older : MateChatWords.LeftOut);
+            if (_lines.IsBare)
+            {
+                Began(view);
+            }
+            else
+            {
+                _lines.Divide(MateChatWords.Older);
+            }
         }
     }
 

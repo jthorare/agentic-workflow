@@ -15,6 +15,9 @@ internal sealed partial class MateChat
 
     // where to ask older messages before; null when that can't be asked
     private long? _place;
+
+    // why: every poll says the same about older messages, and the place must not go back to where reading began
+    private bool _began;
     private bool _earlier;
     private bool _loading;
     private bool _waits;
@@ -148,15 +151,16 @@ internal sealed partial class MateChat
         (_waits, OlderNote) = (true, MateChatWords.OlderFailed);
     }
 
-    // The first messages of a conversation say whether older ones exist, and where they are asked.
-    private void Began(IReadOnlyList<MateMessageView> messages)
+    // The first answer of a conversation that has older messages says where they are asked, also when it holds none.
+    private void Began(MateMessagesView view)
     {
         _earlier = true;
-        _place = messages is [var first, ..] ? first.Seq : null;
+        _place = view.Messages is [var first, ..] ? first.Seq : view.Before;
+        _began = _place is not null;
     }
 
     // why: the lines of the conversation before stand above the new one's, so nothing older can go on top
-    private void ForgetPlace() => (_place, _waits, OlderNote) = (null, false, null);
+    private void ForgetPlace() => (_place, _began, _waits, OlderNote) = (null, false, false, null);
 
     private void TellStart() => Start = HasMore && !CanAsk ? MateChatWords.Older : null;
 }

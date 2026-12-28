@@ -298,7 +298,7 @@ public sealed class MateChatOlderViewTests
         private MateMessagesView Part(int before)
         {
             var from = Math.Max(1, before - 50);
-            return new MateMessagesView("a", "idle", [.. Enumerable.Range(from, before - from).Select(i => Said(i, words))], from > 1, Before: before <= count && from > 1 ? from : null);
+            return new MateMessagesView("a", "idle", [.. Enumerable.Range(from, before - from).Select(i => Said(i, words))], from > 1, Before: (Silent || before <= count) && from > 1 ? from : null);
         }
     }
 }

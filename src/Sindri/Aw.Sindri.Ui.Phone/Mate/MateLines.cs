@@ -107,9 +107,16 @@ internal sealed class MateLines(TimeProvider clock)
         }
     }
 
-    /// <summary>Adds a divider after what the transcript holds.</summary>
+    /// <summary>Adds a divider after what the transcript holds, unless the same one is the last thing there.</summary>
     /// <param name="words">Its words.</param>
-    internal void Divide(string words) => Insert(new MateDivider(words));
+    internal void Divide(string words)
+    {
+        var at = All.Count - _open.Count;
+        if (at == 0 || All[at - 1] is not MateDivider last || !string.Equals(last.Text, words, StringComparison.Ordinal))
+        {
+            Insert(new MateDivider(words));
+        }
+    }
 
     /// <summary>The Mate started a new conversation. Nobody will see there whether an open message reached the old one.</summary>
     internal void Leave()
