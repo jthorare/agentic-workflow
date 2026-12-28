@@ -7,7 +7,9 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.StartSession;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Sessions;
 
 namespace Aw.Sindri.Tests.StartSession;
 
@@ -90,5 +92,20 @@ public sealed class StartSessionPairedDeviceTests : IDisposable
         Assert.True(failed.IsError);
         Assert.Equal(SindriErrors.AgentStartFailed.Code, failed.Error.Code);
         Assert.DoesNotContain("/work/", failed.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_paired_device_is_told_of_a_missing_agent_without_its_path()
+    {
+        _r.Catalog = new AgentCatalog([SessionData.Claude with { Bin = "/work/tools/claude" }]);
+        _r.Checks.Installed = false;
+        using var phone = AsPhone();
+
+        var refused = await _r.Service().Handle(Request(), Token);
+
+        Assert.True(refused.IsError);
+        Assert.Equal(SindriErrors.AgentNotReady.Code, refused.Error.Code);
+        Assert.DoesNotContain("/work/", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Null(refused.Error.Extensions);
     }
 }

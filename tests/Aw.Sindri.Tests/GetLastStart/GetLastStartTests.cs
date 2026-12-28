@@ -114,4 +114,15 @@ public sealed class GetLastStartTests : IDisposable
     {
         public string Path => path;
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sign_in_command_names_the_executable_without_its_folder()
+    {
+        var catalog = new AgentCatalog([SessionData.Claude with { Bin = "/work/tools/claude" }]);
+        var service = new GetLastStartService(new FakeStartChoices(), catalog, _checks, _facts);
+
+        var view = (await service.Handle(new GetLastStartRequest(), TestContext.Current.CancellationToken)).Value;
+
+        Assert.Equal("claude login", view.Agents[0].SignInCommand);
+    }
 }
