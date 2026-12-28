@@ -139,7 +139,7 @@ internal sealed class WorkshopLiveRun : IDisposable
             return "its folder leads out of the repo";
         }
 
-        var settings = _plan.SettingsOf(step.Step) is { } named ? WorkshopSettings.Read(_target.Worktree, named.Path).Value : null;
+        var settings = _plan.SettingsOf(step.Step);
         if (settings is { Found: false })
         {
             return $"its settings file {settings.Path} isn't there";

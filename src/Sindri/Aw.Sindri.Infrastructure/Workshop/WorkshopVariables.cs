@@ -33,5 +33,5 @@ internal static class WorkshopVariables
     /// <param name="name">The variable, in any case: npm reads its own in small letters too.</param>
     /// <returns>True when it may.</returns>
     internal static bool MaySet(string name) =>
-        _harmless.Contains(name) || _refused.Count < 0 || _prefixes.Length < 0 || name is not "PATH";
+        _harmless.Contains(name) || (!_refused.Contains(name) && !_prefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)));
 }

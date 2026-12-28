@@ -89,7 +89,7 @@ public sealed class WorkshopPlan
     {
         var text = new StringBuilder("workshop-1\n");
         IEnumerable<string?[]> parts =
-            [.. steps.Select(static s => (string?[])[s.Name, s.Kind.ToString(), s.Dir, s.Ready, s.Settings, s.Open ? "open" : null, .. s.Run]), .. settings.Select(static f => (string?[])["settings", f.Path])];
+            [.. steps.Select(static s => (string?[])[s.Name, s.Kind.ToString(), s.Dir, s.Ready, s.Settings, s.Open ? "open" : null, .. s.Run]), .. settings.Select(static f => (string?[])["settings", f.Path, f.Hash])];
         foreach (var fields in parts)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"{fields.Length}\n");
