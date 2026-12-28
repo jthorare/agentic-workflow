@@ -74,14 +74,22 @@ internal sealed partial class ChatTalk
         }
     }
 
-    /// <summary>A person asked for older messages by a press, not by scrolling: reads them and says once what came. A failure shows the note again.</summary>
+    /// <summary>A person asked for older messages by a press, not by scrolling: reads them and says once what came of it, also a failure or a pause.</summary>
     /// <returns>When the answer is in.</returns>
     internal async Task LoadAsked()
     {
         AllowOlder();
-        if (await LoadOlder().ConfigureAwait(true) is { } came)
+        var came = await LoadOlder().ConfigureAwait(true);
+        // why: without a number the button is back with its words; a chat that left the screen has neither
+        var words = came switch
         {
-            Announce?.Invoke(came > 0 ? ChatWords.Loaded(came) : Start ?? ChatWords.NoOlder);
+            > 0 => ChatWords.Loaded(came.Value),
+            0 => Start ?? ChatWords.NoOlder,
+            _ => HasOlderFailed ? OlderNote : null,
+        };
+        if (words is not null)
+        {
+            Announce?.Invoke(words);
         }
     }
 
