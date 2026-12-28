@@ -230,4 +230,19 @@ public sealed class ListHomeTests
 
         Assert.Empty(cut.NeedsYou);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_read_gets_the_owner_queue_unless_it_asks_for_the_minion_queue()
+    {
+        _view.Put(HomeFixture.Row("lane:recycle:api", position: 200, HomeGroup.NeedsYou) with { Channel = HomeChannel.Minion });
+        using var human = _slice.Callers.Enter(A.Caller().Human().Build());
+
+        var owner = (await Service().Handle(new ListHomeRequest(), Token)).Value;
+        var minion = (await Service().Handle(new ListHomeRequest(Channel: HomeChannel.Minion), Token)).Value;
+
+        Assert.DoesNotContain(owner.NeedsYou, static r => r.Id.Value == "lane:recycle:api");
+        Expect.Sequence(["lane:recycle:api"], minion.NeedsYou.Select(static r => r.Id.Value));
+        Assert.Equal(HomeChannel.Minion, Assert.Single(minion.NeedsYou).Channel);
+        Assert.Equal((6, 1), (owner.Counts.NeedsYou, owner.Counts.Minion));
+    }
 }

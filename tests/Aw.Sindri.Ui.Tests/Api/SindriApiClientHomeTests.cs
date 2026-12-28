@@ -38,6 +38,17 @@ public sealed class SindriApiClientHomeTests
         Assert.Equal("gh:ready:jthorare/agentic-workflow#3101", page.Value.Cursor);
     }
 
+    [Fact]
+    public async Task HomeMinion_asks_for_the_minion_channel_and_sends_the_cursor_after_it()
+    {
+        var canned = new Canned(HttpStatusCode.OK, GoldenFiles.Api("home", "empty"));
+
+        _ = await Client(canned).HomeMinion(_api, after: null, Token);
+        _ = await Client(canned).HomeMinion(_api, "lane:recycle:api", Token);
+
+        Assert.Equal(["?channel=minion", "?channel=minion&after=lane%3Arecycle%3Aapi"], canned.Seen.Select(static u => u.Query), StringComparer.Ordinal);
+    }
+
     private sealed class Canned(HttpStatusCode code, string body) : HttpMessageHandler
     {
         public List<Uri> Seen { get; } = [];

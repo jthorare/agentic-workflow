@@ -124,6 +124,24 @@ public sealed class AskOwnerBlockTests
         Assert.Equal(string.Empty, outcome.Outputs["answer"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("after the freeze", "after the freeze")]
+    [InlineData(null, "")]
+    public void The_note_beside_an_answer_is_an_output_and_empty_without_one(string? note, string read)
+    {
+        var outcome = AskOwnerBlock.Resolve(Config(), "yes", "owner", note);
+
+        Assert.Equal(read, outcome.Outputs["note"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_timeout_has_an_empty_note()
+    {
+        var outcome = AskOwnerBlock.Resolve(Config(), answer: null, answeredBy: "timeout");
+
+        Assert.Equal(string.Empty, outcome.Outputs["note"]!.GetValue<string>());
+    }
+
     [Fact]
     public void The_timeout_and_choices_are_read_from_the_config()
     {
@@ -142,7 +160,7 @@ public sealed class AskOwnerBlockTests
     [InlineData("yes", "yes", "only one")]
     public void An_answer_must_be_one_of_the_choices_when_the_node_offers_any(string? text, string? choice, string? problem)
     {
-        var checkedAgainst = AskOwnerBlock.CheckAnswer(["yes", "no"], text, choice);
+        var checkedAgainst = AskOwnerBlock.CheckAnswer(["yes", "no"], text, choice, freeText: false);
 
         if (problem is null)
         {
@@ -157,8 +175,37 @@ public sealed class AskOwnerBlockTests
     [Fact]
     public void Any_text_is_an_answer_when_the_node_offers_no_choices_and_a_choice_is_not()
     {
-        Assert.Null(AskOwnerBlock.CheckAnswer([], "ship it on Friday", choice: null));
-        Assert.Contains("no choices", AskOwnerBlock.CheckAnswer([], text: null, "yes"), StringComparison.Ordinal);
+        Assert.Null(AskOwnerBlock.CheckAnswer([], "ship it on Friday", choice: null, freeText: false));
+        Assert.Contains("no choices", AskOwnerBlock.CheckAnswer([], text: null, "yes", freeText: false), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("rebase it on main first", null, null)]
+    [InlineData(null, "retry", null)]
+    [InlineData(null, "maybe", "is not one of")]
+    [InlineData("rebase", "retry", "only one")]
+    [InlineData(" ", null, "needs an answer")]
+    public void A_node_with_free_text_takes_a_typed_answer_beside_its_choices(string? text, string? choice, string? problem)
+    {
+        var config = new JsonObject { ["question"] = "What now?", ["choices"] = new JsonArray("retry", "hold"), ["freeText"] = true };
+
+        var checkedAgainst = AskOwnerBlock.CheckAnswer(AskOwnerBlock.ChoicesOf(config), text, choice, AskOwnerBlock.FreeTextOf(config));
+
+        if (problem is null)
+        {
+            Assert.Null(checkedAgainst);
+        }
+        else
+        {
+            Assert.Contains(problem, checkedAgainst, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Free_text_is_off_unless_the_node_says_true()
+    {
+        Assert.False(AskOwnerBlock.FreeTextOf(Config()));
+        Assert.False(AskOwnerBlock.FreeTextOf(new JsonObject { ["freeText"] = "true" }));
     }
 
     [Fact]
@@ -172,7 +219,7 @@ public sealed class AskOwnerBlockTests
         Assert.Empty(block.Config.Check(example));
         Assert.Empty(block.CheckConfig(example));
         var outputs = block.OutputsFor(example);
-        Assert.Equal(["answer", "answeredBy"], outputs.Fields.Keys.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(["answer", "answeredBy", "note"], outputs.Fields.Keys.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Equal(["answered", "timeout"], outputs.BranchNames);
     }
 

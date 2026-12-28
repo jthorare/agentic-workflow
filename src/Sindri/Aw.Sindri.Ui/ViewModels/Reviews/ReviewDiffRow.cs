@@ -11,4 +11,10 @@ internal abstract class ReviewDiffRow(bool isLast)
 
     /// <summary>True for the last row of a file's card: it draws the card's bottom edge and the gap to the next file.</summary>
     public bool IsLast { get; } = isLast;
+
+    /// <summary>The thing the row draws: the same one means the same row.</summary>
+    internal abstract object Content { get; }
+
+    /// <summary>True when the other row would draw the same as this one.</summary>
+    internal bool Shows(ReviewDiffRow other) => other.Kind == Kind && other.IsLast == IsLast && ReferenceEquals(other.Content, Content);
 }

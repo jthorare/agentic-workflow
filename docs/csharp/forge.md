@@ -17,13 +17,14 @@
 |---|---|
 | `Parse(link)` | A pull request link to a `ForgeRef`; refuses, naming the part, a link that is not https, carries credentials or a port, or whose host is not allowed. Sends nothing |
 | `GetPull`, `GetPullDigest` | The snapshot (status, draft, base, head, mergeable, review decision, checks) and the poller's cheap digest with a version that changes when the pull changes |
-| `ListThreads` | Threads, review bodies and top-level comments, oldest first across all three kinds (by `CreatedAt`, then `Key`), with association, bot, resolved and outdated flags, the line an inline thread sits on, when it was written and last edited, and its link. Text from the forge is untrusted |
+| `ListThreads` | Threads, review bodies and top-level comments, oldest first across all three kinds (by `CreatedAt`, then `Key`), with association, bot, resolved and outdated flags, the line an inline thread sits on, when it was written and last edited, and its link. The GitHub adapter reads every page of the thread flags, the inline comments, the reviews and the top-level comments (100 a page, 30 pages at most each). `Reply` reads the same lists the same way when it looks for its marker. A thread count that differs from the forge's `totalCount` is read once more, and two reads with the same threads are trusted. A page that fails, a cursor that repeats, pages past the limit or two reads that disagree is an error (`AW-FORGE-007`, or the transport's code), never a shorter list: a thread with no flag would read as open. Text from the forge is untrusted |
 | `Self` | The login the credential acts as: GitHub reads `GET /user` once and keeps it; the file adapter answers `AW_FORGE_LOGIN` (default `sindri`) |
 | `CheckLog` | A check's log tail, capped at `ForgeLimits.LogExcerptCharacters` and scrubbed |
 | `Reply`, `React` | One reply or reaction per idempotency marker (`ForgeMarker`); a second call with the marker returns `AlreadyDelivered` and sends nothing |
 | `Push` | An explicit sha to the profile's URL with a lease on the branch tip: `Pushed` or `HeadMoved` |
 | `FindPull`, `OpenPull`, `UpdatePull`, `Retarget` | Open, find (by head branch, author and marker), edit and re-point a pull request |
 | `Merge` | `Merged`, `Blocked` (with the forge's reason) or `HeadMoved` when the head is not the expected sha |
+| `ListOpenHeads` | A repository's open pull requests with their head branch, head repository, draft flag and opening time, so a caller with many branches asks once. The GitHub adapter reads 100 a page and 20 pages at most, and says nothing when more are left |
 | `RerunChecks`, `DefaultBranch` | Re-run failed checks of a commit; a repository's default branch |
 
 `IForgeSeed` (file adapter and `FakeForge` only) seeds a world for tests and proofs: threads, check states and out-of-band head moves.
@@ -41,6 +42,18 @@
 | `FakeForge` | `ForgeWorlds.Fake()` in `Aw.Forge.Testing` | The same rules over an in-memory store; a push is simulated. Not shipped in the production assemblies |
 
 Every adapter refuses a host outside `AW_FORGE_HOSTS` with `AW-FORGE-002` before any store access or request.
+
+### Reads that GitHub does not count
+
+GitHub does not count a request that it answers with 304 ("not changed"). The `github` adapter keeps the last good answer of each GET with its ETag, and sends that ETag in `If-None-Match`. It uses the kept answer only after a 304, so it still asks GitHub each time and shows a change at once.
+
+- The kept answers belong to one credential and one address. Another credential empties the store.
+- The store holds 64 MB at most, and 8 MB for one answer. The answer that was unused the longest goes first.
+- The reads that decide an act neither use nor keep an answer: every strict read of `Observe` (the review readiness), and the reads before the write in `FindPull`, `SubmitReview`, `Reply` and `RerunChecks`. `Merge` reads nothing: GitHub checks the head that it names.
+- A write, a GraphQL query and a streamed log keep nothing. An error is returned as an error. A refusal such as 403 or 404 also removes the kept answer.
+- A full last page of a list is read again each time. When a page is added after it, only the `Link` header changes, and a 304 has no `Link` header.
+
+The store is `KeptAnswers<T>` in `Aw.Kernel`. Sindri's `GitHubClosedIssueReader` uses its own instance of 8 MB.
 
 ## CLI
 
@@ -82,10 +95,11 @@ Each command prints one JSON document on stdout. Exit codes: 0 ok; 1 invalid inp
 | `AW-FORGE-003` | forbidden | The credential is missing, expired or rejected |
 | `AW-FORGE-004` | not found | No such pull request, repository, thread or check |
 | `AW-FORGE-005` | unavailable | The forge or the network is unavailable (transport failure, timeout, HTTP 5xx) |
-| `AW-FORGE-006` | rate limited | HTTP 429, or a 403 with no rate limit left |
+| `AW-FORGE-006` | rate limited | HTTP 429, or a 403 with no rate limit left, a `Retry-After`, or a message that names a secondary rate limit |
 | `AW-FORGE-007` | invalid | The forge refused a well-formed request |
 | `AW-FORGE-008` | unavailable | git could not push (not a lease refusal, which is `HeadMoved`) |
 | `AW-FORGE-009` | forbidden | The forge refused this request for the repo: an HTTP 403 that is not a rate limit (the credential itself was accepted) |
+| `AW-FORGE-010` | forbidden | GitHub answered 403 with an `X-GitHub-SSO` header: the organization has not authorized this credential for SAML SSO |
 
 ## Configuration and credentials
 
@@ -110,7 +124,7 @@ In Sindri the same three settings are the profile's `workflow.forge.adapter`, `.
 
 | Lane | What |
 |---|---|
-| unit | `ForgeContract` over `FakeForge`; `GitHubForge` over a scripted `HttpMessageHandler` (URL, bearer header, an unlisted host sends nothing, 401 refresh once, 403/404/429/5xx mapping, pagination, merge outcomes); `ForgeRef.Parse`; credential specs and the env source; the host's DI validation |
+| unit | `ForgeContract` over `FakeForge`; `GitHubForge` over a scripted `HttpMessageHandler` (URL, bearer header, an unlisted host sends nothing, 401 refresh once, 403/404/429/5xx mapping, pagination, merge outcomes, kept answers by ETag); `ForgeRef.Parse`; credential specs and the env source; the host's DI validation |
 | integration | `ForgeContract` over `FileForge` in a temp directory; `GitPusher` against a local bare repository (lease, stale lease, new-branch lease, ignored `pre-push` hook, ignored `url.insteadOf`, `AW-FORGE-008`; the credential header reaching git through a `file://` push and appearing in no output); `GitHubForge.Push` through a git shim (header in the environment, none in an argument); `CommandCredentialSource` caching with `FakeTimeProvider` |
 | heavy | `GitHubForgeContractTests`: the read side of the contract against a real scratch repository; `GitHubForgeWriteContractTests`: the write side (push with a lease, open, find, reply and react once per marker, update, retarget, merge) |
 
@@ -128,12 +142,12 @@ The write side is a second test, `GitHubForgeWriteContractTests`, and runs only 
 
 ## Sindri's port
 
-Sindri does not hand `IForge` to its steps and effects. `Aw.Sindri.Core.Forge.IPullRequests` is Sindri's own port, with Sindri's records (`PullView`, `PullChecks`, `PullPush`, `FindPull`, `OpenPull`, `OpenedPull`) and no `Aw.Forge` type in Core or Features. Its members are `Get`, `CheckLog`, `Push`, `PushBranch`, `RerunChecks`, `Find`, `Open`, `Update`, `Threads` (oldest first, with each thread's time, line, edit time and link), `Self` (the login Sindri acts as), `Merge`, `Reply` and `React` (and `Retarget` and `DefaultBranch`, which `effect.pr.merge-docs` uses to move a docs PR off its merged base); `Find`, `PushBranch` and `Open` also serve `effect.pr.create-stacked`, whose lease is `PushBranch`'s; every one answers a `Result<T>` and never throws.
+Sindri does not hand `IForge` to its steps and effects. `Aw.Sindri.Core.Forge.IPullRequests` is Sindri's own port, with Sindri's records (`PullView`, `PullChecks`, `PullPush`, `FindPull`, `OpenPull`, `OpenedPull`) and no `Aw.Forge` type in Core or Features. Its members are `Get`, `CheckLog`, `Push`, `PushBranch`, `RerunChecks`, `Find`, `OpenHeads` (what the board sweep uses), `Open`, `Update`, `Threads` (oldest first, with each thread's time, line, edit time and link), `Self` (the login Sindri acts as), `Merge`, `Reply` and `React` (and `Retarget` and `DefaultBranch`, which `effect.pr.merge-docs` uses to move a docs PR off its merged base); `Find`, `PushBranch` and `Open` also serve `effect.pr.create-stacked`, whose lease is `PushBranch`'s; every one answers a `Result<T>` and never throws.
 
 The adapter lives in `Aw.Sindri.Host/Forge` (the one project that references this package):
 
-- `ForgePullRequests` maps the port onto `IForge`. `Get` joins `GetPull` and `ListThreads` (open threads are the unresolved `Thread` comments). `Push` pushes to the pull request's own repository on the host the link names, never to the worktree's remote, and refuses a head on a fork; a push the remote turns away (`AW-FORGE-008`) is the outcome `Rejected`, a lost lease is `HeadMoved`. `Open` adds the marker to the body with `ForgeMarker.Append`, and `Find` matches it, so a retried effect finds the pull request it opened.
+- `ForgePullRequests` maps the port onto `IForge`. `Get` is `GetPull` alone, and `Threads` is `ListThreads`: reading every thread can take over 30 s, so only a caller that needs the threads asks for them (#5604). `pr_wait` calls both and counts the unresolved `Thread` comments itself. `Push` pushes to the pull request's own repository on the host the link names, never to the worktree's remote, and refuses a head on a fork; a push the remote turns away (`AW-FORGE-008`) is the outcome `Rejected`, a lost lease is `HeadMoved`. `Open` adds the marker to the body with `ForgeMarker.Append`, and `Find` matches it, so a retried effect finds the pull request it opened.
 - `ConfiguredPullRequests` is what Sindri registers. Each call reads the approved profile's `workflow.forge` block and builds the adapter it names once (`file` or `github`, `hosts`, `credential`, with the choices `aw-forge-fake` makes), so approving a profile switches the forge without a restart.
 - `NoForgePullRequests` answers `SND-FORGE-001` for every call when the block names no adapter.
 
-Forge errors become `SND-FORGE-002` (a host outside the list, a missing or rejected credential, input the forge refuses), `SND-FORGE-003` (no such pull request), `SND-FORGE-005` (`AW-FORGE-009`: the forge refused this one repo) or `SND-FORGE-004` (unreachable, rate limited, push failed); the forge's own code leads the message. `PullRequestsContract` (in `Aw.Sindri.Testing`) runs over `FakePullRequests` and over `ForgePullRequests` on the file forge.
+Forge errors become `SND-FORGE-002` (a host outside the list, a missing or rejected credential, input the forge refuses), `SND-FORGE-003` (no such pull request), `SND-FORGE-005` (`AW-FORGE-009`: the forge refused this one repo), `SND-FORGE-006` (`AW-FORGE-010`: the organization needs the token authorized for SSO) or `SND-FORGE-004` (unreachable, rate limited, push failed); the forge's own code leads the message. `PullRequestsContract` (in `Aw.Sindri.Testing`) runs over `FakePullRequests` and over `ForgePullRequests` on the file forge.

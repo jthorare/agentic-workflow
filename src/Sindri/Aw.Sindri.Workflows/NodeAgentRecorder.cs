@@ -44,7 +44,7 @@ internal sealed class NodeAgentRecorder(WorkflowRunId run, NodeId node, int item
 
     /// <summary>Remembers when the node's timeout ends it.</summary>
     /// <param name="deadline">Launch time plus the timeout.</param>
-    public void DeadlineAt(DateTimeOffset deadline) => _deadline = deadline;
+    public void DeadlineAt(DateTimeOffset? deadline) => _deadline = deadline;
 
     /// <summary>Moves the deadline (a handback restarts the clock with what was left) and records the current state again, which carries the new deadline.</summary>
     /// <param name="deadline">Now plus the time left.</param>
@@ -96,7 +96,4 @@ internal sealed class NodeAgentRecorder(WorkflowRunId run, NodeId node, int item
         failure is null ? NodeAgentStates.EndedSucceeded
         : failure.StartsWith("timeout:", StringComparison.Ordinal) ? NodeAgentStates.EndedTimedOut
         : NodeAgentStates.EndedFailed;
-
-    /// <summary>The text for a launch that waits for a free slot.</summary>
-    public const string SlotWait = "launch slot (waiting)";
 }

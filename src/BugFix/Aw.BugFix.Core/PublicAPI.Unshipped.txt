@@ -70,6 +70,8 @@ Aw.BugFix.Core.Model.BugFixState.With(Aw.BugFix.Core.Model.Candidate! candidate)
 Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.Active = 1 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.NeedsHuman = 4 -> Aw.BugFix.Core.Model.BugFixStatus
+static Aw.BugFix.Core.Model.Names.Of(Aw.BugFix.Core.Model.BugFixStatus status) -> string!
+Aw.BugFix.Core.Model.BugFixStatus.Partial = 5 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.Resolved = 2 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.BugFixStatus.Unresolved = 3 -> Aw.BugFix.Core.Model.BugFixStatus
 Aw.BugFix.Core.Model.Candidate
@@ -97,7 +99,8 @@ Aw.BugFix.Core.Model.Candidate.JudgeInterrupted.get -> bool
 Aw.BugFix.Core.Model.Candidate.Mode.get -> Aw.BugFix.Core.Model.FixMode
 Aw.BugFix.Core.Model.Candidate.Mode.init -> void
 Aw.BugFix.Core.Model.Candidate.Resolves.get -> bool
-Aw.BugFix.Core.Model.Candidate.ResolvesTicket() -> Aw.Kernel.Result<Aw.BugFix.Core.Model.Candidate!>!
+Aw.BugFix.Core.Model.Candidate.IsPartialFix.get -> bool
+Aw.BugFix.Core.Model.Candidate.Reports() -> Aw.Kernel.Result<Aw.BugFix.Core.Model.BugFixStatus>!
 Aw.BugFix.Core.Model.Candidate.Run.get -> Aw.BugFix.Core.Model.CandidateRun?
 Aw.BugFix.Core.Model.Candidate.Run.init -> void
 Aw.BugFix.Core.Model.Candidate.Verdict.get -> Aw.BugFix.Core.Model.JudgeVerdict?
@@ -722,3 +725,17 @@ static Aw.BugFix.Core.Model.GithubIssue.Names(string! message, int number) -> bo
 static Aw.BugFix.Core.Model.GithubIssue.Number(Aw.BugFix.Core.Model.Ticket! ticket) -> int?
 static Aw.BugFix.Core.Model.MainCommit.operator !=(Aw.BugFix.Core.Model.MainCommit? left, Aw.BugFix.Core.Model.MainCommit? right) -> bool
 static Aw.BugFix.Core.Model.MainCommit.operator ==(Aw.BugFix.Core.Model.MainCommit? left, Aw.BugFix.Core.Model.MainCommit? right) -> bool
+static readonly Aw.BugFix.Core.Errors.BugFixErrors.RecoveryRefused -> Aw.Kernel.ErrorDefinition!
+Aw.BugFix.Core.Ports.IRunLedger.CopyDigestKey(string! from, string! to) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.BugFix.Core.Ports.IRunLedger.RecoveredTo(string! directory) -> string?
+Aw.BugFix.Core.Ports.IRunLedger.MarkRecovered(string! directory, string! to) -> void
+Aw.BugFix.Core.Rules.CheckExecution
+Aw.BugFix.Core.Rules.CheckExecution.CheckExecution(Aw.BugFix.Core.Ports.IRunLedger! ledger, Aw.BugFix.Core.Ports.IFiles! files, Aw.BugFix.Core.Rules.CheckLocator! locator, Aw.BugFix.Core.Rules.WorkTree! tree, Aw.BugFix.Core.Ports.ICheckRunner! runner, System.TimeProvider! clock) -> void
+Aw.BugFix.Core.Rules.CheckExecution.Execute(Aw.BugFix.Core.Model.BugFixState! state, string! stateDirectory, string! workingDirectory, string! checkFile, System.Collections.Generic.IReadOnlyList<string!>! command) -> Aw.Kernel.Result<(Aw.BugFix.Core.Model.RegisteredRun! Run, Aw.BugFix.Core.Model.RunRecord! Record)>!
+Aw.BugFix.Core.Model.Baseline.OriginalFailure.get -> string?
+Aw.BugFix.Core.Model.Baseline.OriginalFailure.init -> void
+Aw.BugFix.Core.Rules.FailureLines
+static Aw.BugFix.Core.Rules.FailureLines.Of(string! log) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.BugFix.Core.Rules.FailureLines.Same(string! before, string! beforeCheckout, string! after, string! afterCheckout) -> bool
+static Aw.BugFix.Core.Rules.RecoveryRule.NotRecovered(this Aw.BugFix.Core.Ports.IRunLedger! ledger, string! directory) -> Aw.Kernel.Result<Aw.Kernel.Unit>!
+Aw.BugFix.Core.Rules.RecoveryRule

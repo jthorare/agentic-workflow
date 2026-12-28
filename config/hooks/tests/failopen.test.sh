@@ -217,7 +217,7 @@ run_case "done-gate: no assistant line" done-gate.sh "{\"session_id\":\"s1\",\"t
 run_case "done-gate: assistant line unparsable" done-gate.sh "{\"session_id\":\"s1\",\"transcript_path\":\"$BROKEN\"}" "done-gate transcript-line-unparsable"
 run_case "done-gate: unparsable stdin" done-gate.sh "$SECRET" "done-gate input-unparsable"
 run_case "done-gate: empty stdin" done-gate.sh "" "done-gate empty-input"
-run_case "done-gate: ask-check judge fails" done-gate.sh "{\"session_id\":\"s1\",\"transcript_path\":\"$WORKING\"}" "done-gate judge-ask-check-exit-1" JUDGE_MODE=exit1
+run_case "done-gate: ask-check judge fails" done-gate.sh "{\"session_id\":\"s1\",\"transcript_path\":\"$WORKING\"}" "done-gate judge-brief-exit-1;done-gate judge-ask-check-exit-1" JUDGE_MODE=exit1
 run_case "done-gate: brief lookup judge fails" done-gate.sh "{\"session_id\":\"s1\",\"transcript_path\":\"$CLAIM\"}" "done-gate judge-brief-exit-1" JUDGE_MODE=exit1
 CASE_PATH="$NO_JUDGE_BIN:$BASE_PATH" run_case "done-gate: judge missing for the brief" done-gate.sh "{\"session_id\":\"s1\",\"transcript_path\":\"$CLAIM\"}" "done-gate judge-brief-exit-127"
 run_case "done-gate: no brief is not a failure" done-gate.sh "{\"session_id\":\"s1\",\"transcript_path\":\"$CLAIM\"}" "-" JUDGE_MODE=nobrief
@@ -651,6 +651,129 @@ term_watchdog() { # <hook> <stdin>
 term_watchdog done-gate '{"session_id":"s1","last_assistant_message":"Still working on the parser."}'
 term_watchdog prompt-sort '{"session_id":"s1","prompt":"hi"}'
 term_watchdog sindri-tasks '{"session_id":"s1"}'
+# A TERM while the watchdog is inside its kill pass (#5432). The budget is spent: the watchdog has killed the script and sent STOP to
+# the script's child, and has not yet sent that child its KILL. A wrapper that ends the watchdog there leaves the child stopped for
+# good, because a stopped process acts on no signal but KILL and CONT. The row holds that gap open instead of hoping to hit it: the
+# stub pgrep lets the watchdog's 1st call through (the script) and holds its 2nd (the script's child, whose pid it records) until
+# $KP.go; the stub rm holds the wrapper 0.5 s at the removal of its temp dir, so the wrapper is still there to get the TERM. bash
+# runs a trap only after its foreground command ends, and the stub rm ignores TERM, so for the group and the pid alike the trap runs
+# after the rm: the temp dir and its .wd-fired are gone, and the wrapper knows from _aw_fired that the watchdog fired. These rows
+# guard that variable; term_after_wait below guards the trap's own read of .wd-fired. Both stubs ignore TERM, as a stopped process
+# does. The hook runs in its own session, for the reason given at term_in_gap.
+KP_BIN="$(mktemp -d)"
+cat > "$KP_BIN/pgrep" <<EOF2
+#!/usr/bin/env bash
+trap '' TERM
+if mkdir "\$KP.1" 2> /dev/null; then :; elif mkdir "\$KP.2" 2> /dev/null; then
+  echo "\$2" > "\$KP.held"
+  i=0; while [ ! -e "\$KP.go" ] && [ "\$i" -lt 400 ]; do sleep 0.05; i=\$((i + 1)); done
+fi
+PATH="$BASE_PATH" exec pgrep "\$@"
+EOF2
+cat > "$KP_BIN/rm" <<EOF2
+#!/usr/bin/env bash
+trap '' TERM
+case "\$1:\$2" in -rf:*/aw-hook.*) if mkdir "\$KP.rm" 2> /dev/null; then sleep 0.5; fi ;; esac
+PATH="$BASE_PATH" exec rm "\$@"
+EOF2
+chmod +x "$KP_BIN/pgrep" "$KP_BIN/rm"
+term_in_kill_pass() { # <hook> <stdin> <group|pid> <expected log>
+  local cur st p got held="" left=none set_up=no i=0 q
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; mkdir "$st/tmp"; printf '%s' "$2" > "$st/in"
+  perl -MPOSIX=setsid -e 'setsid(); exec @ARGV' env PATH="$KP_BIN:$HANG_BIN:$BASE_PATH" AW_STATE_DIR="$st" TMPDIR="$st/tmp" TERM_MARK="$st/mark" KP="$st/kp" \
+    AW_DONE_GATE_BUDGET_MS=1500 AW_PROMPT_SORT_BUDGET_MS=1500 AW_SINDRI_TASKS_BUDGET_MS=1500 bash "$cur/$1.sh" < "$st/in" > "$st/out" 2> "$st/err" &
+  p=$!
+  while { [ ! -s "$st/kp.held" ] || [ ! -e "$st/kp.rm" ]; } && [ "$i" -lt 400 ] && kill -0 "$p" 2> /dev/null; do sleep 0.05; i=$((i + 1)); done
+  held="$(cat "$st/kp.held" 2> /dev/null)"
+  if [ -n "$held" ] && [ -e "$st/kp.rm" ] && [ "$(ps -o stat= -p "$held" 2> /dev/null | cut -c1)" = T ]; then set_up=yes; fi
+  if [ "$3" = group ]; then kill -TERM -- "-$p" 2> /dev/null; else kill -TERM "$p" 2> /dev/null; fi
+  i=0; while kill -0 "$p" 2> /dev/null && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  kill -9 "$p" 2> /dev/null; { wait "$p"; } 2> /dev/null; got="rc=$?"
+  # The hook is gone. Now the held pgrep answers, and a watchdog that is still there sends the KILL.
+  : > "$st/kp.go"
+  if [ -n "$held" ]; then
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      case "$(ps -o stat= -p "$held" 2> /dev/null | tr -d ' ')" in '' | Z*) break ;; esac; sleep 0.1
+    done
+    case "$(ps -o stat= -p "$held" 2> /dev/null | tr -d ' ')" in '' | Z*) ;; T*) left=stopped ;; *) left=running ;; esac
+  fi
+  for q in $(ps -A -o pgid= -o pid= | awk -v s="$p" '$1 == s { print $2 }'); do kill -9 "$q" 2> /dev/null; done
+  got="$got set-up=$set_up out=$(cat "$st/out") err=$(cat "$st/err") left=$left log=$(jq -r '.hook + " " + .cause' "$st/logs/failopen.log" 2> /dev/null | paste -sd';' -)"
+  if [ "$got" = "rc=0 set-up=yes out= err= left=none log=$4" ]; then echo "PASS: $1: TERM to the $3 while the watchdog is inside its kill pass leaves no stopped process"; else
+    echo "FAIL: $1: TERM to the $3 while the watchdog is inside its kill pass — expected exit 0, no output, no process left and the log '$4'"; echo "  got: $got"; fail=1
+  fi
+}
+for to in group pid; do
+  term_in_kill_pass done-gate '{"session_id":"s1","last_assistant_message":"Still working on the parser."}' "$to" "done-gate timeout;done-gate host-term"
+  term_in_kill_pass prompt-sort '{"session_id":"s1","prompt":"hi"}' "$to" "prompt-sort timeout"
+  term_in_kill_pass sindri-tasks '{"session_id":"s1"}' "$to" "sindri-tasks timeout"
+done
+# The same gap, with the TERM one step earlier: the wrapper's wait has returned (the watchdog killed the script) and the wrapper has
+# not yet read .wd-fired, so only the trap can learn that the watchdog fired. It sends the watchdog STOP, reads .wd-fired and, with
+# the mark there, sends CONT and leaves the watchdog. The copy under test pauses right after the wait until $KP.pausego, and the
+# TERM comes in that pause (the braces hold bash's "Terminated" notice for the pause's own sleep); `none` sends no TERM and lets the wrapper go on to its normal end. `notmp` gives the hook a TMPDIR that
+# does not exist: the wrapper has no temp dir and no .wd-fired, and must leave the watchdog all the same.
+KW_BIN="$(mktemp -d)"; cp "$KP_BIN/pgrep" "$KW_BIN/pgrep"
+term_after_wait() { # <hook> <stdin> <group|pid|none> <tmp|notmp> <expected log>
+  local cur st p got held="" left=none set_up=no i=0 q tmp
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; mkdir "$st/tmp"; printf '%s' "$2" > "$st/in"
+  tmp="$st/tmp"; [ "$4" = tmp ] || tmp="$st/gone/x"
+  sed -i.bak '/^  { wait "\$_aw_child"; } 2> \/dev\/null || _aw_rc=\$?$/a\
+while [ ! -e "$KP.pausego" ]; do : > "$KP.paused"; { sleep 0.05; } 2> /dev/null; done
+' "$cur/$1.sh"
+  if [ "$(grep -c '^while \[ ! -e "$KP.pausego" \]' "$cur/$1.sh")" != 1 ]; then echo "FAIL: $1: no place for the pause after the wait for the script"; fail=1; return; fi
+  perl -MPOSIX=setsid -e 'setsid(); exec @ARGV' env PATH="$KW_BIN:$HANG_BIN:$BASE_PATH" AW_STATE_DIR="$st" TMPDIR="$tmp" TERM_MARK="$st/mark" KP="$st/kp" \
+    AW_DONE_GATE_BUDGET_MS=1500 AW_PROMPT_SORT_BUDGET_MS=1500 AW_SINDRI_TASKS_BUDGET_MS=1500 bash "$cur/$1.sh" < "$st/in" > "$st/out" 2> "$st/err" &
+  p=$!
+  while { [ ! -s "$st/kp.held" ] || [ ! -e "$st/kp.paused" ]; } && [ "$i" -lt 400 ] && kill -0 "$p" 2> /dev/null; do sleep 0.05; i=$((i + 1)); done
+  held="$(cat "$st/kp.held" 2> /dev/null)"
+  if [ -n "$held" ] && [ -e "$st/kp.paused" ] && [ "$(ps -o stat= -p "$held" 2> /dev/null | cut -c1)" = T ]; then set_up=yes; fi
+  case "$3" in group) kill -TERM -- "-$p" 2> /dev/null ;; pid) kill -TERM "$p" 2> /dev/null ;; *) : > "$st/kp.pausego" ;; esac
+  i=0; while kill -0 "$p" 2> /dev/null && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  kill -9 "$p" 2> /dev/null; { wait "$p"; } 2> /dev/null; got="rc=$?"
+  # The hook is gone. Now the held pgrep answers, and a watchdog that is still there sends the KILL.
+  : > "$st/kp.go"; : > "$st/kp.pausego"
+  if [ -n "$held" ]; then
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      case "$(ps -o stat= -p "$held" 2> /dev/null | tr -d ' ')" in '' | Z*) break ;; esac; sleep 0.1
+    done
+    case "$(ps -o stat= -p "$held" 2> /dev/null | tr -d ' ')" in '' | Z*) ;; T*) left=stopped ;; *) left=running ;; esac
+  fi
+  for q in $(ps -A -o pgid= -o pid= | awk -v s="$p" '$1 == s { print $2 }'); do kill -9 "$q" 2> /dev/null; done
+  got="$got set-up=$set_up out=$(cat "$st/out") err=$(cat "$st/err") left=$left tmp=$(find "$st/tmp" -mindepth 1 | wc -l | tr -d ' ') log=$(jq -r '.hook + " " + .cause' "$st/logs/failopen.log" 2> /dev/null | paste -sd';' -)"
+  if [ "$got" = "rc=0 set-up=yes out= err= left=none tmp=0 log=$5" ]; then echo "PASS: $1: $3 TERM after the wait and before the wrapper read .wd-fired ($4) leaves no stopped process"; else
+    echo "FAIL: $1: $3 TERM after the wait and before the wrapper read .wd-fired ($4) — expected exit 0, no output, no process left and the log '$5'"; echo "  got: $got"; fail=1
+  fi
+}
+for to in group:tmp pid:tmp group:notmp none:notmp; do
+  ht=";done-gate host-term"; [ "${to%%:*}" != none ] || ht=""
+  term_after_wait done-gate '{"session_id":"s1","last_assistant_message":"Still working on the parser."}' "${to%%:*}" "${to#*:}" "done-gate timeout$ht"
+  term_after_wait prompt-sort '{"session_id":"s1","prompt":"hi"}' "${to%%:*}" "${to#*:}" "prompt-sort timeout"
+  term_after_wait sindri-tasks '{"session_id":"s1"}' "${to%%:*}" "${to#*:}" "sindri-tasks timeout"
+done
+# With no temp dir the trap leaves a watchdog that has not fired too. That watchdog must end at its budget without a `timeout` row
+# and without a kill: the script it watched is gone. The TERM comes while the script runs, long before the budget.
+term_no_tmp_unfired() { # <hook> <stdin> <expected log>
+  local cur st p i=0 got n
+  cur="$(stage_current 1)"; st="$(mktemp -d)"; printf '%s' "$2" > "$st/in"
+  perl -MPOSIX=setsid -e 'setsid(); exec @ARGV' env PATH="$HANG_BIN:$BASE_PATH" AW_STATE_DIR="$st" TMPDIR="$st/gone/x" TERM_MARK="$st/mark" \
+    AW_DONE_GATE_BUDGET_MS=1500 AW_PROMPT_SORT_BUDGET_MS=1500 AW_SINDRI_TASKS_BUDGET_MS=1500 bash "$cur/$1.sh" < "$st/in" > "$st/out" 2> "$st/err" &
+  p=$!
+  while [ ! -e "$st/mark" ] && [ "$i" -lt 400 ] && kill -0 "$p" 2> /dev/null; do sleep 0.05; i=$((i + 1)); done
+  kill -TERM -- "-$p" 2> /dev/null
+  i=0; while kill -0 "$p" 2> /dev/null && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+  kill -9 "$p" 2> /dev/null; { wait "$p"; } 2> /dev/null; got="rc=$?"
+  # Past the 1.5 s budget: the watchdog is gone, with its sleep.
+  i=0; while n="$(ps -A -o pgid= -o stat= | awk -v g="$p" '$1 == g && $2 !~ /^Z/ { n++ } END { print n + 0 }')"; [ "$n" != 0 ] && [ "$i" -lt 40 ]; do sleep 0.1; i=$((i + 1)); done
+  for i in $(ps -A -o pgid= -o pid= | awk -v g="$p" '$1 == g { print $2 }'); do kill -9 "$i" 2> /dev/null; done
+  got="$got mark=$([ -e "$st/mark" ] && echo yes || echo no) out=$(cat "$st/out") err=$(cat "$st/err") left=$n log=$(jq -r '.hook + " " + .cause' "$st/logs/failopen.log" 2> /dev/null | paste -sd';' -)"
+  if [ "$got" = "rc=0 mark=yes out= err= left=0 log=$3" ]; then echo "PASS: $1: with no temp dir a TERM before the budget leaves a watchdog that ends without a timeout row"; else
+    echo "FAIL: $1: with no temp dir a TERM before the budget — expected exit 0, no output, no process left and the log '$3'"; echo "  got: $got"; fail=1
+  fi
+}
+term_no_tmp_unfired done-gate '{"session_id":"s1","last_assistant_message":"Still working on the parser."}' "done-gate host-term"
+term_no_tmp_unfired prompt-sort '{"session_id":"s1","prompt":"hi"}' ""
+term_no_tmp_unfired sindri-tasks '{"session_id":"s1"}' ""
 # The wrapper makes its temp dir after its trap is set. A group TERM that ends that mkdir must not put bash's "Terminated" notice on
 # stderr. The stub hangs on the wrapper's mkdir only (it has -m); failopen's own mkdir runs.
 MKDIR_BIN="$(mktemp -d)"

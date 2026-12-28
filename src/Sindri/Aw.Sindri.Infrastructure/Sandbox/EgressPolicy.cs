@@ -12,6 +12,8 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// <param name="time">The clock.</param>
 internal sealed class EgressPolicy(IReadOnlyList<PlanGroup> groups, IEgressResolver resolver, NetworkMode mode = NetworkMode.Enforce, DateTimeOffset? learnUntil = null, TimeProvider? time = null)
 {
+    internal string? InferenceHost { get; init; }
+
     private static readonly int[] _ports = [80, 443];
 
     // Loopback, link-local, private, shared, multicast, reserved and unspecified ranges.
@@ -30,7 +32,8 @@ internal sealed class EgressPolicy(IReadOnlyList<PlanGroup> groups, IEgressResol
     {
         ArgumentNullException.ThrowIfNull(host);
         var name = host.Trim().TrimEnd('.').Trim('[', ']');
-        if (!_ports.Contains(port))
+        // A wildcard group or learn mode must never reopen the direct route around the quota check.
+        if (!_ports.Contains(port) || string.Equals(name, InferenceHost, StringComparison.OrdinalIgnoreCase))
         {
             return new EgressDecision(EgressVerdict.Denied, Address: null);
         }

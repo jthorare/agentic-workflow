@@ -6,15 +6,16 @@ using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
-/// <summary>'sindri wf rerun &lt;run&gt; --from &lt;node&gt; [--input JSON] [--json]': a client of POST /sindri/workflow-runs/{run}/rerun. Starts the control plane first, like the other workflow writes. Exit 0 ok, 1 not running, 2 refused or error.</summary>
+/// <summary>'sindri wf rerun &lt;run&gt; --from &lt;node&gt; [--input JSON] [--continue] [--json]': a client of POST /sindri/workflow-runs/{run}/rerun. Starts the control plane first, like the other workflow writes. Exit 0 ok, 1 not running, 2 refused or error.</summary>
 internal static class WfRerunCommand
 {
-    private const string Usage = "usage: sindri wf rerun <run> --from <node> [--input JSON] [--json]";
+    private const string Usage = "usage: sindri wf rerun <run> --from <node> [--input JSON] [--continue] [--json]";
 
     internal static async Task<int> Run(string[] args, RecipeDesk desk, Output output, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
-        var (run, from, input, json, bad) = Parse(args);
+        var keep = args.Contains("--continue", StringComparer.Ordinal);
+        var (run, from, input, json, bad) = Parse([.. args.Where(static a => !string.Equals(a, "--continue", StringComparison.Ordinal))]);
         if (run is null || from is null || bad is not null)
         {
             return await output.Error(SindriErrors.InvalidInput.With((bad ?? "wf rerun needs a run id and --from <node>") + $" ({Usage})")).ConfigureAwait(false);
@@ -35,7 +36,7 @@ internal static class WfRerunCommand
             return await output.Error(SindriErrors.GraphBadPayload.With($"the input is not valid JSON: {e.Message}")).ConfigureAwait(false);
         }
 
-        var started = await desk.Client.Post<RerunWorkflowRunBody, RerunWorkflowRunResponse>("/sindri/workflow-runs/" + Uri.EscapeDataString(run) + "/rerun", new RerunWorkflowRunBody(from, node), ct).ConfigureAwait(false);
+        var started = await desk.Client.Post<RerunWorkflowRunBody, RerunWorkflowRunResponse>("/sindri/workflow-runs/" + Uri.EscapeDataString(run) + "/rerun", new RerunWorkflowRunBody(from, node, keep), ct).ConfigureAwait(false);
         if (started.IsError)
         {
             return await output.Error(started.Error).ConfigureAwait(false);

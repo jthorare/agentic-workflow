@@ -21,6 +21,9 @@ internal sealed partial class GraphifyRunner(GraphifyOptions options, IBodyScrub
     private string? _checkedKey;
 
     /// <inheritdoc />
+    public string Pin => $"{options.Pin}+{options.Requirements}";
+
+    /// <inheritdoc />
     public async ValueTask<Result<Unit>> Probe(CancellationToken cancellationToken)
     {
         var binary = options.Binary;

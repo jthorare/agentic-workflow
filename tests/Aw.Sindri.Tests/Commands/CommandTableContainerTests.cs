@@ -47,6 +47,18 @@ public sealed class CommandTableContainerTests : IDisposable
         Assert.Null(_built);
     }
 
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("--help")]
+    [InlineData("-h")]
+    public async Task Mcp_register_help_prints_its_flags_without_building_a_container(string flag)
+    {
+        var code = await Run("mcp", "register", flag);
+
+        Assert.Equal((0, McpVerbs.Help, string.Empty), (code, _out.ToString(), _error.ToString()));
+        Assert.All(["--repo NAME", "--providers LIST", "--apply", "--json", "-h, --help"], f => Assert.Contains("\n  " + f + " ", _out.ToString(), StringComparison.Ordinal));
+        Assert.Null(_built);   // no profile, no provider CLI and no launcher exists without a container
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task Wf_list_with_serve_down_runs_in_the_client_container_without_the_ledger()
     {
@@ -69,8 +81,8 @@ public sealed class CommandTableContainerTests : IDisposable
         "context filemap accept l1", "context page list", "context search words", "context subgraph x", "context code x",
         "context lenses", "context map whole", "context map", "context query words",
         "wf create w --template t", "wf edit w --base 1 --ops []", "wf activate w", "wf pause w", "wf delete w",
-        "wf validate --slug w", "wf run w", "wf cancel r1", "wf rerun r1", "wf seen r1", "wf takeover r1 n1",
-        "wf handback r1 n1", "wf list", "wf blocks", "wf docs", "wf show w", "wf runs w", "wf run-show r1", "answer r1 yes"];
+        "wf validate --slug w", "wf run w", "wf cancel r1", "wf rerun r1", "wf seen r1", "wf clear-notes", "wf takeover r1 n1",
+        "wf handback r1 n1", "wf list", "wf blocks", "wf docs", "wf show w", "wf runs w", "wf run-show r1", "wf wait r1 --timeout 1s", "answer r1 yes"];
 
     /// <summary>
     /// Every Client arm resolves only what ComposeClient registers: a GetRequiredService of a full-only type under a client

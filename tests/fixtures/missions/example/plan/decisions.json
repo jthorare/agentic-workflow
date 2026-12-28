@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Merges wait for CI."
+    }
+  ]
+}

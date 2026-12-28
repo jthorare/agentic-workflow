@@ -8,6 +8,9 @@ internal static class ReviewRoutes
     /// <summary>POST: save review.login.</summary>
     internal const string Login = "/sindri/reviews/login";
 
+    /// <summary>POST: read a repo's pull requests.</summary>
+    internal const string Repos = "/sindri/reviews/repos";
+
     /// <summary>GET (?project=) and PUT: one project's review settings (Ph9).</summary>
     internal const string Settings = "/sindri/reviews/settings";
 
@@ -31,4 +34,9 @@ internal static class ReviewRoutes
 
     /// <summary>POST: send a finding of one PR as a fix task.</summary>
     internal static string Fix(string repo, int number) => Page(repo, number) + "/fix";
+
+    internal static string Action(string repo, int number) => Page(repo, number) + "/action";
+
+    /// <summary>POST: one finding as a comment on its line.</summary>
+    internal static string Comment(string repo, int number) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/sindri/reviews/{repo}/{number}/comment");
 }

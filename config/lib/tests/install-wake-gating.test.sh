@@ -62,6 +62,8 @@ test_installs_exactly_its_three_entries() {
     || { echo "FAIL: expected record-teammate-name installed"; exit 1; }
   jq -e '.hooks.TeammateIdle[]?.hooks[]? | select(.command | contains("outbox-flush"))' "$settings" > /dev/null \
     || { echo "FAIL: expected outbox-flush installed"; exit 1; }
+  jq -e '.hooks.Stop[]?.hooks[]? | select(.command | contains("outbox-flush"))' "$settings" > /dev/null \
+    || { echo "FAIL: expected outbox-flush on Stop too, or the lead's queue never flushes"; exit 1; }
 
   local pre_count; pre_count="$(jq '[.hooks.PreToolUse[]?.hooks[]? | select(.command | contains("send-gate") or contains("record-teammate-name"))] | length' "$settings")"
   [ "$pre_count" -eq 2 ] || { echo "FAIL: expected exactly 2 PreToolUse entries installed, got $pre_count"; exit 1; }
@@ -139,6 +141,8 @@ test_installs_lib_locks_alongside_send_gate() {
   PATH="$bin_dir:$PATH" CLAUDE_SETTINGS_FILE="$settings" HOME="$home" bash "$ROOT/scripts/install-wake-gating.sh" > /dev/null
   [ -f "$home/.claude/hooks/lib/locks.sh" ] \
     || { echo "FAIL: expected lib/locks.sh installed alongside send-gate.sh"; exit 1; }
+  [ -f "$(dirname "$settings")/hooks/lib/outbox.sh" ] || [ -f "$home/.claude/hooks/lib/outbox.sh" ] \
+    || { echo "FAIL: expected lib/outbox.sh installed alongside the hooks"; exit 1; }
   diff "$home/.claude/hooks/lib/locks.sh" "$ROOT/config/lib/locks.sh" > /dev/null \
     || { echo "FAIL: installed lib/locks.sh doesn't match the repo's"; exit 1; }
   echo "PASS: test_installs_lib_locks_alongside_send_gate"

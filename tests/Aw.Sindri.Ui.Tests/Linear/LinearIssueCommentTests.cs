@@ -74,6 +74,35 @@ public sealed class LinearIssueCommentTests
         Assert.Equal(("Posted (Linear was slow to answer)", string.Empty), (sheet.CommentStatus, sheet.CommentText));
     }
 
+    // why: the comment is in Linear, so the box clears as on any post; a second Post would put it there twice (#5485)
+    [Fact]
+    public async Task A_record_warning_clears_the_box_and_says_linear_has_it_and_not_to_post_it_again()
+    {
+        var sheet = await _f.Opened(Token);
+        var before = sheet.Comments.Count;
+        var served = RouteAnswer.Api("linear-comment", "applied");
+        _f.Server.QueueLinearComment(served with { Body = served.Body.TrimEnd()[..^1].TrimEnd() + ",\n  \"warning\": \"SND-LEDGER-002\"\n}" });
+        sheet.CommentText = Note;
+
+        await sheet.Post(Token);
+
+        Assert.Equal(("Posted in Linear, but Sindri couldn't record it. Don't post it again.", string.Empty, false), (sheet.CommentStatus, sheet.CommentText, sheet.CanPost));
+        Assert.Equal(before + 1, sheet.Comments.Count);
+    }
+
+    [Fact]
+    public async Task A_store_warning_on_a_comment_is_a_plain_post()
+    {
+        var sheet = await _f.Opened(Token);
+        var served = RouteAnswer.Api("linear-comment", "applied");
+        _f.Server.QueueLinearComment(served with { Body = served.Body.TrimEnd()[..^1].TrimEnd() + ",\n  \"warning\": \"SND-LINEAR-013\"\n}" });
+        sheet.CommentText = Note;
+
+        await sheet.Post(Token);
+
+        Assert.Equal("Posted", sheet.CommentStatus);
+    }
+
     [Fact]
     public async Task While_posting_the_box_locks_at_once_and_post_says_sending_only_after_300_ms()
     {

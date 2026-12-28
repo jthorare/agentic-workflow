@@ -2,6 +2,8 @@ using Aw.Context.Core.Graph;
 using Aw.Context.Core.Map;
 using Aw.Context.Core.Results;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.CardTies;
+using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Doctor;
@@ -15,6 +17,7 @@ using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.AgentNodeControl;
 using Aw.Sindri.Features.ApplyWorkflowOps;
+using Aw.Sindri.Features.ArmWorkflowTimer;
 using Aw.Sindri.Features.CancelJob;
 using Aw.Sindri.Features.CancelWorkflowRun;
 using Aw.Sindri.Features.CheckProfile;
@@ -28,6 +31,7 @@ using Aw.Sindri.Features.CreateWorkflow;
 using Aw.Sindri.Features.Decide;
 using Aw.Sindri.Features.DeleteWorkflow;
 using Aw.Sindri.Features.FileRequest;
+using Aw.Sindri.Features.GetEndedSessionMessage;
 using Aw.Sindri.Features.GetEventCatalog;
 using Aw.Sindri.Features.GetItem;
 using Aw.Sindri.Features.GetItemTimeline;
@@ -42,6 +46,7 @@ using Aw.Sindri.Features.GetRunSuspension;
 using Aw.Sindri.Features.GetSession;
 using Aw.Sindri.Features.GetSessionPreview;
 using Aw.Sindri.Features.GetStatus;
+using Aw.Sindri.Features.GetStepMessage;
 using Aw.Sindri.Features.GetWorkflow;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.InitProfile;
@@ -62,6 +67,7 @@ using Aw.Sindri.Features.ListWorkflowBlocks;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Features.ListWorkflows;
 using Aw.Sindri.Features.ListWorkflowTemplates;
+using Aw.Sindri.Features.Missions;
 using Aw.Sindri.Features.OpenItem;
 using Aw.Sindri.Features.PauseService;
 using Aw.Sindri.Features.PauseWorkflow;
@@ -77,6 +83,7 @@ using Aw.Sindri.Features.ReplaceWorkflow;
 using Aw.Sindri.Features.ResumeJob;
 using Aw.Sindri.Features.ResumeService;
 using Aw.Sindri.Features.RetireInstancesOnStart;
+using Aw.Sindri.Features.ReviveSession;
 using Aw.Sindri.Features.RunDoctor;
 using Aw.Sindri.Features.RunWorkflow;
 using Aw.Sindri.Features.SampleSessionUsage;
@@ -122,6 +129,8 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddScoped<IService<StartProcessRequest, StartProcessResponse>, StartProcessService>()
             .AddWorkflowServices().AddWorktreeServices().AddWorkflowResume()   // D13: worktree manager; #5252: exact-once workflow resume
             .AddAnswerQuestion()   // 'sindri answer' and a Home decision (#5251)
+            .AddScoped<IValidator<ImportMissionRequest>, AcceptAllValidator<ImportMissionRequest>>().AddCommand<ImportMissionRequest, MissionImported, ImportMissionService>()
+            .AddMissionServices()
             .AddInboxTriage()   // 'triage_answer' and the owner's reopen of a held question (Boards PR 7)
             .AddScoped<IValidator<ListResourcesRequest>, AcceptAllValidator<ListResourcesRequest>>().AddQuery<ListResourcesRequest, ListResourcesResponse, ListResourcesService>()   // agent-first PR 14: the owner is parsed in the service (SND-RES-006)
             .AddScoped<IValidator<PurgeResourcesRequest>, AcceptAllValidator<PurgeResourcesRequest>>().AddCommand<PurgeResourcesRequest, PurgeResourcesResponse, PurgeResourcesService>()
@@ -133,9 +142,9 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddPlanSandbox().AddRecordLimitHit().AddEndLearnMode().AddListDenials().AddAllowDenial().AddCheckSandbox().AddWorkspacePrepare().AddGetSkills()
             .AddScoped<IService<InitProfileRequest, InitProfileResponse>, InitProfileService>()
             .AddScoped<IService<SetProfileKeyRequest, SetProfileKeyResponse>, SetProfileKeyService>()
-            .AddScoped<PushedScan>().AddScoped<IService<ScrubRequest, ScrubResponse>, ScrubService>().AddScoped<IService<WriteSelfHealDraft.WriteSelfHealDraftRequest, WriteSelfHealDraft.WriteSelfHealDraftResponse>, WriteSelfHealDraft.WriteSelfHealDraftService>()   // Boards PR 9: 'sindri self-heal draft'
+            .AddScoped<PushedScan>().AddScoped<IPushScan>(static sp => sp.GetRequiredService<PushedScan>()).AddScoped<IService<ScrubRequest, ScrubResponse>, ScrubService>().AddScoped<IService<WriteSelfHealDraft.WriteSelfHealDraftRequest, WriteSelfHealDraft.WriteSelfHealDraftResponse>, WriteSelfHealDraft.WriteSelfHealDraftService>()   // Boards PR 9: 'sindri self-heal draft'
             .AddDoctor()
-            .AddScoped<ServeRecords>()
+            .AddScoped<ServeRecords>().AddScoped<SessionsToEnd>().AddScoped<ServeWork>()
             .AddScoped<IService<RegisterMcpRequest, RegisterMcpResponse>, RegisterMcpService>()
             .AddScoped<IService<GetRepoStatusRequest, GetRepoStatusResponse>, GetRepoStatusService>()
             .AddScoped<IScheduledService, HeartbeatService>()
@@ -146,10 +155,10 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddContextJobs()
             .AddCodeIndexJobs()
             .AddEngineSlices()
-            .AddSessionSlices().AddTerminalSocket()
+            .AddSessionSlices().AddTerminalSocket().AddSessionChat()
             .AddLaunchSlices()
             .AddLaunchTargetJob()
-            .AddAddRepo().AddToolkits().AddProposals().AddPinConcepts().AddSetPages().AddRegisterMcpJob().AddOnboardRepo();
+            .AddAddRepo().AddToolkits().AddWorkshop().AddRemoteTunnel().AddProposals().AddRemoteAccess().AddAttachArtifact().AddKeepAttachment().AddPinConcepts().AddSetPages().AddRegisterMcpJob().AddOnboardRepo();
         return services;
     }
 
@@ -158,13 +167,14 @@ public static class SindriFeaturesServiceCollectionExtensions
         _ = services
             .AddScoped<IScheduledService, WorkflowScheduleService>().AddSingleton(WorkflowScheduleService.BuiltIn)   // the built-in 'workflow-schedule' service (#2258, PR 6): runs without a profile entry, every minute
             .AddScoped<IValidator<RunWorkflowRequest>, AcceptAllValidator<RunWorkflowRequest>>().AddCommand<RunWorkflowRequest, RunWorkflowResponse, RunWorkflowService>().AddScoped<ISetupWorkflowRunner, SetupWorkflowRunner>()   // 'sindri wf run' and 'wf cancel' (#2258, PR 6): behind the command chain; the slug and payload are checked by the service
-            .AddScoped<IValidator<CancelWorkflowRunRequest>, AcceptAllValidator<CancelWorkflowRunRequest>>().AddCommand<CancelWorkflowRunRequest, CancelWorkflowRunResponse, CancelWorkflowRunService>().AddRerunWorkflowRun().AddMarkWorkflowRunSeen()
+            .AddScoped<IValidator<CancelWorkflowRunRequest>, AcceptAllValidator<CancelWorkflowRunRequest>>().AddCommand<CancelWorkflowRunRequest, CancelWorkflowRunResponse, CancelWorkflowRunService>().AddScoped<IValidator<ArmWorkflowTimerRequest>, AcceptAllValidator<ArmWorkflowTimerRequest>>().AddCommand<ArmWorkflowTimerRequest, ArmWorkflowTimerResponse, ArmWorkflowTimerService>().AddRerunWorkflowRun().AddMarkWorkflowRunSeen()
             .AddScoped<IValidator<TakeOverAgentNodeRequest>, AcceptAllValidator<TakeOverAgentNodeRequest>>().AddCommand<TakeOverAgentNodeRequest, AgentNodeControlled, TakeOverAgentNodeService>()   // the human takes a run_agent node over and hands it back (#2472): behind the command chain; the services check the caller, the run and the node
             .AddScoped<IValidator<HandBackAgentNodeRequest>, AcceptAllValidator<HandBackAgentNodeRequest>>().AddCommand<HandBackAgentNodeRequest, AgentNodeControlled, HandBackAgentNodeService>()
             .AddScoped<IValidator<ListWorkflowsRequest>, AcceptAllValidator<ListWorkflowsRequest>>().AddQuery<ListWorkflowsRequest, ListWorkflowsResponse, ListWorkflowsService>()   // the workflow reads (#2258, PR 8a): 'sindri wf list|show|runs|run-show'; the slug and the run id are typed, the services say what is missing
             .AddScoped<IValidator<GetWorkflowRequest>, AcceptAllValidator<GetWorkflowRequest>>().AddQuery<GetWorkflowRequest, GetWorkflowResponse, GetWorkflowService>()
-            .AddScoped<IValidator<ListWorkflowRunsRequest>, AcceptAllValidator<ListWorkflowRunsRequest>>().AddQuery<ListWorkflowRunsRequest, ListWorkflowRunsResponse, ListWorkflowRunsService>()
-            .AddScoped<IValidator<GetWorkflowRunRequest>, AcceptAllValidator<GetWorkflowRunRequest>>().AddQuery<GetWorkflowRunRequest, GetWorkflowRunResponse, GetWorkflowRunService>()   // PR 8b below: the workflow writes
+            .AddScoped<IValidator<ListWorkflowRunsRequest>, AcceptAllValidator<ListWorkflowRunsRequest>>().AddQuery<ListWorkflowRunsRequest, ListWorkflowRunsResponse, ListWorkflowRunsService>().AddScoped<IValidator<GetStepMessageRequest>, AcceptAllValidator<GetStepMessageRequest>>().AddQuery<GetStepMessageRequest, GetStepMessageResponse, GetStepMessageService>()   // issue 6762: what an agent step said last
+            .AddScoped<RunReadSources>().AddScoped<IValidator<GetWorkflowRunRequest>, AcceptAllValidator<GetWorkflowRunRequest>>().AddQuery<GetWorkflowRunRequest, GetWorkflowRunResponse, GetWorkflowRunService>()   // PR 8b below: the workflow writes
+            .AddScoped<IValidator<WaitForWorkflowRunRequest>, AcceptAllValidator<WaitForWorkflowRunRequest>>().AddQuery<WaitForWorkflowRunRequest, WaitForWorkflowRunResponse, WaitForWorkflowRunService>()   // issue 6379: 'wf wait'
             .AddScoped<IValidator<ListTriggerEventsRequest>, AcceptAllValidator<ListTriggerEventsRequest>>().AddQuery<ListTriggerEventsRequest, ListTriggerEventsResponse, ListTriggerEventsService>()   // the trigger step's recent events (#3201, spec §9 E6); the service checks the kind and the connection
             .AddScoped<IValidator<CreateWorkflowRequest>, AcceptAllValidator<CreateWorkflowRequest>>().AddUngatedCommand<CreateWorkflowRequest, CreateWorkflowResponse, CreateWorkflowService>().AddScoped<ISetupWorkflowCreator, SetupWorkflowCreator>()
             .AddScoped<IValidator<ApplyWorkflowOpsRequest>, AcceptAllValidator<ApplyWorkflowOpsRequest>>().AddUngatedCommand<ApplyWorkflowOpsRequest, ApplyWorkflowOpsResponse, ApplyWorkflowOpsService>()
@@ -193,14 +203,18 @@ public static class SindriFeaturesServiceCollectionExtensions
         _ = services.AddScoped<IValidator<CloseItemRequest>, CloseItemValidator>().AddCommand<CloseItemRequest, CommandAccepted, CloseItemService>();
         services.TryAddSingleton<IFixTaskFiles, NoFixTaskFiles>();   // the fix branch's file-backed adapter replaces it
         _ = services.AddScoped<IFixItemCloser, FixItemCloser>();
-        _ = services.AddScoped<IValidator<OpenItemRequest>, OpenItemValidator>().AddCommand<OpenItemRequest, LaunchRequested, OpenItemService>().AddScoped<OpenChecks>().AddSingleton<OpenRequests>().AddScoped<OpenTarget>();
+        _ = services.AddScoped<IValidator<OpenItemRequest>, OpenItemValidator>().AddCommand<OpenItemRequest, LaunchRequested, OpenItemService>().AddScoped<OpenChecks>().AddSingleton<OpenRequests>().AddScoped<OpenTarget>().AddScoped<LaunchCards>();
         _ = services.AddScoped<ISessionUsageSampler, SessionUsageSampler>();   // API P10a U11: the 60 s sample of what a live session has used
-        _ = services.AddScoped<IIdleSessions, IdleSessions>().AddScoped<IdleReads>().AddScoped<StepTakeovers>().AddScoped<IStalledAgentRuns, StalledAgentRuns>();   // a Step session whose agent ended its turn with no report
+        _ = services.AddScoped<IIdleSessions, IdleSessions>().AddScoped<IWaitingSteps, WaitingSteps>().AddScoped<WaitingLines>().AddScoped<IdleReads>().AddScoped<StepTakeovers>().AddScoped<IStalledAgentRuns, StalledAgentRuns>();   // a Step session whose agent ended its turn with no report
+        _ = services.AddScoped<IValidator<ReviveSessionRequest>, AcceptAllValidator<ReviveSessionRequest>>().AddCommand<ReviveSessionRequest, CommandAccepted, ReviveSessionService>();
         _ = services.AddScoped<ILostSessions, LostSessions>()   // API P10a U10: 'session wrap' says the session is alive and when it exited (issues, proven by the launch secret)
-            .AddScoped<IValidator<SessionHeartbeatRequest>, AcceptAllValidator<SessionHeartbeatRequest>>().AddIssue<SessionHeartbeatRequest, SessionHeartbeatResponse, SessionHeartbeatService>().AddScoped<IValidator<SessionExitRequest>, AcceptAllValidator<SessionExitRequest>>().AddIssue<SessionExitRequest, SessionExitResponse, SessionExitService>();
+            .AddScoped<IValidator<SessionHeartbeatRequest>, AcceptAllValidator<SessionHeartbeatRequest>>()
+            .AddSessionIssue<SessionHeartbeatRequest, SessionHeartbeatResponse, SessionHeartbeatService>()
+            .AddScoped<IValidator<SessionExitRequest>, AcceptAllValidator<SessionExitRequest>>()
+            .AddSessionIssue<SessionExitRequest, SessionExitResponse, SessionExitService>();
         _ = services.AddScoped<IValidator<DecideRequest>, DecideValidator>().AddCommand<DecideRequest, CommandAccepted, DecideService>();
         _ = services.AddScoped<IValidator<FileRequestRequest>, FileRequestValidator>().AddCommand<FileRequestRequest, RequestFiledResponse, FileRequestService>();
-        _ = services.AddProjectCommands().AddMessagesSlices().AddConnectionSlices().AddMemorySlices().AddToolkitCallSlices().AddTodoSlices().AddHomeSlices().AddDigestSlices().AddBoardSlices().AddLinearReads().AddLinearConnection().AddReviewCommands().AddScoped<IValidator<CreateItemRequest>, CreateItemValidator>().AddCommand<CreateItemRequest, ItemCreatedResponse, CreateItemService>().AddScoped<IItemMaker, FixItemMaker>().AddScoped<IValidator<CreateHandoffItemRequest>, CreateHandoffItemValidator>().AddCommand<CreateHandoffItemRequest, HandoffItemCreatedResponse, CreateHandoffItemService>().AddScoped<WorkflowItemMaker>().AddScoped<RunItemLinker>().AddScoped<RunItemRepair>().AddRunItemRepair()
+        _ = services.AddProjectCommands().AddMessagesSlices().AddConnectionSlices().AddMemorySlices().AddToolkitCallSlices().AddTodoSlices().AddHomeSlices().AddDigestSlices().AddBoardSlices().AddWakeCardAgentSlices().AddGatewaySlices().AddLinearReads().AddLinearConnection().AddReviewCommands().AddScoped<IValidator<CreateItemRequest>, CreateItemValidator>().AddCommand<CreateItemRequest, ItemCreatedResponse, CreateItemService>().AddScoped<IItemMaker, FixItemMaker>().AddScoped<IValidator<CreateHandoffItemRequest>, CreateHandoffItemValidator>().AddCommand<CreateHandoffItemRequest, HandoffItemCreatedResponse, CreateHandoffItemService>().AddScoped<WorkflowItemMaker>().AddScoped<RunItemLinker>().AddScoped<RunItemRepair>().AddRunItemRepair()
             .AddSingleton<ICreateItemPort>(static sp => new ScopedCreateItemPort(async (item, ct) =>
             {
                 var scope = sp.CreateAsyncScope();   // why: the engine's blocks are singletons, the create-item handler is scoped
@@ -221,6 +235,7 @@ public static class SindriFeaturesServiceCollectionExtensions
         // ---- queries (one line per slice) ----
         _ = services.AddScoped<IValidator<GetEventCatalogRequest>, AcceptAllValidator<GetEventCatalogRequest>>().AddQuery<GetEventCatalogRequest, EventCatalogView, GetEventCatalogService>();
         _ = services.AddScoped<IValidator<GetNeedsYouRequest>, AcceptAllValidator<GetNeedsYouRequest>>().AddQuery<GetNeedsYouRequest, GetNeedsYouResponse, GetNeedsYouService>().AddScoped<NeedsYouLiveRows>().AddSingleton<TurnOnMcpSighting>();
+        _ = services.AddWaitingNotices();
         _ = services.AddScoped<IValidator<ListDecisionsRequest>, AcceptAllValidator<ListDecisionsRequest>>().AddQuery<ListDecisionsRequest, ListDecisionsResponse, ListDecisionsService>();
         _ = services.AddScoped<IValidator<ListRequestsRequest>, AcceptAllValidator<ListRequestsRequest>>().AddQuery<ListRequestsRequest, ListRequestsResponse, ListRequestsService>();
         _ = services.AddScoped<IValidator<GetJobRequest>, AcceptAllValidator<GetJobRequest>>().AddQuery<GetJobRequest, JobView, GetJobService>();
@@ -243,11 +258,10 @@ public static class SindriFeaturesServiceCollectionExtensions
         _ = services.AddScoped<IValidator<ListCommandsRequest>, AcceptAllValidator<ListCommandsRequest>>().AddQuery<ListCommandsRequest, ListCommandsResponse, ListCommandsService>();
         _ = services.AddScoped<IValidator<ListItemsRequest>, AcceptAllValidator<ListItemsRequest>>().AddQuery<ListItemsRequest, ListItemsResponse, ListItemsService>();
         _ = services.AddScoped<IValidator<ListServicesRequest>, AcceptAllValidator<ListServicesRequest>>().AddQuery<ListServicesRequest, ListServicesResponse, ListServicesService>();
-        _ = services.AddScoped<ListSessionsLaunchFacts>().AddScoped<ListSessionsBoardScope>();
+        _ = services.AddScoped<LaunchFacts>().AddScoped<ListSessionsBoardScope>().AddScoped<SessionCheckouts>();
         _ = services.AddScoped<IValidator<ListSessionsRequest>, AcceptAllValidator<ListSessionsRequest>>().AddQuery<ListSessionsRequest, SessionList, ListSessionsService>();
-        _ = services.AddScoped<IValidator<GetSessionRequest>, AcceptAllValidator<GetSessionRequest>>().AddQuery<GetSessionRequest, SessionView, GetSessionService>();
-        _ = services.AddSingleton<PaneCaptures>();
-        _ = services.AddScoped<IValidator<GetSessionPreviewRequest>, AcceptAllValidator<GetSessionPreviewRequest>>().AddQuery<GetSessionPreviewRequest, GetSessionPreviewResponse, GetSessionPreviewService>();
+        _ = services.AddScoped<IValidator<GetSessionRequest>, AcceptAllValidator<GetSessionRequest>>().AddQuery<GetSessionRequest, SessionView, GetSessionService>().AddScoped<IValidator<GetEndedSessionMessageRequest>, AcceptAllValidator<GetEndedSessionMessageRequest>>().AddQuery<GetEndedSessionMessageRequest, GetEndedSessionMessageResponse, GetEndedSessionMessageService>();   // issue 7009
+        _ = services.AddSingleton<PaneCaptures>().AddScoped<IValidator<GetSessionPreviewRequest>, AcceptAllValidator<GetSessionPreviewRequest>>().AddQuery<GetSessionPreviewRequest, GetSessionPreviewResponse, GetSessionPreviewService>();
         _ = services.AddScoped<IValidator<PingProcessRequest>, AcceptAllValidator<PingProcessRequest>>().AddQuery<PingProcessRequest, Ping, PingProcessService>();
         _ = services.AddScoped<IValidator<ShowContextNodeRequest>, AcceptAllValidator<ShowContextNodeRequest>>().AddQuery<ShowContextNodeRequest, NodeView, ShowContextNodeService>();
         _ = services.AddScoped<IValidator<ListContextNeighborsRequest>, AcceptAllValidator<ListContextNeighborsRequest>>().AddQuery<ListContextNeighborsRequest, NeighborsView, ListContextNeighborsService>();
@@ -278,6 +292,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             new WithMoreChecks(sp.GetRequiredService<RunDoctorService>(), sp.GetServices<IDoctorChecks>(), sp.GetRequiredService<ILoggerFactory>().CreateLogger("Aw.Sindri.Doctor")))
         .AddScoped<IDoctorChecks, ContextDoctorChecks>().AddIndexDoctor()   // AddIndexDoctor: owned index (#1394), context:index-*
         .AddScoped<IDoctorChecks, LauncherDoctorChecks>().AddScoped<IDoctorChecks, AgentTargetDoctor>()   // #1428: `agent:target`
+        .AddScoped<IDoctorChecks, RetiredKeysDoctor>()   // `profile:retired`: a key that is accepted and does nothing
         .AddScoped<IDoctorChecks, SyncTodoNote.TodoNoteDoctorChecks>()                    // the Obsidian note's sync (spec §6): the `todo` row
         .AddScoped<IDoctorChecks, CatchUpDoctorChecks>()                   // #2437: `connections:catchup`, the last capped or gapped read per connection and kind
         .AddScoped<IDoctorChecks, SetupDoctor>()                                          // SO-A6: `setup`, ok when every step is done or skipped

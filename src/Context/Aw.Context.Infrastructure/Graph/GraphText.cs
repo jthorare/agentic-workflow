@@ -12,6 +12,8 @@ internal static class GraphText
     private static readonly string[] _status = ["building", "draft", "current", "retained"];
     private static readonly string[] _actions = ["accept", "reject", "rename", "merge", "move", "add", "delete", "propose", "undo"];
 
+    private static readonly EdgeType[] _edgeTypes = Enum.GetValues<EdgeType>();
+
     public static string Of(Provenance value) => _provenance[(int)value];
 
     public static string Of(MapVersionStatus value) => _status[(int)value];
@@ -28,8 +30,19 @@ internal static class GraphText
 
     public static OverrideAction Action(string text) => (OverrideAction)Index(_actions, text);
 
-    public static EdgeType EdgeType(string text) =>
-        Enum.GetValues<EdgeType>().First(t => EdgeRules.Name(t) == text);
+    // No array and no iterator per call: a map load asks once per edge row.
+    public static EdgeType EdgeType(string text)
+    {
+        foreach (var type in _edgeTypes)
+        {
+            if (EdgeRules.Name(type) == text)
+            {
+                return type;
+            }
+        }
+
+        throw new InvalidOperationException($"'{text}' isn't a stored edge type this build knows.");
+    }
 
     public static string? Time(DateTimeOffset? value) => value?.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture);
 

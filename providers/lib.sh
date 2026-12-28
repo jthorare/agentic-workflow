@@ -26,6 +26,13 @@
 AW_STATE_ROOT="${AW_STATE_DIR:-${AW_STATE_ROOT:-$HOME/.agentic-workflow}}"
 export AW_STATE_DIR="$AW_STATE_ROOT"   # so the install scripts setup.sh runs see the same root
 
+# aw_replace_json, aw_write_config and the other writers of a person's config files (#6133, #6134).
+# shellcheck source=../config/lib/merge-hook.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../config/lib/merge-hook.sh"
+
+# A step that refuses a config file sets this and lets the rest of setup run; setup.sh exits 1 at its end.
+config_refused=0
+
 aw_dry() { [ "${AW_DRY_RUN:-0}" = "1" ]; }
 
 # Run a command, or print it in dry-run mode.
@@ -304,7 +311,7 @@ aw_link_toolkit() {
 
 # Write <src>'s content into <file> between "<!-- aw:<tag>:start -->" and "<!-- aw:<tag>:end -->":
 # replaced in place when the block exists, appended when it doesn't (the file is created if missing).
-# Text outside the markers is never touched, and the file keeps its inode and mode. A start marker
+# Text outside the markers is never touched, and the file keeps its mode; a symlink stays one. A start marker
 # with no end marker after it is refused (exit 1, file untouched): the rest of the file might be the user's.
 # Usage: aw_write_managed_block <file> <tag> <src>
 aw_write_managed_block() {
@@ -314,14 +321,19 @@ aw_write_managed_block() {
     echo "  [dry-run] would write the aw:$tag block from $src into $file"
     return 0
   fi
-  mkdir -p "$(dirname "$file")"
+  local tmp rc=0
+  tmp="$(mktemp)" || return 1
   if [ ! -f "$file" ] || ! grep -qxF -- "$start" "$file"; then
     # A last line without a newline would glue the start marker onto it, and the next run would not find the block.
-    { [ -s "$file" ] && { [ -z "$(tail -c 1 "$file")" ] || printf '\n'; printf '\n'; }; echo "$start"; cat "$src"; echo "$end"; } >> "$file"
-    return 0
+    {
+      if [ -f "$file" ]; then cat "$file" || exit 1; fi
+      if [ -s "$file" ]; then [ -z "$(tail -c 1 "$file")" ] || printf '\n'; printf '\n'; fi
+      echo "$start"; cat "$src"; echo "$end"
+    } > "$tmp" && aw_write_config "$file" "$tmp" || rc=1
+    rm -f "$tmp"
+    [ "$rc" = 0 ] || config_refused=1
+    return "$rc"
   fi
-  local tmp
-  tmp="$(mktemp)"
   awk -v s="$start" -v e="$end" -v src="$src" '
     $0 == s { print; while ((getline line < src) > 0) print line; close(src); skip = 1; next }
     $0 == e && skip { skip = 0; print; next }
@@ -332,8 +344,10 @@ aw_write_managed_block() {
     echo "  WARN: $file has $start but no $end after it; left it alone (fix it by hand)" >&2
     return 1
   }
-  cat "$tmp" > "$file"
+  aw_write_config "$file" "$tmp" || rc=1
   rm -f "$tmp"
+  [ "$rc" = 0 ] || config_refused=1
+  return "$rc"
 }
 
 # The reply voice (config/voice/reply.md) names the person the agent replies to as {{user}}. The copy
@@ -519,7 +533,7 @@ aw_retire_prism_block() {
     { drop_blank = 0; print }
     END { if (skip) exit 3 }
   ' "$file" > "$tmp" || { rm -f "$tmp"; echo "  WARN: $file has a prism connect start marker but no end marker; left it alone" >&2; return 0; }
-  cat "$tmp" > "$file"
+  if ! aw_write_config "$file" "$tmp"; then rm -f "$tmp"; config_refused=1; return 0; fi
   rm -f "$tmp"
   echo "  prism: removed the prism connect block from $file"
 }
@@ -556,7 +570,10 @@ aw_write_provider_registry() {
     rm -f "$tmp"
   else
     mkdir -p "$AW_STATE_ROOT"
-    mv "$tmp" "$registry"
+    if ! mv "$tmp" "$registry"; then
+      echo "  WARN: could not write $registry — leaving it alone" >&2
+      rm -f "$tmp"; config_refused=1; return 0
+    fi
     echo "  provider registry: $registry"
     sed 's/^/    /' "$registry"
   fi
@@ -591,6 +608,13 @@ aw_set_mcp_catalog() {
       (if $xcode == "1" then {name: "xcodebuildmcp", command: "npx", args: ["-y", $xcode_pkg, "mcp"]} else empty end)
     ]')"
   export AW_MCP_SERVERS AW_MCP_RETIRED
+}
+
+# Candidate for each provider's existing stdio installer. The broker identifies
+# the process from its socket peer. Neither provider nor checkout comes from argv.
+aw_executor_catalog() {
+  jq -cn --arg command "$1" --arg socket "$2" \
+    '[{name:"executor", command:$command, args:[$socket]}]'
 }
 
 # Remove one plugin directory when it exists (a real directory or a link; a link's target is never followed).
@@ -695,12 +719,16 @@ aw_remove_retired_dir() {
 # Cheap-agent-harness lever hooks for one provider. Each scripts/install-*.sh
 # takes --provider (default claude) and no-ops with a note where a lever is
 # unsupported on that provider.
-AW_LEVER_INSTALLERS="install-wake-gating install-context-guard install-scope-gate install-done-gate install-external-write-guard"
+# install-scope-gate is opt-in (./setup.sh --with-scope-gate, AW_WITH_SCOPE_GATE=1): brief-scope rubber-stamped 97.6% of 1,611 dispatches and
+# added a model call to every one. A box that already has it keeps it; run scripts/install-scope-gate.sh --uninstall to remove it.
+AW_LEVER_INSTALLERS="install-wake-gating install-context-guard install-done-gate install-external-write-guard"
 aw_install_levers() {
   local provider="$1" inst
   echo ""
   echo "=== Installing lever hooks for $provider (wake gating 1A, context-guard 2B, evaluator gates 3) ==="
-  for inst in $AW_LEVER_INSTALLERS; do
+  local installers="$AW_LEVER_INSTALLERS"
+  [ "${AW_WITH_SCOPE_GATE:-0}" != "1" ] || installers="install-wake-gating install-context-guard install-scope-gate install-done-gate install-external-write-guard"
+  for inst in $installers; do
     if aw_dry; then
       echo "  [dry-run] would run scripts/$inst.sh --provider $provider"
     else

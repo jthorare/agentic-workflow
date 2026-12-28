@@ -19,7 +19,8 @@
       "terminal": null,
       "session": null,
       "pane": null,
-      "socket": null
+      "socket": null,
+      "rexBlock": null
     },
     "lane": null,
     "launchId": "LCH-00000000000000000000000000000001",

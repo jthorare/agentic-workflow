@@ -20,9 +20,22 @@ internal sealed class ObserveServer : HttpMessageHandler
     private readonly List<(HttpMethod Method, Uri Url, string? Authorization)> _seen = [];
     private int _pullReads;
     private int _branchReads;
+    private int _threadWalks;
 
     /// <summary>Review threads on the pull request; thread i's root comment id is 1000 + i.</summary>
     internal int Threads { get; set; }
+
+    /// <summary>The totalCount the thread connection reports when it is not <see cref="Threads"/> (a count mismatch).</summary>
+    internal int? ReportedThreads { get; set; }
+
+    /// <summary>How many reads of the thread connection (each starts at the first page) report <see cref="ReportedThreads"/>; later ones report the true count.</summary>
+    internal int MismatchedWalks { get; set; } = int.MaxValue;
+
+    /// <summary>When set, the second read of the thread connection serves this many threads (a pull that changes between two reads).</summary>
+    internal int? ThreadsOnSecondWalk { get; set; }
+
+    /// <summary>When set, every thread page says another follows and hands out a cursor never seen before (a connection that never ends).</summary>
+    internal bool EndlessThreads { get; set; }
 
     /// <summary>Thread indexes (0-based) that are unresolved; every other thread is resolved.</summary>
     internal HashSet<int> Unresolved { get; } = [];
@@ -45,6 +58,9 @@ internal sealed class ObserveServer : HttpMessageHandler
     /// <summary>The check runs on the head, as JSON objects.</summary>
     internal List<string> CheckRuns { get; } = [Run("build", BuildApp, "success")];
 
+    /// <summary>What the read of the head's workflow runs answers.</summary>
+    internal string Workflows { get; set; } = "{\"workflow_runs\":[]}";
+
     /// <summary>The commit statuses on the head, as JSON objects, newest first.</summary>
     internal List<string> Statuses { get; } = [];
 
@@ -53,6 +69,9 @@ internal sealed class ObserveServer : HttpMessageHandler
 
     /// <summary>The reviews, as JSON objects.</summary>
     internal List<string> Reviews { get; } = [];
+
+    /// <summary>What the permission read answers per login; a login that is not here is not found.</summary>
+    internal Dictionary<string, string> Permissions { get; } = new(StringComparer.Ordinal);
 
     /// <summary>The conversation comments, as JSON objects.</summary>
     internal List<string> Comments { get; } = [];
@@ -65,6 +84,9 @@ internal sealed class ObserveServer : HttpMessageHandler
 
     /// <summary>Extra filler pages served on the inline comments list, past the real ones (for the page limit).</summary>
     internal int FillerPages { get; set; }
+
+    /// <summary>The list <see cref="FillerPages"/> lengthens: the inline comments unless a test names the reviews or the conversation comments.</summary>
+    internal string FillerList { get; set; } = "pulls/7/comments";
 
     internal static string Head { get; } = new('a', 40);
 
@@ -108,7 +130,9 @@ internal sealed class ObserveServer : HttpMessageHandler
             Repo + "/rules/branches/main" => List(request.RequestUri, "rules/branches/main", Items(Rules), page),
             _ when path.StartsWith(Repo + "/compare/", StringComparison.Ordinal) => Reply(HttpStatusCode.OK, Inv($"{{\"merge_base_commit\":{{\"sha\":\"{MergeBase}\"}}}}")),
             _ when path.EndsWith("/check-runs", StringComparison.Ordinal) => Checks(request.RequestUri, page),
+            _ when path.EndsWith("/actions/runs", StringComparison.Ordinal) => Reply(HttpStatusCode.OK, Workflows),
             _ when path.EndsWith("/statuses", StringComparison.Ordinal) => List(request.RequestUri, "statuses", Statuses, page),
+            _ when path.EndsWith("/permission", StringComparison.Ordinal) && Permissions.TryGetValue(path.Split('/')[^2], out var held) => Reply(HttpStatusCode.OK, Inv($"{{\"permission\":\"{held}\"}}")),
             _ => Reply(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}"),
         };
     }
@@ -182,7 +206,7 @@ internal sealed class ObserveServer : HttpMessageHandler
             return Faulted(url, fault.Fault, page);
         }
 
-        var pages = Math.Max(1, (items.Count + PageSize - 1) / PageSize) + (key == "pulls/7/comments" ? FillerPages : 0);
+        var pages = Math.Max(1, (items.Count + PageSize - 1) / PageSize) + (key == FillerList ? FillerPages : 0);
         var slice = items.Skip((page - 1) * PageSize).Take(PageSize);
         var link = page < pages ? NextLink(url, page + 1) : null;
         return Reply(HttpStatusCode.OK, "[" + string.Join(',', slice) + "]", link is null ? [] : [("Link", link)]);
@@ -213,6 +237,7 @@ internal sealed class ObserveServer : HttpMessageHandler
         var variables = document.RootElement.GetProperty("variables");
         var cursor = variables.TryGetProperty("c", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
         var start = cursor is null ? 0 : int.Parse(cursor[1..], CultureInfo.InvariantCulture);
+        CountWalk(cursor);
         var page = (start / PageSize) + 1;
         if (ThreadFault is { } fault && fault.Page == page)
         {
@@ -221,9 +246,34 @@ internal sealed class ObserveServer : HttpMessageHandler
                 : Faulted(new Uri("https://api.github.com/graphql"), fault.Fault, page);
         }
 
+        return Reply(HttpStatusCode.OK, PlainPage(start));
+    }
+
+    // A request with no cursor starts a read of the connection.
+    private void CountWalk(string? cursor)
+    {
+        if (cursor is not null)
+        {
+            return;
+        }
+
+        _threadWalks++;
+        if (_threadWalks == 2 && ThreadsOnSecondWalk is { } changed)
+        {
+            Threads = changed;
+        }
+    }
+
+    private string PlainPage(int start)
+    {
         var count = Math.Min(PageSize, Threads - start);
+        if (EndlessThreads)
+        {
+            return Connection(start, count, hasNext: true, Inv($"c{start + PageSize}"));
+        }
+
         var hasNext = start + count < Threads;
-        return Reply(HttpStatusCode.OK, Connection(start, count, hasNext, hasNext ? Inv($"c{start + count}") : null));
+        return Connection(start, count, hasNext, hasNext ? Inv($"c{start + count}") : null);
     }
 
     private string Connection(int start, int count, bool hasNext, string? cursor)
@@ -231,7 +281,7 @@ internal sealed class ObserveServer : HttpMessageHandler
         var nodes = Enumerable.Range(start, Math.Max(0, count)).Select(i =>
             Inv($"{{\"isResolved\":{(Unresolved.Contains(i) ? "false" : "true")},\"isOutdated\":false,\"comments\":{{\"nodes\":[{{\"databaseId\":{1000 + i}}}]}}}}"));
         var end = cursor is null ? "null" : "\"" + cursor + "\"";
-        return Inv($"{{\"data\":{{\"repository\":{{\"pullRequest\":{{\"reviewThreads\":{{\"totalCount\":{Threads},\"pageInfo\":{{\"hasNextPage\":{(hasNext ? "true" : "false")},\"endCursor\":{end}}},\"nodes\":[{string.Join(',', nodes)}]}}}}}}}}}}");
+        return Inv($"{{\"data\":{{\"repository\":{{\"pullRequest\":{{\"reviewThreads\":{{\"totalCount\":{(_threadWalks <= MismatchedWalks ? ReportedThreads : null) ?? Threads},\"pageInfo\":{{\"hasNextPage\":{(hasNext ? "true" : "false")},\"endCursor\":{end}}},\"nodes\":[{string.Join(',', nodes)}]}}}}}}}}}}");
     }
 
     private static HttpResponseMessage Reply(HttpStatusCode status, string body, params (string Name, string Value)[] headers)

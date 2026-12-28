@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 

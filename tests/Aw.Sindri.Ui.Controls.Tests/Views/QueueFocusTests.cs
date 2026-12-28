@@ -155,7 +155,8 @@ public sealed class QueueFocusTests : IDisposable
         shell.GoTo(PageId.Work);
         Settle(window);
         Assert.True(Named<Border>(Rows(window)[1], "RowFrame").Focus(NavigationMethod.Tab));
-        var gone = ((ItemRowViewModel)Focused(window)!.DataContext!).Id;   // the focused row, and focus selected it
+        var goneRow = (ItemRowViewModel)Focused(window)!.DataContext!;   // the focused row, and focus selected it
+        var gone = goneRow.Id;
         Assert.Equal(gone, shell.Queue.SelectedId);
         var live = Named<TextBlock>(window, "QueueLive");
         Assert.Equal(Labels.Sindri, live.Text);
@@ -164,7 +165,7 @@ public sealed class QueueFocusTests : IDisposable
         _server.Push(A.Event(58, "item.state-changed"));
         await Until(window, () => shell.Queue.SelectedId == "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff");
 
-        Assert.Equal((Labels.Cleared(gone), Avalonia.Automation.AutomationLiveSetting.Polite), (live.Text, Avalonia.Automation.AutomationProperties.GetLiveSetting(live)));
+        Assert.Equal((Labels.Cleared(goneRow.Title), Avalonia.Automation.AutomationLiveSetting.Polite), (live.Text, Avalonia.Automation.AutomationProperties.GetLiveSetting(live)));
         await Until(window, () => Focused(window) is Border frame && string.Equals(frame.Name, "RowFrame", StringComparison.Ordinal) && (frame.DataContext as ItemRowViewModel)?.Id == shell.Queue.SelectedId);
     });
 
@@ -438,4 +439,53 @@ public sealed class QueueFocusTests : IDisposable
         Assert.True(focused.IsEffectivelyVisible && focused.IsEffectivelyEnabled);
         Assert.NotSame(title, focused);
     });
+
+    // #5644: the filter box is in QueuePage's name scope, so the window's own lookup never found it and / closed the app.
+    [Fact]
+    public Task Slash_on_a_focused_row_opens_the_filter_and_focuses_it_and_Esc_closes_it_5644() => OnUi(async () =>
+    {
+        var (window, shell) = await OnAWorkRow();
+
+        Slash(window);
+
+        await Until(window, () => InFilter(window), "the / key never put focus in the Work filter");
+        Assert.Equal((true, string.Empty), (shell.Queue.IsFiltering, shell.Queue.FilterText));
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, keySymbol: null);
+        Settle(window);
+        Assert.False(shell.Queue.IsFiltering);
+    });
+
+    // The focus is posted, so the page can be gone when it runs: nothing to focus is no failure.
+    [Fact]
+    public Task Slash_and_then_another_page_before_the_filter_is_focused_leaves_the_app_open_5644() => OnUi(async () =>
+    {
+        var (window, shell) = await OnAWorkRow();
+        shell.Queue.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(QueueViewModel.IsFiltering), StringComparison.Ordinal) && shell.Queue.IsFiltering)
+            {
+                shell.GoTo(PageId.Home);
+            }
+        };
+
+        Slash(window);
+        Settle(window);
+
+        Assert.True(window.IsVisible);
+        Assert.Equal((PageId.Home, false), (shell.CurrentPage, InFilter(window)));
+    });
+
+    private async Task<(ShellWindow Window, ShellViewModel Shell)> OnAWorkRow()
+    {
+        var (window, shell) = await Connected();
+        shell.GoTo(PageId.Work);
+        Settle(window);
+        window.KeyPressQwerty(PhysicalKey.J, RawInputModifiers.None);
+        await Until(window, () => FocusedRowId(window) is not null, "J never focused a row");
+        return (window, shell);
+    }
+
+    private static bool InFilter(Window window) => Focused(window) is TextBox box && string.Equals(box.Name, "QueueFilter", StringComparison.Ordinal);
+
+    private static void Slash(Window window) => window.KeyPress(Key.OemQuestion, RawInputModifiers.None, PhysicalKey.Slash, keySymbol: "/");
 }

@@ -3,7 +3,6 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.ListSessions;
 using Aw.Sindri.Tests.Sandbox.Plan;
 using Aw.Sindri.Tests.Sessions;
@@ -29,6 +28,7 @@ internal static class SessionScenarios
         ("sessions-id", "claude-tmux"), ("sessions-id", "codex-hook"), ("sessions-id", "not-found"), ("sessions-id", "session-caller-hidden-fields"), ("sessions-id", "cursor-engine-launch"),
         ("status", "sessions"),
         ("sessions", "sandboxed"), ("sessions-id", "cursor-sandboxed"), ("sessions-id", "cursor-sandbox-unavailable"),
+        ("sessions-id-last-message", "missing"), ("sessions-id-last-message", "not-found"),
     ];
 
     /// <summary>The golden host's profile: the repos the fixture sessions work in, so a session's worktree is served relative to its checkout.</summary>
@@ -93,6 +93,8 @@ internal static class SessionScenarios
         (string, string)[] session = [(SindriHeaders.Caller, "session"), (SindriHeaders.Repo, "api")];
         var (path, headers) = (slug, scenario) switch
         {
+            ("sessions-id-last-message", "missing") => ($"/sindri/sessions/claude-code/{SessionsRig.ClaudeId}/last-message", human),
+            ("sessions-id-last-message", _) => ($"/sindri/sessions/codex/{SessionsRig.CodexId}/last-message", human),
             ("sessions-id", "claude-tmux") => ($"/sindri/sessions/claude-code/{SessionsRig.ClaudeId}", human),
             ("sessions-id", "codex-hook") => ($"/sindri/sessions/codex/{SessionsRig.CodexId}", human),
             ("sessions-id", "cursor-engine-launch" or "cursor-sandboxed" or "cursor-sandbox-unavailable") => ("/sindri/sessions/cursor/pid-333-100", human),
@@ -120,7 +122,7 @@ internal static class SessionScenarios
     {
         "empty" => ([], [], []),
         "problems-source-failed" or "sessions" => (SessionsRig.Three, [], [new SessionProblem("claude-records", "SND-SESSION-001", "The claude-records source couldn't be read in the last pass")]),
-        "recently-ended" => ([SessionsRig.Codex()], [new EndedSession(SessionsRig.Claude(), SessionData.T0.AddMinutes(4))], []),
+        "recently-ended" or "missing" => ([SessionsRig.Codex()], [new EndedSession(SessionsRig.Claude(), SessionData.T0.AddMinutes(4))], []),
         "unsupported-platform" or "proc-unreadable" or "disabled" =>
             (SessionsRig.Three, [], [new SessionProblem("processes", "SND-SESSION-002", $"Sindri can't see agent sessions on this system: {scenario}") { Reason = _reasons[scenario] }]),
         _ => (SessionsRig.Three, [], []),

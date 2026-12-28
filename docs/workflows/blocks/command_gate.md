@@ -13,7 +13,7 @@ Runs one command on this machine, with no shell and at most once. The run's acti
 | `approveChoice` | text, optional | The answer that means yes. Default `approve`. |
 | `timeout` | text, optional | Stop the command after this long (`90s`, `30m`). Default 30 minutes, at most 55. |
 
-A `low` command runs at once. A `high` command runs only when the `ask_owner` step named by `approvalNode` was answered by a person (`answeredBy` starts with `human:`) with the `approveChoice`. An answer from an agent session, from a timeout, or with any other choice leaves the node by `refused`, and nothing runs. Give the `ask_owner` step `choices` that include `approve`.
+A `low` command runs at once. A `high` command runs only when the `ask_owner` step named by `approvalNode` was answered by a person (at the computer or on a paired phone) or an agent session with the `approveChoice`. An answer from a service, from a timeout, or with any other choice leaves the node by `refused`, and nothing runs. Give the `ask_owner` step `choices` that include `approve`.
 
 ## Outputs
 
@@ -24,12 +24,17 @@ A `low` command runs at once. A `high` command runs only when the `ask_owner` st
 | `stdout` | string | The last 40,000 characters of standard output. A cut one starts with `(cut) `. |
 | `stderr` | string | The last 8,000 characters of standard error. A cut one starts with `(cut) `. |
 | `reason` | string | Why it failed or was refused. Empty on success. |
+| `interrupted` | boolean | True when the step was cut at its one-hour limit. |
 
-Branches: `succeeded` (exit code 0), `failed` (any other end, a timeout included) and `refused` (a high-risk command without a person's yes). A missing program or folder fails the node with the reason.
+Branches: `succeeded` (exit code 0), `failed` (any other end, a timeout or a cut step included) and `refused` (a high-risk command without a yes from a person or an agent session). A missing program or folder fails the node with the reason.
+
+## A cut step
+
+The step is cut one hour after it began, by the clock. A sleep of the computer counts, and so does a time in which Sindri was stopped. The step then leaves by `failed` with `interrupted` true and `executed` true. Without a `failed` edge, the step fails and so does the run. The command may not be over: it may still be running, so a graph that tries again checks that first. To try again, branch on `{{apply.interrupted}}` to a second `command_gate` step.
 
 ## Trust
 
-- Only you (or the engine's own triggers) may start a run of a workflow that has a `command_gate` step. An agent session is refused, active revision or not.
+- You, an agent session or the engine's own triggers may start a run of a workflow that has a `command_gate` step. A Sindri service may not.
 - A test run (`sindri wf test`) starts no process. The step records `would have run: <command> in <cwd>` and takes `succeeded`. Its `ask_owner` answers as `test`, which counts as a yes only inside a test run.
 - This step keeps no approval token yet. The yes is read from the `ask_owner` step's output in the same run, so it can't be reused by another run. A durable single-use token is tracked as a follow-up.
 

@@ -1,7 +1,6 @@
 using System.Net;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;

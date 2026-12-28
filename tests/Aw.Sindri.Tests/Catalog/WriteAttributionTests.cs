@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
 using Aw.Kernel.Events;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
@@ -23,43 +24,71 @@ public sealed class WriteAttributionTests
 {
     private const string Launch = "LCH-0000000000000000000000000000ff01";
 
-    // Write routes ("METHOD /route/template") this check skips, each with the reason; only a route that writes no ledger event belongs here.
+    // Write routes ("METHOD /route/template") this check skips, each with the reason: it writes no ledger event, or no golden scenario makes it write one as a launched session.
     private static readonly Dictionary<string, string> _notSwept = new(StringComparer.Ordinal)
     {
-        ["POST /sindri/worktrees/sweep"] = "the person's only (D13): a launched session gets SND-AUTH-002 and appends nothing; SweepWorktreesTests covers the person's sweep",
+        ["POST /sindri/worktrees/sweep"] = "no attribution fixture has a merged tree to sweep (git deletes, D13): a session's sweep drops only the trees it made (WorktreeSweepKeepsTests), and 'worktree.released' takes the caller as on a remove",
+        ["POST /sindri/triage/{key}/reopen"] = "no golden scenario makes it append an event as a launched session; TriageReopenAndMetaBridgeTests covers the owner's reopen",
         ["POST /sindri/stop"] = "stops the host, so the ledger can't be read after it; its actor is covered by the stop tests",
-        ["POST /sindri/sessions"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; StartSessionTests covers the person's agent.op",
-        ["DELETE /sindri/sessions/{actId}/worktree"] = "the person's only (agents spec A7, #3380): a launched session gets SND-AUTH-002 and appends nothing; RemoveSessionWorktreeTests covers the person's agent.op",
-        ["POST /sindri/linear/connection"] = "a connection setting outside PR 2's list (LinearConnectionRules): the owner's",
-        ["DELETE /sindri/linear/connection/write"] = "a connection setting outside PR 2's list (LinearConnectionRules): the owner's",
-        ["POST /sindri/linear/triage/{key}/act"] = "the owner's (#5249, OwnerCaller): a launched session gets SND-AUTH-002 before anything runs; proven by LinearTriageEndpointsTests and LinearTriageServiceTests",
-        ["POST /sindri/linear/triage/on-call"] = "the owner's (#5249, OwnerCaller): edits boards.triage.enabled in the live profile and refuses sessions with SND-AUTH-002; proven by LinearTriageEndpointsTests and LinearTriageServiceTests",
-        ["POST /sindri/linear/projects"] = "the owner's (#4980): a launched session gets SND-AUTH-002 and appends nothing; LinearProjectWritesTests covers the owner's create",
-        ["POST /sindri/linear/projects/{project}/change"] = "the owner's (#4980): a launched session gets SND-AUTH-002 and appends nothing; LinearProjectWritesTests covers the owner's edit",
-        ["POST /sindri/linear/projects/{project}/updates"] = "the owner's (#4980): a launched session gets SND-AUTH-002 and appends nothing; LinearProjectWritesTests covers the owner's status update",
+        ["POST /sindri/sessions"] = "no golden scenario makes it append an event as a launched session; StartSessionTests covers the person's agent.op",
+        ["DELETE /sindri/sessions/{actId}/worktree"] = "no golden scenario makes it append an event as a launched session; RemoveSessionWorktreeTests covers the person's agent.op",
+        ["POST /sindri/linear/connection"] = "no golden scenario makes it append an event as a launched session",
+        ["DELETE /sindri/linear/connection/write"] = "no golden scenario makes it append an event as a launched session",
+        ["POST /sindri/linear/triage/{key}/act"] = "no golden scenario makes it append an event as a launched session; LinearTriageEndpointsTests and LinearTriageServiceTests cover the action",
+        ["POST /sindri/linear/triage/on-call"] = "no golden scenario makes it append an event as a launched session: it edits boards.triage.enabled in the live profile (LinearTriageServiceTests)",
+        ["POST /sindri/linear/projects/{project}/change"] = "no golden scenario makes it append an event as a launched session; LinearProjectWritesTests covers the owner's edit",
+        ["POST /sindri/linear/projects/{project}/updates"] = "no golden scenario makes it append an event as a launched session; LinearProjectWritesTests covers the owner's status update",
+        ["POST /sindri/remote/on"] = "only the command.handled audit row names the caller (RemoteSessionTests proves a session's)",
+        ["POST /sindri/remote/off"] = "only the command.handled audit row names the caller (RemoteSessionTests proves a session's)",
+        ["POST /sindri/remote/pair-codes"] = "only the command.handled audit row names the caller (RemoteSessionTests proves a session's)",
+        ["POST /sindri/remote/devices/{id}/revoke"] = "only the command.handled audit row names the caller (RemoteSessionTests proves a session's)",
+        ["POST /app/pair"] = "a paired device's, on the remote port only: on Sindri's own port it is refused for every caller (RemotePortIsolationAndAuthTests); on the remote port its only event is the command.handled row with the actor remote:pairing (RemotePairingExchangeTests)",
+        ["POST /app/ticket"] = "a paired device's, on the remote port only: on Sindri's own port it is refused for every caller (RegisterBeforeRecheckRevokeTests), and it writes no ledger event",
         ["POST /sindri/views/rebuild"] = "replays the ledger into views.db: it appends no event",
         ["POST /sindri/todos/note/check"] = "a dry check: writes nothing to the vault, the profile or the ledger (CheckTodoNoteService.cs:16)",
         ["POST /sindri/todos/note/set"] = "edits the live profile file through TodoNoteProfileEdit (SetTodoNoteService.cs:9): writes no ledger event",
         ["POST /sindri/todos/note/stop"] = "edits the live profile file through TodoNoteProfileEdit (StopTodoNoteService.cs:9): writes no ledger event",
         ["POST /sindri/linear/connection/teams"] = "reads the key's Linear teams (ListLinearTeamsService): stores nothing and writes no event",
         ["POST /sindri/workflow/challenges/app"] = "refuses every text (IssueAppChallengeService.cs:17, no ports) and its endpoint appends nothing: writes no event",
-        ["POST /sindri/workflows/{slug}/pause"] = "a session is refused (#3199): the owner's, so no launched session appends its event",
-        ["POST /sindri/workflow-runs/{run}/seen"] = "the owner's (#3733): a launched session gets SND-AUTH-002 and appends nothing; MarkWorkflowRunSeenServiceTests covers the owner's workflow.notes.cleared (#5368)",
-        ["POST /sindri/workflow-runs/{run}/nodes/{node}/resume"] = "the owner's (#5252): a launched session gets SND-AUTH-002 and appends nothing; WorkflowResumeServiceTests covers the owner's exact-once resume",
-        ["POST /sindri/proposals/{id}/reject"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's reject sets proposal.state and writes no ledger event (#4400)",
-        ["POST /sindri/proposals/{id}/release"] = "the owner's (#3787): a launched session gets SND-AUTH-002, and the owner's release sets proposal.state and records released_by and released_at, writing no ledger event",
+        ["POST /sindri/needs-you/notices/clear"] = "no golden scenario makes it append an event as a launched session; ClearNoticesServiceTests covers the owner's workflow.notes.cleared, one per run",
+        ["POST /sindri/workflow-runs/{run}/seen"] = "no golden scenario makes it append an event as a launched session; MarkWorkflowRunSeenServiceTests covers the owner's workflow.notes.cleared (#5368)",
+        ["POST /sindri/proposals/{id}/reject"] = "sets proposal.state and writes no ledger event (#4400)",
+        ["POST /sindri/proposals/{id}/release"] = "sets proposal.state, released_by and released_at, writing no ledger event",
         ["POST /sindri/workflows/{slug}/test"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the test phase builds it",
         ["POST /sindri/workflows/{slug}/pins"] = "a Workflows page P0 stub (#3191): refuses SND-GRAPH-119 and writes no event until the pins phase builds it",
+        ["POST /sindri/missions/{id}/approve"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["PUT /sindri/missions/{id}/merge"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/pause"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/resume"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/cancel"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/missions/{id}/retry"] = "a contract stub (W26): refuses SND-MISSION-020 and writes no event until the mission card builds it",
+        ["POST /sindri/boards/{board}/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
+        ["POST /sindri/board-cards/merge-permission"] = "a contract stub (work seam B): refuses SND-BOARD-012 and writes no event until W11 builds it",
+        ["POST /sindri/instructions"] = "writes a file under Sindri's home for the owner only and refuses every agent session (SetStandingInstructionsService.cs): writes no ledger event",
+        ["POST /sindri/board-cards/merge"] = "refused for every agent (MergeCardServiceTests); the owner's merge is on GitHub, and only the command.handled audit row names the caller",
+        ["POST /sindri/board-cards/answer"] = "a contract stub (work W9): refuses SND-BOARD-012 and writes no event until W9 builds it",
+        ["POST /sindri/boards/{board}/definition"] = "a contract stub (work seam C): refuses SND-BOARD-012 and writes no event until W3 builds it",
         ["POST /sindri/workflows/validate"] = "checks a stored spec and returns its findings (ValidateWorkflowService): stores nothing and writes no event",
+        ["POST /sindri/notifications"] = "edits the live profile file (notifications.banners) through the profile key writer, like /setup/skip: writes no ledger event",
+        ["POST /sindri/agents/wake"] = "issue 6030, contract only: the service refuses with SND-WAKE-099 and writes nothing; the engine PR takes this row out",
+        ["POST /sindri/agents/wake/cancel"] = "issue 6030, contract only: the service refuses with SND-WAKE-099 and writes nothing; the engine PR takes this row out",
         ["POST /sindri/setup/skip"] = "edits the live profile file (setup.skipAccounts, setup.skipFirstWorkflow) through the profile key writer, like todos/note/set: writes no ledger event",
-        ["POST /sindri/restart"] = "a stub until the restart commit (first-run spec decision 11): it stops the host, so the ledger can't be read after it, and refuses a caller without the human token",
-        ["POST /sindri/setup/accounts/{provider}"] = "the owner's (first-run spec A8): a launched session gets SND-AUTH-002 and appends nothing; ConnectAccountTests covers the owner's connect",
-        ["DELETE /sindri/setup/accounts/{provider}"] = "the owner's (first-run spec §4.2): a launched session gets SND-AUTH-002 and appends nothing; DisconnectAccountTests covers the owner's disconnect",
-        ["POST /sindri/messages/connect"] = "the owner's (messages spec §5.1): it writes the token to the secret store and the 'slack:messages' connection row, not the ledger; a stub until M1d (#3272)",
+        ["POST /sindri/restart"] = "it stops the host, so the ledger can't be read after it",
+        ["POST /sindri/setup/accounts/{provider}"] = "no golden scenario makes it append an event as a launched session; ConnectAccountTests covers the owner's connect",
+        ["DELETE /sindri/setup/accounts/{provider}"] = "no golden scenario makes it append an event as a launched session; DisconnectAccountTests covers the owner's disconnect",
+        ["POST /sindri/messages/connect"] = "it writes the token to the secret store and the 'slack:messages' connection row, not the ledger; a stub until M1d (#3272)",
         ["POST /sindri/messages/conversations/{id}/read"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/messages/conversations/{id}/unread"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/messages/lists/unread/read"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
         ["POST /sindri/messages/lists/unread/unread"] = "a local write (messages spec §8.2): it moves read pointers in messages.db and writes no ledger event; a stub until M1h (#3275)",
+        ["POST /sindri/attachments"] = "writes a file under Sindri's home for the owner only and writes no ledger event (KeepAttachmentService.cs)",
+        ["POST /sindri/artifacts/attach"] = "posts a forge comment and writes no ledger event (AttachArtifactService.cs)",
+        ["POST /sindri/mate/restart"] = "starts or replaces the Centralized Mate session and forwarder (RestartMateService.cs): writes no ledger event",
+        ["POST /sindri/mate/messages"] = "types the owner's message into the Mate's terminal and refuses every agent session (MessageMateService.cs): writes no ledger event of its own",
+        ["POST /sindri/sessions/{provider}/{id}/messages"] = "types the owner's message into a session's terminal and refuses every agent session (MessageSessionService.cs): writes no ledger event of its own",
+        ["POST /sindri/mate/asks"] = "keeps card-agent questions in MateAskGate and notifies the Mate terminal once (AskMateService.cs): writes no ledger event of its own",
+        ["POST /sindri/mate/asks/{id}/answer"] = "records the Mate's or owner's answer in MateAskGate and refuses every agent session (AnswerMateAskService.cs): writes no ledger event of its own",
+        ["POST /sindri/launches/{launchId}/revive"] = "only a person brings a lost agent back: ReviveSessionService refuses every agent session, so none appends an event",
     };
 
     // Write routes that do append events but whose caller is proven another way than a launched session's header; not swept here.
@@ -73,17 +102,25 @@ public sealed class WriteAttributionTests
         ["POST /sindri/resources/purge"] = AuditOnlyReason,
         ["POST /sindri/worktrees"] = "the tracked record carries the caller (ManagedWorktree.Owner, CreateWorktreeService); proven by CreateWorktreeTests.A_launched_session_owns_what_it_creates",
         ["DELETE /sindri/worktrees/{worktreeId}"] = AuditOnlyReason,
+        ["POST /sindri/workshop/approve"] = "the owner's alone; the kept approval names who said yes (WorkshopApproval.By) and no ledger event is written (ApproveWorkshopService.cs)",
         ["POST /sindri/toolkits/{name}/start"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/stop"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/pause"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/resume"] = AuditOnlyReason,
-        ["POST /sindri/rex/focus"] = "the owner's (boards spec D6, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's click appends 'rex.focus.attempted' as the owner; both proven by FocusRexSessionSecurityTests",
-        ["POST /sindri/boards/{board}/wall"] = "the owner's (boards spec PR 12, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's sync appends 'rex.wall.synced' as the owner; both proven by DirectHorizontalRexWallSyncTests",
-        ["POST /sindri/boards/{board}/wall/restore"] = "the owner's (issue 5537, OwnerCaller): a launched session gets SND-AUTH-002 before Rex runs, and the owner's restore appends 'rex.wall.synced' (code restored) as the owner; both proven by RestoreRexWallServiceTests",
+        ["POST /sindri/reviews/{owner}/{repo}/{number}/action"] = "a person's or an agent session's (#5765), and the route writes no ledger event",
+        ["POST /sindri/reviews/{owner}/{repo}/{number}/comment"] = "the owner's press only, a session is refused; only the command.handled audit row names the caller",
+        ["POST /sindri/reviews/repos"] = AuditOnlyReason,   // adds a repo to the profile file
+        ["POST /sindri/rex/focus"] = "a person's or an agent session's (#5765, OwnerCaller): the click appends 'rex.focus.attempted' as the caller; the owner's is proven by FocusRexSessionSecurityTests",
+        ["POST /sindri/boards/{board}/wall"] = "a person's or an agent session's (#5765, OwnerCaller): the sync appends 'rex.wall.synced' as the caller; the owner's is proven by DirectHorizontalRexWallSyncTests",
+        ["POST /sindri/boards/{board}/wall/restore"] = "a person's or an agent session's (#5765, OwnerCaller): the restore appends 'rex.wall.synced' (code restored) as the caller; the owner's is proven by RestoreRexWallServiceTests",
         ["POST /sindri/handoff"] = "the golden scenarios send it as the human; a launched session's handoff is proven by HandoffEndpointTests.A_launched_session_hands_off_without_the_human_token_and_keeps_its_actor (item.handoff's actor is session:launch:<id>)",
+        ["POST /sindri/boards/{board}/assignee"] = "a launched session's opt-in is proven by BoardAssigneeSyncTests.A_launched_sessions_opt_in_is_recorded_under_that_session (board.assignee.set actor is session:launch:<id>)",
         ["POST /sindri/board-cards"] = "a launched session's card upsert is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.added actor is session:launch:<id>)",
+        ["POST /sindri/board-cards/finish-skill"] = "a launched session's report is proven by BoardCardAttributionTests.A_launched_session_reports_its_columns_skill_and_keeps_its_actor (board.column.reported actor is session:launch:<id>)",
         ["POST /sindri/board-cards/link"] = "a launched session's card link is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.linked actor is session:launch:<id>)",
         ["POST /sindri/board-cards/reopen"] = "a launched session's card reopen is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.reopened actor is session:launch:<id>)",
+        ["POST /sindri/board-cards/archive"] = "the removal's actor is the caller: board.card.archive.set carries it in its envelope, shown in the card's history (ArchiveBoardCardTests)",
+        ["POST /sindri/board-cards/details"] = "a launched session's card details save is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.details.set actor is session:launch:<id>)",
         ["POST /sindri/board-cards/hands-off"] = "a launched session's card hands-off is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.flags.set actor is session:launch:<id>)",
         ["POST /sindri/board-cards/move"] = "a launched session's card move is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.moved actor is session:launch:<id>)",
         ["POST /sindri/boards/{board}/sync-linear"] = "a launched session's Linear project sync is proven by BoardLinearProjectSyncTests.A_launched_session_syncs_a_linear_project_board_and_keeps_its_actor (board.card.added actor is session:launch:<id>)",
@@ -100,6 +137,9 @@ public sealed class WriteAttributionTests
     private static readonly Dictionary<string, string> _noGolden = new(StringComparer.Ordinal)
     {
         ["POST /sindri/context/map/checks"] = NoGoldenReason,
+        ["POST /sindri/workflow-runs/{run}/timers"] = NoGoldenReason,
+        ["POST /sindri/missions"] = "#2434: no scenario sends it; the route ships with the mission events (Missions PR 3)",
+        ["POST /sindri/reviews/receipts"] = NoGoldenReason,   // a launched reviewer's receipt (#5222) is a file under $AW_SINDRI_HOME/reviews/receipts, not a ledger event; CliReviewReceiptVerbsTests covers the verb
         ["POST /sindri/context/map/import"] = NoGoldenReason,
         ["POST /sindri/index/purge"] = NoGoldenReason,
         ["POST /sindri/sandbox/learn-off"] = NoGoldenReason,
@@ -115,6 +155,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/index/sync"] = NoGoldenReason,
         ["POST /sindri/context/pages"] = NoGoldenReason,
         ["POST /sindri/context/pins"] = NoGoldenReason,
+        ["POST /sindri/boards/{board}/archive"] = NoGoldenReason,
+        ["POST /sindri/gateway/tokens"] = NoGoldenReason,
     };
 
     private const string NoGoldenReason = "no API golden scenario sends it yet (#2434)";
@@ -211,6 +253,23 @@ public sealed class WriteAttributionTests
         Assert.Equal("things/refused (item.created)", sweep.Covered["POST /sindri/other"]);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void An_uncovered_route_says_what_each_scenario_got_back()
+    {
+        var sweep = new Sweep([new Template("POST", "/sindri/things/{id}"), new Template("POST", "/sindri/other")]);
+        Callers.CallerRequests.SentRequest busy = new("POST", "/sindri/things/a", Task.FromResult(0L)) { Status = HttpStatusCode.ServiceUnavailable };
+
+        Cover(sweep, ("things", "busy"), [busy], [0L], []);
+
+        Assert.Equal("POST /sindri/things/{id}: things/busy answered 503", Uncovered(sweep, "POST /sindri/things/{id}"));
+        Assert.Equal("POST /sindri/other: no scenario sent it", Uncovered(sweep, "POST /sindri/other"));
+    }
+
+    private static string Uncovered(Sweep sweep, string key) => key + ": " + (
+        sweep.Answers.TryGetValue(key, out var got) ? string.Join(", ", Sorted(got))
+        : sweep.Sent.ContainsKey(key) ? "sent only by scenarios that threw"
+        : "no scenario sent it");
+
     private static LedgerEvent Event(long sequence, string type)
     {
         var envelope = new EventEnvelope<string>(
@@ -241,8 +300,8 @@ public sealed class WriteAttributionTests
     /// <summary>What needs the result of every scenario: which routes some scenario sent, and which it covered.</summary>
     private static List<string> CoverageProblems(Sweep sweep, HashSet<string> catalog) => Sections(
     [
-        ("UNCOVERED: these catalog write routes appended no event by the launched session in any scenario that sent them (no event, no scenario, or another actor; a route that writes no event goes in _notSwept with its reason, one no golden sends goes in _noGolden with #2434):",
-            Sorted(catalog.Where(k => !_notSwept.ContainsKey(k) && !_noGolden.ContainsKey(k) && !_otherProof.ContainsKey(k) && !_onlyRefusals.ContainsKey(k) && !sweep.Covered.ContainsKey(k)))),
+        ("UNCOVERED: these catalog write routes appended no event by the launched session in any scenario that sent them (no event, no scenario, or another actor; a route that writes no event goes in _notSwept with its reason, one no golden sends goes in _noGolden with #2434). Only a run of all shards checks this, so repeat it with --filter-class '*WriteAttribution*': one shard alone always passes it:",
+            [.. Sorted(catalog.Where(k => !_notSwept.ContainsKey(k) && !_noGolden.ContainsKey(k) && !_otherProof.ContainsKey(k) && !_onlyRefusals.ContainsKey(k) && !sweep.Covered.ContainsKey(k))).Select(k => Uncovered(sweep, k))]),
         ("_noGolden guard: a scenario now sends these entries; move them into the sweep (delete the entry):",
             Sorted(_noGolden.Keys.Where(sweep.Sent.ContainsKey))),
         ("_onlyRefusals guard: no scenario sends these entries, or a scenario now covers them; move them into the sweep or _noGolden:",
@@ -308,7 +367,14 @@ public sealed class WriteAttributionTests
         for (var i = 0; i < sent.Count; i++)
         {
             var (start, end) = (marks[i], i + 1 < marks.Length ? marks[i + 1] : long.MaxValue);
-            if (MatchTemplate(sweep.Templates, sent[i].Method, sent[i].Path) is { } key && events.Find(e => e.Sequence > start && e.Sequence <= end && IsByLaunch(e.Envelope.Actor) && !IsAuditRow(e)) is { } by)
+            if (MatchTemplate(sweep.Templates, sent[i].Method, sent[i].Path) is not { } key)
+            {
+                continue;
+            }
+
+            var status = sent[i].Status is { } code ? ((int)code).ToString(CultureInfo.InvariantCulture) : "(status not read)";
+            sweep.Answers.GetOrAdd(key, static _ => []).Add($"{row.Slug}/{row.Scenario} answered {status}");
+            if (events.Find(e => e.Sequence > start && e.Sequence <= end && IsByLaunch(e.Envelope.Actor) && !IsAuditRow(e)) is { } by)
             {
                 sweep.Covered[key] = $"{row.Slug}/{row.Scenario} ({by.Envelope.Type})";
             }
@@ -368,6 +434,8 @@ public sealed class WriteAttributionTests
         /// <summary>Catalog write keys sent by a scenario whose calls appended an event by the launch; the value names one such scenario and the event type.</summary>
         public ConcurrentDictionary<string, string> Covered { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>What each scenario that sent a route got back.</summary>
+        public ConcurrentDictionary<string, ConcurrentBag<string>> Answers { get; } = new(StringComparer.Ordinal);
     }
 
     /// <summary>What one shard's own rows did wrong; each shard asserts its own, never another's.</summary>

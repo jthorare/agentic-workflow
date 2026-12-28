@@ -1,7 +1,9 @@
 using System.Runtime.Versioning;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.GetSessionPreview;
+using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Tests.ListSessions;
 using Aw.Sindri.Tests.Sessions;
@@ -23,6 +25,7 @@ public sealed class PreviewTmuxIntegrationTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task Preview_reads_the_stub_pane_through_tmux()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the preview reads the process table from /proc (SND-SESSION-002 elsewhere)");
         var server = Server();
         var script = Path.Combine(_directory, "pane.sh");
         await File.WriteAllTextAsync(script, string.Join('\n',
@@ -34,7 +37,7 @@ public sealed class PreviewTmuxIntegrationTests : IDisposable
         var pane = server.NewPane($"sh {script}");
         Assert.SkipWhen(pane is null, "tmux refused a new window");
         var (paneId, panePid) = pane.Value;
-        var table = new ProcProcessTable("/proc", OwnUid.Read());
+        var table = new ProcProcessTable("/proc", OwnUid.Read(), new FakeTimeProvider(KnownInstants.Epoch));
         var cli = new TmuxCli(new FakeTimeProvider(SessionData.T0), "tmux", TimeSpan.FromSeconds(5));
         var service = new GetSessionPreviewService(_r.Snapshot, _r.Base.Callers, new PaneCaptures(cli), table, _r.Base.Clock);
         var self = table.Read(SessionsRig.Token).Value.First(p => p.Pid == panePid);

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 
 /// <summary>The reason the Didn't start card shows: the innermost words of serve's last error line, without the codes, the 'sindri serve' prefix or the log path (the mono line under the card names the log).</summary>
-internal static partial class StartError
+internal static class StartError
 {
     /// <summary>The reason in plain words.</summary>
     /// <param name="raw">The log's last error line, or null when it holds none.</param>
@@ -20,10 +20,8 @@ internal static partial class StartError
     }
 
     // " (log: <path>)" at the end: the mono line under the card already names the log.
-    [GeneratedRegex(@"\s*\(log:[^)]*\)\s*$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex LogSuffix { get; }
+    private static Regex LogSuffix { get; } = new(@"\s*\(log:[^)]*\)\s*$", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     // The leading chain of "SND-XXX-NNN " codes and "'sindri serve' exited: " prefixes.
-    [GeneratedRegex(@"^(?:SND-[A-Z]+-[0-9]+\s+|'[^']*'\s+exited:\s*)+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Prefix { get; }
+    private static Regex Prefix { get; } = new(@"^(?:SND-[A-Z]+-[0-9]+\s+|'[^']*'\s+exited:\s*)+", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 }

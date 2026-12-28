@@ -28,6 +28,13 @@ public static class BuildPlanner
         return new BuildPlan(toParse, toDrop, _layers.ToDictionary(l => l, l => unchanged && LayerHolds(layers, input.WantedStamps, l)));
     }
 
+    /// <summary>Whether the stored files were read under the stamp, so a file whose blob did not change need not be read again.</summary>
+    /// <param name="stored">The index's layer rows.</param>
+    /// <param name="stamp">The structure stamp wanted now.</param>
+    /// <returns>False when the whole snapshot is read again.</returns>
+    public static bool StructureHolds(IReadOnlyList<LayerRecord> stored, string stamp)
+        => LayerHolds(stored.ToDictionary(l => l.Layer), new Dictionary<LayerName, string> { [LayerName.Structure] = stamp }, LayerName.Structure);
+
     private static bool LayerHolds(Dictionary<LayerName, LayerRecord> stored, IReadOnlyDictionary<LayerName, string> wanted, LayerName layer)
         => stored.TryGetValue(layer, out var row)
             && wanted.TryGetValue(layer, out var stamp)

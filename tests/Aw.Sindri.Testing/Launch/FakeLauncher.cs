@@ -21,6 +21,9 @@ public sealed class FakeLauncher : ILauncher
         new TerminalFacts("print", "Print", Present: true, "detected", ConfigPath: null, Problem: null, Detail: null),
         new HostFacts(HostKind.Tmux, Present: true, "3.4", Problem: null), [], []);
 
+    /// <summary>When set, every Stop answers this and the session stays.</summary>
+    public Error? StopError { get; set; }
+
     /// <summary>The distinct launches started and not stopped.</summary>
     public int SessionCount => _live.Count;
 
@@ -42,6 +45,9 @@ public sealed class FakeLauncher : ILauncher
 
     /// <summary>The session id every new launch reports as chosen before it started, or null (an agent whose id is reported later).</summary>
     public Core.Ids.SessionId? PreChosenSession { get; set; }
+
+    /// <summary>The folder every new launch reports on its Started, or null.</summary>
+    public string? OpenedFolder { get; set; }
 
     /// <summary>The run directory every new launch reports on its Started, or null (a human open).</summary>
     public string? RunDirectory { get; set; }
@@ -88,11 +94,12 @@ public sealed class FakeLauncher : ILauncher
 
         var host = new HostRef(HostKind.Tmux, LaunchSessionName.For(request.Launch));
         var started = new StartedLaunch(
-            host, request.Attended ? Viewer ?? ViewerOutcome.Opened : ViewerOutcome.Skipped,
+            host, request.Attended || request.ByPerson ? Viewer ?? ViewerOutcome.Opened : ViewerOutcome.Skipped,
             ["tmux", "-L", "sindri-launch", "attach", "-t", "=" + host.Name], CatalogSource.Builtin, "fake-argv-hash")
         {
             ChosenSession = PreChosenSession?.Value,
             RunDirectory = RunDirectory,
+            Folder = OpenedFolder,
         };
         _live[request.Launch] = started;
         return started;
@@ -104,6 +111,11 @@ public sealed class FakeLauncher : ILauncher
         lock (_gate)
         {
             _stops.Add(launch);
+        }
+
+        if (StopError is { } refused)
+        {
+            return ValueTask.FromResult<Result<Unit>>(refused);
         }
 
         _ = _live.Remove(launch);

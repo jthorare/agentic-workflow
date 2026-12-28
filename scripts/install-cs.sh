@@ -23,11 +23,14 @@
 # hash with the one in the build `current` names; a binary that matches is copied from that build (`install-cs: reusing judge from
 # <stamp>`) in the same order as a publish, so the first file of a name still wins (sindri-ui's libSkiaSharp.so). The stamp still
 # covers everything, so a change to scripts/heavy.sh alone makes a new build dir whose binaries are all copies. --rebuild, a first
-# build, and a `current` build made before this (no inputs/ folder) publish all eight. Each publish still takes its own heavy slot. The newest two
+# build, and a `current` build made before this (no inputs/ folder) publish all nine. Each publish still takes its own heavy slot. The newest two
 # builds are kept, plus the one `current` names, and any build a running control plane executes (the pid in control.json,
-# alive, its command line naming the build dir): that one is neither pruned nor rebuilt (it says to run `sindri stop`).
-# A publish while a control plane runs first checks for open agent runs (scripts/lib/sindri-open-runs.sh, #1000): it lists
-# them and asks go/wait/stop on a terminal, and stops without one unless AW_SINDRI_STOP_OK=1.
+# alive, its command line naming the build dir) or a live `sindri session wrap` runs from (issue 6025: the wrap still loads
+# files of its build): that one is neither pruned nor rebuilt (it says to run `sindri stop`).
+# A publish while a control plane runs first lists the open agent runs (scripts/lib/sindri-open-runs.sh). They keep running
+# when that Sindri stops (issue 6025), so it does not ask. A Sindri from before that change still ends them with its stop:
+# then, and when the running build's own commit doesn't say, it asks go/wait/stop on a terminal, and stops without one
+# unless AW_SINDRI_STOP_OK=1.
 # One publish at a time per state dir (a lock dir holding the owner's pid, made in one rename; a dead owner's lock, and
 # a pidless one older than 60 s, is taken over).
 # A killed publish leaves tree.*, sdk-tree.*, verify.* and .stage.* (its EXIT trap never ran). The next publish
@@ -44,6 +47,7 @@
 #   judge        src/Judge/Aw.Judge.Host          NativeAOT, with libe_sqlite3.* beside it
 #   aw-packets   src/Packets/Aw.Packets.App       NativeAOT
 #   bugfix-state src/BugFix/Aw.BugFix.Host        NativeAOT
+#   aw-executor-stdio  src/Executor/Aw.Executor.Host  NativeAOT, providers invoke the stamped binary directly
 #   ui-evidence  src/Evidence/Aw.Evidence.Host    framework-dependent
 #   aw-readiness src/Readiness/Aw.Readiness.App   NativeAOT
 # aw-meta is not here: it stays opt-in through scripts/install-meta.sh.
@@ -137,7 +141,11 @@ commit="$(git -C "$root" rev-parse --verify -q HEAD 2> /dev/null || true)"
 [ -n "$commit" ] || die "the C# binaries can only be published from a git checkout"
 # shellcheck source=lib/sindri-build-inputs.sh
 source "$here/lib/sindri-build-inputs.sh"
-PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh)
+if [ -f "$here/lib/install-desktop-app.sh" ]; then
+  # shellcheck source=lib/install-desktop-app.sh
+  source "$here/lib/install-desktop-app.sh"
+fi
+PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Executor src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh scripts/lib/install-desktop-app.sh)
 sha256() { shasum -a 256 2> /dev/null || sha256sum; }
 # hash_list <list> <header line>...: sha256 (16 hex) of the header lines, the file list and git's hash of each listed file. A git that
 # dies (killed under memory pressure) stops the script with a message; piped into sha256 it ended the script silently (#3218).
@@ -168,6 +176,7 @@ revision="$commit$dirty"
 lock="" lock_new="" stage="" tree="" ptree="" interrupted=""
 cleanup() {
   trap '' INT TERM
+  if declare -F aw_desktop_cleanup > /dev/null 2>&1; then aw_desktop_cleanup; fi
   rm -f "$inputs" 2> /dev/null || true
   if [ -n "$lock_new" ]; then rm -rf "$lock_new" 2> /dev/null || true; fi
   if [ -n "$stage" ]; then rm -rf "$stage" "$stage".* 2> /dev/null || true; fi
@@ -203,16 +212,42 @@ serve_pid() { # the live serve pid, or nothing
   case "$pid" in ''|*[!0-9]*) return 0 ;; esac
   if kill -0 "$pid" 2> /dev/null; then echo "$pid"; fi
 }
+# Every ps here has -ww: without it ps cuts each line at COLUMNS (Linux, also into a pipe) or at the window's width or 79
+# columns (macOS), a long build path loses its end, and a build in use reads as free.
 serve_cmd() { # $1 = pid: its executable (Linux, " (deleted)" stripped) and its command line, one per line
   local exe=""
   if [ -d /proc/self ]; then exe="$(readlink "/proc/$1/exe" 2> /dev/null || true)"; exe="${exe% (deleted)}"; fi
-  printf '%s\n%s\n' "$exe" "$(ps -o args= -p "$1" 2> /dev/null || true)"
+  printf '%s\n%s\n' "$exe" "$(ps -ww -o args= -p "$1" 2> /dev/null || true)"
 }
-in_use() { # $1 = a stamp: does the running control plane execute from it?
+# names_build <text> <stamp>: the text names a file of that build, by the path as written or by its physical one (the
+# wrapper starts Sindri by `pwd -P`, so behind a linked state folder only that one shows).
+base_real="$(cd "$base" 2> /dev/null && pwd -P || true)"
+names_build() {
+  case "$1" in *"$base/$2/"*) return 0 ;; esac
+  [ -n "$base_real" ] || return 1
+  case "$1" in *"$base_real/$2/"*) return 0 ;; *) return 1 ;; esac
+}
+wrap_uses() { # $1 = a stamp: does a live `sindri session wrap` run from it (issue 6025)? The wrap still loads files of its
+  # build, also after a newer build became current. Reads the process list only. In doubt the build is in use: when the
+  # process list can't be read, every build counts as used, so nothing is pruned or rebuilt.
+  local pid args list
+  list="$("${AW_INSTALL_CS_PS:-ps}" -ww -A -o pid=,args= 2> /dev/null)" || return 0
+  [ -n "$list" ] || return 0
+  while read -r pid args; do
+    case "$args" in *" session wrap "*) ;; *) continue ;; esac
+    # the list's own line first: a second ps that fails must not make the build free
+    if names_build "$args" "$1" || names_build "$(serve_cmd "$pid")" "$1"; then return 0; fi
+  done <<< "$list"
+  return 1
+}
+serve_uses() { # $1 = a stamp: does the running control plane execute from it?
   local pid
   pid="$(serve_pid)"
   [ -n "$pid" ] || return 1
-  case "$(serve_cmd "$pid")" in *"$base/$1/"*) return 0 ;; *) return 1 ;; esac
+  names_build "$(serve_cmd "$pid")" "$1"
+}
+in_use() { # $1 = a stamp: does the running control plane, or a live session wrap, execute from it?
+  serve_uses "$1" || wrap_uses "$1"
 }
 running_build() { # the build dir name the running control plane executes from (bin/cs or the pre-cutover bin/sindri-app), or nothing
   local pid cmd rest root_dir
@@ -443,7 +478,7 @@ publish_failed() { # publish_failed <binary> <log>
 publish() {
   # 1. The pinned SDK and temporal.
   if [ "$dry" = 1 ]; then
-    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-ui sindri-code-runner into $base/$stamp"
+    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-ui sindri-code-runner aw-executor-stdio into $base/$stamp"
     return 0
   fi
   local dotnet_root_given="${DOTNET_ROOT:-}" sdk_line sdk_dir
@@ -469,7 +504,7 @@ publish() {
   # 2. A build that exists for the stamp is only reported; a build a running serve executes is never replaced.
   if [ "$rebuild" = 1 ] && in_use "$stamp"; then
     reclaim_unlocked
-    say "the running control plane uses build $stamp; not rebuilding it (run sindri stop, then re-run)"
+    say "the running control plane, or an agent session it started, uses build $stamp; not rebuilding it (run sindri stop, then re-run; a session's agent has to end first)"
     return 0
   fi
   if [ "$rebuild" = 0 ] && built "$stamp"; then
@@ -478,18 +513,19 @@ publish() {
     return 0
   fi
 
-  # Open agent runs (#1000): a publish under a running plane can stop it mid-Step. Checked with the running build's own
-  # sindri (the build its command line names, else the current one).
-  local pid guard_bin="" d
+  # Open agent runs (#1000, issue 6025): listed; asked about only when the plane that runs would end them with its stop.
+  # Read with the running build's own sindri (the build its command line names, else the current one), and that build's
+  # own commit says whether it keeps them. A plane that runs from no build here can't be placed, so the guard asks.
+  local pid guard_bin="" guard_dir="" d
   pid="$(serve_pid)"
   if [ -n "$pid" ]; then
     for d in "$base"/*; do
-      if [ -d "$d" ] && [ ! -L "$d" ] && [ -x "$d/sindri" ] && in_use "$(basename "$d")"; then guard_bin="$d/sindri"; break; fi
+      if [ -d "$d" ] && [ ! -L "$d" ] && [ -x "$d/sindri" ] && serve_uses "$(basename "$d")"; then guard_bin="$d/sindri"; guard_dir="$d"; break; fi
     done
     if [ -z "$guard_bin" ] && [ -x "$base/current/sindri" ]; then guard_bin="$base/current/sindri"; fi
     # shellcheck source=lib/sindri-open-runs.sh
     source "$here/lib/sindri-open-runs.sh"
-    if [ -n "$guard_bin" ] && ! sindri_open_runs_guard "$guard_bin"; then exit 1; fi
+    if [ -n "$guard_bin" ] && ! sindri_open_runs_guard "$guard_bin" "$(sindri_serve_keeps_agents "$guard_dir" "$root")"; then exit 1; fi
   fi
 
   take_lock
@@ -591,12 +627,16 @@ publish() {
   # Keep sindri-ui BEFORE judge: pub() keeps the first file of a name, so the staged libSkiaSharp.so is sindri-ui's (SkiaSharp.NativeAssets.Linux,
   # which links fontconfig, so Avalonia finds system fonts), not judge's NoDependencies build. check_skia_fontconfig fails the install if that flips.
   pub sindri-ui src/Sindri/Aw.Sindri.Ui.Desktop/Aw.Sindri.Ui.Desktop.csproj "${aot[@]}"
+  pub aw-executor-stdio src/Executor/Aw.Executor.Host/Aw.Executor.Host.csproj "${aot[@]}"
   pub judge src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj "${aot[@]}"
   pub aw-packets src/Packets/Aw.Packets.App/Aw.Packets.App.csproj "${aot[@]}"
   pub bugfix-state src/BugFix/Aw.BugFix.Host/Aw.BugFix.Host.csproj "${aot[@]}"
   pub aw-readiness src/Readiness/Aw.Readiness.App/Aw.Readiness.App.csproj "${aot[@]}"
 
   check_skia_fontconfig "$stage"
+  if declare -F aw_stage_desktop_app > /dev/null 2>&1; then
+    aw_stage_desktop_app "$stage" "$tree" "$revision" || die "staging the desktop app bundle failed"
+  fi
 
   # The heavy-job wrapper rides in the build, so bin-r1b/heavy can point at bin/cs/current/heavy and never into a git tree.
   install -m 755 "$tree/scripts/heavy.sh" "$stage/heavy" || die "staging scripts/heavy.sh failed"
@@ -656,7 +696,7 @@ check_skia_fontconfig() { # check_skia_fontconfig <dir>
 verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <aw-pr-watch source, may be missing>
   local d="$1" rev="$2" src="$3" rsrc="$4" wsrc="$5" scratch b out rc
   scratch="$(mktemp -d "$cache/verify.XXXXXX")"
-  for b in "${BINARIES[@]}" sindri-ui sindri-code-runner; do
+  for b in "${BINARIES[@]}" sindri-ui sindri-code-runner aw-executor-stdio; do
     [ -x "$d/$b" ] || { rm -rf "$scratch"; die "install didn't take: $d/$b is missing or not executable"; }
   done
   run() { env -i HOME="$scratch" PATH="/usr/bin:/bin" DOTNET_ROOT="$DOTNET_ROOT" AW_STATE_DIR="$scratch/state" AW_JUDGE_PROVIDERS=rules \
@@ -666,6 +706,10 @@ verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <
   { [ -x "$d/meta-gate-reserve" ] && cmp -s "$d/meta-gate-reserve" "$rsrc"; } || { rm -rf "$scratch"; die "install didn't take: $d/meta-gate-reserve is missing, not executable or not scripts/meta-gate-reserve.sh"; }
   if [ -f "$wsrc" ]; then
     { [ -x "$d/aw-pr-watch" ] && cmp -s "$d/aw-pr-watch" "$wsrc"; } || { rm -rf "$scratch"; die "install didn't take: $d/aw-pr-watch is missing, not executable or not scripts/aw-pr-watch.sh"; }
+  fi
+  if declare -F aw_verify_desktop_app > /dev/null 2>&1; then
+    local desk_err
+    desk_err="$(aw_verify_desktop_app "$d" "$tree")" || { rm -rf "$scratch"; die "install didn't take: $desk_err"; }
   fi
   mkdir -p "$scratch/state"
   rc=0; out="$(run "$d/sindri" help)" || rc=$?
@@ -684,7 +728,7 @@ verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <
   rm -rf "$scratch"
 }
 
-prune() { # keep the newest two builds, the one `current` names, and any a running control plane uses
+prune() { # keep the newest two builds, the one `current` names, and any a running control plane or a live session wrap uses
   local keep=0 d n cur
   cur="$(current_stamp)"
   # shellcheck disable=SC2012  # directory names here are 16 hex digits
@@ -743,6 +787,7 @@ link() {
     say "[dry-run] would link $link_dir/aw-commands -> $base/current/aw-commands (when the build carries aw-commands)"
     say "[dry-run] would link $link_dir/aw-run -> $base/current/aw-run (when the build carries aw-run)"
     say "[dry-run] would point $base/current at $stamp, write wrappers for ${BINARIES[*]} into $link_dir, and run ui-evidence install-browser"
+    if declare -F aw_install_desktop_app_dry > /dev/null 2>&1; then aw_install_desktop_app_dry "$state"; fi
     return 0
   fi
   built "$stamp" || die "no build for this source (stamp $stamp); run scripts/install-cs.sh --publish first"
@@ -773,6 +818,9 @@ link() {
   if [ -x "$base/$stamp/aw-run" ]; then link_through_current aw-run "$link_dir/aw-run"; fi
   for b in "${BINARIES[@]}"; do write_wrapper "$b"; done
   say "wrappers in $link_dir: ${BINARIES[*]}"
+  if declare -F aw_install_desktop_app > /dev/null 2>&1; then
+    aw_install_desktop_app "$state" "$base" "$stamp" "$DOTNET_ROOT" "$link_dir"
+  fi
   case ":$PATH:" in *":$link_dir:"*) ;; *) warn "$link_dir is not on your PATH" ;; esac
   if [ "$skip_dl" != 1 ]; then
     "$link_dir/ui-evidence" install-browser < /dev/null >&2 \

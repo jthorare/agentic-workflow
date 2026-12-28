@@ -1,6 +1,5 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Evolve;
 using Aw.Sindri.Core.Ids;
@@ -9,7 +8,7 @@ using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Proposals;
 
-/// <summary>Rejecting is the owner's: a session is refused before the store is touched.</summary>
+/// <summary>Rejecting a proposal: the owner's call reaches the store.</summary>
 [Lane(TestLane.Unit)]
 public sealed class RejectProposalServiceTests
 {
@@ -41,18 +40,6 @@ public sealed class RejectProposalServiceTests
 
     private static CallerContext Caller(CallerClass kind) =>
         new(kind, Terminal: kind == CallerClass.Human, kind == CallerClass.Human ? "owner" : "session:s1", CommandId.From(new Guid(1, 0, 0, [0, 0, 0, 0, 0, 0, 0, 1])), CorrelationId.From(new Guid(2, 0, 0, [0, 0, 0, 0, 0, 0, 0, 2])), Repo: null);
-
-    [Fact]
-    public async Task A_session_is_refused_and_the_store_is_not_touched()
-    {
-        var store = new CountingStore();
-        var service = new RejectProposalService(store, new FixedCallerContextAccessor(Caller(CallerClass.Session)));
-
-        var answer = await service.Handle(new RejectProposalRequest(_id), TestContext.Current.CancellationToken);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, answer.Error.Code);
-        Assert.Equal(0, store.Rejects);
-    }
 
     [Fact]
     public async Task The_owner_rejects_it()

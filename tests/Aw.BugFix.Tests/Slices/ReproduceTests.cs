@@ -148,6 +148,23 @@ public sealed class ReproduceTests : IDisposable
         Assert.Empty(_w.Now.Runs);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Run_ui_after_a_blocked_run_registers_one_run_and_uses_no_attempt()
+    {
+        await _w.Investigated();
+        _w.Repos.Write("/repo/.ui-evidence/eng-1.json", "{}");
+        _ = _w.Repos.Commit(World.Repo);
+        _ = _w.Ui.Fails(BugFixErrors.UiEvidenceUnavailable.With("preflight blocked")).Steps(RunOutcome.Failed);
+        var request = new RunUiRequest(World.State, ".ui-evidence/eng-1.json", World.Repo);
+        var phase = _w.Now.Phase;
+
+        _ = World.Refused(await _w.Run<RunUiRequest, RunUiResponse>(request), BugFixErrors.UiEvidenceUnavailable);
+        _ = World.Ok(await _w.Run<RunUiRequest, RunUiResponse>(request));
+
+        _ = Assert.Single(_w.Now.Runs);
+        Assert.Equal((phase, 0), (_w.Now.Phase, _w.Now.Attempt));
+    }
+
     private Task<Result<AdvanceReproduceResponse>> Reproduce(string evidence, string check = World.Check) =>
         _w.Run<AdvanceReproduceRequest, AdvanceReproduceResponse>(new AdvanceReproduceRequest(World.State, evidence, check, World.Repo));
 }

@@ -14,6 +14,8 @@ FAIL=0
 ROOT_TMP="$(mktemp -d)"
 trap 'rc=$?; find "$ROOT_TMP" -delete 2> /dev/null; exit $rc' EXIT
 mk() { mktemp -d "$ROOT_TMP/d.XXXXXX"; }
+# Its own HOME and no caller's state dir, so a run by hand writes nothing into the real ones (#6143).
+HOME="$(mk)"; export HOME; unset AW_STATE_DIR
 
 check() {
   if [ "$2" = "$3" ]; then PASS=$((PASS + 1)); else FAIL=$((FAIL + 1)); printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$3" "$2"; fi

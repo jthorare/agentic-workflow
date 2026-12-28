@@ -56,6 +56,20 @@ public sealed class LinearIssueEditOutcomeTests
         Assert.Equal("Saved in Linear; Sindri shows it after the next sync.", sheet.StatusLine);
     }
 
+    // why: with a failed event record the store has the edit and no sync brings the event, so "shows after the next sync" would be untrue (#5485)
+    [Fact]
+    public async Task A_record_warning_says_linear_has_it_and_not_to_save_it_again()
+    {
+        var sheet = await _f.Opened(Token);
+        var served = LinearIssueEditFixture.Change("applied-store-failed");
+        _f.Server.QueueLinearChange(served with { Body = served.Body.Replace("SND-LINEAR-013", "SND-LEDGER-002", StringComparison.Ordinal) });
+        _f.Pick("State", "In Review");
+
+        await sheet.Save(Token);
+
+        Assert.Equal(("Saved in Linear, but Sindri couldn't record it. Don't save it again.", false, false), (sheet.StatusLine, sheet.HasChanges, sheet.IsLocked));
+    }
+
     [Fact]
     public async Task An_already_applied_answer_says_linear_has_the_change()
     {
@@ -81,6 +95,23 @@ public sealed class LinearIssueEditOutcomeTests
             (sheet.HasConflict, sheet.ConflictHeadline, sheet.ConflictNote));
         Assert.Equal([LinearIssueFocus.Banner], _f.Focus);
         Assert.Equal((false, true), (sheet.IsLocked, sheet.HasChanges));
+    }
+
+    [Theory]
+    [InlineData("description", "Linear's description of ENG-12 holds more than the text you edited. Saving would delete that.")]
+    [InlineData("title and description", "Linear's title and description of ENG-12 hold more than the text you edited. Saving would delete that.")]
+    public async Task A_conflict_over_what_the_copy_left_out_says_so_and_save_mine_anyway_sends_linears_text_as_opened(string leftOut, string headline)
+    {
+        var sheet = await _f.Opened(Token);
+        _f.Server.QueueLinearChange(LinearIssueEditFixture.LeftOutConflict(leftOut, "See [the board](https://example.com/b)."));
+        sheet.DescriptionField.Text = "Cap it.";
+
+        await sheet.Save(Token);
+        Assert.Equal(headline, sheet.ConflictHeadline);
+        await sheet.SaveMineAnyway(Token);
+
+        Assert.Equal(2, _f.Server.LinearChanges.Count);
+        Assert.Equal("See [the board](https://example.com/b).", _f.Server.LinearChanges[1].Body.Opened["description"]?.GetValue<string>());
     }
 
     [Fact]

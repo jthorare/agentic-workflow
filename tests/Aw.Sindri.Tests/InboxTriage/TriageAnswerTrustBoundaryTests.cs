@@ -89,12 +89,12 @@ public sealed class TriageAnswerTrustBoundaryTests
     }
 
     [Fact]
-    public async Task A_session_activation_on_the_second_page_of_the_scan_still_beats_the_owners_on_the_first()
+    public async Task A_service_activation_on_the_second_page_of_the_scan_still_beats_the_owners_on_the_first()
     {
         var rig = await TriageRig.Start();
         await rig.Activate();
         await rig.ActivateOthers(450);
-        await rig.Activate(by: "session:abc", revision: 1);
+        await rig.Activate(by: "service:setup", revision: 1);
         await rig.ActivateOthers(30);
 
         await Refuses(rig);
@@ -115,7 +115,6 @@ public sealed class TriageAnswerTrustBoundaryTests
 
     [Theory]
     [InlineData("service:setup")]
-    [InlineData("session:launch:LCH-00000000000000000000000000000001")]
     public async Task A_revision_somebody_else_activated_is_refused(string by)
     {
         var rig = await TriageRig.Start();
@@ -132,7 +131,7 @@ public sealed class TriageAnswerTrustBoundaryTests
     {
         var rig = await TriageRig.Start();
         await rig.Activate();
-        await rig.Activate("session:launch:LCH-00000000000000000000000000000001");
+        await rig.Activate("service:setup");
 
         await Refuses(rig);
     }

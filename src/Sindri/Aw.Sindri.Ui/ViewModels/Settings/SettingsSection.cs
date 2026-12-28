@@ -18,6 +18,9 @@ internal enum SettingsSection
     /// <summary>The Connections group (Linear and the Obsidian todo note).</summary>
     Connections,
 
+    /// <summary>The Remote access card.</summary>
+    RemoteAccess,
+
     /// <summary>"This app": Reduce motion and Text size.</summary>
     ThisApp,
 }

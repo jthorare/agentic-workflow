@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aw.Kernel.Json;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetLibrary;
@@ -19,7 +18,7 @@ public sealed class LibraryFencingTests
 
     private static readonly string[] _frontMatterFields = ["id", "kind", "status", "project"];
 
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly JsonSerializerOptions _json = SindriJson.CreateOptions();
 
     private static GetLibraryResponse Library() =>
         new(new AsOf(5, 5, ProjectedAt: null, Rebuilding: false, Stalled: false), Docs: 41, WithErrors: 1,

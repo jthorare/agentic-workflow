@@ -6,7 +6,7 @@ namespace Aw.Sindri.Testing;
 /// <summary>
 /// The GitHub, Linear, Slack and Google Calendar APIs in memory, as the innermost HttpMessageHandler of a poller's HttpClient. GitHub:
 /// GET /repos/{r}/pulls answers the open pull requests set, /repos/{r}/pulls/{n} the detail set for n or added to <see cref="GitHubPulls"/> (404 when none),
-/// /repos/{r}/commits/{sha}/check-runs the check runs set for sha (none when unset), and any other GET on api.github.com answers the
+/// /repos/{r}/commits/{sha}/check-runs the check runs set for sha (none when unset), /repos/{r}/check-runs/{id}/annotations the messages set for id (none when unset), and any other GET on api.github.com answers the
 /// added events as the repo events array, newest first. Linear: any POST on api.linear.app answers
 /// the added issues as {"data":{"issues":{"nodes":[...]}}}. A queued rate limit answers the next requests with 429 (or another
 /// status) and an optional Retry-After in seconds; a redirect answers every request with a 302 to another URL. Each request is
@@ -35,6 +35,7 @@ public sealed class FakeProvider : HttpMessageHandler
     private readonly List<string> _githubOpenPulls = [];
     private readonly Dictionary<string, string> _githubPullDetails = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _githubCheckRuns = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _githubAnnotations = new(StringComparer.Ordinal);
     private readonly List<string> _linearIssues = [];
     private readonly List<string> _slackMessages = [];
     private readonly List<string> _calendarEvents = [];
@@ -105,6 +106,18 @@ public sealed class FakeProvider : HttpMessageHandler
         lock (_gate)
         {
             _githubCheckRuns[sha] = json;
+        }
+    }
+
+    /// <summary>Sets the messages GET /repos/{r}/check-runs/{id}/annotations answers for one check run.</summary>
+    /// <param name="runId">The check run's id.</param>
+    /// <param name="messages">The annotations' messages.</param>
+    public void SetGitHubAnnotations(int runId, params string[] messages)
+    {
+        lock (_gate)
+        {
+            _githubAnnotations[runId.ToString(System.Globalization.CultureInfo.InvariantCulture)] =
+                new System.Text.Json.Nodes.JsonArray([.. messages.Select(static m => new System.Text.Json.Nodes.JsonObject { ["annotation_level"] = "failure", ["message"] = m })]).ToJsonString();
         }
     }
 
@@ -298,19 +311,18 @@ public sealed class FakeProvider : HttpMessageHandler
     private string? GitHubPage(Uri uri, out string? link)
     {
         link = null;
-        var segments = uri.AbsolutePath.Trim('/').Split('/');
-        switch (segments)
+        return uri.AbsolutePath.Trim('/').Split('/') switch
         {
-            case ["repos", _, _, "pulls"]:
-                return "[" + string.Join(',', _githubOpenPulls) + "]";
-            case ["repos", _, _, "pulls", var number]:
-                return _githubPullDetails.GetValueOrDefault(number);
-            case ["repos", _, _, "commits", var sha, "check-runs"]:
-                return _githubCheckRuns.GetValueOrDefault(sha) ?? "{\"total_count\":0,\"check_runs\":[]}";
-            default:
-                break;
-        }
+            ["repos", _, _, "pulls"] => "[" + string.Join(',', _githubOpenPulls) + "]",
+            ["repos", _, _, "pulls", var number] => _githubPullDetails.GetValueOrDefault(number),
+            ["repos", _, _, "commits", var sha, "check-runs"] => _githubCheckRuns.GetValueOrDefault(sha) ?? "{\"total_count\":0,\"check_runs\":[]}",
+            ["repos", _, _, "check-runs", var run, "annotations"] => _githubAnnotations.GetValueOrDefault(run) ?? "[]",
+            _ => GitHubEventsPage(uri, out link),
+        };
+    }
 
+    private string GitHubEventsPage(Uri uri, out string? link)
+    {
         var page = int.TryParse(System.Web.HttpUtility.ParseQueryString(uri.Query)["page"], out var asked) && asked > 0 ? asked : 1;
         var all = Enumerable.Reverse(_githubEvents).ToList();
         link = page * GitHubPageSize < all.Count ? $"<https://{GitHubHost}{uri.AbsolutePath}?per_page={GitHubPageSize}&page={(page + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}>; rel=\"next\"" : null;

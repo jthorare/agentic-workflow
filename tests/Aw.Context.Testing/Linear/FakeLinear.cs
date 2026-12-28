@@ -193,6 +193,7 @@ public sealed class FakeLinear : IAsyncDisposable
             ? q.GetValue<string>()
             : throw FakeRequestException.Invalid("The request has no string 'query'.");
         var (mutation, fields) = GraphQlReader.Read(query, document["variables"] as JsonObject, allowMutation: true, allowObjects: true);
+        LinearComplexity.Refuse(fields);
         var operation = string.Join(' ', fields.Select(f => f.Name));
         if (mutation && Switches.DropBeforeApplying)
         {

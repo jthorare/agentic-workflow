@@ -36,7 +36,8 @@ internal sealed partial class FileAgentHome : IAgentHome
     public bool HasAgent(string agent) => _target switch
     {
         SkillTarget.Codex => File.Exists(Path.Combine(Folder, "agents", agent + ".toml")),
-        SkillTarget.Antigravity => File.Exists(Path.Combine(Folder, "agents", agent + ".md")) || File.Exists(Path.Combine(_ownerHome, ".gemini", "agents", agent + ".md")),
+        // why: agy has no static custom-agent files (providers/antigravity/install.sh skips --install-agents); skills spawn built-in/dynamic subagents via invoke_subagent/define_subagent
+        SkillTarget.Antigravity => !string.IsNullOrWhiteSpace(agent),
         SkillTarget.ClaudeCode => File.Exists(Path.Combine(Folder, "agents", agent + ".md")),
         _ => File.Exists(Path.Combine(Folder, "agents", agent + ".md")),
     };

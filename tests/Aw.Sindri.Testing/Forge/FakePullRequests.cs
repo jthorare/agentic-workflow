@@ -21,6 +21,15 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets or sets an error that Find, Open, Update and PushBranch answer when set.</summary>
     public Error? Failure { get; set; }
 
+    /// <summary>Gets or sets what <see cref="SubmitReview"/> answers after it has posted: the review arrived and its answer was lost.</summary>
+    public Error? ReviewAnswerLost { get; set; }
+
+    /// <summary>Gets or sets what a <see cref="SubmitReview"/> waits for before it reads and posts.</summary>
+    public TaskCompletionSource? ReviewGate { get; set; }
+
+    /// <summary>Gets how many <see cref="SubmitReview"/> calls have arrived.</summary>
+    public int ReviewsEntered { get; private set; }
+
     /// <summary>Gets or sets an error that <see cref="Get"/> answers when set (the forge is unreachable).</summary>
     public Error? GetFailure { get; set; }
 
@@ -48,17 +57,29 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets the (link, title, body) triples Update received, in order.</summary>
     public IList<(string Link, string? Title, string? Body)> Updated { get; } = [];
 
+    /// <summary>Gets the replies Reply received, in order (a repeated marker is listed too: the fake answers AlreadyDelivered for it).</summary>
+    public IList<PullReply> Replies { get; } = [];
+
     /// <summary>Gets the operations called, in order.</summary>
     public IList<string> Calls { get; } = [];
 
     /// <summary>Gets the log CheckLog answers for a check by name; a check not listed answers "log of NAME".</summary>
     public IDictionary<string, string> CheckLogs { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>Gets or sets an error that <see cref="CheckLog"/> answers when set.</summary>
+    public Error? CheckLogFailure { get; set; }
+
+    /// <summary>Gets or sets what runs before <see cref="CheckLog"/> answers, such as a push that moves the head meanwhile.</summary>
+    public Action? BeforeCheckLog { get; set; }
+
     /// <summary>Gets the merges asked for, in order.</summary>
     public IList<PullMerge> Merges { get; } = [];
 
     /// <summary>Gets or sets a status Merge answers instead of merging; null merges when the expected head holds.</summary>
     public PullMergeStatus? MergeStatus { get; set; }
+
+    /// <summary>Gets or sets the reason a <see cref="MergeStatus"/> answer carries.</summary>
+    public string? MergeReason { get; set; }
 
     /// <summary>Gets or sets an outcome Push answers instead of checking its lease; null checks it.</summary>
     public PullPushOutcome? PushAnswer { get; set; }
@@ -132,6 +153,29 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        Calls.Add("OpenHeads");
+        if (Refuse(repo.Host) is { } refused)
+        {
+            return ValueTask.FromResult<Result<IReadOnlyList<OpenHead>>>(refused);
+        }
+
+        return ValueTask.FromResult(GetFailuresByRepo.TryGetValue($"{repo.Owner}/{repo.Name}", out var failure)
+            ? failure
+            : Results.Success<IReadOnlyList<OpenHead>>([.. _pulls.Where(p => p.Repo == repo && p.State == PullState.Open)
+                .Select(p => new OpenHead(p.Number, p.HeadUnknown ? string.Empty : p.Head, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name)), p.Draft, p.OpenedAt))]));
+    }
+
+    public ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken)
+    {
+        Calls.Add("Ending");
+        return GetFailure is { } failure
+            ? ValueTask.FromResult<Result<PullEnding>>(failure)
+            : ValueTask.FromResult(Locate(link).Map(static p => new PullEnding(p.State, p.EndedAt)));
+    }
+
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken)
     {
         Calls.Add("Get");
@@ -155,13 +199,25 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     private static PullView View(FakePull p) =>
-        new(p.Link, p.State, p.HeadSha, p.Mergeable, p.ReviewDecision, p.Threads.Count(static t => t.Kind == PullCommentKind.Thread && !t.Resolved), p.Checks ?? new PullChecks(p.FailingChecks.Count > 0 ? PullChecksState.Failing : p.ChecksState, p.ChecksSha ?? p.HeadSha, [.. p.FailingChecks], Passed: 0, Pending: 0), p.Labels, p.Base, p.BaseSha, p.Title, p.Author, p.Draft, p.HeadUnknown ? string.Empty : p.Head, p.Body, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name)));
+        new(p.Link, p.State, p.HeadSha, p.Mergeable, p.ReviewDecision, p.Checks ?? new PullChecks(p.FailingChecks.Count > 0 ? PullChecksState.Failing : p.ChecksState, p.ChecksSha ?? p.HeadSha, [.. p.FailingChecks], Passed: 0, Pending: 0), p.Labels, p.Base, p.BaseSha, p.Title, p.Author, p.Draft, p.HeadUnknown ? string.Empty : p.Head, p.Body, p.HeadUnknown ? null : (p.HeadRepo ?? (p.Repo.Owner + "/" + p.Repo.Name))) { OpenedAt = p.OpenedAt };
+
+    /// <summary>What a log read says it left out.</summary>
+    public int MoreFailures { get; set; }
+
+    /// <summary>Whether a log read says it was cut.</summary>
+    public bool CutLog { get; set; }
 
     /// <inheritdoc />
-    public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken)
+    public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken)
     {
         Calls.Add("CheckLog");
-        return Done(Locate(link).Map(_ => CheckLogs.TryGetValue(check, out var log) ? log : $"log of {check}"));
+        BeforeCheckLog?.Invoke();
+        if (CheckLogFailure is { } failure)
+        {
+            return ValueTask.FromResult<Result<CheckExcerpt>>(failure);
+        }
+
+        return Done(Locate(link).Map(_ => new CheckExcerpt(CheckLogs.TryGetValue(check, out var log) ? log : $"log of {check}", MoreFailures, CutLog)));
     }
 
     /// <inheritdoc />
@@ -185,6 +241,24 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
             p.HeadSha = push.Sha;
             return PullPushOutcome.Pushed;
         }));
+    }
+
+    /// <summary>Gets the commits of branches, newest first, by branch name.</summary>
+    public IDictionary<string, IReadOnlyList<BranchCommitChecks>> BranchChecks { get; } = new Dictionary<string, IReadOnlyList<BranchCommitChecks>>(StringComparer.Ordinal);
+
+    /// <summary>Gets or sets an error that <see cref="RecentChecks"/> answers when set (the branch can't be read).</summary>
+    public Error? RecentFailure { get; set; }
+
+    /// <inheritdoc />
+    public ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken)
+    {
+        Calls.Add("RecentChecks");
+        if (RecentFailure is { } down)
+        {
+            return Done<IReadOnlyList<BranchCommitChecks>>(down);
+        }
+
+        return Done(Locate(link).Map(_ => BranchChecks.TryGetValue(branch, out var commits) ? commits : []));
     }
 
     /// <inheritdoc />
@@ -231,32 +305,63 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         return Done(Locate(link).Map<IReadOnlyList<PullThread>>(p => [.. p.Threads]));
     }
 
+    /// <summary>Gets or sets an error that <see cref="Merge"/> answers when set.</summary>
+    public Error? MergeFailure { get; set; }
+
+    /// <summary>Gets or sets whether the merge behind <see cref="MergeFailure"/> still happens: a lost answer.</summary>
+    public bool MergeLandsAnyway { get; set; }
+
+    /// <summary>Gets or sets an error that <see cref="Get"/> answers from the moment <see cref="Merge"/> is called.</summary>
+    public Error? GetFailureAfterMerge { get; set; }
+
+    /// <summary>Gets or sets what runs during <see cref="Merge"/> after the call is recorded.</summary>
+    public Action? OnMerge { get; set; }
+
     /// <inheritdoc />
     public ValueTask<Result<PullMergeOutcome>> Merge(PullMerge request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         Calls.Add("Merge");
         Merges.Add(request);
-        return Done(Locate(request.Link).Map(p =>
+        OnMerge?.Invoke();
+        GetFailure = GetFailureAfterMerge ?? GetFailure;
+        if (MergeFailure is { } failure)
         {
-            if (MergeStatus is { } forced)
+            if (MergeLandsAnyway)
             {
-                return new PullMergeOutcome(forced, MergedSha: null, "set by the test");
+                _ = Locate(request.Link).Map(static p => p.State = PullState.Merged);
             }
 
-            if (p.State != PullState.Open)
+            return ValueTask.FromResult<Result<PullMergeOutcome>>(failure);
+        }
+
+        return Done(Locate(request.Link).Map(p => Outcome(p, request.ExpectedHead)));
+    }
+
+    private PullMergeOutcome Outcome(FakePull p, string expectedHead)
+    {
+        if (MergeStatus is { } forced)
+        {
+            if (MergeLandsAnyway)
             {
-                return new PullMergeOutcome(PullMergeStatus.Blocked, MergedSha: null, "already merged or closed");
+                p.State = PullState.Merged;
             }
 
-            if (p.HeadSha != request.ExpectedHead)
-            {
-                return new PullMergeOutcome(PullMergeStatus.HeadMoved, MergedSha: null, Reason: null);
-            }
+            return new PullMergeOutcome(forced, MergedSha: null, MergeReason ?? "set by the test");
+        }
 
-            p.State = PullState.Merged;
-            return new PullMergeOutcome(PullMergeStatus.Merged, new string('m', 40), Reason: null);
-        }));
+        if (p.State != PullState.Open)
+        {
+            return new PullMergeOutcome(PullMergeStatus.Blocked, MergedSha: null, "already merged or closed");
+        }
+
+        if (p.HeadSha != expectedHead)
+        {
+            return new PullMergeOutcome(PullMergeStatus.HeadMoved, MergedSha: null, Reason: null);
+        }
+
+        p.State = PullState.Merged;
+        return new PullMergeOutcome(PullMergeStatus.Merged, new string('m', 40), Reason: null);
     }
 
     /// <inheritdoc />
@@ -264,6 +369,7 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     {
         ArgumentNullException.ThrowIfNull(request);
         Calls.Add("Reply");
+        Replies.Add(request);
         return Done(Locate(request.Link).Map(_ => Deliver($"reply|{request.Link}|{request.ThreadKey}|{request.Marker}")));
     }
 
@@ -375,6 +481,26 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         ArgumentNullException.ThrowIfNull(repo);
         Calls.Add("DefaultBranch");
         return Done(Refuse(repo.Host) is { } refused ? refused : Results.Success(DefaultBranches.TryGetValue(repo, out var branch) ? branch : "main"));
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<string>> BranchHead(PullRepo repo, string branch, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        Calls.Add("BranchHead");
+        if (RecentFailure is { } down)
+        {
+            return Done<string>(down);
+        }
+
+        if (Refuse(repo.Host) is { } refused)
+        {
+            return Done<string>(refused);
+        }
+
+        return BranchChecks.TryGetValue(branch, out var commits) && commits.Count > 0
+            ? Done(Results.Success(commits[0].Sha))
+            : Done<string>(SindriErrors.ForgeUnavailable.With($"Unknown branch {branch}"));
     }
 
     /// <inheritdoc />
@@ -491,13 +617,21 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken)
+    public async ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(review);
         Calls.Add("SubmitReview");
-        return Done(Locate(review.Link).Map(p =>
+        ReviewsEntered++;
+        // why: the real forge reads and then writes, so what was read before the wait is what the post goes by
+        var seen = Locate(review.Link) is { IsSuccess: true } at && at.Value.Reviews.ContainsKey(review.Marker);
+        if (ReviewGate is { } gate)
         {
-            if (p.Reviews.ContainsKey(review.Marker))
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await Done(Locate(review.Link).Map(p =>
+        {
+            if (seen)
             {
                 return PullReviewOutcome.AlreadyDelivered;
             }
@@ -516,7 +650,7 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
             var key = string.Create(CultureInfo.InvariantCulture, $"review-{p.Reviews.Count}");
             p.Threads.Add(new PullThread(key, PullCommentKind.Review, "sindri", "MEMBER", IsBot: false, Resolved: false, Outdated: false, Path: null, review.Body, [review.Marker], new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero).AddMinutes(p.Threads.Count), Line: null, EditedAt: null, $"{p.Link}#{key}"));
             return PullReviewOutcome.Posted;
-        }));
+        }).Bind(outcome => ReviewAnswerLost is { } lost && outcome == PullReviewOutcome.Posted ? (Result<PullReviewOutcome>)lost : outcome)).ConfigureAwait(false);
     }
 
     // why: the same sets the forge's check summary uses (GitHubForge.Summarise); Sindri's testing project can't reference the forge package, so they are repeated here.

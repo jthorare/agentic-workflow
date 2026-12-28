@@ -103,4 +103,13 @@ public sealed class HomeLaneRowsTests
         Assert.Empty(HomeLaneRows.From(MetaTeamRead.NotAvailable("no aw-meta"), Repo, _read, new PassThroughScrubber()));
         Assert.Empty(HomeLaneRows.From(odd, Repo, _read, new PassThroughScrubber()));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_lane_at_the_recycle_mark_is_routine_coordination_and_a_limited_agent_is_the_owners()
+    {
+        var rows = HomeLaneRows.From(Box(), Repo, _read, new PassThroughScrubber());
+
+        Assert.All(rows.Where(static r => r.Row.Kind == HomeKind.LaneRecycle), static r => Assert.Equal(HomeChannel.Minion, r.Row.Channel));
+        Assert.All(rows.Where(static r => r.Row.Kind != HomeKind.LaneRecycle), static r => Assert.Equal(HomeChannel.Owner, r.Row.Channel));
+    }
 }

@@ -45,6 +45,23 @@ public sealed class GateRunTests
         return result.Value;
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task In_ci_mode_local_runs_the_steps_only_with_the_fallback_key(bool fallback)
+    {
+        await _world.ReadyWithGate();
+        var team = (await _world.Config.Load(CancellationToken.None)).Value;
+        _ = await _world.Config.Save(team with { Gate = team.Gate with { Mode = "ci", LocalFallback = fallback } }, CancellationToken.None);
+        Script(unitExit: 0);
+
+        var result = await Service().Handle(new GateRunRequest(190, [], Local: true), CancellationToken.None);
+
+        Assert.Equal(fallback, result.IsSuccess);
+        Assert.Equal(fallback, _world.Runner.Lines.Any(l => l.StartsWith("/bin/heavy dotnet test", StringComparison.Ordinal)));
+        Assert.DoesNotContain(_world.Runner.Lines, l => l.Contains("gh pr checks", StringComparison.Ordinal));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task The_gate_merges_the_head_onto_main_in_its_tree_and_runs_the_planned_scopes()
     {

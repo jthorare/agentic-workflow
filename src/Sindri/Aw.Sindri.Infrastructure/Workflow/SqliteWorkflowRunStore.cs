@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Sindri.Core;
@@ -14,6 +15,10 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 /// <param name="clock">The clock the end times come from.</param>
 internal sealed partial class SqliteWorkflowRunStore(LedgerDatabase database, TimeProvider clock) : IWorkflowRunStore
 {
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken) =>
+        RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, empty: [],
+            (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.SelectByRequest, c => c.Bind("$request", requestId.Value)), WorkflowRunMapper.Instance, token), cancellationToken);
+
     public ValueTask<Result<WorkflowRun>> Insert(WorkflowRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -73,32 +78,6 @@ internal sealed partial class SqliteWorkflowRunStore(LedgerDatabase database, Ti
             return await Decide(session, run, mode, token).ConfigureAwait(false);
         }, cancellationToken);
     }
-
-    public ValueTask<Result<WorkflowRun?>> PromoteOldestQueued(WorkflowId workflow, CancellationToken cancellationToken) =>
-        // why: the in-flight read and the status change share one write transaction, so two runs ending together cannot both promote one.
-        RecipeSessions.Write(database, async ValueTask<Result<WorkflowRun?>> (session, token) =>
-        {
-            var inFlight = await RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.LiveInFlight, c => c.Bind("$workflow", workflow.Value)), WorkflowRunMapper.Instance, token).ConfigureAwait(false);
-            if (inFlight.IsError)
-            {
-                return inFlight.Error;
-            }
-
-            if (inFlight.Value.Count == 0 || inFlight.Value.Any(static r => r.Status != WorkflowRunStatus.Queued))
-            {
-                return (WorkflowRun?)null;
-            }
-
-            var oldest = inFlight.Value[0];
-            var moved = await RecipeSessions.Execute(session, new SqlStatement(WorkflowRunSql.FromQueued,
-                c => c.Bind("$id", oldest.Id.Value).Bind("$status", RunStatusText.Of(WorkflowRunStatus.Running)).Bind("$outputs", (string?)null).Bind("$error", (string?)null).Bind("$ended", (string?)null)), token).ConfigureAwait(false);
-            if (moved.IsError)
-            {
-                return moved.Error;
-            }
-
-            return oldest with { Status = WorkflowRunStatus.Running };
-        }, cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<WorkflowRun>>> FailedUnseen(int limit, CancellationToken cancellationToken) =>
         RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, [],
@@ -272,11 +251,18 @@ internal sealed partial class SqliteWorkflowRunStore(LedgerDatabase database, Ti
         RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, [],
             (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.SelectNodeRuns, c => c.Bind("$run", id.Value)), NodeRunMapper.Instance, token), cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<NodeRun>>> NodeRunsOf(IReadOnlyList<WorkflowRunId> ids, CancellationToken cancellationToken)
+    {
+        var asked = new JsonArray([.. ids.Select(static id => (JsonNode?)JsonValue.Create(id.Value))]).ToJsonString();
+        return RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, [],
+            (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.SelectNodeRunsOf, c => c.Bind("$runs", asked)), NodeRunMapper.Instance, token), cancellationToken);
+    }
+
     public ValueTask<Result<IReadOnlyList<NodeRun>>> NodeRunsForItem(WorkflowRunId id, int itemIndex, CancellationToken cancellationToken) =>
         RecipeSessions.Read(database, LedgerDatabase.WorkflowRunsVersion, [],
             (session, token) => RecipeSessions.List(session, new SqlStatement(WorkflowRunSql.SelectNodeRunsForItem, c => c.Bind("$run", id.Value).Bind("$item", itemIndex)), NodeRunMapper.Instance, token), cancellationToken);
 
-    private static ValueTask<Result<WorkflowRun?>> FindRun(ISqliteSession session, WorkflowRunId id, CancellationToken token) =>
+    internal static ValueTask<Result<WorkflowRun?>> FindRun(ISqliteSession session, WorkflowRunId id, CancellationToken token) =>
         RecipeSessions.First(session, new SqlStatement(WorkflowRunSql.ById, c => c.Bind("$id", id.Value)), WorkflowRunMapper.Instance, token);
 
     private static string? Iso(DateTimeOffset? at) => at?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);

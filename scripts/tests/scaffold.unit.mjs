@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { jsonFile, unshippedFile } from "../scaffold/lib/checks.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -79,6 +80,20 @@ const untouched = (fn) => {
 };
 
 // ---- /new-package refusals: rule id, a fix, nothing written ----
+t("new public API lines of Sindri's Core and Features go into the Engine file, others into the one file", () => {
+  const file = (dir, name) => path.basename(unshippedFile(`src/${dir}/${name}/${name}.csproj`));
+  assert.equal(file("Sindri", "Aw.Sindri.Core"), "PublicAPI.Unshipped.Engine.txt");
+  assert.equal(file("Sindri", "Aw.Sindri.Features"), "PublicAPI.Unshipped.Engine.txt");
+  assert.equal(file("Sindri", "Aw.Sindri.Infrastructure"), "PublicAPI.Unshipped.txt");
+  assert.equal(file("Readiness", "Aw.Readiness.Core"), "PublicAPI.Unshipped.txt");
+});
+t("a Sindri slice's JSON lines go into the Engine context, the first context is closed", () => {
+  const source = fs.readFileSync(NEW_SLICE, "utf8");
+  assert.equal(jsonFile("Sindri", "src/Sindri/Aw.Sindri.Host"), "src/Sindri/Aw.Sindri.Host/SindriEngineJsonContext.cs");
+  assert.equal(jsonFile("Readiness", "src/Readiness/Aw.Readiness.Host"), "src/Readiness/Aw.Readiness.Host/ReadinessJsonContext.cs");
+  assert.equal(jsonFile("Readiness", "src/Readiness/Aw.Readiness.App"), "src/Readiness/Aw.Readiness.App/ReadinessJsonContext.cs");
+  assert.ok(source.includes("json: jsonFile("), "new-slice doesn't use jsonFile");
+});
 t("NP-INPUT: a missing input", () => untouched((d) => refused(pkg(d, { tier: undefined }), "NP-INPUT")));
 t("NP-NAME: a reserved name", () => untouched((d) => refused(pkg(d, { name: "Utils" }), "NP-NAME")));
 t("NP-NAME: not PascalCase", () => untouched((d) => refused(pkg(d, { name: "readiness" }), "NP-NAME")));

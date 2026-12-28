@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ConnectingView"
+             x:DataType="vm:ConnectingViewModel">
+  <DockPanel>
+    <v:NavPanel DockPanel.Dock="Top" Classes="nav">
+      <Button Classes="phone nav" Content="Cancel" Command="{Binding Cancel}" />
+      <TextBlock Classes="phone-title" Text="{Binding Name}" />
+    </v:NavPanel>
+    <ScrollViewer>
+      <StackPanel Classes="centered">
+        <v:TitleText Classes="phone-heading" Text="Connecting…" />
+        <ItemsControl ItemsSource="{Binding Steps}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ConnectStep">
+              <!-- A grid, so that a long step wraps beside its tick. -->
+              <Grid ColumnDefinitions="Auto,*" MinHeight="40" ColumnSpacing="12" Classes="step" Classes.done="{Binding IsDone}" Classes.now="{Binding IsNow}">
+                <Panel Classes="tick">
+                  <Border Classes="ring" />
+                  <Path Classes="check" Data="{StaticResource Icon.Ok}" />
+                </Panel>
+                <TextBlock Grid.Column="1" Text="{Binding Text}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <!-- The line has its room from the start, so that the steps keep their place when it arrives. -->
+        <Panel>
+          <v:Unseen>
+            <TextBlock Classes="phone-text" Text="{Binding Room}" />
+          </v:Unseen>
+          <TextBlock x:Name="Note" Classes="phone-text" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+        </Panel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

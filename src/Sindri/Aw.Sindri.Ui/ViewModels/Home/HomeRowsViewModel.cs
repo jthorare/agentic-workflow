@@ -112,10 +112,11 @@ internal sealed class HomeRowsViewModel : ObservableObject
     /// <param name="pages">Every page of the read, in order.</param>
     /// <param name="now">The time the ages count to, in the owner's time zone.</param>
     /// <param name="zone">The owner's time zone for formatting historical last-read times across DST; null falls back to <paramref name="now"/>'s offset.</param>
-    internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now, TimeZoneInfo? zone = null)
+    /// <param name="minion">Every page of the minion queue's read, in order, or null when there is none: those rows show only under the Minion tab.</param>
+    internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now, TimeZoneInfo? zone = null, IReadOnlyList<HomeView>? minion = null)
     {
         ArgumentNullException.ThrowIfNull(pages);
-        _open = [.. pages.SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now))];
+        _open = [.. pages.Concat(minion ?? []).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now))];
         SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now, zone);
         if (Filters.Any(f => f.IsOffered && !f.WouldOffer(_open)))
         {
@@ -197,13 +198,19 @@ internal sealed class HomeRowsViewModel : ObservableObject
 
     private void Fill()
     {
-        Tabs = [.. HomeSplits.InOrder.Select(s => new HomeTab(s, HomeSplits.Label(s), _open.Count(r => HomeSplits.Holds(s, r.Row.Kind)), s == Split))];
-        var inTab = _open.Where(r => HomeSplits.Holds(Split, r.Row.Kind)).ToList();
+        // why: the Minion tab shows only while it holds a row, so a box with no routine coordination looks as it did; a selected tab that emptied falls back to All
+        if (Split == HomeSplit.Minion && !_open.Exists(static r => r.IsMinion))
+        {
+            Split = HomeSplit.All;
+        }
+
+        Tabs = [.. HomeSplits.InOrder.Select(s => new HomeTab(s, HomeSplits.Label(s), _open.Count(r => HomeSplits.Holds(s, r)), s == Split)).Where(static t => t.Split != HomeSplit.Minion || t.Count > 0)];
+        var inTab = _open.Where(r => HomeSplits.Holds(Split, r)).ToList();
         var shown = inTab.Where(r => Filters.All(f => f.Passes(r))).ToList();
         // An empty tab keeps the Needs you head with its 0 (#3733 frame tab-messages-empty): the tab's one line sits under it.
         Groups = shown.Count == 0
             ? [new HomeRowGroup(Labels.HomeNeedsYouGroup, [])]
-            : [.. new[] { Group(Labels.HomeNeedsYouGroup, shown, "needs-you"), Group(Labels.HomeMovingGroup, shown, "moving") }.OfType<HomeRowGroup>()];
+            : [.. new[] { Group(Split == HomeSplit.Minion ? Labels.HomeMinionGroup : Labels.HomeNeedsYouGroup, shown, "needs-you"), Group(Labels.HomeMovingGroup, shown, "moving") }.OfType<HomeRowGroup>()];
         HasFilters = Filters.Any(static f => f.IsOffered);
         IsFiltered = Filters.Any(static f => f.Value is not null);
         ShownLine = IsFiltered && inTab.Count > 0 ? Labels.HomeShownOf(shown.Count, inTab.Count) : null;

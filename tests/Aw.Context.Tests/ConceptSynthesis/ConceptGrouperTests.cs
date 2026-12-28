@@ -109,17 +109,6 @@ public sealed class ConceptGrouperTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Mean_normalizes_and_skips_records_without_chunks()
-    {
-        var mean = RecordVectors.Mean("r", "v1", "docs", [[2f, 0f], [0f, 2f]]);
-
-        Assert.NotNull(mean);
-        Assert.Equal(1f, MathF.Sqrt(mean.Vector.ToArray().Sum(v => v * v)), 4);
-        Assert.Equal(mean.Vector.Span[0], mean.Vector.Span[1], 4);
-        Assert.Null(RecordVectors.Mean("r", "v1", "docs", []));
-    }
-
-    [Fact, Trait("Lane", "unit")]
     public void A_scan_error_is_returned_not_thrown()
     {
         var outcome = ConceptGrouper.Group([Rec("a", "x", 0), Rec("b", "x", 5)], new GroupingSettings(), new FailingScan());

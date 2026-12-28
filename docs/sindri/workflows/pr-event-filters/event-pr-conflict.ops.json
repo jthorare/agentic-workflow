@@ -1,0 +1,18 @@
+[
+  {
+    "op": "set_config",
+    "node": "conflict",
+    "path": "filter",
+    "value": "trigger.repo == \"jthorare/agentic-workflow\" and trigger.author == \"jthorare\""
+  },
+  {
+    "op": "add_node",
+    "id": "wake",
+    "type": "board_card_wake",
+    "title": "Wake the card's agent",
+    "config": { "pr": "{{conflict.repo}}#{{conflict.number}}", "headSha": "{{conflict.headSha}}", "event": "conflict" }
+  },
+  { "op": "disconnect", "from": "conflict", "to": "fix" },
+  { "op": "connect", "from": "conflict", "to": "wake" },
+  { "op": "connect", "from": "wake", "output": "start", "to": "fix" }
+]

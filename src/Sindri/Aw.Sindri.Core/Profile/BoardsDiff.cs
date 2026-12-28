@@ -22,6 +22,11 @@ internal static class BoardsDiff
             yield return pair;
         }
 
+        if (boards.TrustedIssueAuthors is { } issueAuthors)
+        {
+            yield return ("boards.trustedIssueAuthors", string.Join(',', issueAuthors));
+        }
+
         if (boards.Babysitter?.AllowedReviewers is { } reviewers)
         {
             yield return ("boards.babysitter.allowedReviewers", string.Join(',', reviewers));

@@ -38,7 +38,7 @@ internal static class SandboxServiceCollectionExtensions
     internal static IServiceCollection AddRecordLimitHit(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<IValidator<RecordLimitHitRequest>, AcceptAllValidator<RecordLimitHitRequest>>().AddIssue<RecordLimitHitRequest, RecordLimitHitResponse, RecordLimitHitService>();
+        return services.AddScoped<IValidator<RecordLimitHitRequest>, AcceptAllValidator<RecordLimitHitRequest>>().AddSessionIssue<RecordLimitHitRequest, RecordLimitHitResponse, RecordLimitHitService>();
     }
 
     /// <summary>Adds EndLearnMode, the desk command behind 'sindri sandbox learn off'.</summary>
@@ -81,7 +81,7 @@ internal static class SandboxServiceCollectionExtensions
             .AddSingleton<LastSandboxCheck>().AddScoped<SandboxChecks>().AddScoped<SandboxResumeList>()
             .AddScoped<ISandboxChecks>(static sp => new RecordingSandboxChecks(sp.GetRequiredService<SandboxChecks>(), sp.GetRequiredService<LastSandboxCheck>(), sp.GetRequiredService<TimeProvider>()))
             .AddScoped<ISandboxFormCheck, SandboxFormCheck>().AddScoped<ISandboxLoginCheck, SandboxLoginCheck>().AddScoped<ISandboxFixtureLogin, SandboxFixtureLogin>()
-            .AddScoped<ISandboxParks, NoSandboxParks>().AddScoped<ISandboxSlots, SandboxSlots>()
+            .AddScoped<ISandboxParks, NoSandboxParks>()
             .AddSingleton<ISandboxFixture, NoSandboxFixture>().AddSingleton<ISandboxMachine, ProcessSandboxMachine>()
             .AddScoped<IDoctorChecks, SandboxDoctorChecks>();
     }

@@ -17,7 +17,7 @@ internal sealed partial class LinearWorkViewModel
     /// <summary>The `/` key asked for focus in the filter bar.</summary>
     internal event EventHandler? FilterFocusRequested;
 
-    /// <summary>J / K: the next or previous row in display order (Assigned to you, then Your teams), stopping at the ends; with none selected the first row. Focus follows.</summary>
+    /// <summary>J / K: the next or previous row in display order (the card's rows, then Assigned to you, then Your teams), stopping at the ends; with none selected the first row. Focus follows.</summary>
     /// <param name="by">+1 for next, -1 for previous.</param>
     internal void Move(int by)
     {
@@ -27,10 +27,10 @@ internal sealed partial class LinearWorkViewModel
             return;
         }
 
-        var at = rows.FindIndex(r => string.Equals(r.Key, SelectedKey, StringComparison.Ordinal));
+        var at = rows.FindIndex(key => string.Equals(key, SelectedKey, StringComparison.Ordinal));
         var next = rows[at < 0 ? 0 : Math.Clamp(at + by, 0, rows.Count - 1)];
-        Select(next.Key);
-        FocusRequested?.Invoke(this, new FocusRequestedEventArgs(next.Key, onlyIfLost: false));
+        Select(next);
+        FocusRequested?.Invoke(this, new FocusRequestedEventArgs(next, onlyIfLost: false));
     }
 
     /// <summary>Makes a row the selected one (focus is already there).</summary>
@@ -42,7 +42,7 @@ internal sealed partial class LinearWorkViewModel
             return;
         }
 
-        foreach (var row in Ordered())
+        foreach (var row in Mine.Rows.Concat(Teams.Rows))
         {
             row.IsSelected = string.Equals(row.Key, key, StringComparison.Ordinal);
         }
@@ -105,7 +105,7 @@ internal sealed partial class LinearWorkViewModel
     // The issue named by SelectWhenShown, once a read has brought its row: selected, with focus on it. One shot.
     private bool SelectPending()
     {
-        if (_selectWhenShown is not { } key || !Ordered().Exists(r => string.Equals(r.Key, key, StringComparison.Ordinal)))
+        if (_selectWhenShown is not { } key || !Ordered().Contains(key, StringComparer.Ordinal))
         {
             return false;
         }
@@ -116,12 +116,12 @@ internal sealed partial class LinearWorkViewModel
         return true;
     }
 
-    private List<LinearIssueRowViewModel> Ordered() => [.. Mine.Rows, .. Teams.Rows];
+    private List<string> Ordered() => [.. CardKeys(), .. Mine.ShownRows.Concat(Teams.ShownRows).Select(static r => r.Key)];
 
     // A read that dropped the selected issue (a filter, a state change) leaves nothing selected.
     private void KeepSelection()
     {
-        if (SelectedKey is { } key && !Ordered().Exists(r => string.Equals(r.Key, key, StringComparison.Ordinal)))
+        if (SelectedKey is { } key && !Ordered().Contains(key, StringComparer.Ordinal))
         {
             SelectedKey = null;
         }

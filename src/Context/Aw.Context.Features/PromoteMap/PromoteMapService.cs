@@ -14,7 +14,7 @@ namespace Aw.Context.Features.PromoteMap;
 /// Makes the latest draft the current map (spec §8.7), when nothing in it is left to decide (SND-CONTEXT-046: no draft, or
 /// undecided review items; a skipped item isn't decided). The proposals a person accepted become nodes of the version first,
 /// because a 'propose' row only adds its node to a draft and a pending one is never part of the current map. Sindri checks
-/// the caller and the typed confirmation first (protected). The new current version's concepts and glossary are built and kept after the promote, in the background (issue 3676).
+/// the caller first; there is no typed confirmation. The new current version's concepts and glossary are built and kept after the promote, in the background (issue 3676).
 /// </summary>
 internal sealed class PromoteMapService(IGraphStore store, IConceptAnswerFills fills, TimeProvider clock) : IService<PromoteMapRequest, MapPromoted>
 {

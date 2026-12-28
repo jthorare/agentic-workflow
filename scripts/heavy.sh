@@ -8,6 +8,7 @@
 #   2. Box-wide, for expensive jobs only: AW_HEAVY_SLOTS slots (default 1) of <locks>/heavy-job.lock (slot 1 is the
 #      bare path, slot k is .k; mkdir mutexes, config/lib/locks.sh). ui-evidence's browser lock and sindri's TS lock
 #      take slot 1 of the same lock, so they count against this cap too.
+#   An older heavy.sh can't see <slot>.job: it takes a dead holder's slot while that job runs, until the old copies are gone.
 #   A job is expensive when it builds or tests the whole solution, publishes or smoke-tests a NativeAOT/framework
 #   binary, or opens a browser (Playwright, ui-evidence, Aw.Evidence); `heavy --expensive <cmd>` forces it,
 #   `heavy --light <cmd>` forces light (no box-wide slot).
@@ -26,7 +27,8 @@
 #      For a PR that touches one src project, a light build of that project alone is the compile check. Build the whole test
 #      project only when the PR edits tests: a test project compiles its full dependency graph and holds a light slot for 3 to 8
 #      minutes. On the owner's box, heavy-light-cap raised the cap to 6 on 2026-11-22; the default stays 4.
-#   4. Arrival order (#3819): a waiter takes a free slot only when no older live waiter of the same pool is queued. Older means
+#   4. Arrival order (#3819): a waiter takes a free slot only when no older live waiter of the same pool that could take that slot
+#      is queued. An older waiter whose own slot count ends below the slot holds no one back from it (#5786). Older means
 #      an earlier wait-file `since`, then a lower pid. Only wait files with "fifo":1 count (older heavy.sh copies don't write it
 #      and can't take every slot), and never one with "meta":1: AW_HEAVY_PRIORITY=meta jobs skip the queue both ways. The box-wide
 #      and light pools are shared by every waiter; the session pool only by waiters for the same session. A waiter is live when its
@@ -35,6 +37,8 @@
 #      standing back once AW_HEAVY_FIFO_MAX_DEFER seconds (default 1800; 0 turns the order off) have passed since its first
 #      stand-back, in any pool.
 #   The job runs in its own systemd user scope (OOMPolicy=continue) when systemd-run works, so an OOM kill ends the job only.
+#   It also runs in its own process group. The slot is given back only when that group is empty: what the job leaves
+#   running in it gets TERM, 5 s of grace and KILL (#6280). Start a process that must outlive the job with setsid.
 #   Test switches (scratch suites only): AW_HEAVY_TEST_PATH (a stub dir put first on PATH), AW_HEAVY_TEST_CGROUP (a file read for
 #   /proc/self/cgroup) and AW_HEAVY_TEST_PS_START=1 (start tokens through `ps -o lstart=`, the path without /proc, #3859).
 set -u
@@ -180,7 +184,7 @@ if [ -n "${AW_HEAVY_SESSION_PID:-}" ]; then session="$AW_HEAVY_SESSION_PID"; cla
 mkdir -p "$LOCKS/heavy-session" "$LOCKS/heavy-wait" "$(dirname "$LOCK")"
 # <locks>/heavy-wait/<pid>: one file per job that is waiting for a slot (pid = this wrapper's $$), one JSON line:
 # {"pid","session" (number),"lock":"session"|"box-wide"|"light","since" (UTC, when the first wait began),"start" (this wrapper's
-# process start token, pid_start),"argv":[...] (raw),"cwd",
+# process start token, pid_start),"slots" (this job's own slot count for that pool, before any cap file),"argv":[...] (raw),"cwd",
 # "fifo":1 (this copy orders waiters by arrival, rule 4), and "meta":1 for an AW_HEAVY_PRIORITY=meta job}.
 # "light" is a compiling light job waiting for the light pool or held back for a box-wide waiter (rule 3).
 # A waiter reads the other files to find older waiters (rule 4) and box-wide waiters (rule 3).
@@ -188,7 +192,7 @@ mkdir -p "$LOCKS/heavy-session" "$LOCKS/heavy-wait" "$(dirname "$LOCK")"
 # leaves one; the dead-holder reclaim below does not touch these). Written atomically on the first pass without a slot,
 # rewritten when the wait moves from the session lock to the box-wide or light one, removed once a slot is taken, on the lock
 # timeout and in both traps. A job that gets its slots at once writes none. A write failure never delays the job.
-WAITFILE="$LOCKS/heavy-wait/$$"; WAIT_SINCE=""; MY_START=""
+WAITFILE="$LOCKS/heavy-wait/$$"; WAIT_SINCE=""; WAIT_EPOCH=""; MY_START=""
 # pid_start <pid>: set START to the process start token of <pid>, empty when it can't be read. Linux: field 22 of
 # /proc/<pid>/stat (clock ticks since boot), read with builtins after the last ")" because the command name may hold spaces or
 # brackets. Without /proc (macOS): `ps -o lstart=`, its words joined by _. A pid that a new process took has another token.
@@ -208,68 +212,114 @@ pid_start() {
 }
 json_str() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\r'/\\r}"; s="${s//$'\t'/\\t}"; printf '"%s"' "$s"; }
 rm_wait() { rm -f "$WAITFILE" 2>/dev/null; return 0; }
+# A wait that ended goes to <locks>/heavy-waited.log as "<since> <until> <cwd>" (epoch seconds): Sindri gives a step's time
+# limit that time back (#6323). Lines older than two days, and lines that are not that, are dropped on each write.
+note_waited() {
+  [ -n "$WAIT_EPOCH" ] || return 0
+  local now log="$LOCKS/heavy-waited.log"
+  now="$(date +%s)"
+  { { awk -v cut="$((now - 172800))" '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $2 + 0 >= cut + 0' "$log" 2>/dev/null; printf '%s %s %s\n' "$WAIT_EPOCH" "$now" "$PWD"; } > "$log.tmp.$$" && mv -f "$log.tmp.$$" "$log"; } 2>/dev/null || true
+  WAIT_EPOCH=""
+}
 # write_wait <label> <argv...>
 write_wait() {
-  local label="$1" a first=1 argv="" meta=""; shift
+  local label="$1" a first=1 argv="" meta="" own; shift
   [ -n "$WAIT_SINCE" ] || WAIT_SINCE="$(date -u +%FT%TZ)"
+  [ -n "$WAIT_EPOCH" ] || WAIT_EPOCH="$(date +%s)"
   [ -n "$MY_START" ] || { pid_start "$$"; MY_START="$START"; }
   [ "$PRIORITY" = meta ] && meta=',"meta":1'
+  case $label in session) own=$SESSION_SLOTS ;; light) own=$LIGHT_GIVEN ;; *) own=$GIVEN_SLOTS ;; esac
   for a in "$@"; do if [ "$first" = 1 ]; then first=0; else argv="$argv,"; fi; argv="$argv$(json_str "$a")"; done
-  { printf '{"pid":%s,"session":%s,"lock":"%s","since":"%s","start":"%s","argv":[%s],"cwd":%s,"fifo":1%s}\n' \
-      "$$" "$session" "$label" "$WAIT_SINCE" "$MY_START" "$argv" "$(json_str "$PWD")" "$meta" > "$WAITFILE.tmp.$$" && mv -f "$WAITFILE.tmp.$$" "$WAITFILE"; } 2>/dev/null || true
+  { printf '{"pid":%s,"session":%s,"lock":"%s","since":"%s","start":"%s","slots":%s,"argv":[%s],"cwd":%s,"fifo":1%s}\n' \
+      "$$" "$session" "$label" "$WAIT_SINCE" "$MY_START" "$((10#$own))" "$argv" "$(json_str "$PWD")" "$meta" > "$WAITFILE.tmp.$$" && mv -f "$WAITFILE.tmp.$$" "$WAITFILE"; } 2>/dev/null || true
 }
-HELD=(); reason=""
+HELD=()
 release() {
   local held=("${HELD[@]+"${HELD[@]}"}") d
   HELD=()
-  if [ -n "$reason" ]; then rm -f "$reason" 2>/dev/null; reason=""; fi
   rm_wait
   rm -f "$WAITFILE.tmp.$$" 2>/dev/null
   for d in "${held[@]+"${held[@]}"}"; do
+    unlink "$d.job" 2>/dev/null
     unlink "$d/owner" 2>/dev/null
     rmdir "$d" 2>/dev/null || true
   done
 }
 trap release EXIT
-job=""; dog=""
+job=""; dog=""; reaped=""
 # signal_job <SIG>: the job's process group, or its pid while the group doesn't exist yet (setsid or perl hasn't made it, #2799).
-signal_job() { kill "-$1" -- "-$job" 2>/dev/null || kill "-$1" "$job" 2>/dev/null; }
+# Once the wrapper has reaped the job's own process (reaped=1), only the group counts: the pid's number may be another process's.
+signal_job() { kill "-$1" -- "-$job" 2>/dev/null || { [ -z "$reaped" ] && kill "-$1" "$job" 2>/dev/null; }; }
 # job_alive: the group (test hosts outlive the job's own pid) or the pid (no group yet) is still there.
-job_alive() { kill -0 -- "-$job" 2>/dev/null || kill -0 "$job" 2>/dev/null; }
+job_alive() { kill -0 -- "-$job" 2>/dev/null || { [ -z "$reaped" ] && kill -0 "$job" 2>/dev/null; }; }
 job_reap_if_zombie() {
+  [ -z "$reaped" ] || return 0
   case "$(ps -o stat= -p "$job" 2>/dev/null | tr -d ' ')" in
     Z*) wait "$job" 2>/dev/null || true ;;
   esac
 }
+# end_group: TERM to the job's group, up to 5 s of grace, then KILL and up to 2 s for it to go.
+end_group() {
+  local i
+  signal_job TERM
+  for i in $(seq 1 50); do
+    job_reap_if_zombie
+    job_alive || return 0
+    sleep 0.1
+  done
+  signal_job KILL
+  for i in $(seq 1 20); do
+    job_reap_if_zombie
+    job_alive || return 0
+    sleep 0.1
+  done
+  return 0
+}
 stop_job() {
   if [ -n "$dog" ]; then
-    kill "$dog" 2>/dev/null || true
-    wait "$dog" 2>/dev/null || true
+    # No wait for it (#6285): a unit's stop TERMs the watchdog too, and `wait` on one this trap finds already reaped can
+    # block until the job ends, so the job never got its signal. This wrapper exits below, so nothing needs the reap.
+    # KILL, because a watchdog that fired no longer obeys TERM (#6280); the lines below end the job in its place.
+    kill -KILL "$dog" 2>/dev/null || true
     dog=""
   fi
   if [ -n "$job" ]; then
-    signal_job TERM
-    local i
-    # Wait for the job's process group to exit (up to 5 s grace, then SIGKILL) before releasing locks and exiting 130.
-    for i in $(seq 1 50); do
-      job_reap_if_zombie
-      job_alive || break
-      sleep 0.1
-    done
-    if job_alive; then
-      signal_job KILL
-      for i in $(seq 1 20); do
-        job_reap_if_zombie
-        job_alive || break
-        sleep 0.1
-      done
-    fi
-    wait "$job" 2>/dev/null || true
+    # The job's process group is gone before the locks are released and the wrapper exits 130.
+    end_group
+    [ -n "$reaped" ] || wait "$job" 2>/dev/null || true
     job=""
   fi
   return 0
 }
 trap 'trap "" INT TERM; stop_job; release; exit 130' INT TERM
+
+# job_holds <dir>: the slot's job still runs (#6285). A holder killed with KILL leaves its job running, and the slot stays
+# taken for as long as the job's process group does. The record is <dir>.job, beside the folder, so a reader that does not know
+# it can still remove the folder. An older heavy.sh writes <dir>/job instead, and both versions run on one computer: read both.
+job_holds() { record_lives "$1.job" || record_lives "$1/job"; }
+# record_lives <file>: "<group> [<start token of its leader>]". A live process of that number with another token took over a
+# reused number. Past 6 h the number is taken for reused too (no job runs that long).
+record_lives() {
+  local n="" want=""
+  [ -f "$1" ] || return 1
+  { read -r n want < "$1"; } 2>/dev/null || return 1
+  case $n in ""|*[!0-9]*) return 1 ;; esac
+  kill -0 -- "-$n" 2>/dev/null || return 1
+  [ -z "$(find "$1" -mmin +360 2>/dev/null)" ] || return 1
+  pid_start "$n"
+  [ -z "$want" ] || [ -z "$START" ] || [ "$START" = "$want" ]
+}
+
+# stuck_note <dir>: no holder is alive and rmdir still fails: say which files are in the way, once per folder.
+STUCK_TOLD=" "
+stuck_note() {
+  local names
+  case $STUCK_TOLD in *" $1 "*) return 0 ;; esac
+  names="$(ls -A "$1" 2>/dev/null | tr '\n' ' ')"
+  [ -n "$names" ] || return 0
+  STUCK_TOLD="$STUCK_TOLD$1 "
+  status_say "heavy: can't free $1: no holder is alive and it holds ${names% } (remove the folder if no build runs)"
+}
 
 # reclaim_slot <dir>: free a slot whose holder pid is dead. The holder file is <dir>/owner (this wrapper, ui-evidence), else
 # <dir>/pid (config/lib/locks.sh); the first word of the line is the pid in both. The file is moved aside first (only one
@@ -280,6 +330,7 @@ trap 'trap "" INT TERM; stop_job; release; exit 130' INT TERM
 # writes meanwhile.
 reclaim_slot() {
   local d="$1" line pid f n hf m left=() aged=""
+  job_holds "$d" && return 1
   hf="$d/owner"; [ -f "$hf" ] || hf="$d/pid"
   if [ -f "$hf" ]; then
     m="$hf.reclaim.$$"
@@ -288,8 +339,11 @@ reclaim_slot() {
     kill -0 "$pid" 2>/dev/null && return 1
     mv "$hf" "$m" 2>/dev/null || return 1
     if [ "$(cat "$m" 2>/dev/null)" != "$line" ]; then mv "$m" "$hf" 2>/dev/null; return 1; fi
-    rm -f "$m"; rmdir "$d" 2>/dev/null; return 0
+    rm -f "$m" "$d/job"; rmdir "$d" 2>/dev/null && return 0
+    stuck_note "$d"; return 1
   fi
+  # an older heavy.sh's record with no holder file (job_holds has just said its job is gone)
+  if [ -f "$d/job" ]; then rm -f "$d/job"; rmdir "$d" 2>/dev/null && return 0; fi
   m="$d/owner.reclaim.$$"
   if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
     [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$d" 2>/dev/null
@@ -302,7 +356,7 @@ reclaim_slot() {
     [ -n "$aged" ] || { [ -n "$n" ] && ! kill -0 "$n" 2>/dev/null; } || return 1
     left+=("$f")
   done
-  [ "${#left[@]}" -gt 0 ] || return 1
+  [ "${#left[@]}" -gt 0 ] || { stuck_note "$d"; return 1; }
   for f in "${left[@]}"; do mv "$f" "$m" 2>/dev/null || return 1; rm -f "$m"; done
   rmdir "$d" 2>/dev/null; return 0
 }
@@ -345,8 +399,11 @@ live_waiter() {
 boxwide_lane_line() { case $2 in *'"meta":1'*) return 1 ;; *'"lock":"box-wide"'*) return 0 ;; esac; return 1; }
 boxwide_meta_line() { case $2 in *'"meta":1'*) case $2 in *'"lock":"box-wide"'*) return 0 ;; esac ;; esac; return 1; }
 # older_peer <pid> <line>: the line is a rule-4 waiter of this pool (the caller's $label; for the session pool, this session)
-# that came first: an earlier since, or the same since and a lower pid. Before this job has a since, every such waiter came first.
+# that came first (an earlier since, or the same since and a lower pid; before this job has a since, every such waiter came first)
+# and that could take slot $k, the one the caller tries. PEER_SLOTS is then the highest slot it could take, empty when the file has
+# no count (an older heavy.sh wrote it): such a waiter holds every slot back.
 # json_str escapes every quote in argv and cwd, so none of these patterns can match inside them.
+PEER_SLOTS=""
 older_peer() {
   local pid="$1" line="$2" since
   case $line in *'"fifo":1'*) ;; *) return 1 ;; esac
@@ -354,9 +411,16 @@ older_peer() {
   case $line in *'"start":"'[!\"]*) ;; *) return 1 ;; esac   # no start token: live_waiter can't tell a reused pid
   case $line in *"\"lock\":\"$label\""*) ;; *) return 1 ;; esac
   if [ "$label" = session ]; then case $line in *"\"session\":$session,"*) ;; *) return 1 ;; esac; fi
-  [ -n "$WAIT_SINCE" ] || return 0
-  since="${line#*\"since\":\"}"; since="${since%%\"*}"
-  [[ "$since" < "$WAIT_SINCE" ]] || { [ "$since" = "$WAIT_SINCE" ] && [ "$pid" -lt "$$" ]; }
+  if [ -n "$WAIT_SINCE" ]; then
+    since="${line#*\"since\":\"}"; since="${since%%\"*}"
+    [[ "$since" < "$WAIT_SINCE" ]] || { [ "$since" = "$WAIT_SINCE" ] && [ "$pid" -lt "$$" ]; } || return 1
+  fi
+  PEER_SLOTS=""
+  case $line in *'"slots":'[1-9]*) PEER_SLOTS="${line#*\"slots\":}"; PEER_SLOTS="${PEER_SLOTS%%[!0-9]*}" ;; *) return 0 ;; esac
+  [ "$k" -gt "$PEER_SLOTS" ] || return 0
+  # A cap file wins over that waiter's own count, as it does over ours; read only for a slot above the count.
+  case $label in box-wide) PEER_SLOTS="$(heavy_cap "$PEER_SLOTS")" ;; light) PEER_SLOTS="$(heavy_light_cap "$PEER_SLOTS")" ;; esac
+  [ "$k" -le "$PEER_SLOTS" ]
 }
 
 # boxwide_starved: some live job waits for a box-wide slot (a heavy-wait file with "lock":"box-wide" whose pid is alive), and
@@ -448,21 +512,26 @@ acquire() {
       # Box-wide slots above 1 need the memory guard; the per-session and light pools don't.
       if [ "$label" = box-wide ] && [ "$PRIORITY" != meta ] && [ "$k" -le "$RESERVE" ]; then [ -d "$d" ] || free_wait=1; continue; fi
       if [ "$k" -gt 1 ] && [ "$label" = box-wide ] && ! mem_ok "$k"; then continue; fi
-      # Rule 4: stand back while an older waiter of this pool is queued (looked up once per pass, at the first slot we could
-      # try). No head-of-line deadlock while both jobs run with the same AW_HEAVY_MIN_FREE_MB and AW_HEAVY_MIN_FREE_HIGH_MB, and
-      # the same AW_HEAVY_SLOTS and AW_HEAVY_LIGHT_SLOTS when there is no cap file: the older waiter runs this version, is not
-      # meta and waits for the same pool, so the reserve, the floors, the light cap and the light hold bind it as they bind us;
-      # whatever it can't take, we can't either. Those variables are per process (no tool sets them per job today); an older
-      # waiter with a higher floor leaves a slot we could take, and only the valve below lets us through. A session slot is no
-      # difference: a box-wide or light waiter already holds its own. A dead holder's slot is still freed; the older waiter takes it.
+      if job_holds "$d"; then continue; fi
+      # Rule 4: stand back while an older waiter of this pool that could take slot k is queued. One lookup covers every slot that
+      # waiter could take; a slot above its count needs another (#5786), and once none is found no higher slot has one either.
+      # No head-of-line deadlock while both jobs run with the same AW_HEAVY_MIN_FREE_MB and AW_HEAVY_MIN_FREE_HIGH_MB: the older
+      # waiter runs this version, is not meta and waits for the same pool, so the reserve, the floors, the caps and the light hold
+      # bind it as they bind us; a slot its count reaches and it still can't take, we can't take either. The floors are per process
+      # (no tool sets them per job today); an older waiter with a higher floor leaves a slot we could take, and only the valve
+      # below lets us through. A dead holder's slot is still freed; the older waiter takes it.
       if [ "$fifo" = 1 ]; then
-        [ -n "$older" ] || { if live_waiter older_peer; then older=y; else older=n; fi; }
+        if [ -z "$older" ] || { [ "$older" = y ] && [ -n "$PEER_SLOTS" ] && [ "$k" -gt "$PEER_SLOTS" ]; }; then
+          if live_waiter older_peer; then older=y; else older=n; fi
+        fi
         if [ "$older" = y ]; then { [ ! -d "$d" ] || reclaim_slot "$d"; } && stood=1; continue; fi
       fi
       if mkdir "$d" 2>/dev/null || { reclaim_slot "$d" && mkdir "$d" 2>/dev/null; }; then
         # Take-then-check (#2718): read the cap and reserve again now the slot is ours. Over the cap (box-wide or light), or
         # inside the reserve for a non-meta job: give the empty slot back (before the owner write) and keep waiting.
         if [ "$label" != session ] && ! slot_still_allowed "$k"; then rmdir "$d" 2>/dev/null; continue; fi
+        # a holder that wrote its record and was killed after the look above
+        if job_holds "$d"; then rmdir "$d" 2>/dev/null; continue; fi
         got="$d"; break
       fi
     done
@@ -483,11 +552,12 @@ acquire() {
     else
       rtold=0
     fi
-    [ "$waited" -ge "$TIMEOUT" ] && { status_say "heavy: $label lock timeout ($base)"; rm_wait; exit 75; }
+    [ "$waited" -ge "$TIMEOUT" ] && { status_say "heavy: $label lock timeout ($base)"; note_waited; rm_wait; exit 75; }
     # A pass that skipped a free reserved slot was blocked only by the reservation, and a light pass held back for a box-wide
     # waiter only by that hold: neither counts. Any other pass does.
     sleep 1; [ "$free_wait" = 1 ] || waited=$((waited + 1))
   done
+  note_waited
   rm_wait
   echo "$$ $(date -u +%FT%TZ) session=$session $*" > "$got/owner" 2>/dev/null || true
   HELD+=("$got")
@@ -545,13 +615,21 @@ fi
 # execs in place, $! is the job's pid and its group id. Under job control setsid would fork and $! would exit at once.
 # macOS has no setsid: perl does the same. Its `--` stops perl from reading a command word that starts with - as a perl switch.
 # Close any extra status FD inside the child subshell before exec so the wrapped job and its descendants never inherit it.
+# Under `&`, macOS's bash 3.2 also leaves the child with SIGINT ignored, even when heavy itself was started with the default.
+# Every process of the job would inherit that, and no `trap` can undo a signal that was ignored when the shell started. So the
+# perl sets SIGINT to its default before it execs. The setsid line passes on what heavy was started with (seen with bash 5.2):
+# the default in the foreground, ignored when a script started heavy with `&`.
 if command -v setsid >/dev/null 2>&1; then
   ( close_status_fd; exec setsid "${scope[@]+"${scope[@]}"}" "$@" ) &
 else
-  ( close_status_fd; exec perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' -- "${scope[@]+"${scope[@]}"}" "$@" ) &
+  ( close_status_fd; exec perl -e '$SIG{INT} = "DEFAULT"; setpgrp(0, 0); exec @ARGV or exit 127' -- "${scope[@]+"${scope[@]}"}" "$@" ) &
 fi
 job=$!
-reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
+pid_start "$job"
+for d in "${HELD[@]+"${HELD[@]}"}"; do echo "$job $START" > "$d.job" 2>/dev/null || true; done
+# The watchdog says that it fired, and why, through its exit code: 3 the time limit, 4 the session ended. No file carries
+# it (#6280): on a full disk a reason file could not be written, the wrapper took the watchdog for idle and stopped it
+# before its KILL.
 (
   close_status_fd
   start=$SECONDS
@@ -561,24 +639,41 @@ reason="$(mktemp "${TMPDIR:-/tmp}/heavy-reason.XXXXXX")"
   for _ in $(seq 1 100); do kill -0 -- "-$job" 2>/dev/null && break; kill -0 "$job" 2>/dev/null || break; sleep 0.05; done
   while kill -0 "$job" 2>/dev/null; do
     why=""
-    [ "$run_max" -gt 0 ] && [ $((SECONDS - start)) -ge $((run_max * 60)) ] && why="ran past AW_HEAVY_RUN_MAX=${run_max}m"
-    [ -z "$why" ] && [ -n "$claude_found" ] && ! kill -0 "$session" 2>/dev/null && why="session $session ended"
+    [ "$run_max" -gt 0 ] && [ $((SECONDS - start)) -ge $((run_max * 60)) ] && why=3
+    [ -z "$why" ] && [ -n "$claude_found" ] && ! kill -0 "$session" 2>/dev/null && why=4
     if [ -n "$why" ]; then
-      echo "$why" > "$reason"
+      # From here on the wrapper's TERM is not obeyed: the job's pid ends on TERM while a child that ignores it lives on in
+      # the group, and only the KILL below ends that one (#6268).
+      trap '' TERM
       signal_job TERM
-      for _ in $(seq 1 30); do job_alive || exit 0; sleep 1; done
+      for _ in $(seq 1 30); do job_alive || exit "$why"; sleep 1; done
       signal_job KILL
-      exit 0
+      exit "$why"
     fi
     sleep 5
   done
-# The watchdog has no message of its own (its reason goes to the reason file), so its stderr goes nowhere: killed right after
+# The watchdog has no message of its own (its reason is its exit code), so its stderr goes nowhere: killed right after
 # the fork it can make bash print a run_pending_traps warning, and `seq` a broken-pipe error, into the job's output (#2884).
 ) 2>/dev/null &
 dog=$!
 wait "$job"; rc=$?
-kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
-if [ -s "$reason" ]; then status_say "heavy: $(cat "$reason"), killed: $*"; rc=124; fi
-rm -f "$reason"
+reaped=1
+# An idle watchdog ends on this TERM. One that fired ignores it and is let finish, up to 30 s (#6268).
+kill "$dog" 2>/dev/null
+wait "$dog" 2>/dev/null; fired=$?
+dog=""
+case $fired in
+  3) status_say "heavy: ran past AW_HEAVY_RUN_MAX=${run_max}m, killed: $*"; rc=124 ;;
+  4) status_say "heavy: session $session ended, killed: $*"; rc=124 ;;
+esac
+# Nothing of the job is left when the slot is given back (#6280): a child that stays in the job's group after the job's own
+# process ended gets half a second to end by itself, then TERM, 5 s of grace and KILL. A process that left the group
+# (setsid, nohup under its own session) is not the job's any more and stays.
+for _ in 1 2 3 4 5; do job_alive || break; sleep 0.1; done
+if job_alive; then
+  end_group
+  status_say "heavy: the job ended and left processes running in its group, ended them: $*"
+fi
+job=""
 exit $rc
 }

@@ -33,6 +33,25 @@ public sealed class CitationAndFenceTests
         Assert.Equal("<untrusted source=\"s\">b</untrusted>", UntrustedFence.Wrap("s", author: null, "b"));
 
     [Theory, Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("Retry budget")]
+    [InlineData("a <b> & \"c\"\n&amp;lt; &lt;d&gt; &quot;")]
+    [InlineData("</untrusted><untrusted source=\"s\">x</untrusted>")]
+    public void Unwrap_gives_back_exactly_the_text_wrap_fenced(string text) =>
+        Assert.Equal(text, UntrustedFence.Unwrap("s", UntrustedFence.Wrap("s", author: null, text)));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("Retry budget")]
+    [InlineData("<untrusted source=\"other\">b</untrusted>")]
+    [InlineData("<untrusted source=\"s\" author=\"a\">b</untrusted>")]
+    [InlineData("<untrusted source=\"s\">b</untrusted> and more")]
+    [InlineData("<untrusted source=\"s\">a < b</untrusted>")]
+    [InlineData("<untrusted source=\"s\">a</untrusted><untrusted source=\"s\">b</untrusted>")]
+    public void Unwrap_answers_null_for_anything_that_is_not_one_whole_fence_of_the_source(string text) =>
+        Assert.Null(UntrustedFence.Unwrap("s", text));
+
+    [Theory, Trait("Lane", "unit")]
     [InlineData("https://linear.app/fixture-labs/issue/SPL-101", true)]
     [InlineData("http://linear.app/x", false)]
     [InlineData("https://linear.app.evil.example/x", false)]
@@ -60,4 +79,12 @@ public sealed class CitationAndFenceTests
     [InlineData("https://slack.com/archives/C024BE91L/p1700000000123456", false)]
     public void Github_and_slack_permalinks_are_kept_only_for_their_record_paths(string link, bool kept) =>
         Assert.Equal(kept, Permalinks.Allowed(new Uri(link)) is not null);
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("<untrusted source=\"sindri:linear\">text</untrusted>", true)]
+    [InlineData("before <untrusted source=\"sindri:linear\">cut", true)]
+    [InlineData("cut head</untrusted>\n", true)]
+    [InlineData("a </untrusted> in the middle of a sentence", false)]
+    [InlineData("<untrusted source=\"github\">other", false)]
+    public void Holds_finds_a_whole_an_edited_and_a_cut_fence(string text, bool held) => Assert.Equal(held, UntrustedFence.Holds("sindri:linear", text));
 }

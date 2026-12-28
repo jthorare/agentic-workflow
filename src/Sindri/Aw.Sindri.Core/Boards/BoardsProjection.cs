@@ -16,8 +16,8 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
 {
     private static readonly HashSet<string> _types =
     [
-        EventTypes.BoardCreated, EventTypes.BoardSettingsUpdated, EventTypes.BoardBindingSaved, EventTypes.BoardBindingStateSet,
-        EventTypes.BoardPrClosed, EventTypes.SessionLinked, EventTypes.SessionUnlinked, EventTypes.WorktreeTracked, EventTypes.WorktreePrBound, EventTypes.WorktreeReleased,
+        EventTypes.BoardCreated, EventTypes.BoardSettingsUpdated, EventTypes.BoardArchived, EventTypes.BoardBindingSaved, EventTypes.BoardColumnRuleSaved, EventTypes.BoardBindingStateSet,
+        EventTypes.BoardPrClosed, EventTypes.BoardAssigneeSet, EventTypes.BoardAssigneeSynced, EventTypes.SessionLinked, EventTypes.SessionUnlinked, EventTypes.WorktreeTracked, EventTypes.WorktreePrBound, EventTypes.WorktreeReleased,
     ];
 
     public IReadOnlyList<string> Views => [ViewNames.Boards, ViewNames.BoardBindings, ViewNames.SessionLinks, ViewNames.Worktrees];
@@ -31,9 +31,12 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
         var at = recorded.Envelope.OccurredAt;
         return recorded.Envelope.Type switch
         {
-            EventTypes.BoardCreated => Put<BoardCreated, BoardRow>(recorded, rows, ViewNames.Boards, p => (p.Board.Value, new BoardRow(p.Board, p.Name, p.Columns, p.Repo, at, AutoMove: false, ProjectKey: p.ProjectKey)), cancellationToken),
+            EventTypes.BoardCreated => Put<BoardCreated, BoardRow>(recorded, rows, ViewNames.Boards, p => (p.Board.Value, new BoardRow(p.Board, p.Name, p.Columns, p.Repo, at, AutoMove: false, ProjectKey: p.ProjectKey, Assignee: p.Assignee)), cancellationToken),
+            EventTypes.BoardAssigneeSet => Edit<BoardAssigneeSet, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Assignee = p.Assignee }, cancellationToken),
+            EventTypes.BoardAssigneeSynced => Edit<BoardAssigneeSynced, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), (b, p) => b with { Members = p.Members, Snapshot = p.Snapshot, SyncedAt = at }, cancellationToken),
             EventTypes.BoardSettingsUpdated => Edit<BoardSettingsUpdated, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { AutoMove = p.AutoMove }, cancellationToken),
-            EventTypes.BoardBindingSaved => SavedBinding(recorded, rows, at, cancellationToken),
+            EventTypes.BoardArchived => Edit<BoardArchived, BoardRow>(recorded, rows, static p => (ViewNames.Boards, p.Board.Value), static (b, p) => b with { Archived = p.Archived }, cancellationToken),
+            EventTypes.BoardBindingSaved or EventTypes.BoardColumnRuleSaved => SavedBinding(recorded, rows, at, cancellationToken),
             EventTypes.BoardBindingStateSet => Edit<BoardBindingStateSet, BoardBindingRow>(recorded, rows, static p => (ViewNames.BoardBindings, p.Id.Value), (b, p) => b with { Paused = p.Paused, Disabled = p.Disabled, Revision = Math.Max(b.Revision, p.Revision), UpdatedAt = at }, cancellationToken),
             EventTypes.SessionLinked => Put<SessionLinked, SessionLinkRow>(recorded, rows, ViewNames.SessionLinks,
                 p => (p.Session.Value, new SessionLinkRow(p.Session, p.ProjectId, p.IssueKey, p.PrimaryPr, p.Card, at)), cancellationToken),
@@ -70,7 +73,10 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
             Paused: prior.Value?.Paused ?? false,
             Disabled: prior.Value?.Disabled ?? false,
             Revision: Math.Max(prior.Value?.Revision ?? 0, p.Revision),
-            UpdatedAt: at);
+            UpdatedAt: at)
+        {
+            Skills = p.Skills,
+        };
         return await rows.Put(ViewNames.BoardBindings, p.Id.Value, row, cancellationToken).ConfigureAwait(false);
     }
 

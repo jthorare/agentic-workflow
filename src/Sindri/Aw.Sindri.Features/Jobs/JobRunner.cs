@@ -211,11 +211,16 @@ internal sealed class JobRunner(Func<JobScope> openScope, IJobContextAccessor jo
     private async Task Finish(JobRun run, JobWorkResult work) =>
         _ = await Retry(() => writer.Finish(run.Start, work, CancellationToken.None)).ConfigureAwait(false);
 
-    /// <summary>Runs <paramref name="write"/>; when it fails with the lease still held, once more (every event has an idempotency key, so a repeat is safe).</summary>
+    /// <summary>Runs <paramref name="write"/>; when it fails in a pause of the writes, again after it; when it fails with the lease still held, once more (every event has an idempotency key, so a repeat is safe).</summary>
     private async ValueTask<Result<Unit>> Retry(Func<ValueTask<Result<Unit>>> write)
     {
-        var first = await write().ConfigureAwait(false);
-        return first.IsError && writer.HoldsLease() ? await write().ConfigureAwait(false) : first;
+        var result = await write().ConfigureAwait(false);
+        while (result.IsError && !_stopping.IsCancellationRequested && await writer.Reopened(_stopping.Token).ConfigureAwait(false))
+        {
+            result = await write().ConfigureAwait(false);
+        }
+
+        return result.IsError && writer.HoldsLease() ? await write().ConfigureAwait(false) : result;
     }
 
     /// <summary>Runs the work under the starting caller; null when it was cancelled (nothing to record), otherwise how it ended.</summary>

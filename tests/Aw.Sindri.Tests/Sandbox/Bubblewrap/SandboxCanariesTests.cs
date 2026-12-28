@@ -56,6 +56,8 @@ public sealed class SandboxCanariesTests
         Assert.Contains("judge brief get task:selfcheck", canary.Script, StringComparison.Ordinal);
         Assert.Contains("judge/sessions", canary.Script, StringComparison.Ordinal);
         Assert.Contains("aw_failopen", canary.Script, StringComparison.Ordinal);
+        Assert.Contains("L=\"${AW_LOG_DIR:-$S/logs}/failopen.log\"", canary.Script, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"$S/logs/failopen.log\"", canary.Script, StringComparison.Ordinal);
         Assert.Contains("meta-outbox.sh", canary.Script, StringComparison.Ordinal);
     }
 
@@ -89,6 +91,20 @@ public sealed class SandboxCanariesTests
         var plan = SandboxPlannerTests.Build(Req.WriteScope) with { Login = ModelLoginSource.OwnerCopy };
 
         Assert.Contains("H=\"$HOME/.claude/hooks\"", SandboxCanaries.For(plan).Single(c => c.Reason == "hooks-run").Script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_codex_owner_copy_plans_hooks_run_canary_uses_the_state_dirs_hooks()
+    {
+        var plan = SandboxPlannerTests.Build(Req.WriteScope) with { Login = ModelLoginSource.OwnerCopy };
+        var codex = plan with { Environment = [.. plan.Environment.Where(static e => e.Name != "CLAUDE_CONFIG_DIR"), new PlanEnvVar("CODEX_HOME", Req.Home + "/.codex-run", "login")] };
+
+        foreach (var seatbelt in new[] { false, true })
+        {
+            var script = SandboxCanaries.For(codex, seatbelt: seatbelt).Single(c => c.Reason == "hooks-run").Script;
+            Assert.StartsWith("fail() { echo \"$1\"; exit 1; }\nH=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}/hooks\"\n", script, StringComparison.Ordinal);
+            Assert.DoesNotContain("$HOME/.claude/hooks", script, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

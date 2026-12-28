@@ -6,4 +6,8 @@ namespace Aw.Evidence.Infrastructure.Locks;
 /// <param name="HeavyJobHeld">AW_HEAVY_LOCK_HELD=1: a parent process (the heavy wrapper) already holds a heavy-job slot.</param>
 /// <param name="HeavyJobSlots">AW_HEAVY_SLOTS: how many heavy jobs may run at once (default 2).</param>
 /// <param name="IgnoredHeavyJobSlots">An AW_HEAVY_SLOTS value that isn't a whole number of at least 1 (the default is used instead), or null.</param>
-internal sealed record LockSettings(string QaStack, string HeavyJob, bool HeavyJobHeld, int HeavyJobSlots, string? IgnoredHeavyJobSlots);
+internal sealed record LockSettings(string QaStack, string HeavyJob, bool HeavyJobHeld, int HeavyJobSlots, string? IgnoredHeavyJobSlots)
+{
+    /// <summary>True when the caller already holds the QA-stack lock for this run (AW_QA_STACK_LOCK_HELD=1), so it is not taken again.</summary>
+    public bool QaStackHeld { get; init; }
+}

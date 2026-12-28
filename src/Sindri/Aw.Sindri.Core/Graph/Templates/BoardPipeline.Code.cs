@@ -4,19 +4,42 @@ namespace Aw.Sindri.Core.Graph.Templates;
 
 internal static partial class BoardPipeline
 {
-    // why: the node's code is compiled on its own and can't call CallerContext, so the prefix is written into it.
-    private const string Human =
-        "const string human = \"" + CallerContext.HumanPrefix + "\";\n" +
+    // why: the node's code is compiled on its own and can't call OwnerApproval, so its prefixes are written into it. It can't look a device up either, so a device revoked after its yes still counts here (issue 5654).
+    private static readonly string _human =
+        "string[] owner = [\"" + string.Join("\", \"", OwnerApproval.ActorPrefixes) + "\"];\n" +
         "var actor = input?.GetValue<string>();\n" +
-        "if (actor is null || !actor.StartsWith(human, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(actor[human.Length..]))\n" +
+        "if (actor is null || !owner.Any(p => actor.StartsWith(p, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(actor[p.Length..])))\n" +
         "    throw new InvalidOperationException(\"A human must decide the plan\");\n" +
         "return JsonValue.Create(true);";
 
     private const string Verify =
         "var pair = JsonNode.Parse(input!.GetValue<string>())!;\n" +
-        "if (pair[\"after\"]?[\"handsOff\"]?.GetValue<bool>() != false ||\n" +
-        "    !JsonNode.DeepEquals(pair[\"before\"], pair[\"after\"]))\n" +
-        "    throw new InvalidOperationException(\"Card changed. Start a fresh plan\");\n" +
+        "var before = pair[\"before\"] as JsonObject ?? new JsonObject();\n" +
+        "var after = pair[\"after\"] as JsonObject ?? new JsonObject();\n" +
+        "foreach (var card in new[] { before, after })\n" +
+        "{\n" +
+        // why: the state comes from a synced record, not from the card, and a failed sync must not end a run a person approved
+        "    card.Remove(\"primaryPrState\");\n" +
+        // why: a run links its own step's session and branch to the card while it works (#6704); a link added by anyone else still counts
+        "    var links = card[\"links\"] as JsonArray;\n" +
+        "    for (var i = (links?.Count ?? 0) - 1; i >= 0; i--)\n" +
+        "    {\n" +
+        "        var kind = links![i]?[\"kind\"]?.GetValue<string>();\n" +
+        "        var linkedBy = links[i]?[\"from\"]?.GetValue<string>();\n" +
+        // why 'run start': the run that starts again after 'revise' has the first run's picture of the card, and its own start linked it since (#6753).
+        // This step can't know its own run's id, so the start of any other run on the card doesn't count either
+        "        if (kind == \"run\" && linkedBy == \"run start\"\n" +
+        "            || kind is \"session\" or \"branch\" && linkedBy?.StartsWith(\"run \", StringComparison.Ordinal) == true)\n" +
+        "            links.RemoveAt(i);\n" +
+        "    }\n" +
+        "}\n" +
+        // why: the error names the fields only; a card's text is private and untrusted
+        "var changed = before.Select(static f => f.Key).Union(after.Select(static f => f.Key))\n" +
+        "    .Where(name => !JsonNode.DeepEquals(before[name], after[name])).ToList();\n" +
+        "if (after[\"handsOff\"]?.GetValue<bool>() != false && !changed.Contains(\"handsOff\"))\n" +
+        "    changed.Add(\"handsOff\");\n" +
+        "if (changed.Count > 0)\n" +
+        "    throw new InvalidOperationException(\"Card changed: \" + string.Join(\", \", changed) + \". Start a fresh plan\");\n" +
         "return JsonValue.Create(true);";
 
     // Keep the mapping in the revision the owner reviews. A profile name need not match the repository basename.
@@ -62,7 +85,10 @@ internal static partial class BoardPipeline
         "if (string.IsNullOrWhiteSpace(card[\"issueKey\"]?.GetValue<string>()))\n" +
         "    throw new InvalidOperationException(\"Bind a tracker issue before planning\");\n" +
         "var draft = card[\"primaryPr\"]?.GetValue<string>();\n" +
-        "if (!string.IsNullOrWhiteSpace(draft)) return new JsonObject { [\"act\"] = false, [\"draft\"] = draft };\n" +
+        "var state = card[\"primaryPrState\"]?.GetValue<string>();\n" +
+        "if (!string.IsNullOrWhiteSpace(draft) && state != \"merged\")\n" +
+        "    return new JsonObject { [\"act\"] = false, [\"draft\"] = draft, [\"reason\"] = \"Nothing was built. The card's pull request \" + draft\n" +
+        "        + (state == \"closed\" ? \" was closed without being merged.\" : \" is not known to be merged.\") };\n" +
         "task = \"plan\";";
 
     private const string Feedback =

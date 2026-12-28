@@ -4,6 +4,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 
@@ -70,6 +71,33 @@ public sealed class BoardHubRefreshTests
         Assert.Contains(card.Chips, c => string.Equals(c.Text, "CI failing", StringComparison.Ordinal));
         Assert.Contains(nameof(BoardCardViewModel.Chips), raised, StringComparer.Ordinal);
         Assert.Contains(nameof(BoardCardViewModel.IsFailed), raised, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_session_that_goes_idle_stops_reading_as_working_with_no_event()
+    {
+        var clock = new FakeTimeProvider(BoardSamples.Noon);
+        _server.SeedBoards(WithFirstCard(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1, working: 1)));
+        using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), clock: clock);
+        await hub.Refresh(_url, Token);
+        hub.SetShown(shown: true);
+        await hub.CatchUp;
+        var card = hub.Columns[1].Cards.Single();
+        Assert.True(card.IsActive);
+        var idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        card.PropertyChanged += (_, _) =>
+        {
+            if (!card.IsActive)
+            {
+                _ = idle.TrySetResult();
+            }
+        };
+
+        _server.SeedBoards(WithFirstCard(BoardSamples.Card("crd_1", "In Progress", "Rate limit the export", sessions: 1, working: 0)));
+        clock.Advance(BoardHubViewModel.SessionReadEvery);
+
+        await idle.Task.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Token);   // real time: the fake clock never runs out on its own
+        Assert.False(card.IsActive);
     }
 
     [Fact]
@@ -188,5 +216,31 @@ public sealed class BoardHubRefreshTests
         await older;
 
         Assert.Equal((true, false, string.Empty), (hub.HasBoard, hub.IsStale, hub.FailedText));
+    }
+
+    [Fact]
+    public async Task Picking_unloaded_board_selects_and_shows_reading_immediately_and_revisiting_shows_cached_board_before_fetch()
+    {
+        var hub = await Shown(BoardSamples.Typical, _billing);
+
+        // Unloaded board: selection updates and loading state shows immediately while GetBoard is held.
+        var holdBilling = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("get brd_2", holdBilling.Task);
+        var pickBilling = hub.Pick("brd_2", Token);
+
+        Assert.Equal(("brd_2", true, true, false), (hub.SelectedBoard?.Id, hub.SelectedBoard?.IsSelected, hub.IsReading, hub.HasBoard));
+        holdBilling.SetResult();
+        await pickBilling;
+        Assert.Equal(("Billing", false, true), (hub.BoardName, hub.IsReading, hub.HasBoard));
+
+        // Revisiting Engineering: cached board renders synchronously before GetBoard completes, then updates on revalidate.
+        var holdEng = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("get brd_1", holdEng.Task);
+        var pickEng = hub.Pick("brd_1", Token);
+
+        Assert.Equal(("Engineering", false, true, true), (hub.BoardName, hub.IsReading, hub.HasBoard, hub.SelectedBoard?.IsSelected));
+        holdEng.SetResult();
+        await pickEng;
+        Assert.Equal("Engineering", hub.BoardName);
     }
 }

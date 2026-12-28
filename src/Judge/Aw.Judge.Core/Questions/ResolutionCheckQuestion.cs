@@ -89,6 +89,7 @@ public static class ResolutionCheckQuestion
             "Does the passing check, together with this diff, resolve the problem as reported in the brief?",
             "Reply {\"decision\":\"resolved\",\"reasons\":[]} only if every part of the brief is covered.",
             "Reply {\"decision\":\"partial\",\"reasons\":[\"...\"]} if any part of the brief is not covered by the check, or if the diff hides the symptom without addressing the root cause.",
+            "When a part is left uncovered only because no check run on a developer machine could prove it (it needs a deploy, production data or a live outside service), start that reason with \"Only provable after deploy: \".",
             "Reply {\"decision\":\"unresolved\",\"reasons\":[\"...\"]} if the check or diff does not address the reported problem at all.",
         ]);
         return string.Join('\n', lines);

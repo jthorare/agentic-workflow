@@ -7,7 +7,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The PR state of each worktree in the worktree list (issue 5042), from what Sindri stores already; nothing here calls GitHub. A worktree's PR is the one its tracked row is bound
-/// to (views.db 0018 'view_worktrees'), else the open PR of its repo whose head branch is the worktree's branch. An open stored record reads 'open' or 'draft'
+/// to (views.db 0018 'view_worktrees'), else the open PR of its repo whose head is the worktree's branch in that repo, never a fork's. An open stored record reads 'open' or 'draft'
 /// (<see cref="IReviewFacts"/>); a bound PR with no open record reads 'merged' or 'closed' when <see cref="IOpenPrIndex"/> says so, and has no state otherwise. Each read that
 /// fails only leaves its worktrees without a state.
 /// </summary>
@@ -201,11 +201,11 @@ internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, 
     private static ReviewPull? OpenPull(Dictionary<string, ReviewPull> open, string? bound, WorktreeView worktree, Dictionary<string, string> slugs) =>
         bound is null ? ByBranch(open.Values, worktree, slugs) : open.GetValueOrDefault(bound);
 
-    // the open PR of the worktree's repo whose head branch is the worktree's branch; the newest when a fork's PR shares the branch name
+    // the open PR of the worktree's repo whose head is the worktree's branch in that same repo: a fork's PR with the same branch name says nothing about this tree, nor does one whose head repo is unknown
     private static ReviewPull? ByBranch(IEnumerable<ReviewPull> open, WorktreeView worktree, Dictionary<string, string> slugs) =>
         worktree.Branch.Length == 0 || !slugs.TryGetValue(worktree.Repo, out var slug)
             ? null
-            : open.Where(p => string.Equals(p.HeadRef, worktree.Branch, StringComparison.Ordinal) && string.Equals(p.Repo, slug, StringComparison.OrdinalIgnoreCase))
+            : open.Where(p => WorktreeTrackingRules.IsBranchHead(p.Repo, p.HeadRepo, p.HeadRef, slug, worktree.Branch))
                 .OrderByDescending(static p => p.UpdatedAt).ThenByDescending(static p => p.Number).FirstOrDefault();
 
     private async ValueTask AddClosed(Dictionary<string, string> states, Dictionary<string, string> gone, CancellationToken cancellationToken)

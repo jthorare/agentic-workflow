@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Linear;
 /// </summary>
 internal sealed class LinearSinceRowViewModel : ObservableObject
 {
-    private static readonly string[] _issueBound = [nameof(StateChip), nameof(HasStateChip), nameof(PriorityChip), nameof(HasPriorityChip), nameof(Project), nameof(HasProject), nameof(Initials), nameof(HasInitials), nameof(IsUrgent)];
+    private static readonly string[] _issueBound = [nameof(StateChip), nameof(HasStateChip), nameof(PriorityChip), nameof(HasPriorityChip), nameof(Project), nameof(HasProject), nameof(Initials), nameof(HasInitials), nameof(IsUrgent), nameof(HasPr), nameof(HasRunState)];
 
     private readonly string _said;
     private readonly string? _movedChip;   // from the state change; null without one
@@ -23,7 +23,8 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
         var latest = newestFirst[0];
         Key = latest.Key;
         At = latest.At;
-        Title = string.IsNullOrWhiteSpace(latest.Title) ? latest.Key : latest.Title;
+        var title = UntrustedText.Line(latest.Title ?? string.Empty);
+        Title = string.IsNullOrWhiteSpace(title) ? latest.Key : title;
         Group = changes.Any(static c => string.Equals(c.Kind, "assigned", StringComparison.Ordinal)) ? LinearSinceGroup.Assigned
             : changes.Any(static c => string.Equals(c.Kind, "state", StringComparison.Ordinal)) ? LinearSinceGroup.Moved
             : LinearSinceGroup.Other;
@@ -49,7 +50,7 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <summary>The newest change's instant.</summary>
     public DateTimeOffset At { get; }
 
-    /// <summary>The issue's title: the row's main line.</summary>
+    /// <summary>The issue's title, drawn plain: the row's main line; the key when the title has nothing to draw.</summary>
     public string Title { get; }
 
     /// <summary>When the title fell back to the key, display the key only once.</summary>
@@ -82,6 +83,18 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <summary>True when the issue's priority is Urgent: the chip takes the attention colour.</summary>
     public bool IsUrgent { get; private set => Set(ref field, value); }
 
+    /// <summary>The list row's pull request words; empty without one.</summary>
+    public string PrText { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>The linked item's state; empty when no item works the issue.</summary>
+    public string RunState { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>True when a pull request is linked.</summary>
+    public bool HasPr => PrText.Length > 0;
+
+    /// <summary>True when there is a run state.</summary>
+    public bool HasRunState => RunState.Length > 0;
+
     /// <summary>True when there is a state chip.</summary>
     public bool HasStateChip => StateChip.Length > 0;
 
@@ -106,23 +119,36 @@ internal sealed class LinearSinceRowViewModel : ObservableObject
     /// <param name="issue">The listed issue.</param>
     internal void Apply(LinearIssueRow? issue)
     {
-        StateChip = _movedChip ?? issue?.State.Name ?? string.Empty;
-        PriorityChip = PriorityOf(issue);
-        Project = issue?.Project?.Name ?? string.Empty;
-        Initials = InitialsOf(issue);
-        IsUrgent = issue is { Priority: 1 };
+        ApplyChips(issue);
+        ApplyWork(issue);
+        Name = NameOf(TimeText);
         foreach (var name in _issueBound)
         {
             OnChanged(name);
         }
     }
 
-    private string NameOf(string ago) => Key + ", " + Title + ", " + _said + ", " + ago;
+    private void ApplyChips(LinearIssueRow? issue)
+    {
+        StateChip = UntrustedText.Line(_movedChip ?? issue?.State.Name ?? string.Empty);
+        PriorityChip = PriorityOf(issue);
+        Project = UntrustedText.Line(issue?.Project?.Name ?? string.Empty);
+        Initials = InitialsOf(issue);
+        IsUrgent = issue is { Priority: 1 };
+    }
+
+    private void ApplyWork(LinearIssueRow? issue)
+    {
+        PrText = issue?.Pr is { } pr ? Labels.LinearPrChip(pr.Number, pr.Review) : string.Empty;
+        RunState = UntrustedText.Line(issue?.Link?.ItemState ?? string.Empty);
+    }
+
+    private string NameOf(string ago) => string.Join(", ", new[] { Key, Title, _said, ago, PrText, RunState }.Where(static part => part.Length > 0));
 
     // A state move is the state chip; an assignment is the group's heading.
     private static bool IsShownElsewhere(LinearSinceItem change) => string.Equals(change.Kind, "state", StringComparison.Ordinal) || string.Equals(change.Kind, "assigned", StringComparison.Ordinal);
 
     private static string PriorityOf(LinearIssueRow? issue) => issue is { Priority: > 0 } ? Labels.LinearPriority(issue.Priority) : string.Empty;
 
-    private static string InitialsOf(LinearIssueRow? issue) => issue?.Assignee is { } who ? Labels.LinearInitials(who.Name) : string.Empty;
+    private static string InitialsOf(LinearIssueRow? issue) => issue?.Assignee is { } who ? Labels.LinearInitials(UntrustedText.Line(who.Name)) : string.Empty;
 }

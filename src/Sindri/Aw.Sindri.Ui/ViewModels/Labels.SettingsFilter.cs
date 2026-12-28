@@ -18,8 +18,11 @@ internal static partial class Labels
     /// <returns>"Text size, changed".</returns>
     internal static string SettingChangedName(string name) => name + ", changed";
 
+    /// <summary>The key that opens Settings on this system.</summary>
+    internal static string SettingsKey => OperatingSystem.IsMacOS() ? "⌘," : "Ctrl+,";
+
     /// <summary>The Settings filter box's placeholder.</summary>
-    internal static string SettingsFilterPlaceholder { get; } = "Filter settings  " + (OperatingSystem.IsMacOS() ? "⌘," : "Ctrl+,");
+    internal static string SettingsFilterPlaceholder => "Filter settings  " + SettingsKey;
 
     /// <summary>The line under the Settings filter box when no setting matches.</summary>
     /// <param name="filter">What was typed.</param>

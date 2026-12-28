@@ -5,8 +5,11 @@
 #   ./setup.sh [--providers claude,codex,cursor,antigravity] [--dry-run]
 #   ./setup.sh --install-agents [--providers ...] [--dry-run]
 #   ./setup.sh [--providers ...] --with-sindri   # accepted, does nothing (the C# Sindri itself is always installed)
+#   ./setup.sh [--providers ...] --with-executor # turn the Sindri Executor layer on (docs/csharp/executor.md)
+#   ./setup.sh [--providers ...] --no-executor   # turn it off again: remove its MCP registrations and marker
 #   ./setup.sh [--providers ...] --no-onyx       # accepted, does nothing (setup no longer runs Onyx)
 #   ./setup.sh [--providers ...] --with-meta     # also install the /meta harness: aw-meta CLI, hooks, launcher and the meta skill (opt-in)
+#   ./setup.sh [--providers ...] --with-scope-gate  # also install the brief-scope gate on Agent dispatches (opt-in: 97.6% of its verdicts were rubber-stamps)
 #   ./setup.sh [--providers ...] --no-fleet      # skip the aw:fleet session-state hook (default-on for claude, codex, cursor and antigravity; --with-fleet is accepted and does nothing)
 #   ./setup.sh [--providers ...] --no-tldraw     # skip the tldraw offline app (the canvas agents draw diagrams on)
 #   ./setup.sh [--providers ...] --no-clove      # skip installing clove (copy-on-write git worktrees)
@@ -40,6 +43,8 @@
 #   ~/.agentic-workflow/toolkit    → this repo (skills read _shared via it)
 #   ~/.agentic-workflow/providers  → "<name> <skills-dir>" per installed provider
 set -euo pipefail
+# No setup child should inherit an Executor bearer, including path and package probes.
+unset AW_EXECUTOR_TOKEN
 trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 130' INT
 trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 143' TERM
 
@@ -50,7 +55,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -160,9 +165,11 @@ MODE="install"
 PROVIDERS_ARG=""
 AW_DRY_RUN=0
 WITH_SINDRI=0
+WITH_EXECUTOR=""   # empty: leave the Executor layer as it is
 WITH_META=0
 WITH_FLEET=1
 WITH_MODS=0
+WITH_SCOPE_GATE=0
 WITH_TLDRAW=1
 WITH_CLOVE=1
 WITH_TMUX=0
@@ -179,9 +186,12 @@ while [ $# -gt 0 ]; do
     --with-sindri) WITH_SINDRI=1; echo "--with-sindri: accepted, does nothing (the C# Sindri is always installed)"; shift ;;
     --with-meta) WITH_META=1; AW_PACKS="$AW_PACKS meta"; shift ;;
     --no-onyx) shift ;;
+    --with-executor) WITH_EXECUTOR=1; shift ;;
+    --no-executor) WITH_EXECUTOR=0; shift ;;
     --with-fleet) WITH_FLEET=1; shift ;;
     --no-fleet) WITH_FLEET=0; shift ;;
     --with-mods) WITH_MODS=1; shift ;;
+    --with-scope-gate) WITH_SCOPE_GATE=1; shift ;;
     --no-tldraw) WITH_TLDRAW=0; shift ;;
     --no-clove) WITH_CLOVE=0; shift ;;
     --with-tmux) WITH_TMUX=1; shift ;;
@@ -199,7 +209,8 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option: $1"; echo ""; usage; exit 1 ;;
   esac
 done
-export AW_DRY_RUN TOOLKIT_DIR AW_PRUNE_PLUGINS
+AW_WITH_SCOPE_GATE="$WITH_SCOPE_GATE"
+export AW_DRY_RUN TOOLKIT_DIR AW_PRUNE_PLUGINS AW_WITH_SCOPE_GATE
 
 # shellcheck source=providers/lib.sh
 source "$SCRIPT_DIR/providers/lib.sh"
@@ -238,6 +249,14 @@ export AW_PROVIDERS="$PROVIDERS"
 LEVER_PROVIDERS="$(echo $(for _p in $PROVIDERS; do [ "$_p" = antigravity ] || echo "$_p"; done))"
 aw_lever_skip_note() { case " $PROVIDERS " in *" antigravity "*) echo "  $1: skipped for antigravity (not mapped yet)" ;; esac; }
 
+# A writer that left a config file alone set config_refused. Says so and fails, at every end of a run that writes.
+aw_report_refused() {
+  [ "${config_refused:-0}" = 0 ] && return 0
+  echo ""
+  echo "A config file was left alone (see the lines above that name it). Fix it, then run setup again."
+  return 1
+}
+
 # --- --install-agents ---
 # Installs config/agents/*.md (lean pinned-model agent types) for each provider:
 #   claude → ~/.claude/agents/*.md (verbatim)
@@ -250,6 +269,7 @@ if [ "$MODE" = "agents" ]; then
   for _p in $PROVIDERS; do
     "${_p}_install_agents"
   done
+  aw_report_refused || exit 1
   exit 0
 fi
 
@@ -329,6 +349,13 @@ if [ "$_cs_rc" = 130 ] || [ "$_cs_rc" = 143 ]; then exit "$_cs_rc"; fi
 if [ "$_cs_rc" != 0 ]; then
   echo "FATAL: linking the C# wrappers failed (see above). Re-run ./setup.sh."
   exit 1
+fi
+# The Executor layer (#5510): only on request, after the worker it registers is linked. A plain run changes nothing about it.
+if [ -n "$WITH_EXECUTOR" ]; then
+  _executor_args=(--providers "${PROVIDERS// /,}")
+  [ "$WITH_EXECUTOR" = 1 ] || _executor_args+=(--uninstall)
+  aw_dry && _executor_args+=(--dry-run)
+  bash "$SCRIPT_DIR/scripts/install-executor.sh" "${_executor_args[@]}" || echo "  WARN: the Executor layer was not changed (see above; non-fatal)"
 fi
 aw_cutover --post-link
 
@@ -608,7 +635,7 @@ fi
 if [[ " $PROVIDERS " == *" claude "* ]]; then
   # shellcheck source=config/lib/claude-bypass.sh
   source "$SCRIPT_DIR/config/lib/claude-bypass.sh"
-  aw_claude_bypass "$CLAUDE_DIR/settings.json"
+  aw_claude_bypass "$CLAUDE_DIR/settings.json" || config_refused=1
 fi
 
 # --- Meta harness (opt-in: ./setup.sh --with-meta; owner decision 2026-10-14). After install-deps (its NativeAOT publish
@@ -794,5 +821,7 @@ echo "Custom agents:      run ./setup.sh --install-agents to install lean agent 
 # Every skill this run unlinked because its pack is off, with the flag that links it again. A box upgraded from the
 # 39-skill core loses planning, scaffolds, extra and two design skills on its first plain run; this says so last.
 aw_print_unlinked_skills
+aw_report_refused || true
 # The meta step's failure (if any) comes last, after everything else has been installed.
 if [ "$WITH_META" = "1" ]; then aw_setup_meta_finish "$META_RC" || exit "$?"; fi
+[ "${config_refused:-0}" = 0 ] || exit 1

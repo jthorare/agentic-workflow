@@ -48,7 +48,19 @@ internal static class UsageJson
     /// <param name="name">The property.</param>
     /// <returns>The count.</returns>
     public static long Count(JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var found) && found.ValueKind == JsonValueKind.Number && found.TryGetInt64(out var count) ? Math.Max(count, 0) : 0;
+        TryCount(element, name, out var count) ? count : 0;
+
+    internal static bool TryCount(JsonElement element, string name, out long count)
+    {
+        if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var found)
+            && found.ValueKind == JsonValueKind.Number && found.TryGetInt64(out count) && count >= 0)
+        {
+            return true;
+        }
+
+        count = 0;
+        return false;
+    }
 
     /// <summary>The ISO-8601 'timestamp' of a line.</summary>
     /// <param name="element">The line's object.</param>

@@ -28,4 +28,13 @@ public sealed record StepPolicy(
     IReadOnlyList<string>? ReadOnlyPaths = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelLoginSource? LoginSource = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool TurnMarkers = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GithubCredentials? Github = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GithubCredentials? Github = null)
+{
+    /// <summary>Tools the Step's session may not call, by bare name (issue 6647); null for none and left out of the JSON. A 'run_agent' node denies the agent's question tool: nobody sits at its terminal to answer. Rendered into the 'claude-settings-file' form's deny list; the other forms have no per-tool deny.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? DeniedTools { get; init; }
+
+    /// <summary>The session goes on with an earlier conversation, so its settings report the resume too.</summary>
+    [JsonIgnore]
+    public bool ResumeHook { get; init; }
+}

@@ -1,0 +1,6 @@
+{
+  "ran": true,
+  "exitCode": 0,
+  "timedOut": false,
+  "output": "ran: git switch 'x'\\''; rm -rf ~; '\\'''\n"
+}

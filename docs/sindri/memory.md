@@ -74,3 +74,11 @@ The app's Memory page (`G M`, or System's "Memory stores" link) lists the stores
 ## Not here yet
 
 Workflow blocks (`memory_search`, `memory_write`, `memory_forget`) and the `memory` field on the prompt and run-agent blocks need the block runtime of the graph PRs.
+
+## Provenance and trust (migration 0028)
+
+Each fact can carry five optional columns: `scope`, `trust_level` (`AgentWritten`, `Imported`, `OwnerAuthored`), `provider`, `source_path` and `content_hash`. A fact from before the migration reads back with nulls and counts as agent-written.
+
+- **Exact duplicates.** `AddOrRefresh` first looks for an unexpired fact with the same non-null `scope` and `content_hash` (`MemoryContentHash.Of`: SHA-256 of the text, LF line ends, trimmed) and refreshes it. Only then does it compare vectors. It works with no embedding model.
+- **Instruction files.** `MemoryProjection.Render` puts only `OwnerAuthored` facts between `<!-- sindri:memory:start -->` and `<!-- sindri:memory:end -->`. It turns `<!--` and `-->` in a fact into entities and joins a fact's lines, so text can't close the block. `Apply` swaps the block and keeps every other byte of the file.
+- **Not built yet.** The per-harness adapters, `sindri memory import|sync|promote` and the doctor check come in the next PRs of the series.

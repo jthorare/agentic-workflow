@@ -59,6 +59,10 @@ internal sealed class PingServer : IAsyncDisposable
             {
                 return;
             }
+            catch (InvalidOperationException) when (_stop.IsCancellationRequested)
+            {
+                return;   // stopped between the loop's look and its accept: "Not listening"
+            }
 
             if (answer is null)
             {

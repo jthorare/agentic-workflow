@@ -88,6 +88,17 @@ internal sealed partial class FakeSindriApi
     /// <summary>GET /sindri/workflow-runs/{run}'s answer per run id; an id not here answers the SND-GRAPH-101 golden.</summary>
     public Dictionary<string, RouteAnswer> WorkflowRunAnswers { get; } = new(StringComparer.Ordinal);
 
+    private readonly List<string> _stepMessageCalls = [];
+
+    /// <summary>GET /sindri/workflow-runs/{run}/last-message's answer per "&lt;run&gt;", or per "&lt;run&gt; &lt;node&gt; &lt;item&gt;" for a named step; one not here answers the unrecorded golden.</summary>
+    public Dictionary<string, RouteAnswer> StepMessageAnswers { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>When set, the read of a step's message waits for it.</summary>
+    public TaskCompletionSource? StepMessageGate { get; set; }
+
+    /// <summary>Every read of a step's message, in order, keyed like <see cref="StepMessageAnswers"/>.</summary>
+    public IReadOnlyList<string> StepMessageCalls { get { lock (_gate) { return [.. _stepMessageCalls]; } } }
+
     /// <summary>When set, the list read waits for it before answering (a test holds the read in flight); unset by default, so the read answers at once.</summary>
     public TaskCompletionSource? WorkflowsGate { get; set; }
 
@@ -117,6 +128,12 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>How many times the includeArchived list was read.</summary>
     public int AllWorkflowsCalls => Volatile.Read(ref _allWorkflowsCalls);
+
+    /// <summary>The list Home's Running panel reads; its own answer, so it moves no count or gate of the Workflows page's read.</summary>
+    public RouteAnswer RunningRunsAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"workflows":[]}""");
+
+    public Task<Result<WorkflowList>> RunningRuns(Uri api, CancellationToken cancellationToken) =>
+        Task.FromResult(Answer<WorkflowList>(api, WorkflowRoutes.List(), RunningRunsAnswer));
 
     public Task<Result<WorkflowList>> WorkflowsIncludingArchived(Uri api, CancellationToken cancellationToken)
     {
@@ -171,6 +188,17 @@ internal sealed partial class FakeSindriApi
         return Answer<WorkflowRunList>(api, WorkflowRoutes.Runs(slug), answer);
     }
 
+    private static readonly string[] _going = ["queued", "running", "waiting"];
+
+    /// <summary>The slug's runs answer with only the runs that aren't over, as the server filters it.</summary>
+    public async Task<Result<WorkflowRunList>> WorkflowRunsGoing(Uri api, string slug, CancellationToken cancellationToken)
+    {
+        await WaitFor(WorkflowGates.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
+        var answer = WorkflowRunsAnswers.TryGetValue(slug, out var own) ? own : RouteAnswer.Problem("workflows-slug-runs", "unknown-workflow");
+        var all = Answer<WorkflowRunList>(api, WorkflowRoutes.RunsGoing(slug), answer);
+        return all.IsError ? all : all.Value with { Runs = [.. all.Value.Runs.Where(static r => _going.Contains(r.Status))] };
+    }
+
     public async Task<Result<WorkflowRunList>> WorkflowRunsPage(Uri api, string slug, string before, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -189,6 +217,24 @@ internal sealed partial class FakeSindriApi
         await WaitFor(WorkflowRunGates.GetValueOrDefault(runId), cancellationToken).ConfigureAwait(false);
         var answer = WorkflowRunAnswers.TryGetValue(runId, out var own) ? own : RouteAnswer.Problem("workflow-runs-run", "not-found");
         return Answer<WorkflowRunView>(api, WorkflowRoutes.Run(runId), answer);
+    }
+
+    public Task<Result<StepMessageView>> LastStepMessage(Uri api, string runId, CancellationToken cancellationToken) =>
+        StepMessageOf(api, runId, WorkflowRoutes.LastMessage(runId), cancellationToken);
+
+    public Task<Result<StepMessageView>> StepMessage(Uri api, string runId, string node, int item, CancellationToken cancellationToken) =>
+        StepMessageOf(api, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{runId} {node} {item}"), WorkflowRoutes.LastMessage(runId, node, item), cancellationToken);
+
+    private async Task<Result<StepMessageView>> StepMessageOf(Uri api, string key, string route, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _stepMessageCalls.Add(key);
+        }
+
+        await WaitFor(StepMessageGate, cancellationToken).ConfigureAwait(false);
+        var answer = StepMessageAnswers.TryGetValue(key, out var own) ? own : RouteAnswer.Api("workflow-runs-run-last-message", "unrecorded");
+        return Answer<StepMessageView>(api, route, answer);
     }
 
     public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken) =>
@@ -217,11 +263,20 @@ internal sealed partial class FakeSindriApi
 
     private readonly List<(string Run, string FromNode)> _rerunWorkflowRuns = [];
 
-    public async Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken)
+    /// <summary>The re-runs of <see cref="RerunWorkflowRuns"/> that asked to continue the step instead of starting it over.</summary>
+    public IReadOnlyList<(string Run, string FromNode)> ContinuedWorkflowRuns { get { lock (_gate) { return [.. _continuedWorkflowRuns]; } } }
+
+    private readonly List<(string Run, string FromNode)> _continuedWorkflowRuns = [];
+
+    public async Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, bool carryOn, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _rerunWorkflowRuns.Add((runId, fromNode));
+            if (carryOn)
+            {
+                _continuedWorkflowRuns.Add((runId, fromNode));
+            }
         }
 
         await WaitFor(RerunWorkflowRunGate, cancellationToken).ConfigureAwait(false);
@@ -247,6 +302,38 @@ internal sealed partial class FakeSindriApi
         }
 
         return Task.FromResult(Answer<WorkflowRunSeen>(api, WorkflowRoutes.Seen(runId), MarkWorkflowRunSeenAnswer));
+    }
+
+    internal List<IReadOnlyList<Api.Notices.ShownNotice>> ClearedNotices { get; } = [];
+
+    /// <summary>When set, POST /sindri/needs-you/notices/clear answers this refusal.</summary>
+    internal RouteAnswer? ClearNoticesRefusal { get; set; }
+
+    public Task<Result<Api.Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Api.Notices.ShownNotice> notices, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            ClearedNotices.Add(notices);
+        }
+
+        return Task.FromResult(ClearNoticesRefusal is { } refusal
+            ? Answer<Api.Notices.NoticesCleared>(api, "/sindri/needs-you/notices/clear", refusal)
+            : new Api.Notices.NoticesCleared(notices.Count));
+    }
+
+    internal List<(string Run, string Node, AnswerStepBody Body)> AnsweredSteps { get; } = [];
+
+    /// <summary>Holds each answer until completed.</summary>
+    public TaskCompletionSource? AnswerStepGate { get; set; }
+
+    /// <summary>Refuses each answer while set.</summary>
+    public Error? AnswerStepRefusal { get; set; }
+
+    public async Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken)
+    {
+        AnsweredSteps.Add((runId, node, answer));
+        await WaitFor(AnswerStepGate, cancellationToken).ConfigureAwait(false);
+        return AnswerStepRefusal is { } refused ? refused : new StepAnswered(answer.Choice ?? answer.Text ?? string.Empty);
     }
 
     public async Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken)
@@ -276,6 +363,12 @@ internal sealed partial class FakeSindriApi
     /// <param name="BaseRevision">The base revision sent.</param>
     /// <param name="Ops">The ops, as the JSON array text sent.</param>
     internal sealed record AppliedOps(string Slug, int BaseRevision, string Ops);
+
+    /// <summary>GET /sindri/workflows/templates's answer: a refusal until a test serves a list.</summary>
+    public RouteAnswer WorkflowTemplatesAnswer { get; set; } = RouteAnswer.Problem(System.Net.HttpStatusCode.NotFound, "SND-GRAPH-008", "no templates served");
+
+    /// <summary>Holds GET /sindri/workflows/templates until a test releases it (the call is recorded first).</summary>
+    public TaskCompletionSource? WorkflowTemplatesGate { get; set; }
 
     /// <summary>GET /sindri/workflows/blocks's answer: a refusal until a test serves a block list.</summary>
     public RouteAnswer WorkflowBlocksAnswer { get; set; } = RouteAnswer.Problem(System.Net.HttpStatusCode.NotFound, "SND-GRAPH-008", "no blocks served");
@@ -342,6 +435,13 @@ internal sealed partial class FakeSindriApi
         var answer = ValidateWorkflowAnswer;   // what was served when the call was made: a held call answers with it late
         await HoldValidate(cancellationToken).ConfigureAwait(false);
         return Answer<WorkflowValidated>(api, WorkflowRoutes.Validate(), answer);
+    }
+
+    public async Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken)
+    {
+        var answer = Answer<WorkflowTemplateList>(api, WorkflowRoutes.Templates(), WorkflowTemplatesAnswer);   // taken at the call: a held read answers what was served then
+        await WaitFor(WorkflowTemplatesGate, cancellationToken).ConfigureAwait(false);
+        return answer;
     }
 
     public Task<Result<WorkflowBlockList>> WorkflowBlocks(Uri api, CancellationToken cancellationToken) =>

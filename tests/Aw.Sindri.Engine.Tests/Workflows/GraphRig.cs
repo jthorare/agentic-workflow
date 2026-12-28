@@ -14,6 +14,8 @@ using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Temporalio.Api.Enums.V1;
+using Temporalio.Api.History.V1;
 using Temporalio.Client;
 using Temporalio.Testing;
 using Temporalio.Worker;
@@ -30,15 +32,19 @@ internal sealed partial class GraphRig : IAsyncDisposable
     private static readonly TimeSpan _cancelHangLimit = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
     private readonly string _taskQueue;
-    private readonly CancellationTokenSource _stop = new();
-    private readonly TemporalWorker _worker;
-    private readonly Task _loop;
+    private readonly TemporalWorkerOptions _options;
+    private CancellationTokenSource _stop = new();
+    private TemporalWorker _worker;
+    private Task _loop;
     private readonly RigLog _log;
     private readonly GraphRunStarter _starter;
     private readonly InMemorySindriStore _ledger;
     private readonly SindriTimeSkippingServer _server;
 
-    private GraphRig(SindriTimeSkippingServer server, RigLog log, IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null)
+    /// <summary>What 'run_workflow' calls through: a test answers a wait itself to stand for a long one.</summary>
+    public RigCalls Calls { get; }
+
+    private GraphRig(SindriTimeSkippingServer server, RigLog log, IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null, Action<TemporalWorkerOptions>? moreActivities = null)
     {
         _server = server;
         _log = log;
@@ -56,7 +62,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         Questions = new GraphTestQuestions();
         var probe = new FakeProcessProbe();
         _ledger = new InMemorySindriStore(clock, probe);
-        var held = new HeldLease();
+        var held = Held;
         held.Hold(_ledger.Acquire(probe.Self(), Token).AsTask().GetAwaiter().GetResult().Value);
         var ids = new SequentialIdGenerator();
         var mirror = new GraphMirror(_ledger, held, new EventFactory(EventScope.ControlPlane, clock, ids, SliceHarness.Json, new AsyncLocalCallerContextAccessor(ids)));
@@ -65,11 +71,11 @@ internal sealed partial class GraphRig : IAsyncDisposable
         // why: the real wait polls on a clock; the fake one never moves while a node waits, so the caller gets the system clock
         var caller = new GraphWorkflowCaller(Workflows, Runs, starter, new InMemoryProfiles(), TimeProvider.System);
         Seen = new GraphTestBlocks.MemorySeen();
-        var registry = Registry(caller, clock, forEachLimits, moreBlocks);
-        var options = new TemporalWorkerOptions(_taskQueue) { LoggerFactory = _log }
+        var registry = Registry(Calls = new RigCalls(caller), clock, forEachLimits, moreBlocks);
+        var options = new TemporalWorkerOptions(_taskQueue) { LoggerFactory = _log, Interceptors = [new PauseInterceptor(held)] }
             .AddWorkflow<GraphWorkflow>()
             .AddWorkflow<GraphIterationWorkflow>()
-            .AddAllActivities(new GraphRunActivities(RunFaults, Workflows, starter, mirror, new GraphRunItemRepair(ItemRepair, NullLogger<GraphRunItemRepair>.Instance), Budgets, FrozenBudgets))
+            .AddAllActivities(new GraphRunActivities(RunFaults, Workflows, starter, mirror, new GraphRunAftermath(new GraphRunItemRepair(ItemRepair, NullLogger<GraphRunItemRepair>.Instance), new GraphRunBoardOutcome(BoardOutcomes, NullLogger<GraphRunBoardOutcome>.Instance)), new GraphRunBudget(Budgets, FrozenBudgets)))
             .AddAllActivities(new GraphBlockActivities(registry, Runs, Workflows));
         if (agents is not null)
         {
@@ -77,12 +83,12 @@ internal sealed partial class GraphRig : IAsyncDisposable
         }
 
         Control = new TemporalAgentNodeControl(_ => ValueTask.FromResult(Results.Success(Client)));
-        _worker = new TemporalWorker(Client, options);
+        _worker = new TemporalWorker(Client, _options = With(options, moreActivities));
         _loop = _worker.ExecuteAsync(_stop.Token);
     }
 
     // why: a rig given its own blocks brings its own 'prompt'; the bare rig runs one over Model so the budget tests can count tokens (#3805)
-    private GraphBlockRegistry Registry(GraphWorkflowCaller caller, FakeTimeProvider clock, ForEachLimits? forEachLimits, IReadOnlyList<IGraphBlock>? moreBlocks) =>
+    private GraphBlockRegistry Registry(IGraphCallPort caller, FakeTimeProvider clock, ForEachLimits? forEachLimits, IReadOnlyList<IGraphBlock>? moreBlocks) =>
         new([new ManualBlock(), new ConditionBlock(), new ForEachBlock(forEachLimits is { } limits ? new FixedForEachLimits(limits) : new DefaultForEachLimits()), new CollectBlock(), new OnlyNewBlock(GraphFence.Seen(Seen)), new RunWorkflowBlock(caller), new WorkflowCallTrigger(), new WaitBlock(clock), new ScheduleOnceBlock(clock), new AskOwnerBlock(GraphFence.Question(Questions), clock), new NotifyBlock(GraphFence.Notify(Ports)), new CreateItemBlock(GraphFence.CreateItem(Ports)), .. Blocks.All(), .. moreBlocks ?? [new PromptBlock(Model)]]);
 
     public InMemoryWorkflowRunStore Runs { get; }
@@ -93,11 +99,23 @@ internal sealed partial class GraphRig : IAsyncDisposable
     /// <summary>The run-item repair the activities call when a run ends; it records the runs it was asked about (issue 2588).</summary>
     public SpyRunItemRepair ItemRepair { get; } = new();
 
+    /// <summary>Auto-move's settle step the activities call when a run succeeds; it records the runs it was asked about (issue 5567).</summary>
+    public SpyBoardRunOutcomes BoardOutcomes { get; } = new();
+
     public InMemoryWorkflowStore Workflows { get; }
 
     public string Slug { get; }
 
     public GraphTestBlocks Blocks { get; }
+
+    /// <summary>The lease the run's events are written under; a test pauses its writes (issue 7057).</summary>
+    public HeldLease Held { get; } = new();
+
+    /// <summary>Takes the lease back after a pause, as the renewer does.</summary>
+    /// <param name="expired">The grant that ran out.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The new grant.</returns>
+    public ValueTask<Result<LeaseGrant>> Reclaim(LeaseGrant expired, CancellationToken cancellationToken) => _ledger.Reclaim(expired, cancellationToken);
 
     /// <summary>What the ask_owner blocks asked.</summary>
     public GraphTestQuestions Questions { get; }
@@ -141,7 +159,39 @@ internal sealed partial class GraphRig : IAsyncDisposable
     /// <returns>The started rig.</returns>
     public static Task<GraphRig> StartAsync(IAgentNodeRuntime agents, IReadOnlyList<IGraphBlock> moreBlocks) => StartAsync(agents, forEachLimits: null, moreBlocks: moreBlocks);
 
-    private static async Task<GraphRig> StartAsync(IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null)
+    /// <summary>A rig with an agent runtime and activities of the test's own.</summary>
+    /// <param name="agents">The agent runtime.</param>
+    /// <param name="moreActivities">Registers them on the worker.</param>
+    /// <returns>The started rig.</returns>
+    public static Task<GraphRig> StartAsync(IAgentNodeRuntime agents, Action<TemporalWorkerOptions> moreActivities) => StartAsync(agents, forEachLimits: null, moreActivities: moreActivities);
+
+    private static TemporalWorkerOptions With(TemporalWorkerOptions options, Action<TemporalWorkerOptions>? more)
+    {
+        more?.Invoke(options);
+        return options;
+    }
+
+    /// <summary>Stops the worker and starts a new one on the same queue, as a restart of serve does.</summary>
+    public async Task RestartWorker()
+    {
+        await _stop.CancelAsync();
+        try
+        {
+            await _loop;
+        }
+        catch (OperationCanceledException)
+        {
+            // the stop
+        }
+
+        _worker.Dispose();
+        _stop.Dispose();
+        _stop = new CancellationTokenSource();
+        _worker = new TemporalWorker(Client, _options);
+        _loop = _worker.ExecuteAsync(_stop.Token);
+    }
+
+    private static async Task<GraphRig> StartAsync(IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null, Action<TemporalWorkerOptions>? moreActivities = null)
     {
         // why: the SDK core's own warnings (e.g. 'Error while completing workflow activation ... ACTIVITY_UNKNOWN') go to the runtime of the server's client, so the rig's log is that runtime's logger (issue 2877)
         var log = new RigLog();
@@ -149,7 +199,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         await server.InitializeAsync();
         try
         {
-            return new GraphRig(server, log, agents, forEachLimits, agentLaunchAttempts, moreBlocks);
+            return new GraphRig(server, log, agents, forEachLimits, agentLaunchAttempts, moreBlocks, moreActivities);
         }
         catch
         {
@@ -215,7 +265,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
     /// <param name="id">The run.</param>
     /// <param name="whenParked">
     /// True (the default) sends the cancel only once the run is parked: its history ends at a completed workflow task or a started timer (check patience, else it throws).
-    /// False sends it at once, for a test that cancels a held or retried activity on purpose.
+    /// False sends it at once; a test that cancels a held activity uses <see cref="CancelHolding"/>.
     /// why: a cancel that lands while a short activity returns makes the time-skipping server refuse the workflow's answer (ACTIVITY_UNKNOWN) and never retry it, so the run hangs (issue 2877); a held activity never parks, so those tests opt out
     /// </param>
     /// <returns>The final run row.</returns>
@@ -237,6 +287,71 @@ internal sealed partial class GraphRig : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// <see cref="Cancel"/> for a run that waits in held activities: sends the cancel only once no workflow task is open and the open activities are exactly <paramref name="held"/>.
+    /// why: an activity that returns while the workflow answers the cancel makes the time-skipping server refuse that answer and never retry it (issue 7008); the real server doesn't
+    /// </summary>
+    /// <param name="id">The run.</param>
+    /// <param name="held">The activity types that can't end by themselves.</param>
+    /// <returns>The final run row.</returns>
+    public async Task<WorkflowRun> CancelHolding(WorkflowRunId id, params string[] held)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(_patience);
+        var open = new SortedDictionary<long, string>();
+        var expected = held.Order(StringComparer.Ordinal).ToList();
+        try
+        {
+            while (true)
+            {
+                var history = await Client.GetWorkflowHandle(id.Value).FetchHistoryAsync(new WorkflowHistoryEventFetchOptions { Rpc = new RpcOptions { CancellationToken = limit.Token } });
+                if (Holds(history.Events, open, expected))
+                {
+                    break;
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(25), limit.Token);
+            }
+        }
+        catch (OperationCanceledException e) when (limit.IsCancellationRequested && !Token.IsCancellationRequested)
+        {
+            throw new InvalidOperationException($"Run {id.Value} never held just {string.Join(", ", expected)} within {_patience} (open: {string.Join(", ", open.Values)}).", e);
+        }
+
+        return await Cancel(id, whenParked: false);
+    }
+
+    private static bool Holds(IEnumerable<HistoryEvent> events, SortedDictionary<long, string> open, List<string> expected)
+    {
+        open.Clear();
+        var deciding = false;
+        foreach (var e in events)
+        {
+            if (e.EventType is EventType.WorkflowTaskScheduled or EventType.WorkflowTaskCompleted)
+            {
+                deciding = e.EventType == EventType.WorkflowTaskScheduled;
+            }
+
+            Track(e, open);
+        }
+
+        return !deciding && open.Values.Order(StringComparer.Ordinal).SequenceEqual(expected, StringComparer.Ordinal);
+    }
+
+    private static void Track(HistoryEvent e, SortedDictionary<long, string> open)
+    {
+        if (e.ActivityTaskScheduledEventAttributes is { } scheduled)
+        {
+            open[e.EventId] = scheduled.ActivityType.Name;
+        }
+
+        _ = open.Remove(e.ActivityTaskCompletedEventAttributes?.ScheduledEventId
+            ?? e.ActivityTaskFailedEventAttributes?.ScheduledEventId
+            ?? e.ActivityTaskTimedOutEventAttributes?.ScheduledEventId
+            ?? e.ActivityTaskCanceledEventAttributes?.ScheduledEventId
+            ?? 0);
+    }
+
     // why: see Cancel's whenParked; the run is parked when nothing runs after its last completed workflow task: the history ends there or at a timer the workflow started
     private async Task Parked(WorkflowRunId id)
     {
@@ -248,7 +363,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
             while (true)
             {
                 var history = await Client.GetWorkflowHandle(id.Value).FetchHistoryAsync(new WorkflowHistoryEventFetchOptions { Rpc = new RpcOptions { CancellationToken = limit.Token } });
-                if (history.Events.LastOrDefault()?.EventType is Temporalio.Api.Enums.V1.EventType.WorkflowTaskCompleted or Temporalio.Api.Enums.V1.EventType.TimerStarted)
+                if (history.Events.LastOrDefault()?.EventType is EventType.WorkflowTaskCompleted or EventType.TimerStarted)
                 {
                     return;
                 }
@@ -259,7 +374,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         }
         catch (OperationCanceledException e) when (limit.IsCancellationRequested && !Token.IsCancellationRequested)
         {
-            throw new InvalidOperationException($"Run {id.Value} never parked within {_patience} (history ends at: {string.Join(", ", last)}); pass whenParked: false to cancel a held activity on purpose.", e);
+            throw new InvalidOperationException($"Run {id.Value} never parked within {_patience} (history ends at: {string.Join(", ", last)}); use CancelHolding for a held activity.", e);
         }
     }
 

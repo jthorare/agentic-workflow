@@ -22,4 +22,6 @@ internal sealed record ClaudeLine
     public WireOrigin? Origin { get; init; }
 
     public WireMessage? Message { get; init; }
+
+    public ClaudeAttachment? Attachment { get; init; }
 }

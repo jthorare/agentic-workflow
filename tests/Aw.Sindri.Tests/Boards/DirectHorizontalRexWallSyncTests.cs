@@ -146,45 +146,123 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task SyncRexWallService_audits_actor_target_code_and_blocks_session_callers()
+    public async Task A_second_sync_adds_only_the_agent_the_wall_does_not_show()
     {
-        var h = await BoardsHarness.Start();
-        using (h.Human())
-        {
-            _ = await h.Reads().Handle(new GetBoardsRequest(), Token);   // makes the repo's default board
-            await h.CatchUp();
-            var boardId = BoardsHarness.AwBoard;
+        _runner.ExistingSessionId = "rex-wall-1";
+        _runner.WallBlocks = Blocks(("blk-a", "aw:default|s1", "placed"));
 
-            var now = h.Slice.Clock.GetUtcNow();
-            var snapshot = new InMemorySessionSnapshot();
-            snapshot.Publish(new SessionSnapshot(
-                [
-                    Observed("claude-code", "s1", new HostInfo("tmux", "tmux") { Tmux = new TmuxFacts("sindri", "sindri", "s1", "%1") }, now),
-                    Observed("antigravity", "s2", new HostInfo("rex", "Rex") { RexBlock = "blk-ext-2" }, now),
-                ],
-                [],
-                [],
-                now));
+        var result = await Sync(Tmux("s1"), Tmux("s2"));
 
-            var collector = new BoardWallCollector(h.Views.Views, snapshot, new FakeFleetStates(), h.Slice.Profiles);
-            var audit = new BoardWallAudit(h.Slice.Callers, h.Slice.Held, h.Slice.Store, h.Slice.Events);
-            var service = new SyncRexWallService(h.Slice.Callers, collector, new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []), audit, new RexWallMoveLog(h.Slice.Store, h.Slice.Events));
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        var split = Assert.Single(_runner.Calls, IsSplit);
+        Assert.Contains("=s2", split.Args, StringComparer.Ordinal);
+        Assert.Equal("aw:default|s2", After(split.Args, "--label"));
+        Assert.Equal("blk-a", After(split.Args, "-b"));
+        Assert.DoesNotContain(_runner.Calls, static c => c.Args.Contains("new", StringComparer.Ordinal) || c.Args.Contains("kill", StringComparer.Ordinal));
+        Assert.Equal(["claude-code/s1", "claude-code/s2"], result.Value.TiledTargets);
+        Assert.Equal([50], result.Value.SplitRatios);
+    }
 
-            var synced = await service.Handle(new SyncRexWallRequest(boardId, Rebuild: false), Token);
-            Assert.True(synced.IsSuccess, synced.IsError ? synced.Error.ToString() : null);
-            Assert.Equal("SND-BOARD-006", synced.Value.WarningCode);
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_sync_with_nothing_new_splits_nothing()
+    {
+        _runner.ExistingSessionId = "rex-wall-1";
+        _runner.WallBlocks = Blocks(("blk-a", "aw:default|s1", "placed"));
 
-            var auditEvent = h.Slice.Store.Events.Last(e => string.Equals(e.Envelope.Type, EventTypes.RexWallSynced, StringComparison.Ordinal));
-            Assert.StartsWith("human:", auditEvent.Envelope.Actor, StringComparison.Ordinal);
-            var payload = h.Slice.Events.Payload<RexWallSynced>(auditEvent).Value;
-            Assert.Equal((boardId, "SND-BOARD-006", 1, 1), (payload.Target, payload.Code, payload.TiledCount, payload.ExternalCount));
+        var result = await Sync(Tmux("s1"));
 
-            using (h.Session())
-            {
-                var denied = await service.Handle(new SyncRexWallRequest(boardId, Rebuild: false), Token);
-                Assert.Equal(SindriErrors.AuthRefused.Code, denied.Error.Code);
-            }
-        }
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.DoesNotContain(_runner.Calls, IsSplit);
+        Assert.Equal(["claude-code/s1"], result.Value.TiledTargets);
+        Assert.Empty(result.Value.SplitRatios);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_detached_block_is_not_on_the_wall_so_its_agent_is_added_again()
+    {
+        _runner.ExistingSessionId = "rex-wall-1";
+        _runner.WallBlocks = Blocks(("blk-a", "aw:default|s1", "placed"), ("blk-b", "aw:default|s2", "detached"));
+
+        var result = await Sync(Tmux("s1"), Tmux("s2"));
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal("aw:default|s2", After(Assert.Single(_runner.Calls, IsSplit).Args, "--label"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_same_tmux_session_name_on_another_socket_is_another_agent()
+    {
+        _runner.ExistingSessionId = "rex-wall-1";
+        _runner.WallBlocks = Blocks(("blk-a", "aw:default|s1", "placed"));
+
+        var result = await Sync(Tmux("s1"), new RexWallPane("codex/s1", "sindri", "s1", RexBlock: null));
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal("aw:sindri|s1", After(Assert.Single(_runner.Calls, IsSplit).Args, "--label"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_new_wall_labels_every_block_so_the_next_sync_knows_it()
+    {
+        var result = await Sync(Tmux("s1"), Tmux("s2"));
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        var rename = Assert.Single(_runner.Calls, static c => c.Args.Contains("rename", StringComparer.Ordinal));
+        Assert.Equal(["blk-0", "aw:default|s1"], rename.Args[^2..]);
+        var split = Assert.Single(_runner.Calls, IsSplit);
+        Assert.Equal("aw:default|s2", After(split.Args, "--label"));
+        Assert.Equal("blk-0", After(split.Args, "-b"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_split_on_an_existing_wall_keeps_the_wall()
+    {
+        _runner.ExistingSessionId = "rex-wall-1";
+        _runner.WallBlocks = Blocks(("blk-a", "aw:default|s1", "placed"));
+        _runner.FailSplits = true;
+
+        var result = await Sync(Tmux("s1"), Tmux("s2"));
+
+        Assert.True(result.IsError);
+        Assert.DoesNotContain(_runner.Calls, static c => c.Args.Contains("kill", StringComparer.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_split_on_a_wall_just_made_removes_it()
+    {
+        _runner.FailSplits = true;
+
+        var result = await Sync(Tmux("s1"), Tmux("s2"));
+
+        Assert.True(result.IsError);
+        Assert.Contains(_runner.Calls, static c => c.Args.Contains("kill", StringComparer.Ordinal) && c.Args.Contains("rex-wall-1", StringComparer.Ordinal));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("""{"sessions":[]}""")]
+    public async Task A_wall_whose_blocks_cannot_be_read_is_an_error_and_nothing_is_added(string answer)
+    {
+        _runner.ExistingSessionId = "rex-wall-1";
+        _runner.WallBlocks = answer;
+
+        var result = await Sync(Tmux("s1"));
+
+        Assert.True(result.IsError);
+        Assert.Equal(SindriErrors.RexUnavailable.Code, result.Error.Code);
+        Assert.DoesNotContain(_runner.Calls, static c => IsSplit(c) || c.Args.Contains("new", StringComparer.Ordinal) || c.Args.Contains("kill", StringComparer.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_unreadable_session_list_makes_no_second_wall()
+    {
+        _runner.SessionList = "not json";
+
+        var result = await Sync(Tmux("s1"));
+
+        Assert.True(result.IsError);
+        Assert.DoesNotContain(_runner.Calls, static c => c.Args.Contains("new", StringComparer.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -461,6 +539,18 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
         Assert.Empty(onCustom.Value.TmuxPanes);
     }
 
+    private ValueTask<Kernel.Result<RexWallSyncOutcome>> Sync(params RexWallPane[] panes) =>
+        new RexCliWallSync(_runner, name => name == "PATH" ? _binDir : null, systemFolders: []).Sync(new RexWallSyncPlan("brd-1-wall", "/work/repo", Rebuild: false, panes, []), Token);
+
+    private static RexWallPane Tmux(string session) => new("claude-code/" + session, TmuxSocket: null, session, RexBlock: null);
+
+    private static string Blocks(params (string Id, string Label, string Placement)[] blocks) =>
+        "{\"blocks\":[" + string.Join(',', blocks.Select(static b => $$"""{"block_id":"{{b.Id}}","label":"{{b.Label}}","placement":"{{b.Placement}}"}""")) + "]}";
+
+    private static bool IsSplit((string File, string[] Args) call) => call.Args.Contains("split", StringComparer.Ordinal);
+
+    private static string After(string[] args, string flag) => args[Array.IndexOf(args, flag) + 1];
+
     private static bool IsWindowMove((string File, string[] Args) call) =>
         call.Args.Contains("window", StringComparer.Ordinal) && call.Args.Contains("move", StringComparer.Ordinal);
 
@@ -492,6 +582,15 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
 
         internal string? NewResponse { get; set; }
 
+        /// <summary>What `rex ls --json` answers instead of the list built from <see cref="ExistingSessionId"/>.</summary>
+        internal string? SessionList { get; set; }
+
+        /// <summary>What `rex block ls -s S --json` answers for the Wall.</summary>
+        internal string WallBlocks { get; set; } = """{"blocks":[]}""";
+
+        /// <summary>When true, every `rex split` exits non-zero.</summary>
+        internal bool FailSplits { get; set; }
+
         internal Dictionary<string, string> InspectByBlock { get; } = new(StringComparer.Ordinal);
 
         /// <summary>The block ids `rex block ls -s S -w W --json` lists for window W.</summary>
@@ -507,19 +606,30 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
         {
             if (args.Contains("block", StringComparer.Ordinal))
             {
-                return ListWindowBlocks(args);
+                return args.Contains("-w", StringComparer.Ordinal) ? ListWindowBlocks(args) : new(ToolOutcome.Exited, 0, WallBlocks, string.Empty);
             }
 
             var body = ExistingSessionId is { } sid
                 ? $$"""{"sessions":[{"session_id":"{{sid}}","label":"brd-1-wall"}]}"""
                 : """{"sessions":[]}""";
-            return new(ToolOutcome.Exited, 0, body, string.Empty);
+            return new(ToolOutcome.Exited, 0, SessionList ?? body, string.Empty);
         }
 
         private ToolRun ListWindowBlocks(string[] args)
         {
             var ids = BlocksByWindow.GetValueOrDefault(args[Array.IndexOf(args, "-w") + 1]) ?? [];
             return new(ToolOutcome.Exited, 0, "{\"blocks\":[" + string.Join(',', ids.Select(static i => "{\"block_id\":\"" + i + "\"}")) + "]}", string.Empty);
+        }
+
+        private ToolRun Split()
+        {
+            if (FailSplits)
+            {
+                return new(ToolOutcome.Exited, 1, string.Empty, "no room");
+            }
+
+            _splits++;
+            return new(ToolOutcome.Exited, 0, string.Create(CultureInfo.InvariantCulture, $"{{\"block_ids\":[\"blk-{_splits}\"]}}"), string.Empty);
         }
 
         private bool IsFailedWindowMove(string[] args) =>
@@ -542,13 +652,12 @@ public sealed class DirectHorizontalRexWallSyncTests : IDisposable
 
             if (args.Contains("new", StringComparer.Ordinal))
             {
-                return new(ToolOutcome.Exited, 0, NewResponse ?? """{"session_id":"rex-wall-1","block_ids":["blk-0"]}""", string.Empty);
+                return new(ToolOutcome.Exited, 0, NewResponse ?? """{"session_id":"rex-wall-1","initial_windows":[{"window_id":"win-0","block_ids":["blk-0"]}]}""", string.Empty);
             }
 
             if (args.Contains("split", StringComparer.Ordinal))
             {
-                _splits++;
-                return new(ToolOutcome.Exited, 0, string.Create(CultureInfo.InvariantCulture, $"{{\"block_ids\":[\"blk-{_splits}\"]}}"), string.Empty);
+                return Split();
             }
 
             if (IsFailedWindowMove(args))

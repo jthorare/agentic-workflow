@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.NeedsYou;
 /// sent once and never retried; a refusal (decided elsewhere, voided, not found) shows as served, inline. When the row clears
 /// while the sheet is open the form is disabled and keeps its text.
 /// </summary>
-internal sealed partial class DecisionSheetViewModel(ISindriApi api, Func<Uri?> apiUrl, TimeProvider clock, DecisionSender sender, Platform.IClipboard? clipboard = null) : ObservableObject
+internal sealed partial class DecisionSheetViewModel(ISindriApi api, Func<Uri?> apiUrl, TimeProvider clock, DecisionSender sender, Platform.IClipboard? clipboard = null) : ObservableObject, ITypedSheet
 {
     private const string Conflict = "SND-ITEM-409";
     private const string DecidedElsewhere = "decided elsewhere";
@@ -274,4 +274,6 @@ internal sealed partial class DecisionSheetViewModel(ISindriApi api, Func<Uri?> 
         IsAnnouncing = true;
         Announcement = text;
     }
+
+    bool ITypedSheet.HoldsTypedText => IsAsking && !string.IsNullOrWhiteSpace(Note);
 }

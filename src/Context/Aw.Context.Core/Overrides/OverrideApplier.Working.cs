@@ -87,11 +87,11 @@ public static partial class OverrideApplier
         // As GraphSnapshot.Resolve: an alias names its target, and the first node with the key wins.
         private GraphNode? Resolve(NodeKey key)
         {
-            var target = Live(_aliasesByAlias, key.Value, _aliases).FirstOrDefault()?.Target.Value ?? key.Value;
-            return Live(_nodesByKey, target, _nodes).FirstOrDefault();
+            var target = First(_aliasesByAlias, key.Value, _aliases)?.Target.Value ?? key.Value;
+            return First(_nodesByKey, target, _nodes);
         }
 
-        private GraphEdge? FirstEdge(string link) => Live(EdgesByLink(), link, _edges).FirstOrDefault();
+        private GraphEdge? FirstEdge(string link) => First(EdgesByLink(), link, _edges);
 
         // A proposal's node is added unless its key resolves already; its parent edge comes with it when the parent resolves and fits.
         private bool Propose(MapOverride o)
@@ -172,9 +172,12 @@ public static partial class OverrideApplier
                 return false;
             }
 
-            foreach (var i in Slots(EdgesByLink(), link.Value).Where(i => ReferenceEquals(_edges[i], edge)))
+            foreach (var i in Slots(EdgesByLink(), link.Value))
             {
-                _edges[i] = o.Action == OverrideAction.Accept ? edge with { Provenance = Provenance.Human } : null;
+                if (ReferenceEquals(_edges[i], edge))
+                {
+                    _edges[i] = o.Action == OverrideAction.Accept ? edge with { Provenance = Provenance.Human } : null;
+                }
             }
 
             return true;
@@ -182,9 +185,12 @@ public static partial class OverrideApplier
 
         private bool Replace(GraphNode old, GraphNode next)
         {
-            foreach (var i in Slots(_nodesByKey, old.Key.Value).Where(i => ReferenceEquals(_nodes[i], old)))
+            foreach (var i in Slots(_nodesByKey, old.Key.Value))
             {
-                _nodes[i] = next;
+                if (ReferenceEquals(_nodes[i], old))
+                {
+                    _nodes[i] = next;
+                }
             }
 
             return true;
@@ -267,10 +273,6 @@ public static partial class OverrideApplier
         }
 
         private static List<int> Slots(Dictionary<string, List<int>> index, string key) => index.GetValueOrDefault(key) ?? [];
-
-        // The entries still in place under a key, in graph order.
-        private static IEnumerable<T> Live<T>(Dictionary<string, List<int>> index, string key, List<T?> items)
-            where T : class => Slots(index, key).Select(i => items[i]).OfType<T>();
 
         private static void Clear<T>(List<T?> items, List<int> slots)
             where T : class

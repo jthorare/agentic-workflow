@@ -51,6 +51,64 @@ public sealed class WorktreesPageViewModelTests
     }
 
     [Fact]
+    public async Task A_worktree_the_server_could_not_read_says_so_on_its_dirty_badge()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "slow", dirty: true) with { NotRead = true }, Wt.Tracked("wt_b", "edited", dirty: true));
+
+        var page = await Shown();
+
+        Assert.Equal(["Not read in time", "Uncommitted changes"], page.Rows.Select(static r => r.DirtyText), StringComparer.Ordinal);
+        Assert.Equal([true, true], page.Rows.Select(static r => r.IsDirty));
+        Assert.Contains("Not read in time", page.Rows[0].AccessibleName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_row_that_was_not_read_explains_itself_and_a_row_that_was_read_does_not()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "slow", dirty: true) with { NotRead = true }, Wt.Tracked("wt_b", "edited", dirty: true));
+
+        var page = await Shown();
+
+        Assert.Equal("Git took too long here. Sindri treats this worktree as having changes until it can read it.", page.Rows[0].DirtyTip);
+        Assert.Null(page.Rows[1].DirtyTip);
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(1, "1 worktree was not read in time. Sindri treats it as having changes.")]
+    [InlineData(2, "2 worktrees were not read in time. Sindri treats them as having changes.")]
+    public async Task The_page_says_once_how_many_worktrees_were_not_read(int unread, string line)
+    {
+        _server.SeedWorktrees([Wt.Tracked("wt_z", "read"), .. Enumerable.Range(0, unread).Select(static i => (char)('a' + i)).Select(static c => Wt.Tracked("wt_" + c, "slow/" + c, dirty: true) with { NotRead = true })]);
+
+        var page = await Shown();
+
+        Assert.Equal((line, unread > 0), (page.NotReadText, page.HasNotRead));
+    }
+
+    [Fact]
+    public async Task Try_again_says_it_is_reading_and_the_line_goes_when_every_worktree_was_read()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "slow", dirty: true) with { NotRead = true });
+        var page = await Shown();
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "slow"));
+        List<string> words = [];
+        page.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(page.RetryText), StringComparison.Ordinal))
+            {
+                words.Add(page.RetryText);
+            }
+        };
+
+        await page.Retry(Token);
+
+        Assert.Equal([Labels.ReadingWorktrees, Labels.TryAgain], words, StringComparer.Ordinal);
+        Assert.Equal((string.Empty, false), (page.NotReadText, page.HasNotRead));
+        Assert.False(Assert.Single(page.Rows).IsDirty);
+    }
+
+    [Fact]
     public async Task The_page_lists_tracked_worktrees_then_the_ones_nobody_tracks()
     {
         _server.SeedWorktrees(Wt.Tracked("wt_a", "boards/ui", dirty: true), Wt.Tracked("wt_b", "fix/done", reclaimable: true), Wt.Orphan("scratch"));
@@ -71,7 +129,7 @@ public sealed class WorktreesPageViewModelTests
 
         var row = Assert.Single((await Shown()).Rows);
 
-        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, PR open, 1.2 MB, /wt/boards/ui", row.AccessibleName);
+        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, PR open, 1.2 MB, /wt/boards/ui, 1 of 1", row.AccessibleName);
         Assert.Equal((true, "PR open", true, "1.2 MB"), (row.HasPr, row.PrText, row.HasSize, row.SizeText));
     }
 
@@ -182,6 +240,37 @@ public sealed class WorktreesPageViewModelTests
         await page.Refresh(_url, Token);
 
         Assert.Equal((1, false, true), (page.Rows.Count, page.IsFailed, page.ShowRetry));
+    }
+
+    [Fact]
+    public async Task A_read_keeps_the_row_of_each_tree_that_is_still_listed_in_the_order_served()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "one"), Wt.Tracked("wt_b", "two"), Wt.Tracked("wt_c", "three"), Wt.Orphan("scratch"));
+        var page = await Shown();
+        var (one, three, scratch) = (page.Rows[0], page.Rows[2], page.Rows[3]);
+
+        _server.SeedWorktrees(Wt.Tracked("wt_c", "three"), Wt.Tracked("wt_d", "four"), Wt.Tracked("wt_a", "one", dirty: true), Wt.Orphan("scratch"));
+        await page.Refresh(_url, Token);
+
+        Assert.Equal(["three", "four", "one", "scratch"], page.Rows.Select(static r => r.TitleText), StringComparer.Ordinal);
+        Assert.Equal([three, one, scratch], [page.Rows[0], page.Rows[2], page.Rows[3]]);
+        Assert.True(one.IsDirty);
+    }
+
+    [Fact]
+    public async Task A_kept_row_tells_its_view_only_when_the_tree_changed()
+    {
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "one"));
+        var page = await Shown();
+        var told = 0;
+        page.Rows[0].PropertyChanged += (_, _) => told++;
+
+        await page.Refresh(_url, Token);
+        Assert.Equal(0, told);
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "one", dirty: true));
+        await page.Refresh(_url, Token);
+
+        Assert.Equal(1, told);
     }
 
     [Fact]

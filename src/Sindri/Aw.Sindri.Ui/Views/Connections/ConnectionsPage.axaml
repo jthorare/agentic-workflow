@@ -21,7 +21,7 @@
           <TextBlock x:Name="ConnectionsHead" Classes="caption subtle" Text="{Binding Head}" AutomationProperties.AccessibilityView="Raw" />
         </Border>
       </StackPanel>
-      <Button x:Name="ConnectionsAdd" Grid.Column="1" Content="{Binding Text.Add}" Click="OnAdd" AutomationProperties.Name="{Binding Text.Add}" />
+      <Button x:Name="ConnectionsAdd" Classes="plain" Grid.Column="1" Content="{Binding Text.Add}" Click="OnAdd" AutomationProperties.Name="{Binding Text.Add}" />
     </Grid>
     <Border x:Name="ConnectionsPurposeName" AutomationProperties.Name="{Binding Text.Purpose}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
       <TextBlock Classes="body muted" Text="{Binding Text.Purpose}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
@@ -62,7 +62,7 @@
           <Border x:Name="ConnectionsFailedName" AutomationProperties.Name="{Binding FailedText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption quiet" Text="{Binding FailedText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
-          <Button x:Name="ConnectionsRetry" Content="{Binding Text.TryAgain}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.TryAgain}" />
+          <Button x:Name="ConnectionsRetry" Classes="plain" Content="{Binding Text.TryAgain}" Click="OnRetry" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.TryAgain}" />
         </StackPanel>
         <Border x:Name="ConnectionsEmptyName" Margin="16,8" IsVisible="{Binding IsEmpty}" AutomationProperties.Name="{Binding EmptyText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock x:Name="ConnectionsEmpty" Classes="caption quiet" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />

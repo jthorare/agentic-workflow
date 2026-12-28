@@ -10,6 +10,7 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
 | `timeout` | text | Required. How long the session may run before the node fails: `30m`, `2h`, `1d`, at most `48h`. A literal: a reference is refused. |
 | `agent` | text, optional | `claude-code`, `codex`, `antigravity` or `agy` (alias for `antigravity`). Default: the profile's `workflow.agent.target`. |
 | `connections` | list, optional | The connections the session may use, as for `run_agent`. |
+| `reportVersion` | number, optional | `1` reads the result's `report` object, for a run that ends with no pull request. |
 
 | Output | Type | Meaning |
 |---|---|---|
@@ -20,6 +21,8 @@ Runs one skill block (a `skills/<name>/block.yaml` Sindri loaded) as an agent se
 **Branches.** The node leaves by `out` whatever the outcome, and by the outcome's name. An edge `"output": "pass"` runs only when the skill said pass. An edge on a name the block doesn't map is `GRAPH-EDGE-002`.
 
 **The result.** At each turn end the session settles (30 s, no tool running), and the engine reads the skill's result file (`$AW_RESULT_FILE`). A finished result ends the node with its outcome and outputs. A result whose verdict the block doesn't map, or a missing or bad output, fails the node with `SND-SKILL-003` or `SND-SKILL-004`. A question, or a turn that ends with no result, records `launch.owner-waiting` (its text redacted) and the session waits for you; the idle sweep leaves it alone and the node's `timeout` still ends it. A session that ends with no finished result fails the node.
+
+**No pull request.** With `reportVersion: 1`, a `done` report ends the node with outcome `no_code` and takes no branch, so nothing after it runs; a board card stays where it is. `waiting`, `blocked` and `ready_local` reports are owner questions that carry the reason. A session that ends after asking fails `waiting: <question>`.
 
 **Inputs from outside.** A text input that reads a reference is fenced as untrusted and handed over only as `<run dir>/<key>.json`: the seed names the file, never the text. A path input that reads a reference must be one absolute path with no control character.
 

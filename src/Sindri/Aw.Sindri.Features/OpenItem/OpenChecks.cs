@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.CardTies;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
@@ -14,13 +15,14 @@ namespace Aw.Sindri.Features.OpenItem;
 /// <summary>
 /// What must hold before an open is recorded (UI spec E-1), in this order: the item exists and the caller may see it (404), it is still open and at the
 /// version the human saw (SND-ITEM-409), no request for it is in flight (SND-LAUNCH-008), and an attach or resume has a session to address
-/// (SND-LAUNCH-006). The launch in flight counts only while it is inside its 30 s deadline.
+/// (SND-LAUNCH-006). The launch in flight counts only while it is inside its 60 s deadline.
 /// </summary>
 /// <param name="items">Resolves the item by id or alias.</param>
 /// <param name="launches">The 'launches' view.</param>
 /// <param name="requests">The opens this process appended that the view hasn't shown yet, and the turn that serializes them.</param>
 /// <param name="clock">The time, for the in-flight window.</param>
-internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, OpenRequests requests, TimeProvider clock)
+/// <param name="cards">The board card the agent belongs to.</param>
+internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, OpenRequests requests, TimeProvider clock, LaunchCards cards)
 {
     /// <summary>Waits for this process's turn to check and record an open; dispose the result to give it up.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
@@ -59,16 +61,35 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
 
         if (history.Value.FirstOrDefault(row => LaunchRules.InFlight(row, clock.GetUtcNow())) is { } inFlight)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {inFlight.Id.Value} in progress (fix: wait for it to start or fail, about 30 s)");
+            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {inFlight.Id.Value} in progress (fix: wait for it to start or fail, about {(LaunchRules.Deadline + LaunchRules.StopGrace).TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
         }
 
         if (requests.Unseen(item.Id, history.Value) is { } unseen)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {unseen.Value} in progress (fix: wait for it to start or fail, about 30 s)");
+            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {unseen.Value} in progress (fix: wait for it to start or fail, about {(LaunchRules.Deadline + LaunchRules.StopGrace).TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
         }
 
         var session = SessionFor(request, history.Value);
-        return session.IsError ? session.Error : new OpenAdmission(item, session.Value);
+        if (session.IsError)
+        {
+            return session.Error;
+        }
+
+        var card = await CardFor(request.Mode, item, session.Value, cancellationToken).ConfigureAwait(false);
+        return card.IsError ? card.Error : new OpenAdmission(item, session.Value, card.Value);
+    }
+
+    // why: an attach starts no agent; an open starts one on the item, a resume goes on with the earlier launch's
+    private async ValueTask<Result<LaunchCard>> CardFor(LaunchMode mode, ItemRow item, LaunchRow? session, CancellationToken cancellationToken)
+    {
+        if (mode == LaunchMode.Open)
+        {
+            return await cards.Holding(item, cancellationToken).ConfigureAwait(false);
+        }
+
+        return mode == LaunchMode.Resume && session is not null
+            ? await cards.OfLaunch(session, cancellationToken).ConfigureAwait(false)
+            : Results.Success(new LaunchCard(Card: null, Known: false));
     }
 
     private static Error? Refusal(ItemRow item, long seenVersion)

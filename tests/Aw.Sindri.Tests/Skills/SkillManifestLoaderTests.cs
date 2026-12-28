@@ -185,4 +185,27 @@ public sealed class SkillManifestLoaderTests
         Assert.Equal(["fact:prChampionPr", "fact:prChampionSummary", "fact:prChampionHeadSha"], champion.Descriptor.Outputs.Select(static o => o.Fact.Value), StringComparer.Ordinal);
         Assert.Equal(["blocked", "closed", "heldAsDraft", "mergeReady", "merged", "timeout", "waitingOnCi"], champion.Descriptor.Outcomes.Select(static o => o.Value).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
+
+    [Theory]
+    [InlineData(null, "/prChampion 12")]
+    [InlineData("", "/prChampion 12")]
+    [InlineData("--ready", "/prChampion 12 --ready")]
+    public void Pr_champion_passes_ready_only_when_the_caller_asks(string? ready, string seed)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AgenticWorkflow.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var champion = SkillManifestLoader.Load(Path.Combine(dir.FullName, "skills")).Loaded.Single(static b => string.Equals(b.Manifest.Name, "pr-champion", StringComparison.Ordinal));
+        var inputs = new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "12" };
+        if (ready is not null)
+        {
+            inputs["ready"] = ready;
+        }
+
+        Assert.Equal(seed, SkillSeed.Render(new SkillLaunch(champion.Skill, SkillTarget.ClaudeCode, champion.Manifest, inputs), "/run"));
+    }
 }

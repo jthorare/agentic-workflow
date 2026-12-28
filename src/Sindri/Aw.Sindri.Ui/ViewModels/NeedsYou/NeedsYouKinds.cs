@@ -16,11 +16,20 @@ internal static class NeedsYouKinds
     /// <summary>A failure: a row's kind.</summary>
     internal const string Failure = "failure";
 
+    /// <summary>A lost agent that reports again: a row's kind (its fallback chip).</summary>
+    internal const string AgentBack = "agent-back";
+
     /// <summary>A workflow's note: a row's kind. Its MarkWorkflowRunSeen action reads "Dismiss" (issue 5368).</summary>
     internal const string Note = "workflow-notify";
 
+    /// <summary>A failed workflow run: a row's kind. The app heads these by workflow.</summary>
+    internal const string RunFailed = "run-failed";
+
     /// <summary>A workflow's question: a row's kind. A click opens the row itself, never its served route (issue 5368).</summary>
     internal const string Question = "question";
+
+    /// <summary>A card's agent that waits for an answer: a row's kind. Its chip says ASKS.</summary>
+    internal const string AgentAsks = "agent-asks";
 
     /// <summary>The kinds of row a server from before the recipe engine went still sends (a desk task, a parked run, a skill wait, a changed recipe): the app does not show them.</summary>
     internal static readonly string[] Retired = ["desk", "park", "skillWaiting", "recipe"];

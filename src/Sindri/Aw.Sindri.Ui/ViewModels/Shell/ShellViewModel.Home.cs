@@ -11,6 +11,9 @@ internal sealed partial class ShellViewModel
     /// <summary>Home's Needs-you list.</summary>
     public NeedsYouViewModel NeedsYou { get; }
 
+    /// <summary>The workflows' plain notices, apart from what needs an answer.</summary>
+    public NoticesViewModel Notices { get; }
+
     /// <summary>The decision sheet.</summary>
     public DecisionSheetViewModel Decision { get; }
 
@@ -21,13 +24,13 @@ internal sealed partial class ShellViewModel
     public bool IsDecisionSheet => SheetLink?.Kind == DeepLinkKind.Decision;
 
     /// <summary>True when Home's selected Needs-you row is the one whose sheet is open.</summary>
-    internal bool IsSelectedNeedsYouRowOpen => IsHome && NeedsYou.SelectedId is { } id && string.Equals(NeedsYou.SheetRowId, id, StringComparison.Ordinal);
+    internal bool IsSelectedNeedsYouRowOpen => IsHome && IsSheetOpen && NeedsYou.SelectedId is { } id && string.Equals(NeedsYou.SheetRowId, id, StringComparison.Ordinal);
 
     /// <summary>True when the selected row (a queue row or a Needs-you row) is the one whose sheet is open.</summary>
     internal bool IsSelectedSheetOpen => IsSelectedRowOpen || IsSelectedNeedsYouRowOpen;
 
-    /// <summary>Marks every current row seen (Shift+A from anywhere but a text field).</summary>
-    internal void MarkAllSeen() => NeedsYou.MarkAllSeen();
+    /// <summary>Takes the word "new" off the rows on screen (Shift+A from anywhere but a text field): in the inbox all of them, else the ones Home shows.</summary>
+    internal void MarkAllSeen() => NeedsYou.MarkAllSeen(everyRow: IsNeedsYouInbox);
 
     // The list shows the rows the Home filter lets through (G D: the decisions); the attention summary always counts them all.
     private void UpdateNeedsYou()
@@ -37,6 +40,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
+        Notices.Update(feed.Notices);
         NeedsYou.Update(feed, ShownOnHome);   // the inbox lists every row, whatever Home's filter says (see ShownOnHome)
         FollowDecision();
     }
@@ -44,7 +48,8 @@ internal sealed partial class ShellViewModel
     // Everything the Needs-you list needs once it and the decision sheet exist (ShellViewModel's constructor calls this one line).
     private void InitNeedsYou(IClipboard clipboard)
     {
-        Health.Follow(ReadNeedsYou);
+        Health.FollowOnBeat(ReadNeedsYou);   // why: an agent answered in its terminal writes no event (issue 6878)
+        NeedsYou.SheetIsSeen = () => IsSheetOpen;
         NeedsYou.SheetRequested += (_, e) => OpenNeedsYouRow(e.RowId);
         NeedsYou.ActionRequested += (_, e) => Decide(e);
         Decision.Refused += (_, _) => Navigate(new DeepLink(DeepLinkKind.Decision, Decision.DecisionId));
@@ -72,6 +77,12 @@ internal sealed partial class ShellViewModel
         if (NeedsYou.Row(rowId) is not { } row)
         {
             return "";
+        }
+
+        // why: the sheet's one form takes this row's decision, which would reset the note typed for the one it shows
+        if (!Decision.Shows(row.Id) && IsDecisionSheet && KeepsTypedSheet())
+        {
+            return Labels.SheetHoldsText;
         }
 
         Decision.Show(row);
@@ -159,14 +170,9 @@ internal sealed partial class ShellViewModel
 
     private bool OpenRouteOf(string? rowId)
     {
-        if (rowId is null || NeedsYou.Row(rowId) is not { RouteLink: { } link } row || link.Kind == DeepLinkKind.NeedsYou)
+        if (rowId is null || NeedsYou.Row(rowId)?.RouteLink is not { } link || link.Kind == DeepLinkKind.NeedsYou)
         {
             return false;
-        }
-
-        if (string.Equals(row.Entry.Kind, NeedsYouKinds.Question, StringComparison.Ordinal))
-        {
-            return false;   // why: a workflow's question is answered from its row, which says what is asked and the 'sindri answer' command; its route, the run page, has neither (#5368)
         }
 
         Navigate(link);

@@ -151,7 +151,7 @@ public sealed class WorktreeSweeper(WorktreeInspector inspector, RepoCommands re
             return refusedMove;
         }
 
-        var removed = await repo.Git(team.Repo, "worktree", "remove", moved).ConfigureAwait(false);
+        var removed = await repo.Git(team.Repo, "-c", "status.showUntrackedFiles=all", "worktree", "remove", moved).ConfigureAwait(false);
         return removed.IsError ? report with { Decision = WorktreeDecision.Kept, Reasons = [RefusedPrefix + removed.Error.Message.ReplaceLineEndings(" ") + " (left at " + moved + ")"] } : null;
     }
 

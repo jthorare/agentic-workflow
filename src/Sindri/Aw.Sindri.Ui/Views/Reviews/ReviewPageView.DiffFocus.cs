@@ -47,7 +47,7 @@ internal sealed partial class ReviewPageView
 
     private void KeepDiffFocus()
     {
-        if (this.FindControl<ItemsControl>("ReviewDiffRows") is not { } rows || Page?.Focus is not { } focus || !IsDiffRegion(focus.Region) || !IsDiffFocusLost(rows))
+        if (this.FindControl<ItemsControl>("ReviewDiffRows") is not { } rows || Page?.Seen is not { } focus || !IsDiffRegion(focus.Region) || !IsDiffFocusLost(rows))
         {
             return;
         }

@@ -1,6 +1,5 @@
 using System.Net;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.ApiGoldens;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 

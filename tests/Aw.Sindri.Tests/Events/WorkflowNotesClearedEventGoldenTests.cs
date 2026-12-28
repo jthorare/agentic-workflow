@@ -30,7 +30,7 @@ public sealed class WorkflowNotesClearedEventGoldenTests
 
         Assert.True(entry.Public);
         Assert.Equal(typeof(WorkflowNotesClearedPublic), entry.PublicPayload);
-        Assert.Equal("workflow.notes.cleared:<run id>:<note sequence>", entry.KeyShape);
+        Assert.Equal("workflow.notes.cleared:<run id>:<note sequence>[:<selection hash>]", entry.KeyShape);
         Assert.Equal([ApiViews.NeedsYou], entry.Invalidates, StringComparer.Ordinal);
     }
 

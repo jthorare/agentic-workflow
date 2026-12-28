@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox.Credentials;
 
@@ -7,6 +8,7 @@ namespace Aw.Sindri.Core.Sandbox.Plan;
 internal static class PlanMounts
 {
     private const long MaskBytes = 1024 * 1024;
+    private static readonly string[] _toolkitSubdirs = ["skills", "config", "schemas", "scripts", "docs"];
 
     private static readonly PlanMount[] _homeDefaults =
     [
@@ -43,6 +45,7 @@ internal static class PlanMounts
         AddLaunchFiles(m, c);
         AddSkillState(m, c);
         AddResourceState(m, c);
+        AddAttachments(m, c);
         AddWritable(m, c);
         m.AddRange(c.OwnerDenied().Select(d => new PlanMount(d.Path, PlanMountKind.Deny, Reason: d.Reason)));
         return m;
@@ -51,6 +54,8 @@ internal static class PlanMounts
     private static void AddHomeAllow(List<PlanMount> m, PlanContext c)
     {
         m.AddRange(_homeDefaults.Select(d => d with { Path = $"{c.Home}/{d.Path}", Optional = true }));
+        var playwright = c.Request.Host.IsMacOs ? "Library/Caches/ms-playwright" : ".cache/ms-playwright";
+        m.Add(new PlanMount($"{c.Home}/{playwright}", PlanMountKind.ReadOnly, Reason: "Playwright browsers for ui-evidence", Optional: true));
         IEnumerable<HomeAllowEntry> declared = [.. c.Request.Settings?.Fs?.HomeAllow ?? [], .. c.Repo.HomeAllow ?? []];
         m.AddRange(declared.Select(e => new PlanMount($"{c.Home}/{e.Path}", e.Mode == MountMode.ReadWrite ? PlanMountKind.ReadWrite : PlanMountKind.ReadOnly, Reason: "allowed by the profile", Optional: true)));
         m.AddRange((c.Repo.CachePaths ?? []).Select(p => new PlanMount($"{c.Home}/{p}", PlanMountKind.ReadWrite, Reason: "a cache path this repo declares", Optional: true)));
@@ -142,6 +147,10 @@ internal static class PlanMounts
             m.Add(new PlanMount(c.StateDir + "/bin/cs/current", PlanMountKind.ReadOnly, c.Request.Host.CsBinDir, Reason: "the wrappers exec into 'current': resolved to the stamp at plan time"));
         }
 
+        // why: pinned host tool binaries (temporal, temporal-test-server, tla2tools, vale) live under $AW_STATE_DIR/cache/bin;
+        // mounting them read-only lets local fixture/dev-server runs (ui-evidence, sindri-prove.sh) start Temporal without exposing other cache dirs.
+        m.Add(new PlanMount(c.StateDir + "/cache/bin", PlanMountKind.ReadOnly, Reason: "pinned host binaries (temporal, tla2tools, vale)", Optional: true) { ResolveRealPath = true });
+
         var dotnet = c.Request.Host.Environment.TryGetValue("DOTNET_ROOT", out var root) ? root : string.Empty;
         if (dotnet.Length > 0 && !string.Equals(dotnet, c.Home + "/.dotnet", StringComparison.Ordinal))
         {
@@ -190,9 +199,17 @@ internal static class PlanMounts
         m.Add(new PlanMount(c.RunArea + "/sandbox-plan.json", PlanMountKind.ReadOnly, Reason: "the value-free summary 'sandbox explain' reads"));
     }
 
-    // A skill block's AW_DIR is the repo's folder of skill results and plans, and bugfix-state keeps its own folder for the same repo beside the others (S-0 item 7); both are made, never skipped.
+    // A skill's state folders (SkillLaunchEnv.StateFoldersOf, the list its result paths are checked against) are made, never skipped.
     private static void AddSkillState(List<PlanMount> m, PlanContext c)
     {
+        if (c.ToolkitFolder is { } toolkit)
+        {
+            foreach (var sub in _toolkitSubdirs)
+            {
+                Beneath(m, new PlanMount($"{toolkit}/{sub}", PlanMountKind.ReadOnly, Reason: "the toolkit checkout ($AW_TOOLKIT), read-only for skill scripts and preambles", Optional: true) { ResolveRealPath = true });
+            }
+        }
+
         if (c.Request.SkillTrialDirectory is { } trial)
         {
             Beneath(m, new PlanMount(trial.TrimEnd('/'), PlanMountKind.ReadOnly, Reason: "the trial's --skills folder"));   // why: the home is an empty tmpfs, so a folder under it is invisible until it is mounted
@@ -203,8 +220,10 @@ internal static class PlanMounts
             return;
         }
 
-        Beneath(m, new PlanMount(directory, PlanMountKind.ReadWrite, Reason: "the skill's results and plans for this repo ($AW_DIR)"));
-        Beneath(m, new PlanMount($"{c.StateDir}/bugfix/{directory[(directory.LastIndexOf('/') + 1)..]}", PlanMountKind.ReadWrite, Reason: "bugfix-state's own folder for this repo"));
+        foreach (var (path, reason) in SkillLaunchEnv.StateFoldersOf(directory, c.StateDir))
+        {
+            Beneath(m, new PlanMount(path, PlanMountKind.ReadWrite, Reason: reason));
+        }
     }
 
     // PR 14: the owner's resource folder, read-write at its own path. Like the skill folders it goes above the masks over its parent (a resource lives under Sindri's home).
@@ -213,6 +232,15 @@ internal static class PlanMounts
         foreach (var resource in c.Request.ResourceMounts ?? [])
         {
             Beneath(m, new PlanMount(resource.HostPath.TrimEnd('/'), PlanMountKind.State, Reason: $"the {resource.Name} folder of this run's owner"));
+        }
+    }
+
+    // Like the resource folders it goes above the mask over Sindri's home, so this one folder shows and every other owner's stays hidden.
+    private static void AddAttachments(List<PlanMount> m, PlanContext c)
+    {
+        if (c.Request.Attachments is { } folder)
+        {
+            Beneath(m, new PlanMount(folder.TrimEnd('/'), PlanMountKind.ReadOnly, Reason: "the files a person gave this agent", Optional: true));
         }
     }
 
@@ -230,6 +258,11 @@ internal static class PlanMounts
         var paths = c.Request.Paths;
         m.Add(new PlanMount(paths.RunDirectory, PlanMountKind.ReadWrite, Reason: "the Step's outputs"));
         m.Add(new PlanMount(paths.GitCommonDir, PlanMountKind.ReadOnly, Reason: "the git directory: config, hooks, packed-refs, tags and other runs' refs stay read-only"));   // why: PlanChecks proved it is a clean path inside the repo
+        if (paths.Worktree is { } nestedWt && nestedWt.StartsWith(paths.Repo + "/", StringComparison.Ordinal))
+        {
+            // why: when a worktree sits inside the main repo (e.g. <repo>/.claude/worktrees/...), Codex walks up from cwd to read <repo>/.codex/config.toml and fails with EPERM if ancestor metadata is visible but .codex is denied
+            m.Add(new PlanMount(paths.Repo + "/.codex", PlanMountKind.ReadOnly, Reason: "the repo's project .codex config, read-only for nested worktrees", Optional: true));
+        }
 
         if (c.WritablePath is not { } worktree)
         {

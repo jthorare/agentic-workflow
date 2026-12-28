@@ -16,12 +16,24 @@ internal sealed partial class SindriApiClient
         Call<ReviewLoginSaved>(api, HttpMethod.Post, ReviewRoutes.Login, cancellationToken, new CallOptions(Content: AwJson.Serialize(save, Json)));
 
     /// <inheritdoc />
+    public Task<Result<ReadPullsSaved>> ReadPulls(Uri api, ReadPullsSend send, CancellationToken cancellationToken) =>
+        Call<ReadPullsSaved>(api, HttpMethod.Post, ReviewRoutes.Repos, cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
+
+    /// <inheritdoc />
     public Task<Result<LibraryView>> Library(Uri api, CancellationToken cancellationToken) =>
         Get<LibraryView>(api, ReviewRoutes.Library, cancellationToken, view: true);
 
     /// <inheritdoc />
-    public Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, CancellationToken cancellationToken) =>
-        Get<ReviewPage>(api, ReviewRoutes.Page(repo, number), cancellationToken, view: true);
+    public Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, bool cached, CancellationToken cancellationToken) =>
+        Get<ReviewPage>(api, ReviewRoutes.Page(repo, number) + (cached ? "?cached=true" : string.Empty), cancellationToken, view: true);
+
+    /// <inheritdoc />
+    public Task<Result<ReviewActionRan>> RunReviewAction(Uri api, string repo, int number, ReviewActionSend send, CancellationToken cancellationToken) =>
+        Call<ReviewActionRan>(api, HttpMethod.Post, ReviewRoutes.Action(repo, number), cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
+
+    /// <inheritdoc />
+    public Task<Result<ReviewFindingPosted>> PostReviewFinding(Uri api, string repo, int number, ReviewFindingSend send, CancellationToken cancellationToken) =>
+        Call<ReviewFindingPosted>(api, HttpMethod.Post, ReviewRoutes.Comment(repo, number), cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
 
     /// <inheritdoc />
     public Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken) =>

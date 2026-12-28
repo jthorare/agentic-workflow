@@ -120,6 +120,9 @@ public static partial class SindriErrors
     /// <summary>SND-GRAPH-131: a node reads a field of a node that failed and continued (onFailure 'continue'); the reader fails instead of reading nothing.</summary>
     public static readonly ErrorDefinition GraphReferenceToContinuedFailure = new("SND-GRAPH-131", ErrorKind.Invalid, "A reference reads a node that failed and continued");
 
+    /// <summary>SND-GRAPH-136: an ended step can't be continued: it was not interrupted, lost or idle, its session may still run, or the host can't say.</summary>
+    public static readonly ErrorDefinition GraphContinueRefused = new("SND-GRAPH-136", ErrorKind.Conflict, "That step can't be continued");
+
     /// <summary>SND-GRAPH-134: a runs read's filter can't be read (an unknown status, a time that is not an ISO-8601 instant, 'since' after 'until', or a 'before' run of another workflow); #4334.</summary>
     public static readonly ErrorDefinition GraphRunsFilterInvalid = new("SND-GRAPH-134", ErrorKind.Invalid, "That runs filter can't be read");
 
@@ -152,4 +155,13 @@ public static partial class SindriErrors
 
     /// <summary>SND-GRAPH-146: exact-once workflow resume is turned off (AW_SINDRI_NO_WORKFLOW_RESUME=1); existing cards, decisions and history are untouched (issue 5252).</summary>
     public static readonly ErrorDefinition GraphResumeDisabled = new("SND-GRAPH-146", ErrorKind.Unavailable, "Workflow resume is turned off by AW_SINDRI_NO_WORKFLOW_RESUME=1");
+
+    /// <summary>SND-GRAPH-147: a workflow_call gave a request id that already started a run of another workflow or with other inputs (issue 6774).</summary>
+    public static readonly ErrorDefinition GraphRequestIdReused = new("SND-GRAPH-147", ErrorKind.Conflict, "That requestId already belongs to another call");
+
+    /// <summary>SND-GRAPH-148: the inputs of a workflow_call do not match what the workflow declares (issue 6774).</summary>
+    public static readonly ErrorDefinition GraphInputsRefused = new("SND-GRAPH-148", ErrorKind.Invalid, "Those inputs are not what the workflow takes");
+
+    /// <summary>SND-GRAPH-149: a workflow_call found its one-per-workflow workflow busy, so no run was started (issue 6774).</summary>
+    public static readonly ErrorDefinition GraphRunBusy = new("SND-GRAPH-149", ErrorKind.Conflict, "That workflow is busy with another run; nothing was started");
 }

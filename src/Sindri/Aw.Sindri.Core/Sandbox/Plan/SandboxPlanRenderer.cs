@@ -112,7 +112,7 @@ public static partial class SandboxPlanRenderer
         var wall = l.Wall is { } w ? SandboxUnits.FormatDuration(w) : "none";
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"memory {SandboxUnits.FormatSize(l.MemoryMaxBytes)} (slowed at {SandboxUnits.FormatSize(l.MemoryHighBytes)}), cpu {l.CpuQuotaPercent}%, processes {l.TasksMax}, sessions {l.Sessions}{home}, time {wall}");
+            $"memory {SandboxUnits.FormatSize(l.MemoryMaxBytes)} (slowed at {SandboxUnits.FormatSize(l.MemoryHighBytes)}), cpu {l.CpuQuotaPercent}%, processes {l.TasksMax}{home}, time {wall}");
     }
 
     private static string ExplainPath(SandboxPlan plan, string query)
@@ -214,9 +214,9 @@ public static partial class SandboxPlanRenderer
             return string.Equals(command, prefix, StringComparison.Ordinal) || command.StartsWith(prefix + " ", StringComparison.Ordinal);
         }
 
-        return Regex.IsMatch(command, "^" + Regex.Escape(pattern).Replace("\\*", ".*", StringComparison.Ordinal) + "\\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+        return Regex.IsMatch(command, "^" + Regex.Escape(pattern).Replace("\\*", ".*", StringComparison.Ordinal) + "\\z", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromSeconds(1));
     }
 
-    [GeneratedRegex("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
+    [GeneratedRegex("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HostShape { get; }
 }

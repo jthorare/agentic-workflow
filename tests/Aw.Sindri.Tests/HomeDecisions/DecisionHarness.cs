@@ -11,6 +11,7 @@ using Aw.Sindri.Features.HomeDecisions;
 using Aw.Sindri.Infrastructure.Views;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Boards;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.HomeDecisions;
@@ -43,15 +44,17 @@ internal sealed class DecisionHarness
 
     internal FakeGraphRunAnswerer Answerer { get; } = new();
 
+    internal FakeMetaOwnerAnswerer MetaAnswers { get; } = new();
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     internal DecisionAsks Asks() => new(Views.Views, Slice.Store, Runs, Slice.Events, new PassThroughScrubber(), Slice.Clock);
 
     internal ActOnDecisionService Acts() => new(
-        new SqliteHomeView(Views.Views), Asks(), Delivery(), new DecisionMarks(Slice.Store, Slice.Held, Slice.Events, new HomeRowWriter(Slice.Store, Slice.Events), Slice.Clock),
-        new PassThroughScrubber(), Slice.Callers, Slice.Clock);
+        new SqliteHomeView(Views.Views), Asks(), new CallerAnswers(Delivery(), Slice.Callers, Views.Views), new DecisionMarks(Slice.Store, Slice.Held, Slice.Events, new HomeRowWriter(Slice.Store, Slice.Events), new PassThroughScrubber(), Slice.Clock),
+        new MetaQuestionWriteBack(MetaAnswers, Slice.Callers), Slice.Callers, Slice.Clock);
 
-    internal QuestionDelivery Delivery() => new(Runs, new QuestionAsks(Views.Views, Slice.Store, Slice.Events), Answerer, Slice.Store, Slice.Held, Slice.Events, new PassThroughScrubber());
+    internal QuestionDelivery Delivery() => new(Runs, new QuestionAsks(Views.Views, Slice.Store, Slice.Events), new AnswerRoutes(Answerer, new NoCardReplies()), Slice.Store, Slice.Held, Slice.Events, new PassThroughScrubber());
 
     /// <summary>The question a test asks: a choice with a recommendation, or a free question when <paramref name="free"/>.</summary>
     internal static WorkflowQuestionPayload Question(bool free = false, DateTimeOffset? until = null) =>

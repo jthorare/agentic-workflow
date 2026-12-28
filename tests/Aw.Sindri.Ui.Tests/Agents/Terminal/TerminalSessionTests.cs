@@ -23,6 +23,35 @@ public sealed class TerminalSessionTests
     }
 
     [Fact]
+    public async Task The_latency_log_holds_nothing_that_was_typed_or_shown()
+    {
+        const string Marker = "zqx9marker";
+        List<string> lines = [];
+        var probe = new TerminalLatency(TimeProvider.System, lines.Add);
+        var (f, socket, _, _) = Make();
+        socket.Script = [.. FakeTerminalConnector.FixtureOut().Select(static m => m.Replace("\"rows\":[", "\"rows\":[\"" + Marker + "\",", StringComparison.Ordinal))];
+        TerminalSession? session = null;
+        var typed = false;
+        session = new TerminalSession(socket, f.View, grid =>
+        {
+            probe.Painted(grid, static () => "Surface");
+            if (!typed)
+            {
+                typed = true;
+                _ = session?.SendKey(Marker, Marker, Token);
+                _ = session?.SendPaste(Marker, Token);
+            }
+        })
+        { Latency = probe };
+
+        await session.Run(new TerminalOpen(_api, "claude-code", "ideas", 120, 36), Token);
+
+        var line = Assert.Single(lines);
+        Assert.DoesNotContain(Marker, line, StringComparison.Ordinal);
+        Assert.StartsWith("1 Surface ", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Replaying_the_fixture_attaches_draws_every_frame_and_ends_reconnecting_on_1001()
     {
         var (f, socket, session, drawn) = Make();

@@ -1,0 +1,28 @@
+# The walk through the phone app (scripts/mac/job.sh, WALK=1). One step a line, on made-up data; no real computer is needed.
+#   screen NAME     open the app anew on that AW_PHONE_FIXTURE screen
+#   click TEXT      press what shows exactly that text         wait NAME   wait for the field with that name
+#   see TEXT        wait for text that contains TEXT           type FIELD=VALUE
+#   shot NAME       a picture: shots/walk-NAME.png
+screen 1-computers
+see Add computer
+shot computers
+click Add computer
+wait Host
+type Host=devbox.example
+type User=someone
+shot add-computer
+screen 3-fingerprint
+see It matches
+shot fingerprint
+screen 5.3-unreachable
+wait Computers
+shot failure
+screen L3-lock-settings
+wait Lock Sindri
+shot lock-settings
+screen L1-locked
+see Use passcode
+shot locked
+screen 6-home
+shot home
+# Boards and Needs You join here once the app has them.

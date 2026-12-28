@@ -1,7 +1,9 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
@@ -13,12 +15,18 @@ namespace Aw.Sindri.Features.BindAgent;
 /// real tracker title (<see cref="IIssueTitleLookup"/>), the explicit <c lang="text">--title</c>, or a clean
 /// tracker key fallback ('Issue #5430' / 'Issue FRN-8949') — never an agent harness title.
 /// </summary>
-internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards, ISessionSnapshot snapshot, IIssueTitleLookup? issueLookup = null)
+internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards, ICardAutomationGate gate, ISessionSnapshot snapshot, IIssueTitleLookup? issueLookup = null, IApprovedProfile? approvals = null, IRepoOrigins? origins = null)
 {
     internal async ValueTask<BoardCardId?> ResolveOrCreateAsync(BindCardLookup lookup, CancellationToken cancellationToken)
     {
         var boardsResult = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
-        if (boardsResult.IsError || boardsResult.Value.Count == 0)
+        if (boardsResult.IsError)
+        {
+            return null;
+        }
+
+        var activeBoards = boardsResult.Value.Where(static b => !b.Archived && b.Assignee is null).ToList();
+        if (activeBoards.Count == 0)
         {
             return null;
         }
@@ -30,13 +38,13 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
         }
 
         var repo = ResolveRepo(lookup.Caller, lookup.Session);
-        var matchingBoards = MatchingBoards(boardsResult.Value, repo);
-        if (FindExistingCard(cardsResult.Value, matchingBoards, lookup.IssueKey) is { } existing)
+        var matchingBoards = MatchingBoards(activeBoards, repo, await BoardRepoClones.Repos(approvals, cancellationToken).ConfigureAwait(false));
+        if (FindExistingCard(cardsResult.Value, matchingBoards, activeBoards, lookup.IssueKey) is { } existing)
         {
             return existing.Id;
         }
 
-        var targetBoard = PickBoard(matchingBoards, boardsResult.Value);
+        var targetBoard = PickBoard(matchingBoards, activeBoards);
         if (targetBoard is null)
         {
             return null;
@@ -44,7 +52,10 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
 
         var (title, source) = await ResolveIssueMetadataAsync(lookup.IssueKey, lookup.ExplicitTitle, cancellationToken).ConfigureAwait(false);
         var column = ResolveInProgressColumn(targetBoard.Columns);
-        var written = await cards.Upsert(new BoardCardUpsert(targetBoard.Id, source, title, lookup.IssueKey, column, lookup.PrimaryPr), cancellationToken).ConfigureAwait(false);
+        var upsert = new BoardCardUpsert(targetBoard.Id, source, title, lookup.IssueKey, column, lookup.PrimaryPr);
+        // why: the lock a sync adds this issue's card under, so the two can't both find no card and add one each
+        var key = BoardCardIds.For(targetBoard.Id, BoardCardIds.OfIssueKey(lookup.IssueKey));
+        var written = await gate.Owner(key, ct => cards.Upsert(upsert, ct), cancellationToken).ConfigureAwait(false);
         return written.IsSuccess ? written.Value.Card.Id : null;
     }
 
@@ -59,35 +70,23 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
         return observed?.Repo?.Value;
     }
 
-    private static List<BoardRow> MatchingBoards(IReadOnlyList<BoardRow> boards, string? repo) =>
-        string.IsNullOrWhiteSpace(repo)
-            ? []
-            : [.. boards.Where(b => b.Repo is { Length: > 0 } r && MatchesRepo(repo, r))];
-
-    private static bool MatchesRepo(string sessionRepo, string boardRepo)
-    {
-        if (string.Equals(sessionRepo, boardRepo, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        var slash = boardRepo.LastIndexOf('/');
-        return slash >= 0 && slash < boardRepo.Length - 1
-            && string.Equals(sessionRepo, boardRepo[(slash + 1)..], StringComparison.OrdinalIgnoreCase);
-    }
+    private List<BoardRow> MatchingBoards(IReadOnlyList<BoardRow> boards, string? repo, IReadOnlyList<RepoEntry> repos) =>
+        [.. boards.Where(b => b.Repo is { Length: > 0 } r && BoardSessionScope.MatchesRepo(repo, r, BoardRepoClones.Of(r, repos, origins)))];
 
     private static string ResolveInProgressColumn(IReadOnlyList<string> columns) =>
         columns.FirstOrDefault(static c => string.Equals(c, BoardSessionOnlyCard.InProgress, StringComparison.OrdinalIgnoreCase))
         ?? (columns.Count > 0 ? columns[0] : BoardSessionOnlyCard.InProgress);
 
-    private static BoardCardRow? FindExistingCard(IReadOnlyList<BoardCardRow> cards, List<BoardRow> preferredBoards, string issueKey)
+    private static BoardCardRow? FindExistingCard(IReadOnlyList<BoardCardRow> cards, List<BoardRow> preferredBoards, List<BoardRow> activeBoards, string issueKey)
     {
+        var activeIds = activeBoards.Select(static b => b.Id).ToHashSet();
         var preferredIds = preferredBoards.Select(static b => b.Id).ToHashSet();
-        var matches = cards.Where(c => !c.Archived && !string.IsNullOrWhiteSpace(c.IssueKey) && string.Equals(c.IssueKey.Trim(), issueKey, StringComparison.OrdinalIgnoreCase)).ToList();
-        return matches.FirstOrDefault(c => preferredIds.Contains(c.Board)) ?? matches.FirstOrDefault();
+        // why: a removed card still stands for its issue, so a bind doesn't make a second one; a card on the board wins over it
+        var matches = cards.Where(c => (!c.Archived || c.Removed) && activeIds.Contains(c.Board) && !string.IsNullOrWhiteSpace(c.IssueKey) && string.Equals(c.IssueKey.Trim(), issueKey, StringComparison.OrdinalIgnoreCase)).ToList();
+        return matches.OrderBy(static c => c.Removed).ThenBy(c => preferredIds.Contains(c.Board) ? 0 : 1).FirstOrDefault();
     }
 
-    private static BoardRow? PickBoard(List<BoardRow> matchingBoards, IReadOnlyList<BoardRow> allBoards)
+    private static BoardRow? PickBoard(List<BoardRow> matchingBoards, List<BoardRow> allBoards)
     {
         if (matchingBoards.Count > 0)
         {
@@ -105,7 +104,7 @@ internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards
             return (found.Title, found.Source);
         }
 
-        var localSource = BoardCardIds.Local("issue:" + issueKey.ToUpperInvariant());
+        var localSource = BoardCardIds.OfIssueKey(issueKey);
         return !string.IsNullOrWhiteSpace(explicitTitle)
             ? (explicitTitle.Trim(), localSource)
             : (FallbackIssueTitle(issueKey), localSource);

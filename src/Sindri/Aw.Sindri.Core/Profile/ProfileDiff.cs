@@ -52,7 +52,7 @@ public static partial class ProfileDiff
             values[key] = value;
         }
 
-        foreach (var (key, value) in SandboxDiff.Keys(p.Sandbox).Concat(PrReviewDiff.Keys(p.Review)).Concat(TodoDiff.Keys(p.Todo)).Concat(WorktreeDiff.Keys(p.Worktrees)).Concat(BoardsDiff.Keys(p.Boards)).Concat(DigestDiff.Keys(p.Digest)))
+        foreach (var (key, value) in SandboxDiff.Keys(p.Sandbox).Concat(PrReviewDiff.Keys(p.Review)).Concat(TodoDiff.Keys(p.Todo)).Concat(WorktreeDiff.Keys(p.Worktrees)).Concat(BoardsDiff.Keys(p.Boards)).Concat(DigestDiff.Keys(p.Digest)).Concat(McpDiff.Keys(p.Mcp)).Concat(HarnessDiff.Keys(p.Harness)).Concat(RemoteDiff.Keys(p.Remote)).Concat(NotificationDiff.Keys(p.Notifications)))
         {
             values[key] = value;
         }
@@ -86,6 +86,19 @@ public static partial class ProfileDiff
             yield return ("launch.confirmWindow", window);
         }
 
+        if (launch?.KeepOnStop is { } keep)
+        {
+            yield return ("launch.keepOnStop", keep ? "true" : "false");
+        }
+
+        foreach (var entry in LaunchRepoKeys(launch))
+        {
+            yield return entry;
+        }
+    }
+
+    private static IEnumerable<(string Key, string Value)> LaunchRepoKeys(LaunchSettings? launch)
+    {
         foreach (var (repo, settings) in launch?.Repos ?? new Dictionary<string, LaunchRepoSettings>(StringComparer.Ordinal))
         {
             if (settings.Default is { } repoTarget)
@@ -93,7 +106,6 @@ public static partial class ProfileDiff
                 yield return ($"launch.repos.{repo}.default", repoTarget.Value);
             }
         }
-
     }
 
     private static IEnumerable<(string Key, string Value)> AgentKeys(AgentSettings? agents)
@@ -114,28 +126,6 @@ public static partial class ProfileDiff
             if (limits.StepArgvHash is { } hashes)
             {
                 yield return ($"agents.{id}.stepArgvHash", string.Join(", ", hashes));
-            }
-        }
-    }
-
-    private static IEnumerable<(string Key, string Value)> Repos(IReadOnlyList<RepoEntry>? repos)
-    {
-        foreach (var repo in repos ?? [])
-        {
-            yield return ($"repos.{repo.Name}", repo.Path);
-            if (repo.Workflow?.Judge?.Providers is { } providers)
-            {
-                yield return ($"repos.{repo.Name}.workflow.judge.providers", string.Join(", ", providers));
-            }
-
-            if (repo.Workflow?.Judge?.Parallel is { } parallel)
-            {
-                yield return ($"repos.{repo.Name}.workflow.judge.parallel", parallel.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
-
-            foreach (var entry in IndexKeys($"repos.{repo.Name}.index", repo.Index))
-            {
-                yield return entry;
             }
         }
     }
@@ -215,6 +205,7 @@ public static partial class ProfileDiff
     [
         ("workflow.steps.longMax", workflow?.Steps?.LongMax),
         ("workflow.docs.globs", Joined(workflow?.Docs?.Globs)),
+        ("workflow.docs.livingDocs", Joined(workflow?.Docs?.LivingDocs)),
         ("workflow.scoping.historyWindow", workflow?.Scoping?.HistoryWindow is { } window ? $"since={window.Since}, before={window.Before}" : null),
     ];
 
@@ -222,6 +213,7 @@ public static partial class ProfileDiff
     [
         ("workflow.poll.intervalSeconds", Number(poll?.IntervalSeconds)),
         ("workflow.poll.catchUpPages", Number(poll?.CatchUpPages)),
+        ("workflow.poll.observeBoardPrs", poll?.ObserveBoardPrs is { } observe ? (observe ? "true" : "false") : null),
     ];
 
     private static (string Key, string? Value)[] FlowKeys(WorkflowSettings? workflow) =>
@@ -230,6 +222,7 @@ public static partial class ProfileDiff
         ("workflow.callDepth", Number(workflow?.CallDepth)),
         ("workflow.editor", workflow?.Editor),
         ("workflow.budget.tokens", Number(workflow?.Budget?.Tokens)),
+        ("workflow.waitingNoticeMinutes", Number(workflow?.WaitingNoticeMinutes)),
     ];
 
     private static string? Number(long? value) => value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -255,7 +248,9 @@ public static partial class ProfileDiff
         Ordered(agent?.Models).Select(static p => ($"workflow.agent.models.{p.Key}", (string?)$"list={string.Join(", ", p.Value.List)}, default={p.Value.Default}"))
             .Concat(Ordered(agent?.Pin).Select(static p => ($"workflow.agent.pin.{p.Key}", (string?)p.Value)))
             .Concat(Ordered(agent?.Cap).Select(static p => ($"workflow.agent.cap.{p.Key}", (string?)p.Value)))
-            .Append(("workflow.agent.pick", agent?.Pick));
+            .Append(("workflow.agent.pick", agent?.Pick))
+            .Append(("workflow.agent.minFreeMemory", agent?.MinFreeMemory))
+            .Append(("workflow.agent.switchOnLimit", agent?.SwitchOnLimit));
 
     private static IEnumerable<KeyValuePair<string, T>> Ordered<T>(IReadOnlyDictionary<string, T>? map) =>
         (map ?? new Dictionary<string, T>(StringComparer.Ordinal)).OrderBy(static p => p.Key, StringComparer.Ordinal);

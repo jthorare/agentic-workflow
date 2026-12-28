@@ -22,7 +22,7 @@ internal sealed class ContextReads(
     IService<RelinkPinAliasesRequest, RelinkPinAliasesResult> relink,
     IContextLibrary library,
     IssueReads issues,
-    IRecordStore records,
+    PullRecords pulls,
     LibraryHost? libraryHost = null)
 {
     /// <summary>The design-doc library's reads.</summary>
@@ -30,45 +30,22 @@ internal sealed class ContextReads(
 
     public async ValueTask<Result<IReadOnlyList<StoredRecord>>> OpenPulls(AudienceScope audience, CancellationToken cancellationToken)
     {
-        const int pageSize = 500;
-        var pulls = new List<StoredRecord>();
-        RecordKey? after = null;
-        while (true)
-        {
-            var page = await records.List(new RecordFilter(SourceId.From("github"), Repo: null, RecordKind.Pr, States: [RecordState.Open, RecordState.Draft]), after, pageSize, cancellationToken).ConfigureAwait(false);
-            if (page.IsError)
-            {
-                return page.Error;
-            }
-
-            pulls.AddRange(page.Value.Where(r => audience.Allows(r.Audience, r.Key)));
-            if (page.Value.Count < pageSize)
-            {
-                return pulls;
-            }
-
-            after = page.Value[^1].Key;
-        }
+        var open = await pulls.Open(cancellationToken).ConfigureAwait(false);
+        return open.IsError ? open.Error : Results.Success<IReadOnlyList<StoredRecord>>([.. open.Value.Where(r => audience.Allows(r.Audience, r.Key))]);
     }
 
     public async ValueTask<Result<IReadOnlyList<StoredRecord>>> StoredPulls(IReadOnlyList<RecordKey> keys, AudienceScope audience, CancellationToken cancellationToken)
     {
-        var pulls = new List<StoredRecord>();
-        foreach (var key in keys.Distinct())
+        var read = await pulls.GetMany(keys, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
         {
-            var record = await records.Get(key, cancellationToken).ConfigureAwait(false);
-            if (record.IsError)
-            {
-                return record.Error;
-            }
-
-            if (record.Value is { Kind: RecordKind.Pr, RemovedAt: null } pull && pull.Source.Value == "github" && audience.Allows(pull.Audience, pull.Key))
-            {
-                pulls.Add(pull);
-            }
+            return read.Error;
         }
 
-        return pulls;
+        var found = read.Value.ToDictionary(static r => r.Key);
+        return keys.Distinct().Select(key => found.GetValueOrDefault(key)).OfType<StoredRecord>()
+            .Where(pull => pull is { Kind: RecordKind.Pr, RemovedAt: null } && pull.Source.Value == "github" && audience.Allows(pull.Audience, pull.Key))
+            .ToList();
     }
 
     public ValueTask<Result<IReadOnlyList<RepoHead>>> Heads(ContextScope scope, CancellationToken cancellationToken) => heads.Handle(new MapHeadsRequest(scope), cancellationToken);
@@ -90,11 +67,19 @@ internal sealed class ContextReads(
     public ValueTask<Result<LinearIssueCounts>> IssueCounts(LinearIssueFilter filter, ContextScope scope, CancellationToken cancellationToken) =>
         issues.Counts(filter, scope, cancellationToken);
 
+    public ValueTask<Result<IReadOnlyList<LinearSubtask>>> IssueSubtasks(IReadOnlyList<string> identifiers, ContextScope scope, CancellationToken cancellationToken) =>
+        issues.Subtasks(identifiers, scope, cancellationToken);
+
     public ValueTask<Result<IReadOnlyList<LinearCommentRow>>> IssueComments(RecordKey key, ContextScope scope, CancellationToken cancellationToken) =>
         issues.Comments(key, scope, cancellationToken);
 
     public ValueTask<Result<LinearTeamLookups?>> IssueLookups(string team, ContextScope scope, CancellationToken cancellationToken) =>
         issues.Lookups(team, scope, cancellationToken);
+
+    public ValueTask<Result<UserRef?>> LinearViewer(CancellationToken cancellationToken) => issues.Viewer(cancellationToken);
+
+    public ValueTask<Result<IReadOnlyDictionary<ExternalId, string>>> ProjectTitles(IReadOnlyList<ExternalId> projects, ContextScope scope, CancellationToken cancellationToken) =>
+        issues.ProjectTitles(projects, scope, cancellationToken);
 
     public ValueTask<Result<string?>> WorkspaceUrlKey(ContextScope scope, CancellationToken cancellationToken) =>
         issues.WorkspaceUrlKey(scope, cancellationToken);

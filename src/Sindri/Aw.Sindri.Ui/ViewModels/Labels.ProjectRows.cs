@@ -82,7 +82,7 @@ internal static partial class Labels
         "atRisk" => "At risk",
         "unknown" => "CI not checked",
         "onTrack" => "On track",
-        _ => char.ToUpperInvariant(level[0]) + level[1..],
+        _ => ServedWord(level),
     };
 
     /// <summary>The group of projects with no open PR that is not a draft (health null), by health or by repo.</summary>
@@ -146,7 +146,7 @@ internal static partial class Labels
     internal static string ProjectsSearchNone(string query) => "No project matches “" + query + "”";
 
     /// <summary>The search with no match: what search looks at.</summary>
-    internal const string ProjectsSearchNoneBody = "Search looks at the name, the note and the lead.";
+    internal const string ProjectsSearchNoneBody = "Search looks at the name, the state, the Linear key, the note and the lead.";
 
     /// <summary>The key that clears the search, on its button.</summary>
     internal const string ProjectsClearSearchKey = "Esc";
@@ -179,16 +179,26 @@ internal static partial class Labels
         _ => string.Create(CultureInfo.InvariantCulture, $"{(int)(age.TotalDays / 7)}w"),
     };
 
-    /// <summary>One PR glyph's words for a screen reader: "2 CI red".</summary>
-    internal static string ProjectPrGlyphName(string state, int count) => string.Create(CultureInfo.InvariantCulture, $"{count} ") + state switch
+    private static readonly Dictionary<string, string> _prStateWords = new(StringComparer.Ordinal)
     {
-        "ciRed" => "CI red",
-        "waiting" => "waiting on review",
-        "unknown" => "CI not checked",
-        "ready" => "ready",
-        "draft" => count == 1 ? "draft" : "drafts",
-        _ => state,
+        ["ciRed"] = "CI red",
+        ["waiting"] = "waiting on review",
+        ["unknown"] = "CI not checked",
+        ["ready"] = "ready",
+        ["draft"] = "draft",
     };
+
+    /// <summary>One PR glyph's words for a screen reader: "2 CI red".</summary>
+    internal static string ProjectPrGlyphName(string state, int count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} ")
+        + (string.Equals(state, "draft", StringComparison.Ordinal) && count != 1 ? "drafts" : _prStateWords.GetValueOrDefault(state, state));
+
+    /// <summary>The heading of an open-PR state group in a project's sheet (#2971).</summary>
+    internal static string ProjectPrStateHeading(string state)
+    {
+        var word = _prStateWords.GetValueOrDefault(state, state);
+        return word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
+    }
 
     /// <summary>The page width from which the Agents column shows (issue 3717 qa: 868 and up keeps every column).</summary>
     internal const double ProjectsAgentsFrom = 868;
@@ -239,6 +249,7 @@ internal static partial class Labels
     internal const string ProjectsTriageTurnOff = "Turn off";
 
     /// <summary>Triage row action button labels.</summary>
+    internal const string ProjectsTriageSendToBoard = "→ Triage board";
     internal const string ProjectsTriageStartBugToPr = "Start bug-to-pr";
     internal const string ProjectsTriageAccept = "Accept";
     internal const string ProjectsTriageSnooze = "Snooze";
@@ -252,7 +263,8 @@ internal static partial class Labels
     internal const string ProjectsBackToNeedsMe = "Back to Needs me";
 
     /// <summary>The footer's key hints, key then word.</summary>
-    internal static readonly (string Key, string Word)[] ProjectsKeyHints =
+    /// <param name="paletteKey">The palette's key on this system, as the search field says it.</param>
+    internal static (string Key, string Word)[] ProjectsKeyHints(string paletteKey) =>
     [
         ("j/k", "move"),
         ("Enter", "open"),
@@ -260,14 +272,15 @@ internal static partial class Labels
         ("o", "sort"),
         ("b", "group"),
         ("1-4", "view"),
-        ("Ctrl+K", "palette"),
+        (paletteKey, "palette"),
     ];
 
     /// <summary>The footer's key hints in an empty view: no row keys.</summary>
-    internal static readonly (string Key, string Word)[] ProjectsEmptyKeyHints =
+    /// <param name="paletteKey">The palette's key on this system, as the search field says it.</param>
+    internal static (string Key, string Word)[] ProjectsEmptyKeyHints(string paletteKey) =>
     [
         ("/", "search"),
         ("1-4", "view"),
-        ("Ctrl+K", "palette"),
+        (paletteKey, "palette"),
     ];
 }

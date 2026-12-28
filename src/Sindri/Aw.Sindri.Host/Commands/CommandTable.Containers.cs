@@ -5,7 +5,8 @@ internal static partial class CommandTable
 {
     /// <summary>
     /// 'serve' (the control plane builds its own), 'sandbox explain|show' (they read only the plan file, never the state
-    /// directory, the ledger or telemetry: sandbox spec 3.6) and the usage ('help', '--help', '-h'); null for every other verb.
+    /// directory, the ledger or telemetry: sandbox spec 3.6), the usage ('help', '--help', '-h') and the help of 'mcp register';
+    /// null for every other verb.
     /// </summary>
     /// <param name="args">The command line.</param>
     /// <param name="environment">Reads an environment variable.</param>
@@ -16,13 +17,16 @@ internal static partial class CommandTable
         switch (args)
         {
             case ["serve"]:
+                ServeCommand.DropSessionMarks();   // before anything is started: every child inherits this process's environment
                 return await ServeCommand.Run(environment, clock, Console.Error).ConfigureAwait(false);   // in the foreground; the lease keeps a second one out
+            case ["serve", "install-daemon", .. var daemon]:
+                return await ServeDaemonVerb.Run(daemon, environment, ServeDaemonVerb.Real(), (Console.Out, Console.Error), CancellationToken.None).ConfigureAwait(false);
             case ["sandbox", "explain", .. var explain]:
                 return await SandboxExplainVerb.Run(explain, environment, Console.Out, Console.Error, CancellationToken.None).ConfigureAwait(false);
             case ["sandbox", "show", .. var show]:
                 return await SandboxShowVerb.Run(show, environment, Console.Out, Console.Error, CancellationToken.None).ConfigureAwait(false);
-            case [_] when CliCompositions.For(args) == CliComposition.None:
-                await Console.Out.WriteAsync(Usage.Text + "\n").ConfigureAwait(false);
+            case [_, ..] when CliCompositions.For(args) == CliComposition.None:
+                await Console.Out.WriteAsync(args is ["mcp", ..] ? McpVerbs.Help : Usage.Text + "\n").ConfigureAwait(false);
                 return 0;
             default:
                 return null;

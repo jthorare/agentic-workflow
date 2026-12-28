@@ -4,7 +4,7 @@ namespace Aw.Sindri.Core.Boards;
 
 /// <summary>
 /// Guardrails for the PR babysitter workflow templates (`pr-babysitter-{checks,reviews,conflicts}.yaml` -> `pr-babysitter-core.yaml`, PR 6):
-/// enforces `hands_off` bypass and fail-closed `boards.babysitter.allowedReviewers` filtering on review comments.
+/// refuses a removed card, enforces `hands_off` bypass and fail-closed `boards.babysitter.allowedReviewers` filtering on review comments.
 /// </summary>
 public static class PrBabysitterGuard
 {
@@ -17,6 +17,11 @@ public static class PrBabysitterGuard
     public static PrBabysitterDecision Evaluate(BoardCardRow? card, string eventKind, string? reviewerLogin, BoardBabysitterSettings? settings)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventKind);
+        if (card is { Removed: true })
+        {
+            return new(Allowed: false, SindriErrors.CardHandsOff.Code, $"Card {card.Id.Value} was removed from its board; PR babysitter skipped.");
+        }
+
         if (card is { HandsOff: true })
         {
             return new(Allowed: false, SindriErrors.CardHandsOff.Code, $"Card {card.Id.Value} is hands-off; PR babysitter skipped.");

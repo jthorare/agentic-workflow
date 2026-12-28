@@ -158,13 +158,7 @@ internal sealed class IndexSync(RecordFeedSync feeds, IRecordStore store, IScrub
         var rows = new List<SourceProgress>();
         foreach (var feed in resolved.Value.Feeds)
         {
-            var position = await store.Position(feed.Source, cancellationToken).ConfigureAwait(false);
-            if (position.IsError)
-            {
-                return position.Error;
-            }
-
-            var row = await ProgressRow(feed.Source, position.Value.Phase, cancellationToken).ConfigureAwait(false);
+            var row = await ProgressRow(feed.Source, cancellationToken).ConfigureAwait(false);
             if (row.IsError)
             {
                 return row.Error;
@@ -176,22 +170,47 @@ internal sealed class IndexSync(RecordFeedSync feeds, IRecordStore store, IScrub
         return rows;
     }
 
-    private async ValueTask<Result<SourceProgress>> ProgressRow(SourceId source, SyncPhase? phase, CancellationToken cancellationToken)
+    public async ValueTask<Result<SourceProgress?>> LinearProgress(ContextScope scope, CancellationToken cancellationToken)
     {
-        var counted = await store.Count(source, cancellationToken).ConfigureAwait(false);
+        var resolved = ResolveScope(scope);
+        if (resolved.IsError)
+        {
+            return resolved.Error;
+        }
+
+        // why: the catalog's own rule for a Linear feed; asking the catalog would build the other feeds too, and each of those looks up its sign-in
+        if (resolved.Value.Settings.LinearFeeds(resolved.Value.Repos.Count) is null)
+        {
+            return Results.Success<SourceProgress?>(value: null);
+        }
+
+        var row = await ProgressRow(LinearSourceIds.Issues, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : Results.Success<SourceProgress?>(row.Value);
+    }
+
+    private async ValueTask<Result<SourceProgress>> ProgressRow(SourceId source, CancellationToken cancellationToken)
+    {
+        var position = await store.Position(source, cancellationToken).ConfigureAwait(false);
+        if (position.IsError)
+        {
+            return position.Error;
+        }
+
+        var phase = position.Value.Phase;
+        var counted = await store.RecordCount(source, cancellationToken).ConfigureAwait(false);
         if (counted.IsError)
         {
             return counted.Error;
         }
 
         // why: only the Linear issue feed is reset to Recent with rows already stored (migration 0020), so only it is checked for a re-read; any other source in Recent is on its first read
-        int? stored = source == LinearSourceIds.Issues && phase is SyncPhase.Recent ? counted.Value.Records : null;
+        int? stored = source == LinearSourceIds.Issues && phase is SyncPhase.Recent ? counted.Value : null;
         var last = await feeds.LastOutcome(source, cancellationToken).ConfigureAwait(false);
         var backoff = await feeds.Backoff(source, cancellationToken).ConfigureAwait(false);
         return SourceProgress.From(source, phase, last?.At, last?.Code, stored) with
         {
             Pull = SourceBackoff.Pull(backoff, feeds.IsRunning(source), feeds.Now()),
-            Records = counted.Value.Records,
+            Records = counted.Value,
             LastCommit = backoff.LastCommit,
             LastError = last?.Code is { } code && code != ContextErrors.SyncCapped.Code ? code : null,
             LastErrorText = backoff.LastErrorText,
@@ -249,11 +268,15 @@ internal sealed class IndexSync(RecordFeedSync feeds, IRecordStore store, IScrub
 
     public ValueTask<Result<int>> Purge(SourceId source, CancellationToken cancellationToken) => feeds.Exclusive(source, () => store.Purge(source, cancellationToken));
 
-    private Result<(ContextSettings Settings, Scrubbers Scrubbers, IReadOnlyList<ContextRepo> Repos, IReadOnlyList<RecordFeed> Feeds)> Resolve(ContextScope scope)
+    private Result<(ContextSettings Settings, Scrubbers Scrubbers, IReadOnlyList<ContextRepo> Repos, IReadOnlyList<RecordFeed> Feeds)> Resolve(ContextScope scope) =>
+        ResolveScope(scope).Map(r => (r.Settings, r.Scrubbers, r.Repos, feeds.For(r.Settings, r.Repos, r.Scrubbers)));
+
+    // What a call runs under, with no feed built.
+    private Result<(ContextSettings Settings, Scrubbers Scrubbers, IReadOnlyList<ContextRepo> Repos)> ResolveScope(ContextScope scope)
     {
         var settings = SettingsReader.Read(scope.Settings);
         var scrubbers = settings.Bind(s => scrubberFactory.For(s.ExtraPatterns));
         var repos = scrubbers.Bind(_ => ScopeRules.Resolve(settings.Value, scope.Repos, scope.Caller, scope.LeftOut));
-        return repos.Bind(r => Results.Success((settings.Value, scrubbers.Value, r, feeds.For(settings.Value, r, scrubbers.Value))));
+        return repos.Bind(r => Results.Success((settings.Value, scrubbers.Value, r)));
     }
 }

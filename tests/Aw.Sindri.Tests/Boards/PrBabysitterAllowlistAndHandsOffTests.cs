@@ -79,7 +79,7 @@ public sealed class PrBabysitterAllowlistAndHandsOffTests
 
         var problem = YamlToJson.TryConvert(yaml, out var json);
         Assert.Null(problem);
-        var parsed = AwJson.Deserialize<SindriProfile>(json, AwJson.CreateOptions(Host.SindriJsonContext.Default));
+        var parsed = AwJson.Deserialize<SindriProfile>(json, Host.SindriJson.CreateOptions());
         Assert.True(parsed.IsSuccess, parsed.IsError ? parsed.Error.ToString() : null);
         Assert.Equal(["jthorare", "reviewer-bot"], parsed.Value.Boards?.Babysitter?.AllowedReviewers);
         Assert.Equal(12, parsed.Value.Boards?.PrSync?.StaleHours);
@@ -87,8 +87,8 @@ public sealed class PrBabysitterAllowlistAndHandsOffTests
         var bare = new SindriProfile(1, "thor");
         var withNullBoards = new SindriProfile(1, "thor", Boards: null);
         Assert.Equal(
-            ProfileHashing.Of(AwJson.Serialize(bare, AwJson.CreateOptions(Host.SindriJsonContext.Default))),
-            ProfileHashing.Of(AwJson.Serialize(withNullBoards, AwJson.CreateOptions(Host.SindriJsonContext.Default))));
+            ProfileHashing.Of(AwJson.Serialize(bare, Host.SindriJson.CreateOptions())),
+            ProfileHashing.Of(AwJson.Serialize(withNullBoards, Host.SindriJson.CreateOptions())));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -120,6 +120,33 @@ public sealed class PrBabysitterAllowlistAndHandsOffTests
         Assert.True(outcome.IsSuccess, outcome.IsError ? outcome.Error.ToString() : null);
         Assert.Equal((1, 2), (outcome.Value.Started, outcome.Value.Skipped));
         Assert.Contains("d-allowed", Assert.Single(world.Starter.Requests).Trigger, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_removed_card_with_red_CI_starts_no_agent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var world = new PollWorld();
+        await world.Connect();
+        var grant = world.Connections.Held.Current!;
+        var cards = await BoardCardsHarness.Start();
+        var card = (await cards.Cards().Upsert(new BoardCardUpsert(BoardCardsHarness.Work, BoardCardIds.Local("pr-101"), "Removed PR"), ct)).Value.Card;
+        var linked = (await cards.Cards().Link(new BoardCardLinking(card.Id, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#101", Primary: true), ct)).Value.Card;
+        _ = (await cards.Cards().SetRemoved(new BoardCardArchiving(linked.Id, Archived: true, linked.Version), ct)).Value;
+        await cards.Boards.CatchUp();
+
+        var profile = new SindriProfile(1, "thor", Boards: new BoardSettings(Babysitter: new BoardBabysitterSettings(["jthorare"])));
+        var gate = new PollBabysitterGate(new FixedApprovedProfile(new LoadedProfile(profile, ProfileHash.From(new string('a', 64)), "test")), cards.Boards.Views.Views);
+        var conn = ConnectionName.Parse("github:work").Value;
+        var kind = new EventKind("github.pr.checks");
+        var trigger = new PollTrigger(WorkflowId.From("WF-00000000000000000000000000000078"), WorkflowSlug.From("pr-babysitter-checks"), 1, Filter: null, Concurrency: GraphConcurrency.Queue);
+        var poller = new ScriptedPoller(PollWorld.Page("c1", Comment(kind, "d-red", "101", "jthorare")));
+
+        var outcome = await world.Round().Run(new RoundRequest(new PollGroup(conn, kind, [trigger]), ConnectionSamples.Oauth(conn), poller, Cursor: null, gate), grant, ct);
+
+        Assert.True(outcome.IsSuccess, outcome.IsError ? outcome.Error.ToString() : null);
+        Assert.Equal((0, 1), (outcome.Value.Started, outcome.Value.Skipped));
+        Assert.Empty(world.Starter.Requests);
     }
 
     private static PolledEvent Comment(EventKind kind, string delivery, string prNum, string commenter) => new(

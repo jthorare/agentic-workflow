@@ -16,7 +16,7 @@
     {
       "name": "heartbeat",
       "every": "5s",
-      "lastRun": null
+      "lastRun": "2026-01-01T00:00:00.0000000Z"
     },
     {
       "name": "workflow-schedule",
@@ -126,6 +126,11 @@
     {
       "name": "board-linear-sync",
       "every": "2m",
+      "lastRun": null
+    },
+    {
+      "name": "worktree-collision-radar",
+      "every": "30s",
       "lastRun": null
     },
     {

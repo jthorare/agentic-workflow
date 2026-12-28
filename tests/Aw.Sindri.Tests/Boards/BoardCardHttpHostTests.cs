@@ -16,6 +16,7 @@ using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Jobs;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 
@@ -45,7 +46,7 @@ public sealed class BoardCardHttpHostTests
         var headBefore = (await host.App.Services.GetRequiredService<ILedgerStore>().Head(ct)).Value;
 
         var forged = await host.Http.Ask(Post("/sindri/board-cards", $$"""{"board":"{{board}}","title":"Forged","localKey":"forged"}""",
-            (Host.SindriHeaders.Caller, "session"), (Host.SindriHeaders.Launch, "LCH-0000000000000000000000000000dead")));
+            (SindriHeaders.Caller, "session"), (SindriHeaders.Launch, "LCH-0000000000000000000000000000dead")));
         Assert.Equal((HttpStatusCode.Forbidden, "SND-AUTH-003"), (forged.Status, forged.Code));
 
         using var launched = AsLaunchedSession(launch.Value);
@@ -266,6 +267,7 @@ public sealed class BoardCardHttpHostTests
 
     private static async Task<string> CreateBoard(GoldenHost host, string name)
     {
+        await BuiltViews.Wait(host.App.Services, TestContext.Current.CancellationToken);
         var answer = await host.Http.Ask(Post("/sindri/boards", $$"""{"name":"{{name}}"}""", JobHost.Human(host)));
         Assert.Equal(HttpStatusCode.OK, answer.Status);
         await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);

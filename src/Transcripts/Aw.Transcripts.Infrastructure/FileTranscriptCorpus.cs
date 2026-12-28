@@ -16,8 +16,10 @@ namespace Aw.Transcripts.Infrastructure;
 /// </summary>
 /// <param name="settings">The roots.</param>
 /// <param name="reader">Reads one file.</param>
-internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, TranscriptFileReader reader) : ITranscriptCorpus
+internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, TranscriptFileReader reader) : ITranscriptCorpus, ILastAgentReply
 {
+    private const int TailBytes = 4 * 1024 * 1024;
+
     private readonly RepoResolver _repos = new(settings.WorktreeRoots);
 
     public async ValueTask<Result<IReadOnlyList<TranscriptSession>>> ListSessions(SessionQuery query, CancellationToken cancellationToken)
@@ -59,6 +61,31 @@ internal sealed class FileTranscriptCorpus(TranscriptsSettings settings, Transcr
         var file = matches[0];
         var read = await new SessionDedupe(reader, all).Turns(file, withTurns: true, cancellationToken).ConfigureAwait(false);
         return read.Map(r => new SessionTranscript(Session(file, r.Parsed, r.HumanTurns, all), r.Turns, r.Parsed.SkippedLines));
+    }
+
+    public async ValueTask<AgentReply?> Of(string agentSession, TranscriptProvider? provider, CancellationToken cancellationToken)
+    {
+        var file = TranscriptFileFinder.Find(settings.Roots)
+            .Where(f => (provider is null || f.Provider == provider) && f.IsOf(agentSession))
+            .MaxBy(static f => f.ModifiedAt);
+        if (file is null)
+        {
+            return null;
+        }
+
+        var read = await reader.Read(file, cancellationToken, tailBytes: TailBytes).ConfigureAwait(false);
+        if (read is { IsSuccess: true, Value.IsTail: true } && LastMessage.Of(read.Value.Entries) is null)
+        {
+            read = await reader.Read(file, cancellationToken).ConfigureAwait(false);   // why: one tool result can be longer than the tail, and the message stands before it
+        }
+
+        if (read.IsError)
+        {
+            return null;
+        }
+
+        var start = read.Value.IsTail ? await reader.ReadStart(file, TailBytes, cancellationToken).ConfigureAwait(false) : read;
+        return start.IsError ? null : new AgentReply(LastMessage.Of(read.Value.Entries), start.Value.Cwd, start.Value.First);
     }
 
     private TranscriptSession Session(TranscriptFile file, ParsedFile parsed, int humanTurns, IReadOnlyList<TranscriptFile> all)

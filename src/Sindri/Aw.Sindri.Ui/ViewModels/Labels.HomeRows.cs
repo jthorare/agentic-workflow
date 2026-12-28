@@ -26,6 +26,12 @@ internal static partial class Labels
     /// <summary>The tab of sessions and lanes.</summary>
     internal const string HomeTabAgents = "Agents";
 
+    /// <summary>The tab of routine agent coordination, shown only while it holds a row.</summary>
+    internal const string HomeTabMinion = "Minion";
+
+    /// <summary>The heading of the minion queue's rows: they wait on agents, not on the owner.</summary>
+    internal const string HomeMinionGroup = "Minion queue (routine, no action from you)";
+
     /// <summary>The one line the empty Messages tab shows while there is no Messages page (home spec §7.3).</summary>
     internal const string HomeMessagesLater = "Slack messages arrive in a later release.";
 

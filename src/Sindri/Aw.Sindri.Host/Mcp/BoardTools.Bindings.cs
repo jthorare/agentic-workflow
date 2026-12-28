@@ -11,6 +11,21 @@ namespace Aw.Sindri.Host.Mcp;
 
 internal static partial class BoardTools
 {
+    /// <summary>board_bindings_list's name.</summary>
+    internal const string BindingsList = "board_bindings_list";
+
+    /// <summary>board_binding_save's name.</summary>
+    internal const string BindingSave = "board_binding_save";
+
+    /// <summary>board_binding_set_state's name.</summary>
+    internal const string BindingSetState = "board_binding_set_state";
+
+    /// <summary>board_settings_update's name.</summary>
+    internal const string SettingsUpdate = "board_settings_update";
+
+    /// <summary>board_archive's name.</summary>
+    internal const string Archive = "board_archive";
+
     private static async ValueTask<CallToolResult> CallBindingsList(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
         if (McpArguments.Only(BindingsList, arguments, ["board", .. McpArguments.PageNames]) is { } refused)
@@ -45,26 +60,30 @@ internal static partial class BoardTools
             _ = await CatchUp(services, saved.Value.Sequence, ct).ConfigureAwait(false);
         }
 
-        return McpResults.From(services, saved, static r => string.Create(CultureInfo.InvariantCulture, $"saved binding {r.Binding.Id.Value}: {r.Binding.Column} ({r.Binding.Event}) -> {r.Binding.Workflow.Value}@{r.Binding.WorkflowRevision} (r{r.Binding.Revision})"), FencePlan.BoardBinding);
+        return McpResults.From(services, saved, static r => string.Create(CultureInfo.InvariantCulture, $"saved binding {r.Binding.Id.Value}: {r.Binding.Column} ({r.Binding.Event}) -> {r.Binding.Workflow?.Value}@{r.Binding.WorkflowRevision} (r{r.Binding.Revision})"), FencePlan.BoardBinding);
     }
 
     private static Result<SaveBoardBindingRequest> ReadSaveBinding(IDictionary<string, JsonElement>? arguments)
     {
-        var refused = McpArguments.Only(BindingSave, arguments, "board", "column", "event", "workflow", "actionName", "outcomeDestination", "id", "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains");
+        var refused = McpArguments.Only(BindingSave, arguments, "board", "column", "event", "workflow", "actionName", "outcomeDestination", "id", "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains", "skills");
         var board = McpArguments.RequiredString(BindingSave, arguments, "board", "brd_0123456789abcdef");
         var column = McpArguments.RequiredString(BindingSave, arguments, "column", "In Progress");
         var ev = McpArguments.RequiredString(BindingSave, arguments, "event", "enter");
-        var workflow = McpArguments.RequiredString(BindingSave, arguments, "workflow", "bug-to-pr");
+        var skills = ReadColumnSkills(arguments);
+        // why: a rule holds either a workflow or a column's skills
+        var workflow = arguments?.ContainsKey("skills") == true
+            ? McpArguments.OptionalString(BindingSave, arguments, "workflow")
+            : McpArguments.RequiredString(BindingSave, arguments, "workflow", "bug-to-pr").Map(static w => (string?)w);
         var actionName = McpArguments.OptionalString(BindingSave, arguments, "actionName");
         var outcome = McpArguments.OptionalString(BindingSave, arguments, "outcomeDestination");
         var id = McpArguments.OptionalString(BindingSave, arguments, "id");
         var filter = ReadBindingFilter(arguments);
-        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow), McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter)) is { } error)
+        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow), McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter), McpArguments.Failed(skills)) is { } error)
         {
             return error;
         }
 
-        return new SaveBoardBindingRequest(board.Value, column.Value, ev.Value, workflow.Value, actionName.Value, filter.Value, InputMap: null, outcome.Value, id.Value);
+        return new SaveBoardBindingRequest(board.Value, column.Value, ev.Value, workflow.Value, actionName.Value, filter.Value, InputMap: null, outcome.Value, id.Value, skills.Value);
     }
 
     private static Result<BoardBindingFilter?> ReadBindingFilter(IDictionary<string, JsonElement>? arguments)
@@ -129,5 +148,26 @@ internal static partial class BoardTools
         }
 
         return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} autoMove={(r.Board.AutoMove ? "on" : "off")} (seq {r.Sequence})"), FencePlan.BoardCreated);
+    }
+
+    private static async ValueTask<CallToolResult> CallArchive(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(Archive, arguments, "board", "archived");
+        var board = McpArguments.RequiredString(Archive, arguments, "board", "brd_0123456789abcdef");
+        var archived = McpArguments.OptionalBool(Archive, arguments, "archived");
+        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(archived)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var flag = archived.Value ?? true;
+        var updated = await services.GetRequiredService<IService<ArchiveBoardRequest, ArchiveBoardResponse>>()
+            .Handle(new ArchiveBoardRequest(board.Value, flag), ct).ConfigureAwait(false);
+        if (updated.IsSuccess)
+        {
+            _ = await CatchUp(services, updated.Value.Sequence, ct).ConfigureAwait(false);
+        }
+
+        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} {(r.Board.Archived ? "archived" : "restored")} (seq {r.Sequence})"), FencePlan.BoardCreated);
     }
 }

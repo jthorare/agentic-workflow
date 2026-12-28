@@ -10,10 +10,13 @@ internal static partial class Labels
     internal const string BoardSidebarBoards = "BOARDS";
 
     /// <summary>Sidebar Live Agents section title.</summary>
-    internal const string BoardSidebarAgents = "LIVE AGENTS (REX)";
+    internal const string BoardSidebarAgents = "LIVE AGENTS";
 
     /// <summary>Sidebar empty live agents message.</summary>
     internal const string BoardNoLiveAgents = "No live sessions on this board.";
+
+    /// <summary>What a screen reader hears after the row of the card the panel shows.</summary>
+    internal const string BoardAgentOpen = "open";
 
     /// <summary>Sidebar button to add a new board.</summary>
     internal const string BoardAddBoard = "+ Add board";
@@ -40,6 +43,14 @@ internal static partial class Labels
     internal const string BoardSyncingLinear = "Syncing…";
 
     /// <summary>Header pill prefix for a Linear project-backed board.</summary>
+    internal const string BoardAssignedToMe = "Assigned to me";
+
+    internal const string BoardFollowAssignments = "Follow my Linear assignments";
+
+    internal const string BoardFollowAssignmentsHelp = "Shows only your open Linear issues, from every project. Cards not assigned to you are kept under Saved cards. Sindri doesn't change anything in Linear.";
+
+    internal const string BoardSavedCards = "Saved cards";
+
     internal static string BoardProjectPill(string project) => "Linear · " + project;
 
     /// <summary>Status line after a successful Linear project sync: "Synced 4 issues from Checkout rewrite".</summary>
@@ -69,6 +80,9 @@ internal static partial class Labels
 
     /// <summary>Board settings Auto-move switch title.</summary>
     internal const string BoardSettingsAutoMoveTitle = "Auto-move";
+
+    /// <summary>Chip on a board whose bindings form a circle.</summary>
+    internal const string BoardCircles = "workflows go in a circle";
 
     /// <summary>Board settings Auto-move explanation.</summary>
     internal const string BoardSettingsAutoMoveHelp = "Auto-move cards when a bound workflow succeeds.";
@@ -106,6 +120,21 @@ internal static partial class Labels
     /// <summary>Board settings empty bindings state.</summary>
     internal const string BoardSettingsNoBindings = "No stage workflows configured yet.";
 
+    /// <summary>Board settings archive section heading.</summary>
+    internal const string BoardSettingsArchiveTitle = "ARCHIVE BOARD";
+
+    /// <summary>Board settings archive explanation.</summary>
+    internal const string BoardSettingsArchiveHelp = "Hides this board and stops its stage workflows and Linear sync. History stays in the ledger.";
+
+    /// <summary>Board settings initial archive button label.</summary>
+    internal const string BoardSettingsArchiveButton = "Archive board";
+
+    /// <summary>Board settings archive confirmation button label.</summary>
+    internal const string BoardSettingsArchiveConfirm = "Confirm archive";
+
+    /// <summary>Board settings archive cancel button label.</summary>
+    internal const string BoardSettingsArchiveCancel = "Cancel";
+
     /// <summary>Trigger label for enter event.</summary>
     internal const string BoardTriggerEnter = "On enter";
 
@@ -131,19 +160,25 @@ internal static partial class Labels
     internal const string BoardAddCard = "+ Add card";
 
     /// <summary>Quick-add card title placeholder.</summary>
-    internal const string BoardAddCardPrompt = "Card title…";
+    internal const string BoardAddCardPrompt = "Title, issue key or link…";
+
+    /// <summary>The button that adds a card and starts its agent.</summary>
+    internal const string BoardAddAndStart = "Add and start";
+
+    /// <summary>The tooltip of "Add and start" without its list of agents: which agent it starts, and how to get another one.</summary>
+    internal const string BoardAddAndStartTip = "Starts Claude Code. For another agent, add the card, open it, pick the agent, then press Start.";
+
+    /// <summary>The tooltip of "Add and start" with its list of agents.</summary>
+    internal const string BoardAddAndStartListTip = "Adds the card and starts the agent shown under this button.";
+
+    /// <summary>Why a long message adds no card.</summary>
+    internal const string BoardAddCardTooLong = "That message is over 8,000 characters. Shorten it, then add it.";
 
     /// <summary>Column collapse button tooltip.</summary>
     internal const string BoardCollapseColumn = "Collapse column";
 
     /// <summary>Column expand button tooltip.</summary>
     internal const string BoardExpandColumn = "Expand column";
-
-    /// <summary>Card Start action button label.</summary>
-    internal const string BoardStartCard = "▶ Start";
-
-    /// <summary>Card Start action accessible name.</summary>
-    internal const string BoardStartCardName = "Start";
 
     /// <summary>Card Review button label for one PR.</summary>
     internal const string BoardReviewPr = "Review";
@@ -162,6 +197,9 @@ internal static partial class Labels
 
     /// <summary>Card quick action chevron menu accessible name.</summary>
     internal const string BoardQuickActionMenuName = "More quick actions";
+    internal const string BoardQuickActionMore = "More";
+
+    internal const string BoardResumeRefusedOpen = "Open the card to see what to do.";
 
     /// <summary>Card quick action chevron menu tooltip.</summary>
     internal const string BoardQuickActionMenuTip = "Quick actions for this card";
@@ -232,14 +270,8 @@ internal static partial class Labels
     /// <summary>Inline Peek header close button.</summary>
     internal const string BoardPeekClose = "Close";
 
-    /// <summary>Stats strip running count: "Running 2".</summary>
-    internal static string BoardRunning(int count) => string.Create(CultureInfo.InvariantCulture, $"Running {count}");
-
-    /// <summary>Stats strip needs-you count: "Needs you: 1".</summary>
-    internal static string BoardNeedsYou(int count) => string.Create(CultureInfo.InvariantCulture, $"Needs you: {count}");
-
-    /// <summary>Stats strip open count: "10 open".</summary>
-    internal static string BoardOpenCount(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} open");
+    /// <summary>A banner's card was removed, or its board was archived, before the click.</summary>
+    internal const string BoardCardGone = "That card is no longer on a board.";
 
     /// <summary>Stats strip PR count: "6 PRs open · 1 failing" or "2 PRs open".</summary>
     internal static string BoardPrSummary(int open, int failing) =>
@@ -247,12 +279,17 @@ internal static partial class Labels
             ? string.Create(CultureInfo.InvariantCulture, $"{open} {(open == 1 ? "PR" : "PRs")} open · {failing} failing")
             : string.Create(CultureInfo.InvariantCulture, $"{open} {(open == 1 ? "PR" : "PRs")} open");
 
-    /// <summary>Card Review button label: "Review" for 1 PR, "Review 2" for multiple.</summary>
-    internal static string BoardReviewCount(int count) =>
-        count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{BoardReviewPr} {count}") : BoardReviewPr;
-
     /// <summary>Detail panel pull requests heading: "Pull requests (1)".</summary>
     internal static string BoardPullRequestsHead(int count) => string.Create(CultureInfo.InvariantCulture, $"Pull requests ({count})");
+
+    internal const string BoardNothingStarted = "Nothing was started.";
+
+    internal const string BoardNotesFull = "With this text the card's notes would be over 8,000 characters. Nothing was written.";
+
+    internal const string BoardNotesAdded = "The owner added to the card's notes. Read the card and go on.";
+
+    /// <summary>The line under a column whose new card could not keep the agent picked in the form.</summary>
+    internal static string BoardAgentNotKept(Error error) => "The card is added. " + BoardActionFailed("keep its agent", error);
 
     /// <summary>Board mutation failure note.</summary>
     internal static string BoardActionFailed(string action, Error error) => $"Couldn't {action}. " + InstanceRefused(error);

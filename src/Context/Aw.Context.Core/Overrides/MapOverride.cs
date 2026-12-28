@@ -1,5 +1,6 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Buffers;
+using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json.Serialization;
 using Aw.Context.Core.Graph;
 
@@ -107,16 +108,40 @@ public sealed record MapOverride(
     /// <returns>The id.</returns>
     public OverrideId ToId()
     {
-        // A proposal is the same row whenever it was planned, so two concurrent proposes of one surface write it once.
-        var when = Action == OverrideAction.Propose ? string.Empty : At.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture);
-        var text = $"{Action}\n{Target.Value}\n{Who}\n{when}\n{Label}\n{Other?.Value}\n{Rejection}";
-        text += ReviewText();
-        return OverrideId.From("ovr_" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16]);
+        var review = ReviewText();
+        var text = ArrayPool<char>.Shared.Rent(TextBound(review));
+        try
+        {
+            // A proposal is the same row whenever it was planned, so two concurrent proposes of one surface write it once.
+            Span<char> stamp = stackalloc char[40];
+            var stamped = 0;
+            if (Action != OverrideAction.Propose)
+            {
+                _ = At.ToUniversalTime().TryFormat(stamp, out stamped, "O", CultureInfo.InvariantCulture);
+            }
+
+            ReadOnlySpan<char> at = stamp[..stamped];
+            if (!text.AsSpan().TryWrite(CultureInfo.InvariantCulture, $"{Action}\n{Target.Value}\n{Who}\n{at}\n{Label}\n{Other?.Value}\n{Rejection}{review}", out var written))
+            {
+                throw new UnreachableException("The text of an override id is longer than it was sized for");
+            }
+
+            return OverrideId.From(ContentId.Of("ovr_", text.AsSpan(0, written)));
+        }
+        finally
+        {
+            ArrayPool<char>.Shared.Return(text);
+        }
     }
 
-    // Only the S-4 fields join the hash, and only when set, so every override written before them keeps its id.
+    // The parts that vary, and room for the action, the time and the line ends.
+    private int TextBound(string review) =>
+        Target.Value.Length + Who.Length + (Label?.Length ?? 0) + (Other?.Value.Length ?? 0) + (Rejection?.Length ?? 0) + review.Length + 96;
+
+    // Only the S-4 fields join the hash, and only when set, so every override written before them keeps its id. A link decision or an
+    // undo is most of a large log, and its text is built without a string per part.
     private string ReviewText() =>
         Link is null && Undoes is null && Proposal is null
             ? string.Empty
-            : $"\n{Link?.Value}\n{Undoes?.Value}\n{Proposal?.ToHashText()}";
+            : string.Concat("\n", Link?.Value, "\n", Undoes?.Value, "\n" + Proposal?.ToHashText());
 }

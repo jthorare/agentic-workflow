@@ -56,7 +56,8 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
     /// <summary>The name screen readers hear: the urgency word, the chip, the title and the id, and "new" while the row is unseen (§11.3).</summary>
     public string AccessibleName => Labels.NeedsYouRowName(UrgencyWord, Entry.Chip?.Word ?? "", Entry.Title, IdShown, Entry.Urgency == NeedsYouUrgency.Pulse && !_seen);
 
-    private string UrgencyWord => Entry.Urgency switch
+    // why: a question and a failure share the colour urgency, and nothing failed when a run asks
+    private string UrgencyWord => string.Equals(Entry.Kind, NeedsYouKinds.Question, StringComparison.Ordinal) ? Labels.UrgencyQuestion : Entry.Urgency switch
     {
         NeedsYouUrgency.Pulse => Labels.UrgencyPulse,
         NeedsYouUrgency.Colour => Labels.UrgencyColour,
@@ -124,6 +125,7 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
         else
         {
             OnChanged(nameof(Age));
+            ReportMovedFailureAge();
         }
     }
 
@@ -156,7 +158,7 @@ internal sealed partial class NeedsYouRowViewModel : ObservableObject
     private static readonly string[] _content =
     [
         nameof(Chip), nameof(Details), nameof(PrimaryDetails), nameof(MoreDetails), nameof(HasMoreDetails), nameof(ShowsCliUpFront), nameof(ShownId), nameof(IdTip), nameof(Title), nameof(Repo), nameof(Label), nameof(Reason), nameof(HasReasonLine), nameof(Cli), nameof(Age), nameof(AccessibleName),
-        nameof(CanOpenItem), nameof(ItemLink), nameof(OpenLabel), nameof(HasPr), nameof(OpenPrText), nameof(Notice), nameof(HasNotice), nameof(InboxLine), nameof(InboxName),
+        nameof(CanOpenItem), nameof(ItemLink), nameof(OpenLabel), nameof(AnswersOnRun), nameof(HasPr), nameof(OpenPrText), nameof(Notice), nameof(HasNotice), nameof(InboxLine), nameof(InboxName),
     ];
 
     private bool _rebuilding;

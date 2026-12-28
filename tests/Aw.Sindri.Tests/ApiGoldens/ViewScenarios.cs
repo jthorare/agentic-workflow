@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.CheckProfile;
-using Aw.Sindri.Host;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Testing;

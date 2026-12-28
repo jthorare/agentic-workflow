@@ -13,14 +13,41 @@ internal sealed class WorktreeRowViewModel : ObservableObject
 
     private readonly Func<WorktreeRowViewModel, CancellationToken, Task> _remove;
     private readonly Action<string> _open;
+    private readonly Func<WorktreeRowViewModel, CancellationToken, Task> _ask;
+    private readonly TimeZoneInfo _zone;
 
-    internal WorktreeRowViewModel(WorktreeView view, Func<WorktreeRowViewModel, CancellationToken, Task> remove, Action<string> open)
+    internal WorktreeRowViewModel(WorktreeView view, Func<WorktreeRowViewModel, CancellationToken, Task> remove, Action<string> open,
+        Func<WorktreeRowViewModel, CancellationToken, Task> ask, TimeZoneInfo zone)
     {
-        (View, _remove, _open) = (view, remove, open);
+        (View, _remove, _open, _ask, _zone) = (view, remove, open, ask, zone);
     }
 
-    /// <summary>The worktree as served.</summary>
-    internal WorktreeView View { get; }
+    /// <summary>The worktree as last served.</summary>
+    internal WorktreeView View { get; private set; }
+
+    /// <summary>Whether a served worktree is this row's: the same record at the same path.</summary>
+    /// <param name="view">The worktree as served.</param>
+    /// <returns>True when the row stays for it.</returns>
+    internal bool IsFor(WorktreeView view) =>
+        string.Equals(View.WorktreeId, view.WorktreeId, StringComparison.Ordinal) && string.Equals(View.Path, view.Path, StringComparison.Ordinal);
+
+    /// <summary>Takes what a later read says. The row stays the same object, so its controls, the focus and a press on one of its buttons stay too.</summary>
+    /// <param name="view">The worktree as served now.</param>
+    internal void Update(WorktreeView view)
+    {
+        if (View == view)
+        {
+            return;
+        }
+
+        View = view;
+        if (IsConfirming && !CanRemove)
+        {
+            IsConfirming = false;   // a tree that is being removed by now is not asked about
+        }
+
+        OnChanged(string.Empty);   // every word of the row comes from the view
+    }
 
     /// <summary>The row's name: the branch, or the folder's name when the branch is unknown.</summary>
     public string TitleText => View.Branch.Length > 0 ? View.Branch : LastFolder(View.Path);
@@ -34,14 +61,17 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     /// <summary>"Tracked · git", "Tracked · clove", "Untracked · .claude/worktrees" or "Untracked · git".</summary>
     public string KindText => Labels.WorktreeKind(View.Tracked, Source);
 
-    /// <summary>True when it has uncommitted or untracked files: the dirty badge shows.</summary>
-    public bool IsDirty => View.Dirty;
+    /// <summary>True while a remove of it runs. Git deletes '.git' first, so what the server reads then says nothing about changes.</summary>
+    internal bool IsRemoving => View.RemovingSince is not null;
+
+    /// <summary>True when the state badge shows: it has uncommitted or untracked files, or it is being removed.</summary>
+    public bool IsDirty => View.Dirty || IsRemoving;
 
     /// <summary>True when only the record is left.</summary>
-    public bool IsMissing => View.Missing;
+    public bool IsMissing => View.Missing && !IsRemoving;
 
     /// <summary>True when a sweep would remove it.</summary>
-    public bool IsReclaimable => View.Reclaimable;
+    public bool IsReclaimable => View.Reclaimable && !IsRemoving;
 
     /// <summary>True when a pull request state was served.</summary>
     public bool HasPr => View.PrState is { Length: > 0 };
@@ -56,7 +86,7 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     public string SizeText => View.DiskBytes is { } bytes ? ByteSize.Format(bytes) : string.Empty;
 
     /// <summary>True when the row can be removed: the manager tracks it, so it has an id.</summary>
-    public bool CanRemove => View is { Tracked: true, WorktreeId.Length: > 0 };
+    public bool CanRemove => View is { Tracked: true, WorktreeId.Length: > 0 } && !IsRemoving;
 
     /// <summary>True when a session is bound to it, so Open in Rex is on.</summary>
     public bool CanOpenInRex => View.Session is { Length: > 0 };
@@ -75,17 +105,34 @@ internal sealed class WorktreeRowViewModel : ObservableObject
     /// <summary>True when the row's actions show (not while it asks).</summary>
     public bool ShowActions => !IsConfirming;
 
-    /// <summary>The summary assistive tech reads for the row: name, repo, kind, each state that holds, the PR, the size and the path.</summary>
+    /// <summary>Which row of the list this is ("12 of 410"), for a screen reader; empty until the page has placed it.</summary>
+    internal string Place
+    {
+        get;
+        set
+        {
+            if (!string.Equals(field, value, StringComparison.Ordinal))
+            {
+                field = value;
+                OnChanged(nameof(AccessibleName));
+            }
+        }
+    } = string.Empty;
+
+    /// <summary>The summary assistive tech reads for the row: name, repo, kind, each state that holds, the PR, the size, the path and its place in the list.</summary>
     public string AccessibleName => string.Join(", ", ((string[])
     [
-        TitleText, RepoText, KindText, IsDirty ? Labels.WorktreeDirty : string.Empty, IsMissing ? Labels.WorktreeMissing : string.Empty,
-        IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, PathText,
+        TitleText, RepoText, KindText, IsDirty ? DirtyText : string.Empty, IsMissing ? Labels.WorktreeMissing : string.Empty,
+        IsReclaimable ? Labels.WorktreeReclaimable : string.Empty, PrText, SizeText, ReadText, PathText, Place,
     ]).Where(static part => part.Length > 0));
 
-#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
-    /// <summary>The dirty badge's words.</summary>
-    public string DirtyText => Labels.WorktreeDirty;
+    /// <summary>The state badge's words: "Being removed", or "Not read in time" for a worktree the server could not read, which counts as having changes.</summary>
+    public string DirtyText => IsRemoving ? Labels.WorktreeRemoving : View.Pending ? Labels.WorktreeReading : View.NotRead ? Labels.WorktreeNotRead : Labels.WorktreeDirty;
 
+    /// <summary>What "Not read in time" means: the badge's tip and the row's help text; null for a worktree that was read.</summary>
+    public string? DirtyTip => View.NotRead && !View.Pending && !IsRemoving ? Labels.WorktreeNotReadTip : null;
+
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The missing badge's words.</summary>
     public string MissingText => Labels.WorktreeMissing;
 
@@ -130,6 +177,17 @@ internal sealed class WorktreeRowViewModel : ObservableObject
         { Tracked: false } when View.Path.Replace('\\', '/').Contains(ClaudeFolder, StringComparison.Ordinal) => ".claude/worktrees",
         _ => "git",
     };
+
+    /// <summary>When the row's state was read, for one that comes from the server's memory; empty otherwise.</summary>
+    public string ReadText => View.ReadAt is { } at ? Labels.WorktreeReadAt(TimeZoneInfo.ConvertTime(at, _zone)) : string.Empty;
+
+    /// <summary>True when the row says when it was read.</summary>
+    public bool HasReadText => ReadText.Length > 0;
+
+    /// <summary>Remove was pressed: reads the tree fresh, then asks.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that ends when the question shows, or the read failed.</returns>
+    internal Task Ask(CancellationToken cancellationToken) => CanRemove ? _ask(this, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Asks first, naming the worktree; nothing is sent. A row with no id asks nothing.</summary>
     internal void AskRemove() => IsConfirming = CanRemove;

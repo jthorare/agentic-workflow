@@ -11,8 +11,10 @@
 #      count), each with its own log;
 #   2. the serial phase: the SERIAL suites, one at a time, after the pool has drained, so
 #      a suite that measures time or races signals runs on a quiet machine.
-# One line per suite as it finishes (`PASS|FAIL  par|ser  <path>  <n>s`), then each failed
-# suite's failing assertions and log tail, the slowest suites, and a summary.
+# One line per suite as it starts (`START  par|ser  <path>  <UTC time>`) and one as it finishes
+# (`PASS|FAIL  par|ser  <path>  <n>s`), then each failed suite's failing assertions and log tail,
+# the slowest suites, and a summary. A suite whose sandbox is back after the runner deleted it
+# fails by name: it left a process that still writes there (#5600). One the runner could not delete fails with the delete's own error.
 #
 # Usage: scripts/ci/bash-tests.sh              run the suites
 #        scripts/ci/bash-tests.sh --list       print the suites it would run
@@ -28,11 +30,24 @@ set -uo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
+# Folders of HOME that a tool fills on its own, whatever the suite does. Each is one line here with its reason; the rest of HOME
+# is the suite's. A new line needs the path that was seen and the tool that wrote it.
+#   .dotnet/            dotnet's first-run sentinels and certificates
+#   .nuget/NuGet/       NuGet's user config, made on the first restore (packages stay at the shared cache, checked below)
+#   .local/share/NuGet/ NuGet's http cache and migration markers
+#   .templateengine/    dotnet's template store, made on first use
+#   .aspnet/            ASP.NET's data protection keys, made on first use
+#   .npm/               npm's cache and logs, for a suite that unsets npm_config_cache
+#   .cache/             the Linux cache folder (XDG): playwright and others
+#   Library/Caches/     the macOS cache folder
+HOME_ALLOWED=".dotnet/ .nuget/NuGet/ .local/share/NuGet/ .templateengine/ .aspnet/ .npm/ .cache/ Library/Caches/"
+
 # --run-one <mode> <suite> <outdir> <index>: the pool's (and the serial phase's) worker.
 # Runs one suite with its own log and writes <index>.rc and <index>.secs next to it.
 if [ "${1:-}" = "--run-one" ]; then
   mode="$2" suite="$3" out="$4" idx="$5"
-  start=$SECONDS
+  start=$SECONDS began="$(date +%s)"
+  printf 'START %s  %s  %s\n' "$mode" "$suite" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   # Fail closed on state: every suite gets its own fresh HOME and AW_STATE_DIR (a temp dir, removed afterwards), whatever the caller
   # exported, so no suite can read or write the real ~/.agentic-workflow or a state dir a caller pointed at. What the real HOME
   # holds for tools stays reachable by explicit pointers (git identity and config, the .NET SDK, the NuGet and npm caches).
@@ -40,6 +55,7 @@ if [ "${1:-}" = "--run-one" ]; then
     echo "bash-tests: could not make a sandbox for $suite" > "$out/$idx.log"; echo 2 > "$out/$idx.rc"; echo 0 > "$out/$idx.secs"
     printf 'FAIL  %s  %s  0s  exit 2 (no sandbox)\n' "$mode" "$suite"; exit 0
   }
+  printf '%s\n' "$sandbox" >"$out/$idx.sandbox"
   real_home="$HOME"
   [ ! -f "$real_home/.gitconfig" ] || export GIT_CONFIG_GLOBAL="${GIT_CONFIG_GLOBAL:-$real_home/.gitconfig}"
   [ ! -d "$real_home/.dotnet" ] || export DOTNET_ROOT="${DOTNET_ROOT:-$real_home/.dotnet}" PATH="$real_home/.dotnet:$PATH"
@@ -52,8 +68,8 @@ if [ "${1:-}" = "--run-one" ]; then
   # GIT_CONFIG_GLOBAL, DOTNET_ROOT, NUGET_PACKAGES, npm_config_cache and PATH are deliberately kept.
   unset_flags=()
   for v in CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE AW_HOOKS_DIR AW_HOOK_ADAPTER_FLAGS AW_HOOK_CAPTURE_DIR \
-    AW_META_CONFIG AW_SINDRI_HOME CLAUDE_LOCAL_BIN \
-    AW_META_TEAM AW_META_DIR AW_META_LANE AW_META_LANE_PID AW_META_LANE_AGENT AW_META_LANE_PROC AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG TMUX TMUX_PANE; do
+    AW_META_CONFIG AW_SINDRI_HOME CLAUDE_LOCAL_BIN AW_SINDRI_APP_DIR AW_DESKTOP_APP_OS AW_CS_SKIP_DESKTOP_REGISTER XDG_DATA_HOME \
+    AW_META_TEAM AW_META_DIR AW_META_LANE AW_META_LANE_PID AW_META_LANE_AGENT AW_META_LANE_PROC AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG TMUX TMUX_PANE AW_TMP_LEAK_SUITES; do
     unset_flags+=(-u "$v")
   done
   # TMPDIR is inside the sandbox too: every `mktemp` a suite (or a hook or tool it runs) makes lands under it and goes with it, so a
@@ -74,7 +90,23 @@ if [ "${1:-}" = "--run-one" ]; then
     [ "$rc" -ne 0 ] || rc=1
     note="  (left files in TMPDIR)"
   fi
-  find "$sandbox" -delete 2>/dev/null
+  # Whatever is a file in the sandbox HOME or state dir is what the suite writes into the real ones when it is run alone, so it
+  # fails here (#6143). A suite sets its own HOME inside its temp dir.
+  wrote="$(cd "$sandbox" 2>/dev/null && find home state \( -type f -o -type l \) 2>/dev/null)"
+  for allowed in $HOME_ALLOWED; do
+    wrote="$(printf '%s\n' "$wrote" | awk -v p="home/$allowed" 'index($0, p) != 1')"
+  done
+  wrote="$(printf '%s\n' "$wrote" | grep . | head -10 | tr '\n' ' ')"
+  if [ -n "$wrote" ]; then
+    echo "bash-tests: $suite wrote into HOME or the state dir: $wrote" >>"$out/$idx.log"
+    [ "$rc" -ne 0 ] || rc=1
+    note="$note  (wrote into HOME)"
+  fi
+  # What the delete could not remove, for the check at the end: a sandbox that stayed is not one that came back.
+  find "$sandbox" -delete 2>"$out/$idx.delete"
+  [ -e "$sandbox" ] || : >"$out/$idx.delete"
+  # For tmp-leak-check.sh: which suites were running when a stray temp entry was made (#5600).
+  [ -z "${AW_TMP_LEAK_SUITES:-}" ] || printf '%s\t%s\t%s\n' "$began" "$(date +%s)" "$suite" >>"$AW_TMP_LEAK_SUITES"
   secs=$((SECONDS - start))
   echo "$rc" >"$out/$idx.rc"; echo "$secs" >"$out/$idx.secs"
   if [ "$rc" -eq 0 ]; then
@@ -102,6 +134,7 @@ EXCLUDED=(
 # Everything else must be safe to run beside any other suite (its own mktemp dirs, its
 # own HOME or AW_STATE_DIR, stubs on PATH, no fixed ports: scripts/ci/test-ports.sh checks it).
 SERIAL=(
+  "scripts/tests/executor-stdio.test.sh	dotnet-builds src/Executor in the shared checkout (obj dirs) and binds the fixed port 4312, so it can't run beside another build or another copy of itself"
   "scripts/tests/agent-token.test.sh	starts a fake HTTP server under a 30 s start budget and sends signals mid-request, asserting the script exits before the fake answers and its curl is gone"
   "scripts/tests/formal-verify-tlc.test.sh	SIGHUPs and TERMs tlc.sh while a real TLC java run is going and asserts the signal exit code (129) and that java and the temp dir are gone; a loaded box lets the run finish first or exit 2"
   "scripts/tests/signal-suites-ignored-hup.test.sh	runs agent-token.test.sh, formal-verify-tlc.test.sh and meta-launch.test.sh again with SIGHUP ignored, so it carries all three timing budgets (#2377, #2566)"
@@ -212,6 +245,17 @@ count=0
 while IFS=$'\t' read -r mode s idx; do
   count=$((count + 1))
   rc="$(cat "$OUT/$idx.rc" 2>/dev/null || echo missing)"
+  # Looked at now, after every suite, so a late write counts too. It stays on disk: tmp-leak-check describes it.
+  sandbox="$(cat "$OUT/$idx.sandbox" 2>/dev/null)"
+  if [ -n "$sandbox" ] && [ -e "$sandbox" ]; then
+    inside="$(cd "$sandbox" 2>/dev/null && find . -mindepth 1 2>/dev/null | LC_ALL=C sort | head -10 | sed 's|^\./||' | tr '\n' ' ')"
+    if [ -s "$OUT/$idx.delete" ]; then
+      printf '\nbash-tests: the sandbox of %s could not be deleted: %s (%s): %s\n' "$s" "$sandbox" "${inside% }" "$(head -1 "$OUT/$idx.delete")"
+    else
+      printf '\nbash-tests: %s left a process that wrote to its sandbox after it ended: %s (%s)\n' "$s" "$sandbox" "${inside% }"
+    fi
+    [ "$rc" != 0 ] || rc=sandbox
+  fi
   secs="$(cat "$OUT/$idx.secs" 2>/dev/null || echo 0)"
   printf '%s\t%s\t%s\n' "$secs" "$mode" "$s" >>"$OUT/times"
   if [ "$rc" != 0 ]; then

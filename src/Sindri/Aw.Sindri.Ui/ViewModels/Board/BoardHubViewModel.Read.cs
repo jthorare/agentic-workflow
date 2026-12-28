@@ -6,13 +6,29 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <summary>The board's reads (<see cref="BoardHubViewModel"/>, continued): the list of boards, then the picked one with its cards and radar, drawn only when it changed.</summary>
 internal sealed partial class BoardHubViewModel
 {
-    /// <summary>Reads the boards, then the picked one (the first one until a pick, or when the picked one is gone) with its cards and radar.</summary>
+    private int _asked;   // counts the board answers asked for, by a read or by the session beat, in the order they were asked
+    private int _answered;   // the newest of them that was shown: an answer up to it is dropped
+    private int _bound;   // the same for the bindings, which the session beat doesn't read
+
+    /// <summary>Reads the boards, then the picked one (the first one until a pick, or when the picked one is gone) with its cards and radar. An answer asked for before this call never shows after it, so the owner's own write stays.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that ends when the board is shown.</returns>
-    internal async Task Refresh(Uri url, CancellationToken cancellationToken)
+    internal Task Refresh(Uri url, CancellationToken cancellationToken)
     {
         _url = url;
+        DropOlderAnswers();
+        return Read(url, cancellationToken);
+    }
+
+    private void DropOlderAnswers()
+    {
+        _reads++;
+        _answered = _bound = ++_asked;
+    }
+
+    private async Task Read(Uri url, CancellationToken cancellationToken)
+    {
         var read = ++_reads;
         var listed = await _api.ListBoards(url, cancellationToken).ConfigureAwait(true);
         if (read != _reads)
@@ -37,27 +53,52 @@ internal sealed partial class BoardHubViewModel
 
     private async Task ReadOne(Uri url, string board, int read, CancellationToken cancellationToken)
     {
-        var one = await _api.GetBoard(url, board, cancellationToken).ConfigureAwait(true);
+        var asked = ++_asked;
+        var boardTask = ReadBoard(url, board, cancellationToken);
+        var bindingsTask = _api.ListBoardBindings(url, board, cancellationToken);
+        var workflowsTask = LoadAvailableWorkflowsForQuickActionsAsync(url, cancellationToken);
+        var one = await boardTask.ConfigureAwait(true);
+        if (one.IsSuccess && one.Value.Board is { } composed)
+        {
+            // why: every event asks for a new read, so a good answer shows even when a newer one is on its way (issue 5997)
+            if (asked > _answered && string.Equals(board, _board, StringComparison.Ordinal))
+            {
+                _answered = asked;
+                _boardCache[composed.Board.Id] = composed;
+                Show(composed);
+                TakeLinked();
+                LoadWhatCardsSay(url);
+                FollowDecision();
+            }
+
+            ApplyLoadedBindings(board, asked, await bindingsTask.ConfigureAwait(true));
+            await workflowsTask.ConfigureAwait(true);
+            return;
+        }
+
         if (read != _reads)
         {
-            return;
+            return;   // the newer read says whether the board is gone or can't be read
         }
 
         if (one.IsError)
         {
             Failed(one.Error);
-            return;
         }
-
-        if (one.Value.Board is not { } composed)
+        else
         {
+            _ = _boardCache.Remove(board);
+            _ = _bindingsCache.Remove(board);
             ShowNone();   // the board went between the two reads
-            return;
         }
+    }
 
-        Show(composed);
-        await LoadBoardBindingsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
-        await LoadAvailableWorkflowsForQuickActionsAsync(url, board, read, cancellationToken).ConfigureAwait(true);
+    // What the board's answer leaves out: the open questions, the open card's last message and the reviews.
+    private void LoadWhatCardsSay(Uri url)
+    {
+        LoadQuestions(url);
+        LoadLastMessage();
+        LoadReviews(url);
     }
 
     // The last good board stays under the failed text; with none drawn, or another board's cards drawn, the failure is the page.
@@ -81,22 +122,35 @@ internal sealed partial class BoardHubViewModel
     private void Clear()
     {
         (_drawn, _shown) = (null, null);
+        _boardColumns = [];
         RepoPillText = string.Empty;
+        PullsSkipped = string.Empty;
         ClearActiveProjectKey();
         CloseDetail();
         ClosePeek();
         ClearSettings();
         _cards.Clear();
+        ClearRemoved();
         Columns.Clear();
         AvailableColumns.Clear();
         Buckets.Clear();
         SidebarAgents.Clear();
         LeftBehind = 0;
+        _radarStale = false;
+        NeedsTick = false;
         (HasBoard, BoardName, CardsText, PrOnlyText, ShowsConnect, SourceText) = (false, string.Empty, string.Empty, string.Empty, false, string.Empty);
         Changed(
-            nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale),
+            nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale), nameof(ShowsRadarPill),
             nameof(HasSidebarAgents), nameof(ShowsNoLiveAgents), nameof(RepoPillText), nameof(HasRepoPill));
     }
+
+    /// <summary>True when the "PRs left behind" pill shows: GitHub is connected and its last sync didn't fail.</summary>
+    public bool ShowsRadarPill => !ShowsConnect && !_radarStale;
+
+    // the filter the owner turned on waits while the radar is out of date
+    private bool FiltersLeftBehind => IsRadarOn && !_radarStale;
+
+    private bool _radarStale;
 
     private void Show(ComposedBoardView composed)
     {
@@ -104,6 +158,8 @@ internal sealed partial class BoardHubViewModel
         var signature = BoardSignature.Of(composed);
         if (HasBoard && string.Equals(signature, _shown, StringComparison.Ordinal))
         {
+            ShowSource(composed);   // the last sync isn't in the signature, and it ends the reading line
+            _ = LoadReplies(CancellationToken.None);   // a launch or a stuck send changes the replies and nothing on the board
             return;
         }
 
@@ -113,74 +169,37 @@ internal sealed partial class BoardHubViewModel
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);
+        _boardColumns = composed.Board.Columns ?? [];
         BoardAutoMove = composed.Board.AutoMove;
         RepoPillText = BoardText.Clean(composed.Board.Repo);
-        SetActiveProjectKey(composed.Board.ProjectKey);
-        var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
-        var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
-        List<BoardCardViewModel> cards = [.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly];
+        Repo = composed.Board.Repo;
+        SetActiveProjectKey(composed.Board.Assignee is null ? composed.Board.ProjectKey : BoardProjectChoice.AssignedKey);
+        ShowAssignment(composed);
+        var (cards, prOnly) = CardsOf(composed);
+        NameTwins(cards);
         PruneRemovedCards(cards);
-        ShowSource(composed.Github);
+        ShowRemoved(composed.Removed);
+        ShowSource(composed);
+        cards.ForEach(c => c.SetRadarStale(_radarStale));
         ShowColumns(composed.Board.Columns ?? [], cards);
+        ShowFinished(composed);
         ShowBuckets(cards);
-        LeftBehind = composed.LeftBehind;
-        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly.Count));
+        LeftBehind = _radarStale ? 0 : composed.LeftBehind;
+        (BoardName, CardsText, PrOnlyText) = (BoardText.Clean(composed.Board.Name), Labels.BoardCards(cards.Count), Labels.BoardPrOnlyCount(prOnly));
         HasBoard = true;
         RecomputeStripMetrics();
         SyncDetailChat(SelectedCard);
-        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(IsStale));
+        _ = LoadReplies(CancellationToken.None);
+        Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(ShowsRadarPill), nameof(IsStale));
+        RefreshLinkPr();
     }
 
-    private void PruneRemovedCards(List<BoardCardViewModel> cards)
+    // every card the board shows, and how many of them are only a pull request
+    private (List<BoardCardViewModel> Cards, int PrOnly) CardsOf(ComposedBoardView composed)
     {
-        foreach (var gone in _cards.Values.Except(cards).ToList())
-        {
-            if (ReferenceEquals(SelectedCard, gone))
-            {
-                CloseDetail();
-            }
-
-            if (ReferenceEquals(PeekCard, gone))
-            {
-                ClosePeek();
-            }
-
-            _ = _cards.Remove((gone.CardKind, gone.Id));
-        }
-    }
-
-    // A card already drawn is updated in place, so its note, its focus and an open popover stay when something else on the board changes.
-    private BoardCardViewModel Card(BoardCardView served)
-    {
-        if (!_cards.TryGetValue((0, served.Card.Id), out var card))
-        {
-            return _cards[(0, served.Card.Id)] = new BoardCardViewModel(served, _ports);
-        }
-
-        card.Update(served);
-        return card;
-    }
-
-    private BoardCardViewModel Card(BoardPrOnlyCardView served)
-    {
-        if (!_cards.TryGetValue((1, served.Pr.Pr), out var card))
-        {
-            return _cards[(1, served.Pr.Pr)] = new BoardCardViewModel(served, _ports);
-        }
-
-        card.Update(served);
-        return card;
-    }
-
-    private BoardCardViewModel Card(BoardSessionOnlyCardView served)
-    {
-        if (!_cards.TryGetValue((2, served.Id), out var card))
-        {
-            return _cards[(2, served.Id)] = new BoardCardViewModel(served, _ports);
-        }
-
-        card.Update(served);
-        return card;
+        var prOnly = (composed.PrOnly ?? []).Select(Card).ToList();
+        var sessionOnly = (composed.SessionOnly ?? []).Select(Card).ToList();
+        return ([.. (composed.Cards ?? []).Select(Card), .. prOnly, .. sessionOnly], prOnly.Count);
     }
 
     // The board's own columns in its order, then any column only a card names (a PR-only card's "In Review" or "Drafts" on a board without one). A column already drawn stays, with its scroll position.
@@ -190,7 +209,7 @@ internal sealed partial class BoardHubViewModel
         foreach (var name in named.Concat(cards.Select(static c => c.Column)).Distinct(StringComparer.Ordinal))
         {
             var column = Columns.FirstOrDefault(c => string.Equals(c.Key, name, StringComparison.Ordinal)) ?? new BoardColumnViewModel(name);
-            column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), IsRadarOn, FilterQuery);
+            column.Show(cards.Where(c => string.Equals(c.Column, name, StringComparison.Ordinal)), FiltersLeftBehind, FilterQuery);
             columns.Add(column);
         }
 
@@ -216,17 +235,6 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    // No GitHub source, or one that can't be used: the call to action, with why when there is a source. It takes the place of the pill, the only control that turns the filter off, so the filter goes off.
-    private void ShowSource(BoardSourceView? github)
-    {
-        ShowsConnect = github is not { Usable: true };
-        SourceText = github is { Usable: false } ? Labels.BoardGithubStale(github.LastCode) : string.Empty;
-        if (ShowsConnect)
-        {
-            SetRadar(on: false);
-        }
-    }
-
     private async Task<Error?> FocusRex(string block, CancellationToken cancellationToken)
     {
         if (_url is not { } url)
@@ -235,6 +243,17 @@ internal sealed partial class BoardHubViewModel
         }
 
         var focused = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
+        return focused.IsError ? focused.Error : null;
+    }
+
+    private async Task<Error?> FocusRexSession(string session, CancellationToken cancellationToken)
+    {
+        if (_url is not { } url)
+        {
+            return null;
+        }
+
+        var focused = await _api.FocusRexSession(url, session, cancellationToken).ConfigureAwait(true);
         return focused.IsError ? focused.Error : null;
     }
 

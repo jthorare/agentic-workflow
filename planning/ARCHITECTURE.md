@@ -225,7 +225,7 @@ agentic-workflow/
 │   │   ├── mcp-servers.md               #   MCP server usage guide (Serena vs Grep/Read decision table)
 │   │   ├── skills.md                    #   Skill structure, preamble format, repo slug, output dirs
 │   │   └── testing.md                   #   Test infrastructure, shared helpers, coverage policy
-│   └── settings.json                    #   disableBypassPermissionsMode, enabledMcpjsonServers
+│   └── settings.json                    #   enabledMcpjsonServers
 ├── .dockerignore                        # Excludes node_modules, dist, *.db from Docker build context
 ├── setup.sh                             # One-command installer: setup.sh [--providers claude,codex,cursor]
 ├── .gitignore                           # Ignores node_modules, dist, *.db, .env, .review-cache
@@ -281,7 +281,7 @@ ticket ─► rootCause --investigate-only ─► check FAILS (baseline) ─► 
 
 ### Release & Retro (skills/shipRelease/, syncDocs/, weeklyRetro/)
 
-**`/shipRelease`** — Pre-flight checks (clean tree, branch exists), fetch and rebase on base, run tests, audit coverage, push, open PR via `gh`, then auto-invoke `/syncDocs`. Writes release report to `releases/`.
+**`/shipRelease`** — Pre-flight checks (clean tree, branch exists), fetch and rebase on base (merge base when the PR is already open), run tests, audit coverage, push, open PR via `gh`, then auto-invoke `/syncDocs`. Writes release report to `releases/`.
 
 **`/syncDocs`** — Post-ship documentation updater. Spawns parallel agents to update README, ARCHITECTURE.md, CHANGELOG, AGENTS.md, and the `.agents/rules/` rule files with targeted edits based on recent git changes. Commits updates. Writes sync report to `releases/`.
 

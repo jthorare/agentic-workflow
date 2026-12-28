@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Skills;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
 
@@ -16,6 +17,9 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Connections">The connections the node names; each one adds its sandbox host group.</param>
 public sealed record RunSkillConfig(string Skill, string Repo, IReadOnlyDictionary<string, string> Inputs, string? Agent, TimeSpan Timeout, IReadOnlyList<string> Connections)
 {
+    /// <summary>The node's 'reportVersion' (1), or null: the result is read as before.</summary>
+    public int? ReportVersion { get; init; }
+
     /// <summary>The longest a 'run_skill' node may run: a skill session that waits on the owner still ends, and its worktree is freed.</summary>
     public static TimeSpan MaxTimeout { get; } = TimeSpan.FromHours(48);
 
@@ -39,16 +43,42 @@ public sealed record RunSkillConfig(string Skill, string Repo, IReadOnlyDictiona
         }
 
         var agent = Text(config["agent"]);
+        if (ValueProblem(config, agent) is { } problem)
+        {
+            return SindriErrors.GraphBlockFailed.With(problem);
+        }
+
+        var inputs = InputsOf(config);
+        if (inputs.IsError)
+        {
+            return inputs.Error;
+        }
+
+        var timeout = RecipeDuration.From(Text(config["timeout"]) ?? string.Empty).Span;
+        return new RunSkillConfig(skill, repo, inputs.Value, NormalizeAgent(agent), timeout, Strings(config["connections"]))
+        {
+            ReportVersion = config["reportVersion"] is null ? null : SkillReport.Version,
+        };
+    }
+
+    // What is wrong with the node's optional fields and timeout, or null.
+    private static string? ValueProblem(JsonObject config, string? agent)
+    {
         if (agent is not null && !Agents.Contains(agent, StringComparer.Ordinal))
         {
-            return SindriErrors.GraphBlockFailed.With($"run_skill's 'agent' is '{agent}'; use one of {string.Join(", ", Agents)}");
+            return $"run_skill's 'agent' is '{agent}'; use one of {string.Join(", ", Agents)}";
         }
 
         if (TimeoutProblem(config["timeout"]) is { } problem)
         {
-            return SindriErrors.GraphBlockFailed.With($"run_skill's 'timeout' {problem}");
+            return $"run_skill's 'timeout' {problem}";
         }
 
+        return config["reportVersion"] is { } version && !IsReportVersion(version) ? $"run_skill's 'reportVersion' must be {SkillReport.Version}" : null;
+    }
+
+    private static Result<Dictionary<string, string>> InputsOf(JsonObject config)
+    {
         var inputs = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, value) in config["inputs"] as JsonObject ?? [])
         {
@@ -60,9 +90,13 @@ public sealed record RunSkillConfig(string Skill, string Repo, IReadOnlyDictiona
             inputs[key] = text;
         }
 
-        var timeout = RecipeDuration.From(Text(config["timeout"]) ?? string.Empty).Span;
-        return new RunSkillConfig(skill, repo, inputs, NormalizeAgent(agent), timeout, Strings(config["connections"]));
+        return inputs;
     }
+
+    /// <summary>True when a node's 'reportVersion' is the one the reader knows.</summary>
+    /// <param name="node">The value as written.</param>
+    /// <returns>True for the number 1.</returns>
+    public static bool IsReportVersion(JsonNode node) => node is JsonValue value && value.TryGetValue<int>(out var version) && version == SkillReport.Version;
 
     private static string? NormalizeAgent(string? agent) => agent == "agy" ? "antigravity" : agent;
 

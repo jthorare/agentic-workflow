@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-workflow.local/schemas/repo-config/hooks.schema.json",
+  "title": "<repo>/.agentic-workflow/hooks.json",
+  "description": "A repo's exceptions to the toolkit's hooks. The hook reads the version on the repo's base branch as the checkout knows it, never the working copy, so a change counts once it is merged and fetched. Contract: .agents/rules/hooks.md, \"A repo's exception to the external-write guard\".",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "externalWriteGuard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo", "allowUnattended"],
+      "description": "What a session may do in this repo after it continued without its user (config/hooks/external-write-guard.sh).",
+      "properties": {
+        "repo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$",
+          "description": "owner/name on github.com. The exception holds for this repo only, so the copy of the file in a fork opens nothing there."
+        },
+        "allowUnattended": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["gh pr merge", "gh pr comment", "gh pr review"] },
+          "description": "The commands that stay open. The hook ignores any other entry."
+        }
+      }
+    }
+  }
+}

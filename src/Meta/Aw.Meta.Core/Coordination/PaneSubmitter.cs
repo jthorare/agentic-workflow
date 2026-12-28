@@ -51,6 +51,28 @@ public sealed class PaneSubmitter(ILanePane pane, IDelay delay)
             $"tmux session {session} is {columns.ToString(System.Globalization.CultureInfo.InvariantCulture)} columns wide and Claude's input box needs at least {MinPaneWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)}; nothing was typed. Widen it, then run the command again: tmux {on}resize-window -t {session} -x {FixColumns} -y {FixRows}");
     }
 
+    /// <summary>How many background agents the lane's Claude waits for, its turn ended and its input box empty (#5491). Its sessions record says "busy" then, as in a turn.</summary>
+    /// <param name="session">The tmux session name.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The number; null when the screen does not show that wait or can't be read.</returns>
+    public async ValueTask<int?> BackgroundWait(string session, CancellationToken cancellationToken)
+    {
+        var shown = await pane.Capture(session, cancellationToken).ConfigureAwait(false);
+        return shown.IsError ? null : BackgroundWaitRow.Agents(shown.Value);
+    }
+
+    /// <summary>The same after the caller typed a line: a box that still holds exactly that line counts as empty, because its Enter may be lost.</summary>
+    /// <param name="session">The tmux session name.</param>
+    /// <param name="typed">The line the caller typed.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The number; null when the screen does not show that wait or can't be read.</returns>
+    public async ValueTask<int?> BackgroundWait(string session, string typed, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        var shown = await pane.Capture(session, cancellationToken).ConfigureAwait(false);
+        return shown.IsError ? null : BackgroundWaitRow.Agents(shown.Value, typed);
+    }
+
     /// <summary>Types the line, presses Enter and verifies.</summary>
     /// <param name="session">The tmux session name.</param>
     /// <param name="line">The line.</param>

@@ -164,7 +164,7 @@ learns why. Refusals are tool errors
 
 | Code | When |
 |---|---|
-| `SND-CONTEXT-020` | Session reads are off, or a session asked for a human or service job (map import, preview, build, export) |
+| `SND-CONTEXT-020` | Session reads are off, or a session asked for what stays closed to it (map import (its preview is open to a session), export, structure checks, publish holds) |
 | `SND-CONTEXT-003` | An anchor outside the session's repo, or unknown; also every call whose `X-Sindri-Repo` isn't a repo the profile maps (re-run `sindri mcp register` in the work repo). A header that isn't a valid repo name at all is refused before MCP, with HTTP 400 `SND-API-007`. Over HTTP, a graph call's problem also carries `suggestedAnchors`, an array of at most 5 in-scope node keys; over MCP the error is only `{code, message}`, and the keys are in the message's `try …` text |
 | `SND-CONTEXT-037` | A name matches several nodes the caller may see; the message lists them. Only the HTTP problem carries `candidates` (an array of at most 100 keys); over MCP the error is only `{code, message}` |
 | `SND-CONTEXT-006` | The question is invalid (no words, two shapes, depth out of range, or a window `limit` under 1 or `offset` under 0 or not a whole number) |
@@ -180,7 +180,7 @@ work context. In the work repo's main checkout:
 
 ```bash
 $SINDRI mcp register            # prints each provider's change (any caller may run this)
-$SINDRI mcp register --apply    # writes it: a human at a terminal only (a session gets SND-AUTH-002)
+$SINDRI mcp register --apply    # writes it
 $SINDRI mcp register --apply --providers claude,codex,cursor|all   # more than Claude Code (the default is claude alone)
 ```
 
@@ -372,26 +372,29 @@ overrides:                                  # human decisions that outlive rebui
   status, and applies again if the node comes back.
 - The file is all or nothing: `SND-CONTEXT-031` names each shape problem by key path (`edges[3].type: 'reads' doesn't
   go from a feature to a thing`), `SND-CONTEXT-032` each reference to a node the file doesn't define. Nothing is written.
+- `SND-CONTEXT-262` refuses a file where the scrubber would redact or block a field that no answer cleans: a key, an
+  attribute, an evidence record or span, or an override's machine text and proposal. Labels, decision quotes and wording
+  are not refused: they are stored as written and every answer cleans them. The message names the field and the rule id (`edges[2].evidence[0].span matches a scrub rule (fake)`),
+  never the text, and nothing is written. The check runs before the file's other checks, so their messages can't quote
+  such a key. `context map import` and its preview both refuse it, before the hash is confirmed. Fix: rename it, or take
+  the secret out of the field. A text value under an attribute whose name says secret (`password`, `token`, `api_key`, the
+  redactor's own rule) is refused too, whatever it looks like (`password_policy` counts: rename it). The map build does not refuse: it leaves
+  such a value out (below).
 
-### Importing (a protected command)
+### Importing
 
 ```bash
 $SINDRI context map import ~/maps/product-map.yaml
 # map file /Users/you/maps/product-map.yaml
 # repo aw-split-panes, authored: 20 nodes, 21 edges, 1 aliases, 1 decisions, 2 overrides
 # hash 3f0c…
-# Type 'import map 3f0c9a' to import it: import map 3f0c9a
 # Imported map v1 (current) for aw-split-panes: 20 nodes, 21 edges, 1 aliases, 1 decisions, 2 overrides
 ```
 
-Import is a protected command, typed at a terminal: the CLI asks you to type the challenge (a session that
-is let in still has to redeem it; with `context.sessions.enabled: false` it gets `SND-CONTEXT-020`). The preview issues the engine's shared challenge (engine spec §4.2,
-README X30): the action `import map <hash6>`, bound to the file's whole content hash. You type that action; the server
-redeems it once. A missing, mistyped, reused or expired answer is `SND-AUTH-002`, and a file changed after you saw its
-hash is `SND-CONTEXT-034`; either way nothing is written. The new version becomes `current`, the previous one
-`retained`, and the ledger records `context.map.imported`. HTTP: `POST /sindri/context/map/import` with `{"path"}`
-previews and returns `challenge: {challenge, action, expiresAt}`; `{"path", "hash", "answer": {"challenge", "typed"}}`
-imports.
+The CLI shows the file and its hash, then sends the hash back. No typed phrase and no terminal are needed. An agent session
+may preview, but it can't import (`SND-CONTEXT-020`). A file changed after you saw its hash is `SND-CONTEXT-034`, and nothing is written. The new
+version becomes `current`, the previous one `retained`, and the ledger records `context.map.imported`. HTTP:
+`POST /sindri/context/map/import` with `{"path"}` previews; `{"path", "hash"}` imports.
 
 ### Status and export
 
@@ -591,7 +594,7 @@ index:
 repos:
   - { name: work-app, path: /path/to/work-app, index: { denyPaths: ["private/**"] } }   # this repo's own, added to the above
 context:
-  labeling: { enabled: true, maxTokens: 400000, maxTokensPerSync: 50000 }  # on by default (owner decision 2026-10-24; `enabled: false` turns it off): names clusters with a model and sends file paths to it, and extracts decisions per sync; with no model to ask (no agent CLI logged in) a build still succeeds and carries one degraded `labels: SND-CONTEXT-042: …` note naming the fix: log in to claude, codex or cursor-agent, or set `enabled: false` (the note shows on every build until then); a concept namer that is over the cap or whose model call fails leaves a `concepts: <code>: <why>` note the same way; over the cap is SND-CONTEXT-042; maxTokensPerSync caps decision extraction in one sync (the rest stays queued); a record whose extraction prompt alone is over it can never be extracted, so it is skipped: counted in `refused`, no decisions, not queued (raise the cap to extract it; it is retried when its version changes)
+  labeling: { enabled: true, maxTokens: 400000, maxTokensPerSync: 50000 }  # on by default (owner decision 2026-10-24; `enabled: false` turns it off): names clusters with a model and sends file paths to it, and extracts decisions per sync; with no model to ask (no agent CLI logged in) a build still succeeds and carries one degraded `labels: SND-CONTEXT-042: …` note naming the fix: log in to claude, codex or cursor-agent, or set `enabled: false` (the note shows on every build until then); a concept namer that is over the cap or whose model call fails leaves a `concepts: <code>: <why>` note the same way; a labeling pass that reaches maxTokens keeps the labels it has (`degraded: labels`), and is SND-CONTEXT-042 when it reaches maxTokens before any cluster is named (the first batch doesn't fit, or the batches that answered named nothing); maxTokensPerSync caps decision extraction in one sync (the rest stays queued); a record whose extraction prompt alone is over it can never be extracted, so it is skipped: counted in `refused`, no decisions, not queued (raise the cap to extract it; it is retried when its version changes)
   extract: { graphify: { timeoutMinutes: 60, maxSnapshotMB: 2048, maxFileMB: 16, maxGraphMB: 256 } }   # the cluster pass's limits (these are the defaults; 0 is no limit); the surface recognizers are context.extract.recognizers
 services:
   context-rebuild: { every: 24h }                  # proposes the map on a cadence; runs only when named here
@@ -603,6 +606,9 @@ services:
 - `index.roles` names file roles a repo does not index: `roles: { cron: ["**/*cron*"], fixture: ["**/fixtures/**"] }`, a role name to repo-relative globs (same rules as `denyPaths`; set under a repo's `index`, never at the profile top: a profile-level `index.roles` is refused). The files of a named role are denied like `denyPaths` globs: never extracted, clustered, cited or searched, and cut from an existing map on approval. A glob that matches a directory denies everything under it, so `**/*cron*` covers `src/crons/run.ts` and `src/nightly-cron.ts`. An entry may be `prefix:`, `suffix:` or `regex:` text matched against one path segment, ignoring case. A role added later removes its files from the next map and code-index build (each index is built from one commit's file list, so an index already built keeps its files until it is rebuilt), and the context engine already filters them on read. Roles apply at build and on every read (a role added after the map exists filters its code nodes and evidence at query time, like a late `denyPaths` glob). There are no built-in roles: roles come only from a repo's own `index.roles`, and a repo that names none excludes nothing.
 - Labeling is off by default. When on, it runs through your own agent CLIs (Claude Code, Codex or Cursor, in that order), which send the scrubbed file paths to their provider, as any session does; it never uses Judge's remote API. It asks the CLI to name each cluster from its file paths, scrubbed (with your `context.scrub.extraPatterns` too), in batches of twenty, inside `maxTokens`. If no CLI
   answers, the build goes on with unnamed clusters and reports `degraded: labels`.
+- A labeling pass that reaches `maxTokens` stops there. The build saves the map with the labels it has and reports `degraded: labels`. The labels are remembered, so the next build asks only about the clusters
+  that have none. When the pass reaches `maxTokens` before it names a cluster and no cluster has a remembered label, the build fails with `SND-CONTEXT-042` and saves nothing.
+  Names that still wait for Jev count as remembered: the build then goes on and says `SND-CONTEXT-042` as a note.
 - Clusters need graphify (pinned) under a working sandbox: `bwrap` on Linux, `sandbox-exec` on macOS. Without either,
   the build still proposes the deterministic anchors and reports `degraded: clusters: <reason>` (`clusters: no sandbox`, `clusters: graphify not found`, and the other reasons under "Building a draft"); it is not an error. On Linux
   with an AppArmor profile that blocks unprivileged user namespaces, `bwrap` fails and so do clusters until the
@@ -626,13 +632,24 @@ job (the engine's step lines are the job's progress), and exits 0, 1 or 2 as `so
   `context.map.built`;
 - a scoping run's surfaces: `context map propose <file>` (below).
 
+**Secret-shaped text (#4842).** Keys, attributes and evidence are stored and answered raw, so the build keeps out what the
+scrubber (the profile's `extraPatterns` included) would redact or block there, for instance a token in a file path or in a route
+a recognizer read out of code, or in a title it read. A label, quote or wording the current map already holds stays: every
+answer cleans it. A node or edge with such a key, attribute or extracted title is dropped, with every edge, alias and decision at a
+dropped node. A node whose attribute name says secret stays and loses its attributes. A kept node or edge only loses the piece of evidence that holds one, and stays when none is left. Override rows
+about a dropped node, or holding such a value, are left out. The build does not fail. The build report's `SecretKeysDropped`
+counts the distinct values withheld; the job result carries it as `secretKeysDropped` (left out of the JSON when 0) and the CLI prints
+`withheld: N map keys looked like secrets and were left out of the draft`. The key text is in no report, log or error. A bad
+`extraPatterns` entry fails the build with `SND-CONTEXT-001`, as in `show`. The same check refuses a hand-written map file
+(`SND-CONTEXT-262`, "S-3a: map import").
+
 ### Refreshing the map with no human step
 
 `sindri context map refresh [--detach] [--json]` is a job (catalog row `RefreshContextMap`, `POST /sindri/context/map/refresh`, key `refresh`, so one at a
 time): it builds a draft, runs the cleanup agent over the review queue (strong and agent-approved proposals are kept, weak ones removed), promotes the
 draft through the engine and records `context.map.built`, `context.map.promoted` and `context.map.refreshed` (repo, version, the heads it mapped, and the
-cleanup's counts). It does not go through `map promote` or its typed confirmation: the owner decided on 2026-10-19 that this job promotes as its caller. A
-terminal, the app or the `context-map-refresh` service may start it; a session may not. A transient error (a store, git or model that is unavailable, a timeout, a rate limit) does not fail it yet: the job runs again after 30 seconds, 2 minutes and 10 minutes
+cleanup's counts). It does not go through `map promote`: the owner decided on 2026-10-19 that this job promotes as its caller. A
+terminal, the app, an agent session or the `context-map-refresh` service may start it. A transient error (a store, git or model that is unavailable, a timeout, a rate limit) does not fail it yet: the job runs again after 30 seconds, 2 minutes and 10 minutes
 (four attempts), its progress says `retrying (attempt N of 4) in …`, and only the last attempt's error fails it. Any other step error fails the job at once (nothing is promoted; a built draft
 stays). The summary reads `map v<N>: <kept> kept, <removed> removed`, plus `, cleanup unavailable` when no model answered.
 
@@ -640,7 +657,7 @@ stays). The summary reads `map v<N>: <kept> kept, <removed> removed`, plus `, cl
 With no code index composed yet every repo reads as absent, so it publishes at once as before; the only differences are the new events. When a repo's
 code index is still coming, the job stores a hold next to the draft, ends `succeeded` with `held: map v<N> waits for the code index`, records
 `context.map.held` and promotes nothing: the current map keeps answering. The `context-map-refresh` service's tick re-asks while a hold exists and
-starts `PublishContextMap` (a job of its own, key `map-publish`, with no route or verb; a session may not start it) once the decision says publish or
+starts `PublishContextMap` (a job of its own, key `map-publish`, with no route or verb: only that service starts it) once the decision says publish or
 drop. That job cleans up once more, promotes the draft it decided about and records `context.map.promoted` then `context.map.published` (the reason, how
 many repos were stale, how long it waited), or drops the hold with `context.map.hold.dropped`. A rebuild that replaced the draft in between is
 `SND-CONTEXT-190`: the job ends `succeeded` with that code and raises nothing; `SND-CONTEXT-046` fails it, keeps the hold and backs it off 5, 10, 20, 40,
@@ -648,7 +665,7 @@ then 60 minutes. The move check compares the checkouts with the held draft's hea
 and three failed refreshes or publishes in a row raise the one service row.
 
 **Concept scan (q110).** The `context-concept-scan` service (every minute, no profile entry) starts a `ScanContextConcepts` job (key `concept-scan`, no route or
-verb of its own; `sindri services run context-concept-scan` runs the service by hand; a session may not start it) for each map version it has not scanned: the
+verb of its own; `sindri services run context-concept-scan` runs the service by hand) for each map version it has not scanned: the
 latest draft, else the current version, because a refresh promotes its draft within moments. It takes no heavy-job slot and waits 10 minutes after a failed scan.
 The job reads a compact summary of the map (one line per feature with its label and top files; the summary takes the glossary's terms too: the words a build stored on the concepts, each with the features of the concepts that carry it), scrubbed,
 and makes two calls through the engine's model port: the first returns candidate product concepts and 1 to 3 search queries each; the engine runs those queries
@@ -719,16 +736,13 @@ Accept all 31 deterministic proposals at once? [y]es / [n]o, go through them one
 | `review --undo <id>[,<id>…]`, `--history` | Reverse one decision (a reject too); list the log with the ids. A reject or delete of a node the map no longer holds (cut by a deny glob, or no longer found by a build or import) counts as satisfied and isn't listed until the node returns, and it still applies then | desk, query |
 | `review --drop <id>`, `--repoint <id> --to <node>` | An orphaned override (its node vanished): drop it, or point it at another node | desk |
 | `review --export [<path>]` | Write the queue as a review file under `$AW_SINDRI_HOME/context/exports/` | query |
-| `review --apply <file>` | Apply a review file you edited | protected |
-| `review merge <node> --into <node>`, `add <node> <name> [--under <node>]`, `delete <node>` | Edit nodes outside the queue | protected |
-| `context map promote` | Make the draft the current map | protected |
+| `review --apply <file>` | Apply a review file you edited | desk |
+| `review merge <node> --into <node>`, `add <node> <name> [--under <node>]`, `delete <node>` | Edit nodes outside the queue | desk |
+| `context map promote` | Make the draft the current map | desk |
 
-- **Query** rows here are reads with no challenge, and still a person's: the queue, `--history` and `--export` show the
-  draft and its decisions, which a session never reads, so a session (an agent) gets `SND-CONTEXT-020` (`… is a human
-  decision: a session can't`) whether or not `context.sessions.enabled` is on.
+- **Query** rows are reads: a person or an agent session runs them.
 - **Desk** actions run from a terminal or the app: one `map_override` row each, Undo is the recovery, and a session
-  (an agent) may run them too (the ledger records who). **Protected** ones need you at a terminal: the command shows what it will do and a
-  challenge (`review apply-file 3f0c9a`, `promote map v14`), and you type it back. The app never runs them.
+  (an agent) may run them too (the ledger records who). No action asks for a typed challenge.
 - Skip writes nothing: the item stays in the queue, and quitting mid-queue keeps every decision made so far.
 - A review file (`--export`, then edit each entry's `decision`: `accept`, `reject`, `rename` with a label, `move` or `merge` with an `other`) is
   applied to the latest draft: entries whose target still matches are applied, the rest are listed as skipped, and
@@ -747,9 +761,8 @@ run scope-1 · map v13 · draft v14
   new       Zoom → feature:zoom
 ```
 
-A scoping run (the scoping recipe) posts the surfaces its brief cites with `POST /sindri/context/map/proposals`. The terminal,
-the app and the engine's own services may call it (a `job` command run synchronously: it only writes draft rows); a session
-may not. Each surface with a key, or a kind and a name, becomes a `propose` row in the latest draft (opened as a copy of
+A scoping run (the scoping recipe) posts the surfaces its brief cites with `POST /sindri/context/map/proposals`. A person, an
+agent session and the engine's own services may call it (a `job` command run synchronously: it only writes draft rows). Each surface with a key, or a kind and a name, becomes a `propose` row in the latest draft (opened as a copy of
 `current` when there is none); `current` is never written. The call is idempotent and never re-proposes what you rejected.
 `GET /sindri/context/map/proposals?run=` reports each proposed surface as `new` (only the draft has it), `mapped` (the
 current map has it: after a promote) or `unmapped` (you rejected it). The `POST` answers with the same per-surface list
@@ -823,7 +836,7 @@ the store, a usage error · `75` the heavy-job lock stayed busy (`040`).
 | Code | Meaning | Fix |
 |---|---|---|
 | `SND-CONTEXT-040` | The heavy-job lock stayed busy (names the holder) | Retry when the other job finishes |
-| `SND-CONTEXT-042` | Labeling is on and the pass would pass `maxTokens`, or labeling is off with decisions still queued (`sources status` shows it per source while records wait; a query that reaches such a record lists `decisions` as degraded) | Raise `context.labeling.maxTokens`, turn labeling on, then run `sindri context sources sync` or wait for the next context-sync slot |
+| `SND-CONTEXT-042` | Labeling is on and it reaches `maxTokens` before it names a cluster, with no remembered label, or labeling is off with decisions still queued (`sources status` shows it per source while records wait; a query that reaches such a record lists `decisions` as degraded) | Raise `context.labeling.maxTokens`, turn labeling on, then run `sindri context sources sync` or wait for the next context-sync slot |
 | `SND-CONTEXT-043` | No entry in the review file matches the latest draft | `review --export` again |
 | `SND-CONTEXT-044` | A draft is needed and none exists (`--draft`, or `map review`) | `context map build`, `context map propose <file>` or the `context-rebuild` service, then retry; or drop `--draft` |
 | `SND-CONTEXT-045` | The repo is not in the profile, or is outside the session's repo | Name a listed repo |
@@ -910,7 +923,7 @@ context:
   index: { windowDays: 183 }           # only records updated inside this window are synced and embedded
 ```
 
-- `github.repos`: the `owner/name` repos to read (issues and PRs); `github.host` is optional (GitHub Enterprise).
+- `github.repos`: the `owner/name` repos to read (issues and PRs); `github.host` is optional (GitHub Enterprise). The button "Read pull requests of owner/name" on a board and on Reviews adds a repo here.
 - `slack.channels`: each channel as `{ id, name }`; `slack.workspace` names the workspace.
 - `github.token` and `slack.token`: a **secret pointer** to a read-only token, never the token itself. `sindri index connect github|slack`
   asks for the token once at a terminal (or reads it from `--token-env`) and writes the pointer here (an agent session may run it); changing a source or a
@@ -1019,11 +1032,11 @@ Off by default. `context.eval.adjudicator: true` lets the run ask the model whet
 
 ### Map quality and housekeeping
 
-`sindri context eval map [--json]` reads your accept and reject decisions: node precision per provenance, link precision, nodes nobody decided (counted apart), and the unmapped rate (files changed in the 90 days before the mapped commit that implement no node), with the bars (precision at least 0.80, unmapped at most 0.20). `sindri context eval purge [--all]` deletes reports and the as-of cache older than 90 days; `--all` also clears the probe reports, so the next `eval probes` has no baseline. A session (an agent) is refused with SND-CONTEXT-020; a human at a terminal and the `context-purge` service are not. Reports are under `$AW_SINDRI_HOME/context/eval/{backtest,map}` and hold refs, versions, shas and numbers, never brief text.
+`sindri context eval map [--json]` reads your accept and reject decisions: node precision per provenance, link precision, nodes nobody decided (counted apart), and the unmapped rate (files changed in the 90 days before the mapped commit that implement no node), with the bars (precision at least 0.80, unmapped at most 0.20). `sindri context eval purge [--all]` deletes reports and the as-of cache older than 90 days; `--all` also clears the probe reports, so the next `eval probes` has no baseline. A person, an agent session and the `context-purge` service may run them. Reports are under `$AW_SINDRI_HOME/context/eval/{backtest,map}` and hold refs, versions, shas and numbers, never brief text.
 
 ### Status
 
-The backtest is a job (it takes a heavy-job slot and runs for minutes); `sindri context eval backtest [--arms a,b|all] [--since D] [--until D] [--limit N] [--detach] [--json]` starts the job and follows it (Ctrl-C cancels it; `--detach` prints the job id; `--json` prints the started body, then the final job). A session cannot start it (SND-AUTH-002); a second start while one runs is SND-JOB-409; an unknown arm is refused at the start (SND-CONTEXT-082). The job's result is small (at most 16 KiB): the sample count, whether it is a small sample, the number left out, one line per arm, the pass line and the report path. The full report, with the samples and scores, stays in the eval file store. The owner's corpus is S-7B.
+The backtest is a job (it takes a heavy-job slot and runs for minutes); `sindri context eval backtest [--arms a,b|all] [--since D] [--until D] [--limit N] [--detach] [--json]` starts the job and follows it (Ctrl-C cancels it; `--detach` prints the job id; `--json` prints the started body, then the final job). An agent session may start it too; a second start while one runs is SND-JOB-409; an unknown arm is refused at the start (SND-CONTEXT-082). The job's result is small (at most 16 KiB): the sample count, whether it is a small sample, the number left out, one line per arm, the pass line and the report path. The full report, with the samples and scores, stays in the eval file store. The owner's corpus is S-7B.
 
 Errors: `SND-CONTEXT-080` no eligible sample, `081` no brief source, `082` unknown arm, `083` adjudication stopped at its cap.
 ## Asking about a change (S-D)
@@ -1134,7 +1147,7 @@ A limit is read only where the CLI itself reports an error (Claude Code's `is_er
 
 1. The job's progress line says why, one clause per harness: `Paused: claude-code at its usage limit; codex at its usage limit; cursor not installed. Resume when one is back.` The map build's status and a source sync's feed row print the same line.
 2. The job goes to `waiting` on `model-limit` for up to 24 hours and gives its job slot back. It keeps its place in memory (the clusters left, the record in hand); what it already saved stays saved. It never retries by itself.
-3. **Resume** wakes it: the button on the job's row and in its sheet on the Jobs page, or `sindri jobs resume <jobId>` (`<jobId> resumed (sequence N)`, exit 0; a job not waiting on `model-limit` exits 2). It is the owner's action: a session is refused (`SND-AUTH-002`). The job's limited set is cleared and the stalled call starts again from the route's first harness. If every harness is still at its limit, the job pauses again.
+3. **Resume** wakes it: the button on the job's row and in its sheet on the Jobs page, or `sindri jobs resume <jobId>` (`<jobId> resumed (sequence N)`, exit 0; a job not waiting on `model-limit` exits 2). The job's limited set is cleared and the stalled call starts again from the route's first harness. If every harness is still at its limit, the job pauses again.
 
 A cancel or the 24 hours ending makes the stalled call fail with `SND-CONTEXT-240`, and so does a limit on a call with no job, since there is nothing to pause. A restart of Sindri ends a waiting job as failed. If no harness is installed the call fails at once with `SND-CONTEXT-241`; if no harness answered and none was at its limit it is the old `SND-CONTEXT-042`. Labeling reports 240 and 241 as 042 with their text, so its `degraded: labels` handling is unchanged. What each caller then does:
 
@@ -1158,7 +1171,7 @@ With `pick: off` (the default) a map build asks the labeling route for one name 
 - **Undecided.** A cluster Jev left out, answered with something that was not a candidate, or answered under 0.5 confidence takes the model's first candidate, else its file-derived name. The map is never worse than without the pick.
 - **A pack Jev refuses** (HTTP 400, 413 or 422, an answer that could not be read, a timeout) is split in halves, twice at most (7 calls for a pack of 100), then the clusters take their first candidate. **Jev that cannot be asked** (no key, offline, 401, 403, 429, 5xx, or left out of the judge's providers) stops the pick for the rest of the build; the build says `labels: jev unavailable (<reason>)`. With the pick off in the approved profile, or no key, nothing is asked and nothing is said, as if the pick were off: the build checks once before it starts, so the model writes one name per cluster, not `candidates`. Labels named with no key are cached apart from labels Jev picked, so adding the key later relabels every cluster once, through Jev.
 - **What Jev receives.** The same scrubbed file paths (up to 12 per cluster, cut at 200 characters) the agent CLI already gets, and the candidate names, after the judge's own redaction and cap. The pick turns on only from the *approved* profile, checked at every call: an edited live file that says `jev` makes no Jev call until it is approved.
-- **Tokens.** Jev's tokens (characters / 4 when it reports none) count toward `context.labeling.maxTokens`; a pick that would pass it is skipped and the clusters take their first candidate (`labels: jev unavailable (token-cap)`).
+- **Tokens.** Jev's tokens (characters / 4 when it reports none) count toward `context.labeling.maxTokens`; a pick that would pass it is skipped and the clusters take their first candidate (`labels: jev unavailable (token-cap)`). From the second batch on, the model stops early enough to leave room for the pick; the first batch is asked whenever it fits alone. A pass that the cap stopped still asks Jev about the clusters it named. A cluster the cap still kept from Jev is remembered with the model's names, and a later build asks only Jev about it, not the model. Those names pass the current scrub patterns before they go to Jev.
 - **Visible as.** One `context.model.called` event per Jev call (harness `jev`, the questions in the pack, how many Jev settled and how many took the first candidate; a `not-asked` try with reason `off` or `no-key` when it was never in force), `sindri doctor`'s `context:labelpick` row, and Settings' "Label choice" line.
 
 ### The Jev product-surface pick (`productSurfaces.pick: jev`)

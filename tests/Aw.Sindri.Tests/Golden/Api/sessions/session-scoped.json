@@ -20,7 +20,8 @@
         "terminal": "warp",
         "session": "main",
         "pane": "%3",
-        "socket": null
+        "socket": null,
+        "rexBlock": null
       },
       "lane": {
         "team": "sindri",
@@ -34,9 +35,10 @@
         "possible": false,
         "why": "not-built"
       },
-      "title": "private title",
+      "title": "<untrusted source=\"sindri:session\">private title</untrusted>",
       "launch": null,
-      "pid": 111
+      "pid": 111,
+      "trust": "untrusted"
     },
     {
       "ref": "codex/bbbbbbbb-0000-4000-8000-000000000002",
@@ -62,7 +64,8 @@
         "terminal": "warp",
         "session": null,
         "pane": null,
-        "socket": null
+        "socket": null,
+        "rexBlock": null
       },
       "lane": null,
       "launchId": null,
@@ -97,7 +100,8 @@
         "terminal": null,
         "session": null,
         "pane": null,
-        "socket": null
+        "socket": null,
+        "rexBlock": null
       },
       "lane": null,
       "launchId": "LCH-00000000000000000000000000000001",

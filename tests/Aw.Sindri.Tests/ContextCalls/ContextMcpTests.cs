@@ -6,7 +6,6 @@ using Aw.Context.Core.Engine;
 using Aw.Context.Testing.Fixtures;
 using Aw.Kernel.Telemetry;
 using Aw.Kernel.Telemetry.Testing;
-using Aw.Sindri.Host;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 using Microsoft.Extensions.DependencyInjection;

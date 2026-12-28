@@ -9,6 +9,7 @@ using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
 using Aw.Sindri.Tests.Mcp;
+using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -42,6 +43,7 @@ public sealed class BoardBindingsHttpAndMcpTests
         using (var doc = JsonDocument.Parse(initial.Body))
         {
             Assert.Equal((boardId, false, 0), (doc.RootElement.GetProperty("board").GetString(), doc.RootElement.GetProperty("autoMove").GetBoolean(), doc.RootElement.GetProperty("bindings").GetArrayLength()));
+            Assert.Equal(0, doc.RootElement.GetProperty("circles").GetArrayLength());
         }
 
         Assert.Equal(HttpStatusCode.OK, (await host.Http.Ask(Post($"/sindri/boards/{boardId}/settings", """{"autoMove":true}""", human))).Status);
@@ -95,6 +97,31 @@ public sealed class BoardBindingsHttpAndMcpTests
         var b = reDoc.RootElement.GetProperty("binding");
         Assert.Equal((bindingId, false, false, "Done"),
             (b.GetProperty("id").GetString(), b.GetProperty("paused").GetBoolean(), b.GetProperty("disabled").GetBoolean(), b.GetProperty("outcomeDestination").GetString()));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task Mcp_board_binding_save_takes_a_columns_skills_and_no_workflow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var created = await mcp.Call("board_create", """{"name":"Skill Board"}""", ct);
+        var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var unknownInput = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"prChampion","input":"everything"}]}""", ct);
+        var saved = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"prChampion","input":"pull"}]}""", ct);
+
+        Assert.Equal(true, unknownInput.IsError);
+        Assert.Contains(ContextErrors.McpArgumentsInvalid.Code, ToolText(unknownInput), StringComparison.Ordinal);
+        Assert.True(saved.IsError != true, ToolText(saved));
+        var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
+        // why: an app from before this reads every row of 'bindings' and refuses the whole list at one without a workflow, so a skills rule has a field of its own
+        Assert.Empty(listed.StructuredContent!.Value.GetProperty("bindings").EnumerateArray());
+        var rule = Assert.Single(listed.StructuredContent!.Value.GetProperty("skillRules").EnumerateArray());
+        var skill = Assert.Single(rule.GetProperty("skills").EnumerateArray());
+        Assert.Equal(("prChampion", "pull"), (skill.GetProperty("skill").GetString(), skill.GetProperty("input").GetString()));
     }
 
     [Fact(Timeout = 60_000)]
@@ -153,8 +180,9 @@ public sealed class BoardBindingsHttpAndMcpTests
 
     private static async Task<string> CreateBoard(GoldenHost host, (string Name, string Value)[] human, string name, CancellationToken ct)
     {
+        await BuiltViews.Wait(host.App.Services, ct);
         var created = await host.Http.Ask(Post("/sindri/boards", $$"""{"name":"{{name}}"}""", human));
-        Assert.Equal(HttpStatusCode.OK, created.Status);
+        Assert.True(created.Status == HttpStatusCode.OK, created.Body);
         await ViewScenarios.CatchUp(host, ct);
         return JsonDocument.Parse(created.Body).RootElement.GetProperty("board").GetProperty("id").GetString()!;
     }

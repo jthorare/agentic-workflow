@@ -31,21 +31,30 @@ internal sealed class AgentLaunchRecorder(ILedgerStore ledger, HeldLease lease, 
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(started);
-        var chosen = started.ChosenSession is { } id && SessionId.TryFrom(id, out var session) ? session : (SessionId?)null;
-        var viewer = LaunchViewer.Background(started.Viewer);
-        var payload = new LaunchStarted(request.Launch, request.Item, request.Mode, request.Agent, chosen, "sindri " + request.Item.Value, viewer, started.Attach, started.CatalogSource, started.ArgvHash,
-            request.Instance, request.Step?.Ref.State, request.Run?.Number, Sandbox: started.Sandbox, Model: request.Step?.Model, Skill: SkillOf(request, started))
-        {
-            PrHead = started.PrHead,
-            Run = request.Node?.Run.Value,
-            Node = request.Node?.Node.Value,
-        };
-        var appended = await Append(events.Entry(EventTypes.LaunchStarted, payload, Key(request.Launch), request.Item.Value), cancellationToken).ConfigureAwait(false);
+        var appended = await Append(events.Entry(EventTypes.LaunchStarted, PayloadOf(request, started), Key(request.Launch), request.Item.Value), cancellationToken).ConfigureAwait(false);
         if (!appended.AlreadyRecorded)
         {
             liveness.Beat(request.Launch, clock.GetUtcNow());
         }
     }
+
+    private static LaunchStarted PayloadOf(LaunchRequest request, StartedLaunch started)
+    {
+        var chosen = started.ChosenSession is { } id && SessionId.TryFrom(id, out var session) ? session : (SessionId?)null;
+        var viewer = LaunchViewer.Background(started.Viewer);
+        return new LaunchStarted(request.Launch, request.Item, request.Mode, request.Agent, chosen, "sindri " + request.Item.Value, viewer, started.Attach, started.CatalogSource, started.ArgvHash,
+            request.Instance, request.Step?.Ref.State, request.Run?.Number, Sandbox: started.Sandbox, Model: request.Step?.Model, Skill: SkillOf(request, started))
+        {
+            PrHead = started.PrHead,
+            Run = request.Node?.Run.Value,
+            Node = request.Node?.Node.Value,
+            LoopItem = request.Node?.ItemIndex ?? 0,
+            Folder = FolderOf(request),
+        };
+    }
+
+    // why: a message to the card can continue a node's conversation, and only in the folder it began in (issue 6752)
+    private static string? FolderOf(LaunchRequest request) => request.Node is null ? null : request.Worktree;
 
     // A trial is always scrubbed, so it never pushes whatever the block asked for (skill flows spec §7).
     private static LaunchSkill? SkillOf(LaunchRequest request, StartedLaunch started)

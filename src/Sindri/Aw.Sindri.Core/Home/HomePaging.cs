@@ -26,13 +26,9 @@ public static class HomePaging
             rows = [.. rows.Where(scope.Sees)];
         }
 
-        var counts = new HomeCounts(
-            rows.Count(static r => r is { State: HomeState.Open, Group: HomeGroup.NeedsYou }),
-            rows.Count(static r => r is { State: HomeState.Open, Group: HomeGroup.Moving }),
-            rows.Count(static r => r.State == HomeState.Snoozed),
-            rows.Count(static r => r.State == HomeState.Done));
+        var counts = Count(rows);
         var ordered = rows
-            .Where(r => (query.Group is null || r.Group == query.Group) && query.States.Contains(r.State) && (query.Filter is null || query.Filter.Matches(r)))
+            .Where(r => Wanted(r, query))
             .OrderBy(static r => r.Rank.Position)
             .ThenBy(static r => r.Id.Value, StringComparer.Ordinal)
             .ToList();
@@ -42,4 +38,17 @@ public static class HomePaging
         var more = start + page.Count < ordered.Count;
         return new HomePage(page, counts, more ? page[^1].Id.Value : null);
     }
+
+    private static bool Wanted(HomeRow row, HomeQuery query) =>
+        (query.Group is null || row.Group == query.Group)
+        && (query.Channel is null || row.Channel == query.Channel)
+        && query.States.Contains(row.State)
+        && (query.Filter is null || query.Filter.Matches(row));
+
+    private static HomeCounts Count(IReadOnlyList<HomeRow> rows) => new(
+        rows.Count(static r => r is { State: HomeState.Open, Group: HomeGroup.NeedsYou, Channel: HomeChannel.Owner }),
+        rows.Count(static r => r is { State: HomeState.Open, Group: HomeGroup.Moving }),
+        rows.Count(static r => r.State == HomeState.Snoozed),
+        rows.Count(static r => r.State == HomeState.Done),
+        rows.Count(static r => r is { State: HomeState.Open, Channel: HomeChannel.Minion }));
 }

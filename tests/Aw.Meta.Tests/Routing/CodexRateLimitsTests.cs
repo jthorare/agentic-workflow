@@ -1,4 +1,4 @@
-using Aw.Meta.Core.Routing;
+using Aw.Kernel.Providers;
 
 namespace Aw.Meta.Tests.Routing;
 
@@ -70,5 +70,15 @@ public sealed class CodexRateLimitsTests
         var signal = CodexRateLimits.Read([line], _now);
 
         Assert.Equal(["weekly"], signal!.Windows.Select(w => w.Name), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_figure_carries_the_time_its_line_was_written()
+    {
+        var line = """{"timestamp":"2026-10-19T11:50:00.000Z","payload":{"rate_limits":{"primary":{"used_percent":4,"window_minutes":300}}}}""";
+
+        Assert.Equal(new DateTimeOffset(2026, 10, 19, 11, 50, 0, TimeSpan.Zero), CodexRateLimits.Read([line], _now)!.ObservedAt);
+        var untimed = """{"payload":{"rate_limits":{"primary":{"used_percent":4,"window_minutes":300}}}}""";
+        Assert.Null(CodexRateLimits.Read([untimed], _now)!.ObservedAt);
     }
 }

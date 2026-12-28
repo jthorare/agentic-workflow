@@ -8,7 +8,8 @@ namespace Aw.Transcripts.Infrastructure.Reading;
 /// Claude Code lines. A user line is a human prompt only when it carries no tool result, isn't flagged meta, sidechain,
 /// compaction summary or transcript-only, came from a person (origin kind 'human', or no origin in older versions), ran
 /// interactively (entrypoint not 'sdk-*') and its text passes <see cref="PromptText.IsTyped"/>. Every other user line
-/// with text is a machine prompt. A subagent file has no human prompt: its first user line is the parent's task.
+/// with text is a machine prompt. A message typed while the agent works is no user line but an attachment ('queued_command'):
+/// it is a human prompt under the same rules, and only when its origin says 'human'. A subagent file has no human prompt: its first user line is the parent's task.
 /// </summary>
 /// <param name="subagent">Whether the file is a subagent's.</param>
 /// <param name="clock">The file's write time, for a line with no timestamp before any line had one.</param>
@@ -47,6 +48,7 @@ internal sealed class ClaudeLineReader(bool subagent, DateTimeOffset clock, Func
         {
             "user" => User(number, row),
             "assistant" => Assistant(number, row),
+            "attachment" => Queued(number, row),
             _ => null,
         };
         if (entry is not null)
@@ -67,6 +69,18 @@ internal sealed class ClaudeLineReader(bool subagent, DateTimeOffset clock, Func
         return IsHuman(row, text)
             ? new TranscriptEntry(number, _now, EntryKind.Human, scrub(PromptText.WithoutIdeBlocks(text).Trim()), [])
             : new TranscriptEntry(number, _now, EntryKind.MachinePrompt, "", []);
+    }
+
+    // why: the harness queues its own reminders and peers' messages the same way, so a queued message without a human origin is dropped
+    private TranscriptEntry? Queued(int number, ClaudeLine row)
+    {
+        if (row.Attachment is not { Type: "queued_command", CommandMode: "prompt", Origin.Kind: "human" } queued || queued.IsMeta == true)
+        {
+            return null;
+        }
+
+        var text = ContentBlocks.Read(queued.Prompt).Text;
+        return IsHuman(row, text) ? new TranscriptEntry(number, _now, EntryKind.Human, scrub(PromptText.WithoutIdeBlocks(text).Trim()), []) : null;
     }
 
     private bool IsHuman(ClaudeLine row, string text) => !subagent && !Flagged(row) && FromAPerson(row) && PromptText.IsTyped(text);

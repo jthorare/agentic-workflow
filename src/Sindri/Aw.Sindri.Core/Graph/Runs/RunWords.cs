@@ -22,6 +22,14 @@ public static class RunWords
         _ => throw new ArgumentOutOfRangeException(nameof(status)),
     };
 
+    /// <summary>Whether a run with this status word is still going: queued, running or waiting.</summary>
+    /// <param name="status">The status word.</param>
+    /// <returns>True while it is live.</returns>
+    public static bool IsActive(string status) =>
+        string.Equals(status, Of(WorkflowRunStatus.Running), StringComparison.Ordinal)
+        || string.Equals(status, Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal)
+        || string.Equals(status, Of(WorkflowRunStatus.Queued), StringComparison.Ordinal);
+
     /// <summary>The 'kind' of a stored trigger ('manual', 'schedule'); 'unknown' when it has none.</summary>
     /// <param name="trigger">The trigger JSON object.</param>
     /// <returns>The kind.</returns>

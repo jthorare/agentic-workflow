@@ -15,6 +15,26 @@ The file adapter is `FileTranscriptCorpus`. A host registers it with `AddTranscr
 default roots, or with `AddTranscriptsInfrastructure(roots)` for its own list. The fake is `InMemoryTranscriptCorpus`
 in `Aw.Transcripts.Testing`. Both pass `TranscriptCorpusContract`.
 
+### Following one session
+
+`ISessionMessages.Read(agentSession, after, most)` gives what a running session and its human say to each other, for a
+chat that asks every second. It knows Claude Code and Codex. Any other session, or one with no file, gives null.
+
+- One message is one transcript line with text. Lines are never joined into a turn, so a message never grows.
+- `Seq` is the byte position of the line in the file. It stays the same while the file grows.
+- `after` null gives the newest messages. `Earlier` says that older ones are left out. `More` says that newer ones follow.
+- The adapter `FileSessionMessages` keeps the files of the 8 sessions read last and reads only the added bytes. For each it
+  holds 4 to 16 MB of the file's end. A position from before that part gives the newest messages with `Earlier` true.
+- When that part holds no message, `Read` searches backwards for the newest ones, in at most 16 windows of 4 MB. It keeps
+  what it found, so the next call doesn't search again. When it finds none, `Before` is the place to go on from.
+- `ReadBefore(agentSession, before, most)` gives the newest messages before a place. It reads backwards from the place, at
+  most 4 MB for one call. `Before` on the answer is the place to ask from next. Null means that the place is not the start
+  of a whole line, or that no transcript can be read.
+- The whole session id must match the file name. A part of an id finds nothing.
+
+A message typed while Claude Code works is an `attachment` line of type `queued_command`, not a `user` line. The reader
+takes it as a human prompt when its origin is `human` and it is not the harness's own.
+
 ## What it reads
 
 | Provider | Default root | Layout |

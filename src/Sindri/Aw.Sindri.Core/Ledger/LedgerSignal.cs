@@ -23,7 +23,8 @@ internal sealed class LedgerSignal(TimeProvider clock) : ILedgerSignal
 
     public async ValueTask<long> WaitAfter(long sequence, TimeSpan limit, CancellationToken cancellationToken)
     {
-        using var expiry = new CancellationTokenSource(limit < TimeSpan.Zero ? TimeSpan.Zero : limit, clock);
+        // why: an infinite limit has no timer; any other negative one has passed
+        using var expiry = limit == Timeout.InfiniteTimeSpan ? new CancellationTokenSource() : new CancellationTokenSource(limit < TimeSpan.Zero ? TimeSpan.Zero : limit, clock);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, expiry.Token);
         while (true)
         {

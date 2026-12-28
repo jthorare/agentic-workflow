@@ -13,6 +13,9 @@ internal sealed partial class SindriApiClient
         Get<WorkflowList>(api, WorkflowRoutes.List(), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<WorkflowList>> RunningRuns(Uri api, CancellationToken cancellationToken) => Workflows(api, cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<WorkflowList>> WorkflowsIncludingArchived(Uri api, CancellationToken cancellationToken) =>
         Get<WorkflowList>(api, WorkflowRoutes.ListAll(), cancellationToken);
 
@@ -37,12 +40,24 @@ internal sealed partial class SindriApiClient
         Get<WorkflowRunList>(api, WorkflowRoutes.Runs(slug), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<WorkflowRunList>> WorkflowRunsGoing(Uri api, string slug, CancellationToken cancellationToken) =>
+        Get<WorkflowRunList>(api, WorkflowRoutes.RunsGoing(slug), cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<WorkflowRunList>> WorkflowRunsPage(Uri api, string slug, string before, CancellationToken cancellationToken) =>
         Get<WorkflowRunList>(api, WorkflowRoutes.Runs(slug, before), cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunView>> WorkflowRun(Uri api, string runId, CancellationToken cancellationToken) =>
         Get<WorkflowRunView>(api, WorkflowRoutes.Run(runId), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<StepMessageView>> LastStepMessage(Uri api, string runId, CancellationToken cancellationToken) =>
+        Get<StepMessageView>(api, WorkflowRoutes.LastMessage(runId), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<StepMessageView>> StepMessage(Uri api, string runId, string node, int item, CancellationToken cancellationToken) =>
+        Get<StepMessageView>(api, WorkflowRoutes.LastMessage(runId, node, item), cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, CancellationToken cancellationToken) =>
@@ -53,28 +68,39 @@ internal sealed partial class SindriApiClient
         Call<WorkflowRunStarted>(api, HttpMethod.Post, WorkflowRoutes.Runs(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RunWorkflowBody(payloadJson), Json)));
 
     /// <inheritdoc />
-    public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, CancellationToken cancellationToken) =>
-        Call<WorkflowRunStarted>(api, HttpMethod.Post, WorkflowRoutes.Runs(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RunRevisionBody(Payload: null, revision), Json)));
+    public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, string? payloadJson, CancellationToken cancellationToken) =>
+        Call<WorkflowRunStarted>(api, HttpMethod.Post, WorkflowRoutes.Runs(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RunRevisionBody(payloadJson, revision), Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunCancelled>> CancelWorkflowRun(Uri api, string runId, CancellationToken cancellationToken) =>
         Call<WorkflowRunCancelled>(api, HttpMethod.Post, WorkflowRoutes.Cancel(runId), cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, CancellationToken cancellationToken) =>
-        Call<WorkflowRerunStarted>(api, HttpMethod.Post, WorkflowRoutes.Rerun(runId), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RerunRunBody(fromNode), Json)));
+    public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, bool carryOn, CancellationToken cancellationToken) =>
+        Call<WorkflowRerunStarted>(api, HttpMethod.Post, WorkflowRoutes.Rerun(runId), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RerunRunBody(fromNode, carryOn), Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunSeen>> MarkWorkflowRunSeen(Uri api, string runId, CancellationToken cancellationToken) =>
         Call<WorkflowRunSeen>(api, HttpMethod.Post, WorkflowRoutes.Seen(runId), cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Notices.ShownNotice> notices, CancellationToken cancellationToken) =>
+        Call<Notices.NoticesCleared>(api, HttpMethod.Post, "/sindri/needs-you/notices/clear", cancellationToken, new CallOptions(Content: AwJson.Serialize(new Notices.ClearNoticesBody(notices), Json)));
+
+    /// <inheritdoc />
     public Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken) =>
         Call<AgentNodeControlled>(api, HttpMethod.Post, WorkflowRoutes.TakeOver(runId, node), cancellationToken, new CallOptions(Content: AwJson.Serialize(new AgentNodeBody(itemIndex), Json)));
 
     /// <inheritdoc />
+    public Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken) =>
+        Call<StepAnswered>(api, HttpMethod.Post, WorkflowRoutes.Answer(runId, node), cancellationToken, new CallOptions(Content: AwJson.Serialize(answer, Json)));
+
+    /// <inheritdoc />
     public Task<Result<AgentNodeControlled>> HandBackAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken) =>
         Call<AgentNodeControlled>(api, HttpMethod.Post, WorkflowRoutes.HandBack(runId, node), cancellationToken, new CallOptions(Content: AwJson.Serialize(new AgentNodeBody(itemIndex), Json)));
+
+    public Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken) =>
+        Get<WorkflowTemplateList>(api, WorkflowRoutes.Templates(), cancellationToken);
 
     public Task<Result<WorkflowBlockList>> WorkflowBlocks(Uri api, CancellationToken cancellationToken) =>
         Get<WorkflowBlockList>(api, WorkflowRoutes.Blocks(), cancellationToken);

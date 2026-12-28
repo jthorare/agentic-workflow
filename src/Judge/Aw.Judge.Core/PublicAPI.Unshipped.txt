@@ -636,9 +636,13 @@ Aw.Judge.Core.Evaluation.RulesProvider.Name.get -> Aw.Judge.Core.Providers.Provi
 Aw.Judge.Core.Evaluation.RulesProvider.RulesProvider() -> void
 Aw.Judge.Core.Questions.AskCheckInput
 Aw.Judge.Core.Questions.AskCheckInput.<Clone>$() -> Aw.Judge.Core.Questions.AskCheckInput!
-Aw.Judge.Core.Questions.AskCheckInput.AskCheckInput(string! TranscriptTail) -> void
-Aw.Judge.Core.Questions.AskCheckInput.Deconstruct(out string! TranscriptTail) -> void
+Aw.Judge.Core.Questions.AskCheckInput.AskCheckInput(string! TranscriptTail, string? Brief = null, int? DiffLines = null) -> void
+Aw.Judge.Core.Questions.AskCheckInput.Deconstruct(out string! TranscriptTail, out string? Brief, out int? DiffLines) -> void
 Aw.Judge.Core.Questions.AskCheckInput.Equals(Aw.Judge.Core.Questions.AskCheckInput? other) -> bool
+Aw.Judge.Core.Questions.AskCheckInput.Brief.get -> string?
+Aw.Judge.Core.Questions.AskCheckInput.Brief.init -> void
+Aw.Judge.Core.Questions.AskCheckInput.DiffLines.get -> int?
+Aw.Judge.Core.Questions.AskCheckInput.DiffLines.init -> void
 Aw.Judge.Core.Questions.AskCheckInput.TranscriptTail.get -> string!
 Aw.Judge.Core.Questions.AskCheckInput.TranscriptTail.init -> void
 Aw.Judge.Core.Questions.AskCheckQuestion
@@ -778,6 +782,8 @@ const Aw.Judge.Core.Evaluation.RulesProvider.NoRule = "no-rules-fallback-configu
 const Aw.Judge.Core.Questions.AskCheckQuestion.Ask = "ask" -> string!
 const Aw.Judge.Core.Questions.AskCheckQuestion.Continue = "continue" -> string!
 const Aw.Judge.Core.Questions.AskCheckQuestion.Name = "ask-check" -> string!
+const Aw.Judge.Core.Questions.BriefScopeQuestion.ConcreteLength = 120 -> int
+const Aw.Judge.Core.Questions.AskCheckQuestion.SmallDiffLines = 25 -> int
 const Aw.Judge.Core.Questions.BriefScopeQuestion.Missing = "missing" -> string!
 const Aw.Judge.Core.Questions.BriefScopeQuestion.Name = "brief-scope" -> string!
 const Aw.Judge.Core.Questions.BriefScopeQuestion.NeedsDesign = "needs_design" -> string!
@@ -2210,6 +2216,8 @@ Aw.Judge.Core.Ports.ITraitJudge.Included(System.Collections.Generic.IReadOnlyCol
 Aw.Judge.Core.Ports.ITraitVerdictCache
 Aw.Judge.Core.Ports.ITraitVerdictCache.Get(System.Collections.Generic.IReadOnlyCollection<string!>! keys, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Judge.Core.Batching.ChoiceBatchAnswer!>!>
 Aw.Judge.Core.Ports.ITraitVerdictCache.Put(System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Judge.Core.Batching.ChoiceBatchAnswer!>! verdicts, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Judge.Core.Traits.Trait.CoveredByLinter.get -> string?
+Aw.Judge.Core.Traits.Trait.CoveredByLinter.init -> void
 Aw.Judge.Core.Traits.Trait.Trigger.get -> string?
 Aw.Judge.Core.Traits.Trait.Trigger.init -> void
 Aw.Judge.Core.Traits.Trait.FileHash.get -> string!

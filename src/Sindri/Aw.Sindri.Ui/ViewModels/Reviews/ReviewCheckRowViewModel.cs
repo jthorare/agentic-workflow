@@ -13,6 +13,7 @@ internal sealed class ReviewCheckRowViewModel : ObservableObject
             "fail" => (Labels.ReviewCheckFail, StateGlyph.Down),
             "needsTick" => (Labels.ReviewCheckNeedsTick, StateGlyph.Warning),
             "running" => (Labels.ReviewCheckRunning, StateGlyph.Stale),
+            "cancelled" => (Labels.ReviewCheckNotRun, StateGlyph.Warning),
             "claimed" => (Labels.ReviewCheckClaimed, StateGlyph.Profile),
             _ => (Labels.ReviewCheckPass, StateGlyph.Ok),
         };
@@ -33,7 +34,7 @@ internal sealed class ReviewCheckRowViewModel : ObservableObject
     /// <summary>What it asks.</summary>
     public string Title { get; }
 
-    /// <summary>The state's word: fail, needs a tick, running, claimed in body or pass.</summary>
+    /// <summary>The state's word: fail, needs a tick, running, didn't run, claimed in body or pass.</summary>
     public string StatusWord { get; }
 
     /// <summary>The state's glyph.</summary>

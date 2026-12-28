@@ -19,6 +19,18 @@ internal sealed class AgentNodeActivities(IAgentNodeRuntime runtime)
     [Activity("LaunchAgentNode")]
     public Task<AgentNodeLaunched> LaunchAsync(AgentNodeRef node) => runtime.Launch(node, ActivityExecutionContext.Current.CancellationToken);
 
+    /// <summary>How long the step's jobs waited for a build slot.</summary>
+    /// <param name="ask">The worktree and the span.</param>
+    /// <returns>The time.</returns>
+    [Activity("SlotWaitedAgentNode")]
+    public Task<TimeSpan> SlotWaitedAsync(AgentSlotWait ask) => runtime.SlotWaited(ask, ActivityExecutionContext.Current.CancellationToken);
+
+    /// <summary>How long Sindri was stopped while the step's session worked.</summary>
+    /// <param name="ask">The span.</param>
+    /// <returns>The time.</returns>
+    [Activity("DownAgentNode")]
+    public Task<TimeSpan> DownAsync(AgentDownAsk ask) => runtime.Down(ask, ActivityExecutionContext.Current.CancellationToken);
+
     /// <summary>Waits for the launch's session to end. Idempotent: a retry watches the same session.</summary>
     /// <param name="launch">The launch ('LCH-…').</param>
     /// <returns>How it ended.</returns>
@@ -62,6 +74,22 @@ internal sealed class AgentNodeActivities(IAgentNodeRuntime runtime)
     /// <returns>Where it runs and what its result watch needs, or why it did not start.</returns>
     [Activity("LaunchSkillNode")]
     public Task<SkillNodeLaunched> LaunchSkillAsync(AgentNodeRef node) => runtime.LaunchSkill(node, ActivityExecutionContext.Current.CancellationToken);
+
+    /// <summary>Reads once whether the PR head holds an address-review fix.</summary>
+    /// <param name="publication">The fix looked for.</param>
+    /// <returns>The head and whether it holds the fix.</returns>
+    [Activity("CheckPublication")]
+    public Task<PrPublicationState> CheckPublicationAsync(PrPublication publication) => runtime.CheckPublication(publication, ActivityExecutionContext.Current.CancellationToken);
+
+    /// <summary>Waits until the PR head holds an address-review fix, heartbeating. It only reads, so a retry after a restart is safe.</summary>
+    /// <param name="publication">The fix looked for.</param>
+    /// <returns>The head that holds it.</returns>
+    [Activity("AwaitPublication")]
+    public Task<PrPublicationState> AwaitPublicationAsync(PrPublication publication)
+    {
+        var context = ActivityExecutionContext.Current;
+        return runtime.AwaitPublication(publication, () => context.Heartbeat(), context.CancellationToken);
+    }
 
     /// <summary>Waits for a 'run_skill' session's finished result or its end, heartbeating. Idempotent: a retry watches the same session and reads the same file.</summary>
     /// <param name="watch">The skill launch.</param>

@@ -31,7 +31,7 @@
     </Style>
   </UserControl.Styles>
   <!-- The attention area of the Todo panel (todo spec §3.1, §3.3, D13): the shown row as one line, or open to its full form (two columns and a button each, or the
-       hold's changes and its two buttons), and the "Sort out N more" line under it. Enter on the line opens it, the digits pick, Esc folds it (ShellWindow.TodoKeys.cs). -->
+       hold's changes and its two buttons), and the "Sort out N more" line under it. Enter on the line opens it, the digits pick, Esc folds it (ShellView.TodoKeys.cs). -->
   <StackPanel x:Name="TodoAttention" IsVisible="{Binding HasAttention}">
     <Border x:Name="TodoAttentionLine" Classes="item-row attention-row" Focusable="True" DataContext="{Binding Attention}" x:DataType="todo:AttentionRowViewModel"
             IsVisible="{Binding !IsOpen}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">

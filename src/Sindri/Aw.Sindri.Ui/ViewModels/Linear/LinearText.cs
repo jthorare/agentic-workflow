@@ -7,12 +7,11 @@ namespace Aw.Sindri.Ui.ViewModels.Linear;
 /// user name becomes a link (a bare address, or a named one with its host after the name), a picture becomes a bracketed placeholder and is never fetched, and
 /// anything else, `sindri://` text included, stays as written.
 /// </summary>
-internal static partial class LinearText
+internal static class LinearText
 {
     private const string TrailingMarks = ".,;:!?)]}'\"";
 
-    [GeneratedRegex("""(?<md>(?<bang>!?)\[(?<label>[^\]\r\n]*)\]\((?<murl>[^)\s]*)\))|(?<bare>https?://[^\s<>"']+)""", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
-    private static partial Regex Pattern { get; }
+    private static Regex Pattern { get; } = new("""(?<md>(?<bang>!?)\[(?<label>[^\]\r\n]*)\]\((?<murl>[^)\s]*)\))|(?<bare>https?://[^\s<>"']+)""", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     /// <summary>Splits text into its lines, each as runs.</summary>
     /// <param name="text">The text.</param>

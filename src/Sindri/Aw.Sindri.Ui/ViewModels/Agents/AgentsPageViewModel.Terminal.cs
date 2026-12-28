@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
@@ -71,6 +72,13 @@ internal sealed partial class AgentsPageViewModel
     /// <returns>True when a scroll message went out.</returns>
     internal Task<bool> ScrollPane(int pages) => _session?.ScrollPage(pages, CancellationToken.None) ?? Task.FromResult(false);
 
+    /// <summary>Mouse wheel or trackpad scroll over the pane: scrolls history or forwards wheel events to an alternate-screen TUI.</summary>
+    /// <param name="lines">Signed line delta: positive up / back, negative down / towards live.</param>
+    /// <param name="col">1-based column under the pointer, or 0 when unknown.</param>
+    /// <param name="row">1-based row under the pointer, or 0 when unknown.</param>
+    /// <returns>True when a scroll or wheel message went out.</returns>
+    internal Task<bool> ScrollPaneWheel(int lines, int col, int row) => _session?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+
     /// <summary>The pane fitted a new size (columns by rows): the open socket gets it as a `size` message, and a later socket opens with it (#3860).</summary>
     /// <param name="cols">Columns.</param>
     /// <param name="rows">Rows.</param>
@@ -101,6 +109,9 @@ internal sealed partial class AgentsPageViewModel
 
     /// <summary>The terminal view's state.</summary>
     internal TerminalViewViewModel Terminal => field ??= NewTerminal();
+
+    private (string Provider, string Id)? _dial;   // the session the pane shows, for a retry
+    private bool _left;   // the page was left: the pane stays as it was, with no socket
 
     /// <summary>True while the terminal view is open beside the list.</summary>
     public bool IsTerminalOpen { get; private set => Set(ref field, value); }
@@ -190,7 +201,10 @@ internal sealed partial class AgentsPageViewModel
     private TerminalViewViewModel NewTerminal()
     {
         var paneControl = control ?? (stopper is null ? null : new PaneControl(stopper, () => Url, token => _session?.Interrupt(token) ?? Task.FromResult(false)));
-        var view = new TerminalViewViewModel(_clock, OperatingSystem.IsMacOS(), paneControl);
+        var view = new TerminalViewViewModel(_clock, OperatingSystem.IsMacOS(), paneControl)
+        {
+            Acts = new TerminalCardActs(TerminalCardActs.Rex(Api, () => Url), Clipboard, ResumeOf),
+        };
         if (!_terminalWired)
         {
             _terminalWired = true;
@@ -204,7 +218,7 @@ internal sealed partial class AgentsPageViewModel
     private static TerminalTarget TargetOf(SessionRowViewModel row)
     {
         var host = row.Row.Host;
-        var canAttach = host.Pane is { Length: > 0 };
+        var canAttach = Attaches(host);
         return new TerminalTarget
         {
             Key = row.Ref,
@@ -217,6 +231,9 @@ internal sealed partial class AgentsPageViewModel
         };
     }
 
+    // why: a tmux row without a pane is one the scan did not read, so the server is asked (#6438)
+    private static bool Attaches(SessionHostView host) => host.Pane is { Length: > 0 } || string.Equals(host.Kind, "tmux", StringComparison.Ordinal);
+
     // Replaces the drawn screen on open, switch or close: a cached attachable session paints dimmed at once, and a no-pane or uncached session clears the old screen (#5460).
     private void SyncPane() =>
         DrawFrame?.Invoke(
@@ -227,8 +244,14 @@ internal sealed partial class AgentsPageViewModel
     // Opens the row's terminal socket (and drops the last one): frames draw into the pane, keys go out through it.
     private void StartSession(SessionRowViewModel row)
     {
+        _dial = Attaches(row.Row.Host) ? (row.Row.Provider, row.Row.Id) : null;
+        Dial();
+    }
+
+    private void Dial()
+    {
         StopSession();
-        if (connector is null || Url is not { } api || row.Row.Host.Pane is not { Length: > 0 })
+        if (_left || connector is null || Url is not { } api || _dial is not { } dial)
         {
             return;
         }
@@ -238,23 +261,9 @@ internal sealed partial class AgentsPageViewModel
 #pragma warning restore CA2000
         var session = new TerminalSession(connector, Terminal, grid => DrawFrame?.Invoke(grid));
         (_sessionEnds, _session) = (ends, session);
-        Prime(session);
+        TerminalSocketOps.Prime(session, _fit, _attention);
 
-        _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, row.Row.Provider, row.Row.Id, _fit?.Cols ?? DefaultCols, _fit?.Rows ?? DefaultRows), ends.Token);
-    }
-
-    // What the pane already knew before this socket opened goes out after ready: its attention, and its fit (Serve ignores the hello's size).
-    private void Prime(TerminalSession session)
-    {
-        if (_attention is { } attention)
-        {
-            _ = session.Attend(attention, CancellationToken.None);
-        }
-
-        if (_fit is { } fit)
-        {
-            _ = session.FitSize(fit.Cols, fit.Rows, CancellationToken.None);
-        }
+        _ = TerminalSocketOps.Pump(session, new TerminalOpen(api, dial.Provider, dial.Id, _fit?.Cols ?? DefaultCols, _fit?.Rows ?? DefaultRows), ends.Token);
     }
 
     private void StopSession()
@@ -264,12 +273,13 @@ internal sealed partial class AgentsPageViewModel
         (_sessionEnds, _session) = (null, null);
     }
 
-    // The retry came due (or Retry now / Take it back): open the current row's socket again.
+    // The retry came due (or Retry now / Take it back): ask the server again about the session the pane shows. The list may have lost
+    // its row or its pane meanwhile; the answer says which it is (#6438).
     private void Reconnect()
     {
-        if (TerminalKey is { } key && Walk().Find(w => string.Equals(w.Key, key, StringComparison.Ordinal)).Live is { } row)
+        if (IsTerminalOpen)
         {
-            StartSession(row);
+            Dial();
         }
     }
 }

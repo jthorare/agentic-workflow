@@ -21,6 +21,8 @@ internal static partial class Labels
         ["ApplyCommand:takeover"] = "Take over",
         ["AddRepo"] = "Add repo",
         ["AddConnection"] = "Add connection",
+        ["AnswerForOwner"] = "Answer a card's question for the owner",
+        ["ApplyBoardDefinition"] = "Set up a board from a shared setup",
         ["RemoveConnection"] = "Remove connection",
         ["RenameConnection"] = "Rename connection",
         ["TestConnection"] = "Test connection",
@@ -29,11 +31,19 @@ internal static partial class Labels
         ["CreateMemory"] = "Create memory",
         ["CreateBoard"] = "Create board",
         ["SyncBoardLinear"] = "Sync Linear issues",
+        ["SetBoardAssignee"] = "Show issues assigned to me",
         ["SaveBoardBinding"] = "Save stage workflow binding",
         ["SetBoardBindingState"] = "Update stage workflow binding",
         ["SetBoardSettings"] = "Update board settings",
+        ["ArchiveBoard"] = "Archive board",
         ["MoveBoardCard"] = "Move board card",
+        ["FinishColumnSkill"] = "Report a column skill's end",
+        ["SetBoardCardDetails"] = "Save card details",
+        ["ArchiveBoardCard:remove"] = "Remove board card",
+        ["ArchiveBoardCard:restore"] = "Restore board card",
         ["SetBoardCardHandsOff"] = "Set card hands-off",
+        ["ReplyToCard"] = "Reply to the agent",
+        ["ReleaseCardReply"] = "Release the reply",
         ["ActOnDecision"] = "Settle decision",
         ["UpsertBoardCard"] = "Add or update board card",
         ["LinkBoardCard"] = "Link board card",
@@ -47,8 +57,17 @@ internal static partial class Labels
         ["StopToolkit"] = "Stop toolkit",
         ["PauseToolkit"] = "Pause toolkit",
         ["ResumeToolkit"] = "Resume toolkit",
+        ["ReopenTriage"] = "Reopen question for triage",
+        ["ResumeWorkflow"] = "Resume workflow run",
+        ["RecordReviewReceipt"] = "Record review receipt",
         ["RejectProposal"] = "Reject proposal",
         ["ReleaseProposal"] = "Release proposal",
+        ["TurnRemoteOn"] = "Turn remote access on",
+        ["TurnRemoteOff"] = "Turn remote access off",
+        ["MintPairCode"] = "Make a pair code",
+        ["RevokeDevice"] = "Revoke device",
+        ["PairDevice"] = "Pair device",
+        ["IssueSocketTicket"] = "Open a remote socket",
         ["CreateWorkflow"] = "Create workflow",
         ["ReplaceWorkflow"] = "Replace workflow",
         ["ApplyWorkflowOps"] = "Edit workflow",
@@ -61,6 +80,7 @@ internal static partial class Labels
         ["OnboardRepo"] = "Onboard repo",
         ["InitProfile"] = "Create profile",
         ["SetProfileKey"] = "Set a profile key",
+        ["SetBanners"] = "Switch the banners on or off",
         ["SetReviewLogin"] = "Set review login",
         ["SkipSetupStep"] = "Skip a setup step",
         ["RestartProcess"] = "Restart Sindri",
@@ -70,10 +90,17 @@ internal static partial class Labels
         ["ActLinearTriage"] = "Triage Linear issue",
         ["SetLinearTriageOnCall"] = "Toggle on-call auto-triage",
         ["FocusRexSession"] = "Open in Rex",
+        ["MintGatewayToken"] = "Mint a gateway token",
         ["BindAgent"] = "Bind this agent to its work",
+        ["MessageMate"] = "Send the Mate a message",
+        ["MessageSession"] = "Send an agent a message",
+        ["AskMate"] = "Ask the Mate a question",
+        ["AnswerMateAsk"] = "Answer a question to the Mate",
+        ["RestartMate"] = "Start or restart the Centralized Mate",
         ["SyncRexWall"] = "Sync to Rex",
         ["RestoreRexWall"] = "Restore Rex windows",
         ["SendReviewFix"] = "Send review fix",
+        ["RunReviewAction"] = "Run review button",
         ["CommentLinearIssue"] = "Comment on Linear issue",
         ["CreateLinearIssue"] = "Create Linear issue",
         ["CreateLinearProject"] = "Create Linear project",
@@ -96,6 +123,7 @@ internal static partial class Labels
         ["PickTodoHold:restore"] = "Put held note changes back",
         ["UndoTodoHold"] = "Undo the held-changes pick",
         ["CheckTodoNote"] = "Check todo note",
+        ["ClearNotices"] = "Clear all notices",
         ["ImportTodoNote"] = "Import the todo note",
         ["SetTodoNote"] = "Set the todo note",
         ["StopTodoNote"] = "Stop syncing the todo note",
@@ -111,11 +139,13 @@ internal static partial class Labels
         ["CancelJob"] = "Cancel job",
         ["AnswerQuestion"] = "Answer question",
         ["CancelWorkflowRun"] = "Cancel workflow run",
+        ["ArmWorkflowTimer"] = "Arm an agent timer",
         ["RerunWorkflowRun"] = "Re-run workflow run from a step",
         ["MarkWorkflowRunSeen"] = "Mark run seen",
         ["ConnectMessages"] = "Connect Slack messages",
         ["MarkAllRead:read"] = "Mark all read",
         ["MarkAllRead:unread"] = "Mark all unread",
+        ["MergeCard"] = "Merge a card's pull request",
         ["MoveReadPointer:read"] = "Mark read up to here",
         ["MoveReadPointer:unread"] = "Mark unread from here",
         ["TakeOverAgentNode"] = "Take over agent",
@@ -133,6 +163,7 @@ internal static partial class Labels
         ["DetachProject"] = "Remove project",
         ["FileRequest"] = "File a request",
         ["ImportContextMap"] = "Import context map",
+        ["ImportMission"] = "Import a mission",
         ["IssueAppChallenge"] = "Ask for a confirmation",
         ["FocusSession"] = "Focus",
         ["HideProject"] = "Hide project",
@@ -145,6 +176,9 @@ internal static partial class Labels
         ["EndLearnMode"] = "End sandbox learn mode",
         ["AllowDenial"] = "Allow for this repo",
         ["SessionHeartbeat"] = "Report session heartbeat",
+        ["SetStandingInstructions"] = "Change the standing instructions",
+        ["SetBoardMergePermission"] = "Change a board's merge permission",
+        ["SetCardMergePermission"] = "Change a card's merge permission",
         ["OpenItem:open"] = "Open",
         ["OpenItem:resume"] = "Resume session",
         ["PauseService"] = "Pause service",
@@ -157,11 +191,13 @@ internal static partial class Labels
         ["ProposeContextMap"] = "Propose map from scope",
         ["BuildCodeIndex"] = "Build code index",
         ["RebuildViews"] = "Rebuild views",
+        ["KeepAttachment"] = "Give an agent a file",
         ["RegisterMcp"] = "Connect agents",
         ["RegisterRecipe"] = "Register recipe",
         ["ResumeService"] = "Resume service",
         ["StartSession"] = "Start agent",
         ["RemoveSessionWorktree"] = "Remove agent worktree",
+        ["ReviveSession"] = "Bring back a lost agent",
         ["CreateWorktree"] = "Create worktree",
         ["RemoveWorktree"] = "Remove worktree",
         ["SweepWorktrees"] = "Sweep merged worktrees",
@@ -177,7 +213,7 @@ internal static partial class Labels
         ["ReviewContextMap:rename"] = "Rename map entry",
         ["ReviewContextMap:repoint"] = "Repoint map entry",
         ["ReviewContextMap:undo"] = "Undo map review",
-        ["RevokeRecipe"] = "Revoke recipe",
+        ["ReadPullRequests"] = "Read a repo's pull requests",
         ["RunDoctor"] = "Run doctor",
         ["RunService"] = "Run now",
         ["StartInstance"] = "Start workflow",
@@ -185,8 +221,15 @@ internal static partial class Labels
         ["StopProcess"] = "Stop Sindri",
         ["SyncIndexSource"] = "Sync index source",
         ["SyncSources"] = "Sync context sources",
+        ["AttachArtifact"] = "Attach artifact",
         ["ValidateProfile"] = "Validate profile",
-    }.ToFrozenDictionary(StringComparer.Ordinal);
+        ["ApproveMission"] = "Approve mission",
+        ["SetMissionMerge"] = "Set who merges",
+        ["PauseMission"] = "Pause mission",
+        ["ResumeMission"] = "Resume mission",
+        ["CancelMission"] = "Cancel mission",
+        ["RetryMissionStage"] = "Retry mission stage",
+    }.Concat(WakeActions()).Concat(WorkshopActions()).ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The Health page's catalog section.</summary>
     internal const string ActionsCard = "Actions";
@@ -199,53 +242,6 @@ internal static partial class Labels
 
     /// <summary>The button that copies a whole hash where the screen shows its first digits.</summary>
     internal const string CopyHash = "Copy hash";
-
-    /// <summary>An action's label, keyed by its catalog id; an id the app has no label for shows a humanised form of it ("Some new thing"), never the raw "X:y".</summary>
-    /// <param name="action">The action id.</param>
-    /// <returns>The label.</returns>
-    internal static string Action(string action) => _actions.TryGetValue(action, out var label) ? label : Humanise(action);
-
-    /// <summary>True when the app has its own label for an action id (a catalog row without one shows a humanised id).</summary>
-    /// <param name="action">The action id.</param>
-    /// <returns>True when labelled.</returns>
-    internal static bool HasLabel(string action) => _actions.ContainsKey(action);
-
-    // "ApplyCommand:pause-all" -> "Apply command pause all": camel-case words split and lower-cased after the first, ':' and '-' as spaces.
-    private static string Humanise(string action)
-    {
-        var words = new System.Text.StringBuilder();
-        var previous = ' ';
-        foreach (var c in action)
-        {
-            var separator = c is ':' or '-' or '_';
-            if (char.IsUpper(c) && char.IsLower(previous))
-            {
-                _ = words.Append(' ');
-            }
-
-            _ = words.Append(separator ? ' ' : words.Length == 0 ? char.ToUpperInvariant(c) : char.IsUpper(c) ? char.ToLowerInvariant(c) : c);
-            previous = c;
-        }
-
-        return words.ToString().Trim();
-    }
-
-    /// <summary>What Decide's line says while the command catalog has not been read.</summary>
-    internal const string CheckingCatalog = "Checking what can run";
-
-    /// <summary>What Decide's line says when the catalog is read but lists no Decide and the decision serves no command.</summary>
-    internal const string DecideUnlisted = "Decide is not in the command catalog";
-
-    /// <summary>The name of the Copy button under a decision's Decide line.</summary>
-    /// <param name="decisionId">The decision.</param>
-    /// <returns>The words.</returns>
-    internal static string CopyDecide(string decisionId) => Copy + ": Decide " + decisionId;
-
-    /// <summary>The accessible name of a decision's Decide line: the decision, then the line.</summary>
-    /// <param name="decisionId">The decision.</param>
-    /// <param name="line">The line.</param>
-    /// <returns>The words.</returns>
-    internal static string DecideLineName(string decisionId, string line) => decisionId + ": " + line;
 
     /// <summary>A spec'd phase that has not shipped: "arrives in U8b".</summary>
     /// <param name="phase">The phase.</param>
@@ -261,16 +257,4 @@ internal static partial class Labels
     /// <param name="named">The control's label and subject.</param>
     /// <returns>The question.</returns>
     internal static string ConfirmQuestion(string named) => named + "?";
-
-    /// <summary>The health pill's word for the status's health.word (E-14); a word this build doesn't know shows as served.</summary>
-    /// <param name="word">'healthy', 'degraded', 'stalled' or 'rebuilding'.</param>
-    /// <returns>The pill's word.</returns>
-    internal static string HealthWord(string word) => word switch
-    {
-        "healthy" => "Healthy",
-        "degraded" => "Degraded",
-        "stalled" => "Stalled",
-        "rebuilding" => "Rebuilding",
-        _ => word,
-    };
 }

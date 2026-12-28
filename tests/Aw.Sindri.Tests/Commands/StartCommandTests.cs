@@ -2,8 +2,11 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Host.Daemon;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
 using Microsoft.Extensions.Time.Testing;
 
@@ -111,6 +114,36 @@ public sealed class StartCommandTests : IDisposable
         Assert.Equal(2, _probe.Calls);   // the first check and one poll: it fails at once, not at the deadline
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_serve_that_was_still_stopping_is_not_taken_for_another_starts_and_a_new_one_is_loaded()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a launchd start");
+        using var home = new TempHome();
+        var loads = 0;
+        var prints = new Queue<string>(["pid = 999999999", "state = not running\n\tlast exit code = 0", "state = running"]);
+        Task<DaemonToolResult> Launchd(string file, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            loads += arguments[0] == "bootstrap" ? 1 : 0;
+            return Task.FromResult(arguments[0] switch
+            {
+                "-u" => new DaemonToolResult(0, "501", string.Empty),
+                "print" => new DaemonToolResult(0, "job = {\n\t" + prints.Dequeue() + "\n}", string.Empty),
+                _ => new DaemonToolResult(0, string.Empty, string.Empty),
+            });
+        }
+
+        var ssh = new SshStart(Launchd, isMacOs: true, "/opt/sindri", home.Path, static _ => null, Composition.OwnerFolder);
+        var command = new StartCommand(_probe, new FakeControlPlaneLauncher(), _client, new Output(TextWriter.Null, TextWriter.Null, SliceHarness.Json), _clock, ssh: ssh);
+        _probe.Answers.Enqueue(SindriErrors.NotRunning.With("no control plane is recorded"));
+        _probe.Answers.Enqueue(SindriErrors.NotRunning.With("not yet"));
+        _probe.Answers.Enqueue(_found);
+
+        var found = await Drive(command.FindOrLaunch(Token));
+
+        Assert.Equal(_found, found.Value);
+        Assert.Equal(1, loads);
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData(false, 0)]
     [InlineData(true, 1)]
@@ -138,6 +171,42 @@ public sealed class StartCommandTests : IDisposable
         Assert.DoesNotContain("  ui ", stdout.ToString(), StringComparison.Ordinal);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_start_says_when_the_serve_it_started_is_held_in_the_background(bool held)
+    {
+        var stderr = new StringWriter();
+        var launcher = new FakeControlPlaneLauncher();
+        if (held)
+        {
+            _ = launcher.Background.Add(_found.Item2.Pid);
+        }
+
+        _probe.Answers.Enqueue(SindriErrors.NotRunning.With("no control plane is recorded"));
+        _probe.Answers.Enqueue(_found);
+        var command = new StartCommand(_probe, launcher, _client, new Output(TextWriter.Null, stderr, SliceHarness.Json), _clock);
+
+        _ = await Drive(command.FindOrLaunch(Token));
+
+        Assert.Equal(held, stderr.ToString().Contains("background class", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_start_from_a_background_command_says_that_this_may_be_why()
+    {
+        var stderr = new StringWriter();
+        var launcher = FakeControlPlaneLauncher.ExitingWith("SND-CLI-002 the Temporal dev server didn't start");
+        _ = launcher.Background.Add(Environment.ProcessId);
+        _probe.Answers.Enqueue(SindriErrors.NotRunning.With("no control plane is recorded"));
+        var command = new StartCommand(_probe, launcher, _client, new Output(TextWriter.Null, stderr, SliceHarness.Json), _clock);
+
+        var found = await Drive(command.FindOrLaunch(Token));
+
+        Assert.True(found.IsError);
+        Assert.Contains("may be why it failed", stderr.ToString(), StringComparison.Ordinal);
+    }
+
     private static Features.GetStatus.GetStatusResponse Status(bool withProblem) =>
         new(Running: true, 42, 3, LeaseExpiresAt: null,
             new Features.GetStatus.ProfileStatus(Live: null, Problem: withProblem ? "p" : null, Source: null), []);
@@ -156,7 +225,7 @@ public sealed class StartCommandTests : IDisposable
                 return await run;
             }
 
-            await _clock.Step(StartCommand.Poll);
+            await _clock.Step(StartCommand.Poll, () => run.IsCompleted);
         }
     }
 

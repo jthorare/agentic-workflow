@@ -28,5 +28,8 @@ public static partial class SindriErrors
     /// <summary>SND-AGENT-019: the server-enforced limit of simultaneous live terminal WebSocket streams (12) has been reached (boards spec PR 12).</summary>
     public static readonly ErrorDefinition AgentTerminalLimitReached = new("SND-AGENT-019", ErrorKind.Conflict, "Too many simultaneous live terminal streams are open");
 
-    private static ErrorDefinition[] EveryAgentStart() => [AgentRepoUnusable, AgentNoPane, AgentPaneGone, AgentNotReady, AgentStartFailed, AgentPromptTooLong, AgentWorktreeKept, AgentTerminalLimitReached];
+    /// <summary>SND-AGENT-020: Sindri can't tell yet whether the session is there: no scan has finished, the last one couldn't ask tmux, or tmux took too long. A client tries again.</summary>
+    public static readonly ErrorDefinition AgentPaneUnknown = new("SND-AGENT-020", ErrorKind.Unavailable, "Sindri can't tell yet whether the session is there");
+
+    private static ErrorDefinition[] EveryAgentStart() => [AgentRepoUnusable, AgentNoPane, AgentPaneGone, AgentPaneUnknown, AgentNotReady, AgentStartFailed, AgentPromptTooLong, AgentWorktreeKept, AgentTerminalLimitReached];
 }

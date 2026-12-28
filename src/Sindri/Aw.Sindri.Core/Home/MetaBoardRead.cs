@@ -12,8 +12,14 @@ public sealed record MetaBoardRead(string? Team, MetaReadOutcome Outcome, IReadO
     /// <summary>How many of the newest answered questions a read carries.</summary>
     public const int MaxAnswered = 100;
 
-    /// <summary>The newest answered questions, oldest first, at most <see cref="MaxAnswered"/>: what tells an answered question from one this team never had.</summary>
+    /// <summary>The questions answered last, by number, at most <see cref="MaxAnswered"/>: what tells an answered question from one this team never had.</summary>
     public IReadOnlyList<MetaOwnerQuestion> AnsweredQuestions { get; init; } = [];
+
+    /// <summary>How many of the newest alert events (lane up and down, problem escalated and resolved) a read carries, apart from <see cref="Events"/>.</summary>
+    public const int MaxAlertEvents = 500;
+
+    /// <summary>The newest alert events, oldest first, at most <see cref="MaxAlertEvents"/>: they are rare, so an open alert stays in them when 100 events of other kinds have come since.</summary>
+    public IReadOnlyList<MetaEventRow> AlertEvents { get; init; } = [];
 
     /// <summary>An empty read with an outcome and the reason.</summary>
     /// <param name="team">The team asked for.</param>

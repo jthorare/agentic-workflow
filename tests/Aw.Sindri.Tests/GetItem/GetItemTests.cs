@@ -137,6 +137,9 @@ public sealed class GetItemTests
         public ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
             where TRow : class => view == ViewNames.ItemLinks ? ValueTask.FromResult(Fail<IReadOnlyList<TRow>>()) : inner.Range<TRow>(view, afterKey, beforeKey, max, cancellationToken);
 
+        public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+            where TRow : class => view == ViewNames.ItemLinks ? ValueTask.FromResult(Fail<IReadOnlyList<TRow>>()) : inner.RangeDescending<TRow>(view, afterKey, beforeKey, max, cancellationToken);
+
         public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
             where TRow : class => view == ViewNames.ItemLinks ? ValueTask.FromResult(Fail<IReadOnlyList<TRow>>()) : inner.Where<TRow>(view, column, value, cancellationToken);
 

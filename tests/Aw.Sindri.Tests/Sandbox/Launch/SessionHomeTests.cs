@@ -60,7 +60,7 @@ public sealed class SessionHomeTests : IDisposable
         var home = SessionHome.Create(_real, _one, "s", _endpoint);
 
         Assert.Null(new FileInfo(home + "/control.json").LinkTarget);
-        var read = AwJson.Deserialize<ControlEndpoint>(File.ReadAllBytes(home + "/control.json"), AwJson.CreateOptions(SindriJsonContext.Default));
+        var read = AwJson.Deserialize<ControlEndpoint>(File.ReadAllBytes(home + "/control.json"), SindriJson.CreateOptions());
         Assert.Equal(_endpoint, read.Value with { Temporal = null });
     }
 

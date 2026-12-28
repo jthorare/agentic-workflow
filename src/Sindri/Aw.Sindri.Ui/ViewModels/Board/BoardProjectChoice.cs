@@ -8,4 +8,10 @@ internal sealed record BoardProjectChoice(string? Key, string Name, string Label
 {
     /// <summary>The default option: create a manual board with no Linear project link.</summary>
     internal static BoardProjectChoice None { get; } = new(Key: null, Name: string.Empty, Label: Labels.BoardProjectNone);
+
+    /// <summary>The key of <see cref="Mine"/>: not a project key.</summary>
+    internal const string AssignedKey = "assignedToMe";
+
+    /// <summary>The connected Linear user's open assigned issues, across projects.</summary>
+    internal static BoardProjectChoice Mine { get; } = new(AssignedKey, Labels.BoardAssignedToMe, Labels.BoardAssignedToMe);
 }

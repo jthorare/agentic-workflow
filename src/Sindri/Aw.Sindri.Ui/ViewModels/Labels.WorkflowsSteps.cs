@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.ViewModels;
 
@@ -89,6 +90,18 @@ internal static partial class Labels
     /// <param name="error">The failure.</param>
     /// <returns>The words.</returns>
     internal static string WfRerunRefused(Error error) => "Couldn't re-run from this step. " + InstanceRefused(error);
+
+    /// <summary>What to say about a re-run's answer: why it was refused, that it waits or that it was skipped; empty for one that started.</summary>
+    /// <param name="sent">The answer.</param>
+    /// <returns>The words.</returns>
+    internal static string WfRerunNote(Result<WorkflowRerunStarted> sent) =>
+        sent.IsError ? WfRerunRefused(sent.Error)
+        : sent.Value.Status switch
+        {
+            "started" => string.Empty,
+            "queued" => WfRerunQueued,
+            _ => WfRerunSkipped,
+        };
 
     /// <summary>The line under a re-run's header: which run it re-ran and from which step. The run's own number opens that run.</summary>
     /// <param name="number">The source run's number ("3" of "check@1:3").</param>

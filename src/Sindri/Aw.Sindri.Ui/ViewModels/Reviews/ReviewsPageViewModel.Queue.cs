@@ -13,6 +13,7 @@ internal sealed partial class ReviewsPageViewModel
     private IReadOnlyList<string> _order = [];
     private HashSet<string> _folded = new(StringComparer.Ordinal);
     private HashSet<string> _hidden = new(StringComparer.Ordinal);
+    private Dictionary<string, string> _seen = new(StringComparer.Ordinal);   // "owner/name#N" to the head the viewer last opened (#5525 R2)
 
 #pragma warning disable MA0041 // why: the view reads these fixed words through x:Static, which needs public members
     /// <summary>The sidebar's heading.</summary>
@@ -91,6 +92,7 @@ internal sealed partial class ReviewsPageViewModel
         _order = stored.ReviewsRepoOrder ?? [];
         _folded = new HashSet<string>(stored.ReviewsFoldedRepos ?? [], StringComparer.Ordinal);
         _hidden = new HashSet<string>(stored.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
+        _seen = new Dictionary<string, string>(stored.ReviewsSeenHeads ?? new Dictionary<string, string>(StringComparer.Ordinal), StringComparer.Ordinal);
         RebuildQueue();
     }
 
@@ -228,7 +230,7 @@ internal sealed partial class ReviewsPageViewModel
             }
 
             Patch.To(heading.Rows, byRepo[repo]);
-            heading.Show(byRepo[repo].Count, _folded.Contains(key));
+            heading.Show(byRepo[repo].Count, _folded.Contains(key), FlagUpdated(byRepo[repo]));
             shown.Add(heading);
         }
 

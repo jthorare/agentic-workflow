@@ -3,6 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.Graph.Blocks;
@@ -26,18 +27,35 @@ public sealed class BoardCardBlockTests
         Assert.Null(initial.Value.Outputs["snapshot"]!["primaryPr"]);
         Assert.Equal("Ship login fix", initial.Value.Outputs["title"]!.GetValue<string>());
         await _h.Fold(EventTypes.BoardCardPrBound, new BoardCardPrBound(_card, "owner/app#42", Version: 2));
+        await _h.Fold(EventTypes.BoardCardLinked, new BoardCardLinked(_card, BoardCardLinkKind.Evidence, "pre-scoped:https://github.com/owner/app/issues/1", "owner"));
         await _h.Fold(EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(_card, HandsOff: true, Version: 3));
 
         var read = await block.Execute(context, Token);
 
         var fields = read.Value.Outputs;
         var snapshot = fields["snapshot"];
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"cardId":"crd-1","boardId":"brd-1","boardRepo":"owner/app","title":"Ship login fix","column":"Todo","handsOff":true,"version":3,"issueKey":"ENG-123","primaryPr":"owner/app#42"}"""), snapshot));
-        Assert.Equal(10, fields.Count);
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{"cardId":"crd-1","boardId":"brd-1","boardRepo":"owner/app","title":"Ship login fix","column":"Todo","handsOff":true,"notes":null,"priority":null,"due":null,"labels":null,"version":3,"issueKey":"ENG-123","primaryPr":"owner/app#42","primaryPrState":null,"links":[{"kind":"pr","reference":"owner/app#42","primary":true,"from":null},{"kind":"evidence","reference":"pre-scoped:https://github.com/owner/app/issues/1","primary":false,"from":"owner"}]}"""),
+            snapshot));
+        Assert.Equal(18, fields.Count);
         foreach (var field in snapshot!.AsObject())
         {
             Assert.True(JsonNode.DeepEquals(fields[field.Key], field.Value));
         }
+    }
+
+    [Theory]
+    [InlineData(true, "merged")]
+    [InlineData(false, "closed")]
+    public async Task Says_whether_the_primary_pull_request_merged_or_closed(bool merged, string expected)
+    {
+        await _h.Fold(EventTypes.BoardCreated, new BoardCreated(_board, "Private", ["Todo"], "owner/app"));
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Todo", "Ship login fix", "ENG-123", "owner/app#42"));
+        var block = new BoardCardBlock(_h.Views, _h.Slice.Store, _h.Progress, new FakeOpenPrIndex().Answer(("owner/app#42", merged)));
+
+        var read = await block.Execute(BlockFakes.Context(new JsonObject { ["cardId"] = _card.Value }), Token);
+
+        Assert.Equal(expected, read.Value.Outputs["primaryPrState"]!.GetValue<string>());
     }
 
     [Theory]
@@ -83,7 +101,7 @@ public sealed class BoardCardBlockTests
 
         _ = await _h.Views.Reset([], 1, _h.Slice.Clock.GetUtcNow(), 2, Token);
 
-        Assert.True((await block.Execute(context, Token)).IsError);
+        Assert.Equal("SND-API-010", (await block.Execute(context, Token)).Error.Code);   // why: the engine waits for this code and runs the step again
     }
 
     [Fact]

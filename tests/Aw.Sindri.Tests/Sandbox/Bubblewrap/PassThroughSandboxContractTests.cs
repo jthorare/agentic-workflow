@@ -10,7 +10,7 @@ public sealed class PassThroughSandboxContractTests : ISandboxContract
 {
     protected override bool Confines => false;
 
-    protected override string? Unavailable => null;
+    protected override string? Unavailable => OperatingSystem.IsLinux() ? null : "the contract's box reads /proc/self/status (Linux)";
 
     protected override ISandbox CreateSandbox() => new PassThroughSandbox();
 }

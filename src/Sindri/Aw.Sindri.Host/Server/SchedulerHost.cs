@@ -1,5 +1,4 @@
 using Aw.Kernel;
-using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
@@ -17,7 +16,7 @@ namespace Aw.Sindri.Host.Server;
 /// without a restart; a failed run is logged and the next slot still runs, and an approval it can't read is logged once
 /// (SND-SCHED-001) while the current schedule keeps running. Each service runs on its own loop (S1-D10): a run still in
 /// flight holds back no other service, and its own slots that come due meanwhile are skipped, never overlapped. Nothing
-/// runs while the process holds no lease; a stop waits for the runs in flight, which see the stop's cancellation. Each
+/// runs while the process holds no lease; a stop waits for the runs in flight, which see the stop's cancellation, and a few seconds for the row of a run that had ended. Each
 /// run is its own caller, 'service:&lt;name&gt;', so its events carry that actor (API spec §2.1). A run is recorded as
 /// 'service.ran' (C8) when it failed, did work, or is the first ok after a failure; an idle run after an ok one writes
 /// nothing. Each service's last recorded outcome is kept in memory and, after a restart, read from its latest row.
@@ -176,6 +175,11 @@ internal sealed partial class SchedulerHost(
         await using (scope.ConfigureAwait(false))
         {
             var outcome = await Outcome(scope.ServiceProvider, schedule.Name, run, ct).ConfigureAwait(false);
+            if (outcome.IsError && ct.IsCancellationRequested)
+            {
+                return;   // the stop may be what made it fail (a killed process answers an error, not a cancellation), so it is no failure of the service
+            }
+
             if (Busy(schedule.Name, run.Slot, outcome) || await Skip(scope.ServiceProvider, schedule.Name, outcome, ct).ConfigureAwait(false))
             {
                 return;
@@ -219,27 +223,6 @@ internal sealed partial class SchedulerHost(
             LogServiceFailed(log, name.Value, failed.Code, failed.Message);
             return failed;
         }
-    }
-
-    /// <summary>Appends the run's 'service.ran' (API spec C8); a failure to record is logged and the schedule goes on.</summary>
-    private async Task<bool> Record(IServiceProvider services, RecordServiceRunRequest request, CancellationToken ct)
-    {
-        Result<RecordServiceRunResponse> recorded;
-        try
-        {
-            recorded = await services.GetRequiredService<IService<RecordServiceRunRequest, RecordServiceRunResponse>>().Handle(request, ct).ConfigureAwait(false);
-        }
-        catch (Exception e) when (!ct.IsCancellationRequested)   // boundary: recording one run must not stop later slots
-        {
-            recorded = SindriErrors.LedgerUnavailable.With(e.Message);
-        }
-
-        if (recorded.IsError)
-        {
-            LogRecordFailed(log, request.Service.Value, recorded.Error.Code, recorded.Error.Message);
-        }
-
-        return recorded.IsSuccess;
     }
 
     /// <summary>True for an idle run of a service whose last recorded outcome is ok: it writes nothing (C8).</summary>
@@ -288,9 +271,6 @@ internal sealed partial class SchedulerHost(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SND-SVC-404 the profile names service '{Service}', which this build doesn't have")]
     private static partial void LogUnknownService(ILogger logger, string service);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "SND-SCHED-001 service '{Service}' ran but its service.ran wasn't recorded: {Code} {Detail}")]
-    private static partial void LogRecordFailed(ILogger logger, string service, string code, string detail);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "SND-SCHED-001 service '{Service}' failed: {Code} {Detail}")]
     private static partial void LogServiceFailed(ILogger logger, string service, string code, string detail);

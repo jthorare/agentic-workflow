@@ -29,7 +29,27 @@ internal sealed record PlanContext(
             var host = Request.Host;
             var folder = host.ProfilePath is { Length: > 0 } path && path[0] == '/' ? path[..path.LastIndexOf('/')] : null;
             string[] masked = [host.Home, host.StateDir, host.SindriHome];
-            return folder is { Length: > 0 } && !masked.Any(p => p.StartsWith(folder + "/", StringComparison.Ordinal) || string.Equals(p, folder, StringComparison.Ordinal)) ? folder : null;
+            return folder is { Length: > 0 } && !masked.Any(p => LinkedPaths.Within(p, folder) || LinkedPaths.Within(Real(p), Real(folder))) ? folder : null;
+
+            string Real(string path) => host.RealPath?.Invoke(path) ?? path;   // why: the folder may be named by its real path while the home is named by a link to it
+        }
+    }
+
+    /// <summary>The resolved toolkit directory to expose read-only via its skill/config/schemas/scripts/docs subfolders, or null when absent, unnormalized, or equal to / holding a masked root.</summary>
+    internal string? ToolkitFolder
+    {
+        get
+        {
+            var host = Request.Host;
+            var folder = host.ToolkitDir?.TrimEnd('/');
+            if (folder is not { Length: > 1 } || folder[0] != '/' || folder.Contains("//", StringComparison.Ordinal)
+                || folder.Split('/').Any(s => string.Equals(s, ".", StringComparison.Ordinal) || string.Equals(s, "..", StringComparison.Ordinal)))
+            {
+                return null;
+            }
+
+            string[] masked = [host.Home, host.StateDir, host.SindriHome];
+            return masked.Any(p => p.StartsWith(folder + "/", StringComparison.Ordinal) || string.Equals(p, folder, StringComparison.Ordinal)) ? null : folder;
         }
     }
 
@@ -49,8 +69,8 @@ internal sealed record PlanContext(
         var writable = request.Attended ? request.Paths.Worktree : request.Policy!.WritablePath;   // why: Build checks a Step carries its policy
         var github = GithubCredentialResolver.For(request.Attended, settings, request.SkillPushes, request.Policy, request.GithubPushApproved);
         var limits = LimitsResolver.Resolve(new LimitsInput(
-            settings?.Limits, settings?.Attended, request.Attended, request.StepTimeout, request.LongMax, request.Host.TotalMemoryBytes, request.Host.CpuCores, request.ResourceLimits));
-        var groups = HostGroups.Resolve(new GroupsInput(settings, repo, request.Target, writable is not null, request.Attended, github, request.OmitGroups) { AddGroups = request.AddGroups });
+            settings?.Limits, settings?.Attended, request.Attended || (request.ByPerson && !request.KeepsStepTime), request.StepTimeout, request.LongMax, request.Host.TotalMemoryBytes, request.Host.CpuCores, request.ResourceLimits));
+        var groups = HostGroups.Resolve(new GroupsInput(settings, repo, request.Target, writable is not null, request.Attended, github, request.OmitGroups) { AddGroups = request.AddGroups, McpHosts = request.McpHosts });
         return new PlanContext(request, writable, LoginSourceResolver.Resolve(settings, request.Target, request.Repo, request.Policy?.LoginSource), github, limits, groups, repo);
     }
 

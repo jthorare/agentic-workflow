@@ -75,7 +75,7 @@ public static class ContextInfrastructureServiceCollectionExtensions
             .AddSingleton<IIntentStore, SqliteIntentStore>()
             .AddSingleton<IRecordStore, SqliteRecordStore>()
             .AddSingleton<ISourceIdentityStore, SqliteSourceIdentityStore>().AddSingleton<ILibraryStore, SqliteLibraryStore>()
-            .AddSingleton<ISourceViewers, LinearViewers>().AddSingleton<ILinearLookups, LinearLookups>().AddSingleton<ILinearLookupStore, SqliteLinearLookupStore>().AddSingleton<ILinearProjectUpdateStore, SqliteLinearProjectUpdateStore>().AddSingleton<ILinearProjectUpdates, LinearProjectUpdates>().AddSingleton<ILinearIssueStore, SqliteLinearIssueStore>().AddSingleton<ILinearIssueReads, LinearIssueReads>().AddSingleton<ILinearLiveReads, LinearLiveReads>()
+            .AddSingleton<ISourceViewers, LinearViewers>().AddSingleton<ILinearLookups, LinearLookups>().AddSingleton<ILinearLookupStore, SqliteLinearLookupStore>().AddSingleton<ILinearProjectUpdateStore, SqliteLinearProjectUpdateStore>().AddSingleton<ILinearProjectUpdates, LinearProjectUpdates>().AddSingleton<ILinearIssueStore, SqliteLinearIssueStore>().AddSingleton<ILinearIssueReads, LinearIssueReads>().AddSingleton<ILinearLiveReads, LinearLiveReads>().AddSingleton<ILinearAssignments, LinearAssignments>()
             .AddSingleton(static sp => sp.GetRequiredService<LinearSources>().CreateWrites()).AddSingleton<ILinearWrites>(static sp => sp.GetRequiredService<LinearWriteClient>()).AddSingleton<ILinearProjectWrites>(static sp => sp.GetRequiredService<LinearWriteClient>()).AddSingleton<ILinearProjectLiveReads, LinearProjectLiveReads>()
             .AddLibrarySources(environment)
             .AddSingleton<ILexicalLeg, SqliteLexicalLeg>()

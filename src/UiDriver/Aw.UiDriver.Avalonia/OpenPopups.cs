@@ -35,7 +35,7 @@ internal static class OpenPopups
     /// <summary>The content of each popup open now that is drawn in its own popup window (not the window's overlay layer) and was opened from <paramref name="owner"/> (found from the popup's host, so a flyout or context menu with only a logical parent counts, and a submenu counts for the window its parent popup was opened from), oldest first, with the number its node ids use.</summary>
     /// <param name="owner">The window whose popups are wanted; a popup opened from another window is left out.</param>
     /// <returns>A snapshot.</returns>
-    internal static IReadOnlyList<(int Sequence, Visual Content)> Current(Window owner)
+    internal static IReadOnlyList<(int Sequence, Visual Content)> Current(TopLevel owner)
     {
         List<(int, Visual)> found = [];
         lock (_gate)

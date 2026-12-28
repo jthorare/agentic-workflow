@@ -27,10 +27,6 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.HoverBorder}" />
   </Style>
-  <Style Selector="Button.board-side-item.selected">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
-  </Style>
   <Style Selector="Border.board-badge-amber">
     <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
@@ -47,14 +43,34 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
     <Setter Property="Padding" Value="8,6" />
   </Style>
-  <Style Selector="Button.board-agent-row.running">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Active}" />
+  <Style Selector="Button.board-side-item.selected">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
   </Style>
-  <Style Selector="Button.board-agent-row.waiting">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Waiting}" />
+  <!-- On the presenter, where the button theme draws its hover and press border (#7065) -->
+  <Style Selector="Button.board-side-item.selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
   </Style>
-  <Style Selector="Button.board-agent-row.failed">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Failed}" />
+  <!-- The open card's row has the frame of the open card on the board (#6970); the padding gives back the half pixel -->
+  <Style Selector="Button.board-agent-row.selected">
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="Padding" Value="7.5,5.5" />
+  </Style>
+  <!-- Set on the presenter: the button theme draws its hover and press border there, over the row's own (#7024) -->
+  <Style Selector="Button.board-agent-row.selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
+  </Style>
+  <!-- The frame says "open on the right" and nothing else; the state is the dot and the word (#6945) -->
+  <Style Selector="Button.board-agent-row TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.running TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Running.Fg}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.waiting TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Waiting.Fg}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.failed TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Fg}" />
   </Style>
 
   <!-- Stats strip + Filter -->
@@ -68,6 +84,9 @@
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+  </Style>
+  <Style Selector="TextBox.board-filter.compact">
+    <Setter Property="MinWidth" Value="90" />
   </Style>
   <Style Selector="Ellipse.board-dot">
     <Setter Property="Width" Value="7" />
@@ -236,6 +255,12 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
   </Style>
+  <!-- While a card asks, its yes is the only filled button on the card and in its panel (issue 6340). After the filled looks, so it wins, also under the pointer. The rail's button steps back the same way beside Move to Done (issue 7012). -->
+  <Style Selector="Border.asking Button.board-btn-primary, Border.asking Button.board-btn-primary:pointerover, Button.board-btn-primary.second, Button.board-btn-primary.second:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
 
   <!-- Clawban-style Quick Action split pill (primary 1-click action + chevron menu) -->
   <Style Selector="Border.board-qa-group">
@@ -358,6 +383,16 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Violet}" />
   </Style>
 
+  <Style Selector="Border.board-card-line">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="8,2" />
+  </Style>
+
+  <!-- why: a failed run's chip names its step; wrapping it keeps a long name from being cut at 220 px -->
+  <Style Selector="Border.board-run-chip.error > TextBlock">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
   <Style Selector="StackPanel.board-chip">
     <Setter Property="Margin" Value="0,0,6,4" />
   </Style>
@@ -392,6 +427,86 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
     <Setter Property="Padding" Value="12,10" />
   </Style>
+  <Style Selector="Border.board-run-progress">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="8,6" />
+  </Style>
+  <Style Selector="TextBlock.board-run-activity">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="TextBlock.board-run-activity.stale">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Neutral.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Neutral.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="Margin" Value="0,0,5,4" />
+  </Style>
+  <Style Selector="Border.board-run-step TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Type.Eyebrow.Size}" />
+    <Setter Property="LineHeight" Value="{DynamicResource Type.Eyebrow.LineHeight}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Neutral.Fg}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.board-run-step TextBlock.board-run-step-dur">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Border.board-run-step.ok">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Ok.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Ok.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.ok TextBlock.board-run-step-glyph">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Ok.Fg}" />
+  </Style>
+  <Style Selector="Border.board-run-step.ok TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+  </Style>
+  <Style Selector="Border.board-run-step.running">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Running.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Running.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.running TextBlock.board-run-step-glyph, Border.board-run-step.running TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Running.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.waiting">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Waiting.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Waiting.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.waiting TextBlock.board-run-step-glyph, Border.board-run-step.waiting TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Waiting.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.attention">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.attention TextBlock.board-run-step-glyph, Border.board-run-step.attention TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Attention.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.error">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Error.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.error TextBlock.board-run-step-glyph, Border.board-run-step.error TextBlock.board-run-step-label">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Fg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.board-run-step.pending">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Draft.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Draft.Border}" />
+  </Style>
+  <Style Selector="Border.board-run-step.pending TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Draft.Fg}" />
+  </Style>
   <Style Selector="Button.board-detail-tab">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
@@ -404,9 +519,12 @@
   </Style>
   <Style Selector="Button.board-detail-tab.active">
     <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <!-- On the presenter, where the button theme draws its hover and press border (#7065) -->
+  <Style Selector="Button.board-detail-tab.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
   </Style>
 
   <!-- Inline Peek terminal pane -->
@@ -416,5 +534,13 @@
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Padding" Value="12,8" />
     <Setter Property="Height" Value="240" />
+  </Style>
+
+  <!-- The "Finished (N)" fold's header: a toggle that looks like a heading, open or closed -->
+  <Style Selector="ToggleButton.finished-fold">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ToggleButton.finished-fold:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 </Styles>

@@ -59,6 +59,11 @@ public static partial class SkillResultReader
             return Of(SkillResultKind.OwnerWaiting, SkillWaitReason.Question) with { Text = question };
         }
 
+        if (input.ReportVersion == SkillReport.Version && root.TryGetProperty("report", out var report) && report.ValueKind != JsonValueKind.Null)
+        {
+            return Reported(root, report, input);
+        }
+
         var (outcome, unmapped) = OutcomeOf(root, input);
         if (unmapped is not null)
         {
@@ -129,22 +134,25 @@ public static partial class SkillResultReader
         else
         {
             value = Text(root, output.From);
-            if (value is null)
+            if (value is null || (input.ReportVersion is not null && string.IsNullOrWhiteSpace(value)))
             {
                 return Fail($"{input.Skill}'s result has no '{output.From}'");
             }
         }
 
-        return output.Type == SkillValueType.Path && PathProblem(value, input.PathExists) is { } problem
+        return output.Type == SkillValueType.Path && PathProblem(value, input) is { } problem
             ? Fail($"{input.Skill}'s output '{output.Key}' {problem}")
             : (value, null);
     }
 
-    private static string? PathProblem(string path, Func<string, bool> exists) => path switch
+    // why: containment comes before existence, so a refusal says nothing about what lies outside the folders
+    private static string? PathProblem(string path, SkillResultInput input) => path switch
     {
-        _ when path.Contains('\n', StringComparison.Ordinal) || path.Contains('\r', StringComparison.Ordinal) => "holds a newline",
+        _ when path.AsSpan().IndexOfAny('\n', '\r', '\0') >= 0 => "holds a newline or a NUL character",
         _ when !path.StartsWith('/') => $"is not an absolute path ('{path}')",
-        _ when !exists(path) => $"names '{path}', which is not on disk",
+        _ when path.Split('/').Contains("..", StringComparer.Ordinal) => $"names '{path}', which has a '..' step",   // why: .NET drops '..' before it follows a link and the file system after, so one path would name two files
+        _ when input.Bounds is { } bounds && !bounds.Allows(path) => $"names '{path}', which is outside the folders a result may use ({string.Join(", ", bounds.Folders)})",
+        _ when !input.PathExists(path) => $"names '{path}', which is not on disk",
         _ => null,
     };
 

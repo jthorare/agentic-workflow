@@ -1,6 +1,27 @@
 {
   "types": [
     {
+      "type": "board.archived",
+      "keyShape": "board.archived:<board>:<archived>:<atTicks>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.assignee.set",
+      "keyShape": "board.assignee.set:<board>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.assignee.synced",
+      "keyShape": "board.assignee.synced:<board>:<snapshot>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.binding.saved",
       "keyShape": "board.binding.saved:<binding>:r<revision>",
       "invalidates": [
@@ -22,6 +43,27 @@
       ]
     },
     {
+      "type": "board.card.agent.stopped",
+      "keyShape": "board.card.agent.stopped:<card>:<launch>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.archive.set",
+      "keyShape": "board.card:<card>:v<version>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.details.set",
+      "keyShape": "board.card.details.set:<card>:<commandId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.flags.set",
       "keyShape": "board.card:<card>:v<version>",
       "invalidates": [
@@ -37,7 +79,21 @@
     },
     {
       "type": "board.card.linked",
-      "keyShape": "board.card.linked:<card>:<kind>:<refHash>",
+      "keyShape": "board.card.linked:<card>:<kind>:<refHash>[:<pickedAfter>]",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.merge.unanswered",
+      "keyShape": "board.card.merge.unanswered:<card>:<prHash>:<head>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.merged",
+      "keyShape": "board.card.merged:<card>:<prHash>:<head>",
       "invalidates": [
         "boards"
       ]
@@ -71,8 +127,57 @@
       ]
     },
     {
+      "type": "board.card.replied",
+      "keyShape": "board.card.replied:<card>:<replyId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.reply.reconciled",
+      "keyShape": "board.card.reply.reconciled:<card>:<replyId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.reply.rejected",
+      "keyShape": "board.card.reply.rejected:<card>:<replyId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.reply.requested",
+      "keyShape": "board.card.reply.requested:<card>:<replyId>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.updated",
       "keyShape": "board.card.updated:<card>:<textHash>:<afterSeq>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.column.reported",
+      "keyShape": "board.column.reported:<card>:<entry>:<position>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.column.rule.saved",
+      "keyShape": "board.column.rule.saved:<binding>:r<revision>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.column.started",
+      "keyShape": "board.column.started:<card>:<rule>:<entry>",
       "invalidates": [
         "boards"
       ]
@@ -94,6 +199,13 @@
     {
       "type": "board.settings.updated",
       "keyShape": "board.settings.updated:<board>:<autoMove>:<atTicks>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "collision.detected",
+      "keyShape": "collision.detected:<firstWorktree>:<secondWorktree>:<fileSetHash>:<severity>",
       "invalidates": [
         "boards"
       ]
@@ -407,6 +519,24 @@
       ]
     },
     {
+      "type": "launch.returned",
+      "keyShape": "launch.returned:<launch>:<time>:<running>",
+      "invalidates": [
+        "item"
+      ]
+    },
+    {
+      "type": "launch.revived",
+      "keyShape": "launch.revived:<launch>:<n>",
+      "invalidates": [
+        "launch",
+        "launch-picks",
+        "item",
+        "items",
+        "timeline"
+      ]
+    },
+    {
       "type": "launch.session-reported",
       "keyShape": "launch.session-reported:<launch>",
       "invalidates": [
@@ -681,7 +811,7 @@
     },
     {
       "type": "workflow.notes.cleared",
-      "keyShape": "workflow.notes.cleared:<run id>:<note sequence>",
+      "keyShape": "workflow.notes.cleared:<run id>:<note sequence>[:<selection hash>]",
       "invalidates": [
         "needs-you"
       ]

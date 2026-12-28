@@ -18,6 +18,18 @@ internal static partial class Labels
     /// <summary>The line after a posted comment Linear was slow to answer.</summary>
     internal const string LinearPostedSlow = "Posted (Linear was slow to answer)";
 
+    /// <summary>The line after a comment or a reply Linear took whose event Sindri could not record (#5485): nothing brings that record later, and a second send would post it twice.</summary>
+    internal const string LinearPostedNotRecorded = "Posted in Linear, but Sindri couldn't record it. Don't post it again.";
+
+    /// <summary>The line after an edit Linear took whose event Sindri could not record (#5485).</summary>
+    internal const string LinearSavedNotRecorded = "Saved in Linear, but Sindri couldn't record it. Don't save it again.";
+
+    /// <summary>The warning code of a write Linear took that Sindri's store missed; the next sync brings it. Every other warning code is a failed event record.</summary>
+    internal const string LinearStoreMissedCode = "SND-LINEAR-013";
+
+    /// <summary>Whether a write's warning says Sindri could not record its event (and not only that the store missed it).</summary>
+    internal static bool LinearNotRecorded(string? warning) => warning is not null && !string.Equals(warning, LinearStoreMissedCode, StringComparison.Ordinal);
+
     /// <summary>The line after a comment with no answer; Retry sits beside it.</summary>
     internal const string LinearCommentUnknown = "Linear didn't confirm the comment. Retry?";
 
@@ -103,6 +115,12 @@ internal static partial class Labels
     /// <returns>"ENG-12 changed in Linear at 10:01."</returns>
     internal static string LinearConflictHeadline(string key, string time) => $"{key} changed in Linear at {time}.";
 
+    /// <summary>The banner when nobody changed Linear and the sheet's text is a copy with something left out.</summary>
+    /// <param name="key">The issue.</param>
+    /// <param name="fields">"title", "description" or both.</param>
+    /// <returns>"Linear's description of ENG-12 holds more than the text you edited. Saving would delete that."</returns>
+    internal static string LinearLeftOutHeadline(string key, string fields) => $"Linear's {fields} of {key} {(fields.Contains(" and ", StringComparison.Ordinal) ? "hold" : "holds")} more than the text you edited. Saving would delete that.";
+
     /// <summary>One conflicting field's values.</summary>
     /// <param name="linear">What Linear has.</param>
     /// <param name="yours">What the owner picked.</param>
@@ -170,7 +188,7 @@ internal static partial class Labels
         "SND-LINEAR-004" => "Linear refused the write key. Make a new one with write permission.",
         "SND-LINEAR-005" => $"No issue {key} in your teams (deleted, moved, or not synced yet).",
         "SND-LINEAR-010" => "Couldn't reach Linear, so nothing was changed. Try again.",
-        _ => error.Message,
+        _ => UntrustedText.Line(error.Message),
     };
 
     /// <summary>The banner for a refused Retry. The first send may have landed, so no text here says that nothing changed.</summary>

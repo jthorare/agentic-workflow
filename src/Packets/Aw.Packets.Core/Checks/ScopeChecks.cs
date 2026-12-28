@@ -25,13 +25,18 @@ internal static class ScopeChecks
             return;
         }
 
+        Scopes(packet.Tasks, files, sha, [], checks);
+    }
+
+    internal static void Scopes(TaskPlan plan, IReadOnlySet<string> files, string sha, IReadOnlyList<string> sharedFiles, CheckList checks)
+    {
         var parsed = new Dictionary<string, ScopeGlob?>(StringComparer.Ordinal);   // one parse per distinct entry
-        var scopes = packet.Tasks.Tasks.ToDictionary(
+        var scopes = plan.Tasks.ToDictionary(
             static t => t,
             t => t.WriteScope.Select(e => (e, parsed.TryGetValue(e, out var known) ? known : parsed[e] = ScopeGlob.Parse(e))).ToList());
         var index = new PathIndex(files, parsed.Values.Select(static g => g?.NewPath).OfType<string>());
         checks.Rule(PacketRules.ScopeExists, "every write scope exists at the base commit or is declared new", Missing(scopes, index, sha));
-        checks.Rule(PacketRules.ScopeOverlap, "no two unordered tasks share a write scope", Overlaps(packet, scopes, index));
+        checks.Rule(PacketRules.ScopeOverlap, "no two unordered tasks share a write scope", Overlaps(plan, scopes, index, sharedFiles));
     }
 
     private static IEnumerable<(string, string, string)> Missing(
@@ -62,12 +67,19 @@ internal static class ScopeChecks
     };
 
     private static IEnumerable<(string, string, string)> Overlaps(
-        Packet packet, Dictionary<PacketTask, List<(string Entry, ScopeGlob? Glob)>> scopes, PathIndex index)
+        TaskPlan plan, Dictionary<PacketTask, List<(string Entry, ScopeGlob? Glob)>> scopes, PathIndex index, IReadOnlyList<string> sharedFiles)
     {
-        var graph = new TaskGraph(packet.Tasks.Tasks);
-        var tasks = packet.Tasks.Tasks.OrderBy(static t => t.Id.Value, StringComparer.Ordinal).ToList();
+        var graph = new TaskGraph(plan.Tasks);
+        var tasks = plan.Tasks.OrderBy(static t => t.Id.Value, StringComparer.Ordinal).ToList();
         // by index, not by task or id: the pair loop runs n²/2 times (two hundred million at the task limit), so it hashes nothing
-        var writes = tasks.Select(t => PathIndex.Words(Written(scopes[t], index))).ToArray();
+        var shared = new BitArray(index.Paths.Count);
+        foreach (var glob in sharedFiles.Select(ScopeGlob.Parse).OfType<ScopeGlob>())
+        {
+            index.MatchInto(glob, shared);
+        }
+
+        var counted = shared.Not();
+        var writes = tasks.Select(t => PathIndex.Words(Written(scopes[t], index).And(counted))).ToArray();
         var at = tasks.Select(t => graph.Position(t.Id)).ToArray();
         for (var i = 0; i < tasks.Count; i++)
         {

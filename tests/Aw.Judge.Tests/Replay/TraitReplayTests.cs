@@ -7,13 +7,12 @@ namespace Aw.Judge.Tests.Replay;
 public sealed class TraitReplayTests
 {
     [Fact]
-    public async Task TraitCheck_replay_reports_every_real_violation_and_no_more_false_ones_than_today()
+    public async Task TraitCheck_replay_matches_every_calibrated_report()
     {
         var matrix = await GateReplay.TraitChecks(TestContext.Current.CancellationToken);
 
-        // Baseline: Edit reports from p=0.6 and warn traits report in Stop mode alongside block ones. Ratchet to p=0.8 and block-only.
+        // Calibrated (PR 4): every mode reports from p=0.8 and only block traits count in Stop mode.
+        Assert.Empty(matrix.Misses());
         Assert.Equal(1.0, matrix.InterruptRecall);
-        Assert.True(matrix.FalseInterruptRate <= 0.25, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"false reports {matrix.FalseInterruptRate} grew past the baseline"));
-        Assert.True(matrix.Accuracy >= 0.76 /* 23 of 30 */, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"accuracy {matrix.Accuracy} fell below the baseline"));
     }
 }

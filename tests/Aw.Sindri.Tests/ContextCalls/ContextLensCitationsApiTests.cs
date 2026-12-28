@@ -6,7 +6,6 @@ using Aw.Context.Testing.Extract;
 using Aw.Context.Testing.Fixtures;
 using Aw.Context.Testing.Map;
 using Aw.Context.Testing.Records;
-using Aw.Sindri.Host;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using static Aw.Sindri.Tests.Callers.CallerRequests;

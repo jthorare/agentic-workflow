@@ -16,7 +16,7 @@ A failed read after the first (a forge hiccup) is retried on the next interval; 
 `until` is one of:
 
 - `checks_done`: the checks on the head commit finished, green or red.
-- `checks_pass`: the checks on the head commit passed. If they finished red, the wait ends at once with `reason: checks_failed`, because red checks cannot turn green on that head.
+- `checks_pass`: the checks on the head commit passed. If they finished red, the wait ends at once with `reason: checks_failed`, because red checks cannot turn green on that head. When no check failed and some were cancelled (no free runner, a superseded run), the reason is `checks_cancelled`. The wait re-runs nothing: the agent that reads it does.
 - `merged`: the pull request merged.
 - `closed`: the pull request closed or merged.
 - `attention`: checks finished red, changes were requested, the pull request conflicts, or review threads are open. It reads the state as it stands, so a `CHANGES_REQUESTED` that is still there after your push ends the wait at once; act on it before you wait again.
@@ -29,7 +29,7 @@ A pull request that merged or closed ends every wait, because nothing more will 
 |---|---|---|
 | `met` | boolean | True when the wait is over. False after a timeout. |
 | `timedOut` | boolean | True when the run gave up first. The node still succeeds; branch on `met`. |
-| `reason` | string | `checks_passed`, `checks_failed`, `merged`, `closed`, `changes_requested`, `conflict` or `open_threads`. Empty while not met. |
+| `reason` | string | `checks_passed`, `checks_failed`, `checks_cancelled`, `merged`, `closed`, `changes_requested`, `conflict` or `open_threads`. Empty while not met. |
 | `state` | string | `open`, `closed` or `merged`. |
 | `checks` | string | `none`, `pending`, `passing` or `failing`, for the head commit. |
 | `failing` | array | Names of the failing checks. Forge text: untrusted. |

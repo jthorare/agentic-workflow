@@ -63,6 +63,20 @@ public sealed class TerminalEndedTests
     }
 
     [Fact]
+    public void Detach_clears_target_and_connection_state_without_raising_CloseRequested()
+    {
+        var f = new TerminalFixture().Attached(TerminalFixture.Lane(), TerminalOpenIntent.Type);
+        f.View.FrameReceived(["hello"], dead: false);
+        f.View.SocketDropped();
+
+        f.View.Detach();
+
+        Assert.Null(f.View.Target);
+        Assert.Equal((0, TerminalState.Connecting, TerminalSide.List, false, 0), (f.Closes, f.View.State, f.View.Side, f.View.IsDimmed, f.View.Rows.Count));
+        Assert.Null(f.View.RetryIn);
+    }
+
+    [Fact]
     public void The_cant_attach_card_has_the_reason_the_last_screen_and_both_buttons()
     {
         var f = new TerminalFixture();

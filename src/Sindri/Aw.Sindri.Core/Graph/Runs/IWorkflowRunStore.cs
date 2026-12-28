@@ -7,6 +7,12 @@ namespace Aw.Sindri.Core.Graph.Runs;
 /// <summary>Where runs and node runs live (ledger.db, issue 2258, PR 6).</summary>
 public interface IWorkflowRunStore
 {
+    /// <summary>The live run a workflow_call with this request id started, or null. Only a run started by hand counts, never a re-run of it.</summary>
+    /// <param name="requestId">The caller's id, the trigger's 'call.requestId'.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The run, or null.</returns>
+    public ValueTask<Result<IReadOnlyList<WorkflowRun>>> ByRequest(CallRequestId requestId, CancellationToken cancellationToken);
+
     /// <summary>Records a new run.</summary>
     /// <param name="run">The run; its id is the primary key.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
@@ -14,8 +20,9 @@ public interface IWorkflowRunStore
     public ValueTask<Result<WorkflowRun>> Insert(WorkflowRun run, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Decides and records a trigger's run in one write: refuses a used id, then by <paramref name="mode"/> inserts the run as running (nothing else in flight, or 'unlimited'),
-    /// inserts it as queued ('queue' with a run in flight) or inserts nothing ('one-per-workflow' with a run in flight).
+    /// Decides and records a trigger's run in one write: refuses a used id, then by <paramref name="mode"/> inserts the run as running (a free place, or 'unlimited'),
+    /// inserts it as queued ('queue' with no free place) or inserts nothing ('one-per-workflow' with a run in flight).
+    /// A workflow has one place, held by every run in flight; when its active revision sets 'maxRuns' it has that many, and a run with an unanswered question holds none.
     /// </summary>
     /// <param name="run">The run, with status running; its id is the primary key.</param>
     /// <param name="mode">The workflow's concurrency mode.</param>
@@ -24,12 +31,12 @@ public interface IWorkflowRunStore
     public ValueTask<Result<GraphStartKind>> Admit(WorkflowRun run, GraphConcurrency mode, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Starts the next queued run in one write: when nothing of <paramref name="workflow"/> is running or waiting, the oldest queued run becomes running and is returned.
-    /// The check and the change are one step, so two runs ending together cannot both promote one.
+    /// Starts the next queued run in one write: when <paramref name="workflow"/> has a free place (see <see cref="Admit"/>), the oldest queued run becomes running and is returned.
+    /// The check and the change are one step, so two runs ending together cannot take one place twice.
     /// </summary>
     /// <param name="workflow">The workflow whose run just ended.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>The run, now running; null when none is queued or another run is running or waiting.</returns>
+    /// <returns>The run, now running; null when none is queued or no place is free.</returns>
     public ValueTask<Result<WorkflowRun?>> PromoteOldestQueued(WorkflowId workflow, CancellationToken cancellationToken);
 
     /// <summary>The live runs of every workflow that ended 'failed' and have not been marked seen, newest first (a test run never counts; the Home failed-run row reads it).</summary>
@@ -172,6 +179,28 @@ public interface IWorkflowRunStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The node runs.</returns>
     public ValueTask<Result<IReadOnlyList<NodeRun>>> NodeRuns(WorkflowRunId id, CancellationToken cancellationToken);
+
+    /// <summary>The node runs of many runs; a store that can, reads them in one query.</summary>
+    /// <param name="ids">The runs.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Their node runs, in no set order.</returns>
+    public async ValueTask<Result<IReadOnlyList<NodeRun>>> NodeRunsOf(IReadOnlyList<WorkflowRunId> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var found = new List<NodeRun>();
+        foreach (var id in ids)
+        {
+            var read = await NodeRuns(id, cancellationToken).ConfigureAwait(false);
+            if (read.IsError)
+            {
+                return read.Error;
+            }
+
+            found.AddRange(read.Value);
+        }
+
+        return found;
+    }
 
     /// <summary>The rows a node inside a 'for_each' reads: every row at item index 0 (the trigger side, the 'for_each' and the nodes outside the loop) and the rows of one item. Not the other items' rows, so a loop of N items does not read N squared rows.</summary>
     /// <param name="id">The run.</param>

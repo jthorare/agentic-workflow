@@ -8,7 +8,7 @@ using Aw.Kernel.Services;
 
 namespace Aw.BugFix.Features.RecordCandidate;
 
-internal sealed class RecordCandidateService(IStateStore store, IGit git, WorkTree tree, TimeProvider clock) : IService<RecordCandidateRequest, RecordCandidateResponse>
+internal sealed class RecordCandidateService(IStateStore store, IRunLedger ledger, IGit git, WorkTree tree, TimeProvider clock) : IService<RecordCandidateRequest, RecordCandidateResponse>
 {
     public ValueTask<Result<RecordCandidateResponse>> Handle(RecordCandidateRequest request, CancellationToken cancellationToken) =>
         ValueTask.FromResult(store.Locked(request.StateDirectory, () => store.Load(request.StateDirectory).Bind(state => Record(request, state))));
@@ -16,7 +16,7 @@ internal sealed class RecordCandidateService(IStateStore store, IGit git, WorkTr
     // Phase evaluate too: in mode B the first candidate may be evaluated before the second is recorded.
     private Result<RecordCandidateResponse> Record(RecordCandidateRequest request, BugFixState state)
     {
-        var phase = state.Require(Phase.Fix, Phase.Evaluate);
+        var phase = ledger.NotRecovered(request.StateDirectory).Bind(_ => state.Require(Phase.Fix, Phase.Evaluate));
         if (phase.IsError)
         {
             return phase.Error;

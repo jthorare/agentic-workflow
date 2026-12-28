@@ -9,6 +9,9 @@ internal sealed partial class ReviewsPageViewModel
     private Dictionary<string, ReviewSectionViewModel> _sections = new(StringComparer.Ordinal);
     private Dictionary<string, ReviewRowViewModel> _rows = new(StringComparer.Ordinal);
 
+    /// <summary>The newest commit of a pull request on the list ('owner/name#42'), or null.</summary>
+    internal string? HeadOf(string pull) => _rows.Values.FirstOrDefault(r => string.Equals(r.Ref, pull, StringComparison.OrdinalIgnoreCase))?.HeadSha;
+
     // The groups, sections and rows as served, reusing the ones already shown (by kind, section name and PR ref) so a refresh leaves focus where it was.
     private List<ReviewGroupViewModel> ShowGroups(ReviewList list, DateTimeOffset now)
     {

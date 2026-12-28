@@ -20,6 +20,8 @@ public sealed class SandboxPlanGoldenTests
         public HostPathKind KindOf(string path) => HostPathKind.Missing;
 
         public string Resolve(string path) => path;
+
+        public string? Real(string path) => path;
     }
 
     // the planner's own mounts for a workflow with a database and a disk: one read-write mount of the owner's folder

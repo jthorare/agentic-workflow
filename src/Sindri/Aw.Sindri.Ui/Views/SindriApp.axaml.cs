@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Aw.Sindri.Ui.Api;
@@ -7,6 +9,7 @@ using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Settings;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.Views.Layout;
 using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Views;
@@ -56,15 +59,19 @@ public sealed partial class SindriApp : Application, IDisposable
 
         // One writer of the preferences for the whole app: the shell and Settings share it, so their writes queue.
         var preferences = new Preferences(platform.Preferences);
-        var clipboard = new AvaloniaClipboard(static () => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
-        var launcher = EditorLauncher.OfProcess(new AvaloniaLauncher(static () => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow));
+        // Copy, open-link and the pickers act on the top level the app shows in, which exists only once the app does.
+        SindriApp? app = null;
+        TopLevel? Top() => app?.TopLevel();
+        var clipboard = new AvaloniaClipboard(Top);
+        var launcher = EditorLauncher.OfProcess(new AvaloniaLauncher(Top));
 #pragma warning disable CA2000 // the shell view model keeps the client for the app's process
         var api = new SindriApiClient(Loopback(), platform.Token, clock, platform.Log);
         var stopper = new HttpSessionStopper(Loopback(), platform.Token);   // the shell view model keeps the stopper's client too
 #pragma warning restore CA2000
-        var folders = new AvaloniaFolderPicker(static () => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
-        var files = new AvaloniaFilePicker(static () => (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
-        return new(new ShellViewModel(platform.Records, api, clock, preferences, clipboard, platform.Motion, new WindowPorts(launcher, files, folders, new WebSocketTerminalConnector(platform.Token), stopper) { EvolutionReport = platform.EvolutionReport, Starter = platform.Starter, Log = platform.Log }), preferences, platform, clock);
+        var folders = new AvaloniaFolderPicker(Top);
+        var files = new AvaloniaFilePicker(Top);
+        app = new(new ShellViewModel(platform.Records, api, clock, preferences, clipboard, platform.Motion, new WindowPorts(launcher, files, folders, new WebSocketTerminalConnector(platform.Token), stopper) { EvolutionReport = platform.EvolutionReport, Starter = platform.Starter, Log = platform.Log, Web = platform.Web }), preferences, platform, clock);
+        return app;
     }
 
     /// <summary>Stops reading the single instance's messages (the app's exit does; a test that starts the app calls it).</summary>
@@ -79,6 +86,18 @@ public sealed partial class SindriApp : Application, IDisposable
 
     /// <summary>The shell the app was built over; null for the theme-only app.</summary>
     internal ShellViewModel? Shell { get; }
+
+    /// <summary>
+    /// The top level the app shows in, which Copy, open-link and the pickers act on: the desktop's main window, or the top
+    /// level that holds a single-view head's one view. Null while nothing is shown.
+    /// </summary>
+    /// <returns>The top level, or null.</returns>
+    internal TopLevel? TopLevel() => ApplicationLifetime switch
+    {
+        IClassicDesktopStyleApplicationLifetime desktop => desktop.MainWindow,
+        ISingleViewApplicationLifetime single => Avalonia.Controls.TopLevel.GetTopLevel(single.MainView),
+        _ => null,
+    };
 
     /// <summary>The head's adapters, or null for the theme-only app.</summary>
     internal SindriPlatform? Platform { get; }
@@ -111,18 +130,30 @@ public sealed partial class SindriApp : Application, IDisposable
         {
             // A later launch is answered from now on, while the window is still being built (ShellOpened hands the
             // messages to the window's lifetime); reading ends when the head disposes the instance.
-            _listener = new InstanceListener(platform.Instance);
+            _listener = new InstanceListener(platform.Instance, desktop.Args);
             _ = _listener.Listen(_listening.Token);
+            WatchEarlyActivation(desktop);
             desktop.Exit += (_, _) => Dispose();
             if (OperatingSystem.IsMacOS())
             {
                 AddWallMenu(Shell);
+                AddMateMenu(Shell);
             }
 
             // Started on the UI thread, so the view models' awaits come back to it. Its failure is observed there: logged,
             // then the app ends with FailedExitCode.
             _ = Open(desktop, Shell, _preferences, platform).ContinueWith(
                 opened => Fail(desktop, platform, opened.Exception),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted,
+                TaskScheduler.FromCurrentSynchronizationContext());
+        }
+        else if (Shell is not null && _preferences is not null && Platform is { } head && ApplicationLifetime is ISingleViewApplicationLifetime single)
+        {
+            // A head with one view (a phone): the same shell with no window, tray or second launch. It can't end itself, so a
+            // failure is logged and then shown in the view's place.
+            _ = Show(single, Shell, _preferences, head).ContinueWith(
+                shown => Fail(single, head, shown.Exception),
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted,
                 TaskScheduler.FromCurrentSynchronizationContext());
@@ -144,7 +175,41 @@ public sealed partial class SindriApp : Application, IDisposable
         desktop.MainWindow = window;
         window.Show();
         ShellOpened(desktop, window, shell);
+        WatchFirstTour(shell);
         await shell.Run(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    // The one view of a single-view head: the shell view with Settings in its slot, then the shell follows.
+    private async Task Show(ISingleViewApplicationLifetime single, ShellViewModel shell, Preferences preferences, SindriPlatform platform)
+    {
+        var settings = await Settings(shell, preferences, platform).ConfigureAwait(true);
+        await shell.Restore(CancellationToken.None).ConfigureAwait(true);
+        var view = new ShellView { DataContext = shell };
+        view.SettingsSlot.Content = new SettingsView { DataContext = settings };
+        SettingsTheme.Follow(view, settings);
+        single.MainView = view;
+        if (this.TryGetFeature<IActivatableLifetime>() is { } lifetime)
+        {
+            lifetime.Deactivated += (_, e) => Activation(view, e.Kind, away: true);
+            lifetime.Activated += (_, e) => Activation(view, e.Kind, away: false);
+        }
+        await shell.Run(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    // Only the background: a link or a file that opens the app says nothing about whether it was away.
+    private static void Activation(Control view, ActivationKind kind, bool away)
+    {
+        if (kind == ActivationKind.Background)
+        {
+            AppFront.SetAway(view, away);
+        }
+    }
+
+    private static void Fail(ISingleViewApplicationLifetime single, SindriPlatform platform, AggregateException? failure)
+    {
+        var cause = (failure?.InnerException ?? failure)?.GetType().Name ?? "unknown";
+        StartFailedLog.Shown(platform.Log, cause);
+        single.MainView = new StartFailedView(cause);
     }
 
     // The code and the exception's type only: its message and stack can carry paths and payloads.
@@ -159,7 +224,7 @@ public sealed partial class SindriApp : Application, IDisposable
     // can't be read leaves the theme's own values (the defaults) in place.
     private async Task<SettingsViewModel> Settings(ShellViewModel shell, Preferences preferences, SindriPlatform platform)
     {
-        var theme = SettingsTheme.For(Resources);
+        var theme = SettingsTheme.For(this);
         var settings = new SettingsViewModel(preferences, platform.Motion, appearance =>
         {
             theme(appearance);
@@ -169,6 +234,9 @@ public sealed partial class SindriApp : Application, IDisposable
             Library = shell.LibraryRoots,
             LinearConnection = shell.LinearConnection,
             TodoNoteCard = shell.TodoNoteCard,
+            RemoteAccess = shell.RemoteAccess,
+            Banners = shell.Banners,
+            StartTour = shell.OpenTour,
         };
         shell.SettingFilterRequested += (_, e) => settings.Filter = e.Value;   // a palette Settings entry (#3362)
         settings.PropertyChanged += (_, e) =>
@@ -190,9 +258,33 @@ public sealed partial class SindriApp : Application, IDisposable
         return settings;
     }
 
+    // Offers the five-step tour once on a first run as soon as Sindri connects (#6111).
+    private static void WatchFirstTour(ShellViewModel shell)
+    {
+        if (shell.Tour.HasSeen || shell.OfferFirstTour())
+        {
+            return;
+        }
+
+        void onState(object? sender, PropertyChangedEventArgs e)
+        {
+            if (string.Equals(e.PropertyName, nameof(ShellViewModel.State), StringComparison.Ordinal) && shell.State == ShellState.Normal)
+            {
+                shell.PropertyChanged -= onState;
+                _ = shell.OfferFirstTour();
+            }
+        }
+
+        shell.PropertyChanged += onState;
+    }
+
     /// <summary>The platform wiring's hook: the shell window is shown and its view model about to follow.</summary>
     /// <param name="desktop">The desktop lifetime.</param>
     /// <param name="window">The shell window.</param>
     /// <param name="shell">Its view model (a deep link from the single instance navigates it).</param>
     partial void ShellOpened(IClassicDesktopStyleApplicationLifetime desktop, ShellWindow window, ShellViewModel shell);
+
+    /// <summary>Subscribes to OS activation events before the async startup awaits so cold-launch macOS URLs are buffered.</summary>
+    /// <param name="desktop">The desktop lifetime.</param>
+    partial void WatchEarlyActivation(IClassicDesktopStyleApplicationLifetime desktop);
 }

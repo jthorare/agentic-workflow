@@ -1,0 +1,13 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Phone.Views;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Views;
+
+/// <summary>The tab bar reads as the approved mockups draw it; Boards is the tab a computer opens on.</summary>
+[Lane(TestLane.Unit)]
+public sealed class TabOrderTests
+{
+    [Fact]
+    public void The_tabs_are_in_the_order_of_the_approved_mockups() =>
+        Assert.Equal(["Boards", "Needs You", "Wall", "Mate", "Usage"], PhoneTabs.All.Select(static t => t.Label), StringComparer.Ordinal);
+}

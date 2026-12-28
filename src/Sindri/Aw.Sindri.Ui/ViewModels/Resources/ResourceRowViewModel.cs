@@ -13,7 +13,7 @@ internal sealed class ResourceRowViewModel : ObservableObject
     }
 
     /// <summary>The resource as served.</summary>
-    internal ResourceView View { get; }
+    internal ResourceView View { get; private set; }
 
     /// <summary>Who holds it.</summary>
     public string OwnerText => View.Owner;
@@ -43,6 +43,9 @@ internal sealed class ResourceRowViewModel : ObservableObject
             OnChanged(nameof(ShowActions));
         }
     }
+
+    /// <summary>True while the purge the row asked for runs: the question stays.</summary>
+    public bool IsPurging { get; private set => Set(ref field, value); }
 
     /// <summary>True when the Purge action shows (not while the row asks).</summary>
     public bool ShowActions => !IsConfirming;
@@ -82,25 +85,55 @@ internal sealed class ResourceRowViewModel : ObservableObject
     /// <summary>Asks first, naming the owner; nothing is sent.</summary>
     internal void AskPurge() => IsConfirming = true;
 
-    /// <summary>Backs out of the question.</summary>
-    internal void Keep() => IsConfirming = false;
-
-    /// <summary>Sends the purge after the question was asked. The page sends one purge per owner at a time, so a second call while one is in flight sends nothing.</summary>
-    /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>A task that ends when the answer is shown.</returns>
-    internal async Task ConfirmPurge(CancellationToken cancellationToken)
+    /// <summary>Backs out of the question; not while the purge runs.</summary>
+    internal void Keep()
     {
-        if (!IsConfirming)
+        if (!IsPurging)
+        {
+            IsConfirming = false;
+        }
+    }
+
+    /// <summary>True when <paramref name="view"/> is a newer read of this row's resource.</summary>
+    /// <param name="view">The resource as served now.</param>
+    /// <returns>True for the same owner, kind, name and path.</returns>
+    internal bool Is(ResourceView view) => (View.Owner, View.Kind, View.Name, View.Path) == (view.Owner, view.Kind, view.Name, view.Path);
+
+    /// <summary>Takes a newer read of the same resource; an open question stays.</summary>
+    /// <param name="view">The resource as served now.</param>
+    internal void Update(ResourceView view)
+    {
+        if (view == View)
         {
             return;
         }
 
+        View = view;
+        OnChanged(nameof(SizeText));
+        OnChanged(nameof(SizeLine));
+        OnChanged(nameof(HasFill));
+        OnChanged(nameof(FillValue));
+        OnChanged(nameof(AccessibleName));
+    }
+
+    /// <summary>Sends the purge after the question was asked. A second call while it runs does nothing, and the page sends one purge per owner at a time.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>A task that ends when the answer is shown.</returns>
+    internal async Task ConfirmPurge(CancellationToken cancellationToken)
+    {
+        if (!IsConfirming || IsPurging)
+        {
+            return;
+        }
+
+        IsPurging = true;
         try
         {
             await _purge(View.Owner, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
+            IsPurging = false;
             IsConfirming = false;
         }
     }

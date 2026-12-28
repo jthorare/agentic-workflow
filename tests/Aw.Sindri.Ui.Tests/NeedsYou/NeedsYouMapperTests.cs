@@ -2,6 +2,7 @@ using System.Text;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Notices;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Microsoft.Extensions.Time.Testing;
@@ -23,15 +24,13 @@ public sealed class NeedsYouMapperTests
 
     private static CommandList Catalog() => Golden<CommandList>("commands", "catalog");
 
-    // The pending golden lists decisions by their own ids; the fixture row's decision is the first of them under the row's id.
-    private static DecisionList Pending()
-    {
-        var pending = Golden<DecisionList>("decisions", "pending");
-        return pending with { Decisions = [pending.Decisions[0] with { Id = _dec }, .. pending.Decisions.Skip(1)] };
-    }
+    private static NeedsYouDecisionView Decision() => Golden<NeedsYouList>("needs-you", "fixture").Rows[0].Decision!; // why: the golden's first row is a decision
 
-    private static NeedsYouFeed Feed(string scenario = "fixture", bool withDecisions = true) =>
-        NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", scenario), Catalog(), withDecisions ? Pending() : null, _counts);
+    private static NeedsYouFeed Feed(string scenario = "fixture", bool withDecisions = true)
+    {
+        var list = Golden<NeedsYouList>("needs-you", scenario);
+        return NeedsYouMapper.Map(withDecisions ? list : list with { Rows = [.. list.Rows.Select(static r => r with { Decision = null })] }, Catalog(), _counts);
+    }
 
     [Fact]
     public void Rows_keep_the_apis_order_and_ids() =>
@@ -53,14 +52,36 @@ public sealed class NeedsYouMapperTests
     }
 
     [Fact]
-    public void A_notes_one_action_reads_Dismiss_and_copies_the_served_command()
+    public async Task A_notes_one_action_reads_Dismiss_in_the_notices_panel_and_clears_that_note()
     {
         var list = Golden<NeedsYouList>("needs-you", "fixture");
         var note = list.Rows[0] with { Id = "workflow-notify:nightly@3:12:notify", Kind = "workflow-notify", Item = null, Subject = list.Rows[0].Subject! with { Kind = "workflow-run", Id = "nightly.3:12" }, PrimaryAction = "MarkWorkflowRunSeen", Actions = ["MarkWorkflowRunSeen"], Cli = "sindri wf seen nightly@3:12" };
 
-        var action = Assert.Single(NeedsYouMapper.Map(list with { Rows = [note] }, Catalog(), Pending(), _counts).Rows[0].Actions);
+        var feed = NeedsYouMapper.Map(list with { Rows = [note] }, Catalog(), _counts);
+        var action = Assert.Single(Assert.Single(feed.Notices).Actions);
+        List<IReadOnlyList<ShownNotice>> sent = [];
+        var panel = new NoticesViewModel(TimeProvider.System, shown =>
+        {
+            sent.Add(shown);
+            return Task.FromResult("");
+        });
+        panel.Update(feed.Notices);
+        await panel.Dismiss(Assert.Single(panel.Rows));
 
         Assert.Equal(("Dismiss", ActionReadiness.Ready, "sindri wf seen nightly@3:12", ""), (action.Label, action.Readiness, action.Cli, action.FillInHint));
+        Assert.Equal("Dismiss", panel.DismissText);
+        Assert.Equal([new ShownNotice(note.Id, note.Since)], Assert.Single(sent));
+    }
+
+    [Fact]
+    public void A_note_is_not_among_the_rows_that_need_you()
+    {
+        var list = Golden<NeedsYouList>("needs-you", "fixture");
+        var note = list.Rows[0] with { Id = "workflow-notify:nightly@3:12:notify", Kind = "workflow-notify" };
+
+        var rows = NeedsYouMapper.Map(list with { Rows = [note, list.Rows[1]] }, Catalog(), _counts).Rows;
+
+        Assert.Equal([list.Rows[1].Id], rows.Select(static r => r.Id), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -69,7 +90,7 @@ public sealed class NeedsYouMapperTests
         var list = Golden<NeedsYouList>("needs-you", "fixture");
         var odd = list with { Rows = [list.Rows[0] with { Subject = list.Rows[0].Subject! with { Kind = "service" } }] };
 
-        var row = NeedsYouMapper.Map(odd, Catalog(), Pending(), _counts).Rows[0];
+        var row = NeedsYouMapper.Map(odd, Catalog(), _counts).Rows[0];
 
         Assert.Equal((list.Rows[0].Item ?? string.Empty, string.Empty), (row.ShownId, row.Question));   // the kind word alone does not make it one
     }
@@ -83,7 +104,7 @@ public sealed class NeedsYouMapperTests
         Assert.Equal(["accept", "decline"], actions.Select(a => a.OptionId), StringComparer.Ordinal);
         Assert.Equal([false, true], actions.Select(a => a.RejectLike));
         Assert.All(actions, a => Assert.Equal(("Decide", ActionReadiness.Ready), (a.CatalogId, a.Readiness)));   // P4's catalog lists Decide as ready
-        Assert.Equal(Pending().Decisions[0].Options[1].Cli, actions[1].Cli);
+        Assert.Equal(Decision().Options[1].Cli, actions[1].Cli);
     }
 
     [Fact]
@@ -91,7 +112,7 @@ public sealed class NeedsYouMapperTests
     {
         var ready = Catalog() with { Rows = [.. Catalog().Rows.Select(r => r.Action == "Decide" ? r with { Ui = "ready" } : r)] };
 
-        var actions = NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture"), ready, Pending(), _counts).Rows[0].Actions;
+        var actions = NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture"), ready, _counts).Rows[0].Actions;
 
         Assert.All(actions, a => Assert.True(a.IsReady));
     }
@@ -102,7 +123,7 @@ public sealed class NeedsYouMapperTests
     {
         var row = Feed().Rows[0];
 
-        Assert.Equal(Pending().Decisions[0].Question, row.Question);
+        Assert.Equal(Decision().Question, row.Question);
         Assert.Contains("?", row.Question, StringComparison.Ordinal);
     }
 
@@ -110,7 +131,7 @@ public sealed class NeedsYouMapperTests
     public void A_row_without_a_decision_has_no_question() => Assert.Equal("", Feed(withDecisions: false).Rows[0].Question);
 
     [Fact]
-    public void Without_the_decisions_list_a_decision_row_keeps_its_one_served_action()
+    public void A_decision_row_with_no_decision_keeps_its_one_served_action()
     {
         var action = Assert.Single(Feed(withDecisions: false).Rows[0].Actions);
 
@@ -156,7 +177,7 @@ public sealed class NeedsYouMapperTests
     {
         var empty = Catalog() with { Rows = [] };
 
-        var rows = NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture"), empty, decisions: null, _counts).Rows;
+        var rows = NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture"), empty, _counts).Rows;
 
         Assert.All(rows.SelectMany(r => r.Actions), a => Assert.Equal(ActionReadiness.Pending, a.Readiness));
     }
@@ -167,9 +188,30 @@ public sealed class NeedsYouMapperTests
         var list = Golden<NeedsYouList>("needs-you", "one-request");
         var served = list with { Rows = [list.Rows[0] with { Chip = new StateChip("WITH YOU", ChipTone.Ok) }] };
 
-        var row = NeedsYouMapper.Map(served, Catalog(), decisions: null, _counts).Rows[0];
+        var row = NeedsYouMapper.Map(served, Catalog(), _counts).Rows[0];
 
         Assert.Equal(new StateChip("WITH YOU", ChipTone.Ok), row.Chip);
+    }
+
+    [Fact]
+    public void A_lost_agents_chip_says_LOST_AGENT()
+    {
+        var list = Golden<NeedsYouList>("needs-you", "one-request");
+
+        var row = NeedsYouMapper.Map(list with { Rows = [list.Rows[0] with { Kind = "agent-back", Chip = null }] }, Catalog(), _counts).Rows[0];
+
+        Assert.Equal(new StateChip("LOST AGENT", ChipTone.Attn), row.Chip);
+    }
+
+    [Fact]
+    public void A_row_of_a_kind_the_app_doesnt_know_stays_in_the_list()
+    {
+        var list = Golden<NeedsYouList>("needs-you", "one-request");
+
+        var feed = NeedsYouMapper.Map(list with { Rows = [list.Rows[0] with { Kind = "from-the-future" }] }, Catalog(), _counts);
+
+        Assert.Equal(list.Rows[0].Id, Assert.Single(feed.Rows).Id);
+        Assert.Empty(feed.Notices);
     }
 
     [Fact]
@@ -177,7 +219,7 @@ public sealed class NeedsYouMapperTests
     {
         var list = Golden<NeedsYouList>("needs-you", "one-request");
 
-        var row = NeedsYouMapper.Map(list with { Rows = [list.Rows[0] with { Urgency = "shouting" }] }, Catalog(), decisions: null, _counts).Rows[0];
+        var row = NeedsYouMapper.Map(list with { Rows = [list.Rows[0] with { Urgency = "shouting" }] }, Catalog(), _counts).Rows[0];
 
         Assert.Equal(NeedsYouUrgency.Pulse, row.Urgency);
     }
@@ -212,8 +254,8 @@ public sealed class NeedsYouMapperTests
     public void A_listed_action_is_ready_whatever_its_ui_word_and_an_unlisted_one_is_pending()
     {
         var catalog = Catalog() with { Rows = [.. Catalog().Rows.Select(r => r.Action == "Decide" ? r with { Ui = "from-the-future" } : r)] };
-        var feed = NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture"), catalog, Pending(), _counts);
-        var without = NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture"), catalog with { Rows = [.. catalog.Rows.Where(r => r.Action != "Decide")] }, Pending(), _counts);
+        var feed = NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture"), catalog, _counts);
+        var without = NeedsYouMapper.Map(Golden<NeedsYouList>("needs-you", "fixture"), catalog with { Rows = [.. catalog.Rows.Where(r => r.Action != "Decide")] }, _counts);
 
         Assert.All(feed.Rows[0].Actions, a => Assert.Equal(ActionReadiness.Ready, a.Readiness));
         Assert.All(without.Rows[0].Actions, a => Assert.Equal(ActionReadiness.Pending, a.Readiness));
@@ -226,7 +268,7 @@ public sealed class NeedsYouMapperTests
         var list = Golden<NeedsYouList>("needs-you", "fixture");
         var served = list.Rows[0] with { Chip = new StateChip("DECISION", (ChipTone)99) };
 
-        var feed = NeedsYouMapper.Map(list with { Rows = [served] }, Catalog(), Pending(), _counts);
+        var feed = NeedsYouMapper.Map(list with { Rows = [served] }, Catalog(), _counts);
 
         Assert.Equal(("DECISION", 99), (feed.Rows[0].Chip!.Word, (int)feed.Rows[0].Chip!.Tone));
         Assert.Null(typeof(NeedsYouEntry).Assembly.GetType("Aw.Sindri.Ui.ViewModels.NeedsYou.NeedsYouChip"));

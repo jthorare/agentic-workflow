@@ -1,0 +1,7 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="using:Aw.Sindri.Ui.Phone.Terminal"
+             x:Class="Aw.Sindri.Ui.Phone.Views.TerminalSheetView"
+             x:DataType="t:TerminalSheet">
+  <ContentControl Content="{Binding View}" Margin="12,8,8,0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+</UserControl>

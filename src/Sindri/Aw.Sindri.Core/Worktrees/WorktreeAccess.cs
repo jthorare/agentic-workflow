@@ -24,7 +24,7 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
     /// <param name="requested">The --repo, or null.</param>
     /// <param name="caller">The caller.</param>
     /// <param name="cancellationToken">Cancels the profile read.</param>
-    /// <returns>The repo's name and main checkout; SND-INVALID-INPUT when none is named or the profile lacks it; SND-AUTH-002 when a session names a repo other than its own.</returns>
+    /// <returns>The repo's name and main checkout; SND-INVALID-INPUT when none is named or the profile lacks it.</returns>
     public async ValueTask<Result<(string Name, string Root)>> Repo(string? requested, CallerContext caller, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(caller);
@@ -34,13 +34,17 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
             return SindriErrors.InvalidInput.With("name the repo with --repo (or run it inside a repo of the profile)");
         }
 
-        if (caller.Class == CallerClass.Session && caller.Repo is { } own && !string.Equals(own.Value, name, StringComparison.Ordinal))
-        {
-            return SindriErrors.AuthRefused.With($"a session works on its own repo ({own.Value}), not {name}");
-        }
-
         var entry = await Entry(name, cancellationToken).ConfigureAwait(false);
         return entry is null ? SindriErrors.InvalidInput.With($"{name} is not a repo of the profile") : (entry.Name, entry.Path);
+    }
+
+    /// <summary>Every repo of the profile: a tree nobody recorded, such as one a workflow's step made, is found only by looking in its repo (issue 6199).</summary>
+    /// <param name="cancellationToken">Cancels the profile read.</param>
+    /// <returns>Each repo's name and main checkout; none when there is no profile.</returns>
+    public async ValueTask<IReadOnlyList<(string Name, string Root)>> Repos(CancellationToken cancellationToken)
+    {
+        var profile = await approvals.Latest(cancellationToken).ConfigureAwait(false);
+        return profile.IsSuccess ? [.. (profile.Value?.Profile.Repos ?? []).Select(static r => (r.Name, r.Path))] : [];
     }
 
     private async ValueTask<RepoEntry?> Entry(string name, CancellationToken cancellationToken)
@@ -62,11 +66,6 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
             return null;
         }
 
-        if (caller.Repo is not { } own || !string.Equals(own.Value, worktree.Repo, StringComparison.Ordinal))
-        {
-            return SindriErrors.AuthRefused.With($"a session may release only worktrees of its own repo, and {worktree.Ref} is of {worktree.Repo}");
-        }
-
         return string.Equals(worktree.Owner, caller.Actor, StringComparison.Ordinal)
             ? null
             : SindriErrors.AuthRefused.With($"{worktree.Ref} was made by {worktree.Owner}; a session releases only its own");
@@ -80,6 +79,6 @@ public sealed class WorktreeAccess(ICallerContextAccessor callers, IApprovedProf
     {
         ArgumentNullException.ThrowIfNull(worktree);
         ArgumentNullException.ThrowIfNull(state);
-        return new WorktreeView(WorktreeId.From(worktree.Ref), worktree.Path, worktree.Repo, worktree.Branch, worktree.Strategy, state.Reclaimable, Tracked: true, state.Dirty, state.Merged, state.Missing, worktree.Owner, worktree.BaseCommit);
+        return new WorktreeView(WorktreeId.From(worktree.Ref), worktree.Path, worktree.Repo, worktree.Branch, worktree.Strategy, state.Reclaimable, Tracked: true, state.Dirty, state.Merged, state.Missing, worktree.Owner, worktree.BaseCommit, NotRead: state.NotRead);
     }
 }

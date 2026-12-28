@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Views.Palette;
 /// <summary>
 /// The command palette's view (UI spec §8): keys only. ↑/↓ move the selection, Enter runs it and Esc closes, caught
 /// before the query field sees them; a click on an entry runs it and a click on the scrim closes. Where focus goes when
-/// it opens and closes is the window's (ShellWindow).
+/// it opens and closes is the shell view's (ShellView).
 /// </summary>
 internal sealed partial class CommandPalette : UserControl
 {

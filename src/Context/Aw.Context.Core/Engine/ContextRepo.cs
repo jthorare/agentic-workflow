@@ -16,6 +16,9 @@ public sealed record ContextRepo(ContextRepoName Name, string Path)
     /// <summary>The pages the profile's 'index.pages' names for this repo (its own added to the profile's); none by default.</summary>
     public IReadOnlyList<PagePin> Pages { get; init; } = [];
 
+    /// <summary>The repo-relative globs of its living docs ('workflow.docs.livingDocs'): files the repo-docs pass indexes beside the doc globs; none by default. The deny globs still win.</summary>
+    public IReadOnlyList<string> LivingDocs { get; init; } = [];
+
     /// <summary>Whether extraction must leave a path alone.</summary>
     /// <param name="path">The repo-relative path.</param>
     /// <returns>True when a deny glob matches it.</returns>

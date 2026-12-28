@@ -12,6 +12,7 @@ namespace Aw.Sindri.Features.LinearIssues;
 /// <summary>
 /// Posts a comment as the owner (Linear hub spec §5.3; desk). In order (an agent session may post too, agent-first PR 2): the key and client id are read (SND-CLI-003); the issue's team must be a picked one (SND-LINEAR-003); Context posts it with the client id,
 /// so a retry never posts twice. The answer is the comment as the issue now holds it, read back through <see cref="GetLinearIssueService"/>; when the store missed it (SND-LINEAR-013) the answer carries the text just sent.
+/// A comment Linear took is 'applied' even when its ledger event failed: the answer then carries that error's code as its warning (#5485).
 /// A write that Linear never confirmed is SND-LINEAR-011 with the client id to retry with.
 /// </summary>
 /// <param name="scopes">The owner's scope.</param>
@@ -53,19 +54,16 @@ internal sealed class CommentLinearIssueService(LinearScopes scopes, IContextLin
             return sent.Error.Code == LinearHubErrors.NoAnswer.Code ? Unconfirmed(key.Value, client.Value) : LinearWriteFailures.Of(sent.Error);
         }
 
-        if (sent.Value is LinearWriteApplied or LinearWriteAppliedNotStored
-            && await recorder.Record(new LinearWrite(EventTypes.LinearCommentPosted, key.Value.Team, key.Value.ToString(), client.Value.Value, Fields: null), cancellationToken).ConfigureAwait(false) is { } failed)
+        if (sent.Value is not (LinearWriteApplied or LinearWriteAppliedNotStored))
         {
-            return failed;
+            return Unconfirmed(key.Value, client.Value);
         }
 
-        return sent.Value switch
-        {
-            LinearWriteUnknown => Unconfirmed(key.Value, client.Value),
-            LinearWriteAppliedNotStored => await Applied(request, client.Value, NotStored, slow: false, cancellationToken).ConfigureAwait(false),
-            LinearWriteApplied applied => await Applied(request, client.Value, warning: null, applied.FoundOnReread, cancellationToken).ConfigureAwait(false),
-            _ => Unconfirmed(key.Value, client.Value),
-        };
+        // why: Linear has the comment, so an error here would have the caller send it again; and a caller that hangs up must not cancel the record of it
+        var failed = await recorder.Record(new LinearWrite(EventTypes.LinearCommentPosted, key.Value.Team, key.Value.ToString(), client.Value.Value, Fields: null), CancellationToken.None).ConfigureAwait(false);
+        return sent.Value is LinearWriteApplied applied
+            ? await Applied(request, client.Value, failed?.Code, applied.FoundOnReread, cancellationToken).ConfigureAwait(false)
+            : await Applied(request, client.Value, NotStored, slow: false, cancellationToken).ConfigureAwait(false);
     }
 
     private static Error? Invalid(CommentLinearIssueRequest request, Result<LinearIssueKey> key, Result<LinearClientId> client) =>

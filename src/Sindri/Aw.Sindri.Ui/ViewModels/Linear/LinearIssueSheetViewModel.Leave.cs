@@ -2,7 +2,7 @@
 namespace Aw.Sindri.Ui.ViewModels.Linear;
 
 /// <summary>The question before unsaved edits go: Esc, Back or another issue (<see cref="LinearIssueSheetViewModel"/>, continued).</summary>
-internal sealed partial class LinearIssueSheetViewModel
+internal sealed partial class LinearIssueSheetViewModel : ITypedSheet
 {
     /// <summary>Esc or Back: the discard question answers its safe choice; unsaved edits ask first.</summary>
     /// <returns>True when the key was spent on the question; false when nothing is unsaved and the sheet may close.</returns>
@@ -82,4 +82,8 @@ internal sealed partial class LinearIssueSheetViewModel
             (IsConfirmingDiscard, _then) = (false, null);
         }
     }
+
+    bool ITypedSheet.HoldsTypedText => HasUnsaved;
+
+    void ITypedSheet.AskToDiscard() => _ = Leaving();
 }

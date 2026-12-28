@@ -27,13 +27,13 @@ internal sealed class GateRerunService(IMetaConfig config, IGateStore gates, Gat
     {
         ArgumentNullException.ThrowIfNull(request);
         var team = await config.Load(cancellationToken).ConfigureAwait(false);
-        var latest = await gates.Latest(request.Pr, cancellationToken).ConfigureAwait(false);
-        if (team.IsError || latest.IsError)
+        var history = await gates.History(request.Pr, cancellationToken).ConfigureAwait(false);   // a CI record has no test to rerun
+        if (team.IsError || history.IsError)
         {
-            return team.IsError ? team.Error : latest.Error;
+            return team.IsError ? team.Error : history.Error;
         }
 
-        var target = Resolve(request, team.Value, latest.Value);
+        var target = Resolve(request, team.Value, history.Value.FirstOrDefault(run => !CiGate.IsCiRecord(run)));
         if (target.IsError)
         {
             return target.Error;

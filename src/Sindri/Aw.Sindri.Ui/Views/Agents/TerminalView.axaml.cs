@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Agents;
 
@@ -17,15 +18,18 @@ internal sealed partial class TerminalView : UserControl
 {
     private const double NarrowBelow = 1100;
 
+    private readonly TerminalTyping _typing;
     private TerminalViewViewModel? _asking;
 
     public TerminalView()
     {
         InitializeComponent();
+        _typing = new TerminalTyping(this, PaneKey);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) => FollowStopAsk();
         Embedded.FitChanged += (_, e) => PaneFitChanged?.Invoke(this, e);
         Embedded.AttentionChanged += (_, e) => PaneAttentionChanged?.Invoke(this, e);
+        Embedded.WheelScrolled += (_, e) => PaneWheelScrolled?.Invoke(this, e);
     }
 
     /// <summary>Raised when the pane gets or loses the keys, shows or hides: the page sends it to the socket, and Serve captures the pane at that rate (boards spec PR 4).</summary>
@@ -46,6 +50,9 @@ internal sealed partial class TerminalView : UserControl
 
     /// <summary>Raised by Shift+PageUp (1) and Shift+PageDown (-1): the page asks Serve for the screen further back or towards live (#3730).</summary>
     internal event EventHandler<TerminalScrollEventArgs>? PaneScrollRequested;
+
+    /// <summary>Raised on mouse wheel or trackpad vertical scroll over the live pane.</summary>
+    internal event EventHandler<TerminalWheelEventArgs>? PaneWheelScrolled;
 
     /// <summary>Raised when the drawing area changes the columns and rows it fits.</summary>
     internal event EventHandler<TerminalSizeEventArgs>? PaneFitChanged;
@@ -95,8 +102,7 @@ internal sealed partial class TerminalView : UserControl
                 e.Handled = true;
                 break;
             case TerminalKeyRoute.Pane:
-                e.Handled = true;
-                PaneKey(vm, name, e.KeySymbol);
+                _typing.Take(e, name);
                 break;
             case TerminalKeyRoute.Page:
             default:
@@ -106,8 +112,13 @@ internal sealed partial class TerminalView : UserControl
 
     // A key in the pane: Shift+PageUp and Shift+PageDown ask for one screen of tmux history further back or towards live and send no key; a paste
     // sends the clipboard's text as one paste; any other key goes to the agent (Serve puts the pane back on live for it).
-    private void PaneKey(TerminalViewViewModel vm, string name, string? symbol)
+    private void PaneKey(string name, string? symbol)
     {
+        if (DataContext is not TerminalViewViewModel vm)
+        {
+            return;
+        }
+
         if (string.Equals(name, "Shift+PageUp", StringComparison.Ordinal))
         {
             PaneScrollRequested?.Invoke(this, new TerminalScrollEventArgs(1));
@@ -120,7 +131,21 @@ internal sealed partial class TerminalView : UserControl
         {
             _ = PasteClipboard(vm);
         }
+        else if (TerminalKeyNames.IsPictureKey(name))
+        {
+            _ = AttachOrKey(vm, name, symbol);
+        }
         else
+        {
+            PaneKeyPressed?.Invoke(this, new TerminalKeyEventArgs(name, symbol));
+        }
+    }
+
+    // Ctrl+V is the agent's own key: only a picture or a file on the clipboard takes it, any other clipboard sends the key on as before.
+    private async Task AttachOrKey(TerminalViewViewModel vm, string name, string? symbol)
+    {
+        var version = vm.TargetVersion;
+        if (!await TerminalFiles.TryAttach(vm, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && IsSamePasteTarget(vm, version))
         {
             PaneKeyPressed?.Invoke(this, new TerminalKeyEventArgs(name, symbol));
         }
@@ -133,6 +158,11 @@ internal sealed partial class TerminalView : UserControl
     {
         var target = vm.Target?.Key;
         var version = vm.TargetVersion;
+        if (await TerminalFiles.TryAttach(vm, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true))
+        {
+            return;
+        }
+
         string? text;
         try
         {

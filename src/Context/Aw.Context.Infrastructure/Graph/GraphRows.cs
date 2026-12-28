@@ -14,18 +14,28 @@ internal static class GraphRows
 {
     public static readonly IRowMapper<long> Id = new IdMapper();
     public static readonly IRowMapper<MapVersion> Version = new VersionMapper();
-    public static readonly IRowMapper<GraphNode> Node = new NodeMapper();
-    public static readonly IRowMapper<(string Owner, EvidenceRef Evidence)> Evidence = new EvidenceMapper();
-    public static readonly IRowMapper<(long Id, GraphEdge Edge)> Edge = new EdgeMapper();
-    public static readonly IRowMapper<NodeAlias> Alias = new AliasMapper();
     public static readonly IRowMapper<DecisionRow> Decision = new DecisionMapper();
-    public static readonly IRowMapper<MapOverride> Override = new OverrideMapper();
     public static readonly IRowMapper<ScopeProposal> Run = new RunMapper();
     public static readonly IRowMapper<MapHead> Head = new HeadMapper();
     public static readonly IRowMapper<string> Since = new TextMapper();
     public static readonly IRowMapper<(int Version, string Since)> Hold = new HoldMapper();
 
     public static readonly IRowMapper<(int Version, string Hashes)> PinHashes = new HoldMapper();   // the same shape: a version and a text
+
+    // The mappers of the rows a map holds many of are made per load, over its pool.
+    public static IRowMapper<GraphNode> Node(GraphPool pool, IReadOnlyDictionary<string, IReadOnlyList<EvidenceRef>> evidence) => new NodeMapper(pool, evidence);
+
+    public static IRowMapper<GraphEdge> Edge(GraphPool pool, IReadOnlyDictionary<long, IReadOnlyList<EvidenceRef>> evidence) => new EdgeMapper(pool, evidence);
+
+    public static IRowMapper<(string Owner, EvidenceRef Evidence)> NodeEvidence(GraphPool pool) => new NodeEvidenceMapper(pool);
+
+    public static IRowMapper<(long Owner, EvidenceRef Evidence)> EdgeEvidence(GraphPool pool) => new EdgeEvidenceMapper(pool);
+
+    public static IRowMapper<NodeAlias> Alias(GraphPool pool) => new AliasMapper(pool);
+
+    public static IRowMapper<MapOverride> Override(GraphPool pool) => new OverrideMapper(pool);
+
+    private static EvidenceRef Cited(SqliteDataReader r, GraphPool pool) => new(pool.Record(r.GetString(1)), Text(r, 2) is { } span ? pool.Text(span) : null);
 
     private static string? Text(SqliteDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
 
@@ -68,7 +78,7 @@ internal static class GraphRows
         }
     }
 
-    private sealed class NodeMapper : IRowMapper<GraphNode>
+    private sealed class NodeMapper(GraphPool pool, IReadOnlyDictionary<string, IReadOnlyList<EvidenceRef>> evidence) : IRowMapper<GraphNode>
     {
         public GraphNode Map(SqliteDataReader r)
         {
@@ -79,28 +89,32 @@ internal static class GraphRows
                 attributes = document.RootElement.Clone();
             }
 
-            return new GraphNode(NodeKey.From(r.GetString(0)), r.GetString(1), GraphText.Provenance(r.GetString(3)), r.GetDouble(4),
-                Evidence: null, Attributes: attributes, At: GraphText.Time(Text(r, 5)));
+            var key = pool.Node(r.GetString(0));
+            return new GraphNode(key, r.GetString(1), GraphText.Provenance(r.GetString(3)), r.GetDouble(4),
+                Evidence: evidence.GetValueOrDefault(key.Value), Attributes: attributes, At: GraphText.Time(Text(r, 5)));
         }
     }
 
-    private sealed class EvidenceMapper : IRowMapper<(string, EvidenceRef)>
+    private sealed class NodeEvidenceMapper(GraphPool pool) : IRowMapper<(string, EvidenceRef)>
     {
-        public (string, EvidenceRef) Map(SqliteDataReader r) =>
-            (r.IsDBNull(0) ? string.Empty : Convert.ToString(r.GetValue(0), System.Globalization.CultureInfo.InvariantCulture)!,   // why: a non-null column converts to a non-null string
-             new EvidenceRef(RecordKey.From(r.GetString(1)), Text(r, 2)));
+        public (string, EvidenceRef) Map(SqliteDataReader r) => (pool.Text(r.GetString(0)), Cited(r, pool));
     }
 
-    private sealed class EdgeMapper : IRowMapper<(long, GraphEdge)>
+    private sealed class EdgeEvidenceMapper(GraphPool pool) : IRowMapper<(long, EvidenceRef)>
     {
-        public (long, GraphEdge) Map(SqliteDataReader r) => (r.GetInt64(0), new GraphEdge(
-            NodeKey.From(r.GetString(1)), NodeKey.From(r.GetString(2)), GraphText.EdgeType(r.GetString(3)), GraphText.Provenance(r.GetString(4)),
-            r.GetDouble(5), Evidence: null, Order: r.IsDBNull(6) ? null : r.GetInt32(6), At: GraphText.Time(Text(r, 7)), Count: r.IsDBNull(8) ? null : r.GetInt32(8)));
+        public (long, EvidenceRef) Map(SqliteDataReader r) => (r.GetInt64(0), Cited(r, pool));
     }
 
-    private sealed class AliasMapper : IRowMapper<NodeAlias>
+    private sealed class EdgeMapper(GraphPool pool, IReadOnlyDictionary<long, IReadOnlyList<EvidenceRef>> evidence) : IRowMapper<GraphEdge>
     {
-        public NodeAlias Map(SqliteDataReader r) => new(NodeKey.From(r.GetString(0)), NodeKey.From(r.GetString(1)));
+        public GraphEdge Map(SqliteDataReader r) => new(
+            pool.Node(r.GetString(1)), pool.Node(r.GetString(2)), GraphText.EdgeType(r.GetString(3)), GraphText.Provenance(r.GetString(4)),
+            r.GetDouble(5), Evidence: evidence.GetValueOrDefault(r.GetInt64(0)), Order: r.IsDBNull(6) ? null : r.GetInt32(6), At: GraphText.Time(Text(r, 7)), Count: r.IsDBNull(8) ? null : r.GetInt32(8));
+    }
+
+    private sealed class AliasMapper(GraphPool pool) : IRowMapper<NodeAlias>
+    {
+        public NodeAlias Map(SqliteDataReader r) => new(pool.Node(r.GetString(0)), pool.Node(r.GetString(1)));
     }
 
     private sealed class DecisionMapper : IRowMapper<DecisionRow>
@@ -109,10 +123,10 @@ internal static class GraphRows
             GraphText.Provenance(r.GetString(3)), GraphText.Time(Text(r, 4)));
     }
 
-    private sealed class OverrideMapper : IRowMapper<MapOverride>
+    private sealed class OverrideMapper(GraphPool pool) : IRowMapper<MapOverride>
     {
-        public MapOverride Map(SqliteDataReader r) => new(GraphText.Action(r.GetString(0)), NodeKey.From(r.GetString(1)), r.GetString(2),
-            GraphText.Time(r.GetString(3)) ?? default, Text(r, 4), Text(r, 5) is { } other ? NodeKey.From(other) : null, Text(r, 6),
+        public MapOverride Map(SqliteDataReader r) => new(GraphText.Action(r.GetString(0)), pool.Node(r.GetString(1)), pool.Text(r.GetString(2)),
+            GraphText.Time(r.GetString(3)) ?? default, Text(r, 4), Text(r, 5) is { } other ? pool.Node(other) : null, Text(r, 6),
             Text(r, 7) is { } link ? LinkId.From(link) : null, Text(r, 8) is { } undoes ? OverrideId.From(undoes) : null, GraphPayload.Read(Text(r, 9)));
     }
 }

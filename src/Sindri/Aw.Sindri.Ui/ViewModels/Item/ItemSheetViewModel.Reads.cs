@@ -26,11 +26,13 @@ internal sealed partial class ItemSheetViewModel
     }
 
     /// <summary>
-    /// Names the sheet's subject at once (a deep link, even before the app is connected): the skeleton shows until a read
-    /// answers, and the first re-read after connecting loads it (§3.3).
+    /// Names the sheet's subject at once (a deep link, even before the app is connected): when <paramref name="preview"/> is
+    /// given from the list row, title and status show on frame 1 with no skeleton; otherwise the skeleton shows until a read
+    /// answers (§3.3, #3136).
     /// </summary>
     /// <param name="itemId">The item's id.</param>
-    internal void Show(string itemId)
+    /// <param name="preview">The title and status the list row already holds, or null.</param>
+    internal void Show(string itemId, ItemPreview? preview = null)
     {
         if (!string.Equals(itemId, ItemId, StringComparison.Ordinal))
         {
@@ -38,7 +40,12 @@ internal sealed partial class ItemSheetViewModel
             ItemId = itemId;
         }
 
-        IsLoading = !HasItem;
+        if (!HasItem && preview is { } seed)
+        {
+            Seed(seed);
+        }
+
+        IsLoading = !HasHeader;
     }
 
     /// <summary>Re-reads the open item and the timeline lines newer than the ones shown (on every event, §9.2).</summary>

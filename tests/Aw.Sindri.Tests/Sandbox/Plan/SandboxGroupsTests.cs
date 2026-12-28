@@ -26,7 +26,7 @@ public sealed class SandboxGroupsTests
         var resolved = HostGroups.Resolve(Input(settings, groups));
 
         Assert.Equal(["github", "linear"], groups);
-        Assert.Equal(["github.com", "api.github.com"], resolved.Single(g => g.Name == "github").Hosts);
+        Assert.Equal(["github.com", "api.github.com", "*.actions.githubusercontent.com", "objects.githubusercontent.com"], resolved.Single(g => g.Name == "github").Hosts);
         Assert.Equal(["api.linear.app"], resolved.Single(g => g.Name == "linear").Hosts);
         Assert.Contains("model", resolved.Select(g => g.Name), StringComparer.Ordinal);
     }

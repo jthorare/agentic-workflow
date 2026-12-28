@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Blocks;
 
 namespace Aw.Sindri.Core.Graph.Validation;
 
@@ -22,4 +23,20 @@ public sealed partial class GraphValidator
             }
         }
     }
+
+    // why: such a step fails its run when it changes nothing (GraphWalkRules.Routed), which the person should learn before the run
+    private void NoChangeExits(GraphSpec spec, List<GraphFinding> found)
+    {
+        foreach (var node in spec.Nodes)
+        {
+            var leaving = spec.Edges.Where(e => e.From == node.Id).ToList();
+            if (leaving.Count > 0 && !leaving.Exists(static e => string.Equals(e.Output, RunSkillBlock.NoChangeOutcome, StringComparison.Ordinal))
+                && context.Blocks.TryGetValue(node.Type, out var block) && block.OutputsFor(node.Config).BranchNames.Contains(RunSkillBlock.NoChangeOutcome, StringComparer.Ordinal))
+            {
+                var id = node.Id.Value;
+                found.Add(new GraphFinding("GRAPH-NOCHANGE-001", GraphSeverity.Warning, [id], "edges", $"'{id}' can end as '{RunSkillBlock.NoChangeOutcome}' and has no edge for it, so a run where it has nothing to change fails", $"add an edge from '{id}' by '{RunSkillBlock.NoChangeOutcome}' to the step that should run then"));
+            }
+        }
+    }
 }
+

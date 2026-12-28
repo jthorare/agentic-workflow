@@ -19,7 +19,8 @@
       "terminal": "warp",
       "session": "main",
       "pane": "%3",
-      "socket": "/tmp/tmux-1000/default"
+      "socket": "/tmp/tmux-1000/default",
+      "rexBlock": null
     },
     "lane": {
       "team": "sindri",

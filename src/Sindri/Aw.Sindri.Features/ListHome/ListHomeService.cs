@@ -29,7 +29,7 @@ internal sealed class ListHomeService(IHomeViewReader view, IProjectorStatus sta
         }
 
         HomeState[] states = [request.Snoozed ? HomeState.Snoozed : HomeState.Open];
-        var page = await view.List(new HomeQuery(request.Split, states, request.After, request.Limit, HomeSessionCut.ScopeOf(caller), request.Filter is { IsEmpty: false } filter ? filter : null), cancellationToken).ConfigureAwait(false);
+        var page = await view.List(new HomeQuery(request.Split, states, request.After, request.Limit, HomeSessionCut.ScopeOf(caller), request.Filter is { IsEmpty: false } filter ? filter : null, request.Channel), cancellationToken).ConfigureAwait(false);
         if (page.IsError)
         {
             return page.Error;

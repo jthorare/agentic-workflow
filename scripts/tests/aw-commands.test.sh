@@ -163,17 +163,11 @@ check "the toolkit catalog validates on its own" "$(bash "$CLI" validate "$ROOT/
 # heavy runs "$@", so a placeholder holding "dotnet build -warnaserror" would be one program name (exit 127): the command is appended.
 check "the toolkit's heavy entry is bare heavy, the command appended" "$(cd "$ROOT" && AW_COMMANDS_TOOLKIT="$ROOT/config/commands.toolkit.json" bash "$CLI" show heavy --json | jq -c '[.invocation, .missing]')" '[["heavy"],[]]'
 check "no seed entry packs a command line into one placeholder" "$(jq -r '[.entries[] | select([.params[]?.description] | any(test("arguments|separate words"))) | .id] | join(",")' "$ROOT/config/commands.toolkit.json" "$ROOT/.agentic-workflow/commands.json" | tr -d '\n')" ""
-AJV_DIR=""
-for d in "$ROOT/scripts/node_modules" "$(git -C "$ROOT" worktree list --porcelain 2> /dev/null | sed -n '1s/^worktree //p')/scripts/node_modules"; do
-  [ -d "$d/ajv" ] && { AJV_DIR="$d"; break; }
-done
-if [ -n "$AJV_DIR" ] && command -v node > /dev/null 2>&1; then
+source "$ROOT/scripts/tests/repo-config-schema.sh"
+if AJV_DIR="$(repo_config_ajv_dir "$ROOT")"; then
   for f in "$ROOT/.agentic-workflow/commands.json" "$ROOT/config/commands.toolkit.json"; do
-    res="$(node -e '
-      const { createRequire } = require("module"); const req = createRequire(process.argv[1] + "/");
-      const Ajv = req("ajv/dist/2020").default; const fs = require("fs");
-      const ajv = new Ajv({ allErrors: true }); const ok = ajv.validate(JSON.parse(fs.readFileSync(process.argv[2])), JSON.parse(fs.readFileSync(process.argv[3])));
-      console.log(ok ? "valid" : JSON.stringify(ajv.errors));' "$AJV_DIR" "$ROOT/schemas/repo-config/commands.schema.json" "$f" 2>&1)"
+    res="$(repo_config_schema_check "$AJV_DIR" "$ROOT/schemas/repo-config/commands.schema.json" "$f" '
+      console.log(check(good) ? "valid" : JSON.stringify(check.errors));' 2>&1)"
     check "the JSON Schema accepts $(basename "$f")" "$res" "valid"
   done
 else

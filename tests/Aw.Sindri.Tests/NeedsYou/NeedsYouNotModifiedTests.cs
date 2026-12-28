@@ -4,6 +4,7 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Decisions;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Lease;
@@ -13,7 +14,9 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Requests;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.GetNeedsYou;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
@@ -67,6 +70,29 @@ public sealed class NeedsYouNotModifiedTests
 
         AssertMoved(first, second);
         Assert.Equal(2, second.Rows.Count);
+    }
+
+    [Fact]
+    public async Task A_question_is_high_risk_until_its_triage_row_says_low_and_that_moves_the_tag()
+    {
+        var run = WorkflowRunId.Of(WorkflowSlug.From("deploy"), 1, 1);
+        var ask = NodeId.From("ask");
+        var question = A.NeedsYouRow().Build() with { Id = NeedsYouRowIds.WorkflowQuestion(run, ask, item: null), Kind = NeedsYouKind.Question };
+        await Seed(t => t.Put(ViewNames.NeedsYou, question.Id.Value, new NeedsYouRowRecord(question, _sequence), Token));
+
+        var unknown = await Query(new GetNeedsYouRequest());
+        var risks = new List<bool?>();
+        foreach (var risk in new[] { TriageRisk.High, TriageRisk.Low })
+        {
+            var row = new InboxTriageRow(run, ask, Item: null, TriageState.Open, risk, "Which style?", ["short"], AnsweredBy: null, KnownInstants.Epoch);
+            await Seed(t => t.Put(ViewNames.InboxTriage, question.Id.Value, row, Token));
+            var now = await Query(new GetNeedsYouRequest(IfNoneMatch: unknown.Tag));
+            Assert.False(now.NotModified);
+            risks.Add(Assert.Single(now.Rows).HighRisk);
+        }
+
+        Assert.True(Assert.Single(unknown.Rows).HighRisk);
+        Assert.Equal([true, false], risks);
     }
 
     [Fact]
@@ -232,7 +258,7 @@ public sealed class NeedsYouNotModifiedTests
         var jobs = new InMemoryJobViews();
         var gate = new McpAutoGate(slice.Profiles, new McpEvents(slice.Held, slice.Store, slice.Events, slice.Callers), _switch, jobs);
         var setup = new SetupNotices(jobs, slice.Profiles, new PassScrubber(), slice.Clock, gate, _sighting);
-        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassScrubber());
+        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassScrubber(), new BoardAskingCards(_views.Views, new InMemorySessionSnapshot()), slice.Clock);
         using var entered = slice.Callers.Enter(A.Caller().Human().Build());
         var result = await new GetNeedsYouService(reader ?? _views.Views, _views.Progress, slice.Callers, live, SliceHarness.Json, lease ?? slice.Held).Handle(request, Token);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
@@ -243,7 +269,7 @@ public sealed class NeedsYouNotModifiedTests
 
     private sealed class SeedRows(Func<IViewRows, ValueTask<Result<Unit>>> write) : IProjection
     {
-        public IReadOnlyList<string> Views => [ViewNames.NeedsYou, ViewNames.Decisions, ViewNames.Items];
+        public IReadOnlyList<string> Views => [ViewNames.NeedsYou, ViewNames.Decisions, ViewNames.Items, ViewNames.InboxTriage];
 
         public bool Handles(string eventType) => eventType == SeedType;
 
@@ -284,6 +310,9 @@ public sealed class NeedsYouNotModifiedTests
 
         public async ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
             where TRow : class => Count(view, "Range", await inner.Range<TRow>(view, afterKey, beforeKey, max, cancellationToken));
+
+        public async ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+            where TRow : class => Count(view, "Range", await inner.RangeDescending<TRow>(view, afterKey, beforeKey, max, cancellationToken));
 
         public async ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
             where TRow : class => Count(view, "Where", await inner.Where<TRow>(view, column, value, cancellationToken));

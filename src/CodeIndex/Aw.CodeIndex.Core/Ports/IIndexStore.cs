@@ -31,7 +31,18 @@ public interface IIndexStore
     /// <returns>The build (dispose it; disposing without <see cref="IIndexBuild.Publish"/> deletes the build file); SND-CODEIDX-001 for a bad repo name.</returns>
     public ValueTask<Result<IIndexBuild>> BeginBuild(RepoName repo, bool incremental, CancellationToken cancellationToken);
 
-    /// <summary>Deletes superseded files and leftovers (matching exactly the index file pattern) that no pointer names, that are not the running build's file and that are older than 10 minutes.</summary>
+    /// <summary>
+    /// Continues the repo's interrupted build (its process died, or it was kept with <see cref="IIndexBuild.Keep"/>), or starts one from a copy of the live index as
+    /// <see cref="BeginBuild"/> does. An interrupted build is dropped, and a new one started, when it was read under another stamp, fails its integrity check, or holds copied
+    /// rows of an index that is no longer the live one. No reader ever sees an interrupted build.
+    /// </summary>
+    /// <param name="repo">The repo.</param>
+    /// <param name="stamp">The structure stamp the build reads files under.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The build (dispose it); <see cref="IIndexBuild.Resumed"/> says which one it is.</returns>
+    public ValueTask<Result<IIndexBuild>> ResumeOrBegin(RepoName repo, string stamp, CancellationToken cancellationToken);
+
+    /// <summary>Deletes superseded files and leftovers (matching exactly the index file pattern) that no pointer names, that are not the running or the interrupted build's file and that are older than 10 minutes.</summary>
     /// <param name="repo">The repo.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Success.</returns>

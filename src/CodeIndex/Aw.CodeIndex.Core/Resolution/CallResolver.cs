@@ -193,7 +193,13 @@ public sealed class CallResolver
         }
 
         order = string.CompareOrdinal(a.Symbol.File, b.Symbol.File);
-        return order != 0 ? order : a.Symbol.StartLine.CompareTo(b.Symbol.StartLine);
+        if (order == 0)
+        {
+            order = a.Symbol.StartLine.CompareTo(b.Symbol.StartLine);
+        }
+
+        // why: the sort is not stable and an incremental build reads the symbols in another order than a full one
+        return order != 0 ? order : string.CompareOrdinal(a.Symbol.Ref.Value, b.Symbol.Ref.Value);
     }
 
     // Lower is closer: 0 same file, 1 same namespace, 2 same project directory, 3 anywhere else.

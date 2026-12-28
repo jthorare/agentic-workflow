@@ -25,6 +25,11 @@ internal sealed partial class Launcher
         return wrapped;
     }
 
+    /// <summary>Whether sandbox confinement is active for <paramref name="request"/>: a sandbox step is registered and the approved profile did not opt out with <see cref="SandboxMode.Off"/>.</summary>
+    private async ValueTask<bool> SandboxEnabled(LaunchRequest request, CancellationToken cancellationToken) =>
+        parts.Sandbox is not null
+        && await parts.SandboxModeFor(request.RepoPath, cancellationToken).ConfigureAwait(false) != SandboxMode.Off;
+
     /// <summary>A launch with a sandbox (a Step's or a session the owner opens, with no unconfined fallback when it refuses) runs its wrapped argv and sees the session home as AW_SINDRI_HOME, never the real one; anything else runs as built.</summary>
     private async ValueTask<Result<Confined>> Confine(LaunchRequest request, IReadOnlyList<string> argv, Dictionary<string, string> env, SessionId? session, CancellationToken cancellationToken)
     {

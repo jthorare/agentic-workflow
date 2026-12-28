@@ -73,10 +73,12 @@ internal sealed class PollBabysitterGate(IApprovedProfile approved, IViewReader 
             return rows.Error;
         }
 
-        return rows.Value.Count switch
+        // why: a removed card doesn't make its PR ambiguous; alone, it is still named so the start is refused
+        var bound = rows.Value.Any(static r => !r.Removed) ? [.. rows.Value.Where(static r => !r.Removed)] : rows.Value;
+        return bound.Count switch
         {
             0 => (null, false, null),
-            1 => (rows.Value[0], false, null),
+            1 => (bound[0], false, null),
             _ => (null, true, $"Multiple board cards are bound to pull request '{pr}'; refusing automated PR babysitter run."),
         };
     }

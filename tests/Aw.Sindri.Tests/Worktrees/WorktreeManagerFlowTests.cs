@@ -58,6 +58,44 @@ public sealed class WorktreeManagerFlowTests
         _ = Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees, w => w.Tracked);
     }
 
+    // issue 5488: 'feat/x' and 'feat-x' share the folder 'feat-x' and so the id
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Create_for_the_branch_a_person_switched_the_tree_to_moves_the_record_to_that_branch(bool committed)
+    {
+        using var rig = await WorktreeRig.Create();
+        var first = await rig.Create(WorktreeRig.Human(), "feat/x");
+        await TempGitRepo.GitIn(first.Value.Path, "switch", "-q", "-c", "feat-x");
+        if (committed)
+        {
+            await WorktreeRig.Commit(first.Value.Path);
+        }
+
+        var again = await rig.Create(WorktreeRig.Human(), "feat-x");
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal((first.Value.WorktreeId, first.Value.Path, "feat-x"), (again.Value.WorktreeId, again.Value.Path, again.Value.Branch));
+        Assert.Equal("feat-x", Assert.Single(await rig.Tracked()).Branch);
+        Assert.Equal("feat-x", Assert.Single((await rig.List(WorktreeRig.Human())).Value.Worktrees).Branch);
+    }
+
+    [Fact]
+    public async Task Create_for_another_branch_in_the_emptied_folder_of_a_tracked_tree_gives_the_record_that_branch()
+    {
+        using var rig = await WorktreeRig.Create();
+        var first = await rig.Create(WorktreeRig.Human(), "feat/x");
+        Directory.Delete(first.Value.Path, recursive: true);
+        _ = await rig.Repo.Git("worktree", "prune");
+        _ = Directory.CreateDirectory(first.Value.Path);   // the folder is still there, with nothing in it: no head to read, so the tree is made again
+
+        var again = await rig.Create(WorktreeRig.Human(), "feat-x");
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal("feat-x", await TempGitRepo.GitOut(first.Value.Path, "symbolic-ref", "--short", "HEAD"));
+        Assert.Equal("feat-x", Assert.Single(await rig.Tracked()).Branch);
+    }
+
     [Fact]
     public async Task Create_with_a_base_commit_starts_the_new_branch_at_that_commit_and_not_at_main()
     {
@@ -426,16 +464,6 @@ public sealed class WorktreeManagerFlowTests
     }
 
     [Fact]
-    public async Task A_session_may_not_sweep()
-    {
-        using var rig = await WorktreeRig.Create();
-
-        var sweep = await rig.Sweep(WorktreeRig.Session(), apply: true);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, sweep.Error.Code);
-    }
-
-    [Fact]
     public async Task List_shows_worktrees_nobody_tracks_and_stale_keeps_only_those_and_the_reclaimable()
     {
         using var rig = await WorktreeRig.Create();
@@ -443,6 +471,7 @@ public sealed class WorktreeManagerFlowTests
         var orphan = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "left-behind");
         _ = Directory.CreateDirectory(orphan);
         var byHand = Path.Combine(Path.GetDirectoryName(rig.Root)!, "by-hand");
+        byHand = OperatingSystem.IsMacOS() && byHand.StartsWith("/var/", StringComparison.Ordinal) ? "/private" + byHand : byHand;   // an untracked tree is listed by the real path git reports
         _ = await rig.Repo.Git("worktree", "add", "-b", "by-hand", byHand);
 
         var all = (await rig.List(WorktreeRig.Human())).Value.Worktrees;
@@ -524,5 +553,35 @@ public sealed class WorktreeManagerFlowTests
         {
             _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "merge", "--no-ff", "-q", "-m", "merge " + branch, branch);
         }
+    }
+
+    // issue 6199: a paused run goes on in its tree, so nothing that sweeps may take it, even when its work is merged
+    [Fact]
+    public async Task Sweep_apply_keeps_a_merged_tree_of_a_paused_run()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = Path.Combine(rig.Repo.Path, ".claude", "worktrees", "wf-demo-1-1-build");
+        _ = await rig.Repo.Git("worktree", "add", "-q", "-b", "wf/demo/1-1-build/work", tree);
+        _ = await rig.Repo.Git("-C", tree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "work");
+        _ = await rig.Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "merge", "-q", "--no-ff", "-m", "merge", "wf/demo/1-1-build/work");
+
+        var swept = await rig.Sweep(WorktreeRig.Human(), apply: true);
+
+        Assert.Empty(swept.Value.Reclaimed);
+        Assert.True(Directory.Exists(tree));
+    }
+
+    [Fact]
+    public async Task Sixty_four_workflow_trees_do_not_stop_a_session_from_making_its_own()
+    {
+        using var rig = await WorktreeRig.Create();
+        for (var i = 1; i <= 64; i++)
+        {
+            _ = await rig.Repo.Git("worktree", "add", "-q", "-b", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"wf/demo/1-{i}-build/work"), Path.Combine(rig.Repo.Path, ".claude", "worktrees", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"wf-demo-1-{i}-build")));
+        }
+
+        var made = await rig.Create(WorktreeRig.Session(), "feat/own");
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : string.Empty);
     }
 }

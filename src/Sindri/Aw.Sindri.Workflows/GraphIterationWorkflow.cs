@@ -33,6 +33,7 @@ internal sealed partial class GraphIterationWorkflow
     private readonly Dictionary<(string Node, int Item), GraphAnswerInput> _answers = [];
     private (string Node, int Item)? _asking;
     private IReadOnlyList<string> _choices = [];
+    private bool _freeText;
 
     /// <summary>Runs the batch.</summary>
     /// <param name="input">The batch.</param>
@@ -108,7 +109,7 @@ internal sealed partial class GraphIterationWorkflow
                 continue;
             }
 
-            var outcome = await Execute(node, item).ConfigureAwait(true);
+            var outcome = await Execute(spec, node, item).ConfigureAwait(true);
             _ = decided.Add(node.Id);
             if (Drops(shape, node, outcome))
             {
@@ -150,32 +151,19 @@ internal sealed partial class GraphIterationWorkflow
         }
     }
 
-    private async Task<GraphBlockOutcome> Execute(GraphNode node, int item)
+    private async Task<GraphBlockOutcome> Execute(GraphSpec spec, GraphNode node, int item)
     {
         _current = node;
         _item = item;
         await Record(Row(node, item, NodeRunStatus.Running)).ConfigureAwait(true);
         var outcome = OverBudget(node) ?? await RunBlock(node, item).ConfigureAwait(true);
-        outcome = await ParkWithPr(node, outcome).ConfigureAwait(true);
+        outcome = GraphWalkRules.Routed(spec, node, await ParkWithPr(node, outcome).ConfigureAwait(true));
         _spent += NodeRunUsage.Counted(outcome.Tokens);
 
         // why: as in the run's walk, once the block has answered the node's result is decided, so the write is not cancelled with the workflow
         _current = null;
         await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.RecordNodeAsync(new NodeRun(_run, node.Id, item, outcome.Status, outcome.Input, outcome.Output, outcome.Truncated, outcome.Error, NodeRunUsage.Of(outcome.Tokens), outcome.Raw)), _detached).ConfigureAwait(true);
         return outcome;
-    }
-
-    private async Task<GraphBlockOutcome> RunBlock(GraphNode node, int item)
-    {
-        try
-        {
-            // why: a session outlives a plain activity and a person may take it over, so a run_agent or run_skill node runs the agent loop in the workflow, one session per item (#2470, #4915)
-            return await Agents.RunSession(node, item, () => Workflow.ExecuteActivityAsync((GraphBlockActivities a) => a.RunBlockAsync(_run, node.Id, item), _block)).ConfigureAwait(true);
-        }
-        catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
-        {
-            return new GraphBlockOutcome(NodeRunStatus.Failed, Input: null, Output: null, [], e.InnerException?.Message ?? e.Message);
-        }
     }
 
     // why: a 'wait' or an 'ask_owner' parks after its block answered, while the node is still 'running', so a cancel ends it 'cancelled'; the patches keep the commands of a body without one as before (#2490, #2543)
@@ -257,7 +245,7 @@ internal sealed partial class GraphIterationWorkflow
             throw NotWaiting(input);
         }
 
-        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice) is { } problem)
+        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice, _freeText) is { } problem)
         {
             throw new ApplicationFailureException(problem, errorType: AnswerRefusal.BadAnswer, nonRetryable: true);
         }
@@ -269,6 +257,7 @@ internal sealed partial class GraphIterationWorkflow
         var key = (node.Id.Value, _item);
         _asking = key;
         _choices = AskOwnerBlock.ChoicesOf(config);
+        _freeText = AskOwnerBlock.FreeTextOf(config);
         try
         {
             if (AskOwnerBlock.TimeoutOf(config) is { } limit)
@@ -287,9 +276,9 @@ internal sealed partial class GraphIterationWorkflow
 
         // why: an answer that arrived as the timer fired still wins; the update handler ran, so the map has it
         var resolved = _answers.TryGetValue(key, out var given)
-            ? AskOwnerBlock.Resolve(config, given.Text ?? given.Choice, given.By)
+            ? AskOwnerBlock.Resolve(config, given.Text ?? given.Choice, given.By, given.Note)
             : AskOwnerBlock.Resolve(config, answer: null, answeredBy: "timeout");
-        return outcome with { Output = resolved.Outputs.ToJsonString(), Taken = [resolved.Branch] };
+        return outcome with { Output = resolved.OutputJson(), Taken = [resolved.Branch] };
     }
 
     private NodeRun Row(GraphNode node, int item, NodeRunStatus status) => new(_run, node.Id, item, status, Input: null, Output: null, Truncated: false, Error: null, Usage: null);

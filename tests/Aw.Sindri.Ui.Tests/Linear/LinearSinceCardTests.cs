@@ -81,7 +81,15 @@ public sealed class LinearSinceCardTests
         Assert.Equal(
             ("Retry budget for the sync worker", "20m ago", "Todo → In Progress", "Urgent", "Sync worker", "JE"),
             (moved.Title, moved.TimeText, moved.StateChip, moved.PriorityChip, moved.Project, moved.Initials));
-        Assert.Equal("ENG-12, Retry budget for the sync worker, moved from Todo to In Progress, Sam Lee mentioned you, 20m ago", moved.Name);
+        Assert.Equal("ENG-12, Retry budget for the sync worker, moved from Todo to In Progress, Sam Lee mentioned you, 20m ago, PR #2071 waiting on you, running", moved.Name);
+    }
+
+    [Fact]
+    public async Task A_title_with_nothing_to_draw_shows_the_key()
+    {
+        var work = await ShownWith(Since(("mentioned", "OPS-41", "\u202E\u2069", "2025-12-31T23:00:00Z", null, null)));
+
+        Assert.Equal("OPS-41", Assert.Single(work.StripRows).Title);
     }
 
     [Fact]

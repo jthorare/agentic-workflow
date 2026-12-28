@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Handoff;
 
 namespace Aw.Sindri.Features.CreateHandoffItem;
 
@@ -20,7 +21,7 @@ internal sealed partial class CreateHandoffItemValidator : IValidator<CreateHand
     public Result<Unit> Validate(CreateHandoffItemRequest value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return (Problem(value) ?? Lists(value)) is { } problem ? SindriErrors.InvalidInput.With(problem) : Unit.Value;
+        return (Problem(value) ?? ColdSwitchBrief.Problem(value.Brief) ?? Lists(value)) is { } problem ? SindriErrors.InvalidInput.With(problem) : Unit.Value;
     }
 
     private static string? Problem(CreateHandoffItemRequest value) => true switch

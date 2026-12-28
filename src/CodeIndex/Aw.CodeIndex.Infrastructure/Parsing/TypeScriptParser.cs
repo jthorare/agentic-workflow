@@ -13,7 +13,7 @@ namespace Aw.CodeIndex.Infrastructure.Parsing;
 internal sealed class TypeScriptParser : ISymbolParser
 {
     /// <summary>The parser's version word; a new version re-parses every file (spec §5.2).</summary>
-    public const string ParserVersion = "typescript-1";
+    public const string ParserVersion = "typescript-2";
 
     private static readonly string[] _extensions = [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"];
 

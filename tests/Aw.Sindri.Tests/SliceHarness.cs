@@ -23,7 +23,7 @@ internal sealed class SliceHarness
         Challenges = new InMemoryChallenges(Clock);
     }
 
-    public static JsonSerializerOptions Json { get; } = AwJson.CreateOptions(SindriJsonContext.Default);
+    public static JsonSerializerOptions Json { get; } = SindriJson.CreateOptions();
 
     public FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
 

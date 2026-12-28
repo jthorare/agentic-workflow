@@ -6,8 +6,10 @@ using Aw.Context.Core;
 using Aw.Context.Core.Models;
 using Aw.Context.Features;
 using Aw.Context.Infrastructure;
-using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
+using Aw.RemoteLink.Features;
+using Aw.RemoteLink.Infrastructure;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -17,19 +19,22 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Registration;
 using Aw.Sindri.Features;
 using Aw.Sindri.Host.Evolution;
+using Aw.Sindri.Host.Executor;
 using Aw.Sindri.Host.Forge;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Host.Registration;
+using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Ui.Phone.Http;
 using Aw.Transcripts.Infrastructure;
 
 namespace Aw.Sindri.Host;
 
 /// <summary>The one composition root, shared by Program.cs and the DI validation test: only the projects' Add…() calls, the clock and the JSON options.</summary>
-internal static class Composition
+internal static partial class Composition
 {
     /// <summary>The child-process factory (Infrastructure's), for the Host code that starts a process but may not use Infrastructure itself.</summary>
     /// <param name="fileName">The executable.</param>
@@ -38,22 +43,32 @@ internal static class Composition
     internal static System.Diagnostics.ProcessStartInfo StartChild(string fileName, IEnumerable<string>? arguments = null) =>
         ChildEnvironment.Start(fileName, arguments);
 
+    /// <summary>The state directory (AW_SINDRI_HOME or its default), for the Host code that runs before or beside the container.</summary>
+    /// <param name="environment">Reads an environment variable.</param>
+    /// <returns>The directory's path.</returns>
+    internal static string StateHome(Func<string, string?> environment) => SettingsFromEnvironment.Read(environment).Home;
+
+    /// <summary>Creates a folder only the owner can open (Infrastructure's), for the Host code that runs before or beside the container.</summary>
+    /// <param name="path">The folder.</param>
+    internal static void OwnerFolder(string path) => OwnerOnly.EnsureDirectory(path);
+
     internal static IServiceCollection Compose(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
         => services
             .AddSingleton(clock)
+            .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
             .AddSingleton<Endpoints.HandoffRateLimit>().AddSingleton<Endpoints.IHandoffPeer, Endpoints.ConnectionHandoffPeer>()   // where POST /sindri/handoff came from (#2258 PR 12)
-            .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+            .AddSingleton(SindriJson.CreateOptions())
             .AddKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSindriCore()
             .AddSindriFeatures()
             .AddSindriInfrastructure(environment)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
-            .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap + session cap on Linux, UnavailableSandbox elsewhere)
+            .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'
             .AddContextCore()
             .AddContextFeatures()
             .AddContextInfrastructure(ContextEnvironment(environment))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
-            .AddCodeIndexFeatures()
+            .AddCodeIndexFeatures().AddRemoteConnect(environment)
             .AddCodeIndexInfrastructure(environment)   // the code index: $AW_SINDRI_HOME/code-index (compose edge)
             .AddTranscriptsInfrastructure(environment)   // the local agent transcripts (compose edge): ~/.claude, ~/.codex, ~/.cursor and the agent homes, read-only
             .AddSlackConnectorFactory()
@@ -66,6 +81,7 @@ internal static class Composition
             .AddSingleton<IModelPort>(sp => new RoutedModelPort(sp.GetRequiredService<JudgeCatalog>().Get,
                 sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IJobContextAccessor>(), sp.GetRequiredService<IModelCallLog>(), sp.GetRequiredService<Kernel.Ids.IIdGenerator>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IModelCatalog>()))
             .AddScoped<IWorkflowChecker, ProfileWorkflowChecker>().AddScoped<WorkflowChangeLog>()   // the workflow write slices (#2258, PR 8b): the validator with this Sindri's blocks and repos, and the lifecycle events
+            .AddSingleton<CorpusAgentLastMessage>().AddSingleton<IAgentLastMessage>(static sp => sp.GetRequiredService<CorpusAgentLastMessage>()).AddSingleton<IAgentConversations>(static sp => sp.GetRequiredService<CorpusAgentLastMessage>()).AddSingleton<Core.Mate.IMateTranscript, CorpusMateTranscript>()   // the chat with the Mate (issue 5668)
             .AddSingleton<IGraphTranscriptPort, CorpusTranscriptPort>()   // the transcript blocks (issue 3787): the corpus AddTranscriptsInfrastructure registered, read-only
             .AddSingleton<IGraphModelPort, GraphModelPortAdapter>().AddSingleton<INotifyPort, LedgerNotifyPort>()   // the prompt and notify blocks of the graph engine (#2258, PR 6): the routed model port and a 'workflow.notify' event
             .AddSingleton<IQuestionPort, LedgerQuestionPort>()   // the ask_owner block (#2258, PR 9): a 'workflow.question' event
@@ -73,8 +89,18 @@ internal static class Composition
             .AddScoped<IDoctorChecks>(sp => new ModelPickDoctorChecks(sp.GetRequiredService<IModelPickSettings>(), environment))   // the 'model:pick' row (model-pick spec 8)
             .AddScoped<IDoctorChecks>(sp => new ModelRoutingDoctorChecks(sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IModelCatalog>(), () => RoutedModelPort.InstalledHarnesses(sp.GetRequiredService<JudgeCatalog>().Get()), HarnessLogins.Of(environment)))   // the 'context:models' row (model routing spec 8.4)
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
-            .AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'skills:' rows (skill flows spec §3.2)
-            .AddEvolution(environment, StartChild).AddSindriHost();
+            .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
+            .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
+            .AddSingleton(static sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home))   // the Executor layer (#5510): nothing runs unless scripts/install-executor.sh turned it on
+            .AddHostedService<ExecutorService>()
+            .AddScoped<IDoctorChecks, ExecutorDoctorChecks>();
+
+    /// <summary>What 'sindri remote connect' needs (compose edge).</summary>
+    private static IServiceCollection AddRemoteConnect(this IServiceCollection services, Func<string, string?> environment)
+        => services
+            .AddRemoteLinkAnswers()
+            .AddSingleton<Aw.RemoteLink.Core.ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<TimeProvider>()))
+            .AddRemoteLinkOpenSshInfrastructure(Infrastructure.Tunnel.TunnelSettings.ConfigFile(environment));   // 'sindri remote connect' (compose edge)
 
     /// <summary>
     /// The CLI's client composition (#3727): what a verb that only calls the running control plane resolves (the clock, the
@@ -88,7 +114,8 @@ internal static class Composition
     internal static IServiceCollection ComposeClient(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
         => services
             .AddSingleton(clock)
-            .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+            .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
+            .AddSingleton(SindriJson.CreateOptions())
             .AddDeferredKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // a client verb neither logs nor starts a span, so nothing starts until needed (#3727); an unknown AW_LOG_LEVEL still warns at once, as Compose's does
             .AddSindriClientInfrastructure(environment);
 

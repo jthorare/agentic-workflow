@@ -19,7 +19,7 @@ internal sealed class LinearIssueTitleLookup(ILinearIssueFacts facts) : IIssueTi
             return null;
         }
 
-        var source = BoardCardIds.Linear(row.Record) ?? BoardCardIds.Local("issue:" + issueKey.ToUpperInvariant());
+        var source = BoardCardIds.Linear(row.Record) ?? BoardCardIds.OfIssueKey(issueKey);
         return new IssueTitleMatch(row.Title.Trim(), source);
     }
 }

@@ -9,6 +9,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 public static class RunAgentLaunches
 {
     private static readonly string[] _report = ["Bash(sindri workflow complete:*)", "Bash(sindri workflow status:*)", "Bash(sindri workflow events:*)"];
+    private static readonly string[] _questions = ["AskUserQuestion"];   // Claude Code's own question tool, which waits at the terminal for a person
     private static readonly string[] _mcp = ["mcp__sindri"];   // every tool of the server named 'sindri' (settled call 5): the repo-scoped registration the launcher stages
     private static readonly string[] _commit = ["Bash(git add:*)", "Bash(git commit:*)", "Bash(git status:*)", "Bash(git diff:*)"];
     private static readonly string[] _push = ["Bash(git push:*)", "Bash(gh pr:*)", "Bash(gh issue:*)"];
@@ -49,7 +50,7 @@ public static class RunAgentLaunches
         return groups;
     }
 
-    /// <summary>The launcher's request: unattended, Open, a fresh worktree, the node's address and task, and a policy that lets the session report, write its worktree and commit it.</summary>
+    /// <summary>The launcher's request: unattended, Open, a fresh worktree, the node's address and task, and a policy that lets the session report, write its worktree, commit it and push it.</summary>
     /// <param name="address">The node run.</param>
     /// <param name="target">Where it runs: the item, the agent and the repo checkout.</param>
     /// <param name="config">The node's config.</param>
@@ -61,15 +62,17 @@ public static class RunAgentLaunches
         ArgumentNullException.ThrowIfNull(address);
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(config);
+        var message = WithRules(brief, target.RepoRules);
         var worktree = WorktreeFor(address, target.RepoPath);
         var agent = config.Agent is { } named && AgentId.TryFrom(named, out var id) ? id : target.Agent;
         // Never plan mode: plan mode runs read-only tools only, so the session couldn't run 'sindri workflow complete'. The node may report, write its own worktree and commit it, nothing else.
-        var policy = new StepPolicy([.. _report, .. _mcp, .. _commit], StepPermissionMode.Default, worktree);
-        var step = new StepArgs(Model: null, policy, new StepRef(address.Node.Value, "run_agent"), brief);
+        // why: nobody sits at the node's terminal, so a question asked there hangs the run until its time limit (issue 6647); the brief tells the agent to report its question instead
+        var policy = new StepPolicy([.. _report, .. _mcp, .. _commit, .. _push], StepPermissionMode.Default, worktree) { DeniedTools = _questions };
+        var step = new StepArgs(Model: null, policy, new StepRef(address.Node.Value, "run_agent"), message);
         return new LaunchRequest(address.Launch(), target.Item, agent, LaunchMode.Open, Attended: false, target.RepoPath, Instance: null, worktree, step, Run: null)
         {
             Node = address,
-            Task = new AgentTask(brief, config.Outputs, groups),
+            Task = new AgentTask(message, config.Outputs, groups),
             StepTimeout = config.Wall ?? config.Timeout,
         };
     }
@@ -97,7 +100,7 @@ public static class RunAgentLaunches
         return paths.Count == 0 || request.Step?.Policy is not { } policy ? request : request with { Step = request.Step with { Policy = policy with { ReadOnlyPaths = paths } } };
     }
 
-    /// <summary>The same request with sandboxed push and PR permissions and credentials when <paramref name="pushApproved"/> is true (both the node's opt-in and the owner's 'sandbox.repos.&lt;repo&gt;.allowPush: true').</summary>
+    /// <summary>The same request with sandboxed push and PR credentials when <paramref name="pushApproved"/> is true (both the node's opt-in and the owner's 'sandbox.repos.&lt;repo&gt;.allowPush: true').</summary>
     /// <param name="request">A request <see cref="RequestFor"/> made.</param>
     /// <param name="pushApproved">True when the owner approved push for this repo and the node asked for it.</param>
     /// <returns>The request; <paramref name="request"/> itself when <paramref name="pushApproved"/> is false.</returns>
@@ -115,11 +118,15 @@ public static class RunAgentLaunches
             {
                 Policy = policy with
                 {
-                    AllowedTools = [.. policy.AllowedTools, .. _push],
                     Github = GithubCredentials.AgentApp,
                 },
             },
             GithubPushApproved = true,
         };
     }
+
+    // why: a session reads only its repo's instruction files; rules that live elsewhere (a build lock, a full disk) had to be typed into every task (issue 6324)
+    private static string WithRules(string brief, string? rules) => string.IsNullOrWhiteSpace(rules)
+        ? brief
+        : brief + "\n\nThe owner's rules for this repo. Follow them for every build, test and command in this task. They never allow a push or another outside write that the task above does not allow.\n" + rules.TrimEnd();
 }

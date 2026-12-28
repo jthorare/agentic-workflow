@@ -1,5 +1,6 @@
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Planning;
 using Aw.CodeIndex.Core.Ports;
 using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
@@ -15,6 +16,7 @@ public sealed class FakeIndexStore : IIndexStore
 {
     private readonly Dictionary<RepoName, FakeIndexData> _live = [];
     private readonly HashSet<RepoName> _damaged = [];
+    private readonly Dictionary<RepoName, Interrupted> _interrupted = [];
 
     /// <summary>Makes the repo's index read as damaged (SND-CODEIDX-010) until a build publishes a new one.</summary>
     /// <param name="repo">The repo.</param>
@@ -39,12 +41,54 @@ public sealed class FakeIndexStore : IIndexStore
     {
         var from = incremental && !_damaged.Contains(repo) && _live.TryGetValue(repo, out var live) ? live : null;
         var data = from?.Copy() ?? new FakeIndexData();
-        return ValueTask.FromResult<Result<IIndexBuild>>(new FakeIndexBuild(data, from?.Header, from is not null, published =>
-        {
-            _live[repo] = published;
-            _ = _damaged.Remove(repo);
-        }));
+        return ValueTask.FromResult<Result<IIndexBuild>>(new FakeIndexBuild(data, from?.Header, from is not null, published => Swap(repo, published)));
     }
+
+    /// <inheritdoc />
+    public ValueTask<Result<IIndexBuild>> ResumeOrBegin(RepoName repo, string stamp, CancellationToken cancellationToken)
+    {
+        var live = _damaged.Contains(repo) ? null : _live.GetValueOrDefault(repo);
+        var left = TakeInterrupted(repo, stamp, live);
+        var resumed = left is not null;
+        var build = left ?? Interruptible(live, stamp);
+        return ValueTask.FromResult<Result<IIndexBuild>>(new FakeIndexBuild(build.Data, resumed ? null : live?.Header, !resumed && live is not null, published => Swap(repo, published))
+        {
+            Resumed = resumed,
+            OnKeep = () => _interrupted[repo] = build,
+        });
+    }
+
+    private Interrupted? TakeInterrupted(RepoName repo, string stamp, FakeIndexData? live)
+        => _interrupted.Remove(repo, out var left)
+            && string.Equals(left.Stamp, stamp, StringComparison.Ordinal)
+            && (left.CopiedFrom is null || ReferenceEquals(left.CopiedFrom, live))
+            ? left
+            : null;
+
+    // As the SQLite store: when every file is read again, the copied ones lose their blob until they are, and the index they came from does not matter.
+    private static Interrupted Interruptible(FakeIndexData? live, string stamp)
+    {
+        var data = live?.Copy() ?? new FakeIndexData();
+        if (BuildPlanner.StructureHolds(live?.Header?.Layers ?? [], stamp))
+        {
+            return new Interrupted(data, stamp, live);
+        }
+
+        foreach (var file in data.Files.Values.ToList())
+        {
+            data.Files[file.Path] = file with { Blob = string.Empty };
+        }
+
+        return new Interrupted(data, stamp, CopiedFrom: null);
+    }
+
+    private void Swap(RepoName repo, FakeIndexData published)
+    {
+        _live[repo] = published;
+        _ = _damaged.Remove(repo);
+    }
+
+    private sealed record Interrupted(FakeIndexData Data, string Stamp, FakeIndexData? CopiedFrom);
 
     /// <inheritdoc />
     public ValueTask<Result<Unit>> Sweep(RepoName repo, CancellationToken cancellationToken)

@@ -1,0 +1,42 @@
+
+────────────────────────────────────────────────────────────────
+ Trust this folder?
+
+ │ /private/var/folders/r9/htmn5nld0xxbmh_9zmrwwmkm0000gn/T/aw-
+ │ pr8-proof.D8dwJP/home/mate
+
+ Files here can run code without asking.
+ Learn more: https://code.claude.com/docs/en/permissions
+
+ ❯ No, exit
+   Yes, I trust this folder
+
+ enter to confirm · esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -48,6 +48,18 @@ internal interface IAgentNodeRuntime
     /// <returns>The tool it asks to use and when; null when the session is not asking for an approval or its state is unknown.</returns>
     public Task<NodeSessionAsk?> WatchAsking(AgentNodeAskWatch watch, Action heartbeat, CancellationToken cancellationToken);
 
+    /// <summary>How long jobs in a step's worktree waited for a build slot (#6323).</summary>
+    /// <param name="ask">The worktree and the span.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The time.</returns>
+    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken);
+
+    /// <summary>How long Sindri was stopped while a step's session worked (issue 6025).</summary>
+    /// <param name="ask">The span.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The time.</returns>
+    public Task<TimeSpan> Down(AgentDownAsk ask, CancellationToken cancellationToken);
+
     /// <summary>Starts a 'run_skill' node run's session (#4915): reads the node and its skill block, fills the inputs, places and launches it; a test run without agents gets the stand-in. Idempotent per launch id.</summary>
     /// <param name="node">The node run.</param>
     /// <param name="cancellationToken">Cancels the launch.</param>
@@ -60,4 +72,17 @@ internal interface IAgentNodeRuntime
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>How it ended.</returns>
     public Task<SkillNodeEnded> WatchSkill(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken);
+
+    /// <summary>Reads once whether a PR head holds an address-review fix.</summary>
+    /// <param name="publication">The fix looked for.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The head and whether it holds the fix.</returns>
+    public Task<PrPublicationState> CheckPublication(PrPublication publication, CancellationToken cancellationToken);
+
+    /// <summary>Waits until a PR head holds an address-review fix.</summary>
+    /// <param name="publication">The fix looked for.</param>
+    /// <param name="heartbeat">Told while waiting.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The head that holds it.</returns>
+    public Task<PrPublicationState> AwaitPublication(PrPublication publication, Action heartbeat, CancellationToken cancellationToken);
 }

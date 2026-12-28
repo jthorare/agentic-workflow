@@ -27,12 +27,17 @@ internal static class GraphActivityOptions
         MaximumAttempts = 10,
     };
 
-    /// <summary>Store and ledger writes run again a few times, like RecordEvent, then fail the run.</summary>
-    public static ActivityOptions Write { get; } = new() { StartToCloseTimeout = TimeSpan.FromMinutes(1), RetryPolicy = Bounded };
+    // why: an attempt that meets a pause of the writes waits in it (issue 7057, PauseInterceptor) and beats while it waits; one that is silent for a minute is taken for dead, as before
+    private static readonly TimeSpan _writeAttempt = TimeSpan.FromHours(1);
+
+    private static readonly TimeSpan _silent = TimeSpan.FromMinutes(1);
+
+    /// <summary>Store and ledger writes run again a few times, like RecordEvent, then fail the run. Waiting out a pause of the writes costs no attempt (<see cref="PauseInterceptor"/>).</summary>
+    public static ActivityOptions Write { get; } = new() { StartToCloseTimeout = _writeAttempt, HeartbeatTimeout = _silent, RetryPolicy = Bounded };
 
     /// <summary>The same writes after a cancel must not be cancelled with the workflow.</summary>
-    public static ActivityOptions Detached { get; } = new() { StartToCloseTimeout = TimeSpan.FromMinutes(1), RetryPolicy = Bounded, CancellationToken = CancellationToken.None };
+    public static ActivityOptions Detached { get; } = new() { StartToCloseTimeout = _writeAttempt, HeartbeatTimeout = _silent, RetryPolicy = Bounded, CancellationToken = CancellationToken.None };
 
-    /// <summary>One attempt, because a block may have side effects (notify); a failure is the node's failure.</summary>
+    /// <summary>One attempt, because a block may have side effects (notify); a failure is the node's failure. The one retry, for views that are behind, is inside the activity (<see cref="ViewsCatchUp"/>).</summary>
     public static ActivityOptions Block { get; } = new() { StartToCloseTimeout = TimeSpan.FromHours(1), RetryPolicy = new RetryPolicy { MaximumAttempts = 1 } };
 }

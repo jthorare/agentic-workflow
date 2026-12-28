@@ -22,15 +22,25 @@ public static class GraphMerge
     /// <param name="graph">The checked graph.</param>
     /// <param name="files">The snapshot's code files; every one that is not C# gets a record, so a file graphify no longer names loses its old symbols.</param>
     /// <returns>The file records and the edges.</returns>
-    public static GraphMerged Plan(RepoName repo, GraphSnapshot graph, IReadOnlyList<SnapshotFile> files)
+    public static GraphMerged Plan(RepoName repo, GraphSnapshot graph, IReadOnlyList<SnapshotFile> files) => Plan(repo, graph, files, ParsedCover.None);
+
+    /// <summary>Plans the rows when a parser covers some files: their rows stay as the parser wrote them (shape, tokens, clone bands), and graph nodes in them map onto the parser's symbols so their call edges still land.</summary>
+    /// <param name="repo">The repo, for the refs.</param>
+    /// <param name="graph">The checked graph.</param>
+    /// <param name="files">The snapshot's code files.</param>
+    /// <param name="cover">The files a parser covers and their symbols.</param>
+    /// <returns>The file records (parsed files left out) and the edges.</returns>
+    public static GraphMerged Plan(RepoName repo, GraphSnapshot graph, IReadOnlyList<SnapshotFile> files, ParsedCover cover)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(files);
-        var targets = files.Where(f => IsGraphLanguage(f.Path)).ToList();
-        var allowed = targets.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
-        var symbols = allowed.ToDictionary(p => p, _ => new List<SymbolRecord>(), StringComparer.Ordinal);
-        var refs = Place(repo, graph, allowed, symbols);
-        var (edges, dropped) = Link(graph, refs, allowed);
+        ArgumentNullException.ThrowIfNull(cover);
+        var targets = files.Where(f => IsGraphLanguage(f.Path) && !cover.Files.Contains(f.Path)).ToList();
+        var owned = targets.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
+        var symbols = owned.ToDictionary(p => p, _ => new List<SymbolRecord>(), StringComparer.Ordinal);
+        var refs = Place(repo, graph, owned, symbols);
+        MapOntoParser(graph, cover, refs);
+        var (edges, dropped) = Link(graph, refs, owned.Union(cover.Files, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal));
         var records = targets.Select(f => new FileRecord(f.Path, f.Blob, f.Size, LanguageTable.Of(f.Path) ?? "other", Parsed: false, symbols[f.Path])).ToList();
         return new GraphMerged(records, edges, dropped);
     }
@@ -52,6 +62,20 @@ public static class GraphMerge
         }
 
         return refs;
+    }
+
+    // A graph node in a parsed file takes the ref of the parser's symbol of the same name (the nearest start line when a name repeats); no symbol, no ref, and its edges drop.
+    private static void MapOntoParser(GraphSnapshot graph, ParsedCover cover, Dictionary<string, (SymbolRef Ref, string Name)> refs)
+    {
+        var byFile = cover.Symbols.ToLookup(s => s.File, StringComparer.Ordinal);
+        foreach (var node in graph.Nodes.Select(Placeable).OfType<Placed>().Where(p => cover.Files.Contains(p.File)))
+        {
+            var match = byFile[node.File].Where(s => string.Equals(s.Name, node.Name, StringComparison.Ordinal)).MinBy(s => Math.Abs(s.StartLine - node.Line));
+            if (match is not null)
+            {
+                refs[node.NodeKey] = (match.Ref, node.Name);
+            }
+        }
     }
 
     private static Placed? Placeable(GraphNode node)

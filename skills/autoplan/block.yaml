@@ -1,0 +1,15 @@
+schema: 1
+blocks:
+  - id: autoplan
+    sentence: Reviews and refines a plan or system-design packet across product, architecture, design, devex, and security lenses.
+    inputs: { plan: { type: text, label: "Plan or system-design packet path and flags", required: true } }
+    args: ["{plan}"]
+    outputs:
+      ledger: { type: path, from: ledger }
+      dir: { type: path, from: feature_dir }
+    outcomes:
+      from: verdict
+      map: { PASS: pass, NEEDS_WORK: needsWork, BLOCKED: blocked }
+      success: pass
+    pushes: false
+    maxDuration: 4h

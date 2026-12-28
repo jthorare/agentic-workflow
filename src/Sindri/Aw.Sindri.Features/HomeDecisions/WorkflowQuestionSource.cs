@@ -37,7 +37,7 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
         var sightings = new List<HomeSighting>();
         foreach (var question in questions)
         {
-            if (QuestionRef.Of(question.Row.Id.Value) is { } ask)
+            if (WorkflowQuestionRef.Of(question.Row.Id.Value) is { } ask)
             {
                 sightings.Add(Sighting(question, ask, await RunItem.Of(runs, views, ask.Run, cancellationToken).ConfigureAwait(false), now));
             }
@@ -54,7 +54,7 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
             .Where(s => string.Equals(s.Source, SourceName, StringComparison.Ordinal) && !open.Contains(s.Ref))
             .Select(s => HomeSighting.AnsweredOf(held, s));
 
-    private static HomeSighting Sighting(NeedsYouRowRecord question, QuestionRef ask, ItemRow? item, DateTimeOffset now) =>
+    private static HomeSighting Sighting(NeedsYouRowRecord question, WorkflowQuestionRef ask, ItemRow? item, DateTimeOffset now) =>
         new(
             HomeDecisionIdentity.RunNode(ask.Run.Value, ask.Node.Value, ask.Item),
             new HomeSurface(SourceName, question.Row.Id.Value),
@@ -65,7 +65,7 @@ internal sealed class WorkflowQuestionSource(IViewReader views, IWorkflowRunStor
             CardHint: item?.Alias is { } alias ? new HomeCardHint(IssueKey: alias.Value) : null);
 
     // The question as a Home row: the needs-you row's own title (already scrubbed), the run as its object and its workflow as who asks.
-    private static HomeRow Row(NeedsYouRow asked, QuestionRef ask, ItemRow? item, DateTimeOffset now) =>
+    private static HomeRow Row(NeedsYouRow asked, WorkflowQuestionRef ask, ItemRow? item, DateTimeOffset now) =>
         new(
             HomeRowId.From("sindri:" + asked.Id.Value),
             Version: 1,

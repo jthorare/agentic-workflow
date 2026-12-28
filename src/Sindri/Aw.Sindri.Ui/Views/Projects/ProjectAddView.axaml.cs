@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.ViewModels.Projects;
 
 namespace Aw.Sindri.Ui.Views.Projects;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Add project sheet inside the shell's sheet: its tabs and buttons call the view model.</summary>
 internal sealed partial class ProjectAddView : UserControl
 {

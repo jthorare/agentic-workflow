@@ -57,17 +57,35 @@ public sealed class CliLinearVerbsAnswerTests : IDisposable
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData("applied")]
-    [InlineData("already-applied")]
-    [InlineData("applied-store-failed")]
-    public async Task An_applied_edit_under_json_prints_the_routes_body(string scenario)
+    [InlineData("applied", "")]
+    [InlineData("already-applied", "")]
+    [InlineData("applied-store-failed", "warning SND-LINEAR-013: Linear has it, but Sindri didn't store it; don't send it again\n")]
+    public async Task An_applied_edit_under_json_prints_the_routes_body(string scenario, string notice)
     {
         var served = Served("linear-change", scenario);
         var api = Api().OnPostRaw(Issue + "/change", HttpStatusCode.OK, served);
 
         var code = await Run(api, ["edit", "ENG-12", "--description", "New words", "--json"]);
 
-        Assert.Equal((0, served.ReplaceLineEndings("\n") + "\n", string.Empty), (code, Out, Err));
+        Assert.Equal((0, served.ReplaceLineEndings("\n") + "\n", notice), (code, Out, Err));
+    }
+
+    // why: an edit or a comment whose event Sindri couldn't record is in Linear (#5485); a second send would double the comment
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("edit", "linear-change", "/change", "edited ENG-12\n")]
+    [InlineData("comment", "linear-comment", "/comments", "commented on ENG-12 (00000000-0000-4000-8000-0000000000f3)\n")]
+    public async Task A_write_Sindri_kept_no_record_of_is_done_and_says_not_to_send_it_again(string verb, string slug, string route, string line)
+    {
+        var served = Served(slug, "applied").TrimEnd();
+        var warned = served.Contains("\"warning\": null", StringComparison.Ordinal)
+            ? served.Replace("\"warning\": null", "\"warning\": \"SND-API-001\"", StringComparison.Ordinal)
+            : served[..^1].TrimEnd() + ""","warning":"SND-API-001"}""";
+        var api = Api().OnPostRaw(Issue + route, HttpStatusCode.OK, warned);
+        string[] args = verb == "edit" ? ["edit", "ENG-12", "--title", "New title"] : ["comment", "ENG-12", "Agreed."];
+
+        var code = await Run(api, args);
+
+        Assert.Equal((0, line, "warning SND-API-001: Linear has it, but Sindri didn't record it; don't send it again\n"), (code, Out, Err));
     }
 
     [Theory, Trait("Lane", "unit")]

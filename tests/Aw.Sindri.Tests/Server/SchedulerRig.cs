@@ -1,5 +1,6 @@
 using Aw.Kernel.Ids;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Health;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Scheduling;
@@ -18,7 +19,6 @@ namespace Aw.Sindri.Tests.Server;
 internal sealed class SchedulerRig : IAsyncDisposable
 {
     private readonly ServiceProvider _provider;
-    private readonly SteppedClock _clock;
     private readonly IReadOnlyList<BuiltInService> _builtIns;
     private SchedulerHost _scheduler;
     private readonly InMemoryViewStore _views = new(SliceHarness.Json);
@@ -43,7 +43,7 @@ internal sealed class SchedulerRig : IAsyncDisposable
 
         Progress = FirstPass.Progress(H.Clock);
         _provider = collection.BuildServiceProvider();
-        _clock = new SteppedClock(H.Clock);
+        Clock = new SteppedClock(H.Clock);
         _builtIns = [.. builtIns];
         _scheduler = NewScheduler();
     }
@@ -55,6 +55,9 @@ internal sealed class SchedulerRig : IAsyncDisposable
 
     /// <summary>What the scheduler logged.</summary>
     public ListLogger<SchedulerHost> Log { get; } = new();
+
+    /// <summary>The waits the scheduler arms.</summary>
+    internal SteppedClock Clock { get; }
 
     /// <summary>The projector status the pause view reads.</summary>
     internal ProjectorProgress Progress { get; }
@@ -94,10 +97,14 @@ internal sealed class SchedulerRig : IAsyncDisposable
     {
         for (var n = 0; n < seconds; n++)
         {
-            await _clock.Step(TimeSpan.FromSeconds(1));
-            await _clock.Armed();
+            await Clock.Step(TimeSpan.FromSeconds(1));
+            await Clock.Armed();
         }
     }
+
+    /// <summary>Stops the scheduler: its token is cancelled before this returns, and the task ends when the runs in flight have.</summary>
+    /// <returns>A task that completes then.</returns>
+    public Task Stop() => _scheduler.StopAsync(TestContext.Current.CancellationToken);
 
     /// <summary>Stops the process's scheduler and starts a new one on the same ledger, as a restart does (the run guard is in memory, so it starts empty).</summary>
     /// <param name="down">How long the process stays down before the new one starts.</param>
@@ -160,6 +167,21 @@ internal sealed class SchedulerRig : IAsyncDisposable
 
     public Task Resume(string service) => Fold(EventTypes.ServiceResumed, new ServiceResumed(H.Ids.New<CommandId>(), ServiceName.From(service)));
 
+    /// <summary>The health word a person sees, from the recorded runs of <paramref name="service"/>.</summary>
+    /// <param name="service">The service.</param>
+    /// <returns>The word.</returns>
+    public async Task<HealthWord> Health(string service)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _ = (await _views.Open(ViewSchema.Version, ct)).Value;
+        foreach (var run in Runs(service))
+        {
+            await Fold(EventTypes.ServiceRan, run);
+        }
+
+        return HealthSummary.For(running: true, Progress.Current, (await _views.List<ServiceRow>(ViewNames.Services, ct)).Value).Word;
+    }
+
     /// <summary>The recorded runs of <paramref name="service"/>, in order.</summary>
     /// <param name="service">The service.</param>
     /// <returns>The runs.</returns>
@@ -175,7 +197,7 @@ internal sealed class SchedulerRig : IAsyncDisposable
         await _provider.DisposeAsync();
     }
 
-    private SchedulerHost NewScheduler() => new(_provider.GetRequiredService<IServiceScopeFactory>(), new ScheduleInputs(H.Profiles, _builtIns, new ViewServicePauses(_views, Progress), Live), Guard, H.Held, H.Callers, _clock, Log);
+    private SchedulerHost NewScheduler() => new(_provider.GetRequiredService<IServiceScopeFactory>(), new ScheduleInputs(H.Profiles, _builtIns, new ViewServicePauses(_views, Progress), Live, views: Progress), Guard, H.Held, H.Callers, Clock, Log);
 
     private async Task Fold<TPayload>(string type, TPayload payload)
     {

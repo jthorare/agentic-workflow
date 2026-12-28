@@ -25,14 +25,14 @@ internal partial interface ISindriApi
     /// <param name="api">The base URL.</param>
     /// <param name="team">The team key.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The lookups (empty with syncedAt null before the first sync), SND-AUTH-002 (a session), or SND-UI-002/003.</returns>
+    /// <returns>The lookups (empty with syncedAt null before the first sync), or SND-UI-002/003.</returns>
     public Task<Result<LinearLookups>> LinearLookups(Uri api, string team, CancellationToken cancellationToken);
 
     /// <summary>GET /sindri/linear/since (Linear hub spec §3): what changed on the owner's issues since a marker.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="after">The marker an earlier answer returned; null for everything since the source's first watermark.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The changes and the next marker, SND-AUTH-002 (a session), or SND-UI-002/003.</returns>
+    /// <returns>The changes and the next marker, or SND-UI-002/003.</returns>
     public Task<Result<LinearSince>> LinearSince(Uri api, string? after, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/linear/issues/{key}/change (Linear hub 1b contract §1): edit fields of one issue.</summary>
@@ -71,7 +71,7 @@ internal partial interface ISindriApi
     /// <summary>GET /sindri/linear/connection (Linear hub 1b contract §4a): the keys and teams, for Settings.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The connection, SND-AUTH-002 (a session), or SND-UI-002/003.</returns>
+    /// <returns>The connection, SND-AUTH-002, or SND-UI-002/003.</returns>
     public Task<Result<LinearConnection>> LinearConnection(Uri api, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/linear/connection/teams (Linear hub 1b contract §4b): the teams a read key can see.</summary>
@@ -102,7 +102,7 @@ internal partial interface ISindriApi
     /// <returns>The triage queue, or SND-UI-002/003.</returns>
     public Task<Result<LinearTriageQueue>> LinearTriage(Uri api, CancellationToken cancellationToken);
 
-    /// <summary>POST /sindri/linear/triage/{key}/act (#5249): accept, start bug-to-pr, decline, duplicate, or snooze a triage issue.</summary>
+    /// <summary>POST /sindri/linear/triage/{key}/act (#5249): accept, start bug-to-pr, send to Triage board, decline, duplicate, or snooze a triage issue.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="key">Linear issue key.</param>
     /// <param name="body">Action and client idempotency ID.</param>

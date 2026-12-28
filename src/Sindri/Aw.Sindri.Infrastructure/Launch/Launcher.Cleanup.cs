@@ -8,25 +8,19 @@ internal sealed partial class Launcher
 {
     private async ValueTask Cleanup(LaunchId launch)
     {
-        try
-        {
-            Directory.Delete(GhConfigPath(launch), recursive: true);   // a missing one is fine
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // an empty directory left behind holds nothing
-        }
-
         LaunchSecrets.Delete(parts.Options.SecretsDirectory, launch);
         LaunchFileStore.DeleteFlat(parts.Options, launch);
+        LaunchFileStore.DeleteIn(parts.Options.WrapsDirectory, Path.Combine(parts.Options.WrapsDirectory, launch.Value + ".log"));
         LaunchFileStore.DeleteIn(parts.Options.PolicyDirectory, StepPolicyFile.PathFor(parts.Options.PolicyDirectory, launch));
+        LaunchFileStore.DeleteIn(parts.Options.PolicyDirectory, StepPolicyFile.StartPathFor(parts.Options.PolicyDirectory, launch));
+        LaunchFileStore.DeleteIn(parts.Options.PolicyDirectory, StepPolicyFile.StartNoteFor(parts.Options.PolicyDirectory, launch));
         CursorPolicyFile.Delete(parts.Options.PolicyDirectory, launch);
-        LaunchFileStore.DeleteIn(parts.Options.LaunchDirectory, McpLaunchConfig.PathFor(parts.Options.LaunchDirectory, launch));
+        McpLaunchConfig.Delete(parts.Options.LaunchDirectory, launch);
         _ = await parts.Scratch.Remove(ScratchPath(launch), CancellationToken.None).ConfigureAwait(false);   // the evaluator's checkout; none for any other launch
         await ReleaseSandbox(launch).ConfigureAwait(false);
         if (_trialTrees.TryRemove(launch, out var trial))
         {
-            await LaunchWorktree.Remove(trial.Repo, trial.Worktree, parts.Warn).ConfigureAwait(false);   // after the session is stopped: its files are no longer in use
+            await LaunchWorktree.Remove(trial.Worktree, parts.Warn).ConfigureAwait(false);   // after the session is stopped: its files are no longer in use
         }
     }
 

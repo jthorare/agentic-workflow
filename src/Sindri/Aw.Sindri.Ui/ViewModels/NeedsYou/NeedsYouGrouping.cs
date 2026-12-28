@@ -14,6 +14,11 @@ internal static class NeedsYouGrouping
             return NeedsYouGroupKind.Decisions;
         }
 
+        if (string.Equals(entry.Kind, NeedsYouKinds.RunFailed, StringComparison.Ordinal))
+        {
+            return NeedsYouGroupKind.FailedRuns;
+        }
+
         if (HasPrefix(entry, "profile:") || HasPrefix(entry, "setup:"))
         {
             return NeedsYouGroupKind.Settings;
@@ -46,9 +51,15 @@ internal static class NeedsYouGrouping
         NeedsYouGroupKind.Decisions => Labels.NeedsYouGroupDecisions,
         NeedsYouGroupKind.Settings => Labels.NeedsYouGroupSettings,
         NeedsYouGroupKind.Failures => Labels.NeedsYouGroupFailures,
+        NeedsYouGroupKind.FailedRuns => Labels.FailedRunsOf(WorkflowOf(entry)),
         NeedsYouGroupKind.Other => entry.Kind.Length > 0 ? entry.Kind : Labels.NeedsYouGroupOther,
         _ => throw new InvalidOperationException("a group the app doesn't know"),
     };
+
+    /// <summary>The workflow a failed run's row is about: its subject is '&lt;slug&gt;.&lt;revision&gt;:&lt;occurrence&gt;', and a slug holds no '.'.</summary>
+    /// <param name="entry">The row.</param>
+    /// <returns>The slug, or empty for a row with no subject.</returns>
+    internal static string WorkflowOf(NeedsYouEntry entry) => entry.Subject?.Id.Split('.')[0] ?? "";
 
     private static bool HasPrefix(NeedsYouEntry entry, string prefix) => entry.Id.StartsWith(prefix, StringComparison.Ordinal);
 }

@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.ViewModels.Memory;
 
 namespace Aw.Sindri.Ui.Views.Memory;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Memory page: each button sends one API call through its row's view model and shows the answer.</summary>
 internal sealed partial class MemoryPage : UserControl
 {
@@ -17,6 +17,8 @@ internal sealed partial class MemoryPage : UserControl
 
     private static T? Context<T>(object? sender)
         where T : class => (sender as StyledElement)?.DataContext as T;
+
+    private void OnRestart(object? sender, RoutedEventArgs e) => (DataContext as MemoryPageViewModel)?.Restart.Request();
 
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnRetry(object? sender, RoutedEventArgs e)

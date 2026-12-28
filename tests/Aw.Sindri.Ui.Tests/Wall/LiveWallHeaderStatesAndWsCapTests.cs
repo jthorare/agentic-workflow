@@ -14,6 +14,7 @@ using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Wall;
 using Aw.Sindri.Ui.Views.Work;
 using Microsoft.Extensions.Time.Testing;
@@ -64,6 +65,27 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
             new SessionFocusView("none", Possible: false, Why: null),
             Title: title,
             Pid: 2000);
+
+    [Fact]
+    public async Task A_retry_asks_the_server_when_the_pane_row_has_lost_its_tmux_pane()
+    {
+        var connector = new FakeTerminalConnector { Script = [], EndsWith = 4017 };
+        using var wall = new LiveWallViewModel(_server, new WallLayoutStore(new Preferences(_store)), new FakeTimeProvider(A.Noon), connector, () => "brd_1", isMac: true);
+        wall.SetShown(shown: true);
+        var row = Session("claude-code", "s1", "Pane 1");
+        wall.SyncSessions([row], _url);
+        var pane = Assert.Single(wall.Panes);
+        for (var i = 0; i < 200 && pane.Terminal.State != TerminalState.CantTell; i++)
+        {
+            await Task.Delay(10, Token);
+        }
+
+        wall.SyncSessions([row with { Host = row.Host with { Pane = null } }], _url);
+        var before = connector.Connected.Count;
+        pane.Terminal.RetryNow();
+
+        Assert.Equal(before + 1, connector.Connected.Count);
+    }
 
     [Fact]
     public void Sanitizer_strips_ANSI_escapes_and_Unicode_bidi_controls()
@@ -144,7 +166,7 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
         Assert.Equal((true, "Taken over"), (first.IsTakenOver, first.StateLabel));
 
         first.Terminal.SocketClosed(4016);
-        Assert.Equal((true, "Gone"), (first.IsGone, first.StateLabel));
+        Assert.Equal((true, "Ended"), (first.IsGone, first.StateLabel));
 
         first.Terminal.SocketDropped();
         Assert.Equal((true, "Reconnecting"), (first.IsReconnecting, first.StateLabel));
@@ -161,7 +183,7 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
             new FakeTimeProvider(A.Noon),
             isMac: true,
             connector: null,
-            (_, _) => Task.FromResult(true))
+            (_, _) => Task.FromResult<string?>(null))
         {
             QuotaAlertText = "\u25B2 Extra-usage",
         };
@@ -184,6 +206,34 @@ public sealed class LiveWallHeaderStatesAndWsCapTests
         Assert.NotNull(alert.BorderBrush);
         Assert.DoesNotContain("\u202E", cardVm.Title, StringComparison.Ordinal);
         Assert.DoesNotContain("\x1B", cardVm.Title, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_second_press_on_a_wall_pane_while_rex_opens_asks_once()
+    {
+        var answer = new TaskCompletionSource<string?>();
+        var asked = 0;
+        var pane = new WallPaneCardViewModel(
+            Session("claude-code", "s1", "one", pane: null, rexBlock: "block:1"),
+            1,
+            new FakeTimeProvider(A.Noon),
+            isMac: true,
+            connector: null,
+            (_, _) =>
+            {
+                asked++;
+                return answer.Task;
+            });
+
+        var first = pane.OpenInRex(Token);
+        Assert.Equal("Opening Rex...", pane.RexNote);
+        var second = pane.OpenInRex(Token);
+        answer.SetResult(null);
+
+        Assert.True(await first);
+        Assert.False(await second);
+        Assert.Equal(1, asked);
+        Assert.Empty(pane.RexNote);
     }
 
     private sealed class CountingTerminalConnector : ITerminalConnector

@@ -46,7 +46,10 @@ internal sealed partial class AgentClosing(IAgentSessions sessions, IRunDiff dif
 
         var empty = run is { Worktree: { } worktree, StartHead: { } head }
             && await diff.IsEmpty(worktree, head, cancellationToken).ConfigureAwait(false) is { IsError: false, Value: true };   // not measured is not empty
-        return new AgentClosed((int)Math.Min(usage.Value, int.MaxValue), empty);
+        // why: unlike the diff signal, a tree that can't be read counts as unpublished: 'done' must not claim more than was checked
+        var unpublished = run.Worktree is { } tree
+            && await diff.IsUnpublished(tree, run.StartHead, cancellationToken).ConfigureAwait(false) is not { IsError: false, Value: false };
+        return new AgentClosed((int)Math.Min(usage.Value, int.MaxValue), empty) { Unpublished = unpublished };
     }
 
     /// <summary>A final usage sample for the launch. One that fails is logged and leaves the last sample: a close must not fail on a sample.</summary>

@@ -5,7 +5,7 @@ using Aw.Kernel.Services;
 
 namespace Aw.Sindri.Features.ContextCalls;
 
-/// <summary>The map's quality on the owner's decisions, through the engine (which refuses a session with SND-CONTEXT-020).</summary>
+/// <summary>The map's quality on the owner's decisions, through the engine.</summary>
 internal sealed class GetContextEvalMapService(ContextScopes scopes, IContextEngine engine) : IService<GetContextEvalMapRequest, MapQualityRun>
 {
     public async ValueTask<Result<MapQualityRun>> Handle(GetContextEvalMapRequest request, CancellationToken cancellationToken)

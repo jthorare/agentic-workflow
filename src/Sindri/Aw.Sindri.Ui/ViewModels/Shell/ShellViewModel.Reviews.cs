@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
@@ -27,17 +28,59 @@ internal sealed partial class ShellViewModel
     // A review link opens one PR's page over the Reviews list, not a sheet.
     private void OpenReviewPage(string repo, int number)
     {
-        if (IsSheetOpen)
+        if (IsSheetOpen || (_sheetOpened && _sheetPage == PageId.Reviews))
         {
-            CloseSheet();
+            if (KeepsTypedSheet())
+            {
+                return;
+            }
+
+            CloseSheet();   // one waiting over Reviews would come back over this PR
         }
 
+        ReviewCameFrom(from: null);
+        (_linkedReview, _linkedReviewConnection) = ((repo, number), Health.ConnectionEpoch);   // before GoTo, so coming to the tab reads nothing
         GoTo(PageId.Reviews);
         ReviewPageOpen = true;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
-        if (Health.ApiUrl() is { } url)
+        var url = Health.ApiUrl();
+        if (url is null || State is ShellState.NotRunning or ShellState.Unreadable)
+        {
+            _linkedReviewConnection = null;   // why: no address to read yet, or nothing answers there: the next round that can reads it
+        }
+
+        if (url is not null)
         {
             _ = ReviewPage.Open(url, repo, number, CancellationToken.None);
+        }
+    }
+
+    // The linked pull request and the connection it was asked on (null: asked while Sindri was down or unreadable), so it is read again once Sindri is back.
+    private (string Repo, int Number) _linkedReview;
+    private int? _linkedReviewConnection;
+
+    private Task ReadLinkedReview(Uri url, CancellationToken cancellationToken)
+    {
+        // Only while the page is shown: a read marks the newest commit as seen.
+        if (!ReviewPageOpen || !IsReviews || State is ShellState.NotRunning or ShellState.Unreadable || _linkedReviewConnection == Health.ConnectionEpoch)
+        {
+            return Task.CompletedTask;
+        }
+
+        _linkedReviewConnection = Health.ConnectionEpoch;
+        return ReviewPage.Open(url, _linkedReview.Repo, _linkedReview.Number, cancellationToken);
+    }
+
+    // Leaving Reviews, for Settings too, ends the reads and the watch; coming back to an open review page asks whether its review still runs.
+    private void TurnReviewPage(PageId to)
+    {
+        if (IsReviews)
+        {
+            ReviewPage.Cancel();
+        }
+        else if (to == PageId.Reviews && ReviewPageOpen)
+        {
+            ReviewPage.Return();
         }
     }
 
@@ -45,6 +88,7 @@ internal sealed partial class ShellViewModel
     internal void CloseReviewPage()
     {
         ReviewPage.Cancel();
+        ReviewCameFrom(from: null);
         ReviewPageOpen = false;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
     }
@@ -71,15 +115,15 @@ internal sealed partial class ShellViewModel
     {
         ReviewPage.FixRequested += (_, e) =>
         {
-            OpenSheet(DeepLink.FixTaskSheet);
-            if (Health.ApiUrl() is { } url)
+            // why: every finding shares one link, so OpenSheet takes a second ask for the same sheet and would not ask
+            if (!KeepsTypedSheet() && OpenSheet(DeepLink.FixTaskSheet) && Health.ApiUrl() is { } url)
             {
                 ReviewFix.Open(url, e);
             }
         };
         ReviewFix.Closed += (_, e) =>
         {
-            if (IsSheetOpen)
+            if (_sheetOpened && IsFixTaskSheet)
             {
                 CloseSheet();
             }
@@ -94,18 +138,21 @@ internal sealed partial class ShellViewModel
     internal void OpenReviews() => GoTo(PageId.Reviews);
 
     [MemberNotNull(nameof(Reviews), nameof(ReviewPage), nameof(ReviewFix))]
-    private void InitReviews()
+    private void InitReviews(WindowPorts ports)
     {
         Reviews = new ReviewsPageViewModel(_api, _clock, _store);
-        ReviewPage = new ReviewPageViewModel(_api);
+        ReviewPage = new ReviewPageViewModel(_api, memory: null, _store, ports.Terminal, _clock);
+        ReviewPage.Opened += (_, e) => _ = Reviews.MarkSeen(e.Repo, e.Number, e.HeadSha);
         ReviewFix = new ReviewFixSheetViewModel(_api, _clock);
         Reviews.LibraryRequested += (_, _) =>
         {
-            OpenSheet(DeepLink.LibrarySheet);
-            OpenerLibrary = true;
+            if (OpenSheet(DeepLink.LibrarySheet))
+            {
+                OpenerLibrary = true;
+            }
         };
         InitReviewFix();
-        ReviewPage.BackRequested += (_, _) => CloseReviewPage();
+        ReviewPage.BackRequested += (_, _) => LeaveReviewPage();
         Reviews.OpenRequested += (_, e) => Navigate(e.Link);
         Reviews.ConnectRequested += (_, e) => Navigate(e.Link);
         Reviews.ConnectionsRequested += (_, _) => GoTo(PageId.Connections);
@@ -115,6 +162,10 @@ internal sealed partial class ShellViewModel
             if (string.Equals(e.PropertyName, nameof(IsReviews), StringComparison.Ordinal))
             {
                 Reviews.SetShown(IsReviews);
+                if (Health.ApiUrl() is { } url)
+                {
+                    _ = ReadLinkedReview(url, CancellationToken.None);
+                }
             }
         };
         Reviews.PropertyChanged += (_, e) =>
@@ -136,7 +187,11 @@ internal sealed partial class ShellViewModel
     private Uri? _reviewsUrl;
     private int _reviewsConnection = -1;
 
-    private void FollowReviews() => Health.Follow(RefreshReviews);
+    private void FollowReviews()
+    {
+        Health.Follow(RefreshReviews);
+        Health.Follow(ReadLinkedReview);
+    }
 
     private async Task RefreshReviews(Uri url, CancellationToken cancellationToken)
     {
@@ -154,7 +209,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        if (await Reviews.TryRefresh(url, cancellationToken).ConfigureAwait(true))
+        if (await Health.InTurn(() => Reviews.TryRefresh(url, cancellationToken), IsReviews).ConfigureAwait(true))
         {
             _reviewsInitialized = true;
             _reviewsSeen = heard;

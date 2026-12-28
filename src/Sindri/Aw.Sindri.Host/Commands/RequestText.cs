@@ -69,7 +69,22 @@ internal static class RequestText
             }
         }
 
+        Questions(text, list.Questions ?? []);
         return text.ToString();
+    }
+
+    private static void Questions(StringBuilder text, IReadOnlyList<WorkflowQuestionView> questions)
+    {
+        foreach (var asked in questions)
+        {
+            var repo = asked.Repo is { } r ? $"  [{r.Value}]" : string.Empty;
+            var item = asked.Item is { } i ? $"  {i.Value}" : string.Empty;
+            _ = text.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                $"{asked.Run.Value}/{asked.Node.Value}  workflow · question  pending{repo}{item}  since {asked.Since.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}"));
+            Indented(text, asked.Question);
+            Indented(text, asked.Details);
+            _ = text.Append("  ").AppendLine(asked.Cli);
+        }
     }
 
     /// <summary>The text with every line indented, so a multi-line text can't pass for a line of the list.</summary>

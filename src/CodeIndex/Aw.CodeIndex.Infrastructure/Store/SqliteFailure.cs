@@ -41,6 +41,10 @@ internal static class SqliteFailure
             ? CodeIndexErrors.IndexDamaged.With($"{what}: {error.Message}")
             : error;
 
+    /// <summary>Whether the failure says nothing about the file itself (locked, or the disk or its permissions are in the way), so a later try can succeed with the same file.</summary>
+    internal static bool Passes(Error error)
+        => string.Equals(error.Code, DataErrors.Busy.Code, StringComparison.Ordinal) || string.Equals(error.Code, DataErrors.Unavailable.Code, StringComparison.Ordinal);
+
     internal static Error? Map(SqliteException exception, string what) => (exception.SqliteErrorCode & 0xFF) switch
     {
         Corrupt or NotADatabase => CodeIndexErrors.IndexDamaged.With($"{what}: {exception.Message}"),

@@ -138,7 +138,7 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
             var answer = await api.ActLinearTriage(url, row.Key, body, cancellationToken).ConfigureAwait(true);
             if (answer.IsError)
             {
-                Error = $"{row.Key}: {answer.Error.Message}";
+                Error = $"{row.Key}: {UntrustedText.Block(answer.Error.Message)}";
                 return;
             }
 
@@ -166,7 +166,7 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
             var answer = await api.SetLinearTriageOnCall(url, target, cancellationToken).ConfigureAwait(true);
             if (answer.IsError)
             {
-                Error = answer.Error.Message;
+                Error = UntrustedText.Block(answer.Error.Message);
                 return;
             }
 
@@ -232,7 +232,7 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
             return;
         }
 
-        Error = string.IsNullOrEmpty(error.Message) ? error.Code : error.Message;
+        Error = string.IsNullOrEmpty(error.Message) ? error.Code : UntrustedText.Block(error.Message);
         RaiseVisibility();
     }
 
@@ -265,7 +265,7 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
     private void ApplyOnCall(LinearTriageOnCall onCall)
     {
         OnCallEnabled = onCall.Enabled;
-        var who = string.IsNullOrWhiteSpace(onCall.AssigneeName) ? "you" : onCall.AssigneeName;
+        var who = string.IsNullOrWhiteSpace(onCall.AssigneeName) ? "you" : UntrustedText.Line(onCall.AssigneeName);
         var dest = string.IsNullOrWhiteSpace(onCall.DestinationSummary) ? "profile repo" : onCall.DestinationSummary;
         OnCallSummary = onCall.Enabled
             ? $"Watching {who} · auto-starts {onCall.WorkflowSlug} -> {dest} · never auto-merges or auto-closes"

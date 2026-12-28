@@ -18,9 +18,12 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--fence | --no-fence] [--no-start] | board show <board> [--json] [--fence | --no-fence] [--no-start]"
-        + " | board create <name> [--repo <repo>] [--project <key>] [--json] [--no-start]"
+        + " | board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--json] [--no-start]"
+        + " | board archive <board> [--restore] [--json] [--no-start]"
+        + " | board assign <board> [--json] [--no-start]"
         + " | board sync <board> [--json] [--no-start]"
-        + " | board wall <board> [--rebuild] [--json] [--no-start] | board wall <board> --restore [--json] [--no-start] | " + BoardCardVerbs.Usage;
+        + " | " + BoardNumbersVerb.Usage
+        + " | board wall <board> [--rebuild] [--json] [--no-start] | board wall <board> --restore [--json] [--no-start] | " + BoardCardVerbs.Usage + " | " + CardWakeVerbs.Usage;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -59,8 +62,12 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
     private async Task<int?> Subcommand(string[] args, CancellationToken ct) => args switch
     {
         ["create", .. var rest] => await new BoardCreateVerb(client, output, ensureRunning).Run(rest, ct).ConfigureAwait(false),
+        ["archive" or "delete", .. var archiveRest] => await new BoardArchiveVerb(client, output, ensureRunning).Run(archiveRest, ct).ConfigureAwait(false),
+        ["assign", .. var assignRest] => await new BoardSyncVerb(client, output, ensureRunning, assign: true).Run(assignRest, ct).ConfigureAwait(false),
         ["sync", .. var syncRest] => await new BoardSyncVerb(client, output, ensureRunning).Run(syncRest, ct).ConfigureAwait(false),
         ["wall", .. var wallRest] => await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false),
+        ["numbers", .. var numberRest] => await new BoardNumbersVerb(client, output, ensureRunning, stdoutIsTerminal).Run(numberRest, ct).ConfigureAwait(false),
+        ["card", "wake" or "agent", ..] => await new CardWakeVerbs(client, output, ensureRunning, stdoutIsTerminal: stdoutIsTerminal).Run(args, ct).ConfigureAwait(false),
         ["card", .. var card] => await new BoardCardVerbs(client, output, ensureRunning, stdoutIsTerminal).Run(card, ct).ConfigureAwait(false),
         _ => null,
     };
@@ -127,7 +134,26 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
             }
         }
 
+        if (composed.Removed is { } removed)
+        {
+            OffBoard(text, "Removed (sindri board card restore <card>)", removed);
+        }
+
+        if (composed.Finished is { } finished)
+        {
+            OffBoard(text, string.Create(CultureInfo.InvariantCulture, $"Finished ({composed.FinishedCount}) (sindri board card restore <card>)"), finished);
+        }
+
         return text.Append(CultureInfo.InvariantCulture, $"PRs left behind ({composed.LeftBehind})").ToString();
+    }
+
+    private static void OffBoard(StringBuilder text, string heading, IReadOnlyList<BoardCardRow> cards)
+    {
+        _ = text.AppendLine(heading);
+        foreach (var card in cards)
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture, $"  {card.Id.Value}  {card.Title}{(card.IssueKey is null ? string.Empty : " " + card.IssueKey)}  {card.Column}");
+        }
     }
 
     private static string Pr(BoardPrStatus pr) =>

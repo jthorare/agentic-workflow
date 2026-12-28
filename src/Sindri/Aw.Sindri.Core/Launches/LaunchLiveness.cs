@@ -11,7 +11,12 @@ public sealed class LaunchLiveness
     private readonly Lock _gate = new();
     private readonly Dictionary<LaunchId, DateTimeOffset> _last = [];
     private readonly HashSet<LaunchId> _reported = [];
+    private readonly HashSet<LaunchId> _interrupting = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _returned = [];
     private DateTimeOffset? _sweptAt;
+
+    // Shared by the scoped session handlers. Separate from the launcher's gate: Stop itself ends a session.
+    internal LaunchGates Sessions { get; } = new();
 
     /// <summary>Records a heartbeat (or starts the clock for a launch the launcher just started).</summary>
     /// <param name="launch">The launch.</param>
@@ -21,6 +26,17 @@ public sealed class LaunchLiveness
         lock (_gate)
         {
             _last[launch] = at;
+        }
+    }
+
+    /// <summary>When the launch last reported a heartbeat (or started), or null when this process is not tracking it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The last heartbeat timestamp, or null.</returns>
+    public DateTimeOffset? LastBeat(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _last.TryGetValue(launch, out var at) ? at : null;
         }
     }
 
@@ -45,6 +61,28 @@ public sealed class LaunchLiveness
         }
     }
 
+    /// <summary>Says whether Sindri is ending the launch's session because it is stopping, so its exit is recorded as interrupted.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="interrupting">False takes the mark back: the session couldn't be stopped.</param>
+    public void Interrupting(LaunchId launch, bool interrupting)
+    {
+        lock (_gate)
+        {
+            _ = interrupting ? _interrupting.Add(launch) : _interrupting.Remove(launch);
+        }
+    }
+
+    /// <summary>Whether the launch's session is being ended by Sindri's own stop.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True after <see cref="Interrupting"/>.</returns>
+    public bool IsInterrupting(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _interrupting.Contains(launch);
+        }
+    }
+
     /// <summary>Forgets the launch: its session ended.</summary>
     /// <param name="launch">The launch.</param>
     public void End(LaunchId launch)
@@ -53,6 +91,7 @@ public sealed class LaunchLiveness
         {
             _ = _last.Remove(launch);
             _ = _reported.Remove(launch);
+            _ = _interrupting.Remove(launch);
         }
     }
 
@@ -104,6 +143,53 @@ public sealed class LaunchLiveness
             }
 
             return [.. _last.Where(l => now - l.Value >= silence).OrderBy(static l => l.Value).Select(static l => l.Key)];
+        }
+    }
+
+    /// <summary>Records a heartbeat of a lost launch (issue 6385).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="at">When.</param>
+    /// <returns>True for the first one since the launch was not known as returned.</returns>
+    public bool Return(LaunchId launch, DateTimeOffset at)
+    {
+        lock (_gate)
+        {
+            var first = !_returned.ContainsKey(launch);
+            _returned[launch] = at;
+            return first;
+        }
+    }
+
+    /// <summary>When a lost launch last sent a heartbeat, or null.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The time, or null.</returns>
+    public DateTimeOffset? ReturnedAt(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _returned.TryGetValue(launch, out var at) ? at : null;
+        }
+    }
+
+    /// <summary>Forgets that the launch returned.</summary>
+    /// <param name="launch">The launch.</param>
+    public void Left(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            _ = _returned.Remove(launch);
+        }
+    }
+
+    /// <summary>The returned launches with no heartbeat for <paramref name="silence"/>.</summary>
+    /// <param name="now">The time now.</param>
+    /// <param name="silence">How long without a heartbeat.</param>
+    /// <returns>The launches, in no set order.</returns>
+    public IReadOnlyList<LaunchId> ReturnedSilent(DateTimeOffset now, TimeSpan silence)
+    {
+        lock (_gate)
+        {
+            return [.. _returned.Where(l => now - l.Value >= silence).Select(static l => l.Key)];
         }
     }
 }

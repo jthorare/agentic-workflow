@@ -129,6 +129,14 @@ public sealed class RerunPlanTests
     public void A_branching_step_whose_row_does_not_say_its_branch_has_no_branch(string type, string? output)
         => Assert.Null(RerunPlan.Branches(Node("a", type), [Row("a", NodeRunStatus.Succeeded, output)]));
 
+    [Theory]
+    [InlineData("pass", new[] { "out", "pass" })]
+    [InlineData("noChange", new[] { "noChange" })]
+    [InlineData("prClosed", new[] { "prClosed" })]
+    [InlineData("no_code", new string[0])]
+    public void A_skill_step_takes_what_the_walk_took_for_its_outcome(string outcome, string[] branches)
+        => Assert.Equal(branches, RerunPlan.Branches(Node("a", "run_skill"), [Row("a", NodeRunStatus.Succeeded, $"{{\"outcome\":\"{outcome}\"}}")]), StringComparer.Ordinal);
+
     [Fact]
     public void Any_other_step_took_out()
         => Assert.Equal(["out"], RerunPlan.Branches(Node("a"), [Row("a", NodeRunStatus.Succeeded, "{\"status\":200}")]), StringComparer.Ordinal);

@@ -126,7 +126,7 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
             Question,
             cancellationToken).ConfigureAwait(false);
         var answered = await Rows(
-            Command(connection, "SELECT number, asked_by, text, asked_at, answer, answered_at FROM (SELECT * FROM owner_questions WHERE answer IS NOT NULL ORDER BY number DESC LIMIT $max) ORDER BY number ASC", ("$max", MetaBoardRead.MaxAnswered)),
+            Command(connection, "SELECT number, asked_by, text, asked_at, answer, answered_at FROM (SELECT * FROM owner_questions WHERE answer IS NOT NULL ORDER BY answered_at DESC, number DESC LIMIT $max) ORDER BY number ASC", ("$max", MetaBoardRead.MaxAnswered)),
             Question,
             cancellationToken).ConfigureAwait(false);
         var mail = await Rows(
@@ -137,7 +137,12 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
             Command(connection, "SELECT id, at, kind, lane, fields FROM (SELECT id, at, kind, lane, fields FROM meta_events ORDER BY id DESC LIMIT $max) ORDER BY id ASC", ("$max", BoardEvents)),
             static r => new MetaEventRow(r.GetInt64(0), SqliteRead.GetTimestamp(r, 1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3), r.GetString(4)),
             cancellationToken).ConfigureAwait(false);
-        return new MetaBoardRead(team, MetaReadOutcome.Database, questions, mail, events, Problem: null) { AnsweredQuestions = answered };
+        // why: the 100 newest events of every kind can push a still-open 'lane.down' out of the window, so the alerts read the newest events of their own four kinds as well
+        var alertEvents = await Rows(
+            Command(connection, "SELECT id, at, kind, lane, fields FROM (SELECT id, at, kind, lane, fields FROM meta_events WHERE kind IN ('lane.down', 'lane.up', 'problem.escalated', 'problem.resolved') ORDER BY id DESC LIMIT $max) ORDER BY id ASC", ("$max", MetaBoardRead.MaxAlertEvents)),
+            static r => new MetaEventRow(r.GetInt64(0), SqliteRead.GetTimestamp(r, 1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3), r.GetString(4)),
+            cancellationToken).ConfigureAwait(false);
+        return new MetaBoardRead(team, MetaReadOutcome.Database, questions, mail, events, Problem: null) { AnsweredQuestions = answered, AlertEvents = alertEvents };
     }
 
     private static MetaOwnerQuestion Question(SqliteDataReader r) =>

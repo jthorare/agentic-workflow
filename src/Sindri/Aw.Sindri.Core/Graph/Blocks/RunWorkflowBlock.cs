@@ -12,10 +12,20 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// </summary>
 public sealed class RunWorkflowBlock(IGraphCallPort calls) : IGraphBlock
 {
+    /// <summary>The block's type name.</summary>
+    public const string TypeName = "run_workflow";
+
     /// <summary>The longest 'wait' waits when 'waitSeconds' is not set.</summary>
     public const int DefaultWaitSeconds = 600;
 
-    private const int MaxWaitSeconds = 3500;   // why: a node's activity is cut at one hour
+    /// <summary>The longest 'waitSeconds': 12 hours.</summary>
+    public const int MaxWaitSeconds = 43200;
+
+    /// <summary>The longest one pass of a wait; a longer wait is more passes, because a node's activity is cut at one hour (issue 6979).</summary>
+    public const int PassSeconds = 600;
+
+    /// <summary>The output that says, to the workflow only, that the called run had not ended when the pass was over.</summary>
+    public const string StillOpenField = "stillOpen";
 
     // why: 'outputs' is the called run's WorkflowRun.Outputs: its result (#3807): an object keyed by node id holding the spec's 'result' node or its last nodes (an array per item for a for_each body node, its own output for a collect); a result over 64 KB is a RunResultMarker, refused with SND-GRAPH-108
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
@@ -26,7 +36,7 @@ public sealed class RunWorkflowBlock(IGraphCallPort calls) : IGraphBlock
     });
 
     /// <inheritdoc />
-    public string Type => "run_workflow";
+    public string Type => TypeName;
 
     /// <inheritdoc />
     public string Title => "Run workflow";
@@ -90,10 +100,16 @@ public sealed class RunWorkflowBlock(IGraphCallPort calls) : IGraphBlock
     private async ValueTask<Result<BlockResult>> Wait(BlockContext context, GraphCalled called, CancellationToken cancellationToken)
     {
         var seconds = Math.Clamp(ConfigValues.Int(context.Config["waitSeconds"]) ?? DefaultWaitSeconds, 1, MaxWaitSeconds);
-        var end = await calls.Wait(called.Run, TimeSpan.FromSeconds(seconds), cancellationToken).ConfigureAwait(false);
+        var end = await calls.Wait(called.Run, TimeSpan.FromSeconds(Math.Min(seconds, PassSeconds)), cancellationToken).ConfigureAwait(false);
         if (end.IsError)
         {
             return end.Error;
+        }
+
+        if (string.Equals(end.Value.Status, GraphCallEnd.StillRunning, StringComparison.Ordinal))
+        {
+            var open = Outputs(called.Run, end.Value.Status, outputs: null);
+            return open with { Outputs = new Dictionary<string, JsonNode?>(open.Outputs, StringComparer.Ordinal) { [StillOpenField] = true, ["waitSeconds"] = seconds } };
         }
 
         if (string.Equals(end.Value.Status, "succeeded", StringComparison.Ordinal) && RunResultMarker.Refusal(called.Run, end.Value.Outputs) is { } cut)

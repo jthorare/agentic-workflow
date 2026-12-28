@@ -8,4 +8,6 @@ internal enum BoardCardQuickActionKind
     OpenLink,
     ToggleHandsOff,
     OpenInRex,
+    RemoveFromBoard,
+    Wake,
 }

@@ -8,24 +8,43 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 internal static class GitProcess
 {
     private static readonly TimeSpan _budget = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _outputGrace = TimeSpan.FromSeconds(3);   // after git's exit: all that git wrote is in the pipes by then
 
     /// <summary>
     /// Runs git in <paramref name="repository"/>. <paramref name="hardened"/> is for a folder the owner just picked and Sindri has not trusted: no fsmonitor and no hooks path ('-c core.fsmonitor= -c core.hooksPath=/dev/null') and no
     /// system config, so reading it runs nothing the folder brings. <paramref name="budget"/> replaces the 30 s bound (<see cref="Timeout.InfiniteTimeSpan"/> for a checkout that must never be cut off half-made).
     /// </summary>
-    internal static async Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null)
+    internal static Task<GitRun> Run(string repository, string[] args, CancellationToken cancellationToken, bool hardened = false, TimeSpan? budget = null) =>
+        Execute(Start(repository, args, guarded: hardened, systemConfig: !hardened), budget ?? _budget, cancellationToken);
+
+    /// <summary><see cref="Run"/> with the executable <paramref name="git"/> (a path or a name on PATH) and no time bound: it ends with git or with the caller's cancellation, which ends git's children too when <paramref name="wholeTree"/> is set (the 'reset' that an add checks out with).</summary>
+    internal static Task<GitRun> RunUnbounded(string git, string repository, string[] args, CancellationToken cancellationToken, bool wholeTree = false) =>
+        Execute(Start(repository, args, guarded: false, systemConfig: true, git), Timeout.InfiniteTimeSpan, cancellationToken, wholeTree);
+
+    /// <summary>A hardened <see cref="Run"/> that keeps the system config, for a read that must apply its content filters and ignore rules.</summary>
+    internal static Task<GitRun> RunKeepingSystemConfig(string repository, string[] args, CancellationToken cancellationToken, TimeSpan? budget = null) =>
+        Execute(Start(repository, args, guarded: true, systemConfig: true), budget ?? _budget, cancellationToken);
+
+    private static ProcessStartInfo Start(string repository, string[] args, bool guarded, bool systemConfig, string git = "git")
     {
-        string[] guard = hardened ? ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"] : [];
-        var start = ChildEnvironment.Start("git", ["-C", repository, .. guard, .. args]);
+        string[] guard = guarded ? ["-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null"] : [];
+        var start = ChildEnvironment.Start(git, ["-C", repository, .. guard, .. args]);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
+        start.RedirectStandardInput = true;
+        _ = start.Environment.Remove("TMUX");   // a hook must never reach the tmux of whoever started Sindri
         start.Environment["LC_ALL"] = "C";   // git's messages are matched in English
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";   // never wait for a credential
-        if (hardened)
+        if (!systemConfig)
         {
             start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
         }
 
+        return start;
+    }
+
+    private static async Task<GitRun> Execute(ProcessStartInfo start, TimeSpan budget, CancellationToken cancellationToken, bool wholeTree = false)
+    {
         Process? git;
         try
         {
@@ -38,24 +57,34 @@ internal static class GitProcess
 
         using (git)
         {
-            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, budget ?? _budget, cancellationToken).ConfigureAwait(false);
+            return git is null ? new GitRun(-1, string.Empty, "git didn't start") : await Answer(git, budget, wholeTree, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static async Task<GitRun> Answer(Process git, TimeSpan budget, CancellationToken cancellationToken)
+    private static async Task<GitRun> Answer(Process git, TimeSpan budget, bool wholeTree, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(budget);
         try
         {
-            var output = git.StandardOutput.ReadToEndAsync(deadline.Token);
-            var error = git.StandardError.ReadToEndAsync(deadline.Token);
+            git.StandardInput.Close();
+            var output = PipeText.Of(git.StandardOutput, deadline.Token);
+            var error = PipeText.Of(git.StandardError, deadline.Token);
             await git.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
-            return new GitRun(git.ExitCode, (await output.ConfigureAwait(false)).Trim(), await error.ConfigureAwait(false));
+            try
+            {
+                await Task.WhenAll(output.Ended, error.Ended).WaitAsync(_outputGrace, deadline.Token).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // a process that a hook left behind holds a pipe open: take what arrived
+            }
+
+            return new GitRun(git.ExitCode, output.Take().Trim(), error.Take());
         }
         catch (OperationCanceledException)
         {
-            git.Kill();   // the budget or the caller's cancellation: never leave git running
+            git.Kill(wholeTree);   // the budget or the caller's cancellation: never leave git running
             if (cancellationToken.IsCancellationRequested)
             {
                 throw;

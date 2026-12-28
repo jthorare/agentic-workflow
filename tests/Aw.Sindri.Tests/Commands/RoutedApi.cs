@@ -4,7 +4,6 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetStatus;
-using Aw.Sindri.Host;
 
 namespace Aw.Sindri.Tests.Commands;
 

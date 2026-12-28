@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.ViewModels.Toast;
 
@@ -78,7 +79,7 @@ internal sealed partial class ToastHost : UserControl
         }
         else
         {
-            (TopLevel.GetTopLevel(this) as ShellWindow)?.ToastHidden();
+            this.FindAncestorOfType<ShellView>()?.ToastHidden();
         }
     }
 

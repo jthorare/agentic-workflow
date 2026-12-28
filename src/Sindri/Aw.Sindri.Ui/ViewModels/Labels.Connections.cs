@@ -279,8 +279,8 @@ internal static partial class Labels
     /// <summary>The tile menu's Disconnect.</summary>
     internal const string ConnectionDisconnect = "Disconnect";
 
-    /// <summary>The tile menu's button name.</summary>
-    internal const string ConnectionMore = "More";
+    /// <summary>The tile menu button's name and tooltip, the same words as the workflow header's menu.</summary>
+    internal const string ConnectionMore = WfMore;
 
     /// <summary>The count: "2 of 5 connected".</summary>
     /// <param name="connected">How many tiles are connected.</param>

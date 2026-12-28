@@ -12,7 +12,21 @@ JUDGE_BIN="${AW_JUDGE_BIN:-judge}"
 source "$ROOT/config/lib/merge-hook.sh"
 # shellcheck source=../config/hooks/adapters/install-lib.sh
 source "$ROOT/config/hooks/adapters/install-lib.sh"
-# Usage: scripts/install-external-write-guard.sh [--provider claude|codex|cursor|antigravity] [--uninstall]
+# Usage: scripts/install-external-write-guard.sh [--provider all|claude|codex|cursor|antigravity] [--uninstall]
+# `all` is each of the four whose CLI is on PATH. It goes on after a tool that fails, names it, and exits 1.
+if [ "${1:-}" = "--provider=all" ] || { [ "${1:-}" = "--provider" ] && [ "${2:-}" = all ]; }; then
+  if [ "$1" = "--provider" ]; then shift; fi
+  shift
+  failed=0 found=0
+  for entry in claude:claude codex:codex cursor:cursor-agent cursor:cursor antigravity:agy; do
+    provider="${entry%%:*}"
+    if [ "$provider" = "${done_provider:-}" ] || ! command -v "${entry#*:}" > /dev/null 2>&1; then continue; fi
+    done_provider="$provider" found=1
+    bash "${BASH_SOURCE[0]}" --provider "$provider" "$@" || { echo "  external-write-guard: not installed for $provider" >&2; failed=1; }
+  done
+  [ "$found" = 1 ] || { echo "  external-write-guard: none of claude, codex, cursor and agy is on PATH" >&2; failed=1; }
+  exit "$failed"
+fi
 export AW_PROVIDER_ANTIGRAVITY=1
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}

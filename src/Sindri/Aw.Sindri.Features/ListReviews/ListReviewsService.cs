@@ -9,16 +9,16 @@ namespace Aw.Sindri.Features.ListReviews;
 
 /// <summary>
 /// The Reviews list (PR review page spec §6.1): rows, groups, the waiting count and whether a PR claims a doc come from the stored PR records (<see cref="IReviewFacts"/>); a row's CI and open required
-/// checks come from the per-head summary (<see cref="ReviewSummaryReader"/>). The login is the approved profile's <c language="text">review.login</c> when set, else the GitHub connection's login; with neither the list is the login prompt. With no usable GitHub connection the list is one connect action.
+/// checks come from the stored per-head summary (<see cref="StoredReviewSummaries"/>), so the list never waits for the forge. The login is the approved profile's <c language="text">review.login</c> when set, else the GitHub connection's login; with neither the list is the login prompt. With no usable GitHub connection the list is one connect action.
 /// </summary>
 /// <param name="approvals">The approved profile.</param>
 /// <param name="facts">The stored PR records and the sources' state.</param>
 /// <param name="projects">The project names for the sections.</param>
-/// <param name="summaries">The per-head summaries.</param>
+/// <param name="summaries">The stored per-head summaries.</param>
 /// /// <param name="account">The GitHub connection: its state, /user login and the connect action.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="clock">The clock.</param>
-internal sealed class ListReviewsService(IApprovedProfile approvals, IReviewFacts facts, IReviewProjects projects, ReviewSummaryReader summaries, ReviewAccountReader account, IProjectorStatus status, TimeProvider clock)
+internal sealed class ListReviewsService(IApprovedProfile approvals, IReviewFacts facts, IReviewProjects projects, StoredReviewSummaries summaries, ReviewAccountReader account, IProjectorStatus status, TimeProvider clock)
     : IService<ListReviewsRequest, ListReviewsResponse>
 {
     public async ValueTask<Result<ListReviewsResponse>> Handle(ListReviewsRequest request, CancellationToken cancellationToken)
@@ -70,7 +70,10 @@ internal sealed class ListReviewsService(IApprovedProfile approvals, IReviewFact
         var summary = await summaries.Read(shown, review, cancellationToken).ConfigureAwait(false);
         var names = await projects.Names(cancellationToken).ConfigureAwait(false);
         var parts = ReviewListBuilder.Build(login, snapshot.Pulls, p => summary.GetValueOrDefault((p.Repo, p.Number)), repo => ProjectOf(review, names.IsError ? null : names.Value, repo));
-        return new ListReviewsResponse(status.Current.AsOf, login, LoginPrompt: null, parts.Notice, header.Freshness, header.Stale, header.Library, parts.WaitingCount, parts.Groups, parts.Empty, Connect: null);
+        return new ListReviewsResponse(status.Current.AsOf, login, LoginPrompt: null, parts.Notice, header.Freshness, header.Stale, header.Library, parts.WaitingCount, parts.Groups, parts.Empty, Connect: null)
+        {
+            Unread = snapshot.Github is null && snapshot.Unread.Count > 0 ? snapshot.Unread : null,
+        };
     }
 
     // why: a repo named by a project the Projects page doesn't have reads as a repo section, since the section needs the project's name

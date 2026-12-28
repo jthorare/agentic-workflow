@@ -16,7 +16,6 @@ public sealed class BoardLinearColumnMapTests
     [InlineData("backlog", "Backlog")]
     [InlineData("unstarted", "Backlog")]
     [InlineData("started", "In Progress")]
-    [InlineData("completed", "Done")]
     public void Maps_linear_state_types_to_matching_columns(string stateType, string expected) =>
         Assert.Equal(expected, BoardLinearColumnMap.Map(stateType, _withBacklog, alreadyOnBoard: false));
 
@@ -25,7 +24,6 @@ public sealed class BoardLinearColumnMapTests
     [InlineData("backlog", "Backlog")]
     [InlineData("unstarted", "Backlog")]
     [InlineData("started", "In Progress")]
-    [InlineData("completed", "Done")]
     public void Maps_backlog_triage_and_unstarted_to_backlog_on_default_columns(string stateType, string expected) =>
         Assert.Equal(expected, BoardLinearColumnMap.Map(stateType, DefaultBoard.Columns, alreadyOnBoard: false));
 
@@ -34,16 +32,19 @@ public sealed class BoardLinearColumnMapTests
     [InlineData("backlog", "To Do")]
     [InlineData("unstarted", "To Do")]
     [InlineData("started", "In Progress")]
-    [InlineData("completed", "Done")]
     public void Falls_back_to_to_do_on_older_boards_without_backlog(string stateType, string expected) =>
         Assert.Equal(expected, BoardLinearColumnMap.Map(stateType, _withoutBacklog, alreadyOnBoard: false));
 
     [Fact]
-    public void Canceled_is_skipped_when_not_on_board_and_maps_to_done_when_already_on_board()
+    public void Canceled_and_completed_are_skipped_when_not_on_board_and_map_to_done_when_already_on_board()
     {
         Assert.Null(BoardLinearColumnMap.Map("canceled", _withBacklog, alreadyOnBoard: false));
+        Assert.Null(BoardLinearColumnMap.Map("completed", _withBacklog, alreadyOnBoard: false));
+        Assert.Null(BoardLinearColumnMap.Map("duplicate", _withBacklog, alreadyOnBoard: false));
         Assert.Equal("Done", BoardLinearColumnMap.Map("canceled", _withBacklog, alreadyOnBoard: true));
+        Assert.Equal("Done", BoardLinearColumnMap.Map("completed", _withBacklog, alreadyOnBoard: true));
         Assert.Equal("Shipped", BoardLinearColumnMap.Map("canceled", _custom, alreadyOnBoard: true));
+        Assert.Equal("Shipped", BoardLinearColumnMap.Map("completed", _custom, alreadyOnBoard: true));
     }
 
     [Fact]
@@ -51,7 +52,7 @@ public sealed class BoardLinearColumnMapTests
     {
         Assert.Equal("Intake", BoardLinearColumnMap.Map("unstarted", _custom, alreadyOnBoard: false));
         Assert.Equal("Intake", BoardLinearColumnMap.Map("started", _custom, alreadyOnBoard: false));
-        Assert.Equal("Shipped", BoardLinearColumnMap.Map("completed", _custom, alreadyOnBoard: false));
+        Assert.Equal("Shipped", BoardLinearColumnMap.Map("completed", _custom, alreadyOnBoard: true));
         Assert.Null(BoardLinearColumnMap.Map("started", [], alreadyOnBoard: false));
     }
 

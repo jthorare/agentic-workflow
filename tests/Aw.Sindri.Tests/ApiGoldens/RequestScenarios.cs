@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Requests;
 using Aw.Sindri.Core.Views;
@@ -25,7 +26,7 @@ internal static class RequestScenarios
     public static IReadOnlyList<(string Slug, string Scenario)> All { get; } =
     [
         ("needs-you", "empty"), ("needs-you", "fixture"), ("needs-you", "one-request"), ("needs-you", "stalled"), ("needs-you", "rebuilding"),
-        ("needs-you", "large"), ("needs-you", "session-repo"), ("needs-you", "after-decide"),
+        ("needs-you", "large"), ("needs-you", "session-repo"), ("needs-you", "after-decide"), ("needs-you", "workflow-question"),
         ("decisions", "pending"), ("decisions", "decided"), ("decisions", "empty"), ("decisions", "empty-decided"), ("decisions", "voided"),
         ("decisions", "by-item"), ("decisions", "stalled"), ("decisions", "session-other-repo"),
         ("decisions-id", "accepted"), ("decisions-id", "declined"), ("decisions-id", "decided-elsewhere"), ("decisions-id", "voided"),
@@ -102,6 +103,9 @@ internal static class RequestScenarios
                 var decision = (await Filed(host, ct)).Decision;
                 _ = await Filed(host, ct, "Add a task for the logout flow.", "add-task");
                 _ = await RequestCalls.Decide(host, decision, "accept", note: null, ItemScenarios.Human(host), ct);
+                break;
+            case "workflow-question":
+                await ViewScenarios.Append(host, EventTypes.WorkflowQuestion, new WorkflowQuestionPayload(WorkflowRunId.From("phone-ask@1:1"), NodeId.From("ask"), "Ship the release?", ["yes", "no"], Default: null, TimeoutAt: null, "service:workflow"), "workflow.question:golden", ct);
                 break;
             case "one-request":
                 _ = await Filed(host, ct);

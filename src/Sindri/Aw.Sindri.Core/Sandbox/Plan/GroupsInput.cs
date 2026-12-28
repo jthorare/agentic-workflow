@@ -15,4 +15,7 @@ public sealed record GroupsInput(SandboxSettings? Settings, SandboxRepoSettings?
 {
     /// <summary>The groups a graph node adds to the session's own (PR 7): 'github' for a node that names a repo, and the host groups of the connections it names. Null for any other launch.</summary>
     public IReadOnlyList<string>? AddGroups { get; init; }
+
+    /// <summary>External HTTP/HTTPS hostnames parsed from the host's registered MCP configs for this agent; added as the 'mcp' host group when non-empty.</summary>
+    public IReadOnlyList<string>? McpHosts { get; init; }
 }

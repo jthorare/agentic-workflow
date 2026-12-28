@@ -40,7 +40,7 @@ check "dry run: untouched" "$(cmp -s "$S" "$WORK/before" && echo same)" "same"
 
 echo 'not json' > "$S"
 aw_claude_bypass "$S" > /dev/null 2>&1; RC=$?
-check "invalid JSON: left alone" "$RC:$(cat "$S")" "0:not json"
+check "invalid JSON: left alone, and the step fails" "$RC:$(cat "$S")" "1:not json"
 check "invalid JSON: no temp file left" "$(ls "$WORK" | grep -c 'settings.json.aw')" "0"
 
 ln -s "$WORK/real.json" "$WORK/link.json"; echo '{}' > "$WORK/real.json"

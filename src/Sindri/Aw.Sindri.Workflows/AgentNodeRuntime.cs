@@ -15,9 +15,17 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="skills">Launches and watches a 'run_skill' node's session (#4915).</param>
 internal sealed class AgentNodeRuntime(AgentNodeLaunching launching, AgentSessionWatch watching, AgentNodeRecovering recovering, AgentNodeClosing closing, AgentNodeAsking asking, AgentNodeFiles files, SkillNodeRuntime skills) : IAgentNodeRuntime
 {
+    public Task<TimeSpan> SlotWaited(AgentSlotWait ask, CancellationToken cancellationToken) => Task.FromResult(asking.SlotWaited(ask));
+
+    public Task<TimeSpan> Down(AgentDownAsk ask, CancellationToken cancellationToken) => asking.Down(ask, cancellationToken);
+
     public Task<SkillNodeLaunched> LaunchSkill(AgentNodeRef node, CancellationToken cancellationToken) => skills.Launching.Launch(node, cancellationToken);
 
     public Task<SkillNodeEnded> WatchSkill(SkillWatch watch, Action heartbeat, CancellationToken cancellationToken) => skills.Watching.Watch(watch, heartbeat, cancellationToken);
+
+    public Task<PrPublicationState> CheckPublication(PrPublication publication, CancellationToken cancellationToken) => skills.Publication.Check(publication, cancellationToken);
+
+    public Task<PrPublicationState> AwaitPublication(PrPublication publication, Action heartbeat, CancellationToken cancellationToken) => skills.Publication.Await(publication, heartbeat, cancellationToken);
 
     public Task<AgentNodeLaunched> Launch(AgentNodeRef node, CancellationToken cancellationToken) => launching.Launch(node, cancellationToken);
 
@@ -32,7 +40,9 @@ internal sealed class AgentNodeRuntime(AgentNodeLaunching launching, AgentSessio
             return recovered;
         }
 
-        var launch = NodeRunAddress.Of(recover.Node.Run, recover.Node.Node, recover.Node.ItemIndex).Launch();
+        // why: a session a timer resumed, and a continuation on another agent, have launches of their own
+        var address = NodeRunAddress.Of(recover.Node.Run, recover.Node.Node, recover.Node.ItemIndex);
+        var launch = recover.Launch is { } given ? LaunchId.From(given) : recover.Node.Pivot ? address.PivotLaunch() : address.Launch();
         return recovered with { Denials = DenialSummary.Line(await files.Denials.List(launch, cancellationToken).ConfigureAwait(false)) };
     }
 

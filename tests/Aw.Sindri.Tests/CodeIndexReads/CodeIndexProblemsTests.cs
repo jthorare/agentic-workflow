@@ -48,6 +48,29 @@ public sealed class CodeIndexProblemsTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_stale_index_off_the_default_branch_with_no_default_tip_names_the_branch_and_the_fix_not_the_next_tick_gh5614()
+    {
+        var problem = Problem(Built(), new IndexRepoHead(_repo, _new, OnDefaultBranch: false, DefaultTip: null));
+
+        Assert.Equal("SND-CODEIDX-014", problem?.Code);
+        Assert.Contains("not on its default branch", problem?.Text, StringComparison.Ordinal);
+        Assert.Contains("switch the repo's checkout to its default branch", problem?.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("next tick", problem?.Text, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_index_at_the_default_tip_is_no_problem_while_the_checkout_sits_on_a_feature_branch_gh5614() =>
+        Assert.Null(Problem(Built(), new IndexRepoHead(_repo, _new, OnDefaultBranch: false, DefaultTip: _old)));
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_index_behind_the_default_tip_off_the_default_branch_is_stale_and_the_next_tick_rebuilds_it_gh5614()
+    {
+        var problem = Problem(Built(), new IndexRepoHead(_repo, _old, OnDefaultBranch: false, DefaultTip: _new));
+
+        Assert.Equal("demo: code index is behind main; code-index-main-move rebuilds it on its next tick", problem?.Text);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_stale_index_with_the_build_service_running_says_the_next_tick_rebuilds_it()
     {
         var problem = Problem(Built(), Moved());

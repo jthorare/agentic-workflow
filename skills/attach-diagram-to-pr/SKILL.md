@@ -44,7 +44,7 @@ Pick the source:
 
 ### 2. Render it
 
-Pick the diagram type from the question it answers (`${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/diagram-formats.md`). A flow, an architecture or a before-and-after goes through the tldraw tools of the system-design skill:
+A flow, an architecture or a before-and-after goes through the tldraw tools of the system-design skill:
 
 ```bash
 D="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/system-design/scripts"

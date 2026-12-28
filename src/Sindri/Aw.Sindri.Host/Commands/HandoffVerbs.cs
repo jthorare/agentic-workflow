@@ -8,7 +8,7 @@ using Aw.Sindri.Features.CreateHandoffItem;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri handoff send &lt;title&gt; [--source S] [--repo R] [--branch B] [--prompt T | --prompt-file F] [--offer ID] [--link URL | --link LABEL=URL]... [--label L]... [--json] [--no-start]'
+/// 'sindri handoff send &lt;title&gt; [--source S] [--repo R] [--branch B] [--prompt T | --prompt-file F] --goal T --current-state T --open-files T --next-action T --blockers T [--offer ID] [--link URL | --link LABEL=URL]... [--label L]... [--json] [--no-start]'
 /// (#2258 PR 12): a client of POST /sindri/handoff that makes an item with its handoff payload. Exit 0 made, 1 the control plane isn't running, 2 refused or invalid.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -16,7 +16,9 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not.</param>
 internal sealed class HandoffVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning)
 {
-    internal const string Usage = "handoff send <title> [--source S] [--repo R] [--branch B] [--prompt T | --prompt-file F] [--offer ID] [--link URL | --link LABEL=URL]... [--label L]... [--json] [--no-start]";
+    internal const string Usage = "handoff send <title> [--source S] [--repo R] [--branch B] [--prompt T | --prompt-file F] --goal T --current-state T --open-files T --next-action T --blockers T [--offer ID] [--link URL | --link LABEL=URL]... [--label L]... [--json] [--no-start]";
+
+    private static readonly string[] _briefFlags = ["--goal", "--current-state", "--open-files", "--next-action", "--blockers"];
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -71,8 +73,17 @@ internal sealed class HandoffVerbs(ControlPlaneClient client, Output output, Fun
         }
 
         var request = new CreateHandoffItemRequest(string.Join(' ', flags.Title), flags.Values.GetValueOrDefault("--source", "local"), flags.Values.GetValueOrDefault("--offer"), repo.Value,
-            flags.Values.GetValueOrDefault("--branch"), prompt.Value, flags.Links.Count == 0 ? null : flags.Links.ConvertAll(LinkOf), flags.Labels.Count == 0 ? null : flags.Labels);
+            flags.Values.GetValueOrDefault("--branch"), prompt.Value, flags.Links.Count == 0 ? null : flags.Links.ConvertAll(LinkOf), flags.Labels.Count == 0 ? null : flags.Labels, BriefOf(flags));
         return (request, flags.Json, flags.NoStart);
+    }
+
+    // why: all five flags missing is no brief, which the validator words once; some of them is a brief with empty lines, which it words per line
+    private static ColdSwitchBrief? BriefOf(Flags flags)
+    {
+        string Line(string flag) => flags.Values.GetValueOrDefault(flag, string.Empty);
+        return _briefFlags.Any(flags.Values.ContainsKey)
+            ? new ColdSwitchBrief(Line("--goal"), Line("--current-state"), Line("--open-files"), Line("--next-action"), Line("--blockers"))
+            : null;
     }
 
     private static Result<Flags> Read(string[] rest)
@@ -88,7 +99,8 @@ internal sealed class HandoffVerbs(ControlPlaneClient client, Output output, Fun
                 case "--no-start":
                     flags.NoStart = true;
                     break;
-                case "--source" or "--repo" or "--branch" or "--prompt" or "--prompt-file" or "--offer" or "--link" or "--label":
+                case "--source" or "--repo" or "--branch" or "--prompt" or "--prompt-file" or "--offer" or "--link" or "--label"
+                    or "--goal" or "--current-state" or "--open-files" or "--next-action" or "--blockers":
                     if (i + 1 >= rest.Length)
                     {
                         return SindriErrors.InvalidInput.With($"{rest[i]} needs a value: {Usage}");

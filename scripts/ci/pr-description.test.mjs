@@ -332,3 +332,55 @@ describe("check-pr-description CLI", () => {
     }
   });
 });
+
+describe("the team line (docs/teams/protocol.md section 2)", () => {
+  const MUST_START = `The description must start with "## What".`;
+  const FOOTER =
+    "\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_abc\n";
+  const problems = (before) =>
+    checkPrDescription({ body: before + CONFORMING + FOOTER });
+
+  for (const before of [
+    "Team: linux | news\n\n",
+    "Team: mac | question | for work\n",
+    "Team: work | goal  \n\n\n",
+    "Team: linux | question | for mac, work\n\n",
+    "Team: mac | news | for linux, work\n\n",
+    "Team: linux | news\r\n\r\n",
+  ]) {
+    it(`allows ${JSON.stringify(before)} before ## What`, () => {
+      assert.deepEqual(problems(before), []);
+    });
+  }
+
+  for (const before of [
+    "Team: linux | news\nTeam: linux | news\n\n",
+    "Team: linux | news\nSome words.\n\n",
+    "Some words.\nTeam: linux | news\n\n",
+    "Team: ios | news\n\n",
+    "Team: linux\n\n",
+    "Team: linux | news and more words\n\n",
+    "Team: linux | news | for nobody\n\n",
+    "Team: linux | news | for mac,\n\n",
+    "Team: linux | news | for mac, nobody\n\n",
+    "Team: linux | news | extra\n\n",
+    "  Team: linux | news\n\n",
+  ]) {
+    it(`rejects ${JSON.stringify(before)} before ## What`, () => {
+      assert.deepEqual(problems(before), [MUST_START]);
+    });
+  }
+
+  // docs/teams/news.sh reads only line 1, so a Team line further down wakes nobody.
+  for (const before of [
+    "\nTeam: linux | news\n\n",
+    "\n\nTeam: work | goal\n\n",
+    "<!-- a comment -->\nTeam: linux | news\n\n",
+  ]) {
+    it(`asks for line 1 for ${JSON.stringify(before)}`, () => {
+      assert.deepEqual(problems(before), [
+        `The "Team:" line must be the very first line of the description.`,
+      ]);
+    });
+  }
+});

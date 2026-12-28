@@ -59,6 +59,8 @@
               ],
               "commentCount": 3,
               "decision": "changes",
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "notRun": null,
               "trust": "untrusted"
             }
           ]
@@ -90,6 +92,8 @@
               ],
               "commentCount": 0,
               "decision": null,
+              "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "notRun": null,
               "trust": "untrusted"
             }
           ]
@@ -125,6 +129,8 @@
               "labels": [],
               "commentCount": 1,
               "decision": "approved",
+              "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+              "notRun": null,
               "trust": "untrusted"
             }
           ]
@@ -145,7 +151,7 @@
               "waiting": null,
               "waitingText": null,
               "newCommits": null,
-              "ci": "none",
+              "ci": "notRead",
               "requiredOpen": null,
               "requiredState": "notRead",
               "requiredText": null,
@@ -156,6 +162,8 @@
               ],
               "commentCount": null,
               "decision": null,
+              "headSha": null,
+              "notRun": null,
               "trust": "untrusted"
             }
           ]

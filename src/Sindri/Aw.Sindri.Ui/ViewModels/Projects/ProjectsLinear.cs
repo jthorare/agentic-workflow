@@ -39,9 +39,10 @@ internal static class ProjectsLinear
     /// <returns>The line.</returns>
     internal static string Freshness(ProjectList list)
     {
-        var parts = list.Freshness.Select(f => Labels.ProjectFreshnessPart(f.Source, f.Text)).ToList();
-        if (list.Viewer is { } viewer)
+        var parts = list.Freshness.Select(f => Labels.ProjectFreshnessPart(UntrustedText.Line(f.Source), UntrustedText.Line(f.Text))).ToList();
+        if (list.Viewer is { } served)
         {
+            var viewer = UntrustedText.Line(served);
             parts.Add(IsKeyMissing(list) ? Labels.ProjectViewerLastSeen(viewer) : Labels.ProjectViewer(viewer));
         }
 

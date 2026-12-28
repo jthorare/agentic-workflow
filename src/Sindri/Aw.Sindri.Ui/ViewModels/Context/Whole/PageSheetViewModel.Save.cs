@@ -6,8 +6,7 @@ namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 internal sealed partial class PageSheetViewModel
 {
     // "index.pages[0].name: …", "index.pages[0].actions[1].name: …", "index.pages[0].actions[1].concepts[0]: …"; the part after the path is the sentence.
-    [GeneratedRegex(@"^index\.pages\[\d+\](?:\.(?<field>name)|\.actions\[(?<action>\d+)\]\.(?:name|concepts\[\d+\]))?: (?<text>.+)$", RegexOptions.Singleline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex RefusalPath { get; }
+    private static Regex RefusalPath { get; } = new(@"^index\.pages\[\d+\](?:\.(?<field>name)|\.actions\[(?<action>\d+)\]\.(?:name|concepts\[\d+\]))?: (?<text>.+)$", RegexOptions.Singleline | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     /// <summary>Raised when the Remove page question has just been drawn: focus goes to Cancel.</summary>
     internal event EventHandler? CancelRemoveFocusRequested;

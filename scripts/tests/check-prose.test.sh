@@ -13,6 +13,8 @@ PASS=0
 FAIL=0
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/check-prose-test.XXXXXX")"
 trap 'rm -rf "$TMPROOT"' EXIT
+# Its own HOME and no caller's state dir, so a run by hand writes nothing into the real ones (#6143).
+export HOME="$TMPROOT/home"; mkdir -p "$HOME"; unset AW_STATE_DIR
 
 ok()   { PASS=$((PASS + 1)); echo "  ok   $1"; }
 fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }

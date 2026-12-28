@@ -43,11 +43,19 @@ internal sealed partial class ShellViewModel
     private void Announce()
     {
         UnreadableAnnouncement = Announcement(IsUnreadable, Labels.Unreadable, UnreadableAnnouncement);
-        NotRunningAnnouncement = Announcement(IsNotRunning, Labels.NotRunning, NotRunningAnnouncement);
+        NotRunningAnnouncement = NotRunningSpoken();
         NotRespondingAnnouncement = IsNotRespondingBanner ? Labels.NotResponding : Labels.Sindri;
         MismatchAnnouncement = IsVersionMismatch ? Labels.VersionMismatch : Labels.Sindri;
         AnnounceRecovery();
     }
+
+    // A start's own words win over the follower's reason: "no endpoint record" says nothing about a start that runs or failed.
+    private string NotRunningSpoken() => (IsNotRunning, Start.Stage) switch
+    {
+        (true, StartStage.Starting or StartStage.AlreadyStarting) => Labels.Starting,
+        (true, StartStage.DidntStart or StartStage.NotInstalled) => Labels.StartFailedSpoken(Start.Message, Start.Primary),
+        _ => Announcement(IsNotRunning, Labels.NotRunning, NotRunningAnnouncement),
+    };
 
     // Trouble is any state that isn't running and well; the move back to Normal after it is the recovery. Connecting at
     // start-up is no trouble, so nothing is said when the app first connects. The flag changes before the text.

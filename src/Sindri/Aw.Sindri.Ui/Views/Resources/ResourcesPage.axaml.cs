@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.ViewModels.Resources;
 
 namespace Aw.Sindri.Ui.Views.Resources;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Resources page: Purge asks first, and the confirm sends one call through its row's view model.</summary>
 internal sealed partial class ResourcesPage : UserControl
 {
@@ -19,6 +19,8 @@ internal sealed partial class ResourcesPage : UserControl
     private void OnPurge(object? sender, RoutedEventArgs e) => Row(sender)?.AskPurge();
 
     private void OnKeep(object? sender, RoutedEventArgs e) => Row(sender)?.Keep();
+
+    private void OnRetryPurge(object? sender, RoutedEventArgs e) => (DataContext as ResourcesPageViewModel)?.RetryPurge();
 
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnRetry(object? sender, RoutedEventArgs e)

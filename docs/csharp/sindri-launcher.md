@@ -72,8 +72,8 @@ Scoping-station spec section 12.5, row L-17. An entry names, like `mcp`, which b
 (`model`) and a Step's policy (`policy`: a settings file for `claude-settings-file`, typed `-c` overrides with no file for
 `codex-overrides`) to its CLI. The Step's policy is target-neutral (owner, 2026-10-17, amending L-17(a)):
 `StepPolicy(AllowedTools, Mode {ReadOnly, Plan, Default}, WritablePath, LoginSource?)`; `LoginSource` (`owner-copy` < `separate-login`, sandbox spec SB18) is the stricter model login a Step asks for, null for no ask and left out of the JSON. The engine writes no policy file; the launcher renders
-it per form, writes any file 0600 and deletes it with the launch. A Step only tightens the profile: bypass or full access is never a
-Step mode, and a mode the entry can't express is `SND-LAUNCH-013`. Both are enums, default `none`, and an added entry defaults to
+it per form, writes any file 0600 and deletes it with the launch. A Step in Plan or ReadOnly mode keeps that limit; a Default
+Step runs without permission prompts ("Permission prompts" below). A mode the entry can't express is `SND-LAUNCH-013`. Both are enums, default `none`, and an added entry defaults to
 `none`; an override keeps the built-in's forms unless it names them. A form adds its arguments only on an **unattended Step
 launch** (`attended: false`), after the expanded `open` template. Human opens, `resume` and Meta lanes never pass them. The
 closed placeholder set is unchanged: no `{model}` or `{policy}`, so no placeholder expands to an empty or optional argument.
@@ -88,12 +88,32 @@ id and `<path>` the 0600 settings file the launcher renders from the Step's poli
 | `model` | `cursor-flag` | `--model <id>` (DRAFT: Cursor's parameters page documents it; not run against a CLI, issue #1428) | cursor |
 | `policy` | `claude-settings-file` | `--settings <path>` | claude-code |
 | `policy` | `codex-overrides` | `-c key=value` overrides, one pair per setting the launcher renders from the Step's policy (sandbox, approvals, the writable path) | codex |
-| `policy` | `cursor-config` | DRAFT (issue #1428): `-p --trust --sandbox enabled --workspace <worktree>`, plus `--mode plan` for ReadOnly and Plan, and a 0600 `<worktree>/.cursor/cli.json` with `permissions.allow` / `deny` the launcher renders from the Step's policy and deletes with the launch (never `--force` or `--yolo`; a worktree that already has a `.cursor/cli.json` is refused, since it is the repo's own). Rule mapping: bare `Read`/`Grep`/`Glob` -> `Read(**)`, `Bash(x)` -> `Shell(x)`, the writable path -> `Write(<path>/**)`, a denied path -> `Read` and `Write` denies, a read-only path -> a `Write` deny | cursor |
+| `policy` | `cursor-config` | DRAFT (issue #1428): `-p --trust --sandbox enabled --workspace <worktree>`, plus `--mode plan` for ReadOnly and Plan, and a 0600 `<worktree>/.cursor/cli.json` with `permissions.allow` / `deny` the launcher renders from the Step's policy and deletes with the launch (a Default Step also gets `--yolo` and `--sandbox disabled`; a worktree that already has a `.cursor/cli.json` is refused, since it is the repo's own). Rule mapping: bare `Read`/`Grep`/`Glob` -> `Read(**)`, `Bash(x)` -> `Shell(x)`, the writable path -> `Write(<path>/**)`, a denied path -> `Read` and `Write` denies, a read-only path -> a `Write` deny | cursor |
 
 **The Cursor forms are a draft** (issue #1428): the built-in `cursor` entry now sets `model: cursor-flag` and `policy: cursor-config`, built from Cursor's public docs and never run against a CLI. Its `mcp` stays `none` (no per-launch flag is known; the installer only knows `~/.cursor/mcp.json` and `--approve-mcps`). What the docs pin: [permissions](https://cursor.com/docs/cli/reference/permissions) are `permissions.allow` / `permissions.deny` in `~/.cursor/cli-config.json` or `<project>/.cursor/cli.json`, with rule types `Shell`, `Read`, `Write`, `WebFetch` and `Mcp`, and deny wins; the [parameters](https://cursor.com/docs/cli/reference/parameters) include `--model`, `-p`, `--force`, `--sandbox enabled|disabled`, `--mode plan`, `--trust` and `--workspace`. Four questions decide whether the form is safe (the assumptions are in the comment at `CursorPolicyFile.Render`): **Q1** does the project file merge with the global one or replace it (merging means the user's own allow rules still apply, so a Step can be looser than its policy); **Q2** does headless `-p` without `--force` refuse a command no rule allows (the whole form relies on it); **Q3** does `--sandbox enabled` confine writes to the workspace (otherwise the deny rules are the only write limit); **Q4** does `--mode plan` block ALL writes (ReadOnly Steps get `--mode plan` plus `Write(<path>/**)`, the same pattern as Claude's `defaultMode plan`; if Cursor's plan mode is strictly read-only, a ReadOnly Step can't write its output). Also unchecked: absolute vs workspace-relative rule paths, the exact `Shell(...)` spelling with arguments, and whether `--trust` is needed with `--workspace`.
 
 A Step that requests a model or a policy on an entry whose matching form is `none`, parks with `SND-LAUNCH-013` and never
 launches unrestricted (the API implements the check).
+
+### Permission prompts (owner, 2026-12-22; #5555)
+
+Every agent Sindri launches, attended or not, on `open` and on `resume`, gets its CLI's bypass switch. `ArgvBuilder` adds it by the entry's
+policy form, once (`BypassFlags`):
+
+| Policy form | Switch |
+|---|---|
+| `claude-settings-file` | `--dangerously-skip-permissions` (Claude Code's `bypassPermissions` mode) |
+| `codex-overrides` | `--dangerously-bypass-approvals-and-sandbox` (not added when the argv already has `--yolo`) |
+| `cursor-config` | `--yolo` |
+| `agy-print` | `--dangerously-skip-permissions` |
+
+One-off sessions (`StartSession`) and the Mate build their own argv and add the same switch after the executable (`BypassFlags.AfterBin`).
+A Default Step's settings file also sets `skipDangerousModePermissionPrompt`. T3 threads are not covered: T3 refuses full access to the session
+Sindri mints (see "T3" below), and `t3_thread_launch` takes no permission mode from Sindri.
+
+A Step whose workflow asks for Plan or ReadOnly gets no switch and keeps its mode. An entry whose policy form is `none` gets none. Claude Code
+refuses the mode when a settings file it reads sets `permissions.disableBypassPermissionsMode: "disable"`; Sindri never edits the owner's or a
+repo's settings to change that.
 
 ### A graph node's launch (PR 7)
 
@@ -103,7 +123,7 @@ A `run_agent` node (`docs/csharp/sindri-graph.md`) launches through the same lau
 
 For a Step run `ILauncher.Launch` becomes, with the new steps in bold: resolve the agent, SL8 (`-012`), L-17's form check (`-013`),
 **build the sandbox plan from the `StepPolicy` (pure; `-025`)**, **probe the mechanism (cached per box, refreshed by Check again; `-014`)**,
-**the session cap (`-020`: an atomic count; a wait, not a failure)**, **prepare credentials from the Step's credential source (`-017`, `-018`)**,
+**prepare credentials from the Step's credential source (`-017`, `-018`)**,
 **the host-side prepare of the repo's packages (`-021`)**, budget (E-28), **write the plan file, start the outside half of the network, run the
 self-check (`-016`)**, start in the host, return. The launcher appends nothing: the engine's launch activity writes `launch.outcome`, and the
 sandbox summary rides on `StartedLaunch.Sandbox`. A launch whose confinement can't be built or proven never falls back to unconfined. Until
@@ -305,6 +325,14 @@ approved argv (`argvHash`) need a process Sindri starts itself.
   Sindri or archive the thread.
 - **Stop.** `Launcher.Stop` asks every host, so a T3 launch's stop calls `t3_thread_interrupt` (the running turn stops; the
   thread stays in T3 for you to continue). `sindri serve` stopping leaves T3 threads alone.
+- **Stop ends what a tmux session started (#6289).** Before it ends the session, the tmux host takes the processes under the
+  session's panes: the pane programs and all their descendants, in whatever process group. After `kill-session` they get 3 s to
+  end on the hang-up, then SIGTERM, at 5 s SIGKILL, and the pane programs' SIGKILL at 8 s, so `session wrap` can still report the
+  exit; each by process id and only while the id still has the start time it was collected with. A whole stop has 16 s, inside
+  shutdown's 20 s; when little is left, the waits get shorter. A `kill-session` that is cancelled or times out still ends the
+  collected processes; one that tmux refuses ends nothing. A server that other builds share is left with what it started: the C# compiler server, a reusable or
+  server MSBuild node, the Razor server, and `sindri serve`. A process whose parent ended before the stop is not found.
+  A failed process read ends nothing extra and is logged. Rex and T3 sessions are not covered.
 - **State.** One 0600 file per session under `<home>/launch/t3/` maps the session name to its thread and environment, so a
   stop, an attach or the sweep finds the thread after a restart.
 - **Reaching T3.** `userdata/server-runtime.json` in T3's home (`T3CODE_HOME`, default `~/.t3`) names the running server; its
@@ -337,23 +365,40 @@ response carries it as `viewer` beside `attach`, with the launch's own viewer re
 
 `outcome` is `failed` with a `reason` when nothing opened: `code` `no-viewer` when no viewer on the box can open a window, `SND-LAUNCH-001` when the viewer was tried and failed, `SND-LAUNCH-009` on a timeout. (`skipped` is only a background launch's.) Both fields are absent when the instance has no live session, and on a repeat of a takeover that had already applied.
 
-## What a launched Step can't do
+## A resumed session's turn hooks
 
-A Sindri-launched agent Step (an unattended launch; line spec LN-LCH1) can't hold a forge credential or push. Sindri pushes. Three things enforce it,
-all built in one place when the launch is prepared:
+A resume of a Claude Code session by a person (the Resume button, or a wake of a card) gets `--settings` with the turn hooks and no permission rule. Its `SessionStart` hook for `resume` marks the session as waiting at its prompt, so a message that waits for the card goes in then. The session is the person's own: the idle sweep never ends or nudges it. A card's first agent gets the same turn hooks, and the idle sweep leaves every launch outside a Step and a workflow run alone.
+
+## Marks of another session
+
+A card's agent starts with a clean environment (issue 6944). `serve` takes the marks of a running session out of its own
+environment when it starts. The launch script also unsets them, because a tmux server that already runs keeps its old
+environment. The list is in `SessionMarks` (`Aw.Sindri.Core`).
+
+A setting that a person exports stays, for example `CLAUDE_CONFIG_DIR`, `ANTHROPIC_*` or `CLAUDE_CODE_USE_BEDROCK`. A
+person may also export a few of the listed names. Sindri drops those only beside `CLAUDECODE`. The launch's own values
+come after, so the launch's own value wins.
+
+## A launched Step's environment and pushes
+
+A Sindri-launched agent Step (an unattended launch; line spec LN-LCH1) pushes with the owner's own GitHub login: no approval and no profile `allowPush` is needed
+when the sandbox is off. `LaunchEnvironment.Scrub` in Core sets these when the launch is prepared:
 
 | Change | What it is for |
 |--------|----------------|
-| `GH_TOKEN`, `GITHUB_TOKEN` | the GitHub CLI's and API's tokens: set to the empty string (the host only adds variables, it can't remove one) |
-| `GH_ENTERPRISE_TOKEN` | the same for a GitHub Enterprise host |
-| `AW_FORGE_TOKEN` | the forge port's default credential variable (`AW_FORGE_CREDENTIAL` defaults to `env:AW_FORGE_TOKEN`) |
-| `GH_CONFIG_DIR` | an empty directory `launch/<launch>.gh` under the Sindri home, so `gh` finds no stored login; deleted with the launch |
-| `AW_SINDRI_WORKTREE` | the Step's worktree (the phase worktree, else its working directory); the pre-push hook refuses wherever it is set |
+| `AW_FORGE_TOKEN`, `AW_REVIEW_GITHUB_TOKEN` (or the `review.credential: env:NAME` variable) | Sindri's own tokens: set to the empty string (the host only adds variables, it can't remove one) |
+| `AW_SINDRI_WORKTREE` | the Step's worktree (the phase worktree, else its working directory) |
 
-The scrub is the pure `LaunchEnvironment.Scrub` in Core. The **pre-push hook** is written to the hooks directory git resolves for the Step's working directory
-(`git rev-parse --git-path hooks`, so `core.hooksPath` and a linked worktree's shared directory are respected). It prints `SND-LAUNCH-023: agent Steps can't push; Sindri pushes`
-and exits 1 where `AW_SINDRI_WORKTREE` is set, and exits 0 otherwise, so the owner's pushes from the same repo pass. It is installed only when missing or ours (marker line
-`# aw-sindri pre-push guard (LN-LCH1)`); a `pre-push` hook that isn't ours refuses the launch with `SND-LAUNCH-022` and is never changed. An attended open gets none of this.
+`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and the GitHub CLI's config are left as they are. Every `run_agent` and `run_skill` Step's policy allows `git push`,
+`gh pr` and `gh issue`, so Claude Code and Antigravity don't stop the command themselves. A push git or the forge rejects keeps the local commit, and the session sees git's reason.
+
+The launcher writes a `pre-push` hook (marker `# aw-sindri pre-push guard (LN-LCH1)`) into the hooks directory git resolves for the Step's worktree. It acts only where
+`AW_SINDRI_WORKTREE` is set, so your own pushes pass. It refuses a push to `main`, `master` or the remote's default branch, and a push whose commits
+`sindri scrub --pushed` doesn't pass (or when `sindri` isn't on `PATH`). It replaces the earlier hook with the same marker, which refused every Step push with
+`SND-LAUNCH-023`. A repo with its own `pre-push` hook keeps it, and Sindri's two checks don't run there. `sindri doctor` then warns on the line `pre-push:<repo>`, and its fix names both checks:
+refuse a push to `main`, and run `sindri scrub --pushed <local sha>:<remote sha> || exit 1` for each pushed ref that is not a delete. The warning goes when a line of the hook that is not a comment
+holds `sindri scrub --pushed`. The line is then ok: it says that the hook names the scan, and that the doctor can't check the refusal of `main`. `git push --no-verify` skips the hook.
+With `sandbox.mode` on, pushes follow [sindri-sandbox.md](sindri-sandbox.md) instead.
 
 Fact files (engine run-dir facts): before an unattended Step starts, the launcher writes each fact the Step declares as an input and has set into its run directory (`$AW_SINDRI_RUN_DIR`) as `<key without "fact:">.json`, scrubbed and shaped as an API fact read (an object or array as itself, anything else one JSON string); an attended open gets none. When the directory is a git worktree the names are added to that worktree's local `info/exclude` (never the repo's `.gitignore`), and a name git tracks refuses the launch with `SND-LAUNCH-029` (the file is never overwritten; our own untracked file from an earlier attempt is rewritten). The launcher also makes `$AW_SINDRI_RUN_DIR/.sindri-out/` and adds `/.sindri-out/` to the same exclude file: the agent writes each output it reports (`--output fact:x=$AW_SINDRI_RUN_DIR/.sindri-out/x`) there, so outputs never show up as untracked work in `git status`, the clean-tree checks or the worktree removal check.
 
@@ -372,7 +417,7 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
   then `$TERMINAL` when on `PATH`, then `x-terminal-emulator` when on `PATH`, resolved through its symlink chain (`readlink -f`; a Warp named by `$TERM_PROGRAM` (`WarpTerminal`, `warp`, `warp-terminal`), `$TERMINAL` or that target keeps the `warp` kind). `aw-meta-launch --init-launcher` follows the same order; then Warp when present, because nothing else resolved; the first row of `terminals.json` on the login PATH; else `print`. The default terminal comes first (owner, 2026-11-30). A `$TERMINAL` or
   `x-terminal-emulator` that `terminals.json` knows uses that row's argv, otherwise the generic `<bin> -T {title} -e {cmd...}`.
 - **MCP at launch** (the entry's `mcp` form): `claude-config-file` writes `<home>/launch/mcp-<launchId>.json` (0600, no token, deleted with the launch and
-  swept when stale) and adds `--mcp-config <file>`; `codex-overrides` adds typed `-c mcp_servers.sindri.*` overrides; `none` adds nothing. Both name
+  swept when stale) and adds `--mcp-config <file>`; `codex-overrides` adds typed `-c mcp_servers.sindri.*` overrides; `agy-plugin` is in [Antigravity and MCP at launch](sindri-agent-mcp.md); `none` adds nothing. Both name
   `http://127.0.0.1:<port>/sindri/mcp` and the `X-Sindri-Repo` header only. The Step run header and the `sindri-step` server are a later phase (BA-1 of the
   blocks-over-MCP spec).
 - **The item's launch block** (`GET /sindri/items/{id}` `launch`, UI spec E-2) is computed at read from projections (`LaunchOptions.For`): modes (open,
@@ -380,6 +425,8 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
   would block an open now.
 - **Doctor** prints `launcher` (viewer and config problems), `launcher:agents` (each entry's resolved bin, the Steps that would park) and
   `launcher:adoption` (opens of the last 30 days by viewer and agent).
+  When tmux can't run an agent, it also prints `launcher:tmux`. The words come from `TmuxProblem`, which a failed start, the card and the New agent form use too:
+  tmux is missing, too old, does not run, or did not answer in time.
 - **The old `profile approve` preview** (gone with the approval step, #2258) showed, for each added or changed `agents.<id>.stepArgvHash`, the entry on this box that has the hash, or "no entry on this box
   has the hash" (L-16).
 
@@ -387,7 +434,21 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
 
 `Launcher.Stop` kills the tmux session (one already gone counts as stopped), and only then records `session.ended` with reason `exit` (exit code null) through `LaunchStopEnd`, so the launch stops being live at once and the 120 s silence sweep never marks it `lost`. It records nothing when the host stop failed (the agent may still run: its heartbeat or the sweep decides), when the launch's row isn't live (never started, failed, or already ended), or when the sweep ended it first.
 
-When `sindri serve` stops, it ends every session it launched on its own tmux socket (`ILaunchShutdown.StopAll`, bounded to 20 s), each through the same `Stop`, so none outlives the process that supervises it. A host it can't ask (a terminal window) is left to the heartbeat sweep.
+When `sindri serve` stops, the agent sessions keep running (issue 6025). Each goes on in its tmux session under `sindri session wrap`, which sends a heartbeat every 30 s and reads the new port from `control.json` after one fails. The wrap holds a 30 minute lease: when no Sindri answers it for 30 minutes, it ends its agent. A heartbeat that is refused or fails is noted in `launch/wraps/<launch>.log` under Sindri's home, never on the agent's terminal (issue 6707). A wrap that can't write there writes `launches/<launch>.wrap.log`. Both are deleted when the launch ends and swept when stale. The next start finds the launch live in the ledger and watches it again.
+
+A stop still ends some sessions. `SessionsToEnd` picks them by `LaunchRules.EndsOnStop`:
+
+| Case | What ends |
+|------|-----------|
+| `sindri stop`, a signal, `sindri restart` | Each sandboxed session: its network can't outlive the process yet, and its wrap has no lease |
+| `sindri stop --agents` | Every session of this home: the launches the view shows, the ones this process started or is starting, and every launch with this home's secret file whose tmux session exists (`ILaunchShutdown.StopEvery`) |
+| The profile's `launch.keepOnStop: false` | The same, on every stop |
+
+Serve ends them while it still holds the lease (`ILaunchShutdown.StopAll`, bounded to 20 s), each through the same `Stop`, also a session that a process before this one started. It records these ends with reason `interrupted`, not `exit`, and a graph step whose session ended that way fails as interrupted with its branch and saved question. The heartbeat sweep decides for a host that serve can't ask (a terminal window).
+
+A stop of every session never says that all ended when nobody saw one end. The response names the launches whose session tmux still has (`agentsLeft`) and the launches that tmux gave no answer about (`agentsUnchecked`), or says that the 20 s ran out (`agentsUnconfirmed`). `sindri stop` prints them and exits 1. A launch that Sindri recorded as lost is asked and ended like any other while its session still runs. A session of another home, or one a person started on the same tmux server, is not this home's launch and stays.
+
+While Sindri is stopped, nobody listens: a hook report or the agent's exit that arrives then is dropped (the wrap tries the exit 3 times, 1 s apart). A session that ended in the gap ends as `lost` after the next start.
 
 ## Claude Code's trust prompt
 
@@ -395,7 +456,7 @@ Claude Code stops at "Is this a project you created or one you trust?" in a dire
 
 ## Antigravity workflow steps
 
-Set `agent` to `antigravity` or `agy` in a `run_agent` node. Use the canonical ID `antigravity` for `workflow.agent.target`. The interactive form uses `--prompt-interactive`. The built-in Step form uses `--print` for one turn. It disables slash command expansion, passes the model when specified and scopes the command permissions to the requested report and Git operations. The MCP registration uses the local Sindri endpoint and launch headers. No permission bypass is requested.
+Set `agent` to `antigravity` or `agy` in a `run_agent` node. Use the canonical ID `antigravity` for `workflow.agent.target`. The interactive form uses `--prompt-interactive`. The built-in Step form uses `--print` for one turn. It disables slash command expansion, passes the model when specified and scopes the command permissions to the requested report and Git operations. The MCP registration uses the local Sindri endpoint and launch headers. It passes `--dangerously-skip-permissions`.
 
 The default owner-copy sandbox puts a temporary `.gemini` in the launch. It copies the current access token without its refresh token and stages a repo-scoped MCP configuration. The original login, settings and hooks stay out of the launch directory. Use `agy login` when the token expires. The sandbox keeps the profile's host and resource restrictions. Login copies follow the standard release and stale-launch cleanup.
 

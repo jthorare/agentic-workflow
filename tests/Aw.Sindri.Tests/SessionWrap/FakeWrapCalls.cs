@@ -36,8 +36,23 @@ internal sealed class FakeWrapCalls(TimeProvider clock) : IWrapCalls
 
     public Error? Refuse { get; set; }
 
+    /// <summary>What <see cref="ServeAnswers"/> says: whether the recorded control plane answers a ping.</summary>
+    public bool ServeUp { get; set; }
+
+    /// <summary>How often <see cref="ServeAnswers"/> was asked.</summary>
+    public int Pings { get; private set; }
+
+    public ValueTask<bool> ServeAnswers(CancellationToken cancellationToken)
+    {
+        Pings++;
+        return ValueTask.FromResult(ServeUp);
+    }
+
     /// <summary>When set, a heartbeat throws it (an unreachable control plane, a bad response) instead of answering.</summary>
     public Exception? ThrowOnBeat { get; set; }
+
+    /// <summary>When true, a heartbeat never answers: it ends only with its token, as a hung control plane does.</summary>
+    public bool HangOnBeat { get; set; }
 
     private Result<Unit> Answer() => Refuse is { } error ? error : Unit.Value;
 
@@ -53,7 +68,13 @@ internal sealed class FakeWrapCalls(TimeProvider clock) : IWrapCalls
             throw thrown;
         }
 
-        return ValueTask.FromResult(Answer());
+        return HangOnBeat ? Hung(cancellationToken) : ValueTask.FromResult(Answer());
+    }
+
+    private static async ValueTask<Result<Unit>> Hung(CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        return Unit.Value;
     }
 
     public ValueTask<Result<Unit>> Exit(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)

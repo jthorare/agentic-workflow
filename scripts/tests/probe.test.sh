@@ -13,12 +13,14 @@ check() {
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+# Its own HOME and no caller's state dir, so a run by hand writes nothing into the real ones (#6143).
+export HOME="$WORK/home"; mkdir -p "$HOME"; unset AW_STATE_DIR
 
 new_env() {
   # Fresh settings/hooks dirs per case, so on/off/status never touch ~/.claude.
-  export CLAUDE_SETTINGS_FILE="$WORK/case-$RANDOM/settings.json"
-  export CLAUDE_HOOKS_DIR="$WORK/case-$RANDOM/hooks"
-  mkdir -p "$(dirname "$CLAUDE_SETTINGS_FILE")"
+  local case_dir; case_dir="$(mktemp -d "$WORK/case-XXXXXX")"
+  export CLAUDE_SETTINGS_FILE="$case_dir/settings.json"
+  export CLAUDE_HOOKS_DIR="$case_dir/hooks"
 }
 
 # --- round trip: on, status, off gives identical JSON under jq -S ---

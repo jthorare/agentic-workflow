@@ -61,7 +61,9 @@
                 "api"
               ],
               "commentCount": 3,
-              "decision": "changes"
+              "decision": "changes",
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "notRun": null
             }
           ]
         },
@@ -91,7 +93,9 @@
                 "design"
               ],
               "commentCount": 0,
-              "decision": null
+              "decision": null,
+              "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "notRun": null
             }
           ]
         }
@@ -125,7 +129,9 @@
               "href": "/reviews/acme/api/2064",
               "labels": [],
               "commentCount": 1,
-              "decision": "approved"
+              "decision": "approved",
+              "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+              "notRun": null
             }
           ]
         },
@@ -145,7 +151,7 @@
               "waiting": null,
               "waitingText": null,
               "newCommits": null,
-              "ci": "none",
+              "ci": "notRead",
               "requiredOpen": null,
               "requiredState": "notRead",
               "requiredText": null,
@@ -155,7 +161,9 @@
                 "wip"
               ],
               "commentCount": null,
-              "decision": null
+              "decision": null,
+              "headSha": null,
+              "notRun": null
             }
           ]
         }

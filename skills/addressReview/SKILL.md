@@ -23,13 +23,13 @@ The orchestrator keeps only state, routing and the report in its own context (`s
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
-## Under Sindri (`AW_RESULT_SKILL=addressReview`)
+## Under Sindri (`AW_RESULT_SKILL=addressReview` or `AW_SANDBOX=1`)
 
-Only when the Result block's gate printed `AW_RESULT_SKILL=addressReview`. The Step's worktree starts detached and the branch the fix Step pushed may be checked out elsewhere, so:
+When running in a Sindri sandbox (`AW_SINDRI_WORKTREE` or `AW_SANDBOX=1`, whether as a standalone `address-review` Step or a subagent of `prChampion`):
 
-- **Work detached at the PR branch tip.** In Step 6, replace `gh pr checkout {number}` with `git checkout --detach $AW_SINDRI_BRANCH` (the branch the previous Step pushed; branches are shared across worktrees, so no fetch is needed).
-- **Push the tip, not a branch.** In Step 8: `git push origin HEAD:refs/heads/$AW_SINDRI_BRANCH`.
-- **Questions become `waiting`** (for example, a finding that needs a product decision), never AskUserQuestion.
+- **Stay in `$AW_SINDRI_WORKTREE`.** Never run `gh pr checkout {N}` and never `cd` into another worktree from `git worktree list` (sibling worktrees are outside the sandbox and fail with `Operation not permitted`). Sindri starts `$AW_SINDRI_WORKTREE` at the PR's head commit on its own local branch (`$AW_SINDRI_BRANCH`). If the remote PR branch moved, sync in place with `git fetch --no-tags --refmap="" origin "<headRefName>" && git merge --ff-only FETCH_HEAD` (never plain `git fetch origin <branch>`, which writes to read-only `refs/remotes`).
+- **Push to the PR's head branch explicitly.** In Step 8: `git push origin "HEAD:refs/heads/${AW_SINDRI_PR_BRANCH:-<headRefName>}"` (or `HEAD:refs/heads/$AW_SINDRI_BRANCH` if neither is known).
+- **Questions become `waiting`** when `AW_RESULT_SKILL=addressReview` (for example, a finding that needs a product decision), never AskUserQuestion.
 
 ## Git mode
 

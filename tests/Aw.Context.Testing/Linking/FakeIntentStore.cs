@@ -24,6 +24,9 @@ public sealed class FakeIntentStore : IIntentStore
 
     public Error? Failure { get; set; }
 
+    /// <summary>The records written by <see cref="CommitPage"/> and <see cref="Requeue"/>, one entry per record and call.</summary>
+    public IList<RecordKey> RecordWrites { get; } = [];
+
     /// <summary>When set, <see cref="Requeue"/> alone fails with it.</summary>
     public Error? RequeueFailure { get; set; }
 
@@ -94,6 +97,11 @@ public sealed class FakeIntentStore : IIntentStore
     {
         Changed();
         ArgumentNullException.ThrowIfNull(page);
+        foreach (var record in page.Records)
+        {
+            RecordWrites.Add(record.Key);
+        }
+
         return Attempt(() =>
         {
             var known = page.Records.Select(r => r.Key.Value).Concat(_records.Keys).ToHashSet(StringComparer.Ordinal);
@@ -191,6 +199,7 @@ public sealed class FakeIntentStore : IIntentStore
     public ValueTask<Result<Unit>> Requeue(RecordKey record, string version, CancellationToken cancellationToken)
     {
         Changed();
+        RecordWrites.Add(record);
         if (RequeueFailure is { } failure)
         {
             return ValueTask.FromResult<Result<Unit>>(failure);

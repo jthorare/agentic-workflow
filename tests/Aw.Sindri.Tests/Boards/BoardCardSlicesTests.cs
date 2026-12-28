@@ -1,10 +1,20 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
+using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Boards;
+using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Ledger;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -18,7 +28,67 @@ public sealed class BoardCardSlicesTests
 
     private static UpsertBoardCardService Upsert(BoardCardsHarness h) => new(h.Cards(), h.Boards.Slice.Callers);
 
-    private static GetBoardCardService Read(BoardCardsHarness h) => new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers);
+    private sealed class NothingSaid : IAgentLastMessage
+    {
+        public ValueTask<string?> Of(string agentSession, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+    }
+
+    private sealed class NoSummaries : IReviewSummaries
+    {
+        public ValueTask<Result<ReviewSummary?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<ReviewSummary?>> Newest(ReviewPullRef pull, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<ReviewSummary?>(value: null));
+
+        public ValueTask<Result<Unit>> Write(ReviewPullRef pull, ReviewSummary summary, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Unit.Value));
+    }
+
+    private static GetBoardCardService Read(BoardCardsHarness h, ICardWakes? wakes = null, ICardSeats? seats = null)
+    {
+        var none = new NoCardReplies();
+        var views = h.Boards.Views.Views;
+        var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none, new FakeLaunchFiles());
+        var composer = new OpenPrBoardComposer(views, new FakeReviewFacts(), new NoSummaries(), h.Boards.Slice.Profiles, h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
+        var boards = new BoardReading(views, composer, new CardStatuses(new InMemorySessionSnapshot(), h.Boards.Slice.Clock));
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards, seats ?? new NoCardSeat(), Microsoft.Extensions.Logging.Abstractions.NullLogger<GetBoardCardService>.Instance);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_cards_read_names_what_waits_in_its_queue()
+    {
+        using var home = new TempHome();
+        using var database = new LedgerDatabase(new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml")), new FakeTimeProvider(KnownInstants.Epoch));
+        var queue = new SqliteCardWakes(database);
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "waits"), Token)).Value.Card.Id;
+        Assert.True((await queue.Add(new NewCardWake(card, "11111111-1111-4111-8111-111111111111", "h", "go on", "owner"), Token)).IsSuccess);
+        await h.Boards.CatchUp();
+
+        var read = await Read(h, queue).Handle(new GetBoardCardRequest(card.Value), Token);
+
+        var waiting = Assert.Single(read.Value.Reply!.Waiting!);   // why: a person's read holds the reply state, and one message waits
+        Assert.Equal("11111111-1111-4111-8111-111111111111", waiting.ReplyId.Value);
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("The folder /src/app is missing, so put it back and the agent comes back by itself. Your message waits.", "The folder /src/app is missing, so put it back and the agent comes back by itself. Your message waits.")]
+    [InlineData(null, "Waiting, no agent runs. You can take the message back.")]
+    public async Task A_waiting_message_says_what_holds_its_agent_back(string? held, string note)
+    {
+        using var home = new TempHome();
+        using var database = new LedgerDatabase(new SindriSettings(home.Path, Path.Combine(home.Path, "profile.yaml")), new FakeTimeProvider(KnownInstants.Epoch));
+        var queue = new SqliteCardWakes(database);
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "held"), Token)).Value.Card.Id;
+        const string message = "11111111-1111-4111-8111-111111111111";
+        Assert.True((await queue.Add(new NewCardWake(card, message, "h", "go on", "owner"), Token)).IsSuccess);
+        await h.Boards.CatchUp();
+
+        var read = await Read(h, queue, new EndedSeat(message, held)).Handle(new GetBoardCardRequest(card.Value), Token);
+
+        Assert.Equal(note, Assert.Single(read.Value.Reply!.Waiting!).Note);   // why: a person's read holds the reply state, and one message waits
+    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task Work_with_no_ticket_gets_one_card_per_local_key()
@@ -82,7 +152,7 @@ public sealed class BoardCardSlicesTests
         var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-session"), Token);
         Assert.True(add.IsSuccess, add.IsError ? add.Error.ToString() : null);
         var card = add.Value.Card.Id.Value;
-        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
         var reopen = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
         await h.Boards.CatchUp();
         var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
@@ -101,6 +171,22 @@ public sealed class BoardCardSlicesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_session_link_to_nothing_sindri_launched_is_kept_with_a_warning()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "warned"), Token)).Value.Card.Id.Value;
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers);
+
+        var unknown = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Session, "sindri-0123456789ab"), Token);
+        var run = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+
+        Assert.True(unknown.Value.Changed);
+        Assert.Contains("No session that Sindri launched has this id", unknown.Value.Warning, StringComparison.Ordinal);
+        Assert.Null(run.Value.Warning);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task The_owner_can_upsert_link_and_reopen_a_card_and_every_event_carries_the_human_actor()
     {
         var h = await BoardCardsHarness.Start();
@@ -109,7 +195,7 @@ public sealed class BoardCardSlicesTests
 
         var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "owner-card"), Token);
         var card = added.Value.Card.Id.Value;
-        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
+        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers)
             .Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#101", Primary: true, From: "run:r1"), Token);
         var reopened = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
             .Handle(new ReopenBoardCardRequest(card, "QA regression"), Token);
@@ -122,12 +208,58 @@ public sealed class BoardCardSlicesTests
         Assert.All(written, static e => Assert.StartsWith("human:", e.Envelope.Actor, StringComparison.Ordinal));
     }
 
+    // issue 5809: a '#number' at the start of a typed title, or a linked issue URL, gives the card its issue key
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("#5230 some title", "GH-5230")]
+    [InlineData("https://github.com/acme/api/issues/41 login times out", "GH-41")]
+    [InlineData("https://github.com/acme/api/issues/41#issuecomment-345 login times out", "GH-41")]
+    [InlineData("Fix the #2 crash", null)]
+    public async Task A_typed_title_that_names_an_issue_gives_the_card_its_key(string title, string? key)
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+
+        var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, title, LocalKey: "typed"), Token);
+
+        Assert.Equal(key, added.Value.Card.IssueKey);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Linking_an_issue_url_gives_a_card_without_a_key_that_issues_key()
+    {
+        var h = await BoardCardsHarness.Start();
+        using var human = h.Boards.Human();
+        var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "linked"), Token)).Value.Card.Id.Value;
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers);
+
+        var first = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/41"), Token);
+        var second = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/42"), Token);
+
+        Assert.Equal("GH-41", first.Value.Card.IssueKey);
+        Assert.Equal("GH-41", second.Value.Card.IssueKey);   // the first key stays
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void The_card_writes_are_desk_rows_a_session_may_run()
     {
-        var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true).ToList();
+        var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal) && !r.OwnerOnly).ToList();
 
-        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "SetBoardCardHandsOff", "MoveBoardCard"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
+        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard", "FinishColumnSkill"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
         Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Merging_a_card_is_the_owners_alone()
+    {
+        var merge = BoardRows.All.Single(static r => string.Equals(r.Action.Value, "MergeCard", StringComparison.Ordinal));
+
+        Assert.Equal((true, false, true), (merge.OwnerOnly, merge.SessionOk, merge.Destructive));
+    }
+
+    /// <summary>The seat of an ended agent with one waiting message, and what holds it.</summary>
+    private sealed class EndedSeat(string message, string? held) : ICardSeats
+    {
+        public ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<CardAgentSeat>>(new CardAgentSeat(Generation: 0, "none", "ended", "wake", Resumable: true, Queued: 1, [new CardWaitingMessage(message, "go on", "owner", KnownInstants.Epoch) { Note = held }], Refusal: null));
     }
 }

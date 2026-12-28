@@ -14,6 +14,7 @@ public sealed class CallerContextBuilder
     private RepoName? _repo;
     private string? _service;
     private LaunchId? _launch;
+    private bool _mate;
 
     /// <summary>A human caller (no terminal unless <see cref="AtTerminal"/>).</summary>
     /// <returns>This builder.</returns>
@@ -71,6 +72,17 @@ public sealed class CallerContextBuilder
         return this;
     }
 
+    /// <summary>The verified Centralized Mate (full owner capabilities, <c lang="text">human:mate</c> actor, <see cref="CallerContext.IsMate"/> true).</summary>
+    /// <returns>This builder.</returns>
+    public CallerContextBuilder Mate()
+    {
+        _class = CallerClass.Human;
+        _terminal = false;
+        _launch = null;
+        _mate = true;
+        return this;
+    }
+
     /// <summary>Scopes the caller to <paramref name="name"/>.</summary>
     /// <param name="name">The repo name.</param>
     /// <returns>This builder.</returns>
@@ -87,6 +99,8 @@ public sealed class CallerContextBuilder
         var ids = new SequentialIdGenerator();
         return _class == CallerClass.Service
             ? CallerContext.Service(_service ?? "host", ids) with { Repo = _repo }
-            : CallerContext.Http(new HttpCaller(_class, _terminal, _client, _repo, _launch), ids);
+            : _mate
+                ? CallerContext.Http(new HttpCaller(CallerClass.Human, Terminal: false, _client, _repo, Launch: null), ids) with { Actor = "human:mate", IsMate = true }
+                : CallerContext.Http(new HttpCaller(_class, _terminal, _client, _repo, _launch), ids);
     }
 }

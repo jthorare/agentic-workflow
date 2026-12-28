@@ -33,7 +33,7 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     public static GraphBlockRegistry Standard(INotifyPort notify, IGraphModelPort model, IForEachLimitSource? forEachLimits = null, IEnumerable<IGraphBlock>? more = null) =>
         new([
             new ScheduleBlock(), new ConnectionEventBlock(), new ManualBlock(), new ConditionBlock(), new NotifyBlock(notify), new PromptBlock(model),
-            new ForEachBlock(forEachLimits ?? new DefaultForEachLimits()), new CollectBlock(), new RunAgentBlock(),
+            new ForEachBlock(forEachLimits ?? new DefaultForEachLimits()), new CollectBlock(), new RunAgentBlock(), new RunOutcomeBlock(),
             .. more ?? [],
         ]);
 
@@ -53,10 +53,18 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     public static IReadOnlyList<IGraphBlock> ParkingBlocks(IQuestionPort questions, TimeProvider clock) =>
         [new WaitBlock(clock), new AskOwnerBlock(questions, clock)];
 
-    /// <summary>The 'pr_wait' block (#5511 PR 1): waits for a pull request's checks, merge or attention on a durable timer, never a polling loop.</summary>
+    /// <summary>The blocks that read a pull request: 'pr_wait' (#5511 PR 1) waits for its checks, merge or attention on a durable timer, never a polling loop; 'pr_failed_checks' (issue 6774) says why its checks failed.</summary>
     /// <param name="pulls">Reads the pull request (a plain forge GET, so a test run makes it for real).</param>
-    /// <returns>The block.</returns>
-    public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls)];
+    /// <returns>The blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> PrWaitBlocks(Forge.IPullRequests pulls) => [new PrWaitBlock(pulls), new PrFailedChecksBlock(pulls)];
+
+    /// <summary>The blocks of the review tool (issue 6774): 'pr_head' fetches a pull request's head, 'pr_review_report' makes the review's one result.</summary>
+    /// <param name="checkouts">Fetches a head into the profile's checkout.</param>
+    /// <param name="pulls">Reads the head as it is now.</param>
+    /// <param name="scrubber">Redacts the findings.</param>
+    /// <returns>The blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> PrReviewBlocks(IPullCheckoutPort checkouts, Forge.IPullRequests pulls, Text.ITextScrubber scrubber) =>
+        [new PrHeadBlock(checkouts), new PrReviewReportBlock(pulls, scrubber)];
 
     /// <summary>The 'workflow_result' block of agent-first PR 9: it reads a finished run's outputs.</summary>
     /// <param name="results">Where 'workflow_result' reads a run.</param>
@@ -91,15 +99,25 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> RunSkillBlocks(Skills.ISkillBlocks skills) => [new RunSkillBlock(skills)];
 
-    /// <summary>The board write blocks (Ph3d): board_create and board_card_upsert.</summary>
-    /// <param name="boards">Where the blocks create boards and upsert cards (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
-    /// <returns>The two blocks.</returns>
-    public static IReadOnlyList<IGraphBlock> BoardWriteBlocks(IBoardWritePort boards) => [new BoardCreateBlock(boards), new BoardCardUpsertBlock(boards)];
+    /// <summary>The board write blocks (Ph3d): board_create, board_card_upsert and board_card_link.</summary>
+    /// <param name="boards">Where the blocks create boards, upsert cards and link cards (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
+    /// <returns>The three blocks.</returns>
+    public static IReadOnlyList<IGraphBlock> BoardWriteBlocks(IBoardWritePort boards) => [new BoardCreateBlock(boards), new BoardCardUpsertBlock(boards), new BoardCardLinkBlock(boards)];
 
     /// <summary>The 'board_settle' block (boards spec REQ-10): removes a merged card's worktrees and moves the card to its board's last column.</summary>
     /// <param name="boards">Settles the card.</param>
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> BoardSettleBlocks(IBoardSettlePort boards) => [new BoardSettleBlock(boards)];
+
+    /// <summary>The 'board_card_wake' block (issue 5979): tells the running agent of a red pull request's card, or says that the workflow has to start one.</summary>
+    /// <param name="boards">Finds the card and tells its agent (fenced by <see cref="GraphFence.BoardWake"/> during test runs).</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> BoardWakeBlocks(IBoardWakePort boards) => [new BoardCardWakeBlock(boards)];
+
+    /// <summary>The 'open_draft_pr' block (issue 6266): pushes an agent step's branch and opens the card's draft pull request.</summary>
+    /// <param name="pulls">Pushes and opens (fenced by <see cref="GraphFence.DraftPull"/> during test runs).</param>
+    /// <returns>The block.</returns>
+    public static IReadOnlyList<IGraphBlock> DraftPullBlocks(IDraftPullPort pulls) => [new OpenDraftPrBlock(pulls)];
 
     /// <summary>The 'triage_answer' block (Boards PR 7): answers a low-risk question for the owner, or holds it.</summary>
     /// <param name="triage">Answers or holds the question.</param>
@@ -116,12 +134,13 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <returns>The block.</returns>
     public static IReadOnlyList<IGraphBlock> MetaGateBlocks(IMetaGatePort gates) => [new MetaGateRunBlock(gates)];
 
-    /// <summary>The deterministic gate and timer blocks: invariant_gate (assertions on a command's output), command_gate (one command, once, behind a person's yes when risky) and schedule_once (one durable timer).</summary>
+    /// <summary>The deterministic gate and timer blocks: invariant_gate (assertions on a command's output), command_gate (one command, once, behind a yes when risky) and schedule_once (one durable timer).</summary>
     /// <param name="commands">Where 'command_gate' runs its command (fenced by <see cref="GraphFence.CommandGate"/> during test runs).</param>
+    /// <param name="devices">Looks up the paired device that approved a high-risk command; read-only, so no fence.</param>
     /// <param name="clock">The clock 'schedule_once' reads.</param>
     /// <returns>The three blocks.</returns>
-    public static IReadOnlyList<IGraphBlock> GateBlocks(ICommandGatePort commands, TimeProvider clock) =>
-        [new InvariantGateBlock(), new CommandGateBlock(commands), new ScheduleOnceBlock(clock)];
+    public static IReadOnlyList<IGraphBlock> GateBlocks(ICommandGatePort commands, Remote.IOwnerDevices devices, TimeProvider clock) =>
+        [new InvariantGateBlock(), new CommandGateBlock(commands, devices), new ScheduleOnceBlock(clock)];
 
     /// <summary>Finds the block of a type.</summary>
     /// <param name="type">The type name, such as 'condition'.</param>

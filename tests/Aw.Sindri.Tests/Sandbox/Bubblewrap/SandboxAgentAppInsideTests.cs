@@ -30,6 +30,7 @@ public sealed class SandboxAgentAppInsideTests
         Assert.SkipUnless(BubblewrapBox.Unavailable is null, BubblewrapBox.Unavailable ?? string.Empty);
         Assert.SkipUnless(SandboxBox.GitAvailable, "git is not installed");
         using var box = SandboxBox.Create(BubblewrapBox.FixtureParent, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        box.StubSindri();   // the push is under test, not the secret scan (SandboxPrePushScanTests): an install older than 'scrub --pushed', or none, refuses every push
         using var fixture = await Fixture.Start(box);
 
         var ran = await RunAndRenew(fixture);

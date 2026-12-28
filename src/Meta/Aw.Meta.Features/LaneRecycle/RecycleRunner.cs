@@ -9,7 +9,7 @@ using Aw.Meta.Core.Ports;
 namespace Aw.Meta.Features.LaneRecycle;
 
 /// <summary>
-/// Waits for a running turn to end, types /clear into the lane's pane, waits for Claude Code to report a new session id (that id, not the pane text, decides the clear went through, so a failed submit check alone ends the run only when no id shows up), records it in lane-sessions (so a relaunch resumes the
+/// Waits for a running turn to end (a lane at its prompt that waits for background agents runs none: /clear leaves them running, #5491), types /clear into the lane's pane, waits for Claude Code to report a new session id (that id, not the pane text, decides the clear went through, so a failed submit check alone ends the run only when no id shows up), records it in lane-sessions (so a relaunch resumes the
 /// new session, not the huge old one), types the line that continues from the digest and logs a note. If the new id never shows up nothing more is sent, and the error names the command to run again.
 /// A /clear that already went through (queued by an earlier run, or landed during the wait) is not typed again.
 /// </summary>
@@ -55,7 +55,7 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
             return narrow.Error;
         }
 
-        var turn = await LaneTurn.End(plan, sessions, delay, clock, cancellationToken).ConfigureAwait(false);
+        var turn = await LaneTurn.End(plan, new LaneLook(sessions, pane, delay, clock), BackgroundAgents.Survive, cancellationToken).ConfigureAwait(false);
         if (turn.IsError)
         {
             return turn.Error;
@@ -137,6 +137,7 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
 
     // Polls the lane's Claude until it reports a session id other than the old one; null when the time runs out. A turn that started under the /clear
     // holds it in Claude Code's queue, so the time starts again while one may run (a read that fails can't rule one out), for at most LaneTurn.Limit.
+    // A lane that waits for background agents at its prompt is busy with no turn (#5491): a /clear that did not go through there is in no queue, so the time runs on, also when it still sits in the box.
     private async ValueTask<string?> NewSession(RecyclePlan plan, CancellationToken cancellationToken)
     {
         var deadline = clock.GetUtcNow() + Wait;
@@ -150,7 +151,7 @@ internal sealed class RecycleRunner(PaneSubmitter pane, ILaneSessions sessions, 
             }
 
             var now = clock.GetUtcNow();
-            if (LaneTurn.MayRun(read) && now < last)
+            if (now < last && await LaneTurn.MayRun(read, pane, (plan.Session, ClearLine), cancellationToken).ConfigureAwait(false))
             {
                 deadline = now + Wait;
             }

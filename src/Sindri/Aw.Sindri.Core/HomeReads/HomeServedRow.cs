@@ -27,7 +27,8 @@ namespace Aw.Sindri.Core.HomeReads;
 /// <param name="Repo">The profile repo the row is about, as its collector names it (home spec §9: a session reads only its repo's rows), or null for a row of no repo.</param>
 /// <param name="Decision">On a decision row (issue 5250): its identity, facts, surfaces, urgency, next action, project and card; null on every other row.</param>
 /// <param name="Urgency">How much waits on the row, by the same rule the urgency filter uses (<see cref="HomeFilter.UrgencyOf"/>).</param>
-public sealed record HomeServedRow(HomeRowId Id, long Version, HomeKind Kind, HomeGroup Group, string Title, IReadOnlyList<HomeFact> Facts, string WaitsOn, DateTimeOffset Since, HomeRank Rank, IReadOnlyList<HomeBlocked> BlocksList, IReadOnlyList<HomeLink> Links, HomeState State, DateTimeOffset? SnoozeUntil, DateTimeOffset? DoneAt, IReadOnlyList<string> Actions, HomeSource Source, RepoName? Repo, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HomeDecision? Decision, HomeUrgency Urgency)
+/// <param name="Channel">The owner's queue or the minion queue; the owner's is left out of the wire row.</param>
+public sealed record HomeServedRow(HomeRowId Id, long Version, HomeKind Kind, HomeGroup Group, string Title, IReadOnlyList<HomeFact> Facts, string WaitsOn, DateTimeOffset Since, HomeRank Rank, IReadOnlyList<HomeBlocked> BlocksList, IReadOnlyList<HomeLink> Links, HomeState State, DateTimeOffset? SnoozeUntil, DateTimeOffset? DoneAt, IReadOnlyList<string> Actions, HomeSource Source, RepoName? Repo, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HomeDecision? Decision, HomeUrgency Urgency, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HomeChannel Channel = HomeChannel.Owner)
 {
     /// <summary>The row to serve, its urgency worked out from what the caller may see of it (cut the row first, <see cref="HomeSessionCut.For"/>).</summary>
     /// <param name="row">The row.</param>
@@ -35,6 +36,6 @@ public sealed record HomeServedRow(HomeRowId Id, long Version, HomeKind Kind, Ho
     public static HomeServedRow Of(HomeRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return new HomeServedRow(row.Id, row.Version, row.Kind, row.Group, row.Title, row.Facts, row.WaitsOn, row.Since, row.Rank, row.BlocksList, row.Links, row.State, row.SnoozeUntil, row.DoneAt, row.Actions, row.Source, row.Repo, row.Decision, HomeFilter.UrgencyOf(row));
+        return new HomeServedRow(row.Id, row.Version, row.Kind, row.Group, row.Title, row.Facts, row.WaitsOn, row.Since, row.Rank, row.BlocksList, row.Links, row.State, row.SnoozeUntil, row.DoneAt, row.Actions, row.Source, row.Repo, row.Decision, HomeFilter.UrgencyOf(row), row.Channel);
     }
 }

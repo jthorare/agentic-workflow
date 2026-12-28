@@ -41,4 +41,21 @@ internal sealed class HostPaths : IHostPaths
 
         return current;
     }
+
+    /// <inheritdoc />
+    public string? Real(string path) => RealPath.Of(path) is { } real && (Path.Exists(real) || !HasDeadLink(path)) ? real.TrimEnd('/') is { Length: > 0 } clean ? clean : "/" : null;
+
+    // Path.Exists says yes to a link whose target is gone, so the target is asked. A missing path is fine (/run/podman on a box without it); a link to a missing target is not: what it names may appear while the box runs.
+    private static bool HasDeadLink(string path)
+    {
+        for (var part = path; part is { Length: > 1 }; part = Path.GetDirectoryName(part))
+        {
+            if (new FileInfo(part).LinkTarget is not null && !Path.Exists(RealPath.Of(part)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

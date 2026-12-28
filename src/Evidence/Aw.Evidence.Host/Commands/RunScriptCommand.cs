@@ -25,9 +25,19 @@ internal static class RunScriptCommand
             return CommandOutput.Usage(Shape);
         }
 
+        var host = a.Value("--host");
+        if (BugfixPreflight.Applies)
+        {
+            (var ready, host) = await BugfixPreflight.CheckAsync(host, services, cancellationToken).ConfigureAwait(false);
+            if (!ready)
+            {
+                return CommandOutput.Refused;
+            }
+        }
+
         var request = new RunScriptRequest(
             Path.GetFullPath(a[0]), Path.GetFullPath(a[1]), timeout, a.PathValue("--baseline"), a.Value("--app-build"), a.Value("--fixtures"),
-            a.PathValue("--cache"), a.Value("--host"), a.Has("--allow-preview-host"), a.Has("--allow-writes"), at);
+            a.PathValue("--cache"), host, a.Has("--allow-preview-host"), a.Has("--allow-writes"), at);
         var service = services.GetRequiredService<IService<RunScriptRequest, RunScriptResponse>>();
         var result = await service.Handle(request, cancellationToken).ConfigureAwait(false);
         return result.IsError

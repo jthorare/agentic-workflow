@@ -26,6 +26,8 @@ internal static partial class EndpointCqrsRules
         "POST /sindri/sessions/{}/heartbeat",
         "POST /sindri/sessions/{}/exit",
         "POST /sindri/launches/{}/limit-hit",   // the wrap's pids limit hit (sandbox spec §3.3), proven by the launch secret like exit
+        "POST /app/ticket",   // a paired page's one-use ticket for one WebSocket (issue 5561): answers the ticket once, proven by the device's credential
+        "POST /app/pair",   // the remote port's pairing exchange (boards PR 13): answers the device's credential once, proven by the pair code
     ];
 
     /// <summary>The routes kept for one release that only answer 410 SND-API-014 (#2258 PR 1), with parameter names ignored: no service, so no request type to check.</summary>
@@ -43,11 +45,12 @@ internal static partial class EndpointCqrsRules
             .SelectMany(endpoint => Violations(endpoint, catalog))];
     }
 
-    /// <summary>The one route the MCP SDK maps: exactly /sindri/mcp (any method), nothing under it.</summary>
+    /// <summary>The routes the MCP SDK maps: exactly /sindri/mcp the gateway's /sindri/gateway/mcp and the Mate's /sindri/mate/mcp (any method), nothing under them.</summary>
     /// <param name="endpoint">An endpoint.</param>
     /// <returns>True for the MCP route.</returns>
     public static bool IsMcp(RouteEndpoint endpoint) =>
-        string.Equals((endpoint.RoutePattern.RawText ?? string.Empty).TrimEnd('/'), Host.Mcp.McpEndpoint.Path, StringComparison.Ordinal);
+        (endpoint.RoutePattern.RawText ?? string.Empty).TrimEnd('/') is var route
+            && (string.Equals(route, Host.Mcp.McpEndpoint.Path, StringComparison.Ordinal) || string.Equals(route, Host.Mcp.GatewayEndpoint.Path, StringComparison.Ordinal) || string.Equals(route, Core.Mate.MateSession.McpPath, StringComparison.Ordinal));
 
     /// <summary>The request type of the IService&lt;TRequest, _&gt; the endpoint's handler takes, or null.</summary>
     public static Type? Request(RouteEndpoint endpoint)

@@ -4,6 +4,8 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Req = Aw.Sindri.Testing.Sandbox.SandboxRequests;
 
 namespace Aw.Sindri.Tests.Sandbox.Plan;
@@ -50,6 +52,28 @@ public sealed class SandboxPlanSeatbeltTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_seatbelt_plan_keeps_the_runs_own_paths_when_they_lie_under_tmp()
+    {
+        const string state = "/tmp/box/state";
+        const string sindriHome = state + "/sindri-app";
+        const string area = sindriHome + "/workflow/areas/run-1";
+        var plan = Build(Req.WriteScope with
+        {
+            Host = Req.Host with { StateDir = state, SindriHome = sindriHome, CsBinDir = state + "/bin/cs/20261025T101500-ab12cd3" },
+            Paths = Req.WriteScope.Paths with { RunArea = area, RunDirectory = sindriHome + "/workflow/runs/x/s/1" },
+            Login = null,
+        });
+
+        var protectedFolder = Assert.Single(plan.Mounts, m => m.Path.EndsWith("/agent-files", StringComparison.Ordinal)).Path;
+        Assert.Equal(area + "/agent-files", protectedFolder);
+        Assert.Equal(protectedFolder, PolicyFiles.FolderFor(plan, "unused"));
+        Assert.Equal(area, RunAreaPreparer.RunAreaOf(plan));
+        Assert.Equal(area + "/spool/logs", Env(plan, "AW_LOG_DIR"));
+        Assert.Equal(ShortTmp, Env(plan, "TMPDIR"));
+        Assert.DoesNotContain(plan.Environment, e => e.Value?.Contains(ShortTmp + "/box", StringComparison.Ordinal) == true);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_bubblewrap_plan_leaves_the_hook_folders_to_their_defaults()
     {
         var plan = Build(Req.WriteScope, SandboxMechanism.Bubblewrap);
@@ -58,6 +82,22 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Null(Env(plan, "AW_PROBE_DIR"));
         Assert.Null(Env(plan, "AW_DIGEST_DIR"));
     }
+
+    // Issue 6230: Claude Code makes its own temp folder under /tmp/claude-<uid> before each command, whatever TMPDIR says.
+    [Fact, Trait("Lane", "unit")]
+    public void A_seatbelt_plan_points_claude_codes_temp_folder_at_the_launchs_own()
+    {
+        var plan = Build(Req.WriteScope);
+
+        Assert.Equal(ShortTmp, Env(plan, "CLAUDE_CODE_TMPDIR"));
+        var exec = LaunchId.From("LCH-" + new string('e', 32));
+        var again = plan.ForExec(exec, "/home/owner/.agentic-workflow/sindri-app/workflow/areas/exec", "/run/user/1000/sindri/eeee").Value;
+        Assert.Equal(SandboxPaths.SeatbeltTemp(exec), Env(again, "CLAUDE_CODE_TMPDIR"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_bubblewrap_plan_leaves_claude_codes_temp_folder_alone() =>
+        Assert.Null(Env(Build(Req.WriteScope, SandboxMechanism.Bubblewrap), "CLAUDE_CODE_TMPDIR"));   // /tmp is the Step's own there
 
     [Fact, Trait("Lane", "unit")]
     public void A_seatbelt_plan_has_no_device_proc_run_or_net_entries()
@@ -76,6 +116,7 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Equal(PlanMountKind.PerLaunchDir, plan.Mounts.Last(m => m.Path == ShortTmp).Kind);
         Assert.DoesNotContain(plan.Mounts, m => string.Equals(m.Path, "/tmp", StringComparison.Ordinal));
         Assert.Equal(ShortTmp, Env(plan, "TMPDIR"));
+        Assert.Equal(ShortTmp + "/zsh", Env(plan, "TMPPREFIX"));
         Assert.Equal(ShortTmp + "/dotnet-home", Env(plan, "DOTNET_CLI_HOME"));
         Assert.Equal(ShortTmp + "/nuget-http", Env(plan, "NUGET_HTTP_CACHE_PATH"));
         Assert.Equal(ShortTmp + "/npm-logs", Env(plan, "npm_config_logs_dir"));
@@ -88,6 +129,7 @@ public sealed class SandboxPlanSeatbeltTests
         var plan = Build(Req.WriteScope, SandboxMechanism.Bubblewrap);
 
         Assert.Equal("/tmp", Env(plan, "TMPDIR"));
+        Assert.Equal("/tmp/zsh", Env(plan, "TMPPREFIX"));
         Assert.Equal(Req.Home, Env(plan, "HOME"));
     }
 
@@ -181,6 +223,15 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Equal(PlanMountKind.ReadOnly, current.Kind);
         Assert.Null(current.Source);
         Assert.Contains(plan.Mounts, m => m.Path == Req.CsBinDir && m.Kind == PlanMountKind.ReadOnly);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Only_a_seatbelt_plan_has_the_agents_files_folder()
+    {
+        var folder = Req.RunArea + "/agent-files";
+
+        Assert.Equal(PlanMountKind.ReadOnly, Assert.Single(Build(Req.WriteScope).Mounts, m => m.Path == folder).Kind);
+        Assert.DoesNotContain(Build(Req.WriteScope, SandboxMechanism.Bubblewrap).Mounts, m => m.Path == folder);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -318,6 +369,7 @@ public sealed class SandboxPlanSeatbeltTests
         var plan = Build(Req.WriteScope, SandboxMechanism.Bubblewrap);
 
         Assert.Equal("/tmp", Env(plan, "TMPDIR"));
+        Assert.Equal("/tmp/zsh", Env(plan, "TMPPREFIX"));
         Assert.Contains(plan.Mounts, m => m.Path == "/tmp" && m.Kind == PlanMountKind.ReadWrite && m.Source == RunTmp);
     }
 
@@ -337,5 +389,52 @@ public sealed class SandboxPlanSeatbeltTests
         Assert.Equal(StagedLogin, link.Source);
         Assert.True(IndexOf(plan, StagedLogin, PlanMountKind.ReadWrite) > IndexOf(plan, Req.SindriHome, PlanMountKind.Deny));
         Assert.Null(SeatbeltPlan.Check(plan, Req.RunArea, _session));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_codex_owner_copy_login_links_owner_entries_into_the_staged_login_directory_and_passes_seatbelt_check()
+    {
+        var launch = Req.WriteScope.Launch;
+        var stagedLogin = $"{Req.SindriHome}/launches/{launch.Value}/login";
+        const string CodexHome = Req.Home + "/.codex";
+        const string CodexRun = Req.Home + "/.codex-run";
+        var login = new Core.Sandbox.Credentials.PreparedLogin(
+            ModelLoginSource.OwnerCopy,
+            [
+                new Core.Sandbox.Credentials.LoginMount(CodexHome, CodexHome, MountMode.ReadOnly),
+                new Core.Sandbox.Credentials.LoginMount(stagedLogin, CodexRun, MountMode.ReadWrite),
+                new Core.Sandbox.Credentials.LoginMount(CodexHome + "/.DS_Store", CodexRun + "/.DS_Store", MountMode.ReadOnly),
+                new Core.Sandbox.Credentials.LoginMount(CodexHome + "/config.toml", CodexRun + "/config.toml", MountMode.ReadOnly),
+            ],
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["CODEX_HOME"] = CodexRun },
+            [CodexRun],
+            new Core.Sandbox.Credentials.LoginHandle(stagedLogin));
+        var plan = Build(Req.WriteScope with { Target = AgentId.From("codex"), Login = login });
+
+        Assert.Equal(stagedLogin, Env(plan, "CODEX_HOME"));
+        var dsStoreLink = Assert.Single(plan.Mounts, m => m.Kind == PlanMountKind.Link && m.Path == stagedLogin + "/.DS_Store");
+        Assert.Equal(CodexHome + "/.DS_Store", dsStoreLink.Source);
+        var configLink = Assert.Single(plan.Mounts, m => m.Kind == PlanMountKind.Link && m.Path == stagedLogin + "/config.toml");
+        Assert.Equal(CodexHome + "/config.toml", configLink.Source);
+        var stateHooks = Assert.Single(plan.Mounts, m => m.Path == Req.StateDir + "/hooks");
+        Assert.Equal(PlanMountKind.ReadOnly, stateHooks.Kind);
+        Assert.True(stateHooks.Optional);
+        Assert.True(IndexOf(plan, Req.StateDir + "/hooks", PlanMountKind.ReadOnly) > IndexOf(plan, Req.StateDir, PlanMountKind.Deny));
+        Assert.Contains($"(allow file-read* (subpath \"{Req.StateDir}/hooks\"))", SeatbeltProfile.Render(plan, Req.RunArea), StringComparison.Ordinal);
+        Assert.Null(SeatbeltPlan.Check(plan, Req.RunArea, _session, stagedLogin));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_link_inside_a_foreign_launch_login_directory_is_still_refused()
+    {
+        var stagedLogin = $"{Req.SindriHome}/launches/{Req.WriteScope.Launch.Value}/login";
+        var otherLogin = Req.SindriHome + "/launches/LCH-fedcba9876543210fedcba9876543210/login";
+        var plan = Build(Req.WriteScope);
+        var bad = plan with { Mounts = [.. plan.Mounts, new PlanMount(otherLogin + "/config.toml", PlanMountKind.Link, Req.Home + "/.codex/config.toml")] };
+
+        var error = SeatbeltPlan.Check(bad, Req.RunArea, _session, stagedLogin);
+
+        Assert.NotNull(error);
+        Assert.Equal(SindriErrors.LaunchSelfCheckFailed.Code, error.Code);
     }
 }

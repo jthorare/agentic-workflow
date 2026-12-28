@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// </summary>
 /// <param name="api">The API.</param>
 /// <param name="clock">For the age of an index.</param>
-internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvider clock) : ObservableObject
+internal sealed class CodeIndexCardViewModel(ISindriApi api, TimeProvider clock) : ObservableObject
 {
     private const int ShortSha = 7;
 
@@ -140,6 +140,11 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
     // and a build queued "build queued"; everything else is "ok". A repo with no health row (a server that predates it) is not a look.
     private static string WordOf(List<(CodeIndexRepoView Repo, CodeIndexHealthView? Health)> views)
     {
+        if (views.Count > 0 && views.TrueForAll(static v => Is(v, "off")))
+        {
+            return Labels.CodeIndexOff;
+        }
+
         if (views.Exists(static v => v.Health?.NeedsLook == true))
         {
             return Labels.CodeIndexNeedsLook;
@@ -165,9 +170,9 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
 
     private static bool One(string state, params string[] words) => words.Contains(state, StringComparer.Ordinal);
 
-    // stale, building, waiting, queued and unbuildable override the file state; the other health states are the file's own.
+    // stale, building, waiting, queued, unbuildable and off override the file state; the other health states are the file's own.
     private static string StateOf(CodeIndexRepoView repo, CodeIndexHealthView? health) =>
-        health is { } h && One(h.State, "stale", "building", "waiting", "queued", "unbuildable") ? h.State : repo.State;
+        health is { } h && One(h.State, "stale", "building", "waiting", "queued", "unbuildable", "off") ? h.State : repo.State;
 
     private string Line(CodeIndexRepoView repo, CodeIndexHealthView? health)
     {
@@ -222,8 +227,7 @@ internal sealed partial class CodeIndexCardViewModel(ISindriApi api, TimeProvide
         Labels.CodeIndexLayer(layer.Layer, layer.State, layer.Code, string.Equals(layer.Layer, "embeddings", StringComparison.Ordinal) ? health?.EmbeddingsPercent ?? Percent(layer) : Percent(layer));
 
     // The embeddings layer says "31 of 100 embedded"; that is the only percentage the status view carries.
-    [GeneratedRegex(@"^(?<done>\d+) of (?<all>\d+) embedded$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
-    private static partial Regex Embedded { get; }
+    private static Regex Embedded { get; } = new(@"^(?<done>\d+) of (?<all>\d+) embedded$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     private static int? Percent(CodeIndexLayerView layer)
     {

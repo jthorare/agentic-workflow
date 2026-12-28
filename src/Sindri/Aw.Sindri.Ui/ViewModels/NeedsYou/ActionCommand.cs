@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.NeedsYou;
 /// The row's primary action and an action the catalog lacks keep the row's served command. The app never invents a command or
 /// fills a placeholder it cannot resolve: that one stays as served and the action is marked "fill in".
 /// </summary>
-internal static partial class ActionCommand
+internal static class ActionCommand
 {
     /// <summary>The command to show for an action.</summary>
     /// <param name="catalogCli">The action's command in the catalog; empty when the catalog has no row for it.</param>
@@ -53,9 +53,7 @@ internal static partial class ActionCommand
         _ => null,
     };
 
-    [GeneratedRegex("<(?<word>[A-Za-z]+)>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Placeholder { get; }
+    private static Regex Placeholder { get; } = new("<(?<word>[A-Za-z]+)>", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
-    [GeneratedRegex(@"\[(?<body>[^\]]*)\]|<(?<word>[A-Za-z]+)>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Token { get; }
+    private static Regex Token { get; } = new(@"\[(?<body>[^\]]*)\]|<(?<word>[A-Za-z]+)>", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 }

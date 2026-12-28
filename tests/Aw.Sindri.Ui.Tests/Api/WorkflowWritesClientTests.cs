@@ -47,7 +47,7 @@ public sealed class WorkflowWritesClientTests
     {
         var canned = new Canned("""{"run":"morning-check@2:1","status":"started","reason":null}""");
 
-        var started = await Client(canned).StartWorkflowRevisionRun(_api, "morning-check", 2, Token);
+        var started = await Client(canned).StartWorkflowRevisionRun(_api, "morning-check", 2, payloadJson: null, Token);
 
         var sent = Assert.Single(canned.Seen);
         Assert.Equal(("POST", "/sindri/workflows/morning-check/runs", "{\"payload\":null,\"revision\":2}"), (sent.Method, sent.Path, sent.Body));
@@ -63,6 +63,20 @@ public sealed class WorkflowWritesClientTests
 
         Assert.Equal("SND-GRAPH-105", started.Error.Code);
         _ = Assert.Single(canned.Seen);
+    }
+
+    [Theory]
+    [InlineData(false, """{"fromNode":"build","continue":false}""")]
+    [InlineData(true, """{"fromNode":"build","continue":true}""")]
+    public async Task RerunWorkflowRun_posts_the_step_and_whether_to_continue_it(bool carryOn, string body)
+    {
+        var canned = new Canned("""{"run":"morning-check@1:4","status":"started","source":"morning-check@1:3","restored":[],"rerun":["build"]}""");
+
+        var started = await Client(canned).RerunWorkflowRun(_api, "morning-check@1:3", "build", carryOn, Token);
+
+        var sent = Assert.Single(canned.Seen);
+        Assert.Equal(("POST", body), (sent.Method, sent.Body));
+        Assert.Equal("morning-check@1:4", started.Value.Run);
     }
 
     [Fact]

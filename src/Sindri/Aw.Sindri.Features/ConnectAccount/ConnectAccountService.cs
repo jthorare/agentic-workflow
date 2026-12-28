@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Connections;
 namespace Aw.Sindri.Features.ConnectAccount;
 
 /// <summary>
-/// Connects one account of the accounts question (first-run spec decisions 13 and 14). The owner's: a caller without the per-start human token gets SND-AUTH-002. GitHub with a gh login points every GitHub reader at one entry,
+/// Connects one account of the accounts question (first-run spec decisions 13 and 14). For a person or an agent session (SND-AUTH-002 otherwise). GitHub with a gh login points every GitHub reader at one entry,
 /// `command:gh auth token` (decision 14): `review.credential`, and the `github:gh` connection the `github` index source reads first (`ConnectionCredentials`). No token is copied or stored. The first write creates the profile, and
 /// `setup.skipAccounts` is cleared. Linear, Slack and GitHub without a gh login are later slices of the accounts step.
 /// </summary>

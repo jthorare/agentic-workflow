@@ -6,7 +6,7 @@ namespace Aw.Sindri.Core.Reviews;
 [JsonConverter(typeof(JsonStringEnumConverter<ReviewCi>))]
 public enum ReviewCi
 {
-    /// <summary>No run on the head, or nothing known yet.</summary>
+    /// <summary>No run on the head.</summary>
     [JsonStringEnumMemberName("none")]
     None,
 
@@ -21,4 +21,12 @@ public enum ReviewCi
     /// <summary>A run on the head has not completed.</summary>
     [JsonStringEnumMemberName("running")]
     Running,
+
+    /// <summary>Nobody has read CI on the PR's head commit yet. Only a row says it; a stored summary never does.</summary>
+    [JsonStringEnumMemberName("notRead")]
+    NotRead,
+
+    /// <summary>No run on the head failed or still runs, and at least one was cancelled: that check ran nothing to the end, so the head neither failed nor passed (#6883).</summary>
+    [JsonStringEnumMemberName("cancelled")]
+    Cancelled,
 }

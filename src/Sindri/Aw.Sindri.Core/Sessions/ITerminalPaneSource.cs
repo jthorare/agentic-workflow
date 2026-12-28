@@ -5,7 +5,7 @@ namespace Aw.Sindri.Core.Sessions;
 
 /// <summary>
 /// Serve's side of the pane seam (agents spec §15.7, way C): it produces the frames of one pane and takes keys, paste and size in.
-/// The adapter polls 'tmux capture-pane' and types with 'send-keys', both through <see cref="TmuxAllowlist"/>. It never logs a frame or a key.
+/// The adapter reads with 'tmux capture-pane' and types with 'send-keys', over a control client when it has one, all through <see cref="TmuxAllowlist"/>. It never logs a frame or a key.
 /// </summary>
 public interface ITerminalPaneSource
 {

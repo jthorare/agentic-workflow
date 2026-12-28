@@ -140,6 +140,21 @@ public sealed class GetReviewPageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_header_links_the_issue_keys_the_title_and_the_branch_name_next_to_the_records_own()
+    {
+        await Approve();
+        _pull.Title = "ENG-12 add retry budget";
+        var pull = _forge.Add(new PullRepo("github.com", "acme", "api"), 2072, "joi/ops-7-fix-queue", Head);
+        pull.Title = "ENG-12 add retry budget";
+        pull.Author = "sam-dev";
+        _ = _store.With(new ReviewPageStored(Title: null, Author: null, Draft: false, Url: null, UpdatedAt: null, ["WEB-1"], new ReviewPageLibraryFacts(Error: null, [], Doc: null, [], [], Hidden: 0), ["ENG", "OPS"]));
+
+        var page = await Read(number: 2072);
+
+        Assert.Equal(["WEB-1", "ENG-12", "OPS-7"], page.Value.Pr.Issues.Select(i => i.Key), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task A_credential_that_posts_as_the_author_makes_the_pr_one_a_fix_thread_can_be_posted_on()
     {
         await Approve();
@@ -177,6 +192,76 @@ public sealed class GetReviewPageServiceTests : IDisposable
 
         Assert.Null(page.Moving);
         Assert.Equal(new string('2', 40), page.Pr.Head.Sha);
+    }
+
+    private ValueTask<Result<ReviewPageModel>> ReadCached() => _service.Handle(new GetReviewPageRequest("acme", "api", 2071) { Cached = true }, Token);
+
+    [Fact]
+    public async Task A_cached_ask_answers_the_cached_page_without_a_forge_call_and_says_a_newer_read_follows()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        var calls = _forge.Calls.Count;
+        _h.Clock.Advance(TimeSpan.FromMinutes(14));
+
+        var page = (await ReadCached()).Value;
+
+        Assert.Equal(calls, _forge.Calls.Count);
+        Assert.Equal(("as of 00:00, reading a newer copy", KnownInstants.Epoch, Head), (page.Offline?.Text, page.Offline?.CachedAt, page.Pr.Head.Sha));
+    }
+
+    [Fact]
+    public async Task A_cached_ask_with_nothing_cached_reads_the_forge()
+    {
+        await Approve();
+
+        var page = (await ReadCached()).Value;
+
+        Assert.NotEmpty(_forge.Calls);
+        Assert.Null(page.Offline);
+    }
+
+    [Fact]
+    public async Task A_cached_ask_from_a_caller_with_fewer_docs_reads_the_forge_and_not_the_cache()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        var calls = _forge.Calls.Count;
+        _store.FullAudience = false;
+
+        var page = (await ReadCached()).Value;
+
+        Assert.True(_forge.Calls.Count > calls);
+        Assert.Null(page.Offline);
+    }
+
+    [Fact]
+    public async Task An_unreachable_forge_gives_a_caller_with_fewer_docs_no_cached_page()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        _forge.GetFailure = SindriErrors.ForgeUnavailable.With("github can't be reached");
+        _store.FullAudience = false;
+
+        var error = (await Read()).Error;
+
+        Assert.Equal(SindriErrors.ReviewOfflineUncached.Code, error.Code);
+    }
+
+    [Fact]
+    public async Task A_read_by_a_caller_with_fewer_docs_leaves_the_owners_cached_page()
+    {
+        await Approve();
+        _ = (await Read()).Value;
+        _h.Clock.Advance(TimeSpan.FromMinutes(5));
+        _store.FullAudience = false;
+        _ = (await Read()).Value;
+        _store.FullAudience = true;
+        _forge.GetFailure = SindriErrors.ForgeUnavailable.With("github can't be reached");
+
+        var page = (await Read()).Value;
+
+        Assert.Equal(KnownInstants.Epoch, page.Offline?.CachedAt);
     }
 
     [Fact]

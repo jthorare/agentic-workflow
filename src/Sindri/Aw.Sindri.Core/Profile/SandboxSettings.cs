@@ -12,6 +12,7 @@ namespace Aw.Sindri.Core.Profile;
 /// <param name="Credentials">GitHub credentials for Steps.</param>
 /// <param name="Login">The model credential source (SB18).</param>
 /// <param name="Attended">Settings for sessions the owner opens (§3.9).</param>
+/// <param name="Mode">Whether launches are confined ('enforce', default) or run unconfined on the host ('off').</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SandboxSettings(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SandboxLimits? Limits = null,
@@ -21,4 +22,5 @@ public sealed record SandboxSettings(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InnerSandbox? Inner = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SandboxCredentials? Credentials = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SandboxLogin? Login = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SandboxAttended? Attended = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SandboxAttended? Attended = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SandboxMode? Mode = null);

@@ -11,8 +11,8 @@ internal static class DriverRuntime
 
     /// <summary>Starts the server and publishes the driver directory; a second call does nothing.</summary>
     /// <param name="directory">AW_UI_DRIVER_DIR, or null for a new folder in the temp directory.</param>
-    /// <param name="window">The window to drive, asked for at each call (the app's window may open after this runs).</param>
-    internal static void Start(string? directory, Func<Window?> window)
+    /// <param name="window">The window (or a phone's screen) to drive, asked for at each call (the app's window may open after this runs).</param>
+    internal static void Start(string? directory, Func<TopLevel?> window)
     {
         lock (_gate)
         {

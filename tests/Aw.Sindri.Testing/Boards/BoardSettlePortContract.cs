@@ -56,7 +56,7 @@ public abstract class BoardSettlePortContract
     [Fact]
     public Task A_hands_off_card_is_snd_board_003() => Refused(new BoardSettleCase(HandsOff: true), SindriErrors.CardHandsOff.Code);
 
-    /// <summary>The stored PR record decides.</summary>
+    /// <summary>A PR that closed without a merge settles nothing.</summary>
     /// <returns>The test.</returns>
     [Fact]
     public Task A_card_whose_pr_is_not_merged_is_snd_graph_102() => Refused(new BoardSettleCase(Merged: false), SindriErrors.GraphBlockFailed.Code);
@@ -64,7 +64,17 @@ public abstract class BoardSettlePortContract
     /// <summary>REQ-10: never forced.</summary>
     /// <returns>The test.</returns>
     [Fact]
-    public Task A_dirty_worktree_is_snd_wt_004() => Refused(new BoardSettleCase(Dirty: true), SindriErrors.WorktreeDirty.Code);
+    public async Task A_dirty_worktree_stays_and_is_named_and_the_card_moves()
+    {
+        var f = await Create(new BoardSettleCase(Dirty: true));
+
+        var settled = await f.Port.Settle(f.Run, f.Card, Token);
+
+        Expect.True(settled.IsSuccess);
+        Expect.Equal(f.LastColumn, settled.Value.Column);
+        Expect.Equal(0, settled.Value.Removed.Count);
+        _ = Expect.Only(settled.Value.Kept);
+    }
 
     /// <summary>A card nobody recorded.</summary>
     /// <returns>The test.</returns>

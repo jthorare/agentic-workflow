@@ -9,10 +9,15 @@
 # stays correct either way.
 set -euo pipefail
 
+# shellcheck source=merge-hook.sh
+source "$(dirname "${BASH_SOURCE[0]}")/merge-hook.sh"
+
 apply_profile() {
   local settings_file="$1" profile_file="$2" manifest_file="$3"
-  [ -f "$settings_file" ] || echo '{}' > "$settings_file"
-  [ -f "$manifest_file" ] || echo '{}' > "$manifest_file"
+  aw_seed_config "$settings_file" || return 1
+  aw_seed_config "$manifest_file" || return 1
+  aw_json_object "$settings_file" || { echo "apply-profile: $settings_file is not one JSON object; left it alone. Fix it, then run setup again" >&2; return 1; }
+  aw_json_object "$manifest_file" || { echo "apply-profile: $manifest_file is not one JSON object; left it alone. Fix it, then run setup again" >&2; return 1; }
 
   local keys
   keys="$(jq -r '.skillOverrides // {} | keys[]' "$profile_file")"
@@ -35,6 +40,15 @@ apply_profile() {
     fi
   done <<< "$keys"
 
-  echo "$tmp_settings" > "$settings_file"
-  echo "$tmp_manifest" > "$manifest_file"
+  local next rc=0
+  next="$(mktemp)" || return 1
+  echo "$tmp_settings" > "$next"
+  aw_replace_json "$settings_file" "$next" || rc=1
+  # the manifest records what was written, so it changes only when the settings did
+  if [ "$rc" = 0 ]; then
+    echo "$tmp_manifest" > "$next"
+    aw_replace_json "$manifest_file" "$next" || rc=1
+  fi
+  rm -f "$next"
+  return "$rc"
 }

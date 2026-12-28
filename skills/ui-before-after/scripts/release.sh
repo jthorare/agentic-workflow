@@ -6,7 +6,8 @@
 set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-WEB_APP_ROOT="${WEB_APP_ROOT:-$HOME/work/web-app}"
+. "$HERE/lib/paths.sh"
+WEB_APP_ROOT="$(ui_ba_web_app_root)"
 STACK="${UI_BEFORE_AFTER_STACK:-bash $HERE/stack.sh}"
 LEASE="${UI_BEFORE_AFTER_LEASE:-bash $HERE/lease.sh}"
 

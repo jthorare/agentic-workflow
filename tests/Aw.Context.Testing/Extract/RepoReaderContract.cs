@@ -263,6 +263,22 @@ public abstract class RepoReaderContract
         Expect.That(noRepo.Error.Code == "SND-CONTEXT-048" && noCommit.Error.Code == "SND-CONTEXT-048", test, $"codes were {noRepo.Error.Code}, {noCommit.Error.Code}");
     }
 
+    /// <summary>Each path is handed over once, in the order asked and cut to the limit; one that can't be read is handed over as null and doesn't stop the others.</summary>
+    /// <returns>The test.</returns>
+    [Fact]
+    public async Task ReadEach_hands_over_every_path_in_order_and_null_for_one_it_cannot_read()
+    {
+        const string test = nameof(ReadEach_hands_over_every_path_in_order_and_null_for_one_it_cannot_read);
+        var reader = CreateReader(out var repo, out var commit);
+        string[] paths = ["src/missing.ts", "README.md", ".env", "docs/guide.md", "../README.md", "README.md", "src/commands"];
+        var taken = new List<(string Path, string? Text)>();
+
+        _ = Expect.Ok(await reader.ReadEach(repo, commit, paths, new FileTake(6, (path, text) => taken.Add((path, text))), None), test);
+
+        Expect.That(taken.Select(t => t.Path).SequenceEqual(paths, StringComparer.Ordinal), test, $"handed over {string.Join(", ", taken.Select(t => t.Path))}");
+        Expect.That(taken.Select(t => t.Text).SequenceEqual([null, "# Spli", null, "Guide\n", null, "# Spli", null], StringComparer.Ordinal), test, $"texts were {string.Join(" | ", taken.Select(t => t.Text ?? "null"))}");
+    }
+
     /// <summary>A reader with a repo that holds the history of <see cref="ChangeWorld"/>.</summary>
     /// <param name="repo">The repo.</param>
     /// <param name="world">The commits and what they changed.</param>

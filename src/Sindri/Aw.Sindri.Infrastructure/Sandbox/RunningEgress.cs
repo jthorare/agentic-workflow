@@ -7,6 +7,7 @@ internal sealed class RunningEgress : IAsyncDisposable
     private static readonly TimeSpan _warnEvery = TimeSpan.FromMinutes(1);
     private readonly EgressListener _proxy;
     private readonly EgressListener? _sindri;
+    internal EgressListener? Inference { get; init; }
     private readonly CancellationTokenSource _stopFlushing = new();
     private readonly Task _flushing;
     private readonly Action<string> _warn;
@@ -52,9 +53,13 @@ internal sealed class RunningEgress : IAsyncDisposable
             await _stopFlushing.CancelAsync().ConfigureAwait(false);
             await _flushing.ConfigureAwait(false);
         }
+        catch (OperationCanceledException)
+        {
+            // Dispose came before the loop got a thread. Cleanup writes the last state, so nothing is lost.
+        }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            // The loop never started before dispose, or a warning callback threw; cleanup still runs and dispose does not throw.
+            // The loop ended on a fault, or a warning callback threw; cleanup still runs and dispose does not throw.
             _warn("egress: the flush loop ended with " + e.GetType().Name);
         }
         finally
@@ -67,6 +72,11 @@ internal sealed class RunningEgress : IAsyncDisposable
     {
         // Every step runs and none throws: a cleanup problem must not replace the agent's real outcome.
         await Safely(() => _proxy.DisposeAsync().AsTask(), "stopping the proxy listener").ConfigureAwait(false);
+        if (Inference is { } inference)
+        {
+            await Safely(() => inference.DisposeAsync().AsTask(), "stopping the inference listener").ConfigureAwait(false);
+        }
+
         if (_sindri is { } sindri)
         {
             await Safely(() => sindri.DisposeAsync().AsTask(), "stopping the Sindri listener").ConfigureAwait(false);

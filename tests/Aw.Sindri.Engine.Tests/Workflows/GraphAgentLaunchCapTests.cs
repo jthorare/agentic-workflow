@@ -1,9 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Infrastructure.Workflows;
 using Temporalio.Common;
-using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -84,9 +82,9 @@ public sealed class GraphAgentLaunchCapTests
 
         var handle = rig.Client.GetWorkflowHandle(run.Value);
         var recorded = await handle.FetchHistoryAsync();
-        _ = await rig.Cancel(run, whenParked: false);
+        _ = await rig.Cancel(run);   // why: parked in a back-off timer, so no timer fires while the cancel is answered (issue 7008)
 
-        var replayer = new WorkflowReplayer(new WorkflowReplayerOptions().AddWorkflow<GraphWorkflow>());
+        var replayer = GraphReplay.Replayer();
         var result = await replayer.ReplayWorkflowAsync(WithCap(recorded, 3), throwOnReplayFailure: false, TestContext.Current.CancellationToken);
 
         Assert.Null(result.ReplayFailure);

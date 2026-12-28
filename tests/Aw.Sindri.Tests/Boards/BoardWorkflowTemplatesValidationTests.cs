@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
+using Aw.Sindri.Core.Graph.Expressions;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
@@ -89,22 +91,80 @@ public sealed class BoardWorkflowTemplatesValidationTests : IDisposable
         Assert.Equal(2, bug.Nodes.Count(static n => HasConfig(n, "run_skill", "skill", "address-review")));
         Assert.Contains(bug.Nodes, static n => string.Equals(n.Type, "ask_owner", StringComparison.Ordinal));
         Assert.Contains(bug.Nodes, static n => HasConfig(n, "linear_move_state", "state", "In Review"));
+        Assert.Equal(1, ReportVersionOf(bug, "bug_fix"));
     }
 
     [Fact, Trait("Lane", "unit")]
     public void Board_templates_bind_card_and_pr_lookups_to_matching_trigger_shapes()
     {
         var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
-        var settle = LoadSpec(Path.Combine(templateDir, "pr-auto-settle.yaml"));
-        Assert.Contains(settle.Nodes, static n => HasConfig(n, "board_card", "pr", "{{pr_merged.repo}}#{{pr_merged.number}}"));
-        Assert.Contains(settle.Nodes, static n => HasConfig(n, "board_settle", "cardId", "{{read_card.cardId}}"));
-        Assert.Contains(settle.Nodes, static n => HasConfig(n, "linear_move_state", "state", "Done"));
-
         var idea = LoadSpec(Path.Combine(templateDir, "idea-to-pr.yaml"));
         Assert.Contains(idea.Nodes, static n => HasConfig(n, "board_card", "cardId", "{{trigger.payload.cardId}}"));
+        Assert.Equal(1, ReportVersionOf(idea, "ship_pr"));
 
         var core = LoadSpec(Path.Combine(templateDir, "pr-babysitter-core.yaml"));
         Assert.Contains(core.Nodes, static n => HasConfig(n, "board_card", "pr", "{{called.payload.repo}}#{{called.payload.prNumber}}"));
+    }
+
+    private static int? ReportVersionOf(GraphSpec spec, string node) =>
+        spec.Nodes.Single(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal)).Config["reportVersion"]?.GetValue<int>();
+
+    // why: most merged pull requests have no card, and a card may have no Linear issue: neither may fail the run (issue 5849)
+    [Fact, Trait("Lane", "unit")]
+    public void Auto_settle_succeeds_for_a_merge_with_no_card_and_moves_only_a_card_that_has_an_issue()
+    {
+        var spec = LoadSpec(Path.Combine(_root, "templates", "workflows", "boards", "pr-auto-settle.yaml"));
+
+        // board_card fails on a pull request no card holds, so the card is looked up by board_settle, which answers with an empty id
+        Assert.Contains(spec.Nodes, static n => HasConfig(n, "board_settle", "cardId", "{{pr_merged.repo}}#{{pr_merged.number}}"));
+        Assert.DoesNotContain(spec.Nodes, static n => n.Config.ContainsKey("pr") && string.Equals(n.Type, "board_card", StringComparison.Ordinal));
+        Assert.Equal(["settle_card", "has_card", "read_card", "has_issue", "partial_fix", "fully_fixed", "move_done"], Chain(spec, "settle_card"));
+        Assert.False(Holds(spec, "has_card", "settle_card.cardId", value: string.Empty));
+        Assert.True(Holds(spec, "has_card", "settle_card.cardId", "crd-1"));
+        Assert.False(Holds(spec, "has_issue", "read_card.issueKey", value: null));
+        Assert.True(Holds(spec, "has_issue", "read_card.issueKey", "ENG-12"));
+
+        // a move that fails for a card with an issue is a real failure
+        Assert.Null(spec.Nodes.Single(static n => n.Id.Value == "move_done").OnFailure);
+    }
+
+    // why: merging the pull request of a fix the judge called partial must not close its issue (issue 5960)
+    [Fact, Trait("Lane", "unit")]
+    public void A_partial_fix_is_marked_on_its_card_and_auto_settle_leaves_its_issue_open()
+    {
+        var templateDir = Path.Combine(_root, "templates", "workflows", "boards");
+        var bug = LoadSpec(Path.Combine(templateDir, "bug-to-pr.yaml"));
+        var settle = LoadSpec(Path.Combine(templateDir, "pr-auto-settle.yaml"));
+
+        var mark = Assert.Single(bug.Nodes, static n => HasConfig(n, "board_card_link", "reference", "{{bug_fix.pr}}#not-proven"));
+        Assert.Equal("evidence", mark.Config["kind"]?.GetValue<string>());
+        Assert.Contains(bug.Edges, e => e.From.Value == "bug_fix" && e.To.Value == mark.Id.Value && string.Equals(e.Output, "partial", StringComparison.Ordinal));
+        Assert.DoesNotContain(bug.Edges, static e => e.From.Value == "bug_fix" && e.Output is null);
+        Assert.Contains(bug.Edges, static e => e.From.Value == "bug_fix" && e.To.Value == "bug_unresolved" && string.Equals(e.Output, "unresolved", StringComparison.Ordinal));
+
+        var when = settle.Nodes.Single(static n => n.Id.Value == "fully_fixed").Config["when"]!.GetValue<string>();
+        Assert.True(ConditionExpression.TryParse(when, out var expression, out var error), error);
+        Assert.False(expression!.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(value: true) : null));
+        Assert.True(expression.Evaluate(static name => name == "partial_fix.result" ? JsonValue.Create(value: false) : null));
+        Assert.Contains("#not-proven", settle.Nodes.Single(static n => n.Id.Value == "partial_fix").Config["code"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    private static List<string> Chain(GraphSpec spec, string from)
+    {
+        List<string> walked = [from];
+        while (spec.Edges.SingleOrDefault(e => string.Equals(e.From.Value, walked[^1], StringComparison.Ordinal) && (e.Output is null || string.Equals(e.Output, "true", StringComparison.Ordinal))) is { } next)
+        {
+            walked.Add(next.To.Value);
+        }
+
+        return walked;
+    }
+
+    private static bool Holds(GraphSpec spec, string node, string reference, string? value)
+    {
+        var text = spec.Nodes.Single(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal)).Config["when"]!.GetValue<string>();
+        Assert.True(ConditionExpression.TryParse(text, out var expression, out var error), error);
+        return expression!.Evaluate(name => string.Equals(name, reference, StringComparison.Ordinal) && value is not null ? JsonValue.Create(value) : null);
     }
 
     private static bool HasConfig(GraphNode node, string type, string key, string value) =>

@@ -27,19 +27,6 @@ public sealed class SaveLinearConnectionServiceTests
     private static SaveLinearConnectionRequest Read(params string[] teams) => new("read", ReadKey, teams);
 
     [Fact]
-    public async Task A_session_is_refused_SND_AUTH_002_and_nothing_is_asked_or_stored()
-    {
-        using var entered = _slice.Callers.Enter(A.Caller().Build());
-
-        var result = await Service().Handle(Read("ENG"), Token);
-
-        Expect.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Expect.Equal(LinearConnectionRules.ChangeRefusal, result.Error.Message);
-        Assert.Empty(_checks.Asked);
-        Assert.Empty(_store.ReadSaves);
-    }
-
-    [Fact]
     public async Task A_read_save_with_no_team_is_SND_LINEAR_003_and_nothing_is_stored()
     {
         using var entered = Owner();

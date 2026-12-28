@@ -56,7 +56,8 @@ internal static partial class BoardTools
             return SindriErrors.InvalidInput.With("a PR is named owner/name#42");
         }
 
-        return new UpsertBoardCardRequest(board.Value, title.Value, linearIssue.Value, issueKey.Value, workspace.Value, localKey.Value, column.Value, pr.Value);
+        // why: an agent has an issue's key, not its id (issue 6102): a title that is only a key or a link brings that issue in, as in a board's add box
+        return new UpsertBoardCardRequest(board.Value, title.Value, linearIssue.Value, issueKey.Value, workspace.Value, localKey.Value, column.Value, pr.Value) { TitleMayNameIssue = source.Value is null };
     }
 
     private static async ValueTask<CallToolResult> CallCardLink(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
@@ -80,6 +81,28 @@ internal static partial class BoardTools
         var linked = await services.GetRequiredService<IService<LinkBoardCardRequest, BoardCardResponse>>()
             .Handle(new LinkBoardCardRequest(card.Value, target.Value.Kind, target.Value.Reference, primary.Value == true, from.Value, version.Value), ct).ConfigureAwait(false);
         return await CardResult(services, linked, ct).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<CallToolResult> CallCardFinish(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(CardFinish, arguments, "skill", "outcome", "note");
+        var skill = McpArguments.RequiredString(CardFinish, arguments, "skill", "review");
+        var outcome = McpArguments.RequiredString(CardFinish, arguments, "outcome", "done");
+        var note = McpArguments.OptionalString(CardFinish, arguments, "note");
+        if ((refused ?? McpArguments.Failed(skill) ?? McpArguments.Failed(outcome) ?? McpArguments.Failed(note)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        ColumnReport? report = outcome.Value switch { "done" => ColumnReport.Done, "blocked" => ColumnReport.Blocked, "needs-answer" => ColumnReport.NeedsAnswer, _ => null };
+        if (report is not { } said)
+        {
+            return McpResults.Failure(services, ContextErrors.McpArgumentsInvalid.With($"{CardFinish}: outcome is done, blocked or needs-answer"));
+        }
+
+        var finished = await services.GetRequiredService<IService<FinishColumnSkillRequest, FinishColumnSkillResponse>>()
+            .Handle(new FinishColumnSkillRequest(skill.Value, said, note.Value), ct).ConfigureAwait(false);
+        return McpResults.From(services, finished, static r => r.Line);
     }
 
     private static async ValueTask<CallToolResult> CallCardMove(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
@@ -113,6 +136,22 @@ internal static partial class BoardTools
         var reopened = await services.GetRequiredService<IService<ReopenBoardCardRequest, BoardCardResponse>>()
             .Handle(new ReopenBoardCardRequest(card.Value, reason.Value, revertPr.Value, version.Value), ct).ConfigureAwait(false);
         return await CardResult(services, reopened, ct).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<CallToolResult> CallCardRemove(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
+    {
+        var refused = McpArguments.Only(CardRemove, arguments, "card", "restore", "version");
+        var card = McpArguments.RequiredString(CardRemove, arguments, "card", "crd_0123456789abcdef");
+        var restore = McpArguments.OptionalBool(CardRemove, arguments, "restore");
+        var version = McpArguments.OptionalLong(CardRemove, arguments, "version", min: 1);
+        if ((refused ?? McpArguments.Failed(card) ?? McpArguments.Failed(restore) ?? McpArguments.Failed(version)) is { } error)
+        {
+            return McpResults.Failure(services, error);
+        }
+
+        var written = await services.GetRequiredService<IService<ArchiveBoardCardRequest, BoardCardResponse>>()
+            .Handle(new ArchiveBoardCardRequest(card.Value, restore.Value != true, version.Value), ct).ConfigureAwait(false);
+        return await CardResult(services, written, ct).ConfigureAwait(false);
     }
 
     private static async ValueTask<CallToolResult> CallCardHandsOff(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
@@ -206,6 +245,7 @@ internal static partial class BoardTools
         return McpResults.From(services, result, CardSummary, FencePlan.BoardCard);
     }
 
-    private static string CardSummary(BoardCardResponse r) =>
-        string.Create(CultureInfo.InvariantCulture, $"{(r.Changed ? "wrote" : "unchanged")} card {r.Card.Id.Value} ({r.Card.Column}, v{r.Card.Version})");
+    private static string CardSummary(BoardCardResponse r) => r is { Changed: false, Card.Removed: true }
+        ? $"card {r.Card.Id.Value} was removed from its board and stays removed (board_card_remove with restore true puts it back)"
+        : string.Create(CultureInfo.InvariantCulture, $"{(r.Changed ? "wrote" : "unchanged")} card {r.Card.Id.Value} ({r.Card.Column}, v{r.Card.Version})");
 }

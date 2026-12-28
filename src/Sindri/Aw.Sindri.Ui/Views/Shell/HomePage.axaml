@@ -96,13 +96,13 @@
             <Border Classes="phead" Classes.empty="{Binding NeedsYou.EmptyLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <TextBlock x:Name="NeedsYouHeading" Classes="section-title" Classes.region-focus="{Binding IsNeedsYouFocused}" Text="{Binding Text.NeedsYouPanel}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Text.NeedsYouPanel}" />
-                <!-- Give the status its own flexible cell so long sentences wrap before the Undo and Mark all seen actions. -->
+                <!-- Give the status its own flexible cell so long sentences wrap before the Undo and Mark all read actions. -->
                 <Panel Grid.Column="1" IsVisible="{Binding NeedsYou.EmptyLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                   <TextBlock x:Name="NeedsYouEmpty" Classes="caption subtle" Text="{Binding NeedsYou.EmptyLine}" Margin="24,0,8,0" TextAlignment="Left"
                              VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="{Binding NeedsYou.EmptyLine}" />
                 </Panel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                  <!-- B2: "N marked seen · Undo" for 5 min after Mark all seen; the Undo button is a plain tab stop, and its words are spoken once by NeedsYouSeenLive. -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <!-- B2: "N marked read · Undo" for 5 min after Mark all read; the Undo button is a plain tab stop, and its words are spoken once by NeedsYouSeenLive. -->
                   <StackPanel x:Name="NeedsYouUndo" Orientation="Horizontal" Spacing="8" IsVisible="{Binding NeedsYou.Seen.UndoOffered}" VerticalAlignment="Center">
                     <TextBlock x:Name="NeedsYouUndoText" Classes="caption subtle" Text="{Binding NeedsYou.Seen.UndoText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                     <TextBlock Classes="caption subtle" Text="·" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
@@ -110,7 +110,7 @@
                       <TextBlock Classes="caption" Text="{Binding Text.Undo}" />
                     </Button>
                   </StackPanel>
-                  <Button x:Name="MarkAllSeen" Classes="copy" Click="OnMarkAllSeen" IsVisible="{Binding !NeedsYou.IsEmpty}"
+                  <Button x:Name="MarkAllSeen" Classes="copy" Click="OnMarkAllSeen" IsVisible="{Binding NeedsYou.HasNewRows}"
                           AutomationProperties.Name="{Binding Text.MarkAllSeen}">
                     <TextBlock Classes="caption" Text="{Binding Text.MarkAllSeen}" />
                   </Button>
@@ -129,10 +129,16 @@
                     AutomationProperties.Name="{Binding NeedsYou.HeldText}">
               <TextBlock Classes="caption" Text="{Binding NeedsYou.HeldText}" />
             </Button>
-            <ItemsControl x:Name="NeedsYouRows" ItemsSource="{Binding NeedsYou.Rows}">
+            <ItemsControl x:Name="NeedsYouRows" ItemsSource="{Binding NeedsYou.Rows}" ctl:RowKeys.Enabled="True">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="nyvm:NeedsYouRowViewModel">
-                  <nyv:NeedsYouRow />
+                  <StackPanel>
+                    <!-- The heading takes over the line above its first row (Border.needs-you-row.headed drops its own), so it reads as the top of its group (#6592). -->
+                    <Border x:Name="NeedsYouGroupHead" Padding="24,8,24,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Hairline}" IsVisible="{Binding HasGroupHeading}">
+                      <TextBlock Classes="caption subtle" Text="{Binding GroupHeading}" />
+                    </Border>
+                    <nyv:NeedsYouRow />
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -151,6 +157,43 @@
             <Button x:Name="NeedsYouShowAll" HorizontalAlignment="Left" Classes="copy" Click="OnShowAllNeedsYou" IsVisible="{Binding NeedsYou.HasOverflow}"
                     AutomationProperties.Name="{Binding NeedsYou.OverflowText}" Margin="16,8">
               <TextBlock Classes="caption" Text="{Binding NeedsYou.OverflowText}" />
+            </Button>
+          </StackPanel>
+        </Border>
+
+        <!-- Plain notices (issue 5814): nothing to answer, so they sit under Needs you, are not counted, and go together. -->
+        <Border x:Name="NoticesPanel" Classes="panel" ClipToBounds="True" IsVisible="{Binding Notices.HasAny}" AutomationProperties.Name="{Binding Notices.Heading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+          <StackPanel>
+            <Border Classes="phead">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="NoticesHeading" Classes="section-title" Text="{Binding Notices.Heading}" VerticalAlignment="Center" />
+                <Button x:Name="ClearAllNotices" Grid.Column="1" Classes="copy" Click="OnClearAllNotices" IsEnabled="{Binding Notices.CanClear}" AutomationProperties.Name="{Binding Notices.ClearAllText}">
+                  <TextBlock Classes="caption" Text="{Binding Notices.ClearAllText}" />
+                </Button>
+              </Grid>
+            </Border>
+            <TextBlock x:Name="NoticesProblem" Classes="caption" Text="{Binding Notices.Problem}" IsVisible="{Binding Notices.HasProblem}" TextWrapping="Wrap" Margin="24,8" />
+            <ItemsControl x:Name="NoticeRows" ItemsSource="{Binding Notices.Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="nyvm:NoticeRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" Margin="24,6">
+                    <StackPanel Spacing="2">
+                      <Button Classes="row-title" Click="OnOpenNotice" AutomationProperties.Name="{Binding Title}">
+                        <TextBlock Classes="body" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                      </Button>
+                      <TextBlock x:Name="NoticeWorkflow" Classes="caption subtle" Text="{Binding Workflow}" IsVisible="{Binding HasWorkflow}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="caption subtle" Text="{Binding Reason}" IsVisible="{Binding HasReason}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding Age}" VerticalAlignment="Center" Margin="8,0" />
+                    <Button Grid.Column="2" Classes="copy" Click="OnDismissNotice" VerticalAlignment="Center" AutomationProperties.Name="{Binding DismissName}">
+                      <TextBlock Classes="caption" Text="{Binding $parent[ItemsControl].((shell:ShellViewModel)DataContext).Notices.DismissText}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="NoticesShowAll" HorizontalAlignment="Left" Classes="copy" Click="OnShowAllNotices" IsVisible="{Binding Notices.HasOverflow}" AutomationProperties.Name="{Binding Notices.OverflowText}" Margin="16,8">
+              <TextBlock Classes="caption" Text="{Binding Notices.OverflowText}" />
             </Button>
           </StackPanel>
         </Border>
@@ -198,13 +241,32 @@
                       AutomationProperties.Name="{Binding Queue.ShowAllRunning}" Margin="16,8">
                 <TextBlock Classes="caption" Text="{Binding Queue.ShowAllRunning}" />
               </Button>
-              <ItemsControl VerticalAlignment="Top" x:Name="RunningRows" ItemsSource="{Binding Queue.RunningRows}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="queue:ItemRowViewModel">
-                    <rows:CompactItemRow />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <StackPanel VerticalAlignment="Top">
+                <ItemsControl x:Name="RunningRows" ItemsSource="{Binding Queue.RunningRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="queue:ItemRowViewModel">
+                      <rows:CompactItemRow />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <!-- A workflow run under way is no queue item, so it has its own row (#6180). -->
+                <ItemsControl x:Name="RunningRuns" ItemsSource="{Binding Queue.RunRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="queue:HomeRunViewModel">
+                      <!-- Drawn as the item rows are (#6592). The row is the focus stop; the name is a click target only, as on the Workflows page. -->
+                      <Border x:Name="HomeRunRow" Classes="item-row clickable" Focusable="True" KeyDown="OnRunRowKey" PointerReleased="OnRunRowReleased"
+                              AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="ListItem">
+                        <StackPanel Margin="0,8" VerticalAlignment="Center">
+                          <Button Classes="row-title" Focusable="False" Click="OnOpenRun" AutomationProperties.Name="{Binding AccessibleName}">
+                            <TextBlock Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                          </Button>
+                          <TextBlock Classes="caption subtle" Text="{Binding Meta}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </DockPanel>
           </Border>
           <Border x:Name="QueuedPanel" Grid.Row="2" Classes="panel" ClipToBounds="True" AutomationProperties.Name="{Binding Text.QueuedPanel}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
@@ -268,7 +330,7 @@
             <DataTemplate x:DataType="vm:HealthCell">
               <Border Classes="cell">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                  <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" />
                   <TextBlock Classes="caption subtle" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   <TextBlock Classes="caption" Classes.attention="{Binding IsAttention}" Text="{Binding Value}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </StackPanel>

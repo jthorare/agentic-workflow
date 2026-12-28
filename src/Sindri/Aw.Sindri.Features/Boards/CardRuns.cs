@@ -1,48 +1,90 @@
+using System.Collections.Frozen;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Puts on each card of a board its latest live workflow run from the workflow-runs view, plus its live launch tmux session and owner-waiting prompt when a skill session sits waiting for an answer.</summary>
-internal static class CardRuns
+internal static partial class CardRuns
 {
-    /// <summary>Joins the latest live workflow run (and any live launch session / owner-waiting question) onto each card whose id appears in a run's trigger payload.</summary>
+    private static readonly TimeSpan _lockWaitFresh = TimeSpan.FromSeconds(30);
+
+    /// <summary>Joins the latest live workflow run (and any live launch session / owner-waiting question / step progress / heartbeat) onto each card whose id appears in a run's trigger payload.</summary>
     /// <param name="board">The composed board.</param>
     /// <param name="views">The views reader.</param>
     /// <param name="launchFiles">The launch marker files used to tell whether a live skill session is currently sitting at its prompt waiting on the owner.</param>
+    /// <param name="sources">The run progress reader and the session scan.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The board with <see cref="BoardCardView.LatestRun"/> populated where a live run exists.</returns>
-    internal static async ValueTask<Result<ComposedBoard>> Join(ComposedBoard board, IViewReader views, ILaunchFiles? launchFiles, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<ComposedBoard>> Join(
+        ComposedBoard board,
+        IViewReader views,
+        ILaunchFiles? launchFiles,
+        CardRunSources sources,
+        CancellationToken cancellationToken)
     {
+        var progress = sources.Progress;
         if (board.Cards.Count == 0)
         {
             return board;
         }
 
-        var listed = await views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
+        var latest = await Latest(board.Cards, progress, views, cancellationToken).ConfigureAwait(false);
+        if (latest.IsError)
         {
-            return listed.Error;
+            return latest.Error;
         }
 
-        var latestByCard = IndexLatest(board.Cards, listed.Value);
+        var (runs, latestByCard) = latest.Value;
         if (latestByCard.Count == 0)
         {
             return board;
         }
 
         var launchesByRun = await IndexLiveLaunches(latestByCard.Values, views, cancellationToken).ConfigureAwait(false);
-        var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, launchesByRun, launchFiles) : c).ToList();
-        var sessionOnly = FilterWorkflowGhosts(board.SessionOnly, latestByCard.Values, launchesByRun);
-        return board with
+        var lookup = progress is null ? CardRunStepLookup.Empty : await progress.Load(latestByCard.Values, cancellationToken).ConfigureAwait(false);
+        var withAgent = await ReadWithAgent(progress, views, cancellationToken).ConfigureAwait(false);
+        var env = new AttachContext(launchesByRun, lookup, launchFiles, progress?.Liveness, progress?.Now, runs, withAgent) { Scan = sources.Scan, Seats = progress?.Seats };
+        var cards = board.Cards.Select(c => latestByCard.TryGetValue(c.Card.Id.Value, out var run) ? AttachRun(c, run, env) : c).ToList();
+        var placed = await CardRunPlaces.Mark(cards, views, cancellationToken).ConfigureAwait(false);
+        if (placed.IsError)
         {
-            Cards = cards,
-            SessionOnly = sessionOnly,
-        };
+            return placed.Error;
+        }
+
+        return board with { Cards = placed.Value, SessionOnly = FilterWorkflowGhosts(board.SessionOnly, latestByCard.Values, launchesByRun) };
+    }
+
+    private static ValueTask<Result<CardRunLookup>> ReadRuns(CardRunProgressReader? progress, IViewReader views, CancellationToken cancellationToken) =>
+        progress?.Runs is { } kept ? kept.Read(views, cancellationToken) : CardRunIndex.Fresh(views, cancellationToken);
+
+    // why: launches that can't be read leave the agent not known, and never fail the board
+    private static async ValueTask<FrozenSet<string>> ReadWithAgent(CardRunProgressReader? progress, IViewReader views, CancellationToken cancellationToken)
+    {
+        var read = progress?.Runs is { } kept
+            ? await kept.WithAgent(views, cancellationToken).ConfigureAwait(false)
+            : await CardRunIndex.FreshWithAgent(views, cancellationToken).ConfigureAwait(false);
+        return read.IsError ? [] : read.Value;
+    }
+
+    private sealed record AttachContext(
+        Dictionary<string, LaunchRow> LaunchesByRun,
+        CardRunStepLookup Lookup,
+        ILaunchFiles? LaunchFiles,
+        LaunchLiveness? Liveness,
+        DateTimeOffset? Now,
+        CardRunLookup Runs,
+        FrozenSet<string> WithAgent)
+    {
+        public CardStepSeats? Seats { get; init; }
+
+        public SessionSnapshot? Scan { get; init; }
     }
 
     // Drop synthesized sessionOnly cards that belong to an active card-bound workflow run (e.g. a discovered agy process inside .claude/worktrees/wf-<slug>-<rev>-<occ>-*)
@@ -58,8 +100,8 @@ internal static class CardRuns
         }
 
         var worktreeTokens = cardRuns
-            .Where(static r => IsActive(r.Status))
-            .Select(static r => "wf-" + r.Id.Value.Replace('@', '-').Replace(':', '-'))
+            .Where(static r => RunWords.IsActive(r.Status))
+            .Select(static r => CardRunWorktrees.FolderOf(r.Id))
             .ToList();
         var claimedIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var launch in launchesByRun.Values)
@@ -86,7 +128,7 @@ internal static class CardRuns
 
     private static async ValueTask<Dictionary<string, LaunchRow>> IndexLiveLaunches(IEnumerable<WorkflowRunRow> runs, IViewReader views, CancellationToken cancellationToken)
     {
-        var activeRunIds = runs.Where(static r => IsActive(r.Status)).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
+        var activeRunIds = runs.Where(static r => RunWords.IsActive(r.Status)).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
         if (activeRunIds.Count == 0)
         {
             return new Dictionary<string, LaunchRow>(StringComparer.Ordinal);
@@ -115,57 +157,68 @@ internal static class CardRuns
         return byRun;
     }
 
-    private static BoardCardView AttachRun(BoardCardView card, WorkflowRunRow run, Dictionary<string, LaunchRow> launchesByRun, ILaunchFiles? launchFiles)
+    private static BoardCardView AttachRun(BoardCardView card, WorkflowRunRow run, AttachContext env)
     {
-        if (!IsActive(run.Status) || !launchesByRun.TryGetValue(run.Id.Value, out var launch))
-        {
-            return card with { LatestRun = Summarize(run) };
-        }
-
-        var launchSession = $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}";
-        var waiting = launchFiles is not null && launchFiles.OwnerWaiting(launch.Id) && launchFiles.TurnEndedAt(launch.Id) is not null;
-        var summary = Summarize(run) with
-        {
-            Status = waiting ? RunWords.Of(WorkflowRunStatus.Waiting) : run.Status,
-            WaitingQuestion = waiting ? launch.OwnerWait?.Text : null,
-            LaunchSession = launchSession,
-        };
+        var active = RunWords.IsActive(run.Status);
+        var launch = active && env.LaunchesByRun.TryGetValue(run.Id.Value, out var live) ? live : null;
+        var sessionWaits = IsOwnerWaiting(launch, env.LaunchFiles);
+        var launchSession = launch is null ? null : $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}";
+        var baseSummary = WithWait(Summarize(run), env.Lookup.QuestionFor(run), sessionWaits, launch, env) with { LaunchSession = launchSession };
+        var input = new CardRunProgressInput(run, env.Lookup.SpecFor(run), env.Lookup.NodesFor(run), launch, env.LaunchFiles, env.Liveness, active, sessionWaits);
+        var summary = CardRunProgress.Enrich(baseSummary, input) with { Outcome = RunOutcomes.Of(env.Lookup.SpecFor(run), env.Lookup.NodesFor(run)) };
         return card with
         {
             LatestRun = summary,
-            Sessions = PrependSession(card.Sessions, launchSession),
+            Sessions = launch is null || launchSession is null ? card.Sessions : AgentFirst(card.Sessions, launchSession, launch, env.Scan),
+            HadAgent = env.Runs.Of(card.Card.Id.Value).Any(r => env.WithAgent.Contains(r.Id.Value)),
         };
     }
 
-    private static IReadOnlyList<string> PrependSession(IReadOnlyList<string> existing, string session)
+    // why: a run waits when its ledger holds an open question (ask_owner or an agent's) or its session sits at its prompt; only the first leaves no launch mark (issue 5865)
+    private static BoardCardRunSummary WithWait(BoardCardRunSummary summary, string? question, bool sessionWaits, LaunchRow? launch, AttachContext env)
     {
-        if (existing.Contains(session, StringComparer.Ordinal))
+        if (question is null && !sessionWaits)
         {
-            return existing;
+            return summary with { LockWait = LockWaitOf(launch, env), SeatWait = RunWords.IsActive(summary.Status) ? env.Seats?.WaitOf(summary.RunId) : null };
         }
 
-        return [session, .. existing];
+        return summary with
+        {
+            AsksOwner = true,
+            Status = RunWords.Of(WorkflowRunStatus.Waiting),
+            WaitingQuestion = question ?? launch?.OwnerWait?.Text,
+        };
     }
 
-    private static Dictionary<string, WorkflowRunRow> IndexLatest(IReadOnlyList<BoardCardView> cards, IReadOnlyList<WorkflowRunRow> runs)
+    private static bool IsOwnerWaiting(LaunchRow? launch, ILaunchFiles? files) =>
+        launch is not null && files is not null && files.OwnerWaiting(launch.Id) && files.TurnEndedAt(launch.Id) is not null
+        && launch.OwnerWait?.PromptedPast(files.OwnerPromptedAt(launch.Id)) != true;
+
+    // why: the waiter rewrites its file every 5 s, so an old one is a waiter that was killed
+    private static BoardCardLockWait? LockWaitOf(LaunchRow? launch, AttachContext env) =>
+        launch is not null && env.Now is { } now && env.LaunchFiles?.LockWait(launch.Id) is { } wait && now - wait.Beat <= _lockWaitFresh
+            ? new BoardCardLockWait(wait.Lock, wait.Since)
+            : null;
+
+    // why: the card's link may list the run's agent already, under any of its names. It stays one entry, and first: the desktop opens the first one
+    private static IReadOnlyList<string> AgentFirst(IReadOnlyList<string> listed, string launchSession, LaunchRow launch, SessionSnapshot? scan)
     {
-        var cardIds = cards.Select(static c => c.Card.Id.Value).ToHashSet(StringComparer.Ordinal);
+        var names = CardLaunches.NamesOf(launch, scan?.Sessions.FirstOrDefault(s => s.LaunchId == launch.Id));
+        bool Mine(string session) => names.Contains(BoardLiveSessionMetadata.BareId(session), StringComparer.Ordinal);
+        return [listed.FirstOrDefault(Mine) ?? launchSession, .. listed.Where(s => !Mine(s))];
+    }
+
+    private static Dictionary<string, WorkflowRunRow> IndexLatest(IReadOnlyList<BoardCardView> cards, CardRunLookup runs)
+    {
         var latestByCard = new Dictionary<string, WorkflowRunRow>(StringComparer.Ordinal);
-        foreach (var run in runs)
+        foreach (var card in cards.Select(static c => c.Card.Id.Value))
         {
-            if (string.Equals(run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal))
+            foreach (var run in runs.Shown(card))
             {
-                continue;
-            }
-
-            if (CardBoundRun.CardOf(run.Trigger) is not { } bound || !cardIds.Contains(bound.Value))
-            {
-                continue;
-            }
-
-            if (!latestByCard.TryGetValue(bound.Value, out var existing) || IsNewer(run, existing))
-            {
-                latestByCard[bound.Value] = run;
+                if (!latestByCard.TryGetValue(card, out var existing) || IsNewer(run, existing))
+                {
+                    latestByCard[card] = run;
+                }
             }
         }
 
@@ -174,8 +227,8 @@ internal static class CardRuns
 
     private static bool IsNewer(WorkflowRunRow candidate, WorkflowRunRow existing)
     {
-        var candidateActive = IsActive(candidate.Status);
-        var existingActive = IsActive(existing.Status);
+        var candidateActive = RunWords.IsActive(candidate.Status);
+        var existingActive = RunWords.IsActive(existing.Status);
         if (candidateActive != existingActive)
         {
             return candidateActive;
@@ -185,11 +238,6 @@ internal static class CardRuns
             ? candidate.StartedAt > existing.StartedAt
             : candidate.Sequence > existing.Sequence;
     }
-
-    private static bool IsActive(string status) =>
-        string.Equals(status, RunWords.Of(WorkflowRunStatus.Running), StringComparison.Ordinal)
-        || string.Equals(status, RunWords.Of(WorkflowRunStatus.Waiting), StringComparison.Ordinal)
-        || string.Equals(status, RunWords.Of(WorkflowRunStatus.Queued), StringComparison.Ordinal);
 
     private static BoardCardRunSummary Summarize(WorkflowRunRow run) =>
         new(run.Id, WorkflowSlugOf(run.Id.Value), run.Status, run.Error, run.StartedAt, run.EndedAt);

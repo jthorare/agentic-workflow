@@ -20,7 +20,8 @@ internal static class IntentSql
 
     internal const string LinkedKeys = "SELECT key FROM intent_record WHERE source = @source AND linked_map = @map ORDER BY key";
 
-    internal const string DeleteLinks = "DELETE FROM intent_link WHERE record = @record";
+    // The record's links the page no longer holds (@keys: a JSON array of "rule target"). A link that stays is left as it is: a rewritten row moves stamp_intent.
+    internal const string DeleteGoneLinks = "DELETE FROM intent_link WHERE record = @record AND rule || ' ' || target NOT IN (SELECT value FROM json_each(@keys))";
 
     internal const string DeleteRuleLinks = "DELETE FROM intent_link WHERE record = @record AND rule = @rule";
 
@@ -29,7 +30,9 @@ internal static class IntentSql
         "INSERT INTO intent_link (record, target, rule, confidence, span_hash, synced_at) SELECT @record, @target, @rule, @confidence, @span, fetched_at FROM intent_record WHERE key = @record ON CONFLICT DO NOTHING";
 
     internal const string InsertLink =
-        "INSERT INTO intent_link (record, target, rule, confidence, span_hash, synced_at) VALUES (@record, @target, @rule, @confidence, @span, @at) ON CONFLICT DO NOTHING";
+        "INSERT INTO intent_link (record, target, rule, confidence, span_hash, synced_at) VALUES (@record, @target, @rule, @confidence, @span, @at) " +
+        "ON CONFLICT (record, target, rule) DO UPDATE SET confidence = excluded.confidence, span_hash = excluded.span_hash, synced_at = excluded.synced_at " +
+        "WHERE intent_link.confidence <> excluded.confidence OR intent_link.span_hash <> excluded.span_hash";
 
     internal const string Synced =
         "INSERT INTO source_cursor (source, repo, cursor, last_sync, last_error) VALUES (@source, '*', @cursor, @at, NULL) " +

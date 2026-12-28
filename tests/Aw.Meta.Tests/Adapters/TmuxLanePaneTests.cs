@@ -30,7 +30,7 @@ public sealed class TmuxLanePaneTests
 
         Assert.Equal(("codex", 2), (state.Value!.Command, state.Value.Clients));
         Assert.Contains(_runner.Lines, l => string.Equals(l, "tmux -L t1 display-message -p -t =t1-api: #{pane_current_command}", StringComparison.Ordinal));
-        Assert.Contains(_runner.Lines, l => string.Equals(l, "tmux -L t1 list-clients -t =t1-api -F x", StringComparison.Ordinal));
+        Assert.Contains(_runner.Lines, l => string.Equals(l, "tmux -L t1 list-clients -t =t1-api -F #{client_flags}", StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -144,6 +144,16 @@ public sealed class TmuxLanePaneTests
 
         Assert.True(result.IsError);
         _ = Assert.Single(_runner.Lines);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Sindris_terminal_view_is_not_a_person_watching_a_lane()
+    {
+        _ = _runner.When("display-message", "codex\n").When("list-clients", "attached,UTF-8\nattached,focused,control-mode,ignore-size,pause-after=5,UTF-8\nattached,control-mode,pause-after=120\n");
+
+        var state = (await (await TeamPane()).Probe("t1-api", CancellationToken.None)).Value;
+
+        Assert.Equal(2, state!.Clients);   // a person in a terminal and one in iTerm2's control mode
     }
 
     [Fact, Trait("Lane", "unit")]

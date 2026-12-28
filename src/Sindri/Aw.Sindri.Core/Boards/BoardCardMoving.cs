@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Boards;
@@ -11,4 +12,7 @@ public sealed record BoardCardMoving(BoardCardId Card, string Column, long? Vers
 {
     /// <summary>True to archive the card as part of the move (post-merge settle); false keeps or restores it on the active board.</summary>
     public bool Archive { get; init; }
+
+    /// <summary>The run whose success makes the move (Auto-move, issue 5567); null for every other move.</summary>
+    public WorkflowRunId? Run { get; init; }
 }

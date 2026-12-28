@@ -14,13 +14,13 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     private Error? _nextStartFailure;
 
     /// <inheritdoc/>
-    public HostKind Kind => HostKind.Tmux;
+    public HostKind Kind { get; set; } = HostKind.Tmux;
 
     /// <summary>Every session Start accepted, in order (a Stop does not remove it).</summary>
     public IReadOnlyList<HostSession> Started => _started;
 
     /// <inheritdoc/>
-    public string Socket => "sindri-launch";
+    public string Socket { get; set; } = "sindri-launch";
 
     /// <summary>When true, <see cref="PaneId"/> answers null, as tmux does when it can't be asked.</summary>
     public bool PaneLookupFails { get; set; }
@@ -28,11 +28,17 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     /// <summary>When true, <see cref="Probe"/> reports tmux as not installed.</summary>
     public bool TmuxMissing { get; set; }
 
+    /// <summary>What <see cref="Probe"/> answers instead; null keeps the usual answer.</summary>
+    public HostFacts? Probed { get; set; }
+
     /// <summary>How many sessions are live now.</summary>
     public int LiveCount => _clients.Count;
 
     /// <summary>When true, <see cref="Exists"/> answers false for a live session, as a host that did not answer in time does; Start still clashes with it.</summary>
     public bool ExistsAnswersFalse { get; set; }
+
+    /// <summary>When true, <see cref="Presence"/> says whether a session exists (null while <see cref="ExistsAnswersFalse"/>); false keeps the port's "can't say".</summary>
+    public bool AnswersPresence { get; set; }
 
     /// <summary>Makes the next Start fail with <paramref name="error"/>; the one after that works again.</summary>
     /// <param name="error">The error (SND-LAUNCH-009 for a host that overran).</param>
@@ -49,9 +55,13 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         }
     }
 
+    /// <summary>Runs as a start arrives, before the session counts as started.</summary>
+    public Action<HostSession>? Starting { get; set; }
+
     /// <inheritdoc/>
     public ValueTask<Result<HostRef>> Start(HostSession session, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        Starting?.Invoke(session);
         ArgumentNullException.ThrowIfNull(session);
         if (_nextStartFailure is { } failure)
         {
@@ -67,7 +77,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         _clients[session.Name] = 0;
         _panes[session.Name] = "%" + _started.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _started.Add(session);
-        return ValueTask.FromResult<Result<HostRef>>(new HostRef(HostKind.Tmux, session.Name));
+        return ValueTask.FromResult<Result<HostRef>>(new HostRef(Kind, session.Name));
     }
 
     /// <inheritdoc/>
@@ -76,6 +86,7 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         ArgumentNullException.ThrowIfNull(host);
         _ = _clients.Remove(host.Name);
         _ = _panes.Remove(host.Name);
+        _ = _ended.Remove(host.Name);   // the next session of this name has a new pane
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 
@@ -85,6 +96,17 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
         ArgumentNullException.ThrowIfNull(host);
         return ValueTask.FromResult(!ExistsAnswersFalse && _clients.ContainsKey(host.Name));
     }
+
+    /// <inheritdoc/>
+    public ValueTask<bool?> Presence(HostRef host, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        return ValueTask.FromResult(AnswersPresence && !ExistsAnswersFalse ? _clients.ContainsKey(host.Name) : (bool?)null);
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<bool?> PresenceOrNoHost(HostRef host, CancellationToken cancellationToken) =>
+        TmuxMissing ? ValueTask.FromResult<bool?>(false) : Presence(host, cancellationToken);
 
     /// <inheritdoc/>
     public ValueTask<int> AttachedClients(HostRef host, CancellationToken cancellationToken)
@@ -97,17 +119,18 @@ public sealed class FakeSessionHost : ISessionHost, ISessionPanes
     public IReadOnlyList<string> AttachArgv(HostRef host)
     {
         ArgumentNullException.ThrowIfNull(host);
-        return ["tmux", "-L", "sindri-launch", "attach", "-t", "=" + host.Name];
+        return ["tmux", "-L", Socket, "attach", "-t", "=" + host.Name];
     }
 
     /// <inheritdoc/>
     public ValueTask<HostFacts> Probe(CancellationToken cancellationToken) =>
-        ValueTask.FromResult(TmuxMissing ? new HostFacts(HostKind.Tmux, Present: false, Version: null, "not-installed") : new HostFacts(HostKind.Tmux, Present: true, "3.4", Problem: null));
+        ValueTask.FromResult(Probed ?? (TmuxMissing ? new HostFacts(HostKind.Tmux, Present: false, Version: null, TmuxProblem.NotInstalled) : new HostFacts(HostKind.Tmux, Present: true, "3.4", Problem: null)));
 
     /// <inheritdoc/>
     public ValueTask<TmuxPaneId?> PaneId(HostRef host, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
+        cancellationToken.ThrowIfCancellationRequested();   // as tmux does: a caller that left cancels the question
         return ValueTask.FromResult(PaneLookupFails || !_panes.TryGetValue(host.Name, out var pane) ? (TmuxPaneId?)null : TmuxPaneId.From(pane));
     }
 

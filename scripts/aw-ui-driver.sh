@@ -12,7 +12,12 @@ if [ -n "${AW_UI_DRIVER_BIN:-}" ]; then
   exec "$AW_UI_DRIVER_BIN" "$@"
 fi
 
-out="${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/aw-ui-driver"
+if [ "${AW_SANDBOX:-0}" = 1 ]; then
+  # Inside a sandbox $AW_STATE_DIR/bin is read-only/denied; publish into the launch's writable scratch dir.
+  out="${TMPDIR:-/tmp}/aw-ui-driver"
+else
+  out="${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/aw-ui-driver"
+fi
 bin="$out/aw-ui-driver"
 stale=1
 if [ -x "$bin" ] && [ -z "$(find "$root/src/UiDriver" -type f \( -name '*.cs' -o -name '*.csproj' \) -newer "$bin" -print -quit)" ]; then stale=0; fi

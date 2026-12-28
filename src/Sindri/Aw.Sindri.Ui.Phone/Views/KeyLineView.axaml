@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.KeyLineView"
+             x:DataType="vm:KeyLineViewModel">
+  <DockPanel>
+    <v:NavPanel DockPanel.Dock="Top" Classes="nav">
+      <Button Classes="phone nav" Content="Back" Command="{Binding Back}" />
+      <TextBlock Classes="phone-title" Text="Sign in with a key" />
+    </v:NavPanel>
+    <ScrollViewer>
+      <StackPanel Margin="16,0,16,16" Spacing="12">
+        <TextBlock Classes="phone-text" Text="{Binding Name, StringFormat='Add this line to ~/.ssh/authorized_keys on {0}, then tap Connect.'}" />
+        <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" Text="{Binding Line}" /></Border>
+        <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="phone" Content="{Binding CopyLabel}" Command="{Binding Copy}" />
+        <Button Classes="phone primary" Content="Connect" Command="{Binding Connect}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

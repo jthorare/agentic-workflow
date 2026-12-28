@@ -20,6 +20,23 @@ public sealed class NotifierCommandTests
     }
 
     [Fact]
+    public void Notify_send_gets_the_title_and_a_body_with_no_markup()
+    {
+        var command = NotifierCommand.ForNotifySend("Waiting for you", "Something waits for you on the board <b>R&D.", "/usr/bin/notify-send");
+
+        Assert.Equal("/usr/bin/notify-send", command.File);
+        Assert.Equal(["--app-name=Sindri", "--", "Waiting for you", "Something waits for you on the board &lt;b&gt;R&amp;D."], command.Arguments, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void Notify_send_shows_a_backslash_as_it_is_written()
+    {
+        var command = NotifierCommand.ForNotifySend("Waiting for you", @"Something waits for you on the board \74b\76Sales\n.", "/usr/bin/notify-send");
+
+        Assert.Equal(@"Something waits for you on the board \\74b\\76Sales\\n.", command.Arguments[^1]);
+    }
+
+    [Fact]
     public void A_path_with_a_quote_is_quoted_for_the_shell()
     {
         var command = NotifierCommand.For("t", "x", "workflow/a", Notifier, "/Users/o'neil/sindri-ui");
@@ -32,6 +49,23 @@ public sealed class NotifierCommandTests
     {
         Assert.Equal("/custom/ui", NotifierCommand.UiBinary(_ => "/custom/ui", "/opt/sindri"));
         Assert.Equal(Path.Combine("/opt/sindri", "sindri-ui"), NotifierCommand.UiBinary(_ => null, "/opt/sindri"));
+    }
+
+    // terminal-notifier reads each value as a property list or a new option, so these first characters need a backslash, which it takes off
+    [Theory]
+    [InlineData("[FRN] fix", @"\[FRN] fix")]
+    [InlineData("(draft) fix", @"\(draft) fix")]
+    [InlineData("{x} fix", @"\{x} fix")]
+    [InlineData("\"Quoted\" fix", @"\""Quoted"" fix")]
+    [InlineData("<b> fix", @"\<b> fix")]
+    [InlineData("-n is ignored", @"\-n is ignored")]
+    [InlineData(@"\o/ fix", @"\\o/ fix")]
+    [InlineData("Fix [this]", "Fix [this]")]
+    public void A_value_that_terminal_notifier_would_misread_is_escaped(string written, string passed)
+    {
+        var command = NotifierCommand.For(written, written, "card/brd-1/crd-1", Notifier, Ui);
+
+        Assert.Equal((passed, passed), (command.Arguments[1], command.Arguments[3]));
     }
 
     [Fact]

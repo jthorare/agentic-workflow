@@ -16,7 +16,7 @@
       "id": "sources",
       "title": "Connect your accounts",
       "state": "done",
-      "why": "Every source your profile names is connected.",
+      "why": "Your accounts are connected.",
       "detail": "GitHub, Slack.",
       "error": null,
       "action": null,

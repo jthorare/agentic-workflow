@@ -10,4 +10,9 @@ public interface ISessionNudges
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>True when the host took it; false when the session is gone, the host can't type into it or could not be asked.</returns>
     public ValueTask<bool> Send(LaunchId launch, string text, CancellationToken cancellationToken);
+
+    /// <summary>Whether something is being typed into the launch's session now, a card reply before its Enter for one.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True while it is.</returns>
+    public bool Busy(LaunchId launch);
 }

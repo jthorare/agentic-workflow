@@ -8,11 +8,17 @@ namespace Aw.Evidence.Host.Commands;
 /// </summary>
 internal static class WorktreeArgument
 {
-    private const string WorktreeVariable = "UI_EVIDENCE_WORKTREE";
+    internal const string Variable = "UI_EVIDENCE_WORKTREE";
 
     internal static string? Resolve(IEvidenceSettings settings)
     {
-        if (Environment.GetEnvironmentVariable(WorktreeVariable) is { } named && !string.IsNullOrWhiteSpace(named))
+        // A Sindri bugfix run names its checkout whether or not the repo has slots; without them that means the main stack.
+        if (settings.Slots is null && BugfixPreflight.Applies)
+        {
+            return null;
+        }
+
+        if (Environment.GetEnvironmentVariable(Variable) is { } named && !string.IsNullOrWhiteSpace(named))
         {
             return named;
         }
@@ -24,7 +30,7 @@ internal static class WorktreeArgument
 
         for (var directory = new DirectoryInfo(Directory.GetCurrentDirectory()); directory is not null; directory = directory.Parent)
         {
-            if (Directory.Exists(Path.Combine(directory.FullName, ".git")) || File.Exists(Path.Combine(directory.FullName, ".git")))
+            if (IsCheckoutRoot(directory.FullName))
             {
                 return File.Exists(Path.Combine(directory.FullName, slots.FileName)) ? directory.FullName : null;
             }
@@ -32,4 +38,7 @@ internal static class WorktreeArgument
 
         return null;
     }
+
+    /// <summary>Whether the directory holds a .git (a repository, or the file that marks a linked worktree).</summary>
+    internal static bool IsCheckoutRoot(string directory) => Path.Exists(Path.Combine(directory, ".git"));
 }

@@ -16,6 +16,7 @@ internal sealed partial class GraphWorkflow
     private readonly Dictionary<string, GraphAnswerInput> _answers = new(StringComparer.Ordinal);
     private string? _asking;
     private IReadOnlyList<string> _choices = [];
+    private bool _freeText;
 
     /// <summary>
     /// Takes the answer to the 'ask_owner' node now waiting. A node whose question is posted but whose wait has not started yet (the block activity is still returning) gets a short bounded wait first,
@@ -56,6 +57,13 @@ internal sealed partial class GraphWorkflow
         Refuse(input, requireAsking: false);
     }
 
+    /// <summary>The answer the run took at a node, also after the run ended; null when it took none. It tells a lost reply from a lost answer (issue 5659).</summary>
+    /// <param name="node">The 'ask_owner' node.</param>
+    /// <param name="item">Always 0 here: a loop's item is asked at its batch's workflow.</param>
+    /// <returns>The answer as it was given, or null.</returns>
+    [WorkflowQuery("taken-answer")]
+    public GraphAnswerInput? TakenAnswer(string node, int item) => item == 0 ? _answers.GetValueOrDefault(node) : null;
+
     private static readonly TimeSpan _askingGrace = TimeSpan.FromSeconds(5);
 
     // why: the grace ran out before the node posted its question, so the answer is early, not late; the text says to retry
@@ -72,7 +80,7 @@ internal sealed partial class GraphWorkflow
             throw NotWaiting(input.Node);
         }
 
-        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice) is { } problem)
+        if (waiting && AskOwnerBlock.CheckAnswer(_choices, input.Text, input.Choice, _freeText) is { } problem)
         {
             throw new ApplicationFailureException(problem, errorType: AnswerRefusal.BadAnswer, nonRetryable: true);
         }
@@ -92,6 +100,7 @@ internal sealed partial class GraphWorkflow
             "schedule_once" when Workflow.Patched("graph-schedule-once-1") => await Sleep(outcome).ConfigureAwait(true),   // why: a run that started before this block existed replays without the timer
             "ask_owner" => await Ask(node, outcome).ConfigureAwait(true),
             PrWaitBlock.TypeName when Workflow.Patched("graph-pr-wait-1") => await PrWait(outcome, () => RunBlock(spec, node)).ConfigureAwait(true),
+            BoardCardWakeBlock.TypeName => await CardWake(outcome, () => RunBlock(spec, node)).ConfigureAwait(true),
             _ => outcome,
         };
     }
@@ -116,6 +125,7 @@ internal sealed partial class GraphWorkflow
         var id = node.Id.Value;
         _asking = id;
         _choices = AskOwnerBlock.ChoicesOf(config);
+        _freeText = AskOwnerBlock.FreeTextOf(config);
         try
         {
             if (AskOwnerBlock.TimeoutOf(config) is { } limit)
@@ -134,9 +144,9 @@ internal sealed partial class GraphWorkflow
 
         // why: an answer that arrived as the timer fired still wins; the update handler ran, so the map has it
         var resolved = _answers.TryGetValue(id, out var given)
-            ? AskOwnerBlock.Resolve(config, given.Text ?? given.Choice, given.By)
+            ? AskOwnerBlock.Resolve(config, given.Text ?? given.Choice, given.By, given.Note)
             : AskOwnerBlock.Resolve(config, answer: null, answeredBy: "timeout");
-        return outcome with { Output = resolved.Outputs.ToJsonString(), Taken = [resolved.Branch] };
+        return outcome with { Output = resolved.OutputJson(), Taken = [resolved.Branch] };
     }
 
     /// <summary>
@@ -152,14 +162,31 @@ internal sealed partial class GraphWorkflow
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(reread);
         var config = JsonNode.Parse(first.Input ?? "{}") as JsonObject ?? [];
-        var (interval, deadline) = (PrWaitBlock.IntervalOf(config), Workflow.UtcNow + PrWaitBlock.TimeoutOf(config));
+        var last = await Reread(first, reread, PrWaitBlock.IntervalOf(config), PrWaitBlock.TimeoutOf(config), Met).ConfigureAwait(true);
+        return last.Status != NodeRunStatus.Succeeded || Met(last) ? last : last with { Output = Mark(last.Output, "timedOut") };
+    }
+
+    /// <summary>
+    /// Parks a 'board_card_wake' node (issue 5979) while its answer says to ask again: the card's agent only reads now, or its run is busy, and no second event comes for the commit.
+    /// After <see cref="BoardCardWakeBlock.AskForSeconds"/> the last answer stands, so the node leaves by 'skip'.
+    /// </summary>
+    /// <param name="first">What the block answered the first time.</param>
+    /// <param name="reread">Runs the block again.</param>
+    /// <returns>The last answer.</returns>
+    internal static Task<GraphBlockOutcome> CardWake(GraphBlockOutcome first, Func<Task<GraphBlockOutcome>> reread) =>
+        Reread(first, reread, TimeSpan.FromSeconds(BoardCardWakeBlock.AskEverySeconds), TimeSpan.FromSeconds(BoardCardWakeBlock.AskForSeconds), static o => !Says(o, BoardCardWakeBlock.AskAgainField));
+
+    // Runs the block again on a timer until its answer is done or the limit passes; five failed runs in a row are the answer too.
+    private static async Task<GraphBlockOutcome> Reread(GraphBlockOutcome first, Func<Task<GraphBlockOutcome>> reread, TimeSpan interval, TimeSpan limit, Func<GraphBlockOutcome, bool> done)
+    {
+        var deadline = Workflow.UtcNow + limit;
         var (outcome, failures) = (first, 0);
-        while (!Met(outcome))
+        while (!done(outcome))
         {
             var left = deadline - Workflow.UtcNow;
             if (left <= TimeSpan.Zero)
             {
-                return outcome with { Output = Mark(outcome.Output, "timedOut") };
+                return outcome;
             }
 
             await Workflow.DelayAsync(left < interval ? left : interval).ConfigureAwait(true);
@@ -183,7 +210,9 @@ internal sealed partial class GraphWorkflow
 
     private const int MaxReadFailures = 5;
 
-    private static bool Met(GraphBlockOutcome outcome) => JsonNode.Parse(outcome.Output ?? "{}")?["met"] is JsonValue v && v.TryGetValue<bool>(out var met) && met;
+    private static bool Met(GraphBlockOutcome outcome) => Says(outcome, "met");
+
+    private static bool Says(GraphBlockOutcome outcome, string flag) => JsonNode.Parse(outcome.Output ?? "{}")?[flag] is JsonValue v && v.TryGetValue<bool>(out var on) && on;
 
     private static string? Mark(string? output, string flag)
     {

@@ -12,6 +12,7 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Kind">Which limit ended the session, for <see cref="SessionEndReason.Limit"/>; left out otherwise.</param>
 /// <param name="Limit">The limit's value (bytes for memory, seconds for wall); left out unless the reason is limit.</param>
 /// <param name="Peak">The peak of that limit, in the same unit; left out unless the reason is limit.</param>
+/// <param name="Terminal">The last lines of the terminal when the agent failed: outside text, scrubbed of secrets and control bytes; left out when none was read (issue 6168).</param>
 /// <param name="Peaks">The peaks of every limit, so the limits are tuned from data; left out when the session had no sandbox.</param>
 public sealed record SessionEnded(
     [property: JsonPropertyName("launchId")] LaunchId Launch,
@@ -22,7 +23,8 @@ public sealed record SessionEnded(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LimitKind? Kind = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Limit = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Peak = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LimitPeaks? Peaks = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LimitPeaks? Peaks = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Terminal = null)
 {
     /// <summary>A session a sandbox limit ended: the reason is <see cref="SessionEndReason.Limit"/> and the limit's fields are all present.</summary>
     /// <param name="launch">The launch.</param>

@@ -4,10 +4,11 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.NeedsYou;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>
 /// The decision sheet: a press on an option asks the view model to send Decide with it. The option buttons are rebuilt when
 /// the options change (sending, a refusal), so focus goes back to the button of the option that was pressed: it is never lost.
@@ -64,7 +65,7 @@ internal sealed partial class DecisionSheet : UserControl
         }
 
         var button = this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyEnabled && b.DataContext is DecisionOption o && string.Equals(o.Id, _pressed, StringComparison.Ordinal));
-        _ = (button ?? (top as Control)?.FindControl<Control>("SheetTitle"))?.Focus(_keyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+        _ = (button ?? SheetHost.Title(this))?.Focus(_keyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
     }
 }
 #pragma warning restore MA0182

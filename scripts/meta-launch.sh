@@ -182,7 +182,8 @@ viewer="$(launcher_viewer_kind)"
 lc_env=(); lc_str=""
 if [ -n "${AW_LAUNCHER_CONFIG:-}" ]; then lc_env=(-e "AW_LAUNCHER_CONFIG=$AW_LAUNCHER_CONFIG"); lc_str=" -e AW_LAUNCHER_CONFIG=$AW_LAUNCHER_CONFIG"; fi
 # The caller's PATH and login shell go to every lane (#2278): tmux runs a new session with the SERVER's environment, which on a
-# running server is stale. SHELL falls back to /bin/bash when unset or not executable. AW_META_CALLER_PATH carries the PATH past a
+# running server is stale. When SHELL is unset, bash fills it with the account's login shell; /bin/bash is used when the value is
+# empty or not executable. AW_META_CALLER_PATH carries the PATH past a
 # login profile that resets PATH; meta-lane.sh puts it back first.
 sh_bin="${SHELL:-}"; { [ -n "$sh_bin" ] && [ -x "$sh_bin" ]; } || sh_bin=/bin/bash
 env_args=(-e "PATH=$PATH" -e "SHELL=$sh_bin" -e "AW_META_CALLER_PATH=$PATH")

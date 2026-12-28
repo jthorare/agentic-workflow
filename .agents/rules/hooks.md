@@ -32,7 +32,7 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 - **Codex** only runs hooks you have trusted. After installing, open `codex`, run `/hooks`, and trust the `aw:*` entries. Codex stores trust in `config.toml` as `[hooks.state."<hooks.json>:<event>:<group>:<handler>"] trusted_hash`, a key by position and a hash of the matcher, command text and timeout. So an installer must never move an entry or reword its command: `merge_hook` replaces an owned entry in place, and `aw_hook_set` quotes the adapter and script paths the same way for every installer. Change what a hook does by editing the script behind its path, not the command line; a changed command needs trust again (`providers/tests/codex-hooks-stable.test.sh`).
 - **Cursor** runs user hooks from `~/.cursor/`, so the adapter `cd`s to `cwd` → `workspace_roots[0]` → `$CURSOR_PROJECT_DIR`. Cursor blocks the action when a hook returns invalid or missing JSON, so the adapter always prints valid JSON and falls back to `allow` on its own errors.
 - **Antigravity** (`agy`) denies a tool when a PreToolUse hook prints `{}` or nothing, so its adapter always prints `{"decision": …}` and falls back to `allow` on its own errors. Only the base hooks are installed; lever installers skip it.
-- Codex, Cursor and Antigravity copies of the scripts go to `~/.agentic-workflow/hooks/` (with `adapters/` and `lib/locks.sh`). Every entry ends in `# aw:<id>`, and `config/lib/merge-hook.sh` only touches entries carrying its own tag.
+- Codex, Cursor and Antigravity copies of the scripts go to `~/.agentic-workflow/hooks/` (with `adapters/` and `lib/locks.sh`). Every entry ends in `# aw:<id>`, and `config/lib/merge-hook.sh` only touches entries carrying its own tag. A config file that is empty counts as a missing one. A file that isn't one JSON object is refused by name and stays as it was.
 
 ## PreToolUse Hooks (matcher: `Bash`; Cursor: `beforeShellExecution`)
 
@@ -50,7 +50,7 @@ Put provider-specific parsing in the adapter, not the canonical hook. The one ex
 
 | Hook | Outputs |
 |------|---------|
-| `git-context.sh` | Current branch, last 5 commits, working tree status, and one `Commands: N in .agentic-workflow/commands.json; find one with: aw-commands search <words>` line when the repo has a command catalog (#4221; nothing without jq or for a file that isn't JSON) |
+| `git-context.sh` | Current branch, last 5 commits, working tree status, and one `Commands: N in .agentic-workflow/commands.json; find one with: aw-commands search <words>` line when the repo has a command catalog (#4221; nothing without jq or for a file that isn't JSON). In a checkout with `docs/teams/handoff.md`, also the path and age of each team's handoff note (`teams/<linux\|mac\|work>/handoff.md` under the state dir), never its text; `context-guard.sh` then names it to the lead (#6077). |
 | `sindri-nudge.sh` | One line when the session's repo is not in the approved sindri profile; silent otherwise; bounded by `AW_SINDRI_NUDGE_BUDGET_MS` |
 
 `providers/claude/install-hooks.sh` also removes the SessionStart entry and `~/.claude/hooks/` copy of the retired `bridge-context.sh` hook left by older installs.
@@ -131,7 +131,7 @@ Contract, fields and the list of wrapped Claude hooks: `docs/hooks/hook-costs.md
 
 Four hooks attach images to their judge input: `done-gate.sh` (`ask-check`: the PNG/JPEG files the last assistant turn opened with `Read`, from the transcript tail it already reads; none under Codex/Cursor, which send no `transcript_path`), `scope-gate.sh` (`brief-scope`: absolute image paths named in the goal or the dispatch prompt), `send-gate.sh` (`wake-gate`: named in the message) and `prompt-sort.sh` (named in the prompt; a pasted `[Image #1]` has no path). `trait-check.sh` adds nothing: the judge reads an edited PNG/JPEG `--file` as an image itself. The text sources share `config/lib/image-paths.sh` (`aw_image_paths <text> <hook>`: existing absolute `.png`/`.jpg`/`.jpeg` files under the checkout of the hook's cwd, deduped, last named first, at most 4 files and 4 MiB by `wc -c`); done-gate feeds its list through `aw_image_files` with the same limits and the checkout of its cwd as the root. Every path is resolved through its symlinks (no `readlink -f`/`realpath`, for macOS) and must really be under the checkout's real path; a file outside it is never sent and is counted as dropped. A hook adds `images` and `imagesBestEffort: true` to its `jq` input (`aw_images_attach`) only when it found an image, so a call without images is today's input byte for byte, and no hook gets a new argument, exit code, stderr line or stdout field. When more than 4 were found, the newest 4 go and one line `{"event":"image-paths","input":{"hook","sent","dropped"}}` goes to `probe/image-paths.jsonl` (only if the probe directory exists). The hooks source `lib/image-paths.sh` from `<hooks>/lib` or `<hooks>/../lib` like `failopen.sh` (every installer copies both: `aw_install_failopen_lib`, `providers/claude/install-hooks.sh`, `scripts/install-judge-hooks.sh`) and, if it is missing, send no images. Tests: `config/lib/tests/{image-paths,done-gate,scope-gate,send-gate,prompt-sort}.test.sh`, `judge-cs-hook-surface.test.sh` (a stub Jev through `AW_JUDGE_JEV_URL`).
 
-The three watchdog hooks (`done-gate.sh`, `prompt-sort.sh`, `sindri-tasks.sh`; #3778) kill a timed-out script and everything under it with `_aw_kill_tree <pid>` from `config/lib/kill-tree.sh`. It kills by pid only (`pgrep -P`, never a name match) and freezes each process before it lists the children. They source it from `<hooks>/lib` or `<hooks>/../lib`, and every installer copies it beside `failopen.sh` and `image-paths.sh`. When the file is missing, each hook defines the lib's one-line definition itself, word for word, so a timeout still leaves no judge running. A fix goes in the lib and in that fallback line of all three hooks; `config/lib/tests/kill-tree.test.sh` fails when a copy differs. A hook that ends itself on a budget logs the cause `timeout` through `aw_failopen`: with the cost wrapper's `AW_HOOK_CALL` set, that call also marks the call, and its cost record gets `"wd":1` (`docs/hooks/hook-costs.md` "Watchdog kills"). `aw-meta` budgets those calls apart from the time p95, so a new watchdog hook must log `timeout` at its kill. A hook that returns in time ends its watchdog with `KILL`, never `TERM`: a host can start the hook with `TERM` ignored, and the watchdog inherits that (#5356). Its own `TERM` and `INT` traps use `KILL` too: they can run while the watchdog is stopped, and a stopped process never acts on `TERM`. A watchdog that fired is never ended by the hook, because it still has to kill the children.
+The three watchdog hooks (`done-gate.sh`, `prompt-sort.sh`, `sindri-tasks.sh`; #3778) kill a timed-out script and everything under it with `_aw_kill_tree <pid>` from `config/lib/kill-tree.sh`. It kills by pid only (`pgrep -P`, never a name match) and freezes each process before it lists the children. They source it from `<hooks>/lib` or `<hooks>/../lib`, and every installer copies it beside `failopen.sh` and `image-paths.sh`. When the file is missing, each hook defines the lib's one-line definition itself, word for word, so a timeout still leaves no judge running. A fix goes in the lib and in that fallback line of all three hooks; `config/lib/tests/kill-tree.test.sh` fails when a copy differs. A hook that ends itself on a budget logs the cause `timeout` through `aw_failopen`: with the cost wrapper's `AW_HOOK_CALL` set, that call also marks the call, and its cost record gets `"wd":1` (`docs/hooks/hook-costs.md` "Watchdog kills"). `aw-meta` budgets those calls apart from the time p95, so a new watchdog hook must log `timeout` at its kill. A hook that returns in time ends its watchdog with `KILL`, never `TERM`: a host can start the hook with `TERM` ignored, and the watchdog inherits that (#5356). Its own `TERM` and `INT` traps use `KILL` too: they can run while the watchdog is stopped, and a stopped process never acts on `TERM`. A watchdog that fired is never ended by the hook, because it still has to kill the children. That holds for the `TERM` and `INT` traps too: a watchdog ended between its `STOP` and its `KILL` leaves that process stopped for good (#5432). The trap sends the watchdog `STOP`, then reads `.wd-fired` (written before the kill starts): there it sends `CONT` and leaves the watchdog, absent it ends the watchdog right there, before it kills the script's tree. A wrapper with no temp dir (`mkdir` failed) has no `.wd-fired`. Its trap leaves the watchdog always, and its normal end leaves it when the script died of a `KILL` (exit 137); a watchdog that wakes at its budget and finds the script gone ends without a `timeout` row. `meta-stop-gate.sh` does the same when it has no output file for the watchdog's `.fired` mark: an `aw-meta` that died of a `KILL` counts as killed by the watchdog, and the hook waits for the watchdog. For the same reason a watchdog ignores `TERM` from the moment its budget is spent, because the host's `TERM` reaches the whole process group; that covers `meta-stop-gate.sh`'s watchdog, which runs where there is no `timeout`.
 
 ## Trait check (opt-in)
 
@@ -174,12 +174,12 @@ A hook **fails open** when its own error turns into an allow or a let-through: j
 - **Logging only.** Each hook's `failopen()` wrapper (and the adapters' `aw_adapter_failopen`) runs the logger in a subshell with `set +eu`, its output discarded and `|| true`. Nothing the logger hits (HOME unset, `date` missing, an unwritable dir) can change the hook's exit code, stdout or stderr. With neither `AW_STATE_DIR` nor `HOME` set, it logs nothing. Payload content never reaches the log. The logger writes only to a regular file, or creates one, with mode `0600`. A symlink, FIFO or device at the log path is never opened, because opening a FIFO would block the hook into its host timeout. The log rotates to `failopen.log.1` past `AW_FAILOPEN_MAX_BYTES` (default 1 MiB). Only one writer rotates at a time (an mkdir lock, re-checking the size under it), and a non-regular `.1` is never replaced. An adapter that already logged the host payload exports `AW_FAILOPEN_INPUT_LOGGED=1`, so the hook behind it doesn't count the same payload again as `field-missing`.
 - `config/hooks/tests/failopen.test.sh` runs every documented cause against the current hook and against the baseline copy in `config/hooks/tests/fixtures/failopen-baseline/` (the hooks before logging was added). It requires identical stdout, stderr and exit code under a 10 s watchdog. The `jq-missing` rows have no baseline run, because the old copies print `jq: command not found`: the hook must allow, keep stderr empty and log one row (`done-gate-annotate` and `subagent-start-map` have no logger and log none). It also runs every fail-open hook and both adapters with HOME unset, with `date` missing and with a FIFO log. If you change a hook's decision on purpose, refresh its baseline copy in the same PR.
 - Fail-open hooks and their causes:
-  - `send-gate`: `locks-lib-missing`, `judge-exit-<N>`, `judge-output-unparsable`, `judge-decision-missing`, `host-term`
+  - `send-gate`: `locks-lib-missing`, `outbox-lock-timeout`, `outbox-unreadable`, `outbox-unwritable`, `outbox-broken-line`, `judge-exit-<N>`, `judge-output-unparsable`, `judge-decision-missing`, `host-term`
   - `scope-gate`: the judge causes plus `judge-decision-unknown` and `host-term`
   - `trait-check`: `judge-missing`, `jev-unavailable`, `judge-exit-<N>`, `mktemp`, plus the input causes
   - `external-write-guard`: `session-id-missing`, `session-state-unreadable`, `host-term`
   - `done-gate`: `transcript-unreadable`, `no-assistant-line`, `transcript-line-unparsable`, `judge-ask-check-exit-<N>`, `judge-brief-exit-<N>` (but not "no brief for …"), `timeout` (the hook outlived `AW_DONE_GATE_BUDGET_MS`, default 10000; it exits 0 and prints nothing), `host-term`
-  - `outbox-flush`: `outbox-unreadable`, `host-term`
+  - `outbox-flush`: `locks-lib-missing`, `outbox-lock-timeout`, `outbox-unreadable`, `outbox-unwritable`, `outbox-broken-line`, `host-term`
   - `prompt-sort`, `sindri-nudge`, `sindri-tasks`: `timeout` (the hook or its CLI outlived its budget and the hook printed nothing)
   - `judge-health`, `sindri-nudge`, `sindri-tasks`: `budget-skip` (logged by `config/lib/hook-cost.sh`, not the hook: the hook is over its budget in this session with `enforce` set to `skip`, so the wrapper or the adapter did not run it; `docs/hooks/hook-costs.md` "Budget skip")
   - `meta-stop-gate`: `meta-exit-<N>` (aw-meta erroring; exit 1 is its block, not a failure)
@@ -231,7 +231,7 @@ is on exec. A hook test for a new input path adds a 200 KB row. Short text a hoo
 `fleet-state.sh` (`# aw:fleet`) is the session collector's state source (spec `docs/superpowers/specs/2026-10-16-sindri-session-collector-design.md` 5.1, 5.2, 5.4; reader: Sindri's `FleetStateFiles`). It is installed only by `scripts/install-fleet.sh --provider claude` (`./setup.sh --with-fleet`, opt-in; `--uninstall` removes exactly the `# aw:fleet` entries and the copied script, never the state files, which the collector prunes). Codex and Cursor arrive with CO-1b; their install prints `skipped for <provider>`.
 
 - **Writes** `$AW_FLEET_DIR/<AgentId>/<sessionId>.json` (default `$AW_STATE_DIR/fleet`; file 0600, directories 0700 with a `.aw-fleet` marker; `mktemp` + `mv` under `umask 077`), valid against `schemas/fleet-state.schema.json`. `AW_HOOK_PROVIDER` unset or `claude` is `claude-code`; `codex` and `cursor` as they are; any other value writes nothing.
-- **Events (Claude):** `SessionStart` and `Stop` idle, `UserPromptSubmit` running, `PermissionRequest` asking approval with the tool name, `Notification` `permission_prompt` writes nothing (the `PermissionRequest` of the same prompt already wrote asking with the tool, and this notification arrives seconds later, so after a quick approval it would undo `running`), `elicitation_dialog` asking input, `idle_prompt` idle (other types write nothing), `SessionEnd` ended. `PostToolUse` (every tool call) writes running only when the file says asking, and otherwise exits before `jq`: the session id and event come out of the payload with a bash regex, then one `grep -q`.
+- **Events (Claude):** `SessionStart` and `Stop` idle (a `SessionStart` with `source` `compact` keeps the file as it is, and writes running when there is no readable one: Claude summarizes in the middle of a turn, #7003), `UserPromptSubmit` running, `PermissionRequest` asking approval with the tool name, `Notification` `permission_prompt` writes nothing (the `PermissionRequest` of the same prompt already wrote asking with the tool, and this notification arrives seconds later, so after a quick approval it would undo `running`), `elicitation_dialog` asking input, `idle_prompt` idle (other types write nothing), `SessionEnd` ended. `PostToolUse` (every tool call) writes running only when the file says asking, and otherwise exits before `jq`: the session id and event come out of the payload with a bash regex, then one `grep -q`.
 - **Never stores free text:** not `tool_input`, the notification `message`, the prompt or a response. The tool name is kept only when it matches `[A-Za-z0-9_.:-]{1,64}`.
 - **Advisory:** prints nothing on stdout, stderr is closed, always exits 0, so it does not call `failopen`. A bad payload, an id that fails the pattern or an unwritable directory is a silent exit 0 with no file. `AW_FLEET_DISABLE=1` and `AW_JUDGE_CHILD` write nothing.
 - **`agentPid` and `agentStartTicks`:** the first ancestor (at most 8 steps up from the hook's parent, through `/proc/<pid>/stat`) whose argv[0] basename, exe path (`/claude/versions/`) or comm is the provider's agent; `null` where `/proc` is missing or nothing matches. `env` is `{}` (the macOS allowlist is CO-5).
@@ -252,11 +252,81 @@ The non-Claude lane hooks are installed user-wide by `scripts/install-meta.sh --
 
 Contract: `docs/csharp/meta.md`. Tests: `config/hooks/tests/meta-hooks.test.sh` (a stub aw-meta, directly and through both adapters) and `failopen.test.sh`.
 
+## A repo's exception to the external-write guard (`.agentic-workflow/hooks.json`)
+
+`external-write-guard.sh` refuses `gh pr merge`, `gh pr comment` and `gh pr review` once a session continued without its user.
+A repo can keep some of the three open for itself, with a file it checks in (schema: `schemas/repo-config/hooks.schema.json`):
+
+```json
+{
+  "$schema": "../schemas/repo-config/hooks.schema.json",
+  "version": 1,
+  "externalWriteGuard": { "repo": "owner/name", "allowUnattended": ["gh pr merge", "gh pr comment", "gh pr review"] }
+}
+```
+
+The hook stays on. Linear and Slack writes, pushes to main and the destructive-command hooks don't read this file.
+
+- **Which version counts:** the one on the repo's default branch, as the checkout last fetched it (`refs/remotes/<remote>/HEAD`,
+  else `main`, else `master`). An edit in the working copy or on an unmerged branch changes nothing.
+  When several remotes point at the repo, each one that was ever fetched must allow the command.
+- **Which repo:** the gh command must target `repo`, and a remote of the session's checkout must point at it on github.com. The
+  copy of the file in a fork opens nothing there, because `repo` names the original.
+- **How to write the command:** `gh pr merge 123 --squash -R owner/name`, or with the link of the pull request. A command that
+  names no repo is always refused: the hook doesn't guess it from the folder or the remotes.
+- **What it refuses:** a variable, `$(...)`, a backtick or a glob in the gh command, a flag it doesn't know, and a gh command in a
+  loop, an `if`, `timeout`, `bash -c`, `eval` or `xargs`. Some things refuse anywhere in the call, because they can hide a second
+  command: a heredoc, a backtick, `${...}`, `$(...)` in double quotes, a `#` comment after a command, and a redirect to anything
+  but a plain file name. Write a long comment to a
+  file in an earlier call and pass `--body-file`. With several gh commands in one call, each must pass, all for one repo.
+- **Never open:** `--admin`, `--auto` and `--disable-auto`.
+- **A bad file** (missing, broken JSON, another version, no `repo`) keeps the block. So does a payload without the session's
+  folder. An unknown entry is ignored.
+
+The refusal names the cause and the right form.
+
+The guard stops mistakes. It doesn't stop an agent that wants to get around it: that agent can use `gh api`, a script file, or
+write the session's mark (`auto_continued_at` under `$AW_STATE_DIR/judge/sessions/`) or the local git refs. The file also
+works in every repo you clone, so a session there may merge and comment in that repo when its base branch says so.
+
+**Cost:** the check runs only for a gh command that is about to be refused. It adds about 15 ms there, and nothing measurable to
+other calls.
+
+**Install:** the installed hook is a copy. On each computer the owner runs `bash scripts/install-external-write-guard.sh --provider all`
+from a checkout on current `main`. That covers each of Claude Code, Codex, Cursor and Antigravity whose CLI is on PATH. Codex runs a
+new or changed hook only after you trust it with `/hooks`.
+
+**Fetch:** the hook never fetches. After every change to the file, fetch the remote that has the repo's address, in each repo the
+sessions use. A plain `git fetch` may fetch another remote, and then an entry that was taken out still counts. Worktrees of one
+repo share the fetch. In this repo the remote is the one for `jthorare/agentic-workflow`. A clone from before the move has only
+the old address, which doesn't count. There, run this once:
+
+```bash
+git remote add jthorare https://github.com/jthorare/agentic-workflow.git
+git fetch jthorare
+```
+
+An address with an SSH host alias (`git@github-work:owner/name`) doesn't count either. Add the https one beside it.
+
+The adapters pass the folder and the command on, so the same file counts for all four. That is tested with payloads in each tool's
+format, not in a live Codex, Cursor or Antigravity session.
+
 ## Limits removed in q93 (lane and meta hooks)
 
 - `external-write-guard.sh` never denies in a meta-harness lane or the meta itself (`AW_META_TEAM` and `AW_META_LANE` both set): they work unattended and never get a human turn to clear `auto_continued_at`. Interactive sessions keep the block.
 - `send-gate.sh`: in a lane or the meta (`AW_META_LANE` set), a message to `main`, `team-lead` or the team's `metaLane` skips wake gating. Queued items no longer expire (the 2 h expiry and `expired.jsonl` are gone).
 - `outbox-flush.sh`: a queued item with a null `agentType` is the lead's own and matches the lead (no `teammate_name`) only, never a teammate.
-- `done-gate.sh`: a done claim needs some evidence (URL, `npm`/`pytest`/`vitest`, `PR #n`, `dotnet`/`cargo`/`go` test or build output, "N passed"), without a brief; with a brief it passes. The acceptance-criteria prefix match is gone. It ends itself after `AW_DONE_GATE_BUDGET_MS` of wall-clock time (default 10000), kills the judge under it, logs `timeout` and exits 0; host timeout 25 s.
+- `done-gate.sh`: a done claim needs some evidence (URL, `npm`/`pytest`/`vitest`, `PR #n`, `dotnet`/`cargo`/`go` test or build output, "N passed"), without a brief; with a brief it passes. The acceptance-criteria prefix match is gone. It ends itself after `AW_DONE_GATE_BUDGET_MS` of wall-clock time (default 10000), kills the judge under it, logs `timeout` and exits 0; host timeout 25 s. It never auto-continues a session whose Stop input lists `background_tasks`: that session only waits (#6550).
+
+## The send queue (`send-gate.sh`, `outbox-flush.sh`)
+
+Installed by `scripts/install-wake-gating.sh`, Claude Code only. `send-gate.sh` (PreToolUse `SendMessage`) asks `judge wake-gate` and queues a held-back message in `judge/outbox/<session id>.jsonl`. `outbox-flush.sh` runs on `Stop` (the lead) and `TeammateIdle` (a teammate) (#6139).
+
+- **A hook can't send a message.** It can only hold the sender for one more round (exit 2, stderr lists recipients and texts). It marks the listed items `held`. A held item never holds again, so there is no loop.
+- **Never judged, so never queued:** `ACTION`, `BLOCKING`, `BLOCKER`, `VERDICT`, `verdict`, `blocking`, `changes requested`, `review: OK at <sha>` or `blocked at <sha>`, a question, a sentence that starts with `stop`, `do not` or `don't`. Also: the same text a second time, and any send to a recipient with a `held` item.
+- **Attached text names its sender** and travels only with a send of that sender to that recipient. The main session has a null `agentType`. Unnamed subagents of one type differ by `agentId`. Nothing runs for an unnamed subagent when it ends, and the refusal says so.
+- **Nothing is lost on a bad queue** (`config/lib/outbox.sh`). A line that is not a JSON object moves to `<session id>.jsonl.bad`. When the hook can't write the queue, it lets the message through.
+- **The refusal text must be true** for its sender. Change it with the events the installer registers.
+- Tests: `config/lib/tests/{send-gate,outbox-flush,install-wake-gating}.test.sh`.
 
 A PR that adds or renames a `config/hooks/*.sh` script, or makes a hook or a lib it sources use a new `$AW_STATE_DIR` path, runs `bash config/hooks/tests/hook-inventory.test.sh`: the script needs a row in `HookInventory.Scripts` and the path a row in `HookInventory.StatePaths` (sandbox spec §3.1).

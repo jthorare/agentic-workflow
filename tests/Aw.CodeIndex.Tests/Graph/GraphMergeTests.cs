@@ -14,6 +14,8 @@ public sealed class GraphMergeTests
         new("src/a.ts", "b1", 10), new("src/b.py", "b2", 20), new("src/C.cs", "b3", 30), new("README.md", "b4", 5),
     ];
 
+    private static SymbolRef Ref(string text) => SymbolRef.TryFrom(text, out var value) ? value : throw new InvalidOperationException(text);
+
     private static GraphNode Node(string key, string file, string name, int line) => new(key, file, name, line, Community: 0);
 
     [Fact]
@@ -74,5 +76,22 @@ public sealed class GraphMergeTests
 
         Assert.Empty(merged.Edges);
         Assert.Equal(1, merged.Dropped);
+    }
+
+    [Fact]
+    public void A_file_a_parser_covers_gets_no_record_and_its_graph_nodes_map_onto_the_parsers_symbols_for_edges()
+    {
+        var parsed = new ResolutionSymbol(Ref("web:src/a.ts#f"), "src/a.ts", "f", "f", SymbolKind.Function, 0, 3, 9);
+        var other = new ResolutionSymbol(Ref("web:src/a.ts#g"), "src/a.ts", "g", "g", SymbolKind.Function, 0, 11, 14);
+        var graph = new GraphSnapshot(
+            [Node("f", "src/a.ts", "f", 4), Node("g", "src/a.ts", "g", 12), Node("p", "src/b.py", "p", 1)],
+            [new GraphEdge("p", "f", "calls", "EXTRACTED", 2)]);
+
+        var merged = GraphMerge.Plan(_repo, graph, _files, new ParsedCover(new HashSet<string>(["src/a.ts"], StringComparer.Ordinal), [parsed, other]));
+
+        Assert.DoesNotContain(merged.Files, f => string.Equals(f.Path, "src/a.ts", StringComparison.Ordinal));
+        Assert.Contains(merged.Files, f => string.Equals(f.Path, "src/b.py", StringComparison.Ordinal));
+        var edge = Assert.Single(merged.Edges);
+        Assert.Equal("web:src/a.ts#f", edge.Target?.Value);
     }
 }

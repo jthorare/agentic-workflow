@@ -31,3 +31,14 @@ dotnet_diagnostic.CA2100.severity = none
 # CA1508 (dead-condition) guards production flow. Tests assert deliberately redundant conditions in contracts and
 # build values from fakes that flow analysis can't see through.
 dotnet_diagnostic.CA1508.severity = none
+# The repo's own rules are for production code (Directory.Build.targets loads them there only). Aw.Sindri.Ui.Phone.Tests loads
+# them too, for the iPhone head's files it compiles from src/: the root .editorconfig applies to those, this one to the tests.
+dotnet_diagnostic.AW1001.severity = none
+dotnet_diagnostic.AW1002.severity = none
+dotnet_diagnostic.AW1003.severity = none
+dotnet_diagnostic.AW1004.severity = none
+dotnet_diagnostic.AW1005.severity = none
+dotnet_diagnostic.AW1006.severity = none
+dotnet_diagnostic.AW1007.severity = none
+dotnet_diagnostic.AW1008.severity = none
+dotnet_diagnostic.AW1009.severity = none

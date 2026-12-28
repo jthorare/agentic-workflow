@@ -131,6 +131,11 @@
         "lastRun": null
       },
       {
+        "name": "worktree-collision-radar",
+        "every": "30s",
+        "lastRun": null
+      },
+      {
         "name": "board-pr-sweep",
         "every": "5m",
         "lastRun": null
@@ -166,13 +171,13 @@
       "more": false,
       "lists": {
         "services": {
-          "total": 24,
+          "total": 25,
           "more": false
         }
       }
     }
   },
   "content": [
-    "sindri <build>, port <port>: running, health healthy, views fresh, 24 services"
+    "sindri <build>, port <port>: running, health healthy, views fresh, 25 services"
   ]
 }

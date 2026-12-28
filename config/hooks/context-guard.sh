@@ -158,6 +158,14 @@ if [ -n "$AGENT_ID" ]; then
   MSG="This session's context is now ~$TOKENS tokens (past the ${THRESHOLD}-token guard). If your task can be handed off, consider writing a short handoff to $DIGESTS_DIR/<task-slug>.md (goal, what's done, what's left, exact file paths) and returning your result now, so the orchestrator can re-dispatch a fresh agent from that digest instead of continuing here."
 else
   MSG="This session's context is now ~$TOKENS tokens (past the ${THRESHOLD}-token guard). Consider writing a handoff digest to $DIGESTS_DIR/<task-slug>.md for anything you'd want a fresh session to pick up from, so future work here starts from the digest instead of re-reading everything."
+  # Where teams work, their lead has one note of its own (#6077; the same condition as git-context.sh).
+  TOP="$(git rev-parse --show-toplevel 2>/dev/null)"
+  if [ -n "$TOP" ] && [ -f "$TOP/docs/teams/handoff.md" ]; then
+    for TEAM in linux mac work; do
+      NOTE="${AW_STATE_DIR:-$HOME/.agentic-workflow}/teams/$TEAM/handoff.md"
+      [ ! -f "$NOTE" ] || MSG="$MSG The lead of the team writes its handoff note instead: $NOTE"
+    done
+  fi
 fi
 
 jq -nc --arg msg "$MSG" '{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": $msg}}'

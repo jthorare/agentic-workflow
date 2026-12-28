@@ -17,7 +17,6 @@ public abstract class FrameHost : IDisposable
 {
     private readonly List<Window> _windows = [];
     private readonly CancellationTokenSource _stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-    private readonly InMemoryEndpointRecords _records = new();
     private readonly Type _owner;
 
     protected FrameHost()
@@ -75,10 +74,25 @@ public abstract class FrameHost : IDisposable
     /// <summary>The folder chooser the shell is given: available unless a test turns it off.</summary>
     private protected FakeFolderPicker Folders { get; } = new();
 
+    /// <summary>The program the Not running page starts; none unless a test sets it before <see cref="Connected"/>.</summary>
+    private protected ISindriStarter? Starter { get; set; }
+
+    /// <summary>The web engine of the Workshop; none unless a test sets it before <see cref="Connected"/>.</summary>
+    private protected FakeWebEngine? Web { get; set; }
+
+    /// <summary>False opens the app with Sindri down: no endpoint record, so <see cref="Connected"/> waits for Not running.</summary>
+    private protected bool ServeUp { get; set; } = true;
+
+    private protected InMemoryEndpointRecords Records { get; } = new();
+
     private protected async Task<(ShellWindow Window, ShellViewModel Shell)> Connected(Func<ShellViewModel, bool>? ready = null, double? width = null, double? height = null)
     {
-        _records.Write(A.Record());
-        var shell = new ShellViewModel(_records, Server, Clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard(), Motion, new WindowPorts(NullLauncher.Instance, Files, Folders, Terminal));
+        if (ServeUp)
+        {
+            Records.Write(A.Record());
+        }
+
+        var shell = new ShellViewModel(Records, Server, Clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard(), Motion, new WindowPorts(NullLauncher.Instance, Files, Folders, Terminal) { Starter = Starter, Web = Web });
         await shell.Restore(Token);
         var window = new ShellWindow { DataContext = shell };
         if (width is { } w)
@@ -94,9 +108,13 @@ public abstract class FrameHost : IDisposable
         _windows.Add(window);
         window.Show();
         _ = shell.Run(_stop.Token);
-        await Until(window, () => shell.State == ShellState.Normal && !shell.Queue.IsLoading && (ready?.Invoke(shell) ?? true));
+        var (state, loads) = ServeUp ? Reached() : (ShellState.NotRunning, false);
+        await Until(window, () => shell.State == state && !(loads && shell.Queue.IsLoading) && (ready?.Invoke(shell) ?? true));
         return (window, shell);
     }
+
+    // What a running Sindri shows the app at first: its status, or the banner when the app can't read it.
+    private (ShellState State, bool Loads) Reached() => Server.UnreadableStatus ? (ShellState.Unreadable, false) : (ShellState.Normal, true);
 
     // The frame's disclosures are closed until asked for; a test that reads what is inside opens them first.
     private protected static void OpenDisclosures(Window window)

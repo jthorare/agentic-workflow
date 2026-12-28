@@ -163,7 +163,10 @@ install_agents() {
     local tmp
     tmp="$(mktemp)"
     jq --arg n "$name" --arg h "$new_hash" '.[$n] = $h' "$manifest_file" > "$tmp"
-    mv "$tmp" "$manifest_file"
+    if ! mv "$tmp" "$manifest_file"; then
+      echo "  WARN: could not write $manifest_file — leaving it alone" >&2
+      rm -f "$tmp" "$rendered"; config_refused=1; return 0
+    fi
   done
   rm -f "$rendered"
 }
@@ -180,11 +183,17 @@ uninstall_agents() {
       current_hash="$(sha256_of "$dest_dir/$name")"
       if [ "$current_hash" = "$recorded_hash" ]; then
         rm "$dest_dir/$name"
-        jq --arg n "$name" 'del(.[$n])' "$tmp" > "$tmp.next" && mv "$tmp.next" "$tmp"
+        if ! { jq --arg n "$name" 'del(.[$n])' "$tmp" > "$tmp.next" && mv "$tmp.next" "$tmp"; }; then
+          echo "  WARN: could not write $manifest_file — $name stays listed" >&2
+          rm -f "$tmp.next"; config_refused=1
+        fi
       else
         echo "skip removing $name: modified since install" >&2
       fi
     fi
   done
-  mv "$tmp" "$manifest_file"
+  if ! mv "$tmp" "$manifest_file"; then
+    echo "  WARN: could not write $manifest_file — leaving it alone" >&2
+    rm -f "$tmp"; config_refused=1
+  fi
 }

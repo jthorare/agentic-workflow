@@ -21,14 +21,14 @@ internal sealed class LinearIssueRowViewModel : ObservableObject
     /// <summary>The issue key.</summary>
     public string Key => Issue.Key;
 
-    /// <summary>The title.</summary>
-    public string Title => Issue.Title;
+    /// <summary>The title, drawn plain: it is Linear's text.</summary>
+    public string Title => UntrustedText.Line(Issue.Title);
 
     /// <summary>The state's name.</summary>
-    public string StateName => Issue.State.Name;
+    public string StateName => UntrustedText.Line(Issue.State.Name);
 
     /// <summary>The assignee's name, or "Unassigned".</summary>
-    public string AssigneeName => Issue.Assignee?.Name ?? Labels.LinearUnassigned;
+    public string AssigneeName => Issue.Assignee is { } who ? UntrustedText.Line(who.Name) : Labels.LinearUnassigned;
 
     /// <summary>The priority in words (a chip carries text, never colour alone).</summary>
     public string PriorityText => Labels.LinearPriority(Issue.Priority);

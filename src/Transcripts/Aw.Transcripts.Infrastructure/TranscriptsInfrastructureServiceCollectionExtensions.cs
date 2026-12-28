@@ -38,6 +38,9 @@ public static class TranscriptsInfrastructureServiceCollectionExtensions
         return services
             .AddSingleton(new TranscriptsSettings([.. roots]) { WorktreeRoots = [.. worktreeRoots] })
             .AddSingleton<TranscriptFileReader>()
-            .AddSingleton<ITranscriptCorpus, FileTranscriptCorpus>();
+            .AddSingleton<FileTranscriptCorpus>()
+            .AddSingleton<ITranscriptCorpus>(static sp => sp.GetRequiredService<FileTranscriptCorpus>())
+            .AddSingleton<ILastAgentReply>(static sp => sp.GetRequiredService<FileTranscriptCorpus>())
+            .AddSingleton<ISessionMessages>(static sp => new FileSessionMessages(sp.GetRequiredService<TranscriptsSettings>(), sp.GetRequiredService<TranscriptFileReader>(), sp.GetService<TimeProvider>() ?? TimeProvider.System));
     }
 }

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.Views.Controls;
+using Aw.Sindri.Ui.Views.Layout;
 
 namespace Aw.Sindri.Ui.Views.NeedsYou;
 
@@ -150,7 +151,13 @@ internal sealed partial class NeedsYouPage : UserControl
         }
     }
 
+    private void OnRun(object? sender, RoutedEventArgs e) => _page?.OpenRun();
+
     private void OnPr(object? sender, RoutedEventArgs e) => _page?.OpenPr();
+
+    private void OnCopyPrLink(object? sender, RoutedEventArgs e) => _ = _page?.CopyPrLink(CancellationToken.None);
+
+    private void OnBannerRetry(object? sender, RoutedEventArgs e) => _page?.Retry();
 
     private void OnApprove(object? sender, RoutedEventArgs e) => _ = _page?.Bar.PressApprove();
 
@@ -165,7 +172,7 @@ internal sealed partial class NeedsYouPage : UserControl
     {
         if (_page is not null && (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<NeedsYouInboxRow>().FirstOrDefault() is { RowId.Length: > 0 } row)
         {
-            _page.Watch(row.RowId, looking && row.IsEffectivelyVisible && TopLevel.GetTopLevel(this) is Window { IsActive: true });
+            _page.Watch(row.RowId, looking && row.IsEffectivelyVisible && AppFront.Has(this));
         }
     }
 

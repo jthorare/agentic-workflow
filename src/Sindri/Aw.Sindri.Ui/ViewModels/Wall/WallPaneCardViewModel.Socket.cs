@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -47,18 +48,41 @@ internal sealed partial class WallPaneCardViewModel
     internal Task<bool> Scroll(int pages) =>
         _socket?.ScrollPage(pages, CancellationToken.None) ?? Task.FromResult(false);
 
-    /// <summary>Asks Rex to focus this pane's Rex block.</summary>
+    /// <summary>Scrolls this pane by a mouse wheel or trackpad line delta.</summary>
+    internal Task<bool> ScrollWheel(int lines, int col, int row) =>
+        _socket?.ScrollWheel(lines, col, row, CancellationToken.None) ?? Task.FromResult(false);
+
+    private bool _openingInRex;
+
+    /// <summary>Asks Rex to focus this pane's Rex block, or open its tmux session in Rex; a second call before the answer does nothing.</summary>
     internal async Task<bool> OpenInRex(CancellationToken cancellationToken)
     {
-        if (RexBlock is not { Length: > 0 } block)
+        var block = RexBlock is { Length: > 0 } linked ? linked : null;
+        if (_openingInRex || (block is null && !IsTmuxBacked))
         {
             return false;
         }
 
-        var ok = await _focusRex(block, cancellationToken).ConfigureAwait(true);
-        RexNote = ok ? string.Empty : "Rex unavailable (SND-BOARD-005); use embedded pane.";
+        _openingInRex = true;
+        try
+        {
+            NoteRex(Labels.RexOpening);
+            var failed = block is not null
+                ? await _focusRex(block, cancellationToken).ConfigureAwait(true)
+                : await (_focusRexSession ?? _focusRex)(SessionRef, cancellationToken).ConfigureAwait(true);
+            NoteRex(failed ?? string.Empty);
+            return failed is null;
+        }
+        finally
+        {
+            _openingInRex = false;
+        }
+    }
+
+    private void NoteRex(string note)
+    {
+        RexNote = note;
         OnChanged(nameof(HasRexNote));
-        return ok;
     }
 
     private void StartPump(ITerminalConnector connector, Uri apiUrl)
@@ -68,13 +92,8 @@ internal sealed partial class WallPaneCardViewModel
 #pragma warning restore CA2000
         var session = new TerminalSession(connector, Terminal, RaiseFrameDrawn);
         (_socketEnds, _socket) = (ends, session);
-        _ = session.Attend(_attention, CancellationToken.None);
+        TerminalSocketOps.Prime(session, _fit, _attention);
         var (cols, rows) = _fit ?? (DefaultCols, DefaultRows);
-        if (_fit.HasValue)
-        {
-            _ = session.FitSize(cols, rows, CancellationToken.None);
-        }
-
         _ = TerminalSocketOps.Pump(
             session,
             new TerminalOpen(apiUrl, Provider, Id, cols, rows),
@@ -88,6 +107,13 @@ internal sealed partial class WallPaneCardViewModel
             });
     }
 
+    // the server's "unknown" is a kind, not a name to show
+    private static string HostName(SessionHostView host)
+    {
+        var label = string.Equals(host.Kind, "unknown", StringComparison.Ordinal) ? string.Empty : WallSanitizer.Clean(host.Label);
+        return label.Length > 0 ? label : Labels.WallUnknownHost;
+    }
+
     private void OpenTerminalTarget()
     {
         var target = new TerminalTarget
@@ -96,7 +122,7 @@ internal sealed partial class WallPaneCardViewModel
             Name = Title,
             Kind = TerminalKind.Listed,
             CanAttach = CanStream,
-            CantAttachReason = CanStream ? string.Empty : "No tmux pane or Rex block attached.",
+            CantAttachReason = CanStream ? string.Empty : _noOutput,
             RexBlock = RexBlock ?? string.Empty,
         };
         Terminal.Open(target, TerminalOpenIntent.Look);

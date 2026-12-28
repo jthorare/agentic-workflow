@@ -33,7 +33,7 @@ public static class HostChain
     /// <summary>The first ancestor that is a host, walking up.</summary>
     /// <param name="chain">The ancestors, nearest first.</param>
     /// <param name="terminals">The terminals known by process name.</param>
-    /// <param name="allowTmux">False for an attached client's chain: a 'tmux: server' above a client is a nested tmux, not its terminal.</param>
+    /// <param name="allowTmux">False for an attached client's chain: a tmux server above a client is a nested tmux, not its terminal.</param>
     /// <returns>The hit, or null when none of the ancestors is a host.</returns>
     public static HostHit? Classify(IReadOnlyList<ProcessEntry> chain, IReadOnlyList<TerminalName> terminals, bool allowTmux)
     {
@@ -53,7 +53,7 @@ public static class HostChain
     private static (HostKind Kind, string Name)? Kind(ProcessEntry process, IReadOnlyList<TerminalName> terminals, bool allowTmux)
     {
         var names = Names(process);
-        if (allowTmux && (process.Comm.StartsWith("tmux: server", StringComparison.Ordinal) || process.Argv0?.StartsWith("tmux: server", StringComparison.Ordinal) == true))
+        if (allowTmux && IsTmuxServer(process, names))
         {
             return (HostKind.Tmux, "tmux");
         }
@@ -74,6 +74,22 @@ public static class HostChain
         }
 
         return names.Find(static n => _ides.Contains(n, StringComparer.Ordinal)) is { } ide ? (HostKind.Ide, ide) : null;
+    }
+
+    /// <summary>On Linux, a tmux server rewrites its title to 'tmux: server'; on macOS, tmux keeps its own name ('tmux') and only the server is ever an ancestor of a pane.</summary>
+    private static bool IsTmuxServer(ProcessEntry process, List<string> names)
+    {
+        if (process.Comm.StartsWith("tmux: server", StringComparison.Ordinal) || process.Argv0?.StartsWith("tmux: server", StringComparison.Ordinal) == true)
+        {
+            return true;
+        }
+
+        if (process.Comm.StartsWith("tmux: client", StringComparison.Ordinal) || process.Argv0?.StartsWith("tmux: client", StringComparison.Ordinal) == true)
+        {
+            return false;
+        }
+
+        return names.Contains("tmux", StringComparer.Ordinal);
     }
 
     /// <summary>A process matches a name by comm, argv[0]'s or the exe's last segment; the kernel cuts comm at 15 characters, so a longer name also matches its 15-character start.</summary>

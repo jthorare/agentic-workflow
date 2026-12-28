@@ -46,6 +46,7 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<BlockCatalog>()
             .AddSingleton<ILedgerSignal, LedgerSignal>()
             .AddSingleton<IStreamSlots, StreamSlots>()
+            .AddSingleton<Remote.RemoteConnections>().AddSingleton<Remote.RemoteTickets>().AddSingleton<Remote.RemoteWrongCodes>().AddSingleton<Remote.IOwnerDevices, Remote.PairedOwnerDevices>()
             .AddScoped<CallerEventView>()
             .AddSingleton<EffectiveForge>()
             .AddSingleton<IItemRepos, LedgerItemRepos>()
@@ -59,6 +60,7 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<UsageSamples>()
             .AddScoped<ReportedIdAdmission>()
             .AddScoped<LaunchSessionEvents>()
+            .AddScoped<LaunchRevival>()
             .AddSandboxCore();
 
     /// <summary>The views' projections, in the order the projector folds them.</summary>
@@ -82,6 +84,7 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<IProjection, HomeProjection>()
             .AddSingleton<IProjection, BoardsProjection>()
             .AddSingleton<IProjection, BoardCardsProjection>()
+            .AddSingleton<BoardReplyHistory>()
             .AddSingleton<IProjection, Triage.InboxTriageProjection>();
 
     /// <summary>

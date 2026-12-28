@@ -17,6 +17,22 @@ internal static partial class Labels
     /// <summary>The urgency word of a colour (failure) row.</summary>
     internal const string UrgencyColour = "failed";
 
+    /// <summary>The urgency word of a workflow's question, which is waiting and has not failed.</summary>
+    internal const string UrgencyQuestion = "needs your answer";
+
+    /// <summary>The notices panel's heading.</summary>
+    internal static string NoticesHeading(int count) => string.Create(CultureInfo.InvariantCulture, $"Notices · {count}");
+
+    /// <summary>The notices panel's button that clears every notice listed, with how many that is: the panel may draw fewer.</summary>
+    internal static string ClearAllNotices(int count) => string.Create(CultureInfo.InvariantCulture, $"Clear all {count}");
+
+    /// <summary>A workflow's group of failed runs on the Needs-you page.</summary>
+    internal static string FailedRunsOf(string workflow) => $"{workflow} · failed runs";
+
+    /// <summary>A workflow's heading above its failed runs on Home.</summary>
+    internal static string FailedRunsHeading(string workflow, int count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{workflow} · {count} failed {(count == 1 ? "run" : "runs")}");
+
     /// <summary>The urgency word of a calm row.</summary>
     internal const string UrgencyCalm = "to look at";
 
@@ -36,27 +52,27 @@ internal static partial class Labels
     /// <returns>The name.</returns>
     internal static string OpenRow(string title, string id) => $"Open {title} {id}";
 
-    /// <summary>The Needs-you panel's Mark all seen button.</summary>
-    internal const string MarkAllSeen = "Mark all seen";
+    /// <summary>The Needs-you panel's button that drops the "new" mark from every row. It says "read": no row leaves, and "seen" is what takes a failed run off Home (#6591).</summary>
+    internal const string MarkAllSeen = "Mark all read";
 
     /// <summary>What Decide did, spoken and shown once it is accepted.</summary>
     /// <param name="label">The option's label.</param>
     /// <returns>The line.</returns>
     internal static string Decided(string label) => "Decided: " + label;
 
-    /// <summary>The Undo button after Mark all seen.</summary>
+    /// <summary>The Undo button after Mark all read.</summary>
     internal const string Undo = "Undo";
 
     /// <summary>The Undo button's accessible name: what it undoes (a list of buttons has several "Undo").</summary>
-    internal const string UndoMarkAllSeen = "Undo mark all seen";
+    internal const string UndoMarkAllSeen = "Undo mark all read";
 
     /// <summary>The decision sheet's note field: the caption, its accessible name, and what it does.</summary>
     internal const string DecisionNoteLabel = "Note, sent with your choice";
 
-    /// <summary>What Mark all seen did, before its Undo button (mockup comment, provisional owner default 2026-10-14 night).</summary>
+    /// <summary>What Mark all read did, before its Undo button (mockup comment, provisional owner default 2026-10-14 night).</summary>
     /// <param name="count">How many rows it marked.</param>
     /// <returns>The line.</returns>
-    internal static string MarkedSeen(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} marked seen");
+    internal static string MarkedSeen(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} marked read");
 
     /// <summary>The tooltip of an action that reads the views while they rebuild (UI spec §4.1, SND-API-010).</summary>
     internal const string RetryAfterRebuild = "Retry after the rebuild";
@@ -172,4 +188,7 @@ internal static partial class Labels
 
     /// <summary>The Retry button beside <see cref="NeedsYouReadFailed"/>.</summary>
     internal const string NeedsYouRetry = "Retry";
+
+    /// <summary>The button of a lost agent's row (issue 6385).</summary>
+    internal const string BringBack = "Bring back";
 }

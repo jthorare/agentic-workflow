@@ -8,7 +8,7 @@ namespace Aw.Sindri.Host.Catalog;
 
 /// <summary>
 /// The worktree manager (D13): create and remove are Desk class and an agent session may run them (SessionOk), the way the MCP worktree_create and worktree_release tools do; the services hold a session to its own repo,
-/// its own worktrees and the quota. The sweep is the person's only (no SessionOk). The list is a query and has no row.
+/// its own worktrees and the quota. A person or an agent session runs the sweep; the service holds a session to the trees it may touch. The list is a query and has no row.
 /// </summary>
 internal static class WorktreeRows
 {
@@ -16,7 +16,7 @@ internal static class WorktreeRows
     [
         new(ActionId.From("CreateWorktree"), typeof(CreateWorktreeRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/worktrees", ShellRows.Form("sindri worktree create <branch> [--base <ref>] [--repo <r>] [--issue <key>]"), "ready", SessionOk: true),
+            "POST", "/sindri/worktrees", ShellRows.Form("sindri worktree create <branch> [--base <ref>] [--reuse-clean] [--repo <r>] [--issue <key>]"), "ready", SessionOk: true),
         new(ActionId.From("RemoveWorktree"), typeof(RemoveWorktreeRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
             "DELETE", "/sindri/worktrees/{worktreeId}", ShellRows.Form("sindri worktree remove <worktreeId>"), "ready", SessionOk: true),

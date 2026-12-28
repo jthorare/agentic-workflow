@@ -41,8 +41,13 @@ case "$*" in
       [ "$1" = "--body-file" ] && cp "$2" "$FAKE_DIR/last-body.md"
       shift
     done ;;
-  *"--json body"*) cat "$FAKE_DIR/uploaded.md" ;;
-  *"--json url"*) echo "https://github.com/vitalizecare/web-app/pull/$3" ;;
+  "repo view"*) echo "acme/widgets" ;;
+  *"--json body"*)
+    # First read is the description before our edit; later reads are the uploaded one.
+    n=$(cat "$FAKE_DIR/body-calls" 2>/dev/null || echo 0)
+    echo $((n + 1)) >"$FAKE_DIR/body-calls"
+    if [ "$n" -eq 0 ] && [ -f "$FAKE_DIR/existing.md" ]; then cat "$FAKE_DIR/existing.md"; else cat "$FAKE_DIR/uploaded.md"; fi ;;
+  *"--json url"*) echo "https://github.com/acme/widgets/pull/$3" ;;
 esac
 EOF
   cat >"$dir/bin/curl" <<'EOF'
@@ -66,11 +71,43 @@ test_attaches_every_referenced_file_and_puts_videos_under_their_headings() {
   status=$?
   [ "$status" -eq 0 ] || fail "happy path: exit $status: $out"
   grep -q -- '--attach ./field.png#field --attach ./main/main.webm --attach ./pr/pr.webm' "$dir/edits.log" || fail "happy path: first edit args: $(head -1 "$dir/edits.log")"
-  grep -q -- '-R vitalizecare/web-app' "$dir/edits.log" || fail "happy path: edit lacks -R"
+  grep -q -- '-R acme/widgets' "$dir/edits.log" || fail "happy path: edit lacks -R from the checkout's repo"
   [ "$(wc -l <"$dir/edits.log" | tr -d ' ')" -eq 2 ] || fail "happy path: want 2 edits"
   grep -qx "$UPLOAD_A" "$dir/last-body.md" || fail "happy path: main video url missing from saved body"
   [ "$(grep -n "$UPLOAD_A" "$dir/last-body.md" | cut -d: -f1)" -lt "$(grep -n 'Recording, PR:' "$dir/last-body.md" | cut -d: -f1)" ] || fail "happy path: main video not under the main heading"
-  [[ "$out" == *"https://github.com/vitalizecare/web-app/pull/20057"* ]] || fail "happy path: output lacks the PR url: $out"
+  [[ "$out" == *"https://github.com/acme/widgets/pull/20057"* ]] || fail "happy path: output lacks the PR url: $out"
+}
+
+test_keeps_the_existing_description_around_the_proof_block() {
+  local dir out status
+  dir=$(make_fixture)
+  printf '%s\n' '## Summary' '' 'Hand-written text.' '- [ ] reviewer checklist' >"$dir/existing.md"
+  out=$(run_attach "$dir")
+  status=$?
+  [ "$status" -eq 0 ] || fail "splice: exit $status: $out"
+  grep -qx 'Hand-written text.' "$dir/proof/merged-body.md" || fail "splice: existing text lost from the body sent to gh"
+  grep -qx '<!-- ui-before-after:start -->' "$dir/proof/merged-body.md" || fail "splice: start marker missing"
+  grep -qx '<!-- ui-before-after:end -->' "$dir/proof/merged-body.md" || fail "splice: end marker missing"
+  grep -q -- '--body-file merged-body.md' "$dir/edits.log" || fail "splice: gh was not given the merged body"
+}
+
+test_replaces_only_the_marked_block_on_a_rerun() {
+  local dir out status
+  dir=$(make_fixture)
+  printf '%s\n' 'before' '<!-- ui-before-after:start -->' 'STALE PROOF' '<!-- ui-before-after:end -->' 'after' >"$dir/existing.md"
+  out=$(run_attach "$dir")
+  status=$?
+  [ "$status" -eq 0 ] || fail "rerun: exit $status: $out"
+  grep -qx 'before' "$dir/proof/merged-body.md" && grep -qx 'after' "$dir/proof/merged-body.md" || fail "rerun: text outside the markers changed"
+  grep -q 'STALE PROOF' "$dir/proof/merged-body.md" && fail "rerun: stale proof kept"
+  [ "$(grep -c 'ui-before-after:start' "$dir/proof/merged-body.md")" -eq 1 ] || fail "rerun: marker duplicated"
+}
+
+test_uses_ui_before_after_repo_when_set() {
+  local dir
+  dir=$(make_fixture)
+  FAKE_DIR="$dir" UI_BEFORE_AFTER_REPO=other/repo PATH="$dir/bin:$PATH" bash "$ATTACH" 20057 "$dir/proof" >/dev/null 2>&1
+  grep -q -- '-R other/repo' "$dir/edits.log" || fail "env repo: edit lacks -R other/repo"
 }
 
 test_exits_6_when_a_video_does_not_match_its_local_size() {
@@ -104,12 +141,15 @@ test_needs_a_body_file() {
 }
 
 test_attaches_every_referenced_file_and_puts_videos_under_their_headings
+test_keeps_the_existing_description_around_the_proof_block
+test_replaces_only_the_marked_block_on_a_rerun
+test_uses_ui_before_after_repo_when_set
 test_exits_6_when_a_video_does_not_match_its_local_size
 test_stops_after_a_failed_upload
 test_needs_a_body_file
 
 if [ "$FAILURES" -eq 0 ]; then
-  echo "4 passed"
+  echo "7 passed"
 else
   echo "$FAILURES failed"
   exit 1

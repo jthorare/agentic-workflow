@@ -1,6 +1,6 @@
 // Runs one ui-before-after scenario against one local build and saves its crops and, with --record, a video.
 //
-//   node run-scenario.mjs <scenario.mjs> --base <url> --side main|pr --out <dir> [--db <postgres-url>] [--storybook] [--axe] [--record]
+//   node run-scenario.mjs <scenario.mjs> --base <url> --side main|pr --out <dir> [--db <postgres-url>] [--repo-root <dir>] [--storybook] [--axe] [--record]
 //
 // Writes <dir>/<side>/<state>.png, <state>.aria.txt (when the state asks), <state>.axe.json (with
 // --axe), <state>.figma.txt (the story's Figma link, with --storybook), <state>.missing.txt (when
@@ -12,16 +12,18 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { impersonate } from "./lib/impersonate.mjs";
 import { closeOverlays } from "./lib/overlays.mjs";
 import { runState } from "./lib/run-state.mjs";
+import { probeSession } from "./lib/session-probe.mjs";
 import { waitForStory } from "./lib/storybook.mjs";
+import { resolveWebAppRoot } from "./lib/web-app-root.mjs";
 
-const WEB_APP = process.env.WEB_APP_ROOT ?? join(homedir(), "work/web-app");
+// --repo-root, else WEB_APP_ROOT, else the nearest package.json above the current directory.
+const WEB_APP = resolveWebAppRoot();
 const require = createRequire(join(WEB_APP, "package.json"));
 const { chromium } = require("./node_modules/playwright/node_modules/playwright-core");
 
@@ -36,6 +38,7 @@ const parseArgs = (args) => {
     else if (args[i] === "--side") options.side = args[++i];
     else if (args[i] === "--out") options.out = args[++i];
     else if (args[i] === "--db") options.db = args[++i];
+    else if (args[i] === "--repo-root") i++;
     else if (args[i] === "--storybook") options.storybook = true;
     else if (args[i] === "--axe") options.axe = true;
     else if (args[i] === "--record") options.record = true;
@@ -103,6 +106,15 @@ const run = async ({ scenario: scenarioPath, base, side, out, db, storybook = fa
   const sideDir = join(resolve(out), side);
   rmSync(sideDir, { recursive: true, force: true });
   mkdirSync(sideDir, { recursive: true });
+
+  if (!storybook) {
+    const probe = await probeSession(base);
+    if (!probe.ok) {
+      console.error(`${side}: ${probe.reason}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
 
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({

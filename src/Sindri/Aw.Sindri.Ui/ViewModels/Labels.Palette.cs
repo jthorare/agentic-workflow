@@ -24,6 +24,12 @@ internal static partial class Labels
     /// <summary>The palette's section of pages.</summary>
     internal const string PaletteGoTo = "Go to";
 
+    /// <summary>The palette section of the board's cards.</summary>
+    internal const string PaletteCards = "Cards";
+
+    /// <summary>The palette's section of live agents.</summary>
+    internal const string PaletteAgents = "Agents";
+
     /// <summary>The palette section of Settings entries.</summary>
     internal const string PaletteSettings = "Settings";
 
@@ -66,7 +72,7 @@ internal static partial class Labels
         ("Enter / Esc", "Open the details panel / close the top layer"),
         ("O", "Open the linked page"),
         ("A", "The row's primary action"),
-        ("Shift+A", "Mark all as seen"),
+        ("Shift+A", MarkAllSeen),
         ("X", "Decline"),
         ("Y", "Copy the row's command"),
         ("C / ⌘N / Ctrl+N", "New item"),
@@ -75,6 +81,7 @@ internal static partial class Labels
         ("⌘, / Ctrl+,", Settings),
         ("N", "New todo"),
         ("⌘⇧N / Ctrl+Shift+N", "New todo from anywhere"),
+        ("⌘⇧M / Ctrl+Shift+M", "Open or close the Centralized Mate"),
         ("⌘Z / Ctrl+Z", "Undo the last action"),
         ("F6 / Shift+F6", "Next / previous area"),
         .. TodoPanelKeys,

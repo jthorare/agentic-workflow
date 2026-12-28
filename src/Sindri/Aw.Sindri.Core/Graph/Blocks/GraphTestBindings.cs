@@ -18,11 +18,14 @@ public static class GraphTestBindings
         typeof(IGraphMemoryPort),
         typeof(IGraphSeenStore),
         typeof(IGraphModelPort),
+        typeof(IPullCheckoutPort),
         typeof(IGraphCallPort),
         typeof(IConnectionToolPort),
         typeof(IRunningToolkits),
         typeof(IBoardWritePort),
         typeof(IBoardSettlePort),
+        typeof(IBoardWakePort),
+        typeof(IDraftPullPort),
         typeof(ITriageAnswerPort),
         typeof(ILinearStatePort),
         typeof(IMetaGatePort),
@@ -43,5 +46,9 @@ public static class GraphTestBindings
         typeof(IGraphTranscriptPort),
         typeof(Skills.ISkillBlocks),
         typeof(Forge.IPullRequests),
+        typeof(Remote.IOwnerDevices),
+        typeof(Text.ITextScrubber),   // rewrites a string in memory: no file, no network
+        typeof(Boards.IOpenPrIndex),   // reads stored pull request records
+        typeof(Boards.IGitHubIssueBodyReader),   // reads one issue's text from GitHub
     };
 }

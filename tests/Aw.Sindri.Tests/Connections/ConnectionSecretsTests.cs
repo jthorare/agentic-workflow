@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Aw.Kernel;
-using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
@@ -176,7 +175,7 @@ public sealed class ConnectionSecretsTests
     {
         var (world, _) = await DriveEveryPath();
         await using var services = new ServiceCollection()
-            .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+            .AddSingleton(SindriJson.CreateOptions())
             .AddSingleton<Kernel.Services.IService<Features.GetConnection.GetConnectionRequest, Features.GetConnection.GetConnectionResponse>>(world.Get())
             .AddSingleton<Kernel.Services.IService<Features.ListConnections.ListConnectionsRequest, Features.ListConnections.ListConnectionsResponse>>(world.List())
             .AddSingleton<Kernel.Services.IService<TestConnectionRequest, TestConnectionResponse>>(world.TestWith(new EchoingProbe()))

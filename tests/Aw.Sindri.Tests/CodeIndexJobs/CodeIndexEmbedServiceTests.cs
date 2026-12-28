@@ -40,6 +40,16 @@ public sealed class CodeIndexEmbedServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Every_tick_sweeps_the_old_index_files_also_with_nothing_to_embed_gh6149()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New).WithEmbeddings(CodeIndexJobsRig.Demo, LayerState.Ok);
+
+        _ = await Run();
+
+        Assert.Equal([CodeIndexJobsRig.Demo, CodeIndexJobsRig.Other], _rig.Index.Swept);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_pending_embeddings_layer_starts_one_embed_of_that_repo_as_the_service_without_any_head_move()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New).WithEmbeddings(CodeIndexJobsRig.Demo, LayerState.Pending);
@@ -127,6 +137,32 @@ public sealed class CodeIndexEmbedServiceTests
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New).WithEmbeddings(CodeIndexJobsRig.Demo, LayerState.Pending);
         _rig.EmbedJob("demo", JobState.Failed, _minute);
+
+        var result = await Run();
+
+        Assert.Empty(_start.Requests);
+        Assert.Contains("demo", result.Value.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_embed_a_restart_interrupted_starts_again_at_once_gh5680()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New).WithEmbeddings(CodeIndexJobsRig.Demo, LayerState.Pending);
+        _rig.Interrupted("EmbedCodeIndex", "embed:demo", TimeSpan.FromSeconds(10));
+
+        var result = await Run();
+
+        Assert.Equal([new EmbedCodeIndexRequest("demo")], _start.Requests);
+        Assert.DoesNotContain("failed", result.Value.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Three_interrupted_embeds_in_a_row_back_the_repo_off_and_name_it_gh5680()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New).WithEmbeddings(CodeIndexJobsRig.Demo, LayerState.Pending);
+        _rig.Interrupted("EmbedCodeIndex", "embed:demo", TimeSpan.FromMinutes(4));
+        _rig.Interrupted("EmbedCodeIndex", "embed:demo", TimeSpan.FromMinutes(2));
+        _rig.Interrupted("EmbedCodeIndex", "embed:demo", TimeSpan.FromSeconds(10));
 
         var result = await Run();
 

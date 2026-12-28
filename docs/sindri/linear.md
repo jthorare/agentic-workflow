@@ -61,8 +61,8 @@ $SINDRI index connect linear
 It asks for the key once (not shown) and checks it can read every team in `teams` (with no team listed, at least one)
 before saving anything. Only then does it store the key in the OS keychain (service `sindri-index`, account `linear`; an
 owner-only file under `$AW_SINDRI_HOME/secrets/` when there is no keychain, and always the file for a loopback `url`) and
-write the pointer into `context.sources.linear.token`. When the profile lists no teams it also writes the teams the key reads (sorted) into `context.sources.linear.teams`, so the Projects page has rows to show. It is the human's verb: an agent session is refused
-(`SND-AUTH-002`). A key Linear refuses is `SND-INDEX-009`; a listed team it can't read, or no team at all, is
+write the pointer into `context.sources.linear.token`. When the profile lists no teams it also writes the teams the key reads (sorted) into `context.sources.linear.teams`, so the Projects page has rows to show. An agent session may run it too.
+A key Linear refuses is `SND-INDEX-009`; a listed team it can't read, or no team at all, is
 `SND-INDEX-010`, naming the teams; an unreachable Linear passes `SND-CONTEXT-010` through. Nothing is saved on any failure.
 
 To point at a key you stored yourself instead, write the pointer by hand: `keychain:<service>/<account>`, `env:<VAR>`,
@@ -107,6 +107,12 @@ An issue's stored text is its description, then `Comments:`, then `Attachments:`
 An `env:` pointer is read from the control plane's environment as it was when `serve` started, while doctor reads the
 calling shell's, so the two can disagree; `file:` and (on macOS) `keychain:` read the same in both.
 
+## Assigned to me boards
+
+A board can show your open assigned issues. It uses the read key from step 1 and only queries Linear
+(`viewer.assignedIssues`). It doesn't filter by the profile's teams. Make one with
+`sindri board create <name> --assigned-to-me`; see `docs/csharp/sindri.md`, "Assigned to me boards".
+
 ## 5. The record feeds and the one-time re-read
 
 With Linear configured the owned record index runs two feeds, each with its own cursor, lock and row in `sindri index status` and in the `record index: ...` detail of `context:index-sync`:
@@ -120,4 +126,4 @@ Upgrading to the build with migration 0029 does the same once more for the PR li
 
 ### Lookups for the pickers
 
-After each tick of the `linear` feed (also one that stopped at its time cap) a second step reads, for each team in `context.sources.linear.teams` (every team the key sees when none is listed), its workflow states, its cycles (the current one, the next one and the last three), its members and its labels in one `teams` query, and replaces that team's rows in one go. It reads with the read-only key. A failed read leaves the stored rows and the tick's result as they were; the next tick asks again. The step needs the lookup tables, which arrive with the store changes of the same feature; until then a host that has no lookup store registered skips it.
+After each tick of the `linear` feed (also one that stopped at its time cap) a second step reads, for each team in `context.sources.linear.teams` (every team the key sees when none is listed), its workflow states, its cycles (the current one, the next one and the last three), its members and its labels, and replaces that team's rows in one go. It reads with the read-only key, in `teams` queries of eight teams each (50 teams at most): Linear refuses a query over 10,000 points and one team is about 891. A failed read leaves the stored rows and the tick's result as they were; the next tick asks again. The step needs the lookup tables, which arrive with the store changes of the same feature; until then a host that has no lookup store registered skips it.

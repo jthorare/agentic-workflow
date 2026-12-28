@@ -75,7 +75,7 @@ public sealed class InboxContractExamplesTests
     }
 
     private static CreateHandoffItemRequest ToRequest(Offer offer) =>
-        new(offer.Title, "inbox", offer.Key, RepoName.From(offer.Repo), offer.Branch, offer.Prompt, offer.Links, offer.Labels);
+        new(offer.Title, "inbox", offer.Key, RepoName.From(offer.Repo), offer.Branch, offer.Prompt, offer.Links, offer.Labels, Brief: new ColdSwitchBrief(offer.Title, "offered by the inbox", offer.Branch ?? "none", "read the prompt", "none"));
 
     private static string RepoRoot()
     {

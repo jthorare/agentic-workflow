@@ -21,6 +21,23 @@ internal static class TerminalSocketOps
         return socket?.FitSize(size.Cols, size.Rows, CancellationToken.None) ?? Task.FromResult(false);
     }
 
+    /// <summary>
+    /// Gives a new socket what the pane already said: its size and its attention. The pane says each only when it changes, and Serve doesn't resize to the
+    /// size a socket opens with, so a host that leaves this out shows a terminal of another width than its pane (#7056).
+    /// </summary>
+    internal static void Prime(TerminalSession session, (int Cols, int Rows)? fit, TerminalAttention? attention)
+    {
+        if (fit is { } size)
+        {
+            _ = session.FitSize(size.Cols, size.Rows, CancellationToken.None);
+        }
+
+        if (attention is { } now)
+        {
+            _ = session.Attend(now, CancellationToken.None);
+        }
+    }
+
     /// <summary>Sends pasted text into the open terminal socket and notifies the caller of its fate.</summary>
     internal static async Task<TerminalKeyFate> SendPaste(string text, TerminalSession? socket, Action<TerminalKeyFate> noteFate)
     {
@@ -36,9 +53,9 @@ internal static class TerminalSocketOps
         {
             await session.Run(open, token).ConfigureAwait(true);
         }
-        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException)
+        catch (Exception e) when (e is IOException or InvalidOperationException or System.Net.WebSockets.WebSocketException or HttpRequestException or OperationCanceledException)
         {
-            // socket drop is already surfaced via TerminalViewViewModel state
+            // socket drop (or a cancel by the owner that left) is already surfaced via TerminalViewViewModel state
         }
         finally
         {

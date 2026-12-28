@@ -10,6 +10,9 @@ internal sealed partial class BoardCardViewModel
         nameof(PrimaryQuickAction),
         nameof(HasPrimaryQuickAction),
         nameof(ShowQuickAction),
+        nameof(ShowPanelPrimary),
+        nameof(PanelMenuText),
+        nameof(ColumnMenuText),
         nameof(CanRunPrimaryQuickAction),
         nameof(CanOpenQuickActionMenu),
         nameof(PrimaryQuickActionLabel),
@@ -19,9 +22,10 @@ internal sealed partial class BoardCardViewModel
         nameof(IsPrimaryQuickActionWorkflow),
         nameof(ShowQuickActionWorkflowGlyph),
         nameof(QuickActionMenuItems),
+        nameof(IsRailSecond),
+        nameof(IsQuickActionPaused),
     ];
 
-    private BoardCardQuickActionContext _quickActionContext = BoardCardQuickActionContext.Empty;
     private bool _runningQuickAction;
 
     /// <summary>The card's primary PR identifier ('owner/name#42'), or empty when none is bound.</summary>
@@ -78,7 +82,8 @@ internal sealed partial class BoardCardViewModel
     public bool CanRunPrimaryQuickAction =>
         PrimaryQuickAction is { } action
         && !IsRunningQuickAction
-        && (!IsHandsOff || action.Kind == BoardCardQuickActionKind.OpenLink);
+        && !(action.Kind == BoardCardQuickActionKind.Wake && !CanWake)
+        && (!IsQuickActionPaused || action.Kind is BoardCardQuickActionKind.OpenLink or BoardCardQuickActionKind.Wake);
 
     /// <summary>True when the secondary Quick Action menu chevron can be opened right now.</summary>
     public bool CanOpenQuickActionMenu => IsDraggable && !IsRunningQuickAction && QuickActionMenuItems.Count > 0;
@@ -95,7 +100,7 @@ internal sealed partial class BoardCardViewModel
     /// <summary>Tooltip explaining what the primary Quick Action does (or why Hands-off paused it).</summary>
     public string? PrimaryQuickActionTip =>
         PrimaryQuickAction is not { } action ? null
-        : IsHandsOff && action.Kind != BoardCardQuickActionKind.OpenLink ? Labels.BoardQuickActionPausedTip
+        : IsQuickActionPaused && action.Kind != BoardCardQuickActionKind.OpenLink ? Labels.BoardQuickActionPausedTip
         : action.Tooltip;
 
     /// <summary>True when the primary Quick Action dispatches a workflow directly.</summary>
@@ -112,42 +117,49 @@ internal sealed partial class BoardCardViewModel
     public string QuickActionMenuTip => Labels.BoardQuickActionMenuTip;
 #pragma warning restore CA1822, MA0041
 
-    /// <summary>Updates the board context (columns, bindings, active workflows) and refreshes resolved quick actions.</summary>
-    /// <param name="context">The board's latest quick-action context.</param>
-    internal void SetQuickActionContext(BoardCardQuickActionContext context)
-    {
-        _quickActionContext = context;
-        RefreshQuickAction();
-    }
-
     /// <summary>Re-resolves primary and menu quick actions from the card's current state and board context.</summary>
     internal void RefreshQuickAction()
     {
         PrimaryQuickAction = BoardCardQuickActionResolver.ResolvePrimary(this, _quickActionContext);
         QuickActionMenuItems = BoardCardQuickActionResolver.ResolveMenu(this, _quickActionContext);
         RaiseQuickActionChanged();
+        RefreshAdvance();
     }
 
     /// <summary>Runs the card's resolved primary Quick Action; guarded against double-submit and Hands-off automation blocks.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that completes when the action finishes.</returns>
     internal Task RunPrimaryQuickActionAsync(CancellationToken cancellationToken) =>
-        CanRunPrimaryQuickAction && PrimaryQuickAction is { } action
-            ? ExecuteQuickActionAsync(action, cancellationToken)
-            : Task.CompletedTask;
+        CanRunPrimaryQuickAction && PrimaryQuickAction is { } action ? ExecuteQuickActionAsync(action, cancellationToken) : Task.CompletedTask;
 
-    /// <summary>Executes one Quick Action (primary or menu item), updating in-flight state and inline feedback or error.</summary>
+    /// <summary>Executes one Quick Action (primary or menu item), updating in-flight state and inline feedback or error. A move into a done column may ask first.</summary>
     /// <param name="action">The action to execute.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that completes when the action finishes.</returns>
     internal async Task ExecuteQuickActionAsync(BoardCardQuickAction action, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(action);
-        if (_runningQuickAction || !IsDraggable || (IsHandsOff && action.IsAutomation))
+        if (IsBusyFor(action) || !IsDraggable || (IsHandsOff && action.IsAutomation))
         {
             return;
         }
 
+        if (action.Kind == BoardCardQuickActionKind.Wake)
+        {
+            await WakeAsync(cancellationToken).ConfigureAwait(true);
+        }
+        else if (action.Kind != BoardCardQuickActionKind.MoveToColumn || !AsksBeforeAdvance(action.TargetColumn))
+        {
+            await RunQuickActionAsync(action, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    // a second move waits for the first one, however that was started
+    private bool IsBusyFor(BoardCardQuickAction action) => _runningQuickAction || (_moving && action.Kind == BoardCardQuickActionKind.MoveToColumn);
+
+    private async Task RunQuickActionAsync(BoardCardQuickAction action, CancellationToken cancellationToken)
+    {
+        KeepColumn();
         _runningQuickAction = true;
         IsRunningQuickAction = true;
         NoteText = string.Empty;
@@ -169,7 +181,9 @@ internal sealed partial class BoardCardViewModel
         BoardCardQuickActionKind.MoveToColumn => ExecuteMoveQuickActionAsync(action.TargetColumn, cancellationToken),
         BoardCardQuickActionKind.ToggleHandsOff => ExecuteHandsOffQuickActionAsync(action.HandsOffValue ?? !IsHandsOff, cancellationToken),
         BoardCardQuickActionKind.OpenLink => ExecuteOpenLinkQuickActionAsync(cancellationToken),
-        BoardCardQuickActionKind.OpenInRex => ExecuteOpenRexQuickActionAsync(cancellationToken),
+        BoardCardQuickActionKind.OpenInRex => OpenInRex(cancellationToken),
+        BoardCardQuickActionKind.RemoveFromBoard => ExecuteRemoveQuickActionAsync(cancellationToken),
+        BoardCardQuickActionKind.Wake => Task.CompletedTask,   // never here: ExecuteQuickActionAsync runs Start
         _ => Task.CompletedTask,
     };
 
@@ -190,6 +204,17 @@ internal sealed partial class BoardCardViewModel
         QuickActionStatusText = FormatWorkflowOutcome(slug, started.Value);
     }
 
+    private static string MovedTo(string column) => $"Moved to {column}";
+
+    // "Moved to To Do" is wrong once the card left To Do, as Auto-move does by itself (issue 5567)
+    private void ForgetMoveOf(string before, string now)
+    {
+        if (!string.Equals(before, now, StringComparison.OrdinalIgnoreCase) && string.Equals(QuickActionStatusText, MovedTo(before), StringComparison.OrdinalIgnoreCase))
+        {
+            QuickActionStatusText = string.Empty;
+        }
+    }
+
     private async Task ExecuteMoveQuickActionAsync(string? targetColumn, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(targetColumn) || string.Equals(Column, targetColumn, StringComparison.OrdinalIgnoreCase))
@@ -200,7 +225,7 @@ internal sealed partial class BoardCardViewModel
         if (_ports.MoveCard is null)
         {
             ApplyColumn(targetColumn);
-            QuickActionStatusText = $"Moved to {targetColumn}";
+            QuickActionStatusText = MovedTo(targetColumn);
             return;
         }
 
@@ -210,7 +235,15 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        QuickActionStatusText = $"Moved to {targetColumn}";
+        QuickActionStatusText = MovedTo(targetColumn);
+    }
+
+    private async Task ExecuteRemoveQuickActionAsync(CancellationToken cancellationToken)
+    {
+        if (_ports.RemoveCard is not null && await _ports.RemoveCard(this, cancellationToken).ConfigureAwait(true) is { } failed)
+        {
+            NoteText = Labels.BoardActionFailed("remove the card", failed);
+        }
     }
 
     private async Task ExecuteHandsOffQuickActionAsync(bool on, CancellationToken cancellationToken)
@@ -243,23 +276,9 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        var opened = await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true);
-        if (!opened)
+        if (!await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true))
         {
             NoteText = Labels.BoardLinkRefused;
-        }
-    }
-
-    private async Task ExecuteOpenRexQuickActionAsync(CancellationToken cancellationToken)
-    {
-        if (RexBlock is not { } block)
-        {
-            return;
-        }
-
-        if (await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true) is { } failed)
-        {
-            NoteText = Labels.BoardRexFailed(failed);
         }
     }
 

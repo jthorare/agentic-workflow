@@ -1,17 +1,24 @@
+using Aw.Sindri.Core.Sandbox.Plan;
+
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>Where and how <see cref="Launcher"/> works (API P10a, U7): its files, the sindri executable it wraps agents in, and its stage bounds.</summary>
 /// <param name="Home">Sindri's home: per-launch files live under <c lang="text">launch/</c> in it.</param>
 internal sealed record LauncherOptions(string Home)
 {
+    internal Func<string, int?> ProxyPort { get; set; } = static _ => null;
+
+    internal static string ProxyVariable(string provider) =>
+        HostGroups.BaseUrlVariable(string.Equals(provider, "anthropic", StringComparison.Ordinal) ? "claude-code" : "codex");
+
     /// <summary>The executable the agent runs under (<c lang="text">sindri session wrap</c>), as the host finds it.</summary>
     public string SindriExecutable { get; init; } = "sindri";
 
     /// <summary>Resolved Sindri home for agent runs. Only a standalone launcher without the app may omit it.</summary>
     public string? SindriHome { get; init; }
 
-    /// <summary>The host start bound (launcher spec §3: 4 s).</summary>
-    public TimeSpan HostDeadline { get; init; } = TimeSpan.FromSeconds(4);
+    /// <summary>The host start bound: 15 s, since tmux took more than 4 s on a busy Mac. It leaves half of a launch's 30 s for the worktree and the viewer.</summary>
+    public TimeSpan HostDeadline { get; init; } = TimeSpan.FromSeconds(15);
 
     /// <summary>The viewer observation window (launcher spec §3: 3 s).</summary>
     public TimeSpan ViewerWindow { get; init; } = TimeSpan.FromSeconds(3);
@@ -33,4 +40,7 @@ internal sealed record LauncherOptions(string Home)
 
     /// <summary>The T3 host's session map: one file per session it started (launcher host kind t3).</summary>
     public string T3Directory => Path.Combine(Home, "launch", "t3");
+
+    /// <summary>The per-launch heartbeat notes written by 'session wrap' (deleted with the launch and swept when stale, issue 6707).</summary>
+    public string WrapsDirectory => Path.Combine(Home, "launch", "wraps");
 }

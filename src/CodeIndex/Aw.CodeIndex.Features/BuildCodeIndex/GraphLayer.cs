@@ -14,31 +14,19 @@ namespace Aw.CodeIndex.Features.BuildCodeIndex;
 /// <param name="clock">The time source.</param>
 /// <param name="scrubber">Scrubs each graph symbol's source text before it is stored.</param>
 /// <param name="graph">The graph layer's tool, or null where none is registered (the layer is then unavailable).</param>
-public sealed class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBodyScrubber scrubber, IGraphRunner? graph = null)
+public sealed partial class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBodyScrubber scrubber, IGraphRunner? graph = null)
 {
     private const int EdgeBatch = 5_000;
 
     private static readonly string[] _layerCodes = [CodeIndexErrors.NoSandbox.Code, CodeIndexErrors.GraphUnavailable.Code, CodeIndexErrors.PinMismatch.Code];
 
-    /// <summary>
-    /// The graph layer (spec §5.5, §5.7): graphify on the whole snapshot, its nodes in files no parser covers stored as graph symbols and its call edges merged
-    /// as 'graphify' edges. A snapshot with no code file is ok with nothing to index, and the tool never runs. A tool that is missing, unsandboxed, off the pin or failed leaves the layer unavailable with its code and no stale edge; one that timed out leaves the last good graph in place; only a
-    /// failure of the index file itself fails the build.
-    /// </summary>
-    /// <param name="build">The build file.</param>
-    /// <param name="request">The build request.</param>
-    /// <param name="code">The snapshot's code files.</param>
-    /// <param name="cancellationToken">Cancels the layer.</param>
-    /// <returns>The layer's row for the caller to record; an error only when the index file cannot be written.</returns>
-    public async ValueTask<Result<LayerRecord>> Run(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, CancellationToken cancellationToken)
+    // The tool's turn: nothing of the last graph could be kept (GraphLayer.Kept.cs).
+    private async ValueTask<Result<LayerRecord>> RunTool(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(build);
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(code);
         var now = clock.GetUtcNow();
         if (!request.Repo.Settings.Graph.Enabled)
         {
-            var cleared = await StoreGraph(build, EmptyGraph(request, code), cancellationToken).ConfigureAwait(false);
+            var cleared = await StoreGraph(build, await EmptyGraph(build, request, code, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
             return cleared.IsError ? cleared.Error : new LayerRecord(LayerName.Graph, "none", LayerState.Disabled, Code: null, "disabled by the profile", now);
         }
 
@@ -50,7 +38,7 @@ public sealed class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBody
         // A fresh repo with no code file (#3256): the tool would only say its graph is empty, which is no failure; SND-CODEIDX-008 stays for a repo with code.
         if (code.Count == 0)
         {
-            var nothing = await StoreGraph(build, EmptyGraph(request, code), cancellationToken).ConfigureAwait(false);
+            var nothing = await StoreGraph(build, await EmptyGraph(build, request, code, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
             return nothing.IsError ? nothing.Error : new LayerRecord(LayerName.Graph, request.Commit.Value, LayerState.Ok, Code: null, "nothing to index yet", now);
         }
 
@@ -69,7 +57,7 @@ public sealed class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBody
 
         var (planned, unread) = merged.Value;
         var detail = string.Create(CultureInfo.InvariantCulture, $"{planned.Files.Sum(f => f.Symbols.Count)} symbols, {planned.Edges.Count} calls, {ran.Value.Dropped + planned.Dropped} dropped{(unread > 0 ? $", {unread} files without text" : string.Empty)}");
-        return new LayerRecord(LayerName.Graph, request.Commit.Value, LayerState.Ok, Code: null, detail, now);
+        return new LayerRecord(LayerName.Graph, Stamp(graph), LayerState.Ok, Code: null, detail, now);
     }
 
     // A failed run empties the graph, so a layer that is not ok never serves an edge of an earlier build, except a run that ran out of time:
@@ -78,7 +66,7 @@ public sealed class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBody
     {
         if (!IsTimeout(error))
         {
-            var emptied = await StoreGraph(build, EmptyGraph(request, code), cancellationToken).ConfigureAwait(false);
+            var emptied = await StoreGraph(build, await EmptyGraph(build, request, code, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
             if (emptied.IsError)
             {
                 return emptied.Error;
@@ -90,7 +78,13 @@ public sealed class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBody
 
     private async ValueTask<Result<(GraphMerged Merged, int Unread)>> PlanAndStore(IIndexBuild build, BuildCodeIndexRequest request, GraphSnapshot graphJson, IReadOnlyList<SnapshotFile> code, CancellationToken cancellationToken)
     {
-        var planned = GraphMerge.Plan(request.Repo.Name, graphJson, code);
+        var cover = await Cover(build, cancellationToken).ConfigureAwait(false);
+        if (cover.IsError)
+        {
+            return cover.Error;
+        }
+
+        var planned = GraphMerge.Plan(request.Repo.Name, graphJson, code, cover.Value);
         var withBodies = await AttachBodies(planned, request, cancellationToken).ConfigureAwait(false);
         var changed = await ChangedFiles(build, withBodies.Merged, request.Repo.Settings.Embeddings.Enabled, cancellationToken).ConfigureAwait(false);
         if (changed.IsError)
@@ -239,11 +233,31 @@ public sealed class GraphLayer(IRepoSnapshot snapshot, TimeProvider clock, IBody
         return Unit.Value;
     }
 
-    // The graph of a layer that is not ok: no nodes, no edges, and every non-C# code file written without graph symbols, so none of an earlier build lingers.
-    private static (GraphSnapshot, GraphMerged) EmptyGraph(BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code)
+    // The graph of a layer that is not ok: no nodes, no edges, and every non-C# code file no parser covers written without graph symbols, so none of an earlier build lingers.
+    private static async ValueTask<(GraphSnapshot, GraphMerged)> EmptyGraph(IIndexBuild build, BuildCodeIndexRequest request, IReadOnlyList<SnapshotFile> code, CancellationToken cancellationToken)
     {
         var empty = new GraphSnapshot([], []);
-        return (empty, GraphMerge.Plan(request.Repo.Name, empty, code));
+        var cover = await Cover(build, cancellationToken).ConfigureAwait(false);
+        return (empty, GraphMerge.Plan(request.Repo.Name, empty, code, cover.IsError ? ParsedCover.None : cover.Value));
+    }
+
+    // The files a parser stored (their rows are the parser's, never the graph's) and their symbols, so graph nodes in them map onto the parser's refs.
+    private static async ValueTask<Result<ParsedCover>> Cover(IIndexBuild build, CancellationToken cancellationToken)
+    {
+        var files = await build.StoredFiles(cancellationToken).ConfigureAwait(false);
+        if (files.IsError)
+        {
+            return files.Error;
+        }
+
+        var symbols = await build.ReadSymbols(cancellationToken).ConfigureAwait(false);
+        if (symbols.IsError)
+        {
+            return symbols.Error;
+        }
+
+        var parsed = files.Value.Where(f => f.Parsed).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
+        return new ParsedCover(parsed, [.. symbols.Value.Where(s => parsed.Contains(s.File))]);
     }
 
     // Only the three layer codes and their closed-set detail reach the layer row; any other failure reads as 'failed'.

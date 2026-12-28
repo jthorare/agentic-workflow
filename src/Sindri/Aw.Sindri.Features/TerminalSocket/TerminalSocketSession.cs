@@ -13,12 +13,14 @@ namespace Aw.Sindri.Features.TerminalSocket;
 /// </summary>
 // why: internal; the Host's TerminalSocketEndpoint builds it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 #pragma warning disable MA0182
-internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, Func<string, bool> tokenOk, TimeProvider time, TerminalSocketLimiter? limiter = null)
+internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, Func<string, bool> tokenOk, TimeProvider time, TerminalSocketLimiter? limiter = null, TerminalInputTimes? input = null)
 {
     private const int MaxPasteBytes = 256 * 1024;
     private static readonly TimeSpan _helloWithin = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan _pingEvery = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan _pongWithin = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _closeWithin = TimeSpan.FromSeconds(1);
+    private SessionRef? _session;
 
     /// <summary>Runs the socket until it closes.</summary>
     /// <param name="session">The session.</param>
@@ -28,13 +30,14 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
     public async ValueTask Run(SessionRef session, ITerminalChannel channel, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(channel);
+        _session = session;
         try
         {
             await RunSocket(session, channel, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await channel.Close(1001, "Serve is stopping", CancellationToken.None).ConfigureAwait(false);
+            await CloseSoon(channel, 1001, "Serve is stopping").ConfigureAwait(false);
         }
     }
 
@@ -60,42 +63,53 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            opened = SindriErrors.AgentPaneGone.With("the pane source timed out");   // a call budget fired, not the caller: close with a code instead of throwing out of the endpoint
+            opened = SindriErrors.AgentPaneUnknown.With("the pane source timed out");   // a call budget fired, not the caller: close with a code instead of throwing out of the endpoint
         }
 
         if (opened.IsError)
         {
             var code = opened.Error.Code;
-            await channel.Close(code == SindriErrors.AgentNoPane.Code ? 4015 : 4016, code, cancellationToken).ConfigureAwait(false);
+            var closeCode = code == SindriErrors.AgentNoPane.Code ? 4015 : code == SindriErrors.AgentPaneUnknown.Code ? 4017 : 4016;
+            // why: a 4017 reason also says what could not be asked, so the client can name it (#6394)
+            await channel.Close(closeCode, closeCode == 4017 ? Reason(code, opened.Error.Message) : code, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         var pane = opened.Value;
         await using (pane.ConfigureAwait(false))
         {
-            await channel.Send(TerminalSocketText.Ready(pane.Host, pane.ReadOnly), cancellationToken).ConfigureAwait(false);
-            await Drive(pane, channel, cancellationToken).ConfigureAwait(false);
+            using var watching = input?.Watch(session);   // why: only a viewer that showed its token and got the pane counts
+            await channel.Send(TerminalSocketText.Ready(pane.Host, pane.StartedBySindri, pane.Resizable, pane.ReadOnly), cancellationToken).ConfigureAwait(false);
+            await Drive(pane, channel, session, slot, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    /// <summary>Pumps frames, pings and applies client messages until one of the three ends the socket.</summary>
-    private async ValueTask Drive(IOpenTerminalPane pane, ITerminalChannel channel, CancellationToken cancellationToken)
+    /// <summary>Pumps frames, pings and types the client's messages until one of them ends the socket.</summary>
+    private async ValueTask Drive(IOpenTerminalPane pane, ITerminalChannel channel, SessionRef session, TerminalSocketLimiter.Lease? slot, CancellationToken cancellationToken)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var pong = new SemaphoreSlim(0);
-#pragma warning disable CA2025 // both tasks are awaited in the finally below (Task.WhenAll) before stop and pong are disposed
+        using var own = new SemaphoreSlim(1, 1);
+        var turn = limiter?.Turn(session) ?? own;
+        var heard = new HeardMessages();
+        using var typing = new TerminalTyping(channel, time, slot is null ? null : slot.Finish, cancellationToken);
+        var ending = stop.Token.Register(typing.End);
+        await using var unregistered = ending.ConfigureAwait(false);
+#pragma warning disable CA2025 // the tasks are awaited in the finally below (Task.WhenAll) before stop, pong and typing are disposed
         var background = new[]
         {
             Task.Run(() => PumpFrames(pane, channel, stop), CancellationToken.None),
             Task.Run(() => Ping(channel, pong, stop), CancellationToken.None),
+            Task.Run(() => Hear(channel, heard, pong, typing), CancellationToken.None),
         };
 #pragma warning restore CA2025
         try
         {
-            await ReceiveLoop(pane, channel, pong, stop.Token).ConfigureAwait(false);
+            await TypeHeard(pane, channel, heard, turn, typing).ConfigureAwait(false);
         }
         finally
         {
+            typing.Drop();   // nothing more is typed, so the read ends too
             await stop.CancelAsync().ConfigureAwait(false);
             try
             {
@@ -106,6 +120,8 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
                 // the pump and the pinger end by cancel
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();   // Serve is stopping, or the connection is gone
     }
 
     private async ValueTask<HostSize?> ReadHello(ITerminalChannel channel, CancellationToken cancellationToken)
@@ -152,7 +168,7 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
     private static int Dimension(JsonElement root, string name, int fallback) =>
         root.TryGetProperty(name, out var value) && value.TryGetInt32(out var number) ? number : fallback;
 
-    private static async Task PumpFrames(IOpenTerminalPane pane, ITerminalChannel channel, CancellationTokenSource stop)
+    private async Task PumpFrames(IOpenTerminalPane pane, ITerminalChannel channel, CancellationTokenSource stop)
     {
         try
         {
@@ -165,19 +181,57 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
 
             if (!dead && !stop.IsCancellationRequested)
             {
-                await channel.Close(4016, SindriErrors.AgentPaneGone.Code, CancellationToken.None).ConfigureAwait(false);
+                await CloseSoon(channel, 4016, SindriErrors.AgentPaneGone.Code).ConfigureAwait(false);
                 await stop.CancelAsync().ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
             // The source's own call budget fired, not the socket closing: the screen would freeze while pings keep passing, so close with a code.
-            await channel.Close(4016, SindriErrors.AgentPaneGone.Code, CancellationToken.None).ConfigureAwait(false);
+            await CloseSoon(channel, 4017, SindriErrors.AgentPaneUnknown.Code + ": the pane did not answer in time").ConfigureAwait(false);
             await stop.CancelAsync().ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             // the socket is closing
+        }
+    }
+
+    private static async Task Answered(Task sent, SemaphoreSlim pong, CancellationToken cancellationToken)
+    {
+        await sent.ConfigureAwait(false);
+        await pong.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a close reason holds 123 bytes of UTF-8 and .NET throws above that. The code stays whole and first; the detail is cut at a whole character
+    private static string Reason(string code, string detail)
+    {
+        var head = code + ": ";
+        var (room, length) = (123 - System.Text.Encoding.UTF8.GetByteCount(head), 0);
+        foreach (var rune in detail.EnumerateRunes())
+        {
+            if ((room -= rune.Utf8SequenceLength) < 0)
+            {
+                break;
+            }
+
+            length += rune.Utf16SequenceLength;
+        }
+
+        return head + detail[..length];
+    }
+
+    // why: a peer that vanished may never take the close, and a stuck frame holds the channel; the close gets a moment, then the view ends without it
+    private async Task CloseSoon(ITerminalChannel channel, int code, string reason)
+    {
+        using var within = new CancellationTokenSource(_closeWithin, time);
+        try
+        {
+            await channel.Close(code, reason, within.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // the peer is not taking it
         }
     }
 
@@ -188,14 +242,15 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
             while (true)
             {
                 await Task.Delay(_pingEvery, time, stop.Token).ConfigureAwait(false);
-                await channel.Send("""{"t":"ping"}""", stop.Token).ConfigureAwait(false);
+                // why: the deadline covers the send too. A peer that vanished stops taking bytes, and the send then never finishes by itself
+                var sent = channel.Send("""{"t":"ping"}""", stop.Token).AsTask();
                 try
                 {
-                    await pong.WaitAsync(stop.Token).WaitAsync(_pongWithin, time, stop.Token).ConfigureAwait(false);
+                    await Answered(sent, pong, stop.Token).WaitAsync(_pongWithin, time, stop.Token).ConfigureAwait(false);
                 }
                 catch (TimeoutException)
                 {
-                    await channel.Close(1001, "no pong in 10 s", CancellationToken.None).ConfigureAwait(false);
+                    await CloseSoon(channel, 1001, "no pong in 10 s").ConfigureAwait(false);
                     await stop.CancelAsync().ConfigureAwait(false);
                     return;
                 }
@@ -204,29 +259,6 @@ internal sealed partial class TerminalSocketSession(ITerminalPaneSource source, 
         catch (OperationCanceledException)
         {
             // the socket is closing
-        }
-    }
-
-    private static async ValueTask ReceiveLoop(IOpenTerminalPane pane, ITerminalChannel channel, SemaphoreSlim pong, CancellationToken cancellationToken)
-    {
-        try
-        {
-            while (await channel.Receive(cancellationToken).ConfigureAwait(false) is { } message)
-            {
-                if (!await Apply(pane, channel, pong, message, cancellationToken).ConfigureAwait(false))
-                {
-                    return;
-                }
-            }
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            // A send hit the source's call budget while the socket was still open: close with a code, not silently.
-            await channel.Close(4016, SindriErrors.AgentPaneGone.Code, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // the pinger or the pump ended the socket
         }
     }
 }

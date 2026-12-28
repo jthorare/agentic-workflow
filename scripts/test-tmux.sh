@@ -11,6 +11,7 @@
 #     since the private TMUX_TMPDIR already makes it unique to this run) and defines
 #         ttmux() { command tmux -L "$AW_TEST_TMUX" "$@"; }
 #   * it puts a `tmux` shim first on PATH, so a script under test that calls plain `tmux` reaches the same private server and
+#     every call gets -S and the full socket path in this run's temp dir, never a name that tmux could look up in /tmp (#7062);
 #     the shim refuses (exit 2) if TMUX is set, TMUX_TMPDIR is not exactly this run's own temp dir, or an argument is -S;
 #   * it checks, with `ttmux`, that the socket resolves inside its temp dir; if it resolves to /tmp/tmux-<uid>/default or anywhere
 #     else, it kills only its own marker session and returns 2 (a sourced script should `|| exit 2`).
@@ -36,12 +37,31 @@ export TMUX_TMPDIR="$AW_TEST_TMUX_DIR/tmux"
 mkdir -p "$TMUX_TMPDIR" "$AW_TEST_TMUX_DIR/bin"
 export AW_TEST_TMUX AW_TEST_TMUX_DIR
 
-printf '%s\n' '#!/usr/bin/env bash' \
-  '[ -z "${TMUX:-}" ] || { echo "test-tmux shim: TMUX is set: refusing to run tmux" >&2; exit 2; }' \
-  "case \"\${TMUX_TMPDIR:-}\" in \"$AW_TEST_TMUX_DIR/tmux\"|\"$AW_TEST_TMUX_DIR/tmux/\") ;; *) echo \"test-tmux shim: TMUX_TMPDIR is not this run's own temp dir: refusing to run tmux\" >&2; exit 2 ;; esac" \
-  'for a in "$@"; do case "$a" in -S|-S*) echo "test-tmux shim: -S (an explicit socket path) is refused: use -L <name>" >&2; exit 2 ;; esac; done' \
-  "case \"\${1:-}\" in -L) exec \"$_tt_real\" \"\$@\" ;; esac" \
-  "exec \"$_tt_real\" -L \"$AW_TEST_TMUX\" \"\$@\"" > "$AW_TEST_TMUX_DIR/bin/tmux"
+# The shim turns every name into -S and the full socket path (#7062): with -L, tmux takes /tmp without a word when TMUX_TMPDIR's folder
+# is gone, and a server of the same name there is somebody else's. The path is the one -L would pick, so both spellings reach one server.
+_tt_sockets="$AW_TEST_TMUX_DIR/tmux/tmux-$(id -u)"
+mkdir -m 700 "$_tt_sockets"   # -S makes no folder, and tmux refuses one that others can read
+{
+  printf '#!/usr/bin/env bash\nREAL=%q OWN=%q SOCKETS=%q NAME=%q\n' "$_tt_real" "$AW_TEST_TMUX_DIR/tmux" "$_tt_sockets" "$AW_TEST_TMUX"
+  cat << 'SHIM'
+[ -z "${TMUX:-}" ] || { echo "test-tmux shim: TMUX is set: refusing to run tmux" >&2; exit 2; }
+case "${TMUX_TMPDIR:-}" in "$OWN"|"$OWN/") ;; *) echo "test-tmux shim: TMUX_TMPDIR is not this run's own temp dir: refusing to run tmux" >&2; exit 2 ;; esac
+for a in "$@"; do case "$a" in -S|-S*) echo "test-tmux shim: -S (an explicit socket path) is refused: use -L <name>" >&2; exit 2 ;; esac; done
+# tmux's own options come before the command: -L is read there, the others are kept.
+opts=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -L) NAME="${2:-}"; shift; [ $# -eq 0 ] || shift ;;
+    -L?*) NAME="${1#-L}"; shift ;;
+    -c|-f|-T) opts+=("$1"); shift; [ $# -eq 0 ] || { opts+=("$1"); shift; } ;;
+    -?*) opts+=("$1"); shift ;;
+    *) break ;;
+  esac
+done
+case "$NAME" in ''|*/*) echo "test-tmux shim: '$NAME' is not a socket name" >&2; exit 2 ;; esac
+exec "$REAL" -S "$SOCKETS/$NAME" ${opts[@]+"${opts[@]}"} "$@"
+SHIM
+} > "$AW_TEST_TMUX_DIR/bin/tmux"
 chmod +x "$AW_TEST_TMUX_DIR/bin/tmux"
 export PATH="$AW_TEST_TMUX_DIR/bin:$PATH"
 
@@ -49,15 +69,17 @@ ttmux() { command tmux -L "$AW_TEST_TMUX" "$@"; }
 
 ttmux_cleanup() {
   if [ -n "${AW_TEST_TMUX_DIR:-}" ] && [ -d "$AW_TEST_TMUX_DIR" ]; then
-    TMUX='' TMUX_TMPDIR="$AW_TEST_TMUX_DIR/tmux" "$_tt_real" -L "$AW_TEST_TMUX" kill-server 2> /dev/null
+    TMUX='' "$_tt_real" -S "$_tt_sockets/$AW_TEST_TMUX" kill-server 2> /dev/null
     rm -rf "$AW_TEST_TMUX_DIR"
   fi
 }
 [ -n "$(trap -p EXIT)" ] || trap ttmux_cleanup EXIT
 
 # The check: where does this socket live? It must be inside our temp dir, never the default socket.
-_tt_expected="$AW_TEST_TMUX_DIR/tmux/tmux-$(id -u)/$AW_TEST_TMUX"
-_tt_path="$(ttmux new-session -d -s awtest-guard \; display-message -p '#{socket_path}' 2> /dev/null)"
+_tt_expected="$_tt_sockets/$AW_TEST_TMUX"
+# The guard runs a command: with none, tmux starts the user's shell, and an interactive login zsh (macOS) leaves ~/.zsh_history
+# in the test's HOME when the session ends.
+_tt_path="$(ttmux new-session -d -s awtest-guard 'sleep 30' \; display-message -p '#{socket_path}' 2> /dev/null)"
 case "$_tt_path" in
   "$AW_TEST_TMUX_DIR"/*) [ "$_tt_path" = "$_tt_expected" ] || _tt_path="" ;;
   *) _tt_path="" ;;
@@ -68,5 +90,12 @@ if [ -z "$_tt_path" ]; then
   unset _tt_real _tt_expected _tt_path
   return 2 2> /dev/null || exit 2
 fi
+# The guard was the server's only session, so the server ends too, but only after kill-session has returned. A new-session in that gap reaches
+# the dying server and makes nothing (#5600), so wait until it is gone (10 s at most).
+_tt_pid="$(ttmux display-message -p -t awtest-guard '#{pid}' 2> /dev/null)"
 ttmux kill-session -t awtest-guard 2> /dev/null
-unset _tt_expected _tt_path
+case "$_tt_pid" in
+  ''|*[!0-9]*) ;;
+  *) for _tt_i in $(seq 1 200); do kill -0 "$_tt_pid" 2> /dev/null || break; sleep 0.05; done ;;
+esac
+unset _tt_expected _tt_path _tt_pid _tt_i

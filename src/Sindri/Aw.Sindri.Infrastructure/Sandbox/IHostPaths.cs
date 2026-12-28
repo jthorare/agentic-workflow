@@ -21,4 +21,9 @@ internal interface IHostPaths
     /// <param name="path">An absolute host path.</param>
     /// <returns>The path with its parents resolved.</returns>
     public string Resolve(string path);
+
+    /// <summary>Follows every symlink in the path, the last segment's too.</summary>
+    /// <param name="path">An absolute host path.</param>
+    /// <returns>Where the path really is, with the parts that don't exist kept as written; null when a link loops, can't be read or leads nowhere.</returns>
+    public string? Real(string path);
 }

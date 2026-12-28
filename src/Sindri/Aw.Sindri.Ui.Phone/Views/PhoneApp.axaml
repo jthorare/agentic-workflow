@@ -1,0 +1,25 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Aw.Sindri.Ui.Phone.Views.PhoneApp"
+             Name="Sindri"
+             RequestedThemeVariant="Dark">
+  <!-- The desktop app's tokens, icons and Fluent mapping, and the phone's own sizes and controls over them. Dark only, as on the desktop. -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Tokens.axaml" />
+        <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Icons.axaml" />
+        <ResourceInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneSizes.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <StyleInclude Source="avares://Aw.Sindri.Ui/Theme/FluentOverrides.axaml" />
+    <StyleInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneStyles.axaml" />
+    <Style Selector="TopLevel">
+      <Setter Property="Background" Value="{DynamicResource Brush.Canvas}" />
+      <Setter Property="FontFamily" Value="{DynamicResource Font.Text}" />
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
+    </Style>
+  </Application.Styles>
+</Application>

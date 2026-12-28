@@ -1,5 +1,6 @@
 using System.Reflection;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Mate;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -75,8 +76,8 @@ internal static partial class McpEndpoint
     private static bool IsStripped(string name) =>
         name.StartsWith("X-Sindri-", StringComparison.OrdinalIgnoreCase) && !_kept.Contains(name, StringComparer.OrdinalIgnoreCase);
 
-    // The repo, the launch (q100), and the run a scoping Step's session names (issue 1005).
-    private static readonly string[] _kept = [SindriHeaders.Repo, SindriHeaders.Launch, SindriHeaders.Instance, SindriHeaders.Run];
+    // The repo, the launch (q100), the run a scoping Step's session names (issue 1005), and the catalog switch an Executor sends to list every tool (PR 2; a list-only hint, the endpoint is loopback).
+    private static readonly string[] _kept = [SindriHeaders.Repo, SindriHeaders.Launch, SindriHeaders.Instance, SindriHeaders.Run, McpToolTable.CatalogHeader];
 
     /// <summary>Maps the endpoint.</summary>
     /// <param name="app">The app.</param>
@@ -84,6 +85,7 @@ internal static partial class McpEndpoint
     internal static WebApplication MapSindriMcp(this WebApplication app)
     {
         _ = app.MapMcp(Path).WithMetadata(McpRouteMetadata.Instance);
+        _ = app.MapMcp(MateSession.McpPath).WithMetadata(McpRouteMetadata.Mate);
         return app;
     }
 

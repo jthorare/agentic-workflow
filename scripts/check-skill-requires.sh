@@ -197,6 +197,9 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
     for word in AW_RESULT_FILE waiting; do
       grep -qF -- "$word" <<<"$block_text" || finding "$skill_md" "has a block.yaml but its Result block never mentions $word (under AW_RESULT_SKILL it writes AW_RESULT_FILE and hands a question back as waiting)"
     done
+    for gate_var in 'echo "AW_RESULT_SKILL=' 'echo "AW_RESULT_FILE='; do
+      grep -qF -- "$gate_var" <<<"$block_text" || finding "$skill_md" "has a block.yaml but its Result block gate never prints ${gate_var#echo \"} (print AW_RESULT_SKILL and AW_RESULT_FILE next to AW_DIR)"
+    done
   fi
   # The call is always in the SKILL.md; the runs it covers are in the SKILL.md and in references/*.md (#5053).
   while IFS=$'\t' read -r file how rel; do

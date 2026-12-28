@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
 /// <summary>A check's <c language="text">need</c> object (spec §7.3, one key) as one line of text and back: "ci: ui-tests", "changedWith: a, b", "covers", "body: ^x$", "manual".</summary>
-internal static partial class ReviewSettingsNeed
+internal static class ReviewSettingsNeed
 {
     /// <summary>The line for a need as the API wrote it.</summary>
     /// <param name="need">The need, or null.</param>
@@ -73,8 +73,7 @@ internal static partial class ReviewSettingsNeed
         return document.RootElement.Clone();
     }
 
-    [GeneratedRegex(@"^(?<ci>.*?)\s*\(app:\s*(?<app>.*?)\)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex AppSuffix { get; }
+    private static Regex AppSuffix { get; } = new(@"^(?<ci>.*?)\s*\(app:\s*(?<app>.*?)\)$", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
     private static bool Member(Utf8JsonWriter writer, string key, string value)
     {

@@ -20,7 +20,7 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
 
     private static readonly string[] _derived =
     [
-        nameof(IsLoading), nameof(ShowsConnect), nameof(LinearTabText), nameof(LinearTabName), nameof(ShowsFinding), nameof(ShowsNoMatch), nameof(UpdatingText), nameof(FeedText), nameof(IsSindriDown), nameof(IsSindriOlder), nameof(OlderText), nameof(AsOfText),
+        nameof(IsLoading), nameof(ShowsConnect), nameof(LinearTabText), nameof(LinearTabName), nameof(ShowsFinding), nameof(ShowsNoMatch), nameof(UpdatingText), nameof(StripDetail), nameof(IsSindriDown), nameof(IsSindriOlder), nameof(OlderText), nameof(AsOfText),
         nameof(HasMore), nameof(HasFilters), nameof(ShowsStrip), nameof(ShowsNothingNew), nameof(StripNeedsReconnect), nameof(StripFeedFailing), nameof(StripReason), nameof(CanCreate), nameof(CreateTip),
     ];
 
@@ -91,9 +91,6 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
     /// <summary>The button that turns every filter off.</summary>
     public string ClearFiltersText => Labels.LinearClearFilters;
 
-    /// <summary>The line when the API cannot be reached.</summary>
-    public string SindriDownText => Labels.LinearSindriDown;
-
     /// <summary>The button that loads the next page.</summary>
     public string ShowMoreText => Labels.LinearShowMore;
 
@@ -161,6 +158,23 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
     /// <summary>`L`: the other tab.</summary>
     internal void Toggle() => Choose(!IsLinear);
 
+    /// <summary>Clears other filters and filters the Linear list to one project (#2971).</summary>
+    /// <param name="projectId">The Linear project id.</param>
+    /// <param name="projectName">The project's name for the filter bar.</param>
+    internal void FilterByProject(string projectId, string projectName)
+    {
+        foreach (var filter in Filters)
+        {
+            filter.Reset();
+        }
+
+        (_mineNext, _teamsNext) = (null, null);   // the next pages were the old filter's, and the pick below reads nothing while Work isn't shown
+        OnChanged(nameof(HasMore));
+        var project = Filter("project");
+        project.Offer(projectId, projectName);
+        project.Pick(projectId);
+    }
+
     /// <summary>A key on a tab: Left and Right move to the other tab, Home to the first, End to the last.</summary>
     /// <param name="key">Left, Right, Home or End.</param>
     /// <returns>True when it is a tab key.</returns>
@@ -217,7 +231,7 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
         }
     }
 
-    /// <summary>Re-reads on connect and on every event: the strip's count whichever page is shown (Home and the tray carry it), the list only while Work is.</summary>
+    /// <summary>Re-reads the strip's count whichever page is shown (Home and the tray carry it), the list only while Work is. The shell calls it on connect, once a minute, and with every event while Work shows the list (#2775).</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>A task that completes when the reads are done.</returns>
@@ -225,6 +239,16 @@ internal sealed partial class LinearWorkViewModel : ObservableObject, IDisposabl
     {
         _url = url;
         return IsActive ? Reading = ReadAll(url, cancellationToken) : ReadSince(url, cancellationToken);   // the count feeds Home and the tray, so it is read whichever page is shown
+    }
+
+    /// <summary>Re-reads like <see cref="Refresh"/> and says whether the changes were read (the shell's slow follow reads again soon after a read that failed; #2775).</summary>
+    /// <param name="url">The API's base URL.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True when the strip's read did not fail.</returns>
+    internal async Task<bool> TryRefresh(Uri url, CancellationToken cancellationToken)
+    {
+        await Refresh(url, cancellationToken).ConfigureAwait(true);
+        return !StripFailed;
     }
 
     private async Task CatchUpRead(Uri url, CancellationToken cancellationToken)

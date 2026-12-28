@@ -22,9 +22,26 @@ internal sealed partial class ModelPicker
 
         var state = request.Skill?.Skill ?? node.Node.Value;
         var config = await NodeSettings(request.Agent, state, cancellationToken).ConfigureAwait(false);
-        return config.PickOn
-            ? await PickNodeWithSettings(NodeContext(request, node, step, state), config, cancellationToken).ConfigureAwait(false)
-            : new ModelPickOutcome(Model: null);
+        var context = NodeContext(request, node, step, state);
+        var floor = RiskFloors.FloorOf(context.Brief);   // why: a risky brief holds its floor even when 'workflow.agent.pick' is off
+        if (config.PickOn)
+        {
+            return await PickNodeWithSettings(context, config, floor, cancellationToken).ConfigureAwait(false);
+        }
+
+        return floor == ModelTier.None ? new ModelPickOutcome(Model: null) : await PickNodeAtFloor(context, floor, cancellationToken).ConfigureAwait(false);
+    }
+
+    // With the pick off the agent runs its own default, except under a risk floor: the cheapest model at or above the floor, as the legacy step path does for a step's floor.
+    private async Task<ModelPickOutcome> PickNodeAtFloor(PickContext context, ModelTier floor, CancellationToken cancellationToken)
+    {
+        var models = await catalog.ModelsOf(context.Agent, cancellationToken).ConfigureAwait(false);
+        if (models.Count > 0 && ModelCandidates.For(ModelBands.Rank(models), new ModelConstraints(floor)).Candidates is [{ } cheapest, ..])
+        {
+            return await Record(context, Picked(context, cheapest.Model.Slug, ModelPickedBy.Constraint, [cheapest.Model.Slug], "risk-floor"), cancellationToken).ConfigureAwait(false);
+        }
+
+        return await Record(context, Picked(context, model: null, ModelPickedBy.Default, [], "pick-off"), cancellationToken).ConfigureAwait(false);   // the agent reports no models: its own default
     }
 
     private async Task<ModelPickSettings> NodeSettings(AgentId agent, string state, CancellationToken cancellationToken) =>
@@ -32,7 +49,7 @@ internal sealed partial class ModelPicker
             ? await settings.For(agent, state, cancellationToken).ConfigureAwait(false)
             : ModelPickSettings.Off;
 
-    private async Task<ModelPickOutcome> PickNodeWithSettings(PickContext context, ModelPickSettings config, CancellationToken cancellationToken)
+    private async Task<ModelPickOutcome> PickNodeWithSettings(PickContext context, ModelPickSettings config, ModelTier floor, CancellationToken cancellationToken)
     {
         var models = config.Models ?? await catalog.ModelsOf(context.Agent, cancellationToken).ConfigureAwait(false);
         var ladder = ModelBands.Rank(models);
@@ -41,7 +58,7 @@ internal sealed partial class ModelPicker
             return await Record(context, Picked(context, model: null, ModelPickedBy.Default, []), cancellationToken).ConfigureAwait(false);
         }
 
-        var selection = ModelCandidates.For(ladder, new ModelConstraints(ModelTier.None, config.Cap, config.Pin));
+        var selection = ModelCandidates.For(ladder, new ModelConstraints(floor, config.Cap, config.Pin));
         return await ResolveSelection(context, config, selection, cancellationToken).ConfigureAwait(false);
     }
 

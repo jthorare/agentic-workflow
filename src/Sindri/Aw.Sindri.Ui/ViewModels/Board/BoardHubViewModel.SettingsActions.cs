@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -17,10 +18,12 @@ internal sealed partial class BoardHubViewModel
     internal async Task OpenSettingsAsync(CancellationToken cancellationToken)
     {
         CloseDetail();
+        IsArchiveConfirming = false;
         SettingsError = string.Empty;
         SettingsStatus = string.Empty;
         EnsureDraftDefaults();
         IsSettingsOpen = true;
+        OnChanged(nameof(CanArchiveBoard));
         if (_url is not { } url)
         {
             return;
@@ -28,14 +31,18 @@ internal sealed partial class BoardHubViewModel
 
         if (_board is { Length: > 0 } boardId)
         {
-            await LoadBoardBindingsAsync(url, boardId, _reads, cancellationToken).ConfigureAwait(true);
+            await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
         }
 
         await LoadAvailableWorkflowsAsync(url, cancellationToken).ConfigureAwait(true);
     }
 
     /// <summary>Closes the right-side Board Settings panel.</summary>
-    internal void CloseSettings() => IsSettingsOpen = false;
+    internal void CloseSettings()
+    {
+        IsArchiveConfirming = false;
+        IsSettingsOpen = false;
+    }
 
     /// <summary>Persists the board's Auto-move toggle via POST /sindri/boards/{board}/settings.</summary>
     /// <param name="enabled">Desired auto-move state.</param>
@@ -103,7 +110,7 @@ internal sealed partial class BoardHubViewModel
             SettingsStatus = $"Bound {slug} to {column} ({DraftTrigger.ToLowerInvariant()}).";
             DraftWorkflowSlug = string.Empty;
             SelectedWorkflowSlug = null;
-            await LoadBoardBindingsAsync(url, boardId, _reads, cancellationToken).ConfigureAwait(true);
+            await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
@@ -137,7 +144,7 @@ internal sealed partial class BoardHubViewModel
             }
 
             SettingsStatus = nextPaused ? $"Paused {item.Workflow} on {item.Column}." : $"Resumed {item.Workflow} on {item.Column}.";
-            await LoadBoardBindingsAsync(url, boardId, _reads, cancellationToken).ConfigureAwait(true);
+            await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
@@ -169,7 +176,7 @@ internal sealed partial class BoardHubViewModel
             }
 
             SettingsStatus = $"Removed {item.Workflow} from {item.Column}.";
-            await LoadBoardBindingsAsync(url, boardId, _reads, cancellationToken).ConfigureAwait(true);
+            await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
@@ -183,10 +190,15 @@ internal sealed partial class BoardHubViewModel
         return Task.CompletedTask;
     }
 
-    private async Task LoadBoardBindingsAsync(Uri url, string boardId, int read, CancellationToken cancellationToken)
+    private async Task LoadBoardBindingsAsync(Uri url, string boardId, int asked, CancellationToken cancellationToken)
     {
         var listed = await _api.ListBoardBindings(url, boardId, cancellationToken).ConfigureAwait(true);
-        if (read != _reads || !string.Equals(_board, boardId, StringComparison.Ordinal))
+        ApplyLoadedBindings(boardId, asked, listed);
+    }
+
+    private void ApplyLoadedBindings(string boardId, int asked, Result<BoardBindingsListView> listed)
+    {
+        if (asked < _bound || !string.Equals(_board, boardId, StringComparison.Ordinal))
         {
             return;
         }
@@ -201,8 +213,13 @@ internal sealed partial class BoardHubViewModel
             return;
         }
 
+        _bound = asked;
+        var rows = listed.Value.Bindings ?? [];
+        _bindingsCache[boardId] = rows;
         BoardAutoMove = listed.Value.AutoMove;
-        ApplyBindings(listed.Value.Bindings ?? []);
+        _circles = listed.Value.Circles ?? [];
+        ApplyBindings(rows);
+        Changed(nameof(BindingCircles), nameof(HasBindingCircles));
     }
 
     private async Task LoadAvailableWorkflowsAsync(Uri url, CancellationToken cancellationToken)
@@ -218,6 +235,11 @@ internal sealed partial class BoardHubViewModel
 
     private void ApplyBindings(IReadOnlyList<BoardBindingRowView> rows)
     {
+        if (rows.Count == _rawBindings.Count && rows.Zip(_rawBindings).All(static p => Same(p.First, p.Second)))
+        {
+            return;
+        }
+
         _rawBindings = rows;
         var visible = rows.Where(static b => !b.Disabled).Select(static b => new BoardBindingItemViewModel(b)).ToList();
         Patch.To(Bindings, visible);
@@ -225,6 +247,9 @@ internal sealed partial class BoardHubViewModel
         RefreshCardQuickActions();
         Changed(nameof(HasBindings), nameof(ShowsNoBindings), nameof(ActiveBindingsCount), nameof(WorkflowsButtonText));
     }
+
+    // InputMap is a dictionary, which records compare by reference; a changed one comes with a new Revision
+    private static bool Same(BoardBindingRowView a, BoardBindingRowView b) => (a with { InputMap = null }) == (b with { InputMap = null });
 
     private void ApplyColumnBadges()
     {
@@ -257,9 +282,10 @@ internal sealed partial class BoardHubViewModel
     private void ClearSettings()
     {
         IsSettingsOpen = false;
+        _circles = [];
+        IsArchiveConfirming = false;
         BoardAutoMove = false;
         _rawBindings = [];
-        ClearQuickActionWorkflows();
         Bindings.Clear();
         OutcomeColumnChoices.Clear();
         OutcomeColumnChoices.Add(Labels.BoardSettingsNoOutcome);

@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
-using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Core.Commands;
@@ -118,7 +117,7 @@ public sealed class StoredNodeJsonTests
         var held = new HeldLease();
         held.Hold(ledger.Acquire(probe.Self(), token).AsTask().GetAwaiter().GetResult().Value);
         var ids = new SequentialIdGenerator();
-        var events = new EventFactory(EventScope.ControlPlane, clock, ids, AwJson.CreateOptions(SindriJsonContext.Default), new AsyncLocalCallerContextAccessor(ids));
+        var events = new EventFactory(EventScope.ControlPlane, clock, ids, SindriJson.CreateOptions(), new AsyncLocalCallerContextAccessor(ids));
         return new GraphRunActivities(runs, workflows, new NoQueue(), new GraphMirror(ledger, held, events, redactor ?? new BlockingRedactor()));
     }
 

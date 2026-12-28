@@ -65,9 +65,27 @@ When `AW_RESULT_SKILL` equals the skill's own name, and only then (the five lens
 
 - Write the result to `AW_RESULT_FILE` instead of `$AW_DIR/results/<skill>-<timestamp>.json`, with the Write tool. The file carries **the same keys** as the skill's `aw-result` block, `artifacts` and `summary` included; a file with fewer keys fails the block's outputs (SND-SKILL-004).
 - A question goes back in the result, never in a picker: write `"waiting": "<the question, one line>"` with the rest of the result as it stands, print it, and end the turn. Never call AskUserQuestion; a pending picker is invisible to Sindri and the session looks busy forever.
+- The owner may answer by typing into your terminal. After any answer, overwrite `AW_RESULT_FILE` before you end the turn: the final result without `waiting`, or the next question.
 - `waiting` is a non-empty string or the key is absent. `null` and `""` mean no question. Never put a `waiting` value in `status` or `verdict`; those keep their own enums.
 
 When `AW_RESULT_SKILL` is unset or names another skill, nothing changes. Any reader of a result (an eval grader, a skill reading another's file) treats one that carries `waiting` as not finished.
+
+### `report`: ending without a pull request
+
+A step whose `run_skill` node sets `reportVersion: 1` also reads a `report` object. Older graphs ignore it. Write it only under `AW_RESULT_SKILL`, and only when the run ends with no pull request:
+
+| `report.kind` | Use it when | Also required | What Sindri does |
+|---|---|---|---|
+| `done` | the work is finished and needs no code (expected behavior, already fixed) | | finishes the step, runs nothing after it, leaves the card for the owner |
+| `waiting` | the owner has to decide something | `question` | asks the owner |
+| `blocked` | something outside the run has to change first | `nextAction` | asks the owner |
+| `ready_local` | a change is committed locally and not published | `branch`, `commit` (full sha) | asks the owner |
+
+`report.summary` is always required, and each text field is at most 1 KiB. Leave `pr` and `prs` empty: a result with both a pull request and a report is refused. `done` names no `branch` or `commit` and lists no `failedChecks` or `remainingWork`.
+
+```json
+{"skill":"bugFixOrchestrator","artifacts":["/abs/resolution.md"],"summary":"Expected behavior. Follow-up filed.","status":"unresolved","report":{"kind":"done","summary":"Expected behavior. Follow-up filed."}}
+```
 
 ## The reply
 

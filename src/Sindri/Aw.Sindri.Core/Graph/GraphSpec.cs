@@ -26,9 +26,27 @@ public sealed record GraphSpec(
     public GraphBudget? Budget { get; init; }
 
     /// <summary>
+    /// Gets how many runs of a 'queue' workflow may work at the same time, a whole number above 0, or null: then one, and a run waiting for a person's answer keeps its place.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxRuns { get; init; }
+
+    /// <summary>
     /// Gets the node whose output is the run's result, what 'run_workflow' and 'workflow_result' read (#3807), or null: then the result is what the nodes no edge leaves gave.
     /// The result is kept up to 64 KB on its own; a larger one is stored as a marker, never as null.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NodeId? Result { get; init; }
+
+    /// <summary>The nodes no edge leaves, in spec order: the run's result when <see cref="Result"/> names none.</summary>
+    /// <returns>The ids.</returns>
+    public IReadOnlyList<NodeId> EndNodes()
+    {
+        var left = Edges.Select(static e => e.From).ToHashSet();
+        return [.. Nodes.Where(n => !left.Contains(n.Id)).Select(static n => n.Id)];
+    }
+
+    /// <summary>The one node whose output is a run's result: <see cref="Result"/>, else the only end node.</summary>
+    /// <returns>The id, or null when the graph ends in several nodes and names none.</returns>
+    public NodeId? SingleResult() => Result ?? (EndNodes() is [var only] ? only : null);
 }

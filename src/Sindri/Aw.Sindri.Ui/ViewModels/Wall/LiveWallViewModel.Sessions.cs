@@ -6,14 +6,17 @@ namespace Aw.Sindri.Ui.ViewModels.Wall;
 internal sealed partial class LiveWallViewModel
 {
     /// <summary>
-    /// Refreshes the Wall's live panes from `/sindri/agents`:
+    /// Refreshes the Wall's live panes from `/sindri/agents`. <paramref name="running"/> is every live session, on this board or not.
     /// - Existing panes keep their pinned slot numbers in place (never reordering live while typing).
     /// - On initial load (`!_initialSorted`), `Waiting first` places `asking` sessions at slots 1..K.
     /// - Opens live WebSockets for up to <see cref="MaxLiveStreams"/> (12) panes while Wall is shown.
     /// </summary>
-    internal void SyncSessions(IReadOnlyList<SessionRowView> sessions, Uri? apiUrl)
+    internal void SyncSessions(IReadOnlyList<SessionRowView> sessions, Uri? apiUrl, int running = 0)
     {
         ArgumentNullException.ThrowIfNull(sessions);
+        (EmptyTitle, EmptyText) = running > 0
+            ? (Labels.WallElsewhereTitle(running), Labels.WallElsewhereText)
+            : (Labels.WallEmptyTitle, Labels.WallEmptyText);
         _apiUrl = apiUrl;
         var byRef = sessions.ToDictionary(static s => s.Ref, StringComparer.Ordinal);
         RemoveEnded(byRef);
@@ -33,6 +36,12 @@ internal sealed partial class LiveWallViewModel
             ConnectUpToCap();
         }
     }
+
+    /// <summary>The heading of the Wall with no pane.</summary>
+    public string EmptyTitle { get; private set => Set(ref field, value); } = Labels.WallEmptyTitle;
+
+    /// <summary>The advice under <see cref="EmptyTitle"/>.</summary>
+    public string EmptyText { get; private set => Set(ref field, value); } = Labels.WallEmptyText;
 
     private void RemoveEnded(Dictionary<string, SessionRowView> byRef)
     {
@@ -71,7 +80,7 @@ internal sealed partial class LiveWallViewModel
             }
             else
             {
-                var added = new WallPaneCardViewModel(row, nextSlot++, _clock, _isMac, _connector, FocusRexBlock);
+                var added = new WallPaneCardViewModel(row, nextSlot++, _clock, _isMac, _connector, FocusRexBlock, FocusRexSession);
                 Panes.Add(added);
             }
         }
@@ -79,12 +88,8 @@ internal sealed partial class LiveWallViewModel
 
     private void RebuildVisible()
     {
-        VisiblePanes.Clear();
-        foreach (var pane in Panes.Where(MatchesFilter))
-        {
-            VisiblePanes.Add(pane);
-        }
-
+        // why: a pane taken out and put back gets a new view, and the old one takes the keyboard with it (issue 7082)
+        Patch.To(VisiblePanes, [.. Panes.Where(MatchesFilter)]);
         RefillRows();
 
         if (ActivePane is null || !VisiblePanes.Contains(ActivePane))
@@ -169,14 +174,26 @@ internal sealed partial class LiveWallViewModel
         }
     }
 
-    private async Task<bool> FocusRexBlock(string block, CancellationToken cancellationToken)
+    // Null when Rex showed it, else what to tell the owner.
+    private async Task<string?> FocusRexBlock(string block, CancellationToken cancellationToken)
     {
         if (_apiUrl is not { } url)
         {
-            return false;
+            return Labels.SindriNotRunningForRex;
         }
 
         var result = await _api.FocusRex(url, block, cancellationToken).ConfigureAwait(true);
-        return !result.IsError;
+        return result.IsError ? Labels.BoardRexFailed(result.Error) : null;
+    }
+
+    private async Task<string?> FocusRexSession(string session, CancellationToken cancellationToken)
+    {
+        if (_apiUrl is not { } url)
+        {
+            return Labels.SindriNotRunningForRex;
+        }
+
+        var result = await _api.FocusRexSession(url, session, cancellationToken).ConfigureAwait(true);
+        return result.IsError ? Labels.BoardRexFailed(result.Error) : null;
     }
 }

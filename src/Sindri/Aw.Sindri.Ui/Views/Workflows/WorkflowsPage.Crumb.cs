@@ -5,7 +5,7 @@ using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Views.Workflows;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Workflows page, continued: the crumb follows the title's baseline (#2807), aligned when the title's or the crumb's size changes (#3655, #2899).</summary>
 internal sealed partial class WorkflowsPage
 {

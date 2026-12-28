@@ -18,7 +18,7 @@ public sealed class SessionHeartbeatTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private SessionHeartbeatService Service(params AgentEntry[] catalog) => new(_s.Events(catalog));
+    private SessionHeartbeatService Service(params AgentEntry[] catalog) => new(_s.Events(catalog), _s.Revival());
 
     private IReadOnlyList<Core.Ledger.LedgerEvent> Recorded() => _s.Views.Slice.Store.Events;
 

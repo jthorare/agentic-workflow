@@ -72,6 +72,30 @@ public abstract class RunLedgerContract
         Expect.That(!Equals(first, Ledger.Reserve(OtherDirectory, _at, CheckKind.Test).Value.DigestKey), "another bug fix gets another key");
     }
 
+    /// <summary>A recovery's directory gets the old key, and only an existing one.</summary>
+    [Fact]
+    public void A_copied_digest_key_is_the_old_one()
+    {
+        Expect.Equal(BugFixErrors.DigestKeyMissing.Code, Ledger.CopyDigestKey(OtherDirectory, Directory).Error.Code, "AW-BUGFIX-023 without an old key");
+
+        var key = Slot(CheckKind.Test).DigestKey;
+
+        Expect.That(Ledger.CopyDigestKey(Directory, OtherDirectory).IsSuccess, "the key is copied");
+        Expect.Equal(key, Ledger.Reserve(OtherDirectory, _at, CheckKind.Test).Value.DigestKey, "the same key in the new directory");
+    }
+
+    /// <summary>A directory remembers where it was recovered into.</summary>
+    [Fact]
+    public void A_recovery_is_remembered()
+    {
+        Ledger.CreateDigestKey(Directory);
+        Expect.That(Ledger.RecoveredTo(Directory) is null, "not recovered yet");
+
+        Ledger.MarkRecovered(Directory, OtherDirectory);
+
+        Expect.Equal(OtherDirectory, Ledger.RecoveredTo(Directory), "where it went");
+    }
+
     /// <summary>An edited record reads back with a different hash.</summary>
     [Fact]
     public void An_edited_record_has_a_new_hash()

@@ -53,7 +53,7 @@
       </Border>
       <Border x:Name="PaneRexNote" Grid.Row="1" IsVisible="{Binding HasRexNote}" Padding="8,3"
               Background="{DynamicResource Brush.Surface3}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,0,0,1">
-        <TextBlock Classes="caption subtle" Text="{Binding RexNote}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="caption subtle" Text="{Binding RexNote}" TextWrapping="Wrap" />
       </Border>
       <terminal:EmbeddedTerminalPane x:Name="Embedded" Grid.Row="2" DataContext="{Binding Terminal}" />
     </Grid>

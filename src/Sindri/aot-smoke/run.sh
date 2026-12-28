@@ -164,6 +164,9 @@ if [ -z "${DOTNET_ROOT:-}" ]; then
   export DOTNET_ROOT
 fi
 
+# The remote port opens whenever serve runs (issue 5561). A free port of this run's own, never the default 7411: that one is the real Sindri's on this box.
+AW_SINDRI_REMOTE_PORT="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+export AW_SINDRI_REMOTE_PORT
 export AW_SINDRI_HOME="$work/home" AW_SINDRI_PORT=0 AW_SINDRI_APP_NO_MCP=1   # no automatic MCP registration: it would write a local-scope entry for the temp repo into the real ~/.claude.json
 # A claude that does nothing: setup's "Connect your agents" step counts Claude Code installed on every box, not only on one with claude on
 # PATH (a CI runner has none, and the step said "Install Claude Code, Codex or Cursor." there). Nothing registers, so it never runs.
@@ -204,13 +207,13 @@ fi
 
 run() { # the human, no terminal
   echo "## sindri $*"
-  local rc=0 t0=$EPOCHREALTIME call="$*"
+  local rc=0 t0=$(now_us) call="$*"
   bounded "$bin" "$@" </dev/null 2>&1 || rc=$?
   exit_line "$rc"
 }
 human() { # the human at a terminal; stdin passed through (the typed confirmation)
   echo "## sindri $* (human, terminal)"
-  local rc=0 t0=$EPOCHREALTIME call="$*"
+  local rc=0 t0=$(now_us) call="$*"
   with_tty "${alarm[@]}" "$bin" "$@" || rc=$?
   exit_line "$rc"
 }
@@ -293,7 +296,7 @@ map_wait_blockers() { # printed only when the map wait times out (#5036): every 
 }
 session_tty() { # a CLI that can't read the token, at a terminal (the server decides)
   echo "## sindri $* (session, terminal)"
-  local rc=0 t0=$EPOCHREALTIME call="$*"
+  local rc=0 t0=$(now_us) call="$*"
   without_token with_tty "${alarm[@]}" "$bin" "$@" || rc=$?
   exit_line "$rc"
 }
@@ -313,6 +316,9 @@ session_tty() { # a CLI that can't read the token, at a terminal (the server dec
   echo "## /sindri/mcp initialize, then tools/list (stateless)"
   mcp initialize '{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}' | jq -c '.result.serverInfo.name'
   mcp tools/list '{}' | jq -c '[.result.tools[].name]'
+  # The setup service's one hello-sindri run files "Hello from Sindri" (spec decision 19). Wait for it BEFORE the first request below: needs-you
+  # sorts by time, so a wait after that request left the two rows in the order of a race (about 1 s apart on a loaded box).
+  items_in new 1 120
   echo "## /sindri/mcp sindri_queue, sindri_request (files as session:mcp), sindri_item (not an id), sindri_decide (no such tool)"
   mcp tools/call '{"name":"sindri_queue","arguments":{}}' | jq -c '.result | {isError, groups: [.structuredContent.groups[].group]}'
   mcp tools/call '{"name":"sindri_request","arguments":{"kind":"note","text":"smoke"}}' | jq -c '.result | {isError, request: .structuredContent.requestId}'
@@ -322,7 +328,6 @@ session_tty() { # a CLI that can't read the token, at a terminal (the server dec
   human views rebuild </dev/null
   settle
   run status
-  items_in new 1 120   # the setup service's one hello-sindri run files "Hello from Sindri" (spec decision 19); wait for it so the lists' order is fixed
   human item add "Smoke item" </dev/null
   items_in new 2
   run queue
@@ -405,9 +410,9 @@ session_tty() { # a CLI that can't read the token, at a terminal (the server dec
   # by timing (#3628). Run the tick by hand, after the jobs list so its RunService row is not in it, so the row always reads "after". Before the stop: doctor reads the stored state.
   human_run_service index-sync >/dev/null 2>&1 || true
   # The other maintenance services the scheduler holds past the smoke's end (180 s to 270 s after start, #5036): one manual run each, here after
-  # the jobs list for the same reason, so the services list below reads "last: ok" for them by the same rule as before the hold. Their "next" reads "-":
-  # it is the slot of the last scheduled run (ListServicesService.NextSlot), and a manual run records none. The smoke reaches the list about 45 s
-  # after start, well inside the first hold (120 s), so no scheduled tick of theirs can land first.
+  # the jobs list for the same reason, so the services list below reads "last: ok" for them by the same rule as before the hold. Their "next" is
+  # "-" until their first scheduled run (ListServicesService.NextSlot; a manual run records none) and a time after it. A slow box lists them after
+  # the hold, so normalize.sh reads both as HELD (#6388).
   for held in context-concept-scan context-sync-gaps code-index-embed index-embed index-decisions context-upkeep; do
     human_run_service "$held" >/dev/null 2>&1 || true
   done

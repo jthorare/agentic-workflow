@@ -82,15 +82,12 @@ internal sealed class CreateLinearIssueService(LinearScopes scopes, IContextLine
             return Unconfirmed(lookups.Team.Key, client);
         }
 
-        // why: the write is done in Linear, so it is recorded (under the caller's actor) before the answer is built, whatever the store holds
-        if (await recorder.Record(new LinearWrite(EventTypes.LinearIssueCreated, lookups.Team.Key, made?.Key.ToString(), client.Value, Fields: null), cancellationToken).ConfigureAwait(false) is { } failed)
-        {
-            return failed;
-        }
-
+        // why: the write is done in Linear, so it is recorded (under the caller's actor) before the answer is built, whatever the store holds.
+        // An error here would have the caller create it again, so a failed record is the answer's warning; and a caller that hangs up must not cancel the record of it
+        var failed = await recorder.Record(new LinearWrite(EventTypes.LinearIssueCreated, lookups.Team.Key, made?.Key.ToString(), client.Value, Fields: null), CancellationToken.None).ConfigureAwait(false);
         return made is null
             ? LinearHubErrors.NotStored.With("Saved in Linear; Sindri shows it after the next sync")
-            : await Created(made, lookups, client, outcome is LinearWriteApplied ? null : NotStored, cancellationToken).ConfigureAwait(false);
+            : await Created(made, lookups, client, outcome is LinearWriteApplied ? failed?.Code : NotStored, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<CreateLinearIssueResponse>> Created(LinearIssueView view, LinearLookupsResponse lookups, LinearClientId client, string? warning, CancellationToken cancellationToken)

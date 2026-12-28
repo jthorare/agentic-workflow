@@ -8,7 +8,7 @@ using Aw.Sindri.Ui.ViewModels.Worktrees;
 
 namespace Aw.Sindri.Ui.Views.Worktrees;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>
 /// The Worktrees page: Sweep shows its dry run and asks first, Remove asks first, Esc backs out of either, and focus follows the view model's request
 /// (the row that took a removed row's place, or the Sweep button).
@@ -41,6 +41,7 @@ internal sealed partial class WorktreesPage : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         Follow(page: null);
+        FollowTab(window: null);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -49,6 +50,7 @@ internal sealed partial class WorktreesPage : UserControl
     {
         base.OnAttachedToVisualTree(e);
         Follow(DataContext as WorktreesPageViewModel);
+        FollowTab(TopLevel.GetTopLevel(this));
     }
 
     private void Follow(WorktreesPageViewModel? page)
@@ -73,17 +75,14 @@ internal sealed partial class WorktreesPage : UserControl
             return;
         }
 
-        var frame = page.FocusTarget is { } row
-            ? WorktreeRows.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => string.Equals(b.Name, "WorktreeFrame", StringComparison.Ordinal) && ReferenceEquals(b.DataContext, row))
-            : null;
-        _ = ((Control?)frame ?? WorktreesSweep).Focus(NavigationMethod.Tab);
+        _ = ((Control?)(page.FocusTarget is { } row ? FrameOf(page.Rows.IndexOf(row)) : null) ?? WorktreesSweep).Focus(NavigationMethod.Tab);
     }
 
     // Remove and Keep hide the button that was pressed: the row takes focus first, so it is never dropped to nothing.
     private void OnRemove(object? sender, RoutedEventArgs e)
     {
         _ = (sender as Control)?.FindAncestorOfType<Border>()?.Focus(NavigationMethod.Tab);
-        Row(sender)?.AskRemove();
+        _ = Row(sender)?.Ask(CancellationToken.None);
     }
 
     private void OnKeep(object? sender, RoutedEventArgs e)

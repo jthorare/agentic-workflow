@@ -148,6 +148,7 @@ public sealed class IdleRunTests
             await clock.Armed();
         }
 
+        await clock.Armed();   // the first slot is due at once, so the loop above may make no step: the run's row is written before the loop arms its next wait (#5651)
         await scheduler.StopAsync(Token);
     }
 }

@@ -7,6 +7,8 @@ __aw_tmp_reg="$(command mktemp)"
 mktemp() { local p; p="$(command mktemp "$@")" || return; printf '%s\n' "$p" >>"$__aw_tmp_reg"; printf '%s\n' "$p"; }
 __aw_tmp_clean() { local rc=$? p; while IFS= read -r p; do [ -z "$p" ] || { chmod -R u+rwX "$p" 2>/dev/null || true; rm -rf "$p" || true; }; done <"$__aw_tmp_reg"; rm -f "$__aw_tmp_reg"; exit "$rc"; }
 trap __aw_tmp_clean EXIT
+# Its own HOME and no caller's state dir, so a run by hand writes nothing into the real ones (#6143).
+HOME="$(mktemp -d)"; export HOME; unset AW_STATE_DIR
 
 STACK="$(cd "$(dirname "$0")" && pwd)/stack.sh"
 FAILURES=0
@@ -152,6 +154,20 @@ test_sso_reports_an_expired_session_with_the_login_command() {
   err=$(AWS_PROFILE=my-profile UI_BEFORE_AFTER_SSO_CHECK=false bash "$STACK" sso 2>&1 >/dev/null)
   [[ "$err" == *"aws sso login --profile my-profile"* ]] || fail "sso command expired: stderr lacks the AWS_PROFILE login command: $err"
   UI_BEFORE_AFTER_SSO_CHECK=true bash "$STACK" sso || fail "sso command valid: exit $?, want 0"
+}
+
+test_sso_probe_that_hangs_exits_2_within_the_timeout() {
+  local err status start
+  start=$(date +%s)
+  err=$(UI_BEFORE_AFTER_SSO_CHECK='sleep 30' UI_BEFORE_AFTER_SSO_TIMEOUT_S=1 bash "$STACK" sso 2>&1 >/dev/null)
+  status=$?
+  [ "$status" -eq 2 ] || fail "sso hang: exit $status, want 2"
+  [ $(($(date +%s) - start)) -lt 10 ] || fail "sso hang: the probe was not cut off"
+  [[ "$err" == *"did not answer"* && "$err" == *"aws sso login"* ]] || fail "sso hang: stderr lacks the timeout and the login command: $err"
+}
+
+test_sso_check_none_skips_the_probe() {
+  UI_BEFORE_AFTER_SSO_CHECK=none bash "$STACK" sso || fail "sso none: exit $?, want 0"
 }
 
 test_up_refuses_a_port_held_by_something_unmanaged() {
@@ -411,6 +427,8 @@ test_free_stops_everything_releases_the_slot_and_forgets_the_worktree
 test_free_without_a_slot_does_nothing
 test_app_up_stops_its_own_storybook_first_because_dev_local_starts_one
 test_storybook_up_reuses_the_app_stacks_storybook
+test_sso_probe_that_hangs_exits_2_within_the_timeout
+test_sso_check_none_skips_the_probe
 test_up_refuses_a_port_held_by_something_unmanaged
 test_up_waits_for_another_start_and_gives_up_when_it_never_finishes
 test_up_takes_over_a_start_lock_left_by_a_dead_run
@@ -422,7 +440,7 @@ test_storybook_up_needs_no_sso_and_reuses_its_own_run_until_down
 test_storybook_up_refuses_a_port_held_by_something_unmanaged
 
 if [ "$FAILURES" -eq 0 ]; then
-  echo "20 passed"
+  echo "22 passed"
 else
   echo "$FAILURES failed"
   exit 1

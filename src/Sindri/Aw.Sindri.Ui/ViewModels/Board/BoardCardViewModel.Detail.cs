@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>Card detail panel fields and interactive actions (<see cref="BoardCardViewModel"/>, continued): priority, due date, labels, notes, Start, Move, Hands-off, Open in Rex, Open Link, Peek.</summary>
+/// <summary>Card detail panel fields and interactive actions (<see cref="BoardCardViewModel"/>, continued): priority, due date, labels, notes, Move, Hands-off, Open in Rex, Open Link, Peek.</summary>
 internal sealed partial class BoardCardViewModel
 {
     /// <summary>Priority choices for the Detail Panel picker.</summary>
@@ -71,6 +71,7 @@ internal sealed partial class BoardCardViewModel
 
             Set(ref field, next);
             OnChanged(nameof(HasNotes));
+            NotesStateChanged();
         }
     } = string.Empty;
 
@@ -89,12 +90,12 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    /// <summary>Open in Rex: asks Sindri to focus the card's Rex block. A refusal shows as the card's note; a second call before the answer does nothing.</summary>
+    /// <summary>Open in Rex: asks Sindri to focus the card's Rex block, or open its live tmux session in Rex. A refusal shows as the card's note; a second call before the answer does nothing.</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that ends when Sindri answered.</returns>
     internal async Task OpenInRex(CancellationToken cancellationToken)
     {
-        if (_focusingRex || RexBlock is not { } block)
+        if (_focusingRex || !CanOpenInRex)
         {
             return;
         }
@@ -102,11 +103,13 @@ internal sealed partial class BoardCardViewModel
         _focusingRex = true;
         try
         {
-            NoteText = string.Empty;
-            if (await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true) is { } failed)
-            {
-                NoteText = Labels.BoardRexFailed(failed);
-            }
+            NoteText = Labels.RexOpening;
+            var failed = SeatSession is null && RexBlock is { } block
+                ? await _ports.FocusRex(block, cancellationToken).ConfigureAwait(true)
+                : RunningSessionId is { Length: > 0 } session
+                    ? await (_ports.FocusRexSession ?? _ports.FocusRex)(session, cancellationToken).ConfigureAwait(true)
+                    : null;
+            NoteText = failed is null ? string.Empty : Labels.BoardRexFailed(failed);
         }
         finally
         {
@@ -137,37 +140,7 @@ internal sealed partial class BoardCardViewModel
         }
     }
 
-    /// <summary>Clears the transient starting indicator before post-start metrics recompute.</summary>
-    internal void FinishStarting() => IsStarting = false;
-
-    /// <summary>Starts work on this card (launches/queues a Sindri run or item); guarded against double-clicks.</summary>
-    /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>A task that ends when the start call finishes.</returns>
-    internal async Task Start(CancellationToken cancellationToken)
-    {
-        if (_starting || !IsDraggable || _ports.StartCard is null)
-        {
-            return;
-        }
-
-        _starting = true;
-        IsStarting = true;
-        try
-        {
-            NoteText = string.Empty;
-            if (await _ports.StartCard(this, cancellationToken).ConfigureAwait(true) is { } failed)
-            {
-                NoteText = Labels.BoardActionFailed("start this card", failed);
-            }
-        }
-        finally
-        {
-            _starting = false;
-            IsStarting = false;
-        }
-    }
-
-    /// <summary>Moves this card to another column; PR-only cards are pinned and ignored. Guarded against double-clicks.</summary>
+    /// <summary>Moves this card to another column (auto-promoting PR-only cards); live-session cards are pinned and ignored. Guarded against double-clicks.</summary>
     /// <param name="targetColumn">The target column name.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that ends when the move finishes.</returns>
@@ -184,7 +157,7 @@ internal sealed partial class BoardCardViewModel
             return;
         }
 
-        _moving = true;
+        SetMoving(moving: true);
         try
         {
             NoteText = string.Empty;
@@ -195,7 +168,7 @@ internal sealed partial class BoardCardViewModel
         }
         finally
         {
-            _moving = false;
+            SetMoving(moving: false);
         }
     }
 
@@ -237,6 +210,7 @@ internal sealed partial class BoardCardViewModel
         {
             var tone = Priority.ToUpperInvariant() switch
             {
+                _ when IsDoneColumn => BoardTone.Neutral,
                 "URGENT" => BoardTone.Error,
                 "HIGH" => BoardTone.Waiting,
                 _ => BoardTone.Neutral,

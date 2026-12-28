@@ -70,6 +70,35 @@ internal sealed class RealIndex : IDisposable
         }
     }
 
+    /// <summary>Every edge of the repo's published index, by the symbols' names rather than their row ids, in the order a walk reads them.</summary>
+    public async Task<IReadOnlyList<string>> Edges(RepoName repo)
+    {
+        var directory = Path.Combine(_directory, "index");
+        var live = Path.Combine(directory, $"{repo.Value}.{(await File.ReadAllTextAsync(Path.Combine(directory, $"{repo.Value}.current"), CancellationToken.None)).Trim()}.db");
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = live, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+        await using (connection)
+        {
+            await connection.OpenAsync(CancellationToken.None);
+            var command = connection.CreateCommand();
+            await using (command)
+            {
+                command.CommandText = "SELECT s.ref || ' ' || e.line || ' ' || e.dst_name || ' ' || e.kind || ' ' || e.basis || ' ' || e.confidence || ' ' || e.candidates || ' ' || IFNULL(d.ref, '-') "
+                    + "FROM edges e JOIN symbols s ON s.id = e.src LEFT JOIN symbols d ON d.id = e.dst ORDER BY e.basis DESC, s.ref, e.line, e.dst_name, e.kind, e.rowid";
+                var rows = new List<string>();
+                var reader = await command.ExecuteReaderAsync(CancellationToken.None);
+                await using (reader)
+                {
+                    while (await reader.ReadAsync(CancellationToken.None))
+                    {
+                        rows.Add(reader.GetString(0));
+                    }
+                }
+
+                return rows;
+            }
+        }
+    }
+
     public static CodeIndexScope ScopeOf(CodeIndexRepo repo) => new([repo], new CodeIndexCaller(CallerKind.Service, Repo: null));
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);

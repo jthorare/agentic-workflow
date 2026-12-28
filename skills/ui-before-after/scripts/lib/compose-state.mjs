@@ -1,11 +1,11 @@
 import { existsSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { rowLayout } from "./layout.mjs";
+import { resolveWebAppRoot } from "./web-app-root.mjs";
 
-const WEB_APP = process.env.WEB_APP_ROOT ?? join(homedir(), "work/web-app");
+const WEB_APP = resolveWebAppRoot();
 const sharp = createRequire(join(WEB_APP, "package.json"))("sharp");
 
 const STATE_FILE = /^(?!ready-timeout)(.+?)\.(png|missing\.txt)$/;

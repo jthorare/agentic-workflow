@@ -62,6 +62,13 @@ out="$(AW_FORGE_TOKEN=tok-not-printed FORGE_FIXTURE_GITHUB_SCRATCH=other/repo ba
 bash "$FIXTURE" status >/dev/null 2>&1; check "status exits 1 when nothing is up" "$?" "1"
 out="$(AW_FORGE_TOKEN=tok-not-printed FORGE_FIXTURE_GITHUB_SCRATCH=acme/scratch bash "$FIXTURE" up --github acme/scratch comments --bogus 2>&1)"; check "--github rejects an unknown extra argument (exit 2)" "$?" "2"
 
+# --- the build leaves no server behind: a compiler server and MSBuild nodes outlive this suite, with its deleted sandbox as their HOME
+# and TMPDIR (#5600). A stand-in dotnet records the build's arguments and fails, so nothing is built here. ---
+mkdir -p "$WORK/nobuild"
+printf '#!/bin/sh\necho "$*" >> "%s/dotnet-args"\nexit 1\n' "$WORK" > "$WORK/nobuild/dotnet"; chmod +x "$WORK/nobuild/dotnet"
+FORGE_FIXTURE_HOME="$TMPDIR/nobuild-home" PATH="$WORK/nobuild:$PATH" bash "$FIXTURE" up --fake comments > /dev/null 2>&1
+check "the build starts no build server" "$(grep -c '^build .*--disable-build-servers' "$WORK/dotnet-args" 2> /dev/null)" "1"
+
 # --- up --fake comments (the first call builds aw-forge-fake) ---
 out="$(bash "$FIXTURE" up --fake comments 2>&1)"; rc=$?
 check "up --fake comments exits 0" "$rc" "0"

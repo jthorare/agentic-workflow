@@ -17,7 +17,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox.Launch;
 /// The sandbox step's launch-specific parts (<see cref="ISandboxLaunchStages"/>): the plan request from the approved profile, the login and the learn history, the egress, and what
 /// the end of a launch releases. The session home itself is made and removed by <see cref="SandboxLaunch"/>.
 /// </summary>
-internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistory learn, IReadOnlyList<IModelCredentialSource> logins, ISandboxLaunchInputs inputs, LaunchSandboxRegistry egress, TimeProvider clock, AgentTokenRenewal agentTokens) : ISandboxLaunchStages
+internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILearnHistory learn, IReadOnlyList<IModelCredentialSource> logins, ISandboxLaunchInputs inputs, LaunchSandboxRegistry egress, TimeProvider clock, AgentTokenRenewal agentTokens) : ISandboxLaunchStages
 {
     private readonly ConcurrentDictionary<LaunchId, (SandboxPlan Plan, AgentId Target)> _plans = new();
     private readonly ConcurrentDictionary<LaunchId, SessionId?> _sessions = new();
@@ -49,27 +49,29 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         var common = await inputs.GitCommonDir(request.RepoPath, cancellationToken).ConfigureAwait(false);
         var run = RunDirectory(request);
         var skill = await SkillEnvironment(request, run, cancellationToken).ConfigureAwait(false);
+        var host = inputs.Host();
         var built = new SandboxRequest(
             request.Launch, request.Item, request.Agent, repo, request.Instance,
             new SandboxPaths(request.RepoPath, common, request.Worktree, run, inputs.RunAreaFor(request.Launch)) { Facts = SandboxFactProbe.Probe(request.RepoPath, common, request.Worktree, await WorktreeRoot(request.RepoPath, cancellationToken).ConfigureAwait(false)) },
-            RunNamespace(request),
-            request.Step?.Policy, request.Attended,
+            RunNamespace(request), request.Step?.Policy, request.Attended,
             request.StepTimeout, LongMax: request.Skill is null ? LongMax(loaded) : null, SlotHeld: false,   // why: a skill launch skips the longMax cap, its state timeout is the only bound (RCP-SKILL-001); the heavy-slot fact is not on the launch request
-            new SandboxNetFacts(inputs.NetDirFor(request.Launch), inputs.SindriPort(), inputs.ProxyPort()),
-            inputs.Host(), settings, prepared.Value)
+            new SandboxNetFacts(inputs.NetDirFor(request.Launch), inputs.SindriPort(), inputs.ProxyPort()) { RemotePort = inputs.RemotePort() },
+            host, settings, prepared.Value)
         {
             Learn = new LearnContext(history, clock.GetUtcNow()),
             SkillEnvironment = skill,
             SkillTrialDirectory = request.Skill?.TrialSkillsDirectory,
             SkillPushes = SkillPushes(request),
             GithubPushApproved = request.GithubPushApproved,
+            AllowedPushBranch = request.PrHeadBranch,
+            McpHosts = HostMcpConfigReader.Read(request.Agent, prepared.Value, host, request.RepoPath),
         };
-        return WithTask(built, request.Task);
+        return WithTask(built with { Attachments = await Attachments(request, cancellationToken).ConfigureAwait(false) }, request);
     }
 
     // A graph node's own asks (PR 7, PR 14): its host groups, the workflow's rw State mounts and its declared limits, which the plan clamps to the profile and the box (#2532).
-    private static SandboxRequest WithTask(SandboxRequest built, AgentTask? task) =>
-        task is null ? built : built with { AddGroups = task.HostGroups, ResourceMounts = task.ResourceMounts, ResourceLimits = task.ResourceLimits };
+    private static SandboxRequest WithTask(SandboxRequest built, LaunchRequest request) =>
+        built with { ByPerson = request.ByPerson, KeepsStepTime = request.KeepsStepTime, AddGroups = request.Task?.HostGroups, ResourceMounts = request.Task?.ResourceMounts, ResourceLimits = request.Task?.ResourceLimits };
 
     // The skill block's variables: AW_DIR is computed here, once, from the repo's origin remote, the way skills/_shared/repo-slug.sh would (D8). A 'pr' input adds the branch PrHeadFetch fetched the PR head to, which the cleared sandbox environment would otherwise lose.
     private async ValueTask<IReadOnlyDictionary<string, string>?> SkillEnvironment(LaunchRequest request, string run, CancellationToken cancellationToken)
@@ -83,6 +85,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (StepEnvironment.PrBranchOf(request) is { } branch)
         {
             env[PrReference.BranchVariable] = branch;
+        }
+
+        if (request.PrHeadBranch is { } prHead && PrReference.IsAllowedPushTarget(prHead))
+        {
+            env[PrReference.HeadBranchVariable] = prHead;
         }
 
         return env;
@@ -103,6 +110,11 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
             return error;
         }
 
+        if (ConfigureCodexHooks(request, prepared.Value) is { } codexError)
+        {
+            return codexError;
+        }
+
         if (SkillGate(request, prepared.Value) is { } refused)
         {
             return refused;
@@ -117,7 +129,7 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && request.Step is not null)
         {
             var target = new McpTarget(repo.Value, inputs.SindriPort(), request.Instance?.Value, request.Run?.Value);
-            if (!StageAntigravityConfig(login, target, request, inputs.Host().Home))
+            if (!AntigravityLoginStaging.Stage(login, target, request, inputs.Host().Home))
             {
                 logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
                 return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Antigravity launch settings");
@@ -127,32 +139,18 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
         return null;
     }
 
-    private static bool StageAntigravityConfig(PreparedLogin login, McpTarget target, LaunchRequest request, string ownerHome)
+    private Error? ConfigureCodexHooks(LaunchRequest request, PreparedLogin login)
     {
-        try
+        if (request.Agent.Value == "codex"
+            && login.Source == ModelLoginSource.OwnerCopy
+            && (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
+            && !CodexTurnHooks.MergeInto(login.Handle.Value + "/" + SessionHookFiles.CodexFile))
         {
-            var config = login.Handle.Value + "/config";
-            OwnerOnly.EnsureDirectory(config);
-            OwnerOnly.WriteAtomically(config + "/mcp_config.json", McpLaunchConfig.Render(target, request.Launch));
-            var cliDir = login.Handle.Value + "/antigravity-cli";
-            OwnerOnly.EnsureDirectory(cliDir);
-            var cliSettings = cliDir + "/settings.json";
-            if (!File.Exists(cliSettings))
-            {
-                OwnerOnly.WriteAtomically(cliSettings, "{}\n"u8.ToArray());
-            }
-
-            if (request.Step?.Policy?.TurnMarkers == true || request.Skill is not null)
-            {
-                OwnerOnly.WriteAtomically(config + "/hooks.json", AntigravityTurnHooks.Render());
-            }
-
-            return request.Skill is not { } skill || AntigravitySkillStaging.Stage(config, skill, ownerHome);
+            logins.First(l => l.Id == login.Source && l.Supports(request.Agent)).Release(login.Handle);
+            return SandboxRefusal.For(SindriErrors.LaunchSelfCheckFailed, SandboxReasons.FsWrite, "could not stage Codex turn hooks");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+
+        return null;
     }
 
     // A skill launch's two checks (requires.yaml, and the agent home's SKILL.md against the loaded one) read the agent home this launch uses: a separate login's own folder, else the owner's.
@@ -188,39 +186,10 @@ internal sealed class SandboxLaunchStages(IApprovedProfile profile, ILearnHistor
 
     // The branch namespace the session may write refs in: an open's own, a Step's run, or none.
     private static string RunNamespace(LaunchRequest request) =>
-        request.Attended ? AttendedOpen.RunNamespace(request.Launch)
-        : request.Node is { } node ? node.RefNamespace   // why: the node's work branch 'wf/<slug>/<short run>/work' sits inside it, so the session can commit and push it and no other branch
+        request.Attended ? AttendedOpen.RunNamespace(request)
+        : (request.Continues ?? request.Node) is { } node ? node.RefNamespace   // why: the node's work branch 'wf/<slug>/<short run>/work' sits inside it, so the session can commit and push it and no other branch
         : request.Instance is { } instance && request.Run is { } token ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"sindri/{WorkflowInstanceId.Of(instance).Value}/{token.Number}")
         : string.Empty;
-
-    /// <inheritdoc/>
-    public ValueTask<Result<PolicyFiles>> WritePolicy(SandboxRequest request, SandboxPlan plan, string sessionHome, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(plan);
-        _plans[plan.Launch] = (plan, request.Target);
-        var token = agentTokens.Write(plan.Launch, sessionHome);   // before the wrap binds the folder
-        if (token.IsError)
-        {
-            return ValueTask.FromResult<Result<PolicyFiles>>(token.Error);
-        }
-
-        if (request.Policy is not { } policy)
-        {
-            return Done(PolicyFiles.None);
-        }
-
-        var form = inputs.PolicyFormOf(request.Target);
-        if (form == PolicyForm.ClaudeSettingsFile)
-        {
-            var from = StepPolicyFile.PathFor(inputs.PolicyDirectory(), plan.Launch);
-            var to = StepPolicyFile.Write(sessionHome, plan.Launch, policy, SandboxPolicyOverlay.From(plan));
-            StepPolicyFile.Delete(inputs.PolicyDirectory(), plan.Launch);   // the launcher's copy has no plan in it and the sandbox can't read it
-            return Done(new PolicyFiles([], from, to));
-        }
-
-        return Done(form == PolicyForm.CodexOverrides ? new PolicyFiles(SandboxPolicyFiles.CodexOverrides(policy)) : PolicyFiles.None);
-    }
 
     /// <inheritdoc/>
     public async ValueTask<Result<Unit>> StartEgress(SandboxPlan plan, CancellationToken cancellationToken)

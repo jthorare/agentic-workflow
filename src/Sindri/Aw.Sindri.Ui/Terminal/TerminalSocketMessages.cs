@@ -79,6 +79,15 @@ internal static class TerminalSocketMessages
         w.WriteNumber("back", back);
     });
 
+    /// <summary>Mouse wheel or trackpad scroll: positive delta scrolls up / back, negative scrolls down / towards live, at 1-based cell coordinates.</summary>
+    internal static string Wheel(int delta, int col, int row) => Write(w =>
+    {
+        w.WriteString("t", "wheel");
+        w.WriteNumber("delta", delta);
+        w.WriteNumber("col", col);
+        w.WriteNumber("row", row);
+    });
+
     /// <summary>How much attention the pane has: Serve captures a focused pane 15 times a second, a visible one 5 times, a hidden one not at all.</summary>
     internal static string Attention(TerminalAttention attention) => Write(w =>
     {
@@ -156,7 +165,7 @@ internal static class TerminalSocketMessages
             var root = doc.RootElement;
             return (root.TryGetProperty("t", out var t) ? t.GetString() : null) switch
             {
-                "ready" => unknown with { Kind = TerminalServerKind.Ready, ReadOnly = root.TryGetProperty("readOnly", out var readOnly) && readOnly.ValueKind == JsonValueKind.True },
+                "ready" => unknown with { Kind = TerminalServerKind.Ready, ReadOnly = Flag(root, "readOnly") is true, StartedBySindri = Flag(root, "startedBySindri"), Resizable = Flag(root, "resizable") },
                 "ping" => unknown with { Kind = TerminalServerKind.Ping },
                 "frame" => Frame(root),
                 _ => unknown,
@@ -167,6 +176,10 @@ internal static class TerminalSocketMessages
             return unknown;
         }
     }
+
+    // null when the message does not say, or says something that is no boolean
+    private static bool? Flag(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null;
 
     private static TerminalServerMessage Frame(JsonElement root)
     {

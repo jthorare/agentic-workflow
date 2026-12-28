@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Host.Server;
 
@@ -23,6 +24,7 @@ internal sealed partial class LostSessionsHost(IServiceScopeFactory scopes, Time
                 var scope = scopes.CreateAsyncScope();
                 await using (scope.ConfigureAwait(false))
                 {
+                    await scope.ServiceProvider.GetRequiredService<LaunchRevival>().SweepSilent(scope.ServiceProvider.GetRequiredService<IViewReader>(), stoppingToken).ConfigureAwait(false);
                     var lost = scope.ServiceProvider.GetRequiredService<ILostSessions>();
                     filesSwept = filesSwept || await lost.SweepFiles(_stale, stoppingToken).ConfigureAwait(false) is not null;   // once, as soon as the views know which sessions are live
                     var ended = await lost.Sweep(stoppingToken).ConfigureAwait(false);
@@ -31,11 +33,7 @@ internal sealed partial class LostSessionsHost(IServiceScopeFactory scopes, Time
                         LogLost(log, ended);
                     }
 
-                    var idle = await scope.ServiceProvider.GetRequiredService<IIdleSessions>().Sweep(stoppingToken).ConfigureAwait(false);
-                    if (idle > 0)
-                    {
-                        LogIdle(log, idle);
-                    }
+                    await SweepTurns(scope.ServiceProvider, stoppingToken).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -47,6 +45,18 @@ internal sealed partial class LostSessionsHost(IServiceScopeFactory scopes, Time
                 LogFailed(log, e.GetType().Name, e.Message);
             }
         }
+    }
+
+    // The sessions whose turn ended: the idle ones are ended, and a long wait for background work is said on Needs you (issue 6245).
+    private async Task SweepTurns(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var idle = await services.GetRequiredService<IIdleSessions>().Sweep(cancellationToken).ConfigureAwait(false);
+        if (idle > 0)
+        {
+            LogIdle(log, idle);
+        }
+
+        _ = await services.GetRequiredService<IWaitingSteps>().Sweep(cancellationToken).ConfigureAwait(false);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Count} launched session(s) went silent for 120 s and were ended as lost")]

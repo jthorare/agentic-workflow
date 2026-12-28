@@ -17,9 +17,6 @@ public static class SandboxDefaults
     /// <summary>Processes per session.</summary>
     public const int Tasks = 2048;
 
-    /// <summary>Concurrent sandboxed sessions.</summary>
-    public const int Sessions = 3;
-
     /// <summary>The parent slice's memory cap.</summary>
     public const string Total = "60%";
 
@@ -34,6 +31,9 @@ public static class SandboxDefaults
 
     /// <summary>The attended wall ceiling: off.</summary>
     public const string AttendedWall = "off";
+
+    /// <summary>The sandbox confinement mode.</summary>
+    public const SandboxMode Mode = SandboxMode.Enforce;
 
     /// <summary>The model login source.</summary>
     public const ModelLoginSource Login = ModelLoginSource.OwnerCopy;

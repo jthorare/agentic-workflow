@@ -17,7 +17,7 @@ public static class ArgvBuilder
     /// <param name="mode">Open or Resume (Attach starts no process and is refused).</param>
     /// <param name="inputs">The expansion inputs.</param>
     /// <returns>
-    /// The arguments; an unattended Open (a Step) ends with the model and policy form arguments (SND-LAUNCH-013 when the entry's form can't express them, and nothing starts). SND-LAUNCH-006 for Resume on an entry without a resume template; SND-LAUNCH-015 when the entry's pattern times out on the session id (a Resume with a timed-out id is refused, not opened fresh); SND-REQ-001 for a relative repo path, Attach, or a session id the
+    /// The arguments, with the agent's permission-bypass switch unless the Step is Plan or ReadOnly (<see cref="BypassFlags"/>); an unattended Open (a Step) ends with the model and policy form arguments (SND-LAUNCH-013 when the entry's form can't express them, and nothing starts). SND-LAUNCH-006 for Resume on an entry without a resume template; SND-LAUNCH-015 when the entry's pattern times out on the session id (a Resume with a timed-out id is refused, not opened fresh); SND-REQ-001 for a relative repo path, Attach, or a session id the
     /// entry's pattern rejects where the template needs it. A Resume with no usable session id falls back to the open argv.
     /// </returns>
     public static Result<IReadOnlyList<string>> Build(AgentEntry entry, LaunchMode mode, ArgvInputs inputs) => Build(entry, mode, inputs, SessionIdRules.DefaultTimeout);
@@ -45,7 +45,47 @@ public static class ArgvBuilder
 
         var values = new PlaceholderValues(entry.Bin, inputs.RepoPath, inputs.SessionName, inputs.SessionName, inputs.Seed, inputs.SessionId, inputs.McpConfigPath);
         var argv = Placeholders.Expand(resume ? entry.Resume! : entry.Open, values); // why: a null Resume returned above
-        return argv.IsError || mode != LaunchMode.Open || inputs.Step is not { } step ? argv : WithForms(argv.Value, entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+        if (argv.IsError || mode == LaunchMode.Attach)
+        {
+            return argv;
+        }
+
+        return inputs.Step is { } step ? Unattended(argv.Value, entry, step, inputs, resume) : Results.Success(BypassFlags.Apply(argv.Value, entry, step: null));
+    }
+
+    private static Result<IReadOnlyList<string>> Unattended(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, ArgvInputs inputs, bool resume)
+    {
+        // why: an unattended resume (issue 5555) keeps the step's policy and model, and gets its one line as the last argument, before the forms, when the resume template takes no '{seed}'
+        var needsLine = resume && !inputs.ByPerson && !entry.Resume!.Any(static a => a.Contains("{seed}", StringComparison.Ordinal));
+        var formed = inputs.ByPerson ? ForPerson(argv, entry, step, inputs)
+            : needsLine && entry.PolicyForm == PolicyForm.Antigravity ? AntigravityResume(argv, entry, step, inputs)
+            : WithForms(needsLine ? [.. argv, inputs.Seed] : argv, entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+        return formed.IsError ? formed.Error : Results.Success(BypassFlags.Apply(formed.Value, entry, step));
+    }
+
+    // why: a person types at the session, so it takes the step's settings on the interactive form: agy's go before its resume arguments, and cursor's lose the print mode
+    private static Result<IReadOnlyList<string>> ForPerson(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, ArgvInputs inputs)
+    {
+        var forms = StepForms.Arguments(entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+        if (forms.IsError)
+        {
+            return forms.Error;
+        }
+
+        return entry.PolicyForm switch
+        {
+            PolicyForm.Antigravity => Results.Success<IReadOnlyList<string>>([argv[0], .. forms.Value, .. argv.Skip(1)]),
+            PolicyForm.CursorConfig => Results.Success<IReadOnlyList<string>>([.. argv, .. forms.Value.Where(static a => !string.Equals(a, "-p", StringComparison.Ordinal))]),
+            PolicyForm.ClaudeSettingsFile or PolicyForm.CodexOverrides or PolicyForm.None or _ => Results.Success<IReadOnlyList<string>>([.. argv, .. forms.Value]),
+        };
+    }
+
+    // why: agy takes a prompt only behind its prompt flag, and WithForms knows only the open template
+    private static Result<IReadOnlyList<string>> AntigravityResume(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, ArgvInputs inputs)
+    {
+        var forms = StepForms.Arguments(entry, step, inputs.PolicyFilePath, inputs.RepoPath);
+        var promptFlag = step.Policy is { TurnMarkers: true } ? "--prompt-interactive" : "--print";
+        return forms.IsError ? forms.Error : Results.Success<IReadOnlyList<string>>([argv[0], .. forms.Value, .. argv.Skip(1), promptFlag, inputs.Seed]);
     }
 
     private static Result<IReadOnlyList<string>> WithForms(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, string? policyFilePath, string workDir)

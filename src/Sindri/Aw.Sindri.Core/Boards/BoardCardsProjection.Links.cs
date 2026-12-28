@@ -23,7 +23,8 @@ internal sealed partial class BoardCardsProjection
             return held.IsError ? held.Error : Unit.Value;
         }
 
-        var holder = await Holder(fold, card, target).ConfigureAwait(false);
+        // why: each board may have its own card of an issue, so a Linear issue a card stands for is never held against another card
+        var holder = p.Kind == BoardCardLinkKind.Source ? Results.Success<BoardCardId?>(value: null) : await Holder(fold, card, target).ConfigureAwait(false);
         if (holder.IsError)
         {
             return holder.Error;

@@ -34,12 +34,12 @@ public interface IContextLinearProjectWrites
     /// <returns><see cref="LinearProjectWriteApplied"/> or <see cref="LinearProjectWriteUnknown"/>; SND-LINEAR-015, 002, 004, 010, 012; SND-CONTEXT-020 for a session.</returns>
     public ValueTask<Result<LinearProjectWriteOutcome>> CreateProject(LinearProjectDraft draft, LinearClientId clientId, ContextScope scope, CancellationToken cancellationToken);
 
-    /// <summary>Changes the fields that are set. The project is read live first (SND-LINEAR-005 when Linear has none in the profile's teams). Takes no client id: when Linear gives no answer, the one re-read compares the sent fields' values.</summary>
+    /// <summary>Changes the fields that are set. The project is read live first (SND-LINEAR-005 when Linear has none in the profile's teams), and a change that would replace a value set since <see cref="LinearProjectChange.Seen"/> is not sent. Takes no client id: when Linear gives no answer, the one re-read compares the sent fields' values.</summary>
     /// <param name="projectId">The project's Linear id.</param>
     /// <param name="change">The fields to send.</param>
     /// <param name="scope">The profile's settings and repos, and the caller.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns><see cref="LinearProjectWriteApplied"/> or <see cref="LinearProjectWriteUnknown"/>; SND-LINEAR-005, 015, 002, 004, 010, 012; SND-CONTEXT-020 for a session.</returns>
+    /// <returns><see cref="LinearProjectWriteApplied"/>, <see cref="LinearProjectWriteUnknown"/> or <see cref="LinearProjectWriteConflict"/> (nothing sent); SND-LINEAR-005, 015, 002, 004, 010, 012; SND-CONTEXT-020 for a session.</returns>
     public ValueTask<Result<LinearProjectWriteOutcome>> ChangeProject(ExternalId projectId, LinearProjectChange change, ContextScope scope, CancellationToken cancellationToken);
 
     /// <summary>Posts a status update on a project and keeps the row Linear answered with in the store, so a read shows it before the feed's next tick. The project is read live first (SND-LINEAR-005). When Linear gives no answer, the one re-read looks for the update by the draft's client id.</summary>

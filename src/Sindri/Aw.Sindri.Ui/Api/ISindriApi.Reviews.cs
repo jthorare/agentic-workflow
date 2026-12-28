@@ -19,6 +19,13 @@ internal partial interface ISindriApi
     /// <returns>The saved login, or SND-REVIEW-001 (a bad login), SND-AUTH-002 (a session), or SND-UI-002/003.</returns>
     public Task<Result<ReviewLoginSaved>> SaveReviewLogin(Uri api, ReviewLoginSave save, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/reviews/repos: adds a repo to the ones whose pull requests Sindri reads (<c language="text">context.sources.github.repos</c>).</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="send">The repo.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The repo, the API's refusal (a repo the profile doesn't have, a profile layout it won't edit), or SND-UI-002/003.</returns>
+    public Task<Result<ReadPullsSaved>> ReadPulls(Uri api, ReadPullsSend send, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/library (review page spec §6.1): the library errors sheet's read. A view read.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -29,9 +36,19 @@ internal partial interface ISindriApi
     /// <param name="api">The base URL.</param>
     /// <param name="repo">owner/name.</param>
     /// <param name="number">The PR number.</param>
+    /// <param name="cached">True to take the newest cached page at once, marked in <c language="csharp">Offline</c>, when the server has one.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The page, the API's refusal (SND-REVIEW-004, -007, -404), or SND-UI-002/003.</returns>
-    public Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, CancellationToken cancellationToken);
+    public Task<Result<ReviewPage>> ReadReviewPage(Uri api, string repo, int number, bool cached, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/comment (#6742): posts one finding of a review as a comment on its line.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="repo">owner/name.</param>
+    /// <param name="number">The PR number.</param>
+    /// <param name="send">The finding.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>What the post did, the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<ReviewFindingPosted>> PostReviewFinding(Uri api, string repo, int number, ReviewFindingSend send, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/fix (review page spec §8.2): sends a finding as a fix task.</summary>
     /// <param name="api">The base URL.</param>
@@ -41,6 +58,15 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Where the task went (a half-done send says so in the answer), or SND-UI-002/003.</returns>
     public Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/action (#5525 R3): runs a custom shell action on one PR; Sindri quotes the PR's values into the script. For a person or an agent session.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="repo">owner/name.</param>
+    /// <param name="number">The PR number.</param>
+    /// <param name="send">The command and the PR's values.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How the script ended (a non-zero exit is part of the answer), the API's refusal, or SND-UI-002/003.</returns>
+    public Task<Result<ReviewActionRan>> RunReviewAction(Uri api, string repo, int number, ReviewActionSend send, CancellationToken cancellationToken);
 
     /// <summary>GET /sindri/reviews/settings?project= (review page spec §7, Ph9): one project's review settings, as written and as resolved.</summary>
     /// <param name="api">The base URL.</param>

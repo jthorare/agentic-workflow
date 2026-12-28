@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -5,6 +6,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Sessions;
 using Aw.Sindri.Tests.Views;
 using TerminalFacts = Aw.Sindri.Core.Sessions.TerminalFacts;
@@ -29,6 +31,10 @@ internal sealed class SessionsRig
 
     public SliceHarness Base { get; } = new();
 
+    public FakeRepoLocator Locator { get; } = new();
+
+    public SessionCheckouts Checkouts => new(Base.Profiles, Locator);
+
     /// <summary>The 'launches' view the session reads look launches up in; fold a launch into it with <see cref="LaunchFolds"/>.</summary>
     public ViewsHarness Launches { get; } = new();
 
@@ -37,6 +43,9 @@ internal sealed class SessionsRig
 
     /// <summary>What the plan-file and cgroup reader answers for a sandboxed launch.</summary>
     public FakeSessionSandboxes Sandboxes { get; } = new();
+
+    /// <summary>The marker files of the launches.</summary>
+    public FakeLaunchFiles Files { get; } = new();
 
     /// <summary>A launches view whose every read fails, as a locked or half-rebuilt views.db does.</summary>
     public sealed class UnreadableLaunches : ILaunchViews
@@ -103,6 +112,8 @@ internal sealed class SessionsRig
     }
 
     public IDisposable Human() => Base.Callers.Enter(A.Caller().Human().Build());
+
+    public IDisposable PairedDevice() => Base.Callers.Enter(A.Caller().Human().Build() with { Class = CallerClass.RemoteHuman });
 
     public IDisposable SessionOf(string repo) => Base.Callers.Enter(A.Caller().Session().InRepo(repo).Build());
 

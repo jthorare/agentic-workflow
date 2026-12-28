@@ -4,7 +4,7 @@ using Avalonia.Controls.Templates;
 
 namespace Aw.Sindri.Ui.Views.Controls;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>
 /// Hosts a child that is built the first time this control is measured, not when the XAML around it loads. A control
 /// that is not visible is never measured, so a hidden page costs nothing until it is shown; a window that opens on one

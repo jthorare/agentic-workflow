@@ -17,14 +17,16 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     private readonly ISindriApi _api;
     private readonly Preferences _preferences;
     private readonly ITerminalConnector? _connector;
+    private readonly TimeProvider _clock;
     private readonly BoardCardPorts _ports;
     private readonly Dictionary<(int Kind, string Id), BoardCardViewModel> _cards = [];
+    private IReadOnlyList<string> _boardColumns = [];
     private Uri? _url;
     private string? _board;   // the board picked, or the first one
     private string? _drawn;   // the board whose cards are drawn
     private string? _shown;   // the signature of the board last drawn: an event that changed nothing on it redraws nothing, so an open popover and the focus stay
     private string _layout = UiPreferences.ListLayout;
-    private int _reads;   // counts the reads asked for, so a slow older answer is dropped
+    private int _reads;   // counts the reads asked for
     private CancellationTokenSource? _shownCts;
     private CancellationTokenSource? _followUpCts;
 
@@ -33,10 +35,13 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     /// <param name="preferences">The app's local preferences: the rollback flag and the switcher's pick.</param>
     /// <param name="launcher">Opens a PR's link; none opens nothing.</param>
     /// <param name="connector">Opens a live terminal stream for inline Peek; none shows an honest unavailable status.</param>
-    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null, ITerminalConnector? connector = null)
+    /// <param name="clock">Clock for live workflow run elapsed times and heartbeat staleness; defaults to <see cref="TimeProvider.System"/>.</param>
+    internal BoardHubViewModel(ISindriApi api, Preferences preferences, ILauncher? launcher = null, ITerminalConnector? connector = null, TimeProvider? clock = null)
     {
-        (_api, _preferences, _connector) = (api, preferences, connector);
+        (_api, _preferences, _connector, _clock) = (api, preferences, connector, clock ?? TimeProvider.System);
         LinkLaunch = new LinkLaunch(launcher ?? NullLauncher.Instance);
+        PeekTerminal.Acts = new Agents.TerminalCardActs(Agents.TerminalCardActs.Rex(api, () => _url));
+        DetailTerminal.Acts = PeekTerminal.Acts;
         _ports = new BoardCardPorts(
             FocusRex,
             (link, ct) => launcher is null ? Task.FromResult(false) : LinkLaunch.Open(link, ct),
@@ -45,7 +50,12 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             SetCardHandsOffAsync,
             SelectCard,
             OpenPeek,
-            RunCardWorkflowAsync);
+            RunCardWorkflowAsync,
+            FocusRexSession,
+            RequestOpenWorkflowRun,
+            _clock,
+            RemoveCardAsync,
+            RerunFailedStepAsync, AnswerCardQuestionAsync, ReadQuestionAgain, PullsOf, RequestReview);
         WirePeekTerminal();
         WireDetailTerminal();
     }
@@ -134,15 +144,15 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     public bool IsRadarOn { get; private set; }
 
     /// <summary>True when the filter is on and no card passes it.</summary>
-    public bool ShowsRadarEmpty => HasBoard && IsRadarOn && VisibleCards == 0;
+    public bool ShowsRadarEmpty => HasBoard && FiltersLeftBehind && VisibleCards == 0;
 
     /// <summary>How many cards the columns show under the filter.</summary>
     public int VisibleCards => Columns.Sum(static c => c.Cards.Count);
 
-    /// <summary>True when the radar has no GitHub source it can use: the pill gives way to the call to action.</summary>
+    /// <summary>True when the radar has no GitHub source it can use, or Sindri doesn't read the board's repo: the pill gives way to the call to action.</summary>
     public bool ShowsConnect { get; private set => Set(ref field, value); }
 
-    /// <summary>The line beside the call to action when a GitHub source exists but isn't syncing; empty otherwise.</summary>
+    /// <summary>The line beside the call to action when a GitHub source exists but isn't syncing, while the repo picked is read for the first time, or why that click failed; empty otherwise.</summary>
     public string SourceText
     {
         get;
@@ -178,9 +188,6 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     /// <summary>The sentence for a filter nothing passes.</summary>
     public string RadarEmptyText => Labels.BoardRadarEmpty;
 
-    /// <summary>The call to action's words.</summary>
-    public string ConnectText => Labels.BoardConnectGithub;
-
     /// <summary>The Try again button's words.</summary>
     public string RetryText => Labels.TryAgain;
 #pragma warning restore CA1822, MA0041
@@ -209,9 +216,6 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         Changed(nameof(IsRadarOn), nameof(LeftBehindName), nameof(VisibleCards), nameof(ShowsRadarEmpty));
     }
 
-    /// <summary>The call to action was pressed.</summary>
-    internal void RequestConnect() => ConnectRequested?.Invoke(this, EventArgs.Empty);
-
     /// <summary>The control plane connected or an event came: remembers where the API is, and reads only while the board is shown.</summary>
     /// <param name="url">The API's base URL.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -219,7 +223,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     internal Task Connected(Uri url, CancellationToken cancellationToken)
     {
         _url = url;
-        return IsActive ? Refresh(url, cancellationToken) : Task.CompletedTask;
+        return IsActive ? Read(url, cancellationToken) : Task.CompletedTask;
     }
 
     /// <summary>The board was shown or hidden. Becoming shown reads at once; leaving cancels any in-flight read.</summary>
@@ -228,6 +232,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     {
         var was = IsActive;
         IsActive = shown;
+        WatchSessions(shown && !was);
         if (shown && !was && _url is { } url)
         {
             CancelShown();
@@ -236,9 +241,11 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         }
         else if (!shown)
         {
-            _reads++;
+            DropOlderAnswers();
+            (_linked, KeysFor) = (null, null);   // a link that waits for a read is let go with the page
             CancelShown();
             CancelFollowUpRefresh();
+            StopWatchingSessions();
         }
     }
 
@@ -247,6 +254,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     {
         CancelShown();
         CancelFollowUpRefresh();
+        StopWatchingSessions();
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;

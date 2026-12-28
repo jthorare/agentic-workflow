@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The System page: actions, publication, layout, card heights and panel surface. -->
+  <Import Project="../Aw.Sindri.Ui.Frames.props" />
+</Project>

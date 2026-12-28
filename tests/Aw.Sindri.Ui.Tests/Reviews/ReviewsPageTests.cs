@@ -64,7 +64,7 @@ public sealed class ReviewsPageTests
         var yours = page.Groups[1].Sections;
         Assert.Equal(("you", "running", StateGlyph.Stale, "1 open", null), (yours[0].Rows[0].Author, yours[0].Rows[0].Ci, yours[0].Rows[0].CiGlyph, yours[0].Rows[0].Required, yours[0].Rows[0].WaitingChip));
         var draft = yours[1].Rows[0];
-        Assert.Equal((true, "no CI", "—", "no doc named"), (draft.IsDraft, draft.Ci, draft.Required, draft.Doc));
+        Assert.Equal((true, "not read", "—", "no doc named"), (draft.IsDraft, draft.Ci, draft.Required, draft.Doc));
     }
 
     [Fact]
@@ -200,6 +200,14 @@ public sealed class ReviewsPageTests
     public void An_unreachable_sindri_reads_in_words_and_no_port_or_code()
     {
         var text = Labels.ReviewsFailed(new Kernel.Error("SND-UI-002", Kernel.ErrorKind.Unavailable, "nothing answered at 127.0.0.1:37655"));
+
+        Assert.Equal("Couldn't read your PRs just now. Sindri isn't answering. Try again in a moment.", text);
+    }
+
+    [Fact]
+    public void Not_running_also_reads_as_sindri_not_answering()
+    {
+        var text = Labels.ReviewsFailed(new Kernel.Error("SND-UI-001", Kernel.ErrorKind.Unavailable, "Sindri is not running"));
 
         Assert.Equal("Couldn't read your PRs just now. Sindri isn't answering. Try again in a moment.", text);
     }

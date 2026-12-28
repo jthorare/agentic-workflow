@@ -1,5 +1,4 @@
 using Aw.Kernel.Json;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.ConnectAccount;
@@ -9,7 +8,7 @@ using Aw.Sindri.Tests.Connections;
 
 namespace Aw.Sindri.Tests.ConnectAccount;
 
-/// <summary>DELETE /sindri/setup/accounts/github: undoes the accounts step's GitHub writes and nothing else; the owner's only.</summary>
+/// <summary>DELETE /sindri/setup/accounts/github: undoes the accounts step's GitHub writes and nothing else.</summary>
 public sealed class DisconnectAccountTests
 {
     private readonly ConnectAccountRig _rig = new();
@@ -53,17 +52,5 @@ public sealed class DisconnectAccountTests
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         Assert.Empty(_rig.Writer.Calls);
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public async Task A_launched_session_cannot_disconnect_an_account()
-    {
-        _ = (await _rig.Connections.Insert(GhRows.Row(), Token)).Value;
-        using var entered = _rig.Slice.Callers.Enter(A.Caller().Launched().Build());
-
-        var result = await Service().Handle(new DisconnectAccountRequest("github"), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        _ = Assert.Single(_rig.Connections.Rows);
     }
 }

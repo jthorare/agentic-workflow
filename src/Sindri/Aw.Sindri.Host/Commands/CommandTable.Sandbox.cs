@@ -12,6 +12,7 @@ internal static partial class CommandTable
             ["sandbox", "denials", .. var rest] => await new SandboxDenialsVerb(client, output, services.GetRequiredService<TimeProvider>()).Run(rest, ct).ConfigureAwait(false),
             ["sandbox", "exec", .. var rest] => await new SandboxExecVerb(output, services).Run(rest, ct).ConfigureAwait(false),   // a CLI path rather than an API route
             ["sandbox", "login", .. var rest] => await new SandboxLoginVerb(output, services).Run(rest, ct).ConfigureAwait(false),   // a CLI path rather than an API route
+            ["sandbox", "gh-read", .. var rest] => await new SandboxGhReadVerb(client, output).Run(rest, ct).ConfigureAwait(false),
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
         };
     }

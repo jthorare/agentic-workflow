@@ -14,9 +14,17 @@ dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=integration" --
 dotnet test --solution AgenticWorkflow.slnx --filter-not-trait "Lane=heavy" --ignore-exit-code 8     # everything but containers, browsers and index builds
 node scripts/ci/lane-budgets.mjs                                                                     # after a Release build: each package's lane wall clock vs its budget
 bash scripts/ci/bash-tests.sh                                                                        # every tracked bash suite
+tests/ui-checks/run-e2e.sh --build                                                                   # heavy, by hand only: the boards end to end on the real serve, Temporal and app (docs/testing/board-e2e.md)
+tests/ui-checks/phone-e2e.sh --build                                                                 # by hand only: the phone app paired over ssh with two scratch Sindris (docs/testing/phone-e2e.md)
 ```
 
 The full list, with what each suite covers, is in `docs/testing/bash-suites.md`.
+
+## CI on main
+
+`.github/workflows/ci.yml` runs the whole gate on every pull request and every push to main. On main one run works at a time and only the newest one waits, so a replaced commit shows `cancelled` and gets no verdict. Don't read "green" from one fixed commit: take the newest commit whose `CI result` passed. `.github/workflows/main-build.yml` runs only the restore and the `-warnaserror` build on each push to main, so a main that doesn't compile turns red soon.
+
+When you merge or close a pull request, `.github/workflows/ci-cancel.yml` cancels its `ci.yml` run that is still going. The two files share one concurrency group. It never cancels a run on main.
 
 ## Skill evals
 

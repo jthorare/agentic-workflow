@@ -43,6 +43,9 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     /// <summary>Shows Settings filtered to the words it is given (a Settings entry runs it); null leaves the Settings section out (#3362).</summary>
     internal Action<string>? OpenSetting { get; init; }
 
+    /// <summary>Opens the first-run tour (#6111); null leaves the tour entry out.</summary>
+    internal Action? StartTour { get; init; }
+
     /// <summary>Opens the quick-add box, or null.</summary>
     internal Action? NewTodo { get; }
 
@@ -112,8 +115,10 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     internal void Open()
     {
         _all ??= Build();
+        _agents = [];   // those of the last open may be gone
         Query = string.Empty;
         IsOpen = true;
+        _ = ReadAgents();   // the actions show at once; the agents follow
     }
 
     /// <summary>Closes it (Esc) and clears the query.</summary>
@@ -192,6 +197,11 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
             actions = actions.Append(PaletteEntry.NewTodo("N"));
         }
 
+        if (StartTour is not null)
+        {
+            actions = actions.Append(PaletteEntry.StartTour());
+        }
+
         var sindri = _sindri.Select(_catalog.For).OfType<ControlViewModel>().Select(c => PaletteEntry.For(c, Runs(c), NotRun(c), OpensForm(c)))
             .Append(PaletteEntry.For(PageId.System, "G ."));
         List<PaletteSection> sections = [new(Labels.PaletteActions, [.. actions]), new(Labels.PaletteGoTo, [.. GoTo()])];
@@ -239,26 +249,6 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     // The entries the live region counts: every one that runs, a sending one too, so a position and its total do not
     // change when the user moves off an entry that started sending.
     private List<PaletteEntry> Counted() => [.. Entries.Where(e => e.Runs)];
-
-    private void Filter()
-    {
-        _all ??= Build();
-        var query = new string([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
-        var matching = _all.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
-        Sections = query.Length == 0 ? [.. matching] : Ranked(matching, query);
-        Entries = [.. Sections.SelectMany(s => s.Entries)];
-        OnChanged(nameof(IsEmpty));
-        FollowsSelection = false;
-        Selected = Entries.FirstOrDefault(e => e.IsEnabled);
-        Announce();
-    }
-
-    // A typed query puts the best match first: entries by their rank within a section, sections by their best entry (both stable), so
-    // the top row, the one Enter runs, is the closest match and a page for "work" is ahead of an action with "work" inside a word.
-    private static List<PaletteSection> Ranked(IEnumerable<PaletteSection> sections, string query) =>
-    [
-        .. sections.Select(s => s with { Entries = [.. s.Entries.OrderBy(e => e.Rank(query))] }).OrderBy(s => s.Entries.Min(e => e.Rank(query))),
-    ];
 
     // The live region says the selected entry (its name carries the status) and where it is among the entries that run;
     // "Nothing matches" when empty; never "" (Avalonia #22312 crashes VoiceOver on an empty live region).

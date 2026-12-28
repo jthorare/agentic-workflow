@@ -1,3 +1,4 @@
+using Aw.CodeIndex.Core;
 using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Services;
@@ -9,6 +10,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.CodeIndexJobs;
 using Microsoft.Extensions.Logging;
+using CommitSha = Aw.CodeIndex.Core.Values.CommitSha;
 
 namespace Aw.Sindri.Tests.CodeIndexJobs;
 
@@ -18,16 +20,19 @@ public sealed class CodeIndexMainMoveServiceTests
     private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
     private readonly CodeIndexJobsRig _rig = new();
     private readonly Starter _start;
+    private readonly BuildPace _pace;
     private Core.Lease.LeaseGrant? _grant;
 
     public CodeIndexMainMoveServiceTests()
     {
         _start = new Starter(_rig.Harness);
+        _pace = new BuildPace(_rig.Harness.Clock);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task<Result<ScheduledResult>> Run()
+    // A run that a person or a session asked for never waits for a quiet main, so the tests of what is due use it. The pacing tests pass manual: false.
+    private async Task<Result<ScheduledResult>> Run(bool manual = true)
     {
         if (_grant is null)
         {
@@ -35,9 +40,9 @@ public sealed class CodeIndexMainMoveServiceTests
             _grant = await _rig.Harness.HoldLease();
         }
 
-        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _rig.Harness.Clock, new SilentLogger());
+        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _pace, new SilentLogger());
         using var caller = _rig.Harness.Callers.EnterService("code-index-main-move");
-        return await service.Run(new ScheduledRun(_grant, _rig.Harness.Clock.GetUtcNow()), Ct);
+        return await service.Run(new ScheduledRun(_grant, _rig.Harness.Clock.GetUtcNow()) { Manual = manual }, Ct);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -51,6 +56,74 @@ public sealed class CodeIndexMainMoveServiceTests
         Assert.False(result.Value.Idle);
         Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
         Assert.Equal(["service:code-index-main-move"], _start.Actors);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_moved_head_is_built_once_main_has_been_quiet_for_five_minutes_gh6417()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+
+        _ = await Run(manual: false);
+        _rig.Harness.Clock.Advance(TimeSpan.FromMinutes(4));
+        _ = await Run(manual: false);
+        var early = _start.Requests.Count;
+        _rig.Harness.Clock.Advance(_minute);
+        _ = await Run(manual: false);
+
+        Assert.Equal(0, early);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_main_that_never_gets_quiet_is_built_an_hour_after_the_index_fell_behind_gh6417()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+
+        for (var minute = 0; minute < 60; minute += 2)
+        {
+            _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CommitSha.From(new string(minute % 4 == 0 ? 'a' : 'b', 40)), onDefaultBranch: true);
+            _ = await Run(manual: false);
+            _rig.Harness.Clock.Advance(TimeSpan.FromMinutes(2));
+        }
+
+        var within = _start.Requests.Count;
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _ = await Run(manual: false);
+
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CommitSha.From(new string('c', 40)), onDefaultBranch: true);
+        _ = await Run(manual: false);
+
+        Assert.Equal(0, within);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);   // the hour counts again from the build that started
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_quiet_main_still_waits_thirty_minutes_after_the_last_build_gh6417()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Job("demo", JobState.Succeeded, TimeSpan.FromMinutes(10), outcome: "published");
+
+        _ = await Run(manual: false);
+        _rig.Harness.Clock.Advance(TimeSpan.FromMinutes(5));
+        _ = await Run(manual: false);
+        var early = _start.Requests.Count;
+        _rig.Harness.Clock.Advance(TimeSpan.FromMinutes(15));
+        _ = await Run(manual: false);
+
+        Assert.Equal(0, early);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_first_build_does_not_wait_gh6417()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+
+        _ = await Run(manual: false);
+
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -111,15 +184,73 @@ public sealed class CodeIndexMainMoveServiceTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_repo_off_its_default_branch_that_has_an_index_starts_nothing_until_the_checkout_is_back_on_the_default_branch_gh3181()
+    public async Task A_repo_off_its_default_branch_whose_index_is_behind_the_default_tip_rebuilds_at_the_tip_gh5614()
     {
         _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
-        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.New);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.New);
 
-        var result = await Run();
+        _ = await Run();
+
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_repo_off_its_default_branch_whose_index_is_at_the_default_tip_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.Old);
+
+        _ = await Run();
 
         Assert.Empty(_start.Requests);
-        Assert.Contains("demo", result.Value.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_changed_structure_stamp_rebuilds_that_repo_at_the_default_tip_off_the_default_branch_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.Old);
+
+        _ = await Run();
+
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.Old.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_repo_with_an_unchanged_stamp_is_not_rebuilt_when_another_repos_stamp_changed_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithIndex(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old)
+            .WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true).With(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old, onDefaultBranch: true);
+
+        _ = await Run();
+
+        Assert.Equal(["demo"], [.. _start.Requests.Select(static r => r.Repo)], StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_tick_after_the_stamp_rebuild_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: false, defaultTip: CodeIndexJobsRig.Old);
+        _ = await Run();
+        _start.Requests.Clear();
+        _ = _rig.Index.WithStructureStamps(CodeIndexJobsRig.Demo, "fake-2:bbbb", "fake-2:bbbb");   // the rebuild wrote the new stamp
+
+        _ = await Run();
+
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_checkout_on_main_behind_the_default_tip_with_the_index_at_the_tip_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New);
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true, defaultTip: CodeIndexJobsRig.New);
+
+        _ = await Run();
+
+        Assert.Empty(_start.Requests);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -172,6 +303,105 @@ public sealed class CodeIndexMainMoveServiceTests
         var alarm = await Run();
 
         Assert.Equal(SindriErrors.ServiceFailed.Code, alarm.Error.Code);
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_build_that_two_restarts_in_a_row_interrupted_starts_again_at_once_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(45));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    // A build that takes the control plane down with it ends as one that a restart interrupted, so three in a row wait and raise the alarm as failures do.
+    [Fact, Trait("Lane", "unit")]
+    public async Task Three_interrupted_builds_in_a_row_back_off_and_fail_the_run_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(4));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(2));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        var alarm = await Run();
+        var held = _start.Requests.Count;
+        _rig.Harness.Clock.Advance(SyncGapDecision.Wait(3));
+        _ = await Run();
+
+        Assert.Equal(SindriErrors.ServiceFailed.Code, alarm.Error.Code);
+        Assert.Equal(0, held);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_build_that_ended_by_itself_resets_the_count_of_interrupted_ones_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(90));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(80));
+        _rig.Job("demo", JobState.Succeeded, TimeSpan.FromMinutes(60), "published");
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromMinutes(2));
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([new BuildCodeIndexRequest("demo", CodeIndexJobsRig.New.Value)], _start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_interrupted_build_does_not_hide_the_failure_before_it_gh5680()
+    {
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.New, onDefaultBranch: true);
+        _rig.Job("demo", JobState.Failed, _minute);
+        _rig.Interrupted("BuildCodeIndex", "index:demo", TimeSpan.FromSeconds(10));
+
+        _ = await Run();
+
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_stamp_read_is_no_news_and_starts_nothing_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _rig.Index.StructureStampsError = CodeIndexErrors.IndexNotBuilt.With("unreadable");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true);
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(_start.Requests);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task One_repos_unreadable_stamp_does_not_hide_another_repos_change_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithIndex(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old)
+            .WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb").WithUnreadableStamp(CodeIndexJobsRig.Other);
+        _rig.Index.StructureStampsError = CodeIndexErrors.IndexNotBuilt.With("unreadable");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true).With(CodeIndexJobsRig.Other, CodeIndexJobsRig.Old, onDefaultBranch: true);
+
+        _ = await Run();
+
+        Assert.Equal(["demo"], [.. _start.Requests.Select(static r => r.Repo)], StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stamp_triggered_rebuild_still_backs_off_after_a_failed_build_gh5614()
+    {
+        _ = _rig.Index.WithIndex(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old).WithStructureStamps(CodeIndexJobsRig.Demo, "fake-1:aaaa", "fake-2:bbbb");
+        _ = _rig.Heads.With(CodeIndexJobsRig.Demo, CodeIndexJobsRig.Old, onDefaultBranch: true);
+        _rig.Job("demo", JobState.Failed, _minute);
+
+        var result = await Run();
+
+        Assert.True(result.IsSuccess);
         Assert.Empty(_start.Requests);
     }
 
@@ -249,7 +479,7 @@ public sealed class CodeIndexMainMoveServiceTests
     [Fact, Trait("Lane", "unit")]
     public async Task Without_an_approved_profile_the_run_is_quiet()
     {
-        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _rig.Harness.Clock, new SilentLogger());
+        var service = new CodeIndexMainMoveService(_rig.Scopes, _rig.Index, _rig.Heads, _rig.Jobs, _start, _pace, new SilentLogger());
         _grant ??= await _rig.Harness.HoldLease();
 
         var result = await service.Run(new ScheduledRun(_grant, CodeIndexJobsRig.Now), Ct);

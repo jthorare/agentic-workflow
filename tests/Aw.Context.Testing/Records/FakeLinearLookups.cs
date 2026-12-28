@@ -7,6 +7,7 @@ namespace Aw.Context.Testing.Records;
 public sealed class FakeLinearLookups : ILinearLookups
 {
     private int _calls;
+    private int _urlKeyCalls;
 
     /// <summary>What the lookups answer.</summary>
     public Result<IReadOnlyList<LinearTeamLookups>> Answer { get; set; } = Array.Empty<LinearTeamLookups>();
@@ -19,6 +20,9 @@ public sealed class FakeLinearLookups : ILinearLookups
 
     /// <summary>How many times Linear was asked.</summary>
     public int Calls => Volatile.Read(ref _calls);
+
+    /// <summary>How many times the workspace URL key was asked for.</summary>
+    public int UrlKeyCalls => Volatile.Read(ref _urlKeyCalls);
 
     /// <inheritdoc />
     public ValueTask<Result<IReadOnlyList<LinearTeamLookups>>> Fetch(LinearSettings settings, CancellationToken cancellationToken)
@@ -33,6 +37,7 @@ public sealed class FakeLinearLookups : ILinearLookups
     public ValueTask<Result<string?>> FetchWorkspaceUrlKey(LinearSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        _ = Interlocked.Increment(ref _urlKeyCalls);
         return ValueTask.FromResult(UrlKeyAnswer);
     }
 }

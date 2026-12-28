@@ -20,6 +20,7 @@ internal static class GraphCardLine
         ["condition"] = "If",
         ["http"] = "HTTP request",
         ["notify"] = "Send notification",
+        ["run_outcome"] = "Record how the run ended",
         ["wait"] = "Wait",
         ["collect"] = "Collect",
         ["prompt"] = "Prompt",
@@ -27,6 +28,7 @@ internal static class GraphCardLine
         ["board_card"] = "Board card",
         ["board_create"] = "Create board",
         ["board_card_upsert"] = "Upsert board card",
+        ["board_card_link"] = "Link board card",
         ["run_agent"] = "Run agent",
         ["run_workflow"] = "Run workflow",
         ["for_each"] = "For each",
@@ -82,6 +84,7 @@ internal static class GraphCardLine
         ["condition"] = static c => Prefixed("If ", Str(c, "when")),
         ["http"] = Http,
         ["notify"] = static c => Prefixed("Notify: ", Str(c, "title")),
+        ["run_outcome"] = static c => Prefixed("Outcome: ", Str(c, "kind")),
         ["wait"] = Wait,
         ["collect"] = static c => Prefixed("Collect ", Str(c, "items")),
         ["prompt"] = Prompt,
@@ -89,6 +92,7 @@ internal static class GraphCardLine
         ["board_card"] = static c => Prefixed("Read card ", Str(c, "cardId")),
         ["board_create"] = static c => Prefixed("Create board ", Str(c, "name")),
         ["board_card_upsert"] = static c => Prefixed("Upsert card ", Str(c, "title")),
+        ["board_card_link"] = static c => Prefixed("Link ", Str(c, "reference")),
         ["run_agent"] = RunAgent,
         ["run_workflow"] = static c => Prefixed("Run workflow ", Str(c, "workflow")),
         ["for_each"] = static c => Prefixed("For each of ", Str(c, "items")),
@@ -125,7 +129,7 @@ internal static class GraphCardLine
         }
 
         var lines = code.Split('\n').Count(l => l.Trim().Length > 0);
-        return string.Create(CultureInfo.InvariantCulture, $"JavaScript · {lines} {(lines == 1 ? "line" : "lines")}");
+        return string.Create(CultureInfo.InvariantCulture, $"C# · {lines} {(lines == 1 ? "line" : "lines")}");
     }
 
     private static string? Wait(JsonElement config) =>

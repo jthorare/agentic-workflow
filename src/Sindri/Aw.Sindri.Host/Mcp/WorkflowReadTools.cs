@@ -96,7 +96,7 @@ internal static class WorkflowReadTools
     {
         var properties = ContextTools.PageProperties();
         properties["slug"] = ContextTools.Property("string", SlugText);
-        properties["status"] = ContextTools.Property("string", "Keep runs in these statuses, comma-separated: running (queued, running or waiting), ended (succeeded), succeeded, failed, cancelled, queued, waiting");
+        properties["status"] = ContextTools.Property("string", "Keep runs in these statuses, comma-separated: running (queued, running or waiting), ended (succeeded, failed or cancelled), succeeded, failed, cancelled, queued, waiting");
         properties["since"] = ContextTools.Property("string", "Keep runs that started at or after this ISO-8601 instant, such as 2026-11-23T07:00:00Z (a date alone is its midnight UTC)");
         properties["until"] = ContextTools.Property("string", "Keep runs that started before this ISO-8601 instant; not before since");
         properties["before"] = ContextTools.Property("string", "Keep runs older than this run id: the next of the page before");

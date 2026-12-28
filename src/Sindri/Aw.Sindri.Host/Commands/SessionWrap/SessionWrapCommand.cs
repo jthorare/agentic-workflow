@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -9,7 +10,7 @@ namespace Aw.Sindri.Host.Commands.SessionWrap;
 /// <summary>
 /// 'sindri session wrap --launch &lt;id&gt; -- &lt;agent cli …&gt;' (API spec §8.1, launcher spec §3, §4): runs the agent as a child, sets its Sindri environment, checks the
 /// CLI is there (exit 127, SND-LAUNCH-003), sends a heartbeat every 30 s, waits up to 30 s for the agent's own session id and sends it on the next heartbeat,
-/// and reports the exit. It exits with the agent's code.
+/// and reports the exit. It exits with the agent's code. A session no heartbeat is answered for is ended when its <see cref="WrapLease"/> runs out.
 /// </summary>
 /// <param name="calls">The control plane calls.</param>
 /// <param name="children">Starts the agent.</param>
@@ -18,14 +19,16 @@ namespace Aw.Sindri.Host.Commands.SessionWrap;
 /// <param name="errors">Where wrap writes its own messages (never the agent's output).</param>
 /// <param name="ids">Where the session id is looked for.</param>
 /// <param name="extras">The hang-up signal and the limit watchdog's ports, when there are any.</param>
-internal sealed class SessionWrapCommand(IWrapCalls calls, IChildLauncher children, Func<string, string?> environment, TimeProvider clock, TextWriter errors, ISessionIdSource ids, WrapExtras? extras = null)
+internal sealed partial class SessionWrapCommand(IWrapCalls calls, IChildLauncher children, Func<string, string?> environment, TimeProvider clock, TextWriter errors, ISessionIdSource ids, WrapExtras? extras = null)
 {
     private static readonly TimeSpan _idWait = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan _idPoll = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan _hangupGrace = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan _exitRetry = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _awayRetry = TimeSpan.FromSeconds(5);
     private const int ExitAttempts = 3;
     private SessionId? _found;
+    private bool _unsupervised;   // the lease ran out and ended the agent: no Sindri was there for 30 minutes, so the exit report doesn't wait for one
     private Func<string, string?>? _resolved;
 
     internal async Task<int> Run(string[] args, CancellationToken cancellationToken)
@@ -49,7 +52,7 @@ internal sealed class SessionWrapCommand(IWrapCalls calls, IChildLauncher childr
         var watchers = new List<Task> { WaitForId(launch, clock.GetUtcNow(), stop.Token) };
         if (proof is { } secret)
         {
-            watchers.Add(Beats(launch, secret, stop.Token));
+            watchers.Add(Beats(launch, secret, child.Dispose, stop.Token));
         }
 
         var watch = limits is { } held && extras?.Watchdog is { } ports
@@ -109,11 +112,11 @@ internal sealed class SessionWrapCommand(IWrapCalls calls, IChildLauncher childr
 
     /// <summary>
     /// The launcher never puts the launch secret in a command line: it names a 0600 file (AW_SINDRI_LAUNCH_SECRET_FILE). The file is read once and deleted, and the
-    /// secret joins the environment the agent gets (and wrap's own proof). An AW_SINDRI_LAUNCH_SECRET already set wins; a missing or unreadable file means no secret.
+    /// secret joins the environment the agent gets (and wrap's own proof). The launch's own file wins over a value already set; a missing or unreadable file leaves the environment as it is.
     /// </summary>
     private static Func<string, string?> WithSecretFromFile(Func<string, string?> environment)
     {
-        if (environment("AW_SINDRI_LAUNCH_SECRET") is { Length: > 0 } || environment("AW_SINDRI_LAUNCH_SECRET_FILE") is not { Length: > 0 } path)
+        if (environment("AW_SINDRI_LAUNCH_SECRET_FILE") is not { Length: > 0 } path)
         {
             return environment;
         }
@@ -126,7 +129,7 @@ internal sealed class SessionWrapCommand(IWrapCalls calls, IChildLauncher childr
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // no file, no secret: wrap says so and sends no heartbeats
+            return environment;   // no file: only a value already set, else wrap says so and sends no heartbeats
         }
 
         return name => string.Equals(name, "AW_SINDRI_LAUNCH_SECRET", StringComparison.Ordinal) ? secret : environment(name);
@@ -187,30 +190,6 @@ internal sealed class SessionWrapCommand(IWrapCalls calls, IChildLauncher childr
         return (null, launch, started.Value, limits);
     }
 
-    private async Task Beats(LaunchId launch, LaunchSecret proof, CancellationToken token)
-    {
-        try
-        {
-            while (!token.IsCancellationRequested)
-            {
-                try
-                {
-                    _ = await calls.Heartbeat(launch, proof, _found, token).ConfigureAwait(false);   // a refused or unreachable heartbeat never stops the agent
-                }
-                catch (Exception e) when (e is not OperationCanceledException)
-                {
-                    await errors.WriteLineAsync($"heartbeat failed: {e.Message}").ConfigureAwait(false);   // the next one tries again; the agent and its exit report go on
-                }
-
-                await Task.Delay(LaunchRules.HeartbeatEvery, clock, token).ConfigureAwait(false);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // the agent exited
-        }
-    }
-
     private async Task WaitForId(LaunchId launch, DateTimeOffset start, CancellationToken token)
     {
         var ambiguous = false;
@@ -254,14 +233,47 @@ internal sealed class SessionWrapCommand(IWrapCalls calls, IChildLauncher childr
 
     private async Task Exit(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)
     {
-        for (var attempt = 1; attempt <= ExitAttempts; attempt++)
+        if (await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false) || _unsupervised || extras?.Confined is true || await ServeAnswers(launch, cancellationToken).ConfigureAwait(false))
         {
-            if ((await calls.Exit(launch, proof, ended, cancellationToken).ConfigureAwait(false)).IsSuccess || attempt == ExitAttempts)
+            return;   // reported, or a Sindri that answers refused it three times: the 120 s silence timer ends the session
+        }
+
+        // why (issue 6675): the agent finished while Sindri was stopped. The wrap stays, and with it the tmux session, so the next start finds the launch and gets the agent's own exit
+        // instead of calling it lost. No Sindri for the length of the lease: the wrap ends as before.
+        await Say(string.Create(CultureInfo.InvariantCulture, $"the agent ended with code {ended.ExitCode} and no Sindri answers: waiting up to {LaunchRules.Lease.TotalMinutes:0} minutes to report it to the next start")).ConfigureAwait(false);
+        await WriteEnd(launch, LaunchEndFile.Exited).ConfigureAwait(false);   // before the wait: the next Sindri types no card message into a session whose agent is gone
+        var from = clock.GetTimestamp();
+        while (clock.GetElapsedTime(from) < LaunchRules.Lease)
+        {
+            await Task.Delay(_awayRetry, clock, cancellationToken).ConfigureAwait(false);
+            if (extras?.Hangup is { IsCompleted: true })
             {
-                return;   // after the last try the 120 s silence timer ends the session
+                return;   // the session was ended from outside (its terminal closed, or a stop of all agents): nobody waits for this report
             }
 
-            await Task.Delay(_exitRetry, clock, cancellationToken).ConfigureAwait(false);
+            if (await ServeAnswers(launch, cancellationToken).ConfigureAwait(false))
+            {
+                _ = await Report(launch, proof, ended, cancellationToken).ConfigureAwait(false);
+                return;
+            }
         }
+    }
+
+    private async Task<bool> Report(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; attempt <= ExitAttempts; attempt++)
+        {
+            if ((await calls.Exit(launch, proof, ended, cancellationToken).ConfigureAwait(false)).IsSuccess)
+            {
+                return true;
+            }
+
+            if (attempt < ExitAttempts)
+            {
+                await Task.Delay(_exitRetry, clock, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return false;
     }
 }

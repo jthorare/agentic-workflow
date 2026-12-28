@@ -36,8 +36,8 @@ public sealed partial class ExampleReferencesCopyTests
     private static string PatternOf(string path)
     {
         var match = ReferencePattern.Match(Source(path));
-        Assert.True(match.Success, $"no [GeneratedRegex] on a Reference property in {path}");
-        return match.Groups["attr"].Value;
+        Assert.True(match.Success, $"no Reference regex in {path}");
+        return match.Groups["made"].Value;
     }
 
     private static string ScopeRootsOf(string path)
@@ -60,7 +60,7 @@ public sealed partial class ExampleReferencesCopyTests
         return dir?.FullName ?? throw new InvalidOperationException("The repository root was not found above " + AppContext.BaseDirectory);
     }
 
-    [GeneratedRegex(@"(?<attr>\[GeneratedRegex\(.*\)\])\r?\n\s*private static partial Regex Reference\b", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"private static Regex Reference \{ get; \} = (?<made>new\(.*\));", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ReferencePattern { get; }
 
     [GeneratedRegex(@"_scopeRoots = new\(\[(?<roots>[^\]]*)\]", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]

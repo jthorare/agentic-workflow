@@ -207,6 +207,13 @@ public sealed class FixtureTests
     public void Compiler_output_is_not_placed(string name, bool compilerGenerated, string attribute, bool expected) =>
         Assert.Equal(expected, PlacementRules.IsCompilerEmitted(name, compilerGenerated, attribute.Length == 0 ? [] : [attribute]));
 
+    // why: each way back is only in a nested type the compiler makes (a lambda's state machine; an async method's, a struct in Release), which the model doesn't read
+    [Theory]
+    [InlineData("CycleAsyncLambda")]
+    [InlineData("CycleAsyncMethod")]
+    public void A_call_inside_async_code_closes_a_cycle(string fixture) =>
+        Verify.Exactly(CycleRules.Check(FixtureSet.Types(fixture)), CycleRules.Id, $"{fixture}.Core.Left <-> Aw.Architecture.Tests.Fixtures.{fixture}.Core.Right");
+
     [Fact]
     public void The_global_namespace_joins_no_cycle() =>
         Verify.None(CycleRules.Check([
@@ -286,7 +293,7 @@ public sealed class FixtureTests
 
     [Fact]
     public void The_real_ui_assemblies_the_toolkit_sdk_and_the_code_runner_are_unshaped_and_keep_the_global_rules() =>
-        Assert.Equal(["Aw.Sindri.Ui", "Aw.Sindri.Ui.Desktop", "Aw.UiDriver.Avalonia", "Aw.UiDriver.Cli", "Aw.Sindri.Toolkit", "Aw.Sindri.CodeRunner"], Production.Scope.Unshaped);
+        Assert.Equal(["Aw.Sindri.Ui", "Aw.Sindri.Ui.Desktop", "Aw.Sindri.Ui.Phone", "Aw.UiDriver.Avalonia", "Aw.UiDriver.Cli", "Aw.Sindri.Toolkit", "Aw.Sindri.CodeRunner"], Production.Scope.Unshaped);
 
     [Fact]
     public void Ui_rule_reports_avalonia_in_view_models_and_views_in_heads() =>

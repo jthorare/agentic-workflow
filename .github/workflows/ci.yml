@@ -8,10 +8,14 @@
 #   area didn't change still reports success with a no-op line, never "skipped"
 # - `CI result` is the one check to require: it fails unless every job succeeded,
 #   so a job skipped because `changes` failed can't pass for it
+# - a draft PR runs only the quick jobs (changes, gate, PR description): the long ones are skipped and come with
+#   ready_for_review. Its result check is named `CI result (skipped: draft)`, so it never reads as a full pass
+#   (aw-meta's ci gate refuses that name; #5936)
 name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   merge_group:
@@ -21,8 +25,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  # Only superseded PR runs are cancelled; every main commit keeps its own result.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A superseded PR run is cancelled. On main the running run finishes and only the newest waiting one is kept, so a
+  # replaced commit shows "cancelled" and gets no verdict of its own. One run per commit held every runner for hours
+  # and hid a main that didn't build (#5561). main-build.yml reports a broken build sooner.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -56,11 +62,13 @@ jobs:
   bash-tests:
     name: Bash tests
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     # The hooks and installers target the owner's macOS boxes (launchd, BSD userland).
     # macos-15 is a moving image label: BSD tool updates on it are accepted churn,
     # and they're what this job exists to catch.
     runs-on: macos-15
-    timeout-minutes: 45
+    # A normal run takes 33 to 35 min. On a slow Mac run 52087633293 passed every suite and hit the old limit of 45 (#6868).
+    timeout-minutes: 70
     env:
       CHANGED: ${{ needs.changes.outputs.bash }}
     steps:
@@ -82,8 +90,15 @@ jobs:
         # The SDK stays for the suites that dotnet-build a tool themselves: forge-fixture and cutover-clean-ts (#4276).
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # why: a step of its own, not setup-dotnet's `cache: true`. That one runs `dotnet nuget locals` after the last step and
+        # turns the job red when it is killed (#6868). continue-on-error covers the save after the job too.
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: Run every tracked bash test suite
         if: env.CHANGED == 'true'
         # The leak check fails the step when the run leaves a new aw-* or tmp.* entry in $TMPDIR (#3262); it deletes nothing.
@@ -115,6 +130,9 @@ jobs:
       - name: Every env var the code reads is in .env.example
         # A C# change runs only the .NET job, so the env scan runs here, where every PR passes.
         run: scripts/check-env-example.sh
+      - name: C# using blocks are in dotnet format's order
+        # Seconds, on every PR: the format job says the same only after the build (issue 6904).
+        run: scripts/check-cs-imports.sh
       - name: deps.yaml matches the code
         run: |
           if [ -f scripts/check-deps.mjs ]; then
@@ -145,10 +163,11 @@ jobs:
   dotnet:
     name: .NET build and test
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
-    # Run 40687528917 (0976cbfbe), the first to reach the last step: format 8.5 min, build 6.5, test 13, AOT smokes 7.5,
-    # hook contracts 2, so 39 min before "Install end to end", which the old 45 cut off after 6 (#1485).
-    timeout-minutes: 70
+    # Format and the lane budgets are jobs of their own (below). In one job they passed the 70 min limit (#5561).
+    # Run 51189034313 took 49 min on a slow runner.
+    timeout-minutes: 75
     env:
       CHANGED: ${{ needs.changes.outputs.dotnet }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -187,8 +206,13 @@ jobs:
           # With rollForward: disable, setup-dotnet v6 installs sdk.version exactly
           # (only latestPatch/latestFeature/latestMinor/latestMajor widen it).
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: steps.sln.outputs.run == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: The SDK is exactly the global.json pin
         if: steps.sln.outputs.run == 'true'
         run: |
@@ -206,17 +230,20 @@ jobs:
         # leaves them unchanged; and `dotnet nuget verify --all` passes for every locked package (analyzers
         # included: they run in every build). The build and test steps below use this restore.
         run: bash scripts/dotnet-verify-packages.sh
-      - name: dotnet format
-        if: steps.sln.outputs.run == 'true'
-        # The same check as the meta gate's format step (~3 GB solution-wide, so one step and not parallel).
-        env:
-          SLN: ${{ steps.sln.outputs.sln }}
-        run: dotnet format "$SLN" --verify-no-changes -v q
       - name: dotnet build
         if: steps.sln.outputs.run == 'true'
         env:
           SLN: ${{ steps.sln.outputs.sln }}
         run: dotnet build "$SLN" --no-restore --configuration Release -warnaserror
+      - name: Every test has a lane (LANE-TEST-002)
+        if: steps.sln.outputs.run == 'true'
+        # Asks each built test program for the tests that no lane selects, and runs none. A test without a lane fails here,
+        # in under a minute, and not in the lane cap after the whole test run, where it skipped every step after it.
+        run: bash scripts/ci/check-test-lanes.sh
+      - name: An empty commit compiles nothing again
+        if: steps.sln.outputs.run == 'true'
+        # The commit id in every assembly made each commit and merge recompile the whole solution (#6399). Three small projects, in a clone.
+        run: scripts/check-commit-recompile.sh
       - name: Fetch the pinned Temporal binaries
         if: steps.sln.outputs.run == 'true'
         # binaries.lock (engine spec rev 8 §0): the Sindri integration tests start the dev server (temporal) and the
@@ -226,6 +253,18 @@ jobs:
         run: |
           scripts/binaries-lock.sh fetch temporal
           scripts/binaries-lock.sh fetch temporal-test-server
+      # why: since git 2.47 a fetch or a commit leaves a detached 'git maintenance run --auto' behind. In a test's repo it can delete the
+      # folder that the next 'git worktree add' is just making, and it keeps files in use that the test removes.
+      - name: Git does no maintenance behind a test
+        if: steps.sln.outputs.run == 'true'
+        run: git config --global maintenance.auto false
+      - name: Install zsh for the ssh link script tests
+        if: steps.sln.outputs.run == 'true'
+        # tests/Aw.RemoteLink.Tests/Scripts run the commands the phone sends under sh, dash, bash, zsh (a Mac's login
+        # shell) and busybox sh. ubuntu runners ship without zsh, and with CI set a missing shell fails, not skips.
+        run: |
+          command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+          zsh --version
       - name: dotnet test
         if: steps.sln.outputs.run == 'true'
         env:
@@ -239,7 +278,8 @@ jobs:
         # CI (owner, 2026-10-29; #1581). A test with no Lane trait still runs, so the lane cap below still finds it. Exit 8 is a project
         # whose every test is heavy. tmp-leak-check fails the step when a test leaves an aw-* or tmp.* entry in $TMPDIR
         # (#3262); it keeps dotnet test's own exit code when that fails.
-        run: bash scripts/ci/tmp-leak-check.sh -- dotnet test --solution "$SLN" --no-build --configuration Release --results-directory TestResults --report-xunit-ctrf --filter-not-trait "Lane=heavy" --ignore-exit-code 8
+        # shm-tmp puts $TMPDIR in memory, so no test waits for a disk flush (#5561).
+        run: bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh -- dotnet test --solution "$SLN" --no-build --configuration Release --results-directory TestResults --report-xunit-ctrf --filter-not-trait "Lane=heavy" --ignore-exit-code 8
       - name: Per-test lane cap (LANE-TEST-001/002)
         if: steps.sln.outputs.run == 'true'
         # Each test's own time against its lane's budget (unit 10 s, integration 60 s), and exactly one
@@ -272,9 +312,9 @@ jobs:
           done
       - name: Remove bubblewrap after the smoke steps
         if: always() && steps.sln.outputs.run == 'true'
-        # Only the smokes get bwrap. The later "Lane budgets per package" step reruns the Sindri tests, and with bwrap
-        # present the BubblewrapSandbox* contract tests stop skipping and need a network forwarder and hooks this
-        # runner doesn't have (7 failed on run 42977822531). They stay owner-box tests, as before this step existed.
+        # The hook contract and install steps below run on the runner as it ships; the sandbox tests install it again after them. The
+        # lane budgets job never installs it: with bwrap present the BubblewrapSandbox* contract tests stop skipping and
+        # need a network forwarder and hooks this runner doesn't have (7 failed on run 42977822531).
         run: |
           sudo apt-get remove -y -qq bubblewrap
           sudo rm -f /etc/apparmor.d/bwrap
@@ -302,12 +342,20 @@ jobs:
         # AW_STATE_DIR and CLAUDE_LOCAL_BIN, never the runner's real ones), drives the installed binaries and the removal
         # script, and fails if anything installed still points at a TS build.
         run: bash scripts/cutover-prove.sh
-      - name: Lane budgets per package
+      - name: Tests that need a real sandbox
         if: steps.sln.outputs.run == 'true'
-        # Times each test project's unit and integration lanes against the Release build
-        # above (--no-build: compile time is not part of the budget), sums them per
-        # deps.yaml package and fails a package at or over its budget (LANE-PKG-001, §4b.5).
-        run: node scripts/ci/lane-budgets.mjs --configuration Release
+        # #5640: "dotnet test" runs without bwrap and socat, so it skips these in a green run. They run here, last, because
+        # they need the hooks and a C# build installed in the runner's home, which the steps above must not see.
+        run: |
+          sudo apt-get install -y -qq bubblewrap socat
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' | sudo tee /etc/apparmor.d/bwrap >/dev/null
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          bash providers/claude/install-hooks.sh
+          stamp="$HOME/.agentic-workflow/bin/cs/ci-sandbox"
+          mkdir -p "$stamp"
+          cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. "$stamp/"
+          ln -s "$stamp" "$HOME/.agentic-workflow/bin/cs/current"
+          bash scripts/ci/sandbox-tests.sh TestResults TestResults-sandbox
       - name: Upload test and AOT smoke output on failure
         if: failure() && steps.sln.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -315,6 +363,7 @@ jobs:
           name: dotnet-results
           path: |
             TestResults
+            TestResults-sandbox
             artifacts/aot-smoke
             artifacts/aot-*/*.txt
             artifacts/aot-*/publish.log
@@ -324,9 +373,122 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  dotnet-format:
+    name: .NET format
+    needs: changes
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    # Run 51161261906: the format step took 10 min.
+    timeout-minutes: 20
+    env:
+      CHANGED: ${{ needs.changes.outputs.dotnet }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - name: No-op when unchanged
+        if: env.CHANGED != 'true'
+        run: |
+          echo "no-op: no .NET change"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CHANGED == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: env.CHANGED == 'true'
+        with:
+          global-json-file: global.json
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: dotnet restore (locked, signature-verified)
+        if: env.CHANGED == 'true'
+        run: bash scripts/dotnet-verify-packages.sh
+      - name: dotnet format
+        if: env.CHANGED == 'true'
+        # The same check as the meta gate's format step (~3 GB solution-wide, so one step and not parallel).
+        run: dotnet format AgenticWorkflow.slnx --verify-no-changes -v q
+
+  dotnet-budgets:
+    name: .NET lane budgets
+    needs: changes
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    # A job of its own, so the lanes are timed on a runner that does nothing else. Run 50571446809 with temp files
+    # in memory: build 6 min, budgets 14 min. Run 51189034313, on a slow runner: 38 min.
+    timeout-minutes: 60
+    env:
+      CHANGED: ${{ needs.changes.outputs.dotnet }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - name: No-op when unchanged
+        if: env.CHANGED != 'true'
+        run: |
+          echo "no-op: no .NET change"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CHANGED == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: env.CHANGED == 'true'
+        with:
+          global-json-file: global.json
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: dotnet restore (locked, signature-verified)
+        if: env.CHANGED == 'true'
+        run: bash scripts/dotnet-verify-packages.sh
+      - name: dotnet build
+        if: env.CHANGED == 'true'
+        run: dotnet build AgenticWorkflow.slnx --no-restore --configuration Release -warnaserror
+      - name: Fetch the pinned Temporal binaries
+        if: env.CHANGED == 'true'
+        run: |
+          scripts/binaries-lock.sh fetch temporal
+          scripts/binaries-lock.sh fetch temporal-test-server
+      # why: since git 2.47 a fetch or a commit leaves a detached 'git maintenance run --auto' behind. In a test's repo it can delete the
+      # folder that the next 'git worktree add' is just making, and it keeps files in use that the test removes.
+      - name: Git does no maintenance behind a test
+        if: env.CHANGED == 'true'
+        run: git config --global maintenance.auto false
+      - name: Install zsh for the ssh link script tests
+        if: env.CHANGED == 'true'
+        # As in the job above: with CI set, tests/Aw.RemoteLink.Tests fail on a missing shell.
+        run: |
+          command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+          zsh --version
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.CHANGED == 'true'
+        with:
+          node-version-file: .nvmrc
+      - name: The runner's CPU
+        if: env.CHANGED == 'true'
+        # Runners differ a lot in speed under one label, so a red lane budget can be read against the CPU that ran it.
+        run: lscpu | grep -E '^ *(Model name|CPU\(s\)|Thread)'
+      - name: Lane budgets per package
+        if: env.CHANGED == 'true'
+        # Times each test project's unit and integration lanes against the Release build
+        # above (--no-build: compile time is not part of the budget), sums them per
+        # deps.yaml package and warns about a package at or over its budget (LANE-PKG-001, §4b.5).
+        # Only a failed test in a timed run fails the job (LANE-PKG-002).
+        # shm-tmp puts $TMPDIR in memory, as in the dotnet test step, so the times hold no wait for a disk flush (#5561).
+        run: bash scripts/ci/shm-tmp.sh -- node scripts/ci/lane-budgets.mjs --configuration Release
+
   scaffold:
     name: C# scaffold generators
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -353,8 +515,13 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/packages.lock.json"
+      - name: NuGet package cache
+        if: env.CHANGED == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: Scaffold, build and test a small cli and a full http package, then remove them
         if: env.CHANGED == 'true'
         # docs/csharp/scaffolds/new-package.md "Done criteria": the generators' own CI test, against the real root
@@ -375,6 +542,7 @@ jobs:
   tla:
     name: TLA+ specs (TLC)
     needs: changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -424,9 +592,10 @@ jobs:
         run: node scripts/ci/check-pr-description.mjs
 
   ci-result:
-    name: CI result
-    needs: [changes, bash-tests, gate, dotnet, scaffold, tla, pr-description]
-    # The one job-level `if:` in this file: it must run (and fail) even when a need
+    # Quoted: the colon in the draft's name would otherwise end the YAML value, and GitHub then starts no job at all.
+    name: "${{ github.event.pull_request.draft && 'CI result (skipped: draft)' || 'CI result' }}"
+    needs: [changes, bash-tests, gate, dotnet, dotnet-format, dotnet-budgets, scaffold, tla, pr-description]
+    # It must run (and fail) even when a need
     # failed or was skipped, since GitHub counts a skipped required check as passing.
     if: always()
     runs-on: ubuntu-24.04
@@ -435,10 +604,16 @@ jobs:
       - name: Every job succeeded
         env:
           NEEDS: ${{ toJSON(needs) }}
+          DRAFT: ${{ github.event.pull_request.draft == true }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          bad="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')"
+          # On a draft the long jobs are skipped on purpose; every other result must still be success.
+          bad="$(echo "$NEEDS" | jq -r --arg draft "$DRAFT" '["bash-tests","dotnet","dotnet-format","dotnet-budgets","scaffold","tla"] as $long
+            | [to_entries[] | select(.value.result != "success" and (($draft == "true" and .value.result == "skipped" and (.key as $k | $long | index($k))) | not)) | .key] | join(", ")')"
           if [ -n "$bad" ]; then
             echo "::error::not successful: $bad"
             exit 1
+          fi
+          if [ "$DRAFT" = "true" ]; then
+            echo "skipped: draft. Only the quick checks ran; mark the PR ready for the full run."
           fi

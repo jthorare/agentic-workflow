@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+  "title": "SND-WORKSHOP-003",
+  "status": 409,
+  "detail": "the steps in the file are no longer the ones you read (fix: sindri workshop show)",
+  "traceId": "<trace>"
+}

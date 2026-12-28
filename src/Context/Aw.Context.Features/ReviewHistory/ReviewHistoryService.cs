@@ -6,7 +6,7 @@ using Aw.Kernel.Services;
 
 namespace Aw.Context.Features.ReviewHistory;
 
-/// <summary>The override log of the map, newest first, with what each undo cancelled (spec §8.7 'map review --history'). A session is refused like the rest of the review (SND-CONTEXT-020).</summary>
+/// <summary>The override log of the map, newest first, with what each undo cancelled (spec §8.7 'map review --history'). A session reads it like the rest of the review.</summary>
 internal sealed class ReviewHistoryService(IGraphStore store) : IService<ReviewHistoryRequest, ReviewHistoryView>
 {
     public async ValueTask<Result<ReviewHistoryView>> Handle(ReviewHistoryRequest request, CancellationToken cancellationToken)

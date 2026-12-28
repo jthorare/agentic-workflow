@@ -26,6 +26,30 @@ public interface IRecordStore
     /// <returns>The record, or null when the store has none (a tombstone is returned, with 'RemovedAt' set).</returns>
     public ValueTask<Result<StoredRecord?>> Get(RecordKey key, CancellationToken cancellationToken);
 
+    /// <summary>Reads the records of many keys at once, without their links; a store that can, does it in one query.</summary>
+    /// <param name="keys">The keys.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The records the store has, a tombstone among them, in no set order; a key with none is left out.</returns>
+    public async ValueTask<Result<IReadOnlyList<StoredRecord>>> GetMany(IReadOnlyList<RecordKey> keys, CancellationToken cancellationToken)
+    {
+        var records = new List<StoredRecord>(keys.Count);
+        foreach (var key in keys.Distinct())
+        {
+            var read = await Get(key, cancellationToken).ConfigureAwait(false);
+            if (read.IsError)
+            {
+                return read.Error;
+            }
+
+            if (read.Value is { } record)
+            {
+                records.Add(record with { Links = [] });
+            }
+        }
+
+        return records;
+    }
+
     /// <summary>Reads a record's chunks.</summary>
     /// <param name="key">The record.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -115,6 +139,16 @@ public interface IRecordStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>Its records, chunks and chunk vectors; all zero for a source the store never saw.</returns>
     public ValueTask<Result<SourceCounts>> Count(SourceId source, CancellationToken cancellationToken);
+
+    /// <summary>Counts only the stored records of one source, without scanning chunks or vectors (used by source progress checks).</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Its record count; zero for a source the store never saw.</returns>
+    public async ValueTask<Result<int>> RecordCount(SourceId source, CancellationToken cancellationToken)
+    {
+        var counted = await Count(source, cancellationToken).ConfigureAwait(false);
+        return counted.IsError ? counted.Error : counted.Value.Records;
+    }
 
     /// <summary>Deletes everything one source gave: its records, links, chunks and vectors, and its position (the human's 'index purge').</summary>
     /// <param name="source">The source.</param>

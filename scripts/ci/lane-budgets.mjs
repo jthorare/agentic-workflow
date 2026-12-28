@@ -9,15 +9,15 @@
 //   dotnet test --project <test project> --no-build --configuration <C> --filter-trait "Lane=<lane>" --ignore-exit-code 8
 // sums the wall clock per package (the deps.yaml package whose projectPrefix starts the project's name,
 // longest wins; a test assembly no package owns, such as Aw.Architecture.Tests, is its own row, and so is a project listed in
-// PROJECT_BUDGETS) and fails a row at or over its lane's budget. Budgets: unit 10 s, integration 60 s, with the owner's per-package
+// PROJECT_BUDGETS) and warns about a row at or over its lane's budget (owner, 2026-12-23: a slow run never blocks a pull request, a failed test does). Budgets: unit 10 s, integration 60 s, with the owner's per-package
 // and per-project exceptions below; heavy has none and isn't run.
 //
 // The wall clock is the test run only: run it after the solution is built (CI's `dotnet build` step), so
 // --no-build keeps compile time out of the budget. It includes each test host's start-up, which is part
 // of what an agent waits for. --budget overrides the numbers (for this check's own tests); CI passes none.
 //
-// Rule ids: LANE-PKG-001 a package's lane at or over its budget; LANE-PKG-002 a timed run failed (a red test, or
-// any exit but 0 and 8). Exit codes: 0 ok, 1 a rule failed, 2 a tool error. Node builtins only.
+// Rule ids: LANE-PKG-001 a package's lane at or over its budget (a warning, also shown on the GitHub run); LANE-PKG-002 a timed run
+// failed (a red test, or any exit but 0 and 8). Exit codes: 0 ok or only over budget, 1 a timed run failed, 2 a tool error. Node builtins only.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -32,7 +32,7 @@ const BUDGETS = { unit: 10, integration: 60 };
 // (owner, 2026-10-16: 63.7 s in CI after fail-fast + 8 threads). An explicit --budget for a lane overrides this table too.
 // Raised by the owner on 2026-10-28 (q148, superseding q147's measured + 25%) to about twice the slowest main CI run seen, since
 // the same lanes swing 35-80% between runs on GitHub's shared runners (run 40734081015 then 40747387454: Sindri unit 27.3 s then
-// 48.4 s, SindriUi integration 224.7 s then 303.3 s, Context unit 9.66 s then 14.9 s). Still blocking; #1546 brings them back down.
+// 48.4 s, SindriUi integration 224.7 s then 303.3 s, Context unit 9.66 s then 14.9 s). #1546 brings them back down.
 // Sindri unit brought back down by the owner on 2026-10-30 (#1546) to the slowest of the last six main CI runs + 25%: 29.4 s
 // (job 123538665909; the others 12.8-23.8 s) -> 37 s.
 // SindriUi unit brought down on 2026-10-31 (#1546) by the same rule, after 8 test threads (#1801): the slowest of the 9 main CI
@@ -43,7 +43,7 @@ const BUDGETS = { unit: 10, integration: 60 };
 // Both integration lanes raised on 2026-11-12 (#2841): 15 of the 22 main CI runs from 2026-11-11 21:00Z to 2026-11-12 07:00Z
 // went over 165 s / 105 s. The owner asked for about 185 s for Sindri, but 185 s was red on 2 of the 22 runs (192.4 s in run
 // 43160828385, 189.6 s in run 43166096903). Meta picked the slowest run rounded up to 5 s: Sindri 192.4 s -> 195 s, SindriUi
-// 129.2 s (run 43164688102) -> 130 s. This leaves no headroom, so the next slow CI box turns it red again.
+// 129.2 s (run 43164688102) -> 130 s. This leaves no headroom, so the next slow CI box goes over it again.
 const PACKAGE_BUDGETS = {
   SindriUi: { unit: 17, integration: 130 },
   Sindri: { unit: 37, integration: 195 },
@@ -64,6 +64,8 @@ const PACKAGE_BUDGETS = {
 // #3692: Aw.Sindri.Ui.Frames.Tests grew to 126 s, over its 90 s row, so suites moved to Aw.Sindri.Ui.Frames.Panels.Tests: the
 // system panel, todo panel, clickable-state, overlay opener, Needs you, Linear-since card, whole map and context map suites.
 // #2841: Home, Pages, Shell and Workflows also run on independent headless UI threads.
+// #5561: Panels reached 141 s and Pages 91 s in CI, so the System page suites moved to Aw.Sindri.Ui.Frames.SystemPage.Tests and the
+// Services card suites to Aw.Sindri.Ui.Frames.Services.Tests.
 // Every frame assembly keeps the same 90 s integration limit.
 const PROJECT_BUDGETS = {
   "Aw.Sindri.Engine.Tests": { integration: 110 },
@@ -72,7 +74,9 @@ const PROJECT_BUDGETS = {
   "Aw.Sindri.Ui.Frames.Home.Tests": { integration: 90 },
   "Aw.Sindri.Ui.Frames.Pages.Tests": { integration: 90 },
   "Aw.Sindri.Ui.Frames.Panels.Tests": { integration: 90 },
+  "Aw.Sindri.Ui.Frames.Services.Tests": { integration: 90 },
   "Aw.Sindri.Ui.Frames.Shell.Tests": { integration: 90 },
+  "Aw.Sindri.Ui.Frames.SystemPage.Tests": { integration: 90 },
   "Aw.Sindri.Ui.Frames.Workflows.Tests": { integration: 90 },
 };
 const SOLUTION = "AgenticWorkflow.slnx";
@@ -150,17 +154,28 @@ function time(opts, project, lane) {
   return { secs, status: r.status ?? -1, output: `${r.stdout ?? ""}${r.stderr ?? ""}`, command: shown(args) };
 }
 
-// What a failed timed run shows: each failed test's own lines (the runner prints `failed <test> (<time>)`, then the message and
-// the stack), then the run's last 15 lines without the JSON log lines a host writes. Those log lines alone filled the tail and
-// hid which test failed (run 41368768064).
-export function failedLines(output) {
+// What a failed timed run shows (#6947): the first 20 failed tests, how many more there are, then the run's totals. The runner prints
+// `failed <test> (<time>)` at the start of a line and indents that test's message and stack below it. A run with no failed test, no
+// totals or an exit code other than 2 (a crash) shows its last 40 lines. The JSON log lines a host writes are left out: they hid the failed test (run 41368768064).
+const SHOWN = { tests: 20, message: 15, stack: 5, tail: 40 };
+export function failedLines(output, status) {
   const lines = output.replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n").filter((l) => !/^\s*\|?\s*\{"timestamp"/.test(l));
-  const failed = [];
-  for (let i = 0; i < lines.length && failed.length < 60; i++) {
-    if (/^\s*failed \S/.test(lines[i])) failed.push(...lines.slice(i, i + 15));
+  const shown = [];
+  let failed = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^failed \S.*\(\d[\w ]*\)\s*$/.test(lines[i])) continue;
+    failed++;
+    if (failed > SHOWN.tests) continue;
+    let end = i + 1;
+    while (end < lines.length && !/^\S/.test(lines[end])) end++;
+    const body = lines.slice(i + 1, end).filter((l) => l.trim() !== "");
+    const firstFrame = body.findIndex((l) => /^ {4,}at \S/.test(l));
+    const messageEnd = firstFrame < 0 ? body.length : firstFrame;
+    shown.push(lines[i], ...body.slice(0, Math.min(messageEnd, SHOWN.message)), ...body.slice(messageEnd, messageEnd + SHOWN.stack));
   }
-  const tail = lines.slice(-15);
-  return [...failed, ...tail];
+  if (failed > SHOWN.tests) shown.push(`… and ${failed - SHOWN.tests} more failed tests`);
+  const totals = lines.findLastIndex((l) => l.startsWith("Test run summary:"));
+  return [...shown, ...(status === 2 && failed > 0 && totals >= 0 ? lines.slice(totals) : lines).slice(-SHOWN.tail)];
 }
 
 // A package's limit for a lane: --budget, else the package's own exception, else the lane's budget.
@@ -188,6 +203,7 @@ export function main(argv, out = (l) => console.log(l)) {
 
   const rows = new Map(); // `${pkg}\t${lane}` -> { pkg, lane, secs, projects: [{ project, secs, command }] }
   const failures = [];
+  const warnings = [];
   for (const project of projects) {
     const name = path.basename(project, ".csproj");
     const pkg = ownerOf(name, packages);
@@ -204,7 +220,7 @@ export function main(argv, out = (l) => console.log(l)) {
       row.projects.push({ project, secs: run.secs, command: run.command });
       if (run.status !== 0) {
         failures.push(`LANE-PKG-002 ${name} ${lane}: the timed run failed (exit ${run.status}); rerun: ${run.command}`);
-        for (const l of failedLines(run.output)) failures.push(`    | ${l}`);
+        for (const l of failedLines(run.output, run.status)) failures.push(`    | ${l}`);
       }
     }
   }
@@ -219,7 +235,7 @@ export function main(argv, out = (l) => console.log(l)) {
     summary.push(`| ${r.pkg} | ${r.lane} | ${fmt(r.secs)} | ${fmt(limit)} | ${r.projects.map((p) => `${path.basename(p.project, ".csproj")} ${fmt(p.secs)} s`).join(", ")} |`);
     if (over) {
       const slowest = [...r.projects].sort((a, b) => b.secs - a.secs)[0];
-      failures.unshift(`LANE-PKG-001 ${r.pkg} ${r.lane} lane: ${fmt(r.secs)} s, limit ${fmt(limit)} s (spec §4b.5). `
+      warnings.push(`LANE-PKG-001 ${r.pkg} ${r.lane} lane: ${fmt(r.secs)} s, limit ${fmt(limit)} s (spec §4b.5). `
         + `Slowest project: ${path.basename(slowest.project, ".csproj")} ${fmt(slowest.secs)} s. `
         + `Fix: move slow tests to the integration or heavy lane, or speed them up; measure with: ${slowest.command}`);
     }
@@ -227,10 +243,18 @@ export function main(argv, out = (l) => console.log(l)) {
   if (process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Lane budgets per package\n\n${summary.join("\n")}\n\n`);
   }
+  if (warnings.length > 0) {
+    out("");
+    for (const w of warnings) out(process.env.GITHUB_ACTIONS ? `::warning title=Over the lane budget::${w}` : `warning: ${w}`);
+  }
   if (failures.length > 0) {
     out("");
     for (const f of failures) out(f);
     return 1;
+  }
+  if (warnings.length > 0) {
+    out(`lane budgets: ${warnings.length} of ${sorted.length} package lanes over budget (a warning), every test passed (${projects.length} test projects)`);
+    return 0;
   }
   out(`lane budgets: ${sorted.length} package lanes within budget (${projects.length} test projects)`);
   return 0;

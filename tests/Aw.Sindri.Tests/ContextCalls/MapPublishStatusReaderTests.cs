@@ -23,10 +23,12 @@ public sealed class MapPublishStatusReaderTests
             new Guid((int)sequence, 0, 0, new byte[8]), type, SchemaVersion: 1, _at.AddMinutes(sequence), actor, Tenant: "t", Ring: 0, new Guid((int)sequence, 1, 0, new byte[8]), CausationId: null, TraceId: null, payload),
             string.Create(CultureInfo.InvariantCulture, $"k{sequence}"), Item: null);
 
-    private static async Task<MapPublishStatusView> Read(params LedgerEvent[] events)
+    private static Task<MapPublishStatusView> Read(params LedgerEvent[] events) => Read(new ListLedger(events));
+
+    private static async Task<MapPublishStatusView> Read(ListLedger ledger)
     {
         var engine = PublishStatusEngineProxy.Create(new MapPublishView([_a], Hold: null, LatestDraft: null, Current: 14, [new MapHead(_a, "1234567", OnDefault: true)]));
-        var reader = new MapPublishStatusReader(engine, new NoIndexOutlooks(), new ListLedger(events), new FakeTimeProvider(_at.AddHours(1)));
+        var reader = new MapPublishStatusReader(engine, new NoIndexOutlooks(), ledger, new FakeTimeProvider(_at.AddHours(1)));
         var scope = new ContextScope(Settings: null, [], new ContextCaller(ContextCallerKind.Human, Repo: null, ContextClient.Cli));
         var status = await reader.Read(scope, Ct);
         return status.Value;
@@ -61,5 +63,17 @@ public sealed class MapPublishStatusReaderTests
             Event(2, EventTypes.ContextMapPublished, """{"repo":"aw-a","version":14,"reason":"IndexReady"}"""));
 
         Assert.DoesNotContain("replaced", view.Lines[0], StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_long_ledger_costs_one_read_of_the_map_events_only()   // the Health card asks for this about once a minute, so it must not walk the log
+    {
+        LedgerEvent[] others = [.. Enumerable.Range(2, 1_200).Select(static n => Event(n, EventTypes.ServiceRan, "{}"))];
+        var ledger = new ListLedger([Event(1, EventTypes.ContextMapPublished, """{"repo":"aw-a","version":14,"reason":"IndexReady"}"""), .. others]);
+
+        var view = await Read(ledger);
+
+        Assert.Equal(("published", "IndexReady"), (view.State, view.Reason));
+        Assert.Equal((1, 1), (ledger.Reads, ledger.Returned));
     }
 }

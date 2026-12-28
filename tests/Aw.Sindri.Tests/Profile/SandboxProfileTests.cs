@@ -74,11 +74,11 @@ public sealed class SandboxProfileTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public void The_defaults_are_the_specs()
     {
-        Assert.Equal(("auto", "50%", 2048, 3, "60%", "10m", "256MiB", "24h", "off"),
-            (SandboxDefaults.Memory, SandboxDefaults.Cpu, SandboxDefaults.Tasks, SandboxDefaults.Sessions, SandboxDefaults.Total,
+        Assert.Equal(("auto", "50%", 2048, "60%", "10m", "256MiB", "24h", "off"),
+            (SandboxDefaults.Memory, SandboxDefaults.Cpu, SandboxDefaults.Tasks, SandboxDefaults.Total,
              SandboxDefaults.WallGrace, SandboxDefaults.HomeTmpfs, SandboxDefaults.ParkMax, SandboxDefaults.AttendedWall));
-        Assert.Equal((ModelLoginSource.OwnerCopy, NetworkMode.Enforce, InnerSandbox.Auto, GithubCredentials.None),
-            (SandboxDefaults.Login, SandboxDefaults.Network, SandboxDefaults.Inner, SandboxDefaults.Github));
+        Assert.Equal((ModelLoginSource.OwnerCopy, NetworkMode.Enforce, InnerSandbox.Auto, GithubCredentials.None, SandboxMode.Enforce),
+            (SandboxDefaults.Login, SandboxDefaults.Network, SandboxDefaults.Inner, SandboxDefaults.Github, SandboxDefaults.Mode));
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -111,10 +111,23 @@ public sealed class SandboxProfileTests : IDisposable
     }
 
     [Theory, Trait("Lane", "integration")]
-    [InlineData("limits: { sessions: 0 }", "sandbox.limits.sessions")]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(100)]
+    [InlineData(1000)]
+    public async Task An_old_profile_with_any_number_of_sessions_loads_and_the_key_is_named_as_retired(int sessions)
+    {
+        _files.Write(Base + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"sandbox:\n  limits: {{ sessions: {sessions} }}\n"));
+
+        var result = await _files.Source.Load(Token);
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
+        Assert.Equal("sandbox.limits.sessions does nothing: Sindri no longer counts agents, and a new start waits only for memory or disk (fix: remove the key)", RetiredProfileKeys.For(result.Value.Profile));
+    }
+
+    [Theory, Trait("Lane", "integration")]
     [InlineData("limits: { tasks: 0 }", "sandbox.limits.tasks")]
     [InlineData("limits: { tasks: 5000000 }", "sandbox.limits.tasks")]
-    [InlineData("limits: { sessions: 1000 }", "sandbox.limits.sessions")]
     [InlineData("network: { groups: { model: [ a..b.test ] } }", "sandbox.network.groups.model")]
     [InlineData("limits: { memory: lots }", "sandbox.limits.memory")]
     [InlineData("limits: { cpu: 150% }", "sandbox.limits.cpu")]
@@ -140,7 +153,41 @@ public sealed class SandboxProfileTests : IDisposable
         Assert.Contains(path, result.Error.Message, StringComparison.Ordinal);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task Sandbox_mode_global_and_per_repo_round_trip_and_appear_in_diff()
+    {
+        _files.Write(Base + "sandbox:\n  mode: off\n  repos:\n    web: { mode: enforce }\n");
+
+        var loaded = (await _files.Source.Load(Token)).Value;
+
+        Assert.Equal(SandboxMode.Off, loaded.Profile.Sandbox!.Mode);
+        Assert.Equal(SandboxMode.Enforce, loaded.Profile.Sandbox.Repos!["web"].Mode);
+        var paths = ProfileDiff.Between(new SindriProfile(1, "thor"), loaded.Profile);
+        Assert.Contains("sandbox.mode", paths, StringComparer.Ordinal);
+        Assert.Contains("sandbox.repos.web.mode", paths, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(null, null, SandboxMode.Enforce)]
+    [InlineData(SandboxMode.Enforce, null, SandboxMode.Enforce)]
+    [InlineData(SandboxMode.Off, null, SandboxMode.Off)]
+    [InlineData(SandboxMode.Off, SandboxMode.Enforce, SandboxMode.Enforce)]
+    [InlineData(SandboxMode.Enforce, SandboxMode.Off, SandboxMode.Off)]
+    [InlineData(null, SandboxMode.Off, SandboxMode.Off)]
+    public void Sandbox_mode_resolver_prefers_per_repo_then_global_then_default_enforce(SandboxMode? global, SandboxMode? repo, SandboxMode expected)
+    {
+        var settings = new SandboxSettings(
+            Mode: global,
+            Repos: repo is null ? null : new Dictionary<string, SandboxRepoSettings>(StringComparer.Ordinal) { ["web"] = new(Mode: repo) });
+
+        Assert.Equal(expected, SandboxModeResolver.For(settings, Core.Ids.RepoName.From("web")));
+        Assert.Equal(expected, SandboxModeResolver.For(settings, "web"));
+        Assert.Equal(global ?? SandboxMode.Enforce, SandboxModeResolver.For(settings, Core.Ids.RepoName.From("other")));
+    }
+
     [Theory, Trait("Lane", "integration")]
+    [InlineData("mode: disabled")]
+    [InlineData("repos: { web: { mode: disabled } }")]
     [InlineData("login: { source: shared-login }")]
     [InlineData("repos: { web: { login: { source: nope } } }")]
     [InlineData("login: { targets: { codex: nope } }")]

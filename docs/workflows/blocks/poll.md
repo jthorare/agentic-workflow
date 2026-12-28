@@ -12,6 +12,13 @@ A workflow starts when a connection's provider reports an event. Sindri polls fo
 
 The run's `trigger` holds `kind` (`connection_event`), `connection`, `event`, `deliveryId`, `occurredAt` and the event's fields (`repo`, `number`, `title`, `url`, `author`, `ref`, `identifier`, `label`, `to`, `channel`, `ts`, `user`, `text`, `start`; each only when the event has it). The values are provider text: untrusted. `workflow_run_get` fences them; a `{{trigger.*}}` placeholder in a prompt node does not yet, so that text reaches the model unfenced (#2436).
 
+`github.pr.checks` fires when every check run on an open pull request's head has finished. Its `conclusion` is `red` or `green`, never GitHub's word for one run (`failure`, `success`), and `failing` lists the red runs. To act on failed checks, filter on `trigger.conclusion == "red"`. A re-run that ends red on the same head is a new event.
+
+A cancelled run does not count when a newer run of the same check replaced it. When nothing replaced it, Sindri reads the run's annotations:
+
+- GitHub also reports a job that ran past its `timeout-minutes` as `cancelled`. Its annotation says that it exceeded the maximum execution time. That job is red.
+- Any other cancelled run leaves the head neither red nor green, and no event fires.
+
 ## What the service does
 
 1. Every 30 seconds `workflow-poll` lists the active workflows and groups their `connection_event` nodes by (connection, event kind). Three workflows on `github:work` and `github.pr.merged` make one provider call.

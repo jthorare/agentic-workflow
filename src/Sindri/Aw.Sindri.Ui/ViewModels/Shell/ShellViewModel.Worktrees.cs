@@ -17,7 +17,7 @@ internal sealed partial class ShellViewModel
     private void InitWorktrees()
     {
         // Open in Rex goes to the Agents page, where the bound session's row and its Focus are.
-        WorktreesPage = new WorktreesPageViewModel(_api) { OpenSession = _ => GoTo(PageId.Agents) };
+        WorktreesPage = new WorktreesPageViewModel(_api, _clock) { OpenSession = _ => GoTo(PageId.Agents) };
         Health.Follow(WorktreesPage.Connected);
         PropertyChanged += (_, e) =>
         {

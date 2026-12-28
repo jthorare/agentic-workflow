@@ -26,7 +26,12 @@
 # write) is freed once over two minutes old (GNU find -mmin +1 truncates; Sindri waits one); younger is a holder mid-write, and rmdir fails if it
 # writes meanwhile. A dir holding other files (sindri's TS lock) is never reclaimed.
 
-. "$(dirname "${BASH_SOURCE[0]}")/heavy-config.sh"
+# Self-directory that works sourced from bash (BASH_SOURCE) and zsh (empty BASH_SOURCE; $0 is the sourced file at top level).
+_aw_locks_self="${BASH_SOURCE[0]:-$0}"
+_aw_locks_dir="$(cd "$(dirname "$_aw_locks_self")" 2>/dev/null && pwd)"
+[ -f "$_aw_locks_dir/heavy-config.sh" ] || _aw_locks_dir="${AW_TOOLKIT:-${HOME:-/nonexistent}/.agentic-workflow/toolkit}/config/lib"
+. "$_aw_locks_dir/heavy-config.sh"
+unset _aw_locks_self _aw_locks_dir
 
 # _lock_pid_alive <pid>: 0 (alive) unless the pid is a number whose process is gone.
 _lock_pid_alive() {

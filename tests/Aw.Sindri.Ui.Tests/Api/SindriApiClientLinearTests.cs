@@ -378,11 +378,21 @@ public sealed class SindriApiClientLinearTests
     }
 
     [Fact]
-    public async Task LinearConnection_is_refused_a_session()
+    public async Task LinearConnection_answers_a_session_and_never_with_a_key()
     {
-        var result = await Client(Served("linear-connection", "session-refused")).LinearConnection(_api, Token);
+        var connection = (await Client(Served("linear-connection", "session")).LinearConnection(_api, Token)).Value;
 
-        Assert.Equal("SND-AUTH-002", result.Error.Code);
+        Assert.Equal(("resolves", "resolves", 2), (connection.Read.State, connection.Write.State, connection.Teams.Count));
+        Assert.DoesNotContain("lin_api", GoldenFiles.Api("linear-connection", "session"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LinearConnect_saves_for_a_session_and_never_answers_with_the_key()
+    {
+        var saved = (await Client(Served("linear-connect", "session")).LinearConnect(_api, "read", "k", ["ENG", "OPS"], Token)).Value;
+
+        Assert.True(saved.Saved);
+        Assert.DoesNotContain("lin_api", GoldenFiles.Api("linear-connect", "session"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -427,7 +437,6 @@ public sealed class SindriApiClientLinearTests
     [InlineData("same-as-read", "SND-LINEAR-001")]
     [InlineData("no-keychain", "SND-LINEAR-014")]
     [InlineData("no-teams", "SND-LINEAR-003")]
-    [InlineData("session-refused", "SND-AUTH-002")]
     public async Task LinearConnect_hands_its_refusals_back_as_the_error(string scenario, string code)
     {
         var result = await Client(Served("linear-connect", scenario)).LinearConnect(_api, "write", "k", teams: null, Token);

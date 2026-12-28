@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Connections;
@@ -26,7 +25,7 @@ public sealed class ConnectionToolsTests
         var pointer = world.Secrets.Store(ConnectionSamples.Name(), new TokenSet(Access, "refresh-SECRET-654321", ExpiresAt: null)).Value;
         _ = await world.Store.Upsert(ConnectionSamples.Oauth() with { SecretPointer = pointer }, Token);
         var services = new ServiceCollection()
-            .AddSingleton(AwJson.CreateOptions(SindriJsonContext.Default))
+            .AddSingleton(SindriJson.CreateOptions())
             .AddSingleton<IService<GetConnectionRequest, GetConnectionResponse>>(world.Get())
             .AddSingleton<IService<ListConnectionsRequest, ListConnectionsResponse>>(world.List())
             .BuildServiceProvider();

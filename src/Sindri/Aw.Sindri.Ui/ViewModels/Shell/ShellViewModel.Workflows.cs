@@ -62,14 +62,8 @@ internal sealed partial class ShellViewModel
             }
         };
         Workflows.SetViewsStalled(Health.Banner.IsStalled, Health.Banner.Rebuild);
-        var seen = 0L;
-        Health.Follow((url, token) =>
-        {
-            var heard = Health.WorkflowEvents;
-            var moved = heard != seen;
-            seen = heard;
-            return IsWorkflows && (Workflows.IsReading || Workflows.HasLinkedRun || moved) ? Workflows.Show(url, token) : Task.CompletedTask;   // shown before connect: its first read, or the run a link asked for; shown and a run moved: read again
-        });
+        Health.OnTick(Workflows.Age);
+        Health.Follow(FollowWorkflows);
         PropertyChanged += (_, e) =>
         {
             if (!string.Equals(e.PropertyName, nameof(IsWorkflows), StringComparison.Ordinal))
@@ -86,5 +80,17 @@ internal sealed partial class ShellViewModel
                 _ = Workflows.Show(url, CancellationToken.None);
             }
         };
+    }
+
+    private long _workflowEventsSeen;
+    private int _workflowsConnection;
+
+    // Shown before connect: its first read, or the run a link asked for. A run moved, or Sindri is back: read again.
+    private Task FollowWorkflows(Uri url, CancellationToken cancellationToken)
+    {
+        var (heard, connection) = (Health.WorkflowEvents, Health.ConnectionEpoch);
+        var moved = heard != _workflowEventsSeen || connection != _workflowsConnection;
+        (_workflowEventsSeen, _workflowsConnection) = (heard, connection);
+        return IsWorkflows && (Workflows.IsReading || Workflows.HasLinkedRun || moved) ? Workflows.Show(url, cancellationToken) : Task.CompletedTask;
     }
 }

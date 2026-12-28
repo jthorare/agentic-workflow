@@ -11,6 +11,7 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="RexBlocks">Rex blocks the session runs in.</param>
 /// <param name="TmuxBacked">True when the session has a tmux host and can stream an inline Peek terminal.</param>
 /// <param name="Worktree">Worktree folder name when known.</param>
+/// <param name="Status">The status line; null until the server fills it.</param>
 internal sealed record BoardSessionOnlyCardView(
     string Id,
     string Column,
@@ -21,4 +22,5 @@ internal sealed record BoardSessionOnlyCardView(
     IReadOnlyList<string>? Sessions = null,
     IReadOnlyList<string>? RexBlocks = null,
     bool TmuxBacked = false,
-    string? Worktree = null);
+    string? Worktree = null,
+    CardStatusView? Status = null);

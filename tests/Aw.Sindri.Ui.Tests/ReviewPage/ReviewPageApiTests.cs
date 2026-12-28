@@ -11,7 +11,7 @@ public sealed class ReviewPageApiTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<Result<Ui.Api.Reviews.ReviewPage>> Read() => await _f.Server.ReadReviewPage(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, Token);
+    private async Task<Result<Ui.Api.Reviews.ReviewPage>> Read() => await _f.Server.ReadReviewPage(ReviewPageFixture.Url, ReviewPageFixture.Repo, ReviewPageFixture.Number, cached: false, Token);
 
     [Fact]
     public async Task The_full_golden_reads_the_header_the_strip_the_seven_panels_and_the_diff()

@@ -21,6 +21,9 @@ public sealed class FakeGraphRunner : IGraphRunner
     /// <summary>The error <see cref="Run"/> answers, or null to answer the graph.</summary>
     public Error? RunError { get; set; }
 
+    /// <inheritdoc />
+    public string Pin { get; set; } = "fake-1";
+
     /// <summary>How many times <see cref="Run"/> was called.</summary>
     public int Runs => _requests.Count;
 

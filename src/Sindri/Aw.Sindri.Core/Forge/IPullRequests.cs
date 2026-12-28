@@ -11,18 +11,24 @@ namespace Aw.Sindri.Core.Forge;
 /// </summary>
 public interface IPullRequests
 {
-    /// <summary>Reads a pull request: its state, its head, its checks and what asks for attention.</summary>
+    /// <summary>Reads a pull request: its state, its head, its checks, its review decision and whether it merges. It does not read the review threads; <see cref="Threads"/> does.</summary>
     /// <param name="link">The pull request's link, as 'fact:pr' holds it.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The pull request, or the error.</returns>
     public ValueTask<Result<PullView>> Get(string link, CancellationToken cancellationToken);
 
-    /// <summary>Reads the tail of one check's log, capped and scrubbed by the forge port. The text is untrusted.</summary>
+    /// <summary>Whether one pull request is still open, in one request.</summary>
+    /// <param name="link">The pull request's link.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How it stands, or the forge's error.</returns>
+    public ValueTask<Result<PullEnding>> Ending(string link, CancellationToken cancellationToken);
+
+    /// <summary>Reads the lines of one check's log that explain its failure, capped and scrubbed by the forge port. The text is untrusted.</summary>
     /// <param name="link">The pull request's link.</param>
     /// <param name="check">The check's name, as <see cref="PullChecks.Failing"/> lists it.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The excerpt, or the error.</returns>
-    public ValueTask<Result<string>> CheckLog(string link, string check, CancellationToken cancellationToken);
+    public ValueTask<Result<CheckExcerpt>> CheckLog(string link, string check, CancellationToken cancellationToken);
 
     /// <summary>Pushes a workspace commit to the pull request's head branch, with a lease on the tip the caller saw. Never rebases, never forces past the lease, never pushes to a fork.</summary>
     /// <param name="push">The push.</param>
@@ -36,6 +42,13 @@ public interface IPullRequests
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>How many checks were asked to run again, or the error.</returns>
     public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken);
+
+    /// <summary>Reads the newest commits of a branch of the pull request's repository with their checks.</summary>
+    /// <param name="link">The pull request's link, which names the repository.</param>
+    /// <param name="branch">The branch, such as the pull request's base branch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The commits, newest first, or the error.</returns>
+    public ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken);
 
     /// <summary>The login Sindri acts as on the forge.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -81,6 +94,12 @@ public interface IPullRequests
     /// <returns>The pull request, a success with null when there is none, or the error.</returns>
     public ValueTask<Result<OpenedPull?>> Find(FindPull query, CancellationToken cancellationToken);
 
+    /// <summary>Lists a repository's open pull requests with their head branches, so a caller with many branches asks once.</summary>
+    /// <param name="repo">The repository.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The open pull requests.</returns>
+    public ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken);
+
     /// <summary>Opens a pull request. The head branch must already be on the remote at the head sha. A marker is added to the body, so Find can recognise the pull request later.</summary>
     /// <param name="request">The pull request to open.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -107,6 +126,13 @@ public interface IPullRequests
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The branch name, or the error.</returns>
     public ValueTask<Result<string>> DefaultBranch(PullRepo repo, CancellationToken cancellationToken);
+
+    /// <summary>Reads the newest commit of a branch of a repository.</summary>
+    /// <param name="repo">The repository.</param>
+    /// <param name="branch">The branch name.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The newest commit sha, or the error.</returns>
+    public ValueTask<Result<string>> BranchHead(PullRepo repo, string branch, CancellationToken cancellationToken);
 
     /// <summary>
     /// Reads the cheap digest of many pull requests, in order. The adapter sends them to the forge at most <see cref="DigestBatchSize"/> at a time, so a long

@@ -10,7 +10,7 @@ using Aw.Sindri.Ui.ViewModels.Context.Whole;
 namespace Aw.Sindri.Ui.Views.Context.Whole;
 
 /// <summary>The Add several pages sheet (pages spec §3.6), bound to an <see cref="AddSeveralPagesViewModel"/>: focus starts on the paste box, a read moves it to the first row with a reason or to Save all, and Esc answers the sheet from anywhere inside it.</summary>
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 internal sealed partial class AddSeveralPagesView : UserControl
 {
     private AddSeveralPagesViewModel? _watched;

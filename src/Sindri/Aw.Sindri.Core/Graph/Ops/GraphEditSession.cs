@@ -5,30 +5,38 @@ using Aw.Sindri.Core.Graph.Ids;
 namespace Aw.Sindri.Core.Graph.Ops;
 
 /// <summary>The working copy of a graph while a batch of ops applies: each op changes it or returns why it can't.</summary>
-internal sealed class GraphEditSession(GraphSpec spec, Func<string, bool> isTriggerType)
+internal sealed partial class GraphEditSession(GraphSpec spec, Func<string, bool> isTriggerType)
 {
     private const string DefaultOutput = "out";
 
+    private readonly Dictionary<string, string> _removedEffects = new(StringComparer.Ordinal);
     private readonly List<GraphNode> _nodes = [.. spec.Nodes.Select(static n => n with { Config = (JsonObject)n.Config.DeepClone() })];
     private readonly List<GraphEdge> _edges = [.. spec.Edges];
     private string _name = spec.Name;
     private string? _description = spec.Description;
     private string? _concurrency = spec.Concurrency;
     private NodeId? _result = spec.Result;
+    private int? _maxRuns = spec.MaxRuns;
 
-    public GraphSpec ToSpec() => spec with { Name = _name, Description = _description, Concurrency = _concurrency, Result = _result, Nodes = [.. _nodes], Edges = [.. _edges] };
+    public GraphSpec ToSpec() => spec with { Name = _name, Description = _description, Concurrency = _concurrency, Result = _result, MaxRuns = _maxRuns, Nodes = [.. _nodes], Edges = [.. _edges] };
 
     // why: returns the reason an op can't apply, or null once it is applied; the caller adds the op's number.
     public string? Apply(GraphOp op) => op switch
     {
+        ConnectOp connect => Connect(connect),
+        DisconnectOp disconnect => Disconnect(disconnect),
+        SetMetaOp meta => Meta(meta),
+        _ => ApplyToNode(op),
+    };
+
+    private string? ApplyToNode(GraphOp op) => op switch
+    {
         AddNodeOp add => Add(add),
         SetConfigOp set => SetConfig(set),
         RemoveNodeOp remove => Remove(remove.Node.Value),
-        ConnectOp connect => Connect(connect),
-        DisconnectOp disconnect => Disconnect(disconnect),
         RenameOp rename => Rename(rename),
-        SetMetaOp meta => Meta(meta),
         ReplaceNodeOp replace => Replace(replace),
+        SetEffectOp effect => SetEffect(effect),
         _ => "that is not a known op",
     };
 
@@ -50,9 +58,17 @@ internal sealed class GraphEditSession(GraphSpec spec, Func<string, bool> isTrig
         }
 
         var old = _nodes[index];
-        _nodes[index] = old with { Type = replace.Type, Title = replace.Title ?? old.Title, Config = CloneConfig(replace.Config) };
+        if (replace.Effect is null && old.Effect is { } lost)
+        {
+            return EffectNotNamed(old.Id.Value, lost, "replace_node");
+        }
+
+        _nodes[index] = old with { Type = replace.Type, Title = replace.Title ?? old.Title, Config = CloneConfig(replace.Config), Effect = replace.Effect };
         return null;
     }
+
+    private static string EffectNotNamed(string node, string lost, string op) =>
+        $"'{node}' has effect '{lost}', so {op} must say 'effect': write '{lost}' again, or write the new block's own word ('once' unless the block declares another)";
 
     private static JsonObject CloneConfig(JsonObject? config)
     {
@@ -79,7 +95,24 @@ internal sealed class GraphEditSession(GraphSpec spec, Func<string, bool> isTrig
             return $"node '{add.Id.Value}' already exists";
         }
 
-        _nodes.Add(new GraphNode(add.Id, add.Type, add.Title, CloneConfig(add.Config), add.OnFailure));
+        if (add.Effect is null && _removedEffects.TryGetValue(add.Id.Value, out var lost))
+        {
+            return EffectNotNamed(add.Id.Value, lost, "add_node");
+        }
+
+        _nodes.Add(new GraphNode(add.Id, add.Type, add.Title, CloneConfig(add.Config), add.OnFailure, add.Effect));
+        return null;
+    }
+
+    private string? SetEffect(SetEffectOp set)
+    {
+        var index = IndexOf(set.Node.Value);
+        if (index < 0)
+        {
+            return $"there is no node '{set.Node.Value}'";
+        }
+
+        _nodes[index] = _nodes[index] with { Effect = set.Effect };
         return null;
     }
 
@@ -170,6 +203,11 @@ internal sealed class GraphEditSession(GraphSpec spec, Func<string, bool> isTrig
             return $"there is no node '{id}'";
         }
 
+        if (_nodes[index].Effect is { } effect)
+        {
+            _removedEffects[id] = effect;
+        }
+
         _nodes.RemoveAt(index);
         _ = _edges.RemoveAll(e => string.Equals(e.From.Value, id, StringComparison.Ordinal) || string.Equals(e.To.Value, id, StringComparison.Ordinal));
         return null;
@@ -243,48 +281,6 @@ internal sealed class GraphEditSession(GraphSpec spec, Func<string, bool> isTrig
             {
                 ReferenceRename.ApplyWhen(node.Config, old, rename.To.Value);
             }
-        }
-
-        return null;
-    }
-
-    private string? Meta(SetMetaOp meta)
-    {
-        if (meta.Name is { } name)
-        {
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                return "the name can't be empty";
-            }
-
-            _name = name;
-        }
-
-        if (meta.Description is { } description)
-        {
-            _description = description.Length == 0 ? null : description;
-        }
-
-        if (meta.Concurrency is { } concurrency)
-        {
-            _concurrency = concurrency.Length == 0 ? null : concurrency;
-        }
-
-        if (meta.Result is { } result)
-        {
-            NodeId? named = null;
-            if (result.Length > 0)
-            {
-                if (!NodeId.TryFrom(result, out var id))
-                {
-                    return $"'{result}' is not a node id";
-                }
-
-                named = id;
-            }
-
-            // why: a name that matches no node is the validator's GRAPH-RESULT-001, which the batch reports like any finding
-            _result = named;
         }
 
         return null;

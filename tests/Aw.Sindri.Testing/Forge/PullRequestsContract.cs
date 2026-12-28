@@ -20,7 +20,7 @@ public abstract class PullRequestsContract
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>A pull request opened through the port reads back open, at its head, with no checks and no threads.</summary>
+    /// <summary>A pull request opened through the port reads back open, at its head, with no checks.</summary>
     /// <returns>A task.</returns>
     [Fact]
     public async Task An_opened_pull_request_reads_back()
@@ -33,7 +33,6 @@ public abstract class PullRequestsContract
         Expect.Equal(PullState.Open, view.State);
         Expect.Equal(Sha('a'), view.HeadSha);
         Expect.Equal(PullChecksState.None, view.Checks.State);
-        Expect.Equal(0, view.UnresolvedThreads);
     }
 
     /// <summary>Find answers a success with nothing before a pull request is opened, and the pull request after.</summary>
@@ -78,7 +77,6 @@ public abstract class PullRequestsContract
         var before = Ok(await run.Pulls.Threads(opened.Link, Ct), "Threads before");
         var key = run.SeedThread(opened.Link, "Please fix this");
         var after = Ok(await run.Pulls.Threads(opened.Link, Ct), "Threads after");
-        var view = Ok(await run.Pulls.Get(opened.Link, Ct), "Get");
 
         Expect.Equal(0, before.Count);
         var thread = Expect.Only(after);
@@ -89,7 +87,6 @@ public abstract class PullRequestsContract
         Expect.True(thread.CreatedAt > DateTimeOffset.MinValue);
         Expect.True(thread.Url is not null && thread.Url.StartsWith(opened.Link, StringComparison.Ordinal));
         Expect.True(!thread.Resolved && !thread.IsBot);
-        Expect.Equal(1, view.UnresolvedThreads);
         Expect.Equal("SND-FORGE-003", Failure(await run.Pulls.Threads(MissingLink(run), Ct)));
     }
 

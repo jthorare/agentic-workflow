@@ -7,14 +7,14 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <summary>
 /// The 'ask_owner' block: posts a question as a Needs-you row. The node leaves by 'answered' when someone answers ('answeredBy' is the caller's actor: 'human:&lt;client&gt;', 'session:launch:&lt;launch id&gt;' or 'session:&lt;client&gt;') and by 'timeout'
 /// when its 'timeout' passes first, handing on the 'default' (empty text when there is none) as 'answer' and 'timeout' as 'answeredBy'. Without a 'timeout' it waits for an answer for ever, until its run is cancelled.
-/// The workflow does the waiting; this block writes the question and holds the rules the workflow applies.
+/// The workflow does the waiting; this block writes the question and holds the rules the workflow applies. With 'rerunOn' and 'rerunFrom' set, serve re-runs a run that ended from that step once the question was answered with that choice.
 /// </summary>
 /// <param name="questions">Where the question is written.</param>
 /// <param name="clock">The clock.</param>
 public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) : IGraphBlock
 {
     private static readonly BlockOutputs _outputs = new(
-        new Dictionary<string, string>(StringComparer.Ordinal) { ["answer"] = "string", ["answeredBy"] = "string" },
+        new Dictionary<string, string>(StringComparer.Ordinal) { ["answer"] = "string", ["answeredBy"] = "string", ["note"] = "string" },
         ["answered", "timeout"]);
 
     // The fields that must hold one of the choices when there are any.
@@ -36,6 +36,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
     public BlockSchema Config { get; } = new([
         new("question", BlockFieldType.Text, Caption: "Question"),
         new("choices", BlockFieldType.TextList, Required: false, Caption: "Answers to offer"),
+        new("freeText", BlockFieldType.Boolean, Required: false, Caption: "Also take a typed answer"),
         new("timeout", BlockFieldType.Text, Required: false, Caption: "Stop waiting after"),
         new("default", BlockFieldType.Text, Required: false, Caption: "Answer if nobody replies"),
         new("observed", BlockFieldType.Text, Required: false, Caption: "What was seen"),
@@ -43,6 +44,8 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         new("tradeoff", BlockFieldType.Text, Required: false, Caption: "What that answer costs"),
         new("action", BlockFieldType.Text, Required: false, Caption: "What the node does once answered"),
         new("proof", BlockFieldType.TextList, Required: false, Caption: "Links that back it up"),
+        new("rerunOn", BlockFieldType.Text, Required: false, Caption: "Answer that starts a re-run"),
+        new("rerunFrom", BlockFieldType.Text, Required: false, Caption: "Step the re-run starts from"),
     ]);
 
     /// <inheritdoc />
@@ -70,7 +73,50 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
             }
         }
 
+        problems.AddRange(RerunProblems(config, choices));
         return problems;
+    }
+
+    // why: a timeout never starts a re-run, so a 'rerunOn' equal to the 'default' would look as if it did
+    private static IEnumerable<(string Field, string Problem)> RerunProblems(JsonObject config, IReadOnlyList<string> choices)
+    {
+        var (on, from) = (RerunOn(config), RerunFrom(config));
+        if ((on is null) != (from is null))
+        {
+            yield return (on is null ? "rerunOn" : "rerunFrom", "is missing; set both 'rerunOn' and 'rerunFrom', or neither");
+        }
+
+        if (on is null)
+        {
+            yield break;
+        }
+
+        if (!choices.Contains(on, StringComparer.Ordinal))
+        {
+            yield return ("rerunOn", $"must be one of the choices ({string.Join(", ", choices)}); change it");
+        }
+        else if (string.Equals(on, Text(config["default"]), StringComparison.Ordinal))
+        {
+            yield return ("rerunOn", "must not be the 'default': a timeout never starts a re-run; change one of them");
+        }
+    }
+
+    /// <summary>The answer after which the run is re-run.</summary>
+    /// <param name="config">The node's config.</param>
+    /// <returns>The node's 'rerunOn', or null when it sets none.</returns>
+    public static string? RerunOn(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return Text(config["rerunOn"]);
+    }
+
+    /// <summary>The step that re-run starts from.</summary>
+    /// <param name="config">The node's config.</param>
+    /// <returns>The node's 'rerunFrom', or null when it sets none.</returns>
+    public static string? RerunFrom(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return Text(config["rerunFrom"]);
     }
 
     /// <summary>How long the node waits for an answer.</summary>
@@ -91,12 +137,22 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         return config["choices"] is JsonArray list ? [.. list.Select(Text).OfType<string>()] : [];
     }
 
+    /// <summary>Whether a question with choices also takes a typed answer.</summary>
+    /// <param name="config">The node's config.</param>
+    /// <returns>True when the node's 'freeText' is true.</returns>
+    public static bool FreeTextOf(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return config["freeText"] is JsonValue v && v.GetValueKind() == JsonValueKind.True;
+    }
+
     /// <summary>Checks an answer against the choices.</summary>
     /// <param name="choices">The choices the node offers.</param>
     /// <param name="text">A free-text answer, or null.</param>
     /// <param name="choice">A picked choice, or null.</param>
+    /// <param name="freeText">True when the question takes a text that is none of its choices.</param>
     /// <returns>What is wrong with the answer, or null when it is acceptable.</returns>
-    public static string? CheckAnswer(IReadOnlyList<string> choices, string? text, string? choice)
+    public static string? CheckAnswer(IReadOnlyList<string> choices, string? text, string? choice, bool freeText)
     {
         ArgumentNullException.ThrowIfNull(choices);
         var hasText = !string.IsNullOrWhiteSpace(text);
@@ -111,23 +167,24 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
             return "this question has no choices; answer with a text";
         }
 
-        var given = (hasChoice ? choice : text) ?? string.Empty;
-        return choices.Count > 0 && !choices.Contains(given, StringComparer.Ordinal)
-            ? $"'{given}' is not one of the choices ({string.Join(", ", choices)})"
-            : null;
+        return hasText && freeText ? null : NotAChoice(choices, (hasChoice ? choice : text) ?? string.Empty);
     }
+
+    private static string? NotAChoice(IReadOnlyList<string> choices, string given) =>
+        choices.Count > 0 && !choices.Contains(given, StringComparer.Ordinal) ? $"'{given}' is not one of the choices ({string.Join(", ", choices)})" : null;
 
     /// <summary>What the node hands on once it is answered or has timed out.</summary>
     /// <param name="config">The node's config.</param>
     /// <param name="answer">The answer, or null when the timeout passed with none.</param>
     /// <param name="answeredBy">Who answered (the caller's actor: 'human:&lt;client&gt;', 'session:launch:&lt;launch id&gt;' or 'session:&lt;client&gt;'); ignored when <paramref name="answer"/> is null (the timeout branch).</param>
+    /// <param name="note">The note sent with the answer, or null. The 'note' output is empty text without one, and always at the timeout.</param>
     /// <returns>The outputs and the branch taken.</returns>
-    public static AskOwnerOutcome Resolve(JsonObject config, string? answer, string answeredBy)
+    public static AskOwnerOutcome Resolve(JsonObject config, string? answer, string answeredBy, string? note = null)
     {
         ArgumentNullException.ThrowIfNull(config);
         return answer is null
-            ? new AskOwnerOutcome(new JsonObject { ["answer"] = Text(config["default"]) ?? string.Empty, ["answeredBy"] = "timeout" }, "timeout")
-            : new AskOwnerOutcome(new JsonObject { ["answer"] = answer, ["answeredBy"] = answeredBy }, "answered");
+            ? new AskOwnerOutcome(new JsonObject { ["answer"] = Text(config["default"]) ?? string.Empty, ["answeredBy"] = "timeout", ["note"] = string.Empty }, "timeout")
+            : new AskOwnerOutcome(new JsonObject { ["answer"] = answer, ["answeredBy"] = answeredBy, ["note"] = note ?? string.Empty }, "answered");
     }
 
     /// <inheritdoc />
@@ -155,6 +212,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         var timeoutAt = TimeoutOf(context.Config) is { } wait ? clock.GetUtcNow() + wait : (DateTimeOffset?)null;
         var ask = new QuestionAsk(context.RunId, context.Node, question, choices, Text(context.Config["default"]), timeoutAt)
         {
+            FreeText = FreeTextOf(context.Config),
             Item = context.Item,
             BatchWorkflow = context.BatchWorkflow,
             Observed = Filled(context.Config["observed"]),

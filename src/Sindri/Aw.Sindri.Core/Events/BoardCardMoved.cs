@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Events;
@@ -12,4 +13,8 @@ public sealed record BoardCardMoved(BoardCardId Card, string Column, long Versio
     /// <summary>Whether this move archived the card (post-merge settle); false unarchives.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Archived { get; init; }
+
+    /// <summary>The run whose success moved the card (Auto-move, issue 5567); null for every other move.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorkflowRunId? Run { get; init; }
 }

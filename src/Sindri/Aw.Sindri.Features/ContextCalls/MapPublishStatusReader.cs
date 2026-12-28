@@ -96,42 +96,36 @@ internal sealed class MapPublishStatusReader(IContextEngine engine, IIndexOutloo
     private static int? DroppedHold(List<LedgerEvent> mine) =>
         mine.MaxBy(static e => e.Sequence) is { } newest && newest.Envelope.Type == EventTypes.ContextMapHoldDropped && Payload(newest).TryGetProperty("version", out var v) && v.TryGetInt32(out var n) ? n : null;
 
-    // The map events of the ledger's recent tail, oldest first: the latest of a type may belong to another repo, so the reader looks through a bounded window.
+    // Every map event, oldest first: the latest of a type may belong to another repo, so the reader keeps them all.
     private async ValueTask<Result<List<LedgerEvent>>> MapEvents(CancellationToken cancellationToken)
     {
-        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
         List<LedgerEvent> found = [];
-        var cursor = Math.Max(0, head.Value - TailWindow);
+        var cursor = 0L;
         while (true)
         {
-            var page = await ledger.ReadAfter(cursor, PageSize, cancellationToken).ConfigureAwait(false);
+            var page = await ledger.Scan(cursor, PageSize, _mapEvents, cancellationToken).ConfigureAwait(false);
             if (page.IsError)
             {
                 return page.Error;
             }
 
-            if (page.Value.Count == 0)
+            found.AddRange(page.Value.Events);
+            if (page.Value.Events.Count < PageSize)
             {
                 return found;
             }
 
-            found.AddRange(page.Value.Where(static e => _mapTypes.Contains(e.Envelope.Type)));
-            cursor = page.Value[^1].Sequence;
+            cursor = page.Value.ScannedTo;
         }
     }
 
-    private const int TailWindow = 100_000;
     private const int PageSize = 500;
 
-    private static readonly HashSet<string> _mapTypes = new(StringComparer.Ordinal)
-    {
-        EventTypes.ContextMapPublished, EventTypes.ContextMapPromoted, EventTypes.ContextMapHeld, EventTypes.ContextMapHoldDropped, EventTypes.ContextMapImported,
-    };
+    // why: no row window: 'events_type_seq' finds the few map events of a long ledger, and the Health card asks for them again and again (#5996)
+    private static readonly LedgerFilter _mapEvents = new(
+        TypeFilter.Parse(string.Join(',', EventTypes.ContextMapPublished, EventTypes.ContextMapPromoted, EventTypes.ContextMapHeld, EventTypes.ContextMapHoldDropped, EventTypes.ContextMapImported)).Value,
+        Item: null,
+        ScanLimit: int.MaxValue);
 
     private static LedgerEvent? Newest(List<LedgerEvent> events, string type, int? version) =>
         version is null ? null : events.Where(e => e.Envelope.Type == type && Payload(e).TryGetProperty("version", out var n) && n.TryGetInt32(out var number) && number == version).MaxBy(static e => e.Sequence);

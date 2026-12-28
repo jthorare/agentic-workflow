@@ -8,8 +8,10 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Items.Vocabulary;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.NeedsYou;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.GetNeedsYou;
@@ -29,27 +31,29 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
     public async ValueTask<Result<GetNeedsYouResponse>> Handle(GetNeedsYouRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is null)
+        if (callers.Current is not { } caller)
         {
             return SindriErrors.AuthRefused.With("the needs-you list needs a caller");
         }
 
         var current = status.Current;
-        var setup = await live.Read(cancellationToken).ConfigureAwait(false);   // at most two rows, read at request time: hashed as served, so every input they read (jobs, profile, consent, the mcp switch) is in the tag
+        var (setup, asking) = await live.Read(caller, cancellationToken).ConfigureAwait(false);   // read at request time: hashed as served, so every input they read is in the tag
         var marks = await Marks(setup, current, cancellationToken).ConfigureAwait(false);
         if (marks.IsError)
         {
             return marks.Error;
         }
 
-        var tag = TagOf(marks.Value, setup, current, json);
+        // why: the asking launches also take waiting lines out of the folded rows, which the served rows alone don't show
+        var told = asking.Count == 0 ? "" : "asking=" + string.Join(',', asking.Select(static a => a.Value).Order(StringComparer.Ordinal));
+        var tag = TagOf(marks.Value + told, setup, current, json);
         if (request.IfNoneMatch is not null && string.Equals(request.IfNoneMatch, tag, StringComparison.Ordinal))
         {
             return new GetNeedsYouResponse([], Empty: null, current.AsOf, Tag: tag, NotModified: true);
         }
 
         // why: the marks are read before the rows, so a write between the two gives a body newer than its tag: the next poll misses once, never a stale 304
-        var rows = await ReadRows(setup, cancellationToken).ConfigureAwait(false);
+        var rows = await ReadRows(setup, asking, cancellationToken).ConfigureAwait(false);
         if (rows.IsError)
         {
             return rows.Error;
@@ -60,7 +64,7 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
     }
 
     /// <summary>The folded rows with the setup rows, sorted, each decision row joined to its pending decision.</summary>
-    private async ValueTask<Result<List<NeedsYouRow>>> ReadRows(IReadOnlyList<NeedsYouRow> setup, CancellationToken cancellationToken)
+    private async ValueTask<Result<List<NeedsYouRow>>> ReadRows(IReadOnlyList<NeedsYouRow> setup, IReadOnlyList<LaunchId> asking, CancellationToken cancellationToken)
     {
         var records = await views.List<NeedsYouRowRecord>(ViewNames.NeedsYou, cancellationToken).ConfigureAwait(false);
         if (records.IsError)
@@ -68,15 +72,38 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
             return records.Error;
         }
 
-        var folded = records.Value.Select(static r => r.Row).ToList();
+        var folded = records.Value.Select(static r => r.Row).Where(r => !AgentAsksRows.SaysTheSame(r.Id, asking)).ToList();
         var seen = folded.Select(static r => r.Id).ToHashSet();
         var read = setup.Where(r => !seen.Contains(r.Id));   // a stalled run's row gives way to the park row the run's own failure folds
-        return await JoinDecisions(NeedsYouOrder.Sort([.. folded, .. read]), cancellationToken).ConfigureAwait(false);
+        var joined = await JoinDecisions(NeedsYouOrder.Sort([.. folded, .. read]), cancellationToken).ConfigureAwait(false);
+        return joined.IsError ? joined : await JoinRisks(joined.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Marks each question row high-risk unless its triage row says low, so a client can ask for more than a tap. The answer route judges the risk by itself: this is only what the client is told.</summary>
+    private async ValueTask<Result<List<NeedsYouRow>>> JoinRisks(List<NeedsYouRow> rows, CancellationToken cancellationToken)
+    {
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Kind != NeedsYouKind.Question)
+            {
+                continue;
+            }
+
+            var triage = await views.Get<InboxTriageRow>(ViewNames.InboxTriage, rows[i].Id.Value, cancellationToken).ConfigureAwait(false);   // the row's id is the triage key (TriageRules.KeyOf)
+            if (triage.IsError)
+            {
+                return triage.Error;
+            }
+
+            rows[i] = rows[i] with { HighRisk = triage.Value is not { Risk: TriageRisk.Low } };
+        }
+
+        return rows;
     }
 
     /// <summary>
     /// The serve process's lease epoch (#3883), then the marks of the views the answer reads (#2882): 'needs_you' (the rows),
-    /// 'decisions' (the joined decision) and, only while the list can show its empty sentence, 'items' (that sentence's counts). Each
+    /// 'decisions' (the joined decision), 'inbox-triage' while the list has rows (a question's risk) and, only while the list can show its empty sentence, 'items' (that sentence's counts). Each
     /// mark is one aggregate query that reads no row and moves on any write or delete of its view.
     /// </summary>
     private async ValueTask<Result<string>> Marks(IReadOnlyList<NeedsYouRow> setup, ViewsStatus current, CancellationToken cancellationToken)
@@ -88,6 +115,12 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
         if (decisions.IsError)
         {
             return decisions;
+        }
+
+        var risks = RowCount(rows.Value) == 0 ? rows : await Append(marks, ViewNames.InboxTriage, cancellationToken).ConfigureAwait(false);
+        if (risks.IsError)
+        {
+            return risks;
         }
 
         if (!MayShowCounts(setup, current, rows.Value))

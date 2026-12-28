@@ -67,17 +67,6 @@ public sealed class MarkWorkflowRunSeenServiceTests
         Assert.Equal(_clock.GetUtcNow(), (await _runs.Get(run, Token)).Value.SeenAt);
     }
 
-    [Fact]
-    public async Task A_session_is_refused_and_the_run_stays_unseen()
-    {
-        var run = await Insert(1, WorkflowRunStatus.Failed);
-
-        var result = await As(A.Caller().Session().Build()).Handle(new MarkWorkflowRunSeenRequest(run), Token);
-
-        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
-        Assert.Null((await _runs.Get(run, Token)).Value.SeenAt);
-    }
-
     [Theory]
     [InlineData(WorkflowRunStatus.Succeeded, WorkflowRunMode.Live, 2)]
     [InlineData(WorkflowRunStatus.Failed, WorkflowRunMode.Test, 500)]
@@ -164,19 +153,6 @@ public sealed class MarkWorkflowRunSeenServiceTests
 
         Assert.Equal(SindriErrors.ViewsStalled.Code, result.Error.Code);
         _ = Assert.NotNull((await _runs.Get(run, Token)).Value.SeenAt);
-    }
-
-    [Fact]
-    public async Task A_session_can_not_clear_notes()
-    {
-        _ = await _h.HoldLease();
-        var run = await Insert(1, WorkflowRunStatus.Succeeded);
-        _ = await Note(run);
-
-        var result = await As(A.Caller().Session().Build()).Handle(new MarkWorkflowRunSeenRequest(run), Token);
-
-        Assert.Equal("SND-AUTH-002", result.Error.Code);
-        Assert.Empty(_h.Store.Events);
     }
 
     [Fact]

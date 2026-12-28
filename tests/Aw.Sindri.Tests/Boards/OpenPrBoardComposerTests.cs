@@ -31,7 +31,7 @@ public sealed class OpenPrBoardComposerTests
 
     private static string Pr(int number) => BoardPulls.Repo + "#" + number.ToString(CultureInfo.InvariantCulture);
 
-    private OpenPrBoardComposer Composer() => new(_h.Views, _facts, _summaries, _h.Slice.Profiles, _h.Slice.Clock, new FakeFleetStates(), new InMemorySessionSnapshot());
+    private OpenPrBoardComposer Composer() => new(_h.Views, _facts, _summaries, _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
 
     private async Task Board(BoardPrSyncSettings? sync = null, string? login = "thor")
     {
@@ -77,6 +77,18 @@ public sealed class OpenPrBoardComposerTests
         Assert.Equal((Pr(7), BoardReview.Approved, (ReviewCi?)ReviewCi.Pass, false, (BoardRadar?)BoardRadar.ReadyMerge), (card.Pr!.Pr, card.Pr.Review, card.Pr.Ci, card.Pr.Conflict, card.Pr.Radar));
         Assert.Empty(composed.PrOnly);
         Assert.Equal(1, composed.LeftBehind);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_approved_pr_whose_check_was_cancelled_names_the_check_and_is_not_ready_to_merge()
+    {
+        await Board();
+        Open(BoardPulls.Open(7).Approved());
+        _summaries.Put(7, ReviewCi.Cancelled, "Bash tests");
+
+        var pr = Assert.Single((await Compose()).PrOnly).Pr;
+
+        Assert.Equal(((ReviewCi?)ReviewCi.Cancelled, "Bash tests", null), (pr.Ci, pr.NotRun, pr.Radar));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -139,6 +151,19 @@ public sealed class OpenPrBoardComposerTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_done_card_whose_pr_is_still_open_counts_as_left_behind()
+    {
+        await Board();
+        await _h.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Done", "Radar", "ENG-1", Pr(7)));
+        Open(BoardPulls.Open(7).Approved());
+        _summaries.Put(7, ReviewCi.Pass);
+
+        var composed = await Compose();
+
+        Assert.Equal((BoardRadar.ReadyMerge, 1), (composed.Cards.Single().Pr!.Radar, composed.LeftBehind));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_failed_facts_read_is_the_boards_error()
     {
         await Board();
@@ -168,7 +193,7 @@ public sealed class OpenPrBoardComposerTests
     {
         private readonly Dictionary<int, ReviewSummary> _byNumber = [];
 
-        public void Put(int number, ReviewCi ci) => _byNumber[number] = new ReviewSummary(BoardPulls.Sha, ci, RequiredOpen: null, KnownInstants.Epoch);
+        public void Put(int number, ReviewCi ci, string? notRun = null) => _byNumber[number] = new ReviewSummary(BoardPulls.Sha, ci, RequiredOpen: null, KnownInstants.Epoch, NotRun: notRun);
 
         public ValueTask<Result<ReviewSummary?>> Read(ReviewPullRef pull, string sha, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Results.Success(_byNumber.TryGetValue(pull.Number, out var s) && s.Sha == sha ? s : null));

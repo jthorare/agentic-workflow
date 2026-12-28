@@ -5,7 +5,6 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Launch;
@@ -13,40 +12,106 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>The disk side of <see cref="ILaunchFiles"/> (API spec §8.1, launcher L-9): the secret hashes under <c lang="text">launch/secrets/</c> and the flat files under <c lang="text">launches/</c>.</summary>
 /// <param name="options">Where the files live.</param>
 /// <param name="seams">What the sweep of a dead launch's sandbox files asks of the box (SB-9c); null is this box.</param>
-internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSweepSeams? seams = null) : ILaunchFiles
+/// <param name="waits">The jobs that wait for a build slot, as 'heavy' records them; null reads only the launch's own wait file.</param>
+/// <param name="clock">The time a job is seen waiting at; null is the system's.</param>
+internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSweepSeams? seams = null, ISlotWaits? waits = null, TimeProvider? clock = null) : ILaunchFiles
 {
-    public Result<Unit> Verify(LaunchId launch, LaunchSecret secret)
+    public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) => Matches(LaunchSecrets.PathFor(options.SecretsDirectory, launch), secret)
+        ? Unit.Value
+        : SindriErrors.AuthLaunchSecret.With("the launch secret doesn't match an open launch");
+
+    private static bool Matches(string path, LaunchSecret secret)
     {
-        var refused = SindriErrors.AuthLaunchSecret.With("the launch secret doesn't match an open launch");
         if (string.IsNullOrEmpty(secret.Value))
         {
-            return refused;
+            return false;
         }
 
         try
         {
-            var path = LaunchSecrets.PathFor(options.SecretsDirectory, launch);
-            if (!File.Exists(path))
-            {
-                return refused;
-            }
-
-            var stored = Encoding.UTF8.GetBytes(File.ReadAllText(path).Trim());
-            return CryptographicOperations.FixedTimeEquals(stored, Encoding.UTF8.GetBytes(LaunchSecrets.Hash(secret.Value))) ? Unit.Value : refused;
+            return File.Exists(path)
+                && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(File.ReadAllText(path).Trim()), Encoding.UTF8.GetBytes(LaunchSecrets.Hash(secret.Value)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return refused;
+            return false;
         }
     }
 
-    public DateTimeOffset? TurnEndedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnEndedName(launch));
+    // why: Claude Code's settings file of a launch always carries the Stop hook; other agents keep today's answer
+    public bool ReportsTurnEnds(LaunchId launch) => StepPolicyFile.Hooked(options.PolicyDirectory, launch);
 
-    public DateTimeOffset? TurnFailedAt(LaunchId launch) => MarkAt(LaunchFiles.TurnFailedName(launch));
+    public DateTimeOffset? TurnLimitAt(LaunchId launch)
+    {
+        var name = LaunchFiles.TurnFailedName(launch);
+        try
+        {
+            return MarkAt(name) is { } at && File.ReadAllText(Path.Combine(options.LaunchesDirectory, name)).StartsWith(LaunchFiles.TurnLimitMark, StringComparison.Ordinal) ? at : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public bool IsOpen(LaunchId launch) => File.Exists(LaunchSecrets.PathFor(options.SecretsDirectory, launch));
+
+    public bool RequestSwitch(LaunchId launch)
+    {
+        if (!IsOpen(launch))
+        {
+            return false;
+        }
+
+        OwnerOnly.EnsureDirectory(options.LaunchesDirectory);
+        OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix), "switch"u8.ToArray());
+        return true;
+    }
+
+    public bool SwitchRequested(LaunchId launch) => MarkAt(launch.Value + LaunchFiles.SwitchSuffix) is not null;
+
+    public void NoteSession(LaunchId launch, string agent, string worktree)
+    {
+        var path = Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix);
+        if (File.Exists(path))
+        {
+            return;
+        }
+
+        OwnerOnly.EnsureDirectory(options.LaunchesDirectory);
+        OwnerOnly.WriteAtomically(path, Encoding.UTF8.GetBytes(agent + "\n" + worktree));
+    }
+
+    public LaunchSessionNote? SessionNote(LaunchId launch)
+    {
+        var name = launch.Value + LaunchFiles.SessionNoteSuffix;
+        try
+        {
+            return MarkAt(name) is { } at && File.ReadAllText(Path.Combine(options.LaunchesDirectory, name)).Split('\n', 2) is [var agent, var worktree]
+                ? new LaunchSessionNote(agent, worktree, at)
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     public DateTimeOffset? PromptedAt(LaunchId launch) => MarkAt(LaunchFiles.PromptedName(launch));
 
+    public void SindriTypes(LaunchId launch, string line)
+    {
+        _ = Directory.CreateDirectory(options.LaunchesDirectory);
+        OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix), Encoding.UTF8.GetBytes(line));
+    }
+
+    // why: '.prompted' stands in for a session whose hooks mark no owner; once Sindri typed a line itself, it must not
+    public DateTimeOffset? OwnerPromptedAt(LaunchId launch) =>
+        MarkAt(LaunchFiles.OwnerPromptedName(launch)) ?? (MarkAt(launch.Value + LaunchFiles.SindriPromptedSuffix) is null ? PromptedAt(launch) : null);
+
     public bool ToolRunning(LaunchId launch) => MarkAt(LaunchFiles.ToolRunningName(launch)) is not null;
+
+    public bool BackgroundRunning(LaunchId launch) => MarkAt(LaunchFiles.BackgroundWorkName(launch)) is not null;
 
     public bool TakenOver(LaunchId launch) => MarkAt(LaunchFiles.TakenOverName(launch)) is not null;
 
@@ -80,9 +145,15 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     public DateTimeOffset? NudgedAt(LaunchId launch) => MarkAt(LaunchFiles.NudgedName(launch));
 
-    public void MarkNudged(LaunchId launch, DateTimeOffset at)
+    public void MarkNudged(LaunchId launch, DateTimeOffset at) => Touch(LaunchFiles.NudgedName(launch), at);
+
+    public DateTimeOffset? RemindedAt(LaunchId launch) => MarkAt(LaunchFiles.RemindedName(launch));
+
+    public void MarkReminded(LaunchId launch, DateTimeOffset at) => Touch(LaunchFiles.RemindedName(launch), at);
+
+    private void Touch(string name, DateTimeOffset at)
     {
-        var path = Path.Combine(options.LaunchesDirectory, LaunchFiles.NudgedName(launch));
+        var path = Path.Combine(options.LaunchesDirectory, name);
         try
         {
             OwnerOnly.EnsureDirectory(options.LaunchesDirectory);
@@ -113,6 +184,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
     {
         LaunchSecrets.Delete(options.SecretsDirectory, launch);
         DeleteFlat(options, launch);
+        DeleteIn(options.WrapsDirectory, Path.Combine(options.WrapsDirectory, launch.Value + ".log"));
         if (Directory.Exists(options.LaunchDirectory))
         {
             McpLaunchConfig.Delete(options.LaunchDirectory, launch);
@@ -137,7 +209,9 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         AddNamed(found, options.SecretsDirectory, "*.hash");
         AddNamed(found, options.SecretsDirectory, "*.secret");
         AddNamed(found, options.PolicyDirectory, "LCH-*.settings.json");
+        AddNamed(found, options.PolicyDirectory, "LCH-*.start.json");
         AddNamed(found, options.PolicyDirectory, "LCH-*.cursor-path");
+        AddNamed(found, options.WrapsDirectory, "LCH-*.log");
         return [.. found];
     }
 
@@ -180,88 +254,30 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         return removed;
     }
 
-    /// <summary>
-    /// SB-9c: the '.pgid' files of dead groups (any OS) and, on macOS, the 'aw-&lt;8 hex&gt;' temp folders of launches that are not live. A launch counts as live when
-    /// it has a live session; the folder name carries only 8 hex digits of the id, so live launches are matched by it, from the launches that have files here.
-    /// </summary>
-    private int SweepSandboxFiles(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live)
-    {
-        var groups = ProcessGroupFiles.Directory(options.LaunchDirectory);
-        var sweep = seams ?? new StaleSweepSeams();
-        var removed = Directory.Exists(groups) ? StaleSandboxFiles.SweepGroupFiles(groups, live, sweep.Alive ?? ProcessGroupFiles.Alive) : 0;
-        if (!sweep.Mac)
-        {
-            return removed;
-        }
-
-        // why: SweepSessionHomes ran first, so a session home that is still here is a live or just-prepared launch's, whether or not it has a launch file or a Live view row yet
-        var liveFolders = Launches().Where(live).Concat(SessionHomeLaunches()).Select(l => Path.GetFileName(SandboxPaths.SeatbeltTemp(l))).ToHashSet(StringComparer.Ordinal);
-        return removed + StaleSandboxFiles.SweepSeatbeltTemp(sweep.TempRoot, liveFolders, sweep.Owned ?? MacTempOwner.Owns, now, olderThan);
-    }
-
-    /// <summary>The launches that have a session home: a live Seatbelt launch has one until its release, before any capture or session-id file exists.</summary>
-    public IReadOnlyList<LaunchId> SessionHomeLaunches()
-    {
-        if (options.SindriHome is not { } home || !Directory.Exists(SessionHomePaths.Sessions(home)))
-        {
-            return [];
-        }
-
-        return [.. Directory.EnumerateDirectories(SessionHomePaths.Sessions(home)).Select(d => LaunchId.TryParse(Path.GetFileName(d), provider: null, out var launch) ? (LaunchId?)launch : null).OfType<LaunchId>()];
-    }
-
-    /// <summary>Removes the session homes (sandbox spec §3.1) of launches that are not live and older than the limit: a launch just prepared has no live view row yet.</summary>
-    private int SweepSessionHomes(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live) =>
-        options.SindriHome is { } home
-            ? SessionHome.Sweep(home, id => (LaunchId.TryParse(id, provider: null, out var launch) && live(launch))
-                || now - new DateTimeOffset(Directory.GetLastWriteTimeUtc(Path.Combine(SessionHomePaths.Sessions(home), id))) <= olderThan).Count
-            : 0;
-
-    /// <summary>Deletes secret files that no wrap read (it never ran): older than the limit and not of a live launch.</summary>
-    private int SweepSecrets(DateTimeOffset now, TimeSpan olderThan, Func<LaunchId, bool> live)
-    {
-        var stale = new Staleness(now, olderThan, live);
-        return SweepOwned(options.SecretsDirectory, "*.secret", stale)
-            + SweepOwned(options.SecretsDirectory, "*.hash", stale)
-            + SweepOwned(options.PolicyDirectory, "LCH-*.settings.json", stale)
-            + SweepOwned(options.PolicyDirectory, "LCH-*.cursor-path", stale, CursorPolicyFile.DeleteSidecar);   // a cursor-config launch whose host died: its cli.json goes with its sidecar, or the reused worktree refuses every later cursor Step
-    }
-
-    private readonly record struct Staleness(DateTimeOffset Now, TimeSpan OlderThan, Func<LaunchId, bool> Live);
-
-    private static int SweepOwned(string directory, string pattern, Staleness stale, Func<string, bool>? remove = null)
-    {
-        remove ??= OwnerOnly.TryDelete;
-        if (!Directory.Exists(directory))
-        {
-            return 0;
-        }
-
-        var removed = 0;
-        foreach (var file in Directory.EnumerateFiles(directory, pattern))
-        {
-            var name = Path.GetFileName(file);
-            if (LaunchId.TryParse(name[..name.IndexOf('.', StringComparison.Ordinal)], provider: null, out var launch)
-                && stale.Now - new DateTimeOffset(File.GetLastWriteTimeUtc(file)) > stale.OlderThan && !stale.Live(launch) && remove(file))
-            {
-                removed++;
-            }
-        }
-
-        return removed;
-    }
-
     internal static void DeleteFlat(LauncherOptions options, LaunchId launch)
     {
+        NoteTurnBeforeDelete(options, launch);
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.CaptureName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.SessionIdName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TurnEndedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TurnFailedName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.StartedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.ToolRunningName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.BackgroundWorkName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.BackgroundSinceName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.WaitingNotedName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.RemindedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.NudgedName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriPromptedSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.PromptedName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerPromptedName(launch)));   // why: after '.prompted', which stands in for it when it is absent
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerWaitingName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.LockWaitName(launch)));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.WrapLogName(launch)));
     }
 
     /// <summary>Deletes <paramref name="file"/> when its <paramref name="directory"/> exists; whatever is gone is fine.</summary>
@@ -275,6 +291,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
-    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|tool-running|nudged|prompted)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|started|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|sindri-line|sindri-prompted|switch|session-note|lock-wait|wrap\\.log)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PerLaunch { get; }
 }

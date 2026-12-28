@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.CreateHandoffItem;
 
 /// <summary>
 /// Makes an item from a handoff (#2258 PR 12): the create-item handler (through <see cref="IItemMaker"/>) (not its command chain: this command already holds the gate), then 'item.handoff' keyed by the item
-/// with the whole offer, recorded as the actor 'handoff:&lt;source&gt;' for a human or local caller and as the launched session's own actor for a launched session. The same (source, offerKey) twice makes one item. The item body keeps the first 4,000 characters of the prompt; the event keeps all of it.
+/// with the whole offer, recorded as the actor 'handoff:&lt;source&gt;' for a human or local caller and as the launched session's own actor for a launched session. The same (source, offerKey) twice makes one item. The item body starts with the 5-line brief and keeps the first 4,000 characters of brief and prompt together; the event keeps both whole.
 /// </summary>
 /// <param name="items">The create-item handler.</param>
 /// <param name="held">The lease this process holds.</param>
@@ -52,7 +52,8 @@ internal sealed class CreateHandoffItemService(IItemMaker items, HeldLease held,
     /// <summary>Makes the item and appends its 'item.handoff'. A launched session keeps its own actor; the sender is the actor only for a human or local caller.</summary>
     private async ValueTask<Result<HandoffItemCreatedResponse>> Make(CreateHandoffItemRequest request, CallerContext caller, LeaseGrant grant, string? key, CancellationToken cancellationToken)
     {
-        var body = request.Prompt is { Length: > MaxBody } text ? text[..MaxBody] : request.Prompt;
+        var whole = request.Brief is { } brief ? (request.Prompt is null ? brief.Render() : brief.Render() + "\n\n" + request.Prompt) : request.Prompt;
+        var body = whole is { Length: > MaxBody } text ? text[..MaxBody] : whole;
         var made = await items.Create(request.Title, request.Repo, body, cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
@@ -74,7 +75,7 @@ internal sealed class CreateHandoffItemService(IItemMaker items, HeldLease held,
 
     /// <summary>The 'item.handoff' payload: the offer key defaults to the item id, the repo to the caller's.</summary>
     private static ItemHandoff Payload(CreateHandoffItemRequest request, CallerContext caller, ItemId item) =>
-        new(caller.CommandId, item, request.OfferKey ?? item.Value, request.Source, request.Repo ?? caller.Repo, request.Branch, request.Prompt, request.Links ?? [], request.Labels ?? []);
+        new(caller.CommandId, item, request.OfferKey ?? item.Value, request.Source, request.Repo ?? caller.Repo, request.Branch, request.Prompt, request.Links ?? [], request.Labels ?? [], request.Brief);
 
     /// <summary>Lost a race for the same key: the earlier handoff wins (the item made by this call stays unlinked).</summary>
     private async ValueTask<Result<HandoffItemCreatedResponse>> Winner(LedgerAppend appended, ItemHandoff payload, CallerContext caller, string? key, CancellationToken cancellationToken)

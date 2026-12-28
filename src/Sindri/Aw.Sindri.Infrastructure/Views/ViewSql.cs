@@ -58,6 +58,7 @@ internal static class ViewSql
         [ViewNames.BoardCards] = new ViewTable("view_board_cards", Columns(ViewNames.BoardCards)),
         [ViewNames.SessionLinks] = new ViewTable("view_session_links", Columns(ViewNames.SessionLinks)),
         [ViewNames.Worktrees] = new ViewTable("view_worktrees", Columns(ViewNames.Worktrees)),
+        [ViewNames.BoardCardReplies] = new ViewTable("view_board_card_replies", Columns(ViewNames.BoardCardReplies)),
         [ViewNames.BoardCardHistory] = new ViewTable("view_board_card_history", Columns(ViewNames.BoardCardHistory)),
         [ViewNames.BoardBindings] = new ViewTable("view_board_bindings", Columns(ViewNames.BoardBindings)),
         [ViewNames.InboxTriage] = new ViewTable("view_inbox_triage", Columns(ViewNames.InboxTriage)),

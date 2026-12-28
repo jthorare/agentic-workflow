@@ -1,5 +1,10 @@
 using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Linear;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Projects;
 
@@ -53,10 +58,10 @@ public sealed class ProjectsTriageTests
         var page = await f.Shown(Token);
         page.SetView(ProjectView.Triage);
 
-        f.Server.LinearTriageActAnswer = RouteAnswer.Problem(HttpStatusCode.Forbidden, "SND-AUTH-002", "Owner only");
+        f.Server.LinearTriageActAnswer = RouteAnswer.Problem(HttpStatusCode.Forbidden, "SND-AUTH-002", "Owner\u202E only\u001B[31m\u0007");
         await page.Triage.Act(page.Triage.Rows[0], "decline", Token);
 
-        Assert.Contains("Owner only", page.Triage.Error, StringComparison.Ordinal);
+        Assert.Equal("SPL-301: Owner only", page.Triage.Error);
         Assert.Equal(2, page.Triage.Rows.Count);
 
         f.Server.LinearTriageActAnswer = null;
@@ -155,6 +160,61 @@ public sealed class ProjectsTriageTests
     }
 
     [Fact]
+    public async Task A_row_draws_its_title_labels_and_assignee_plain()
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, RawNames());
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        var row = page.Triage.Rows[0];
+
+        Assert.Equal(("Pay ment", "Bug", "Sam Lee"), (row.Title, row.LabelsText, row.AssigneeText));
+        Assert.Equal(("SPL-301 Pay ment", true), (row.RowName, row.MetaText.StartsWith("SPL · Sam Lee · ", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("Pay\u202E ment")]
+    [InlineData("B\u202Eug")]
+    [InlineData("Sam\u202E Lee")]
+    public async Task Search_looks_at_the_served_text(string typed)
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, RawNames());
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        page.SearchText = typed;
+
+        Assert.Equal("SPL-301", Assert.Single(page.Triage.Rows).Key);
+    }
+
+    [Fact]
+    public async Task The_on_call_line_draws_the_watched_name_plain()
+    {
+        var f = new ProjectsFixture();
+        var queue = JsonNode.Parse(PopulatedTriageJson)!; // why: the constant is a JSON document
+        queue["onCall"]!["enabled"] = true;
+        queue["onCall"]!["assigneeName"] = "Sam\u202E Lee";
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, queue.ToJsonString());
+
+        var page = await f.Shown(Token);
+
+        Assert.StartsWith("Watching Sam Lee · ", page.Triage.OnCallSummary, StringComparison.Ordinal);
+    }
+
+    // The populated queue with a right-to-left override in the first issue's title, label and assignee.
+    private static string RawNames()
+    {
+        var queue = JsonNode.Parse(PopulatedTriageJson)!; // why: the constant is a JSON document
+        var first = queue["items"]![0]!;
+        first["title"] = "Pay\u202E ment";
+        first["labels"]![0]!["name"] = "B\u202Eug";
+        first["assignee"]!["name"] = "Sam\u202E Lee";
+        return queue.ToJsonString();
+    }
+
+    [Fact]
     public async Task Initial_non_404_load_error_shows_error_without_disconnected_card()
     {
         var f = new ProjectsFixture();
@@ -199,5 +259,61 @@ public sealed class ProjectsTriageTests
         await page.Triage.Act(page.Triage.Rows[0], "decline", Token);
 
         Assert.Equal([1, 0], removed);
+    }
+
+    [Fact]
+    public async Task Triage_queue_contract_deserializes_null_label_color_and_nullable_fields()
+    {
+        const string ServerJson =
+            """{"connected":true,"viewer":{"id":"usr-joi","name":"Joi"},"writeEnabled":false,"feed":{"state":"ok","lastSyncedAt":"2026-12-21T17:00:00Z","code":null,"reread":null},"onCall":{"enabled":false,"configured":false,"assigneeId":"usr-joi","assigneeName":"Joi","bugLabelId":null,"workflowSlug":"bug-to-pr","destinationSummary":"Ask owner (multiple repos)","lastBaselineAt":null},"items":[{"key":"FRN-8991","record":"linear:issue/11111111-2222-4333-8444-555555555555","url":null,"title":"Billing webhook stalls on empty payload","team":{"id":"team-frn","key":"FRN"},"state":{"id":"st-triage","name":"Triage","type":"triage"},"priority":2,"assignee":null,"project":null,"cycle":null,"labels":[{"id":"lbl-1","name":"lbl-1","color":null}],"updatedAt":"2026-12-21T16:45:00Z","link":null,"pr":null}],"snoozedCount":0}""";
+
+        var options = AwJson.CreateOptions(SindriUiJsonContext.Default);
+        var queue = AwJson.Deserialize<LinearTriageQueue>(Encoding.UTF8.GetBytes(ServerJson), options);
+
+        Assert.True(queue.IsSuccess);
+        var item = Assert.Single(queue.Value.Items);
+        Assert.Null(item.Url);
+        Assert.Null(item.Assignee);
+        Assert.Null(item.Project);
+        Assert.Null(item.Cycle);
+        Assert.Null(item.Link);
+        Assert.Null(item.Pr);
+        var label = Assert.Single(item.Labels);
+        Assert.Null(label.Color);
+
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, ServerJson);
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        Assert.Equal(string.Empty, page.Triage.Error);
+        Assert.True(page.Triage.ShowRows);
+        var row = Assert.Single(page.Triage.Rows);
+        Assert.Equal("FRN-8991", row.Key);
+        Assert.Equal("lbl-1", row.LabelsText);
+        Assert.Equal("Unassigned", row.AssigneeText);
+    }
+
+    [Fact]
+    public async Task Send_to_board_action_dispatches_send_to_board_removes_row_and_shows_notice()
+    {
+        var f = new ProjectsFixture();
+        f.Server.LinearTriageAnswer = new RouteAnswer(HttpStatusCode.OK, PopulatedTriageJson);
+        var page = await f.Shown(Token);
+        page.SetView(ProjectView.Triage);
+
+        var first = page.Triage.Rows[0];
+        Assert.Equal("→ Triage board", first.SendToBoardText);
+        Assert.Equal("Send SPL-301 to Triage board", first.SendToBoardName);
+
+        await page.Triage.Act(first, "send_to_board", Token);
+
+        var (key, body) = Assert.Single(f.Server.LinearTriageActions);
+        Assert.Equal(("SPL-301", "send_to_board"), (key, body.Action));
+        Assert.True(Guid.TryParse(body.ClientId, out _));
+        Assert.Equal("Added SPL-301 to Triage board (To Do)", page.Triage.Notice);
+        var remaining = Assert.Single(page.Triage.Rows);
+        Assert.Equal("SPL-302", remaining.Key);
+        Assert.Equal(1, page.Tabs.Single(t => t.View == ProjectView.Triage).Count);
     }
 }

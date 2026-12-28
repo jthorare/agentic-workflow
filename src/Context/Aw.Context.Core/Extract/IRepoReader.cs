@@ -80,4 +80,25 @@ public interface IRepoReader
 
         return Kernel.Results.Success<IReadOnlyList<RepoFile>>(files);
     }
+
+    /// <summary>Reads many files one at a time and hands over the start of each, so the files never have to fit in memory together. Readers without bulk access use the same single-file reads.</summary>
+    /// <param name="repo">The checkout.</param>
+    /// <param name="commit">The pinned commit.</param>
+    /// <param name="paths">Paths to read.</param>
+    /// <param name="take">Gets the files, and how much of each it wants.</param>
+    /// <param name="cancellationToken">Cancels the read; the files already handed over stay so.</param>
+    /// <returns>Success when every path was handed over, or why the reading stopped; the paths before that were handed over.</returns>
+    public async ValueTask<Result<Unit>> ReadEach(ContextRepo repo, string commit, IReadOnlyList<string> paths, FileTake take, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(take);
+        foreach (var path in paths)
+        {
+            var text = await Read(repo, commit, path, cancellationToken).ConfigureAwait(false);
+            take.Take(path, text.IsError ? null : text.Value.Length > take.MaxChars ? text.Value[..take.MaxChars] : text.Value);
+        }
+
+        return Unit.Value;
+    }
 }

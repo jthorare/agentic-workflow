@@ -53,6 +53,31 @@ public sealed class GateModeTests
         Assert.Equal(ScopePlanner.Plan(changed, bare), ScopePlanner.Plan(changed, local), StringComparer.Ordinal);
     }
 
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(""","gate":{"mode":"ci"}""", "required", true)]
+    [InlineData(""","gate":{"mode":"ci","checks":"all"}""", "all", true)]
+    [InlineData(""","gate":{"mode":"ci","requireApproval":false}""", "required", false)]
+    public async Task The_checks_and_the_approval_default_to_required_and_needed(string gate, string checks, bool approval)
+    {
+        var loaded = await LoadGate(gate);
+
+        Assert.Equal((checks, approval), (loaded.Checks, loaded.RequireApproval));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task An_unknown_checks_value_is_refused_at_load()
+    {
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "team.json");
+        var config = new FileMetaConfig(path, AwJson.CreateOptions(MetaJsonContext.Default));
+        await File.WriteAllTextAsync(path, Head + ""","gate":{"mode":"ci","checks":"any"}}""", TestContext.Current.CancellationToken);
+
+        var loaded = await config.Load(CancellationToken.None);
+
+        Assert.True(loaded.IsError);
+        Assert.Contains("gate.checks", loaded.Error.Message, StringComparison.Ordinal);
+    }
+
     private static async Task<GateConfig> LoadGate(string gate)
     {
         using var dir = new TempDirectory();

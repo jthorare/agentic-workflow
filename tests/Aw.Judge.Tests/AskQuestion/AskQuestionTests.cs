@@ -55,7 +55,7 @@ public sealed class AskQuestionTests
         var result = await _harness.Ask(new AskQuestionRequest("wake-gate", Progress), Cli().Decides("batch", 0.9));
 
         var decided = Assert.IsType<DecidedOutcome>(result.Value.Outcome);
-        Assert.Equal(("send", "fallback-after-undecided"), (decided.Decision, decided.ReasonCode));
+        Assert.Equal(("batch", "fallback-after-undecided"), (decided.Decision, decided.ReasonCode));
     }
 
     [Fact]

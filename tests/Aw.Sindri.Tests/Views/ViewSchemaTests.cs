@@ -6,6 +6,6 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewSchemaTests
 {
     [Fact, Trait("Lane", "unit")]
-    public void Version_is_48() =>
-        Assert.Equal(48, ViewSchema.Version);   // the inbox-triage view (views.db 0021, Boards PR 7); the board-bindings view and BoardRow.AutoMove (views.db 0020, issue 5248); the launch row carries the last turn end its skill session needed the owner at (#4966); the board-card-history view, and the board-cards row carries its source, open link conflicts and last reopen (views.db 0019, issue 5247)
+    public void Version_is_64() =>
+        Assert.Equal(64, ViewSchema.Version);   // the needs-you kind gains agent-asks and its subject gains card (#6878); 63: the board-cards row holds where the card stands in its column's skills (#6774); 62: the board-cards row carries the agent chosen for the card (#6916); 61: the binding row carries the skills of a column (#6774); 60: the launch row names the launch a wake continued (#6752); 59: the needs-you kind gains agent-back (#6571); 58: the launch row carries the folder the session opened in, so resume starts there (#6425); the launch row's step carries its for_each item (#6368); the needs-you row's highRisk field (issue 5561); it carries a workflow question's choices, whether it takes text and which question it shows (#5869)
 }

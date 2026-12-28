@@ -190,6 +190,8 @@ public sealed class BoardToolsTests
         Assert.Equal("""<untrusted source="sindri:board">acme/api#77</untrusted>""", sharedWork.StructuredContent!.Value.GetProperty("card").GetProperty("primaryPr").GetString());
 
         // Rebuilding views refuse board_card_upsert with pr immediately with SND-API-010 (not SND-API-011)
+        // The pump would finish the rebuild before the call arrives: nothing else runs the projector once it is stopped
+        await world.StopPump();
         world.Host.App.Services.GetRequiredService<IProjectorControl>().RequestRebuild();
         var rebuildingUpsert = await mcp.Call("board_card_upsert", $$"""{"board":"{{board2Id}}","title":"During rebuild","localKey":"rebuild-1","pr":"acme/api#88"}""", ct);
         Assert.Equal(SindriErrors.ViewsRebuilding.Code, Code(rebuildingUpsert));

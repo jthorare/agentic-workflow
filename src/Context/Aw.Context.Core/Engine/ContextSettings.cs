@@ -55,6 +55,11 @@ public sealed partial record ContextSettings
     /// <summary>The checked 'context.sources.linear' entry for the native Linear adapter (S-6), or null when the profile names no Linear token.</summary>
     public LinearSettings? Linear { get; init; }
 
+    /// <summary>The settings the Linear feeds are built from: <see cref="Linear"/> when a repo is in scope, else null. The one rule for whether a Linear feed exists.</summary>
+    /// <param name="repos">How many repos are in scope.</param>
+    /// <returns>The settings, or null for no Linear feed.</returns>
+    public LinearSettings? LinearFeeds(int repos) => repos > 0 ? Linear : null;
+
     /// <summary>'context.index' (owned index spec §5.5, §5.6, §6, §8): the window, the chunk ceiling, retention, the dense floors and the Onyx leftover acknowledgement.</summary>
     public ContextIndexSettings Index { get; init; } = new();
 

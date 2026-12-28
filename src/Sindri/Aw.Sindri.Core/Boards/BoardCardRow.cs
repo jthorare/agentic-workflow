@@ -27,4 +27,36 @@ public sealed record BoardCardRow(
     /// <summary>Whether the card was archived (settled after its PR merged); filtered out of active board views while kept for revert-reopen.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Archived { get; init; }
+
+    /// <summary>Whether the owner took the card off the board by hand: automation and Linear sync leave it alone until it is restored. Implies <see cref="Archived"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Removed { get; init; }
+
+    /// <summary>Why Auto-move left the card where it is (issue 5567); gone with the card's next move, hands-off change or reopen.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardCardAutoMove? AutoMove { get; init; }
+
+    /// <summary>The agent a person chose for the card's new conversations (issue 6916), or null for Claude Code.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Agent { get; init; }
+
+    /// <summary>The person's notes on the card, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Notes { get; init; }
+
+    /// <summary>The priority word, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Priority { get; init; }
+
+    /// <summary>The due date as typed, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Due { get; init; }
+
+    /// <summary>The labels as typed, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Labels { get; init; }
+
+    /// <summary>Gets where the card stands in its column's skills, as of the last stay a skill was sent for.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ColumnSequence? ColumnRun { get; init; }
 }

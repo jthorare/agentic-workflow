@@ -11,10 +11,10 @@ public interface ILinearSideFacts
     /// <summary>Reads a team's pickers.</summary>
     /// <param name="team">The team's key.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The lists; a picked team never synced answers null ids, name and sync time and empty lists. Null when Context holds nothing for the team in this scope (it isn't a picked team). Context's error otherwise (SND-CONTEXT-020 for a session).</returns>
+    /// <returns>The lists; a picked team never synced answers null ids, name and sync time and empty lists. Null when Context holds nothing for the team in this scope (it isn't a picked team). Context's error otherwise (SND-CONTEXT-020 for a session while sessions are off).</returns>
     public ValueTask<Result<LinearLookupsResponse?>> Lookups(string team, CancellationToken cancellationToken);
 
-    /// <summary>Reads a team's pickers for a write: under the scope a write runs under (the owner's, once the caller's own check passed), so a session that may write isn't turned away by the pickers' owner-only read.</summary>
+    /// <summary>Reads a team's pickers for a write: under the scope a write runs under (the owner's, once the caller's own check passed), so the write's own checks decide, not the reader's.</summary>
     /// <param name="team">The team's key.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>As <see cref="Lookups"/>; the caller's refusal (SND-CONTEXT-020, 021, 003) when a session may not write at all.</returns>
@@ -28,6 +28,6 @@ public interface ILinearSideFacts
     /// <summary>Reads what changed for the owner after an instant.</summary>
     /// <param name="after">Only changes after this instant count.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The changes, oldest first; null when the owner's Linear user isn't known yet. Context's error otherwise (SND-CONTEXT-020 for a session).</returns>
+    /// <returns>The changes, oldest first; null when the owner's Linear user isn't known yet. Context's error otherwise (SND-CONTEXT-020 for a session while sessions are off).</returns>
     public ValueTask<Result<IReadOnlyList<LinearSinceItem>?>> Since(DateTimeOffset after, CancellationToken cancellationToken);
 }

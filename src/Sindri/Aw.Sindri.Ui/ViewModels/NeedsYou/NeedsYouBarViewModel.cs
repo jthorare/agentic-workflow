@@ -93,7 +93,7 @@ internal sealed partial class NeedsYouBarViewModel : ObservableObject
     private BarKind Kind => _row is null ? BarKind.None : NeedsYouGrouping.KindOf(_row.Entry) switch
     {
         NeedsYouGroupKind.Decisions => BarKind.Decision,
-        NeedsYouGroupKind.Settings or NeedsYouGroupKind.Failures or NeedsYouGroupKind.Other => BarKind.None,
+        NeedsYouGroupKind.Settings or NeedsYouGroupKind.Failures or NeedsYouGroupKind.FailedRuns or NeedsYouGroupKind.Other => BarKind.None,
         _ => throw new InvalidOperationException("a group the app doesn't know"),
     };
 

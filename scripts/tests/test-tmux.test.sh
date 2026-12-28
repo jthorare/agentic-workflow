@@ -52,11 +52,19 @@ EOF
 chmod +x "$W/fake/tmux"
 OUT="$(PATH="$W/fake:$PATH" bash -c '. "'"$HELPER"'"; echo "sourced rc=$?"' 2>&1)"
 check "a socket outside the temp dir: refused with rc 2" "$(grep -c 'does not resolve inside' <<< "$OUT"):$(grep -c 'sourced rc=2' <<< "$OUT")" "1:1"
-check "the refusal killed only the marker session, never the server" "$(grep -c 'kill-session -t awtest-guard' "$W/fake-calls"):$(grep -c 'kill-server' "$W/fake-calls" | tr -d '\n')" "1:0"
+check "the refusal killed only the marker session, never the server" "$(grep -c 'kill-session -t awtest-guard' "$W/fake-calls"):$(grep -c 'kill-server' "$W/fake-calls" | tr -d '\n')" "1:0"  # tmux-isolation: ok (counts the word in a log)
 : > "$W/fake-calls"
 
+# 3b. Every call reaches the real tmux with -S and the full socket path, never with a name (#7062).
+mkdir -p "$W/log"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> %q\nexec %q "$@"\n' "$W/log-calls" "$(type -P tmux)" > "$W/log/tmux"; chmod +x "$W/log/tmux"
+OUT="$(PATH="$W/log:$PATH" bash -c '. "'"$HELPER"'" || exit 2; ttmux new-session -d -s a "sleep 30"; tmux -f /dev/null -L other new-session -d -s b "sleep 30"
+  echo "a=$(tmux list-sessions -F "#S")"; echo "b=$(tmux -L other list-sessions -F "#S")"; tmux -L other kill-server' 2>&1)"  # tmux-isolation: ok (the helper's shim gives the full path)
+check "a name after -f still picks its own private server" "$(tr '\n' ' ' <<< "$OUT")" "a=a b=b "
+check "no call names a server by -L" "$(grep -cE '(^| )-L ' "$W/log-calls" | tr -d '\n'):$(grep -vcE '(^| )-S /[^ ]*/tmux/tmux-[0-9]+/[a-z0-9-]+ ' "$W/log-calls" | tr -d '\n')" "0:0"
+
 # 4. A preset socket name is kept; 'default' and odd names are refused.
-OUT="$(AW_TEST_TMUX=t1 bash -c '. "'"$HELPER"'" || exit 2; echo "name=$AW_TEST_TMUX"; ttmux display-message -p -t awtest-guard "x" > /dev/null 2>&1; echo "path=$(ttmux new-session -d -s q \; display-message -p "#{socket_path}")"' 2>&1)"
+OUT="$(AW_TEST_TMUX=t1 bash -c '. "'"$HELPER"'" || exit 2; echo "name=$AW_TEST_TMUX"; ttmux display-message -p -t awtest-guard "x" > /dev/null 2>&1; echo "path=$(ttmux new-session -d -s q "sleep 30" \; display-message -p "#{socket_path}")"' 2>&1)"
 check "a preset name (the team under test) is kept" "$(grep -c '^name=t1$' <<< "$OUT"):$(grep -cE '^path=.*/tmp\..*/tmux/tmux-[0-9]+/t1$' <<< "$OUT")" "1:1"
 OUT="$(AW_TEST_TMUX=default bash -c '. "'"$HELPER"'"; echo "rc=$?"' 2>&1)"; check "the name 'default' is refused" "$(grep -c '^rc=2$' <<< "$OUT")" "1"
 OUT="$(AW_TEST_TMUX='A b' bash -c '. "'"$HELPER"'"; echo "rc=$?"' 2>&1)"; check "an odd name is refused" "$(grep -c '^rc=2$' <<< "$OUT")" "1"
@@ -64,4 +72,19 @@ OUT="$(AW_TEST_TMUX='A b' bash -c '. "'"$HELPER"'"; echo "rc=$?"' 2>&1)"; check 
 # 5. ttmux_cleanup stops the server it started.
 OUT="$(bash -c '. "'"$HELPER"'" || exit 2; ttmux new-session -d -s keep "sleep 30"; d="$AW_TEST_TMUX_DIR"; ttmux_cleanup; echo "dir=$(test -e "$d" && echo present || echo gone)"; echo "server=$(ttmux list-sessions 2>&1 | grep -c "no server\|No such file\|error connecting")"' 2>&1)"
 check "ttmux_cleanup removes the temp dir and stops the server" "$(grep -c '^dir=gone$' <<< "$OUT"):$(grep -c '^server=1$' <<< "$OUT")" "1:1"
+
+# 6. The guard's server has ended when the helper returns. tmux ends a server that lost its last session after the kill-session client has
+# returned, and a new-session in that gap reaches the dying server and makes no session (1 of 240 runs under load, #5600). This tmux makes
+# the gap 0.5 s.
+mkdir -p "$W/slow"
+cat > "$W/slow/tmux" <<EOF
+#!/usr/bin/env bash
+case "\$*" in
+  *"kill-session -t awtest-guard"*) "$(type -P tmux)" -S "\$2" display-message -p '#{pid}' > "$W/guard-pid"; (sleep 0.5; exec "$(type -P tmux)" "\$@") > /dev/null 2>&1 & exit 0 ;;
+esac
+exec "$(type -P tmux)" "\$@"
+EOF
+chmod +x "$W/slow/tmux"
+OUT="$(PATH="$W/slow:$PATH" bash -c '. "'"$HELPER"'" || exit 2; kill -0 "$(cat "'"$W"'/guard-pid")" 2> /dev/null && echo server=running || echo server=ended' 2>&1)"
+check "the guard's server has ended when the helper returns" "$OUT" "server=ended"
 exit "$fail"

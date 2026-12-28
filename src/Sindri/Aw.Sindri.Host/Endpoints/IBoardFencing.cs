@@ -1,4 +1,6 @@
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Endpoints;
 
@@ -10,10 +12,20 @@ internal interface IBoardFencing
     /// <returns>The JSON answer with board and card names, PR titles and authors, issue keys and PR refs fenced.</returns>
     public IResult Boards(GetBoardsResponse boards);
 
+    /// <summary>A board's numbers as a fenced caller reads them.</summary>
+    /// <param name="numbers">The numbers.</param>
+    /// <returns>The JSON answer with the board's name, card titles and step names fenced.</returns>
+    public IResult Numbers(GetBoardNumbersResponse numbers);
+
     /// <summary>One card's answer as a fenced caller reads it.</summary>
     /// <param name="card">The card answer.</param>
     /// <returns>The JSON answer with the card's title, issue key, reopen reason and conflict notes, and each link's and history line's text, fenced.</returns>
     public IResult Card(GetBoardCardResponse card);
+
+    /// <summary>A card's seat as a fenced caller reads it.</summary>
+    /// <param name="seat">The seat answer.</param>
+    /// <returns>The JSON answer with waiting messages, terminal output, question choices, refusal detail and recovery lines fenced.</returns>
+    public IResult Seat(CardAgentSeat seat);
 
     /// <summary>A created board's answer as a fenced caller reads it.</summary>
     /// <param name="board">The created board answer.</param>
@@ -49,4 +61,14 @@ internal interface IBoardFencing
     /// <param name="settings">The board settings write answer.</param>
     /// <returns>The JSON answer with the board's name fenced.</returns>
     public IResult BoardSettings(BoardSettingsResponse settings);
+
+    /// <summary>A board archive/restore write answer as a fenced caller reads it.</summary>
+    /// <param name="archived">The board archive write answer.</param>
+    /// <returns>The JSON answer with the board's name fenced.</returns>
+    public IResult BoardArchived(ArchiveBoardResponse archived);
+
+    /// <summary>A card-agent question to the home Mate and its answer as a fenced caller reads them (issue 6109).</summary>
+    /// <param name="ask">The ask view.</param>
+    /// <returns>The JSON answer with question and answer fenced.</returns>
+    public IResult MateAsk(MateAskView ask);
 }

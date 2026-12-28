@@ -16,7 +16,6 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
@@ -32,7 +31,7 @@ namespace Aw.Sindri.Tests.Boards;
 /// idempotent sync via IContextEngine.IssueList, hands-off and PR-link preservation, scheduled service, workflow block,
 /// HTTP route with session fencing, and session attribution.
 /// </summary>
-public sealed class BoardLinearProjectSyncTests
+public sealed partial class BoardLinearProjectSyncTests
 {
     private const string ProjectUuid = "11111111-1111-4111-8111-111111111111";
     private const string ProjectKey = "linear:project/" + ProjectUuid;
@@ -61,17 +60,15 @@ public sealed class BoardLinearProjectSyncTests
         Assert.Equal(ProjectKey, made.Board.ProjectKey);
 
         var allAfterCreate = await h.AllCards();
-        Assert.Equal(3, allAfterCreate.Count);
+        Assert.Equal(2, allAfterCreate.Count);
         var cardA = Assert.Single(allAfterCreate, c => c.IssueKey == "ENG-1");
         var cardB = Assert.Single(allAfterCreate, c => c.IssueKey == "ENG-2");
-        var cardC = Assert.Single(allAfterCreate, c => c.IssueKey == "ENG-3");
         Assert.Equal(("Backlog", BoardCardIds.For(made.Board.Id, BoardCardIds.Linear(IssueA, "acme")!)), (cardA.Column, cardA.Id));
         Assert.Equal(("In Progress", "acme"), (cardB.Column, cardB.Source?.Workspace));
-        Assert.Equal("Done", cardC.Column);
 
         var second = (await sync.SyncBoard(made.Board, Token)).Value;
         Assert.Equal((0, 0, 4, 4), (second.Added, second.Updated, second.Skipped, second.Total));
-        Assert.Equal(3, (await h.AllCards()).Count);
+        Assert.Equal(2, (await h.AllCards()).Count);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -211,10 +208,10 @@ public sealed class BoardLinearProjectSyncTests
         Assert.Equal("session:launch:" + Launch, addedEvent.Envelope.Actor);
     }
 
-    private static (CreateBoardService Create, BoardLinearProjectSync Sync, BoardCards Cards) Wiring(BoardCardsHarness h, FakeContextEngine engine)
+    private static (CreateBoardService Create, BoardLinearProjectSync Sync, BoardCards Cards) Wiring(BoardCardsHarness h, FakeContextEngine engine, ICardAutomationGate? gate = null)
     {
         var cards = h.Cards();
-        var sync = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, engine, cards, h.Gate(), h.Boards.Slice.Callers);
+        var sync = new BoardLinearProjectSync(h.Boards.Views.Views, h.Boards.Slice.Profiles, engine, cards, gate ?? h.Gate(), h.Boards.Slice.Callers);
         var repos = new BoardRepos(h.Boards.Slice.Profiles, h.Boards.Tree, h.Boards.Slice.Clock, h.Boards.Seen);
         var writer = new BoardWriter(h.Boards.Slice.Store, h.Boards.Slice.Held, h.Boards.Slice.Events);
         var create = new CreateBoardService(h.Boards.Views.Views, repos, writer, new PassThroughScrubber(), h.Boards.Slice.Callers, h.Boards.Slice.Ids, sync);
@@ -256,6 +253,9 @@ public sealed class BoardLinearProjectSyncTests
             ValueTask.FromResult(Results.Success(create(board)));
 
         public ValueTask<Result<BoardCardMade>> UpsertCard(BoardCardToUpsert card, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public ValueTask<Result<BoardCardLinkedResult>> LinkCard(BoardCardToLink link, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 }

@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.Views.Agents;
 
-#pragma warning disable MA0182 // why: ShellWindow.axaml places it in a Deferred template, which the analyzer cannot see
+#pragma warning disable MA0182 // why: ShellView.axaml places it in a Deferred template, which the analyzer cannot see
 /// <summary>The Agents page: a title click opens the sheet, focus arriving selects the row, the filters narrow the list, and a key or a re-read can ask for focus.</summary>
 internal sealed partial class AgentsPage : UserControl
 {
@@ -27,6 +27,7 @@ internal sealed partial class AgentsPage : UserControl
         TerminalPanel.PaneKeyPressed += (_, e) => _ = Page?.SendPaneKey(e.Name, e.Text);
         TerminalPanel.PanePasted += (_, e) => _ = Page?.SendPanePaste(e.Text, e.TargetKey);
         TerminalPanel.PaneScrollRequested += (_, e) => _ = Page?.ScrollPane(e.Pages);
+        TerminalPanel.PaneWheelScrolled += (_, e) => _ = Page?.ScrollPaneWheel(e.Lines, e.Column, e.Row);
         TerminalPanel.PaneFitChanged += OnPaneFit;
         TerminalPanel.PaneAttentionChanged += (_, e) => _ = Page?.AttendPane(e.Attention);
         _fitDebounce.Tick += OnFitDebounced;
@@ -97,6 +98,7 @@ internal sealed partial class AgentsPage : UserControl
     {
         var open = Page?.IsTerminalOpen == true;
         _tick.IsEnabled = open;
+        AgentsListColumn.Classes.Set("pane-open", open);
         var narrow = Bounds.Width < NarrowBelow;
         AgentsSplit.ColumnDefinitions[0].Width = open ? new GridLength(narrow ? 56 : 360) : new GridLength(1, GridUnitType.Star);
         AgentsSplit.ColumnDefinitions[1].Width = open ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
@@ -133,6 +135,8 @@ internal sealed partial class AgentsPage : UserControl
 
     // Under 640 px only Status, Agent and For stay: the page tells the rows, and the head's columns follow.
     private void OnSized(object? sender, SizeChangedEventArgs e) => Split();
+
+    private void OnStartAgent(object? sender, RoutedEventArgs e) => Page?.RequestNewAgent();
 
     private void OnClearFilters(object? sender, RoutedEventArgs e)
     {

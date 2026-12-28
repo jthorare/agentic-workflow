@@ -8,4 +8,7 @@ public sealed record FileCluster(ClusterId Id, IReadOnlyList<string> Files, doub
 {
     /// <summary>The name the build gives the cluster when no model names it (derived from its path), or null when the source has none. The Jev pick offers it as the safe last candidate (spec §6.1 step 2).</summary>
     public string? FileName { get; init; }
+
+    /// <summary>The names a model already gave this cluster, best first; a labeler then asks only the pick about it. Empty for a cluster that still needs naming.</summary>
+    public IReadOnlyList<string> Candidates { get; init; } = [];
 }

@@ -39,7 +39,7 @@ sign-off first.
    Each asks for the token once (not shown), checks it **and** every listed repo, channel or team before saving anything, then
    stores it in the OS keychain (service `sindri-index`, account `github`, `slack` or `linear`; an owner-only file under
    `$AW_SINDRI_HOME/secrets/` when there is no keychain) and writes the pointer into the profile's `token` key. A wrong
-   scope fails here, not hours into a sync. It is the human's verb: an agent session is refused with `SND-AUTH-002`.
+   scope fails here, not hours into a sync.
 
 3. **Nothing to approve:** the sources and the token pointers are profile changes, and a valid change applies on save.
 
@@ -51,7 +51,8 @@ sign-off first.
    ```
 
 The app's setup page has the same order: approve the profile, then the **Connect your sources** step, which is done when
-every GitHub and Slack source the profile names has its token.
+every GitHub and Slack source the profile names has its token. An account connected on the Connections page also
+finishes the step, though nothing is synced from it until the profile names its repos or channels.
 
 ## The tokens
 
@@ -78,6 +79,10 @@ github   usable, filling older history · last sync 14:05
 slack    complete · last sync 14:05
 linear   last sync failed: SND-INDEX-009 (…) · last sync 13:40
 ```
+
+A connected GitHub connection is a token too, a `gh` login included. A connection is used for its own host only: with
+`context.sources.github.host` set to another host, only `context.sources.github.token` is used. When the profile names repos and no token is found,
+the `github` row stays in `index status`. After its first sync it shows `SND-INDEX-009` with what to do.
 
 A record is searchable by its words as soon as its page is stored. Search by meaning needs its vectors, which a separate,
 resumable embed job makes with the local Ollama model (`$SINDRI index embed`, `index embed pause|resume`). While vectors

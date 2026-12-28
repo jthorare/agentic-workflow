@@ -19,7 +19,7 @@ namespace Aw.Context.Features.CleanMap;
 /// overrides dropped, model proposals at or above <see cref="CleanupPolicy.KeepAt"/> accepted, and the weaker ones judged by a model through
 /// <see cref="IModelPort"/> (keep: accept, remove: reject). What is sent is scrubbed, with labels and paths inside the untrusted fence; answers are untrusted
 /// too, so only ids that were asked count. Whatever the agent didn't judge (no model, over the token cap, an answer that didn't parse) is rejected.
-/// Decisions go through <see cref="ReviewPlanner"/> like any review. A session is refused (SND-CONTEXT-020).
+/// Decisions go through <see cref="ReviewPlanner"/> like any review. A session may run it (owner q93).
 /// </summary>
 internal sealed class CleanMapService(IGraphStore store, IScrubberFactory scrubbers, IModelPort model, ICurrentUser user, TimeProvider clock) : IService<CleanMapRequest, CleanupReport>
 {

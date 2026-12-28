@@ -25,7 +25,8 @@ public sealed class ProcessToolRunnerTests
         {
             var run = _runner.Run("pwd", [], TimeSpan.FromSeconds(5), new ToolRunOptions(WorkingDirectory: directory), TestContext.Current.CancellationToken);
 
-            Assert.Equal(Path.GetFullPath(directory), run.Output.Trim());
+            var real = OperatingSystem.IsMacOS() && directory.StartsWith("/var/", StringComparison.Ordinal) ? "/private" + directory : directory;   // pwd names the real path
+            Assert.Equal(Path.GetFullPath(real), run.Output.Trim());
         }
         finally
         {

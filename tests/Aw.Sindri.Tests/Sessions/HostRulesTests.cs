@@ -36,7 +36,7 @@ public sealed class HostRulesTests
         var host = Detect(TmuxSources(), table[2], table);
 
         Assert.Equal(("tmux", "tmux · kitty"), (host.Kind, host.Label));
-        Assert.Equal(new TmuxFacts(Socket, "other", "api", "%0") { AttachedClients = 1 }, host.Tmux);
+        Assert.Equal(new TmuxFacts(Socket, "other", "api", "%0") { AttachedClients = 1, ServerPid = 400 }, host.Tmux);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -147,5 +147,48 @@ public sealed class HostRulesTests
         Assert.Equal([11], HostChain.Ancestors(new Dictionary<int, ProcessEntry> { [10] = a, [11] = b }, a).Select(static p => p.Pid));
         Assert.Empty(HostChain.Ancestors(new Dictionary<int, ProcessEntry> { [10] = a }, a));
         Assert.Equal(HostChain.MaxSteps, HostChain.Ancestors(long_, long_[1]).Count);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("tmux", "tmux", null)]
+    [InlineData("tmux", "/opt/homebrew/bin/tmux", "/opt/homebrew/bin/tmux")]
+    [InlineData("tmux", null, null)]
+    public void HostRules_finds_a_macos_tmux_server_named_tmux(string comm, string? argv0, string? exe)
+    {
+        var server = Proc(400, 1, comm, argv0: argv0, exe: exe, tty: 0);
+        var table = new[]
+        {
+            server, Proc(410, 400, "zsh"), Proc(411, 410, "claude"),
+            Proc(300, 1, "kitty"), Proc(305, 300, "zsh"), Proc(301, 305, "tmux", argv0: "tmux", tty: 34817),
+        };
+        var sources = TmuxSources(session: "snd-LCH-1");
+
+        var host = Detect(sources, table[2], table);
+
+        Assert.Equal(("tmux", "tmux · kitty"), (host.Kind, host.Label));
+        Assert.Equal(new TmuxFacts(Socket, "other", "snd-LCH-1", "%0") { AttachedClients = 1, ServerPid = 400 }, host.Tmux);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void HostChain_does_not_classify_a_tmux_client_or_tmux_prefixed_process_as_a_tmux_server()
+    {
+        var clientWithTmuxExe = Proc(500, 1, "tmux: client", argv0: "tmux: client", exe: "/usr/bin/tmux");
+        var helper = Proc(501, 1, "tmux-resurrect", argv0: "tmux-resurrect");
+        var macServer = Proc(502, 1, "tmux", argv0: "tmux", tty: 0);
+
+        Assert.Null(HostChain.Classify([clientWithTmuxExe], [], allowTmux: true));
+        Assert.Null(HostChain.Classify([helper], [], allowTmux: true));
+        Assert.Null(HostChain.Classify([macServer], [], allowTmux: false));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_pane_that_only_the_record_names_carries_the_server_of_the_process_chain()
+    {
+        ProcessEntry[] table = [Proc(400, 1, "tmux: server"), Proc(410, 400, "claude", argv0: "claude")];
+        var sources = new FakeHostSources { Sockets = { [400] = "/tmp/tmux-1000/default" } };
+
+        var host = HostRules.Detect(new HostQuery(table.ToDictionary(static p => p.Pid), table[1], new Dictionary<string, string>(StringComparer.Ordinal)) { RecordTmux = "work:@0.%0" }, sources);
+
+        Assert.Equal(("%0", 400), (host.Tmux?.Pane, host.Tmux?.ServerPid));
     }
 }

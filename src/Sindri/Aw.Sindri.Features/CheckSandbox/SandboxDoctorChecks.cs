@@ -25,12 +25,68 @@ internal sealed class SandboxDoctorChecks(ISandboxChecks checks, ISandbox sandbo
 
     public async ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken)
     {
-        var started = clock.GetTimestamp();
-        var report = await checks.Run(cancellationToken).ConfigureAwait(false);
         var profile = await approved.Latest(cancellationToken).ConfigureAwait(false);
         var settings = profile.IsSuccess ? profile.Value?.Profile.Sandbox : null;
+        var globalOff = settings?.Mode == SandboxMode.Off;
+        var enforcedRepos = ReposInMode(settings, SandboxMode.Enforce);
+        var offRepos = ReposInMode(settings, SandboxMode.Off);
+
+        if (globalOff && enforcedRepos.Count == 0)
+        {
+            return
+            [
+                new DoctorCheck("sandbox", CheckState.Warn, "sandbox off (sandbox.mode: off); Steps run unconfined in their worktrees", Fix: null),
+                Limits(settings),
+                Hooks(),
+                Inner(settings),
+            ];
+        }
+
+        // why: the checks take about 20 s (#6288). With every repo off only the mechanism is probed: code nodes and launches outside the profile still use it. Check again runs them all.
+        if (AllOff(settings, profile.IsSuccess ? profile.Value?.Profile.Repos : null))
+        {
+            return
+            [
+                Mechanism(),
+                .. ModeRow(globalOff, enforcedRepos, offRepos),
+                Limits(settings),
+                Hooks(),
+                Inner(settings),
+            ];
+        }
+
+        var started = clock.GetTimestamp();
+        var report = await checks.Run(cancellationToken).ConfigureAwait(false);
         // why: sessions the human opens are sandboxed only when the sandbox works, so the row follows the ready line (a blocked or unsupported box says nothing about them).
-        return [.. Probe(report, started), Limits(settings), Hooks(), Inner(settings), .. Attended(report)];
+        return [.. Probe(report, started), .. ModeRow(globalOff, enforcedRepos, offRepos), Limits(settings), Hooks(), Inner(settings), .. Attended(report)];
+    }
+
+    private DoctorCheck Mechanism()
+    {
+        var probe = sandbox.Probe();
+        return probe.IsSuccess
+            ? new DoctorCheck("sandbox", CheckState.Ok, $"sandbox checks not run: off for every repo of the profile (Code steps still use {probe.Value.Detail ?? "it"})", Fix: null)
+            : Row(SandboxBlockerLine.From(SandboxBlocker.Of(probe.Error)));
+    }
+
+    private static bool AllOff(SandboxSettings? settings, IReadOnlyList<RepoEntry>? repos) =>
+        repos is { Count: > 0 } && repos.All(r => SandboxModeResolver.For(settings, r.Name) == SandboxMode.Off);
+
+    private static List<string> ReposInMode(SandboxSettings? settings, SandboxMode mode) =>
+        settings?.Repos is { Count: > 0 } repos
+            ? [.. repos.Where(r => r.Value.Mode == mode).Select(static r => r.Key).Order(StringComparer.Ordinal)]
+            : [];
+
+    private static IEnumerable<DoctorCheck> ModeRow(bool globalOff, List<string> enforcedRepos, List<string> offRepos)
+    {
+        if (globalOff && enforcedRepos.Count > 0)
+        {
+            return [new DoctorCheck("sandbox:mode", CheckState.Warn, $"sandbox off globally (sandbox.mode: off); enforced for repos: {string.Join(", ", enforcedRepos)}", Fix: null)];
+        }
+
+        return offRepos.Count > 0
+            ? [new DoctorCheck("sandbox:mode", CheckState.Warn, $"sandbox off for repos: {string.Join(", ", offRepos)} (Steps run unconfined in their worktrees)", Fix: null)]
+            : [];
     }
 
     private IEnumerable<DoctorCheck> Probe(SandboxCheckReport report, long started)
@@ -46,15 +102,14 @@ internal sealed class SandboxDoctorChecks(ISandboxChecks checks, ISandbox sandbo
         return report.Blockers.Select(static b => SandboxBlockerLine.From(b)).Select(Row);
     }
 
-    /// <summary>'3 sessions × 12 GiB = 36 GiB of 62 GiB', or the warning when that is more than the machine has (the heavy wrapper still gates the last slot).</summary>
+    /// <summary>'12 GiB for each agent, of 62 GiB', or the warning when one agent's share is more than the machine has. Agents are not counted, so nothing is multiplied.</summary>
     private DoctorCheck Limits(SandboxSettings? settings)
     {
         var limits = LimitsResolver.Resolve(new LimitsInput(settings?.Limits, AttendedSettings: null, Attended: false, StepTimeout: null, LongMax: null, machine.RamBytes, machine.Cores));
-        var total = limits.Sessions * limits.MemoryMaxBytes;
         var each = Gib(limits.MemoryMaxBytes);
-        return total > machine.RamBytes
-            ? new DoctorCheck("sandbox:limits", CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"{limits.Sessions} × {each} is more than this machine's memory (the heavy wrapper still gates slot {limits.Sessions})"), Fix: null)
-            : new DoctorCheck("sandbox:limits", CheckState.Ok, string.Create(CultureInfo.InvariantCulture, $"{limits.Sessions} sessions × {each} = {Gib(total)} of {Gib(machine.RamBytes)}"), Fix: null);
+        return limits.MemoryMaxBytes > machine.RamBytes
+            ? new DoctorCheck("sandbox:limits", CheckState.Warn, $"{each} for each agent is more than this machine's memory ({Gib(machine.RamBytes)})", "lower sandbox.limits.memory")
+            : new DoctorCheck("sandbox:limits", CheckState.Ok, $"{each} for each agent, of {Gib(machine.RamBytes)}", Fix: null);
     }
 
     /// <summary>Nothing records the hooks-run canary's result yet, so the row says so instead of guessing.</summary>

@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Views.Board;
@@ -10,9 +12,50 @@ namespace Aw.Sindri.Ui.Views.Board;
 /// <summary>The right-side Board Settings &amp; Stage Workflows panel (issue 5524): Auto-move toggle, quick-add column-to-workflow form, and Pause/Resume/Remove controls.</summary>
 internal sealed partial class BoardSettingsPanel : UserControl
 {
+    private Control? _opener;
+
     public BoardSettingsPanel()
     {
         InitializeComponent();
+        BoardSettingsRoot.PropertyChanged += OnShown;
+    }
+
+    // why: Escape reaches the board only from a control inside it, so the open panel takes the focus and gives it back when it goes
+    private void OnShown(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != IsVisibleProperty)
+        {
+            return;
+        }
+
+        if (e.NewValue is true)
+        {
+            _opener = Held;
+            var how = _opener?.Classes.Contains(":focus-visible") == true ? NavigationMethod.Tab : NavigationMethod.Unspecified;
+            Dispatcher.UIThread.Post(() => SettingsCloseButton.Focus(how));
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(ReturnFocus, DispatcherPriority.Loaded);
+        }
+    }
+
+    private Control? Held => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+
+    // A click elsewhere that closed the panel left the focus on what was clicked: that one keeps it.
+    private void ReturnFocus()
+    {
+        var opener = _opener;
+        _opener = null;
+        if (Held is { IsEffectivelyVisible: true } and not TopLevel)
+        {
+            return;
+        }
+
+        var next = opener is { IsEffectivelyVisible: true } && TopLevel.GetTopLevel(opener) is not null
+            ? opener
+            : this.FindAncestorOfType<BoardView>()?.FindControl<Button>("BoardSettingsButton");
+        _ = next?.Focus(NavigationMethod.Tab);
     }
 
     private BoardHubViewModel? Hub => DataContext as BoardHubViewModel;
@@ -21,6 +64,8 @@ internal sealed partial class BoardSettingsPanel : UserControl
         sender is StyledElement { DataContext: BoardBindingItemViewModel item } ? item : null;
 
     private void OnClose(object? sender, RoutedEventArgs e) => Hub?.CloseSettings();
+
+    private void OnFollowAssignments(object? sender, RoutedEventArgs e) => _ = Hub?.FollowAssignments(CancellationToken.None);
 
 #pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
     private async void OnAutoMoveChanged(object? sender, RoutedEventArgs e)
@@ -66,6 +111,18 @@ internal sealed partial class BoardSettingsPanel : UserControl
         if (BindingItem(sender) is { } item && Hub is { } hub)
         {
             await hub.RemoveBindingAsync(item, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private void OnRequestArchiveBoard(object? sender, RoutedEventArgs e) => Hub?.RequestArchiveBoard();
+
+    private void OnCancelArchiveBoard(object? sender, RoutedEventArgs e) => Hub?.CancelArchiveBoard();
+
+    private async void OnConfirmArchiveBoard(object? sender, RoutedEventArgs e)
+    {
+        if (Hub is { } hub)
+        {
+            await hub.ConfirmArchiveBoardAsync(CancellationToken.None).ConfigureAwait(true);
         }
     }
 #pragma warning restore MA0155

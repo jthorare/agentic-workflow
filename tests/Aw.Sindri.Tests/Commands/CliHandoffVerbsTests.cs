@@ -50,6 +50,18 @@ public sealed class CliHandoffVerbsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task The_five_brief_flags_travel_as_the_brief_object()
+    {
+        var api = Api();
+
+        _ = await Verbs(api).Run(["send", "Try it", "--goal", "Ship it", "--current-state", "Half done", "--open-files", "a.cs", "--next-action", "Test it", "--blockers", "none"], Token);
+
+        var brief = JsonDocument.Parse(Assert.Single(api.Calls).Body!).RootElement.GetProperty("brief");
+        Assert.Equal(("Ship it", "Half done", "a.cs", "Test it", "none"),
+            (brief.GetProperty("goal").GetString(), brief.GetProperty("currentState").GetString(), brief.GetProperty("openFiles").GetString(), brief.GetProperty("nextAction").GetString(), brief.GetProperty("blockers").GetString()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Source_defaults_to_local()
     {
         var api = Api();

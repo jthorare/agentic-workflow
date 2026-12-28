@@ -6,10 +6,11 @@ namespace Aw.Meta.Core.Worktrees;
 internal static class DiscardedCandidates
 {
     // The loser's description when a row names this tree at this branch and commit as evaluated, not resolving, with the run over or another candidate chosen.
+    // why: a run that ends partial settles on a candidate that does not resolve; its tree holds the pull request's commit (issue 5960)
     internal static string? Match(WorktreeEntry entry, IReadOnlyList<BugfixCandidate> rows)
     {
         var loser = rows.FirstOrDefault(r => Same(r.Worktree, entry.Path) && r.Branch == entry.Branch && r.Commit == entry.Head && r.Evaluated && !r.Resolves
-            && (r.Finished || (r.ResolvedBy is { } by && by != r.Candidate)));
+            && r.ResolvedBy != r.Candidate && (r.Finished || r.ResolvedBy is not null));
         return loser is null ? null : $"bugfix {loser.Run} candidate {loser.Candidate}, " + (loser.ResolvedBy is { } winner ? "resolved by " + winner : "run finished");
     }
 
@@ -42,6 +43,11 @@ internal static class DiscardedCandidates
         if (here.Find(static r => r.Resolves) is { } winner)
         {
             return $"candidate {winner.Candidate} resolved the bug";
+        }
+
+        if (here.Find(static r => r.ResolvedBy == r.Candidate) is { } settled)
+        {
+            return $"the bugfix run settled on candidate {settled.Candidate}";
         }
 
         return here.Find(static r => !r.Evaluated) is { } unevaluated ? $"candidate {unevaluated.Candidate} was never evaluated" : "the bugfix run is not over";

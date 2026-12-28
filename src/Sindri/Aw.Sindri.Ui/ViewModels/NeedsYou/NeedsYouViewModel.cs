@@ -43,6 +43,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject
                 Changed(_listProperties);
             }
         };
+        Seen.LooksApplied += (_, _) => FollowNewWords();
     }
 
     /// <summary>The pulse and seen state of the rows.</summary>
@@ -185,9 +186,6 @@ internal sealed partial class NeedsYouViewModel : ObservableObject
     /// <summary>Selects no row (the keys moved on to another list).</summary>
     internal void Deselect() => SetSelected(id: null);
 
-    /// <summary>Marks every current row seen.</summary>
-    internal void MarkAllSeen() => Seen.MarkAllSeen();
-
     private void Apply()
     {
         var before = Rows.Select(r => r.Entry).ToList();
@@ -231,7 +229,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject
         SelectionMovedOnItsOwn = true;
         if (shown is not null)
         {
-            Announcement = Labels.Cleared(shown.ShownId.Length > 0 ? shown.ShownId : shown.Id);
+            Announcement = Labels.Cleared(shown.ClearedLabel);
             OnChanged(nameof(Announcement));
         }
 
@@ -271,10 +269,28 @@ internal sealed partial class NeedsYouViewModel : ObservableObject
         }
     }
 
+    // The served order keeps a workflow's failed runs together; the first of each gets the heading, counted over the listed and the capped ones alike.
+    private void HeadFailedRuns()
+    {
+        static string Workflow(NeedsYouRowViewModel row) =>
+            string.Equals(row.Entry.Kind, NeedsYouKinds.RunFailed, StringComparison.Ordinal) ? NeedsYouGrouping.WorkflowOf(row.Entry) : "";
+
+        var counts = Seen.Rows.Select(Workflow).Where(static w => w.Length > 0).CountBy(static w => w, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
+        var previous = "";
+        foreach (var row in Rows)
+        {
+            var workflow = Workflow(row);
+            row.GroupHeading = workflow.Length > 0 && !string.Equals(workflow, previous, StringComparison.Ordinal) ? Labels.FailedRunsHeading(workflow, counts[workflow]) : "";
+            previous = workflow;
+        }
+    }
+
     private void Changed(string[] names)
     {
         Patch.To(Rows, [.. IsExpanded ? Seen.Rows : Seen.Rows.Take(CurrentCap)]);
         MarkLeadAction();
+        HeadFailedRuns();
+        FollowNewWords();
         foreach (var name in names)
         {
             OnChanged(name);

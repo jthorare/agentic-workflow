@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.LockSettingsView"
+             x:DataType="vm:LockSettingsViewModel">
+  <DockPanel>
+    <v:NavPanel DockPanel.Dock="Top" Classes="nav">
+      <Button Classes="phone nav" Content="Computers" Command="{Binding Back}" />
+      <TextBlock Classes="phone-title" Text="Lock" />
+    </v:NavPanel>
+    <ScrollViewer>
+      <StackPanel Margin="16,0,16,16" Spacing="12">
+        <Border Classes="phone-card">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,8">
+            <TextBlock Classes="phone-strong" VerticalAlignment="Center" Text="Lock Sindri" />
+            <ToggleSwitch x:Name="LockSwitch" Grid.Column="1" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Toggle}" AutomationProperties.Name="Lock Sindri" />
+          </Grid>
+        </Border>
+        <TextBlock Classes="phone-caption" Text="Sindri asks for you when it opens, and after it was in the background for the time below." />
+        <Border Classes="phone-card" IsVisible="{Binding IsOn}">
+          <ItemsControl ItemsSource="{Binding Choices}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LockChoice">
+                <Button Classes="phone row" Command="{Binding Choose}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="phone-body" VerticalAlignment="Center" Text="{Binding Label}" />
+                    <Path Grid.Column="1" Classes="chosen" Data="{StaticResource Icon.Ok}" IsVisible="{Binding IsOn}" AutomationProperties.Name="chosen" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

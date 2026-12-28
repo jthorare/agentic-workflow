@@ -28,10 +28,11 @@ internal static class HomeServiceCollectionExtensions
             .AddScoped<IValidator<ListHomeRequest>, AcceptAllValidator<ListHomeRequest>>().AddQuery<ListHomeRequest, ListHomeResponse, ListHomeService>()
             .AddScoped<IValidator<GetHomeRowRequest>, AcceptAllValidator<GetHomeRowRequest>>().AddQuery<GetHomeRowRequest, GetHomeRowResponse, GetHomeRowService>()
             .AddScoped<IValidator<ListHomeDoneRequest>, AcceptAllValidator<ListHomeDoneRequest>>().AddQuery<ListHomeDoneRequest, ListHomeDoneResponse, ListHomeDoneService>()
+            .AddScoped<IValidator<ListUsageLimits.ListUsageLimitsRequest>, AcceptAllValidator<ListUsageLimits.ListUsageLimitsRequest>>().AddQuery<ListUsageLimits.ListUsageLimitsRequest, ListUsageLimits.ListUsageLimitsResponse, ListUsageLimits.ListUsageLimitsService>()
             .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>().AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
             .AddScoped<HomeRowWriter>()
             .AddScoped<DecisionAsks>().AddScoped<IHomeAskReader>(static sp => sp.GetRequiredService<DecisionAsks>()).AddScoped<DecisionMarks>()
-            .AddScoped<IValidator<ActOnDecisionRequest>, AcceptAllValidator<ActOnDecisionRequest>>().AddCommand<ActOnDecisionRequest, ActOnDecisionResponse, ActOnDecisionService>()   // a decision settled from Home (issue 5251)
+            .AddScoped<MetaQuestionWriteBack>().AddScoped<IValidator<ActOnDecisionRequest>, AcceptAllValidator<ActOnDecisionRequest>>().AddCommand<ActOnDecisionRequest, ActOnDecisionResponse, ActOnDecisionService>()   // a decision settled from Home (issue 5251)
             .AddScoped<IScheduledService, HomeRunsService>().AddSingleton(HomeRunsService.BuiltIn)   // 'home-runs' (E1): failed runs the owner has not seen
             .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn)   // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
             .AddSingleton(static sp => SourceBoard(sp.GetRequiredService<TimeProvider>()))

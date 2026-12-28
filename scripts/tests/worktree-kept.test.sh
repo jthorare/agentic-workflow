@@ -562,12 +562,30 @@ SH
   # queue_row <name> <number of other> <waits|ran>: other joins while the wrapper waits for owner, then owner leaves. The
   # command tells who went first: at its end the wrapper joins the queue again, behind other.
   turn() { if [ -s "$WORK/out.1" ]; then echo ran; else waits; fi; }
+  # in_order <older> <newer>: the pids rise in start order. They don't when the pids wrapped in between (macOS: at 99999). Then the row
+  # starts over with a new wrapper, 4 tries in all: one process started again would need a whole round of pids to get past the wrapper.
+  # wrap_next=1: the next call says they wrapped, so every run of this suite starts a row over and does not wait for a real wrap.
+  wrap_next=0
+  in_order() { if [ "$wrap_next" = 1 ]; then wrap_next=0; return 1; fi; [ "$1" -lt "$2" ]; }
+  # why -9: other was started just now and can still be a copy of this shell. A TERM then runs this suite's EXIT trap in it, and the
+  # trap deletes $WORK. Clearing the traps in the child leaves the same gap before the clearing.
+  start_over() {
+    kill -9 "$other" 2> /dev/null; wait "$other" 2> /dev/null
+    check "no flock, the queue: a row starts over, the suite's folder is still there" "$([ -d "$REPO" ] && echo there || echo gone)" "there"
+    rm -f "$GD/aw-kept/q.$other"; lock_gone; wait_end; end_owner
+  }
   queue_row() {
-    reset
-    : > "$WORK/out.sleeps"
-    wait_start "in line"
+    local try
+    for try in 1 2 3 4 wrapped; do
+      [ "$try" != wrapped ] || { echo "ok - skipped: no flock, the queue: $1: the pids wrapped in 4 tries"; return; }
+      reset
+      : > "$WORK/out.sleeps"
+      wait_start "in line"
+      sleep 60 & other=$!
+      ! in_order "$wpid" "$other" || break
+      start_over
+    done
     check "no flock, the queue: the wrapper's number is one above the highest" "$(cat "$GD/aw-kept/q.$wpid" 2> /dev/null)" "2"
-    sleep 60 & other=$!
     printf '%s' "$2" > "$GD/aw-kept/q.$other"
     lock_gone; : > "$WORK/out.sleeps"; passes 5
     check "no flock, the queue: $1" "$(turn)" "$3"
@@ -577,18 +595,25 @@ SH
   }
   queue_row "a live run with no number yet is waited for" "" waits
   queue_row "a live run with a higher number is not waited for" 3 ran
-  # the same number: the lower pid goes first. other started after the wrapper, so its pid is higher unless the pids wrapped.
+  # the same number: the lower pid goes first. other started after the wrapper, so its pid is higher (queue_row sees to it).
+  wrap_next=1
   queue_row "a live run with the same number and a higher pid is not waited for" 2 ran
   # and the other way round: other is older than the wrapper
-  reset
-  : > "$WORK/out.sleeps"
-  sleep 60 & other=$!
-  wait_start "in line"
-  echo 2 > "$GD/aw-kept/q.$other"
-  lock_gone; : > "$WORK/out.sleeps"; passes 5
-  check "no flock, the queue: a live run with the same number and a lower pid is waited for" "$(turn)" "waits"
-  kill "$other" 2> /dev/null; wait "$other" 2> /dev/null
-  wait_end; end_owner
+  wrap_next=1
+  for try in 1 2 3 4 wrapped; do
+    [ "$try" != wrapped ] || { echo "ok - skipped: no flock, the queue: a lower pid: the pids wrapped in 4 tries"; break; }
+    reset
+    : > "$WORK/out.sleeps"
+    sleep 60 & other=$!
+    wait_start "in line"
+    in_order "$other" "$wpid" || { start_over; continue; }
+    echo 2 > "$GD/aw-kept/q.$other"
+    lock_gone; : > "$WORK/out.sleeps"; passes 5
+    check "no flock, the queue: a live run with the same number and a lower pid is waited for" "$(turn)" "waits"
+    kill "$other" 2> /dev/null; wait "$other" 2> /dev/null
+    wait_end; end_owner
+    break
+  done
   # two runs on an empty lock folder: the first one stops right after it made its own lock.d, then the second one comes
   reset
   mkdir -p "$GD/aw-kept/lock.d"

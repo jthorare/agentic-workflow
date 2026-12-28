@@ -1,4 +1,3 @@
-using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Host;
@@ -11,7 +10,7 @@ public sealed class InMemoryViewStoreContractTests : ViewStoreContract
 {
     protected override (IViewStore Store, IViewReader Reader) Create()
     {
-        var store = new InMemoryViewStore(AwJson.CreateOptions(SindriJsonContext.Default));
+        var store = new InMemoryViewStore(SindriJson.CreateOptions());
         return (store, store);
     }
 }

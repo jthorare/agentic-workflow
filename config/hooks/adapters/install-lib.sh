@@ -189,26 +189,28 @@ aw_hook_set() {
 # aw_hook_named_set <config> <event> <id> <command> [matcher] [timeout]
 aw_hook_named_set() {
   local config="$1" event="$2" id="$3" cmd="$4" matcher="${5:-}" timeout="${6:-}" tmp
-  mkdir -p "$(dirname "$config")"
-  [ -s "$config" ] || echo '{}' > "$config"
-  jq -e 'type == "object"' "$config" > /dev/null 2>&1 || { echo "  WARN: $config is not a JSON object; left it alone" >&2; return 1; }
-  tmp="$(mktemp "${config}.XXXXXX")"
+  aw_seed_config "$config" || return 1
+  aw_json_object "$config" || { echo "  WARN: $config is not a JSON object; left it alone. Fix it, then run setup again" >&2; return 1; }
+  tmp="$(mktemp)" || return 1
   jq --arg ev "$event" --arg id "$id" --arg c "$cmd" --arg m "$matcher" --arg t "$timeout" '
     ({type: "command", command: $c} + (if $t == "" then {} else {timeout: ($t | tonumber)} end)) as $h
     | .[$id] = ((.[$id] // {}) | .[$ev] = (if ($ev == "PreToolUse" or $ev == "PostToolUse")
         then [{matcher: (if $m == "" then "*" else $m end), hooks: [$h]}] else [$h] end))
-  ' "$config" > "$tmp" && mv "$tmp" "$config" || { rm -f "$tmp"; return 1; }
+  ' "$config" > "$tmp" && aw_write_config "$config" "$tmp" || { rm -f "$tmp"; return 1; }
+  rm -f "$tmp"
 }
 
 # aw_hook_named_unset <config> <event> <id> — drop our event from the named hook, and the hook once no event is left.
 aw_hook_named_unset() {
   local config="$1" tmp
-  [ -s "$config" ] || return 0
-  tmp="$(mktemp "${config}.XXXXXX")"
+  [ -s "$config" ] && ! aw_json_blank "$config" || return 0
+  aw_json_object "$config" || { echo "  WARN: $config is not a JSON object; left it alone. Fix it, then run setup again" >&2; return 1; }
+  tmp="$(mktemp)" || return 1
   jq --arg ev "$2" --arg id "$3" '
     if has($id) then (.[$id] |= del(.[$ev])) | (if (.[$id] | keys - ["enabled"] | length) == 0 then del(.[$id]) else . end)
     else . end
-  ' "$config" > "$tmp" && mv "$tmp" "$config" || { rm -f "$tmp"; return 1; }
+  ' "$config" > "$tmp" && aw_write_config "$config" "$tmp" || { rm -f "$tmp"; return 1; }
+  rm -f "$tmp"
 }
 
 aw_hook_unset() {
@@ -238,8 +240,9 @@ aw_retire_prism_hooks() {
     echo "  [dry-run] would remove Prism hooks from $config"
     return 0
   fi
-  if [ -f "$config" ]; then
-    tmp="$(mktemp "${config}.XXXXXX")"
+  if [ -f "$config" ] && ! aw_json_blank "$config"; then
+    aw_json_object "$config" || { echo "Cannot remove Prism hooks from $config: it is not a JSON object. Fix it, then run setup again" >&2; return 1; }
+    tmp="$(mktemp)" || return 1
     if jq '
       def prism:
         (.command // "") | (endswith("# aw:prism-context")
@@ -257,10 +260,11 @@ aw_retire_prism_hooks() {
         if (.value | type) == "object" then .value |= events | select(.value | keys - ["enabled"] | length > 0) else . end)
       else . end
     ' --arg named "${AW_HOOKS_FLAT:-0}" "$config" > "$tmp"; then
-      mv "$tmp" "$config"
+      aw_write_config "$config" "$tmp" || { rm -f "$tmp"; return 1; }
+      rm -f "$tmp"
     else
       rm -f "$tmp"
-      echo "Cannot remove Prism hooks from $config: invalid hook configuration" >&2
+      echo "Cannot remove Prism hooks from $config: invalid hook configuration. Fix it, then run setup again" >&2
       return 1
     fi
   fi

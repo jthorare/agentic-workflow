@@ -15,6 +15,7 @@ namespace Aw.BugFix.Infrastructure;
 internal sealed class FileRunLedger(JsonSerializerOptions json) : IRunLedger
 {
     private const string KeyFile = "digest.key";
+    private const string RecoveredFile = "recovered-to";
 
     public Result<RunSlot> Reserve(string directory, DateTimeOffset at, CheckKind kind)
     {
@@ -49,11 +50,34 @@ internal sealed class FileRunLedger(JsonSerializerOptions json) : IRunLedger
     // replaced, a malformed one is (init runs only when no unfinished bug fix uses it).
     public void CreateDigestKey(string directory)
     {
-        if (ReadKey(directory) is not null)
+        if (ReadKey(directory) is null)
         {
-            return;
+            WriteKey(directory, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)));
+        }
+    }
+
+    public Result<Unit> CopyDigestKey(string from, string to)
+    {
+        if (ReadKey(from) is not { } key)
+        {
+            return BugFixErrors.DigestKeyMissing.With($"{Path.Combine(from, KeyFile)} is missing or malformed, so what changed since the baseline can't be told");
         }
 
+        _ = Directory.CreateDirectory(to);
+        WriteKey(to, key);
+        return Unit.Value;
+    }
+
+    public string? RecoveredTo(string directory)
+    {
+        var path = Path.Combine(directory, RecoveredFile);
+        return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+    }
+
+    public void MarkRecovered(string directory, string to) => File.WriteAllText(Path.Combine(directory, RecoveredFile), to);
+
+    private static void WriteKey(string directory, string key)
+    {
         var path = Path.Combine(directory, KeyFile);
         var temporary = string.Create(CultureInfo.InvariantCulture, $"{path}.{Environment.ProcessId}.tmp");
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
@@ -64,7 +88,7 @@ internal sealed class FileRunLedger(JsonSerializerOptions json) : IRunLedger
 
         using (var stream = new FileStream(temporary, options))
         {
-            stream.Write(Encoding.ASCII.GetBytes(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32))));
+            stream.Write(Encoding.ASCII.GetBytes(key));
         }
 
         File.Move(temporary, path, overwrite: true);   // only a missing or malformed key gets here

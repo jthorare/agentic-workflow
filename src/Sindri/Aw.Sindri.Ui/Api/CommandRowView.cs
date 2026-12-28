@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="Action">The action id: '&lt;Command&gt;' or '&lt;Command&gt;:&lt;variant&gt;'.</param>
 /// <param name="Class">The action class (desk, protected, job, …).</param>
 /// <param name="AllowedCallers">Who may run it ('human+terminal', 'human', 'session', 'service').</param>
-/// <param name="Terminal">True when only a human at a terminal may run it.</param>
+/// <param name="Terminal">True on a row marked as needing a terminal; the authorization table refuses nobody on it.</param>
 /// <param name="Method">The HTTP method, or null for a CLI-local verb.</param>
 /// <param name="Route">The route, or null for a CLI-local verb.</param>
 /// <param name="Cli">The CLI form, built by the API from checked parts only.</param>

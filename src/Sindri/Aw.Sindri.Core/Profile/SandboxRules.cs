@@ -30,7 +30,6 @@ internal static partial class SandboxRules
             ("wallGrace", Optional(limits.WallGrace, IsDuration), DurationHint),
             ("parkMax", Optional(limits.ParkMax, IsDuration), DurationHint),
             ("tasks", (limits.Tasks ?? 1) is >= 1 and <= 1_000_000, "from 1 to 1000000"),
-            ("sessions", (limits.Sessions ?? 1) is >= 1 and <= 64, "from 1 to 64"),
         ];
         var (key, _, hint) = checks.FirstOrDefault(c => !c.Ok);
         return key is null ? null : Problem($"sandbox.limits.{key}", hint);
@@ -135,7 +134,7 @@ internal static partial class SandboxRules
     private static Error Problem(string key, string detail) => SindriErrors.ProfileInvalid.With($"{key}: {detail}");
 
     [GeneratedRegex("^[1-9][0-9]*(KiB|MiB|GiB|TiB)\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
-    private static partial Regex Size { get; }
+    internal static partial Regex Size { get; }
 
     [GeneratedRegex("^(\\*\\.)?[a-z0-9]+([.-][a-z0-9]+)*\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 100)]
     private static partial Regex Host { get; }

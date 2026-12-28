@@ -89,6 +89,8 @@ internal static class RecordSql
 
     internal const string Get = "SELECT " + Columns + " FROM source_record WHERE key = @key";
 
+    internal const string GetMany = "SELECT " + Columns + " FROM source_record WHERE key IN (SELECT value FROM json_each(@keys))";
+
     internal const string LinksOf = "SELECT to_ref, kind, title, to_key FROM record_link WHERE from_key = @key ORDER BY to_ref, kind";
 
     internal const string ChunksOf = "SELECT seq, text, tokens, text_hash, line_start, line_end FROM chunk WHERE record = @key ORDER BY seq";
@@ -183,6 +185,8 @@ internal static class RecordSql
     ];
 
     /// <summary>What a purge would delete: the source's records, their chunks and the chunk vectors of those chunks.</summary>
+    internal const string CountSourceRecords = "SELECT COUNT(*) FROM source_record WHERE source = @source";
+
     internal const string CountSource =
         "SELECT (SELECT COUNT(*) FROM source_record WHERE source = @source), " +
         "(SELECT COUNT(*) FROM chunk WHERE record IN (SELECT key FROM source_record WHERE source = @source)), " +

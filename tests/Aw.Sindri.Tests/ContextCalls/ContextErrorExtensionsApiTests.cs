@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Aw.Context.Testing.Map;
-using Aw.Sindri.Host;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 
 namespace Aw.Sindri.Tests.ContextCalls;

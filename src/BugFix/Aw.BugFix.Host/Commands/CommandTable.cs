@@ -21,6 +21,7 @@ internal static class CommandTable
             [JudgeCandidateCommand.Name] = (JudgeCandidateCommand.Spec, JudgeCandidateCommand.Run),
             [RunTestCommand.Name] = (RunTestCommand.Spec, RunTestCommand.Run),
             [RunUiCommand.Name] = (RunUiCommand.Spec, RunUiCommand.Run),
+            [RecoverCommand.Name] = (RecoverCommand.Spec, RecoverCommand.Run),
             [StatusCommand.Name] = (StatusCommand.Spec, StatusCommand.Run),
             [ResumeCommand.Name] = (ResumeCommand.Spec, ResumeCommand.Run),
         };

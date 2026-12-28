@@ -275,26 +275,4 @@ internal sealed partial class SqliteIntentStore(ContextDatabase database) : IInt
                 .Bind("@provenance", GraphText.Of(edge.Provenance)).Bind("@confidence", edge.Confidence).Bind("@at", edge.At ?? DateTimeOffset.UnixEpoch));
         }
     }
-
-    private static IEnumerable<SqlStatement> Statements(IntentPage page)
-    {
-        foreach (var record in page.Records)
-        {
-            yield return new SqlStatement(IntentSql.UpsertRecord, c => c.Bind("@key", record.Key.Value).Bind("@source", record.Source.Value).Bind("@version", record.Version)
-                .Bind("@title", record.Title).Bind("@aliases", IntentMappers.Joined(record.Aliases)).Bind("@at", page.At).BindCreated(record.CreatedAt));
-            yield return new SqlStatement(IntentSql.DeleteLinks, c => c.Bind("@record", record.Key.Value));
-            if (page.MapVersion > 0)
-            {
-                yield return new SqlStatement(IntentSql.MarkLinked, c => c.Bind("@record", record.Key.Value).Bind("@map", page.MapVersion));
-            }
-        }
-
-        foreach (var link in page.Links)
-        {
-            yield return new SqlStatement(IntentSql.InsertLink, c => c.Bind("@record", link.Record.Value).Bind("@target", link.Target.Value).Bind("@rule", IntentMappers.Of(link.Rule))
-                .Bind("@confidence", link.Confidence).Bind("@span", link.SpanHash).Bind("@at", page.At));
-        }
-
-        yield return new SqlStatement(IntentSql.Synced, c => c.Bind("@source", page.Source.Value).Bind("@cursor", page.Cursor).Bind("@at", page.At));
-    }
 }

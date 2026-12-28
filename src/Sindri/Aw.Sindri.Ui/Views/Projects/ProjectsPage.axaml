@@ -67,7 +67,7 @@
     <Style Selector="TextBox#ProjectsSearch:focus /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" /></Style>
   </UserControl.Styles>
   <!-- Four rows: the fixed top (title, tabs, bar, notes, banner and empty states), the column heads, the scrolling rows (groups and folds) and the key hints docked at the bottom.
-       The shell's page scroller does not scroll while Projects shows (ShellWindow fixed-page), so the rows scroll here and the heads and hints stay on screen. -->
+       The shell's page scroller does not scroll while Projects shows (ShellView fixed-page), so the rows scroll here and the heads and hints stay on screen. -->
   <Grid x:Name="ProjectsRoot" RowDefinitions="Auto,Auto,*,Auto" Classes.no-agents="{Binding !ShowsAgents}" Classes.narrow="{Binding !ShowsWide}">
     <StackPanel x:Name="ProjectsTop" Spacing="{StaticResource Size.PanelGap}" Margin="0,0,0,16">
     <!-- The bar: title, tabs, a spacer, the search box (the one flexible part: 100 to 280 px, most of the free width), then Sort, Group and Add project at their own size. -->
@@ -98,9 +98,9 @@
           <TextBox x:Name="ProjectsSearch" BorderBrush="{DynamicResource Brush.Hairline}" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="{Binding SearchPlaceholder}" Padding="8,4,64,4"
                    KeyDown="OnSearchKey" GotFocus="OnSearchFocus" LostFocus="OnSearchFocus" AutomationProperties.Name="{Binding SearchName}">
             <TextBox.Resources>
-              <SolidColorBrush x:Key="TextControlBorderBrush" Color="{StaticResource Color.Hairline}" />
-              <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{StaticResource Color.Hairline}" />
-              <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource Color.Primary}" />
+              <SolidColorBrush x:Key="TextControlBorderBrush" Color="{DynamicResource Color.Hairline}" />
+              <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{DynamicResource Color.Hairline}" />
+              <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{DynamicResource Color.Primary}" />
             </TextBox.Resources>
           </TextBox>
           <TextBlock Classes="caption subtle" Text="{Binding SearchCount}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />

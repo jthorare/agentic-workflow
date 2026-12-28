@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Sandbox.Plan;
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
 /// <summary>The canaries of sandbox spec §6, as sh scripts built from the plan. The network canaries that need the forwarders (net-forward, and the proxy half of net-deny) belong to SB-4a.</summary>
-internal static class SandboxCanaries
+internal static partial class SandboxCanaries
 {
     private const string Prelude = "fail() { echo \"$1\"; exit 1; }\n";
 
@@ -37,8 +37,9 @@ internal static class SandboxCanaries
         "mkdir -p \"$S/judge/sessions\" && : > \"$S/judge/sessions/.sindri-selfcheck-$$\" && rm -f \"$S/judge/sessions/.sindri-selfcheck-$$\" || fail \"judge/sessions is not writable\"",
         ". \"$H/lib/failopen.sh\" || fail \"lib/failopen.sh is missing\"",
         "aw_failopen sindri-selfcheck canary",
-        "grep -q sindri-selfcheck \"$S/logs/failopen.log\" 2>/dev/null || fail \"the fail-open line did not reach the per-launch log\"",
-        "rm -f \"$S/logs/failopen.log\"",
+        "L=\"${AW_LOG_DIR:-$S/logs}/failopen.log\"",
+        "grep -q sindri-selfcheck \"$L\" 2>/dev/null || fail \"the fail-open line did not reach the per-launch log\"",
+        "rm -f \"$L\"",
     ];
 
     private static readonly string[] _metaOutbox =
@@ -53,16 +54,16 @@ internal static class SandboxCanaries
         "exit 0",
     ];
 
-    // why: the owner-copy login binds the owner's ~/.claude, so its hooks are in $HOME/.claude/hooks; a separate-login Step binds only its agent home (CLAUDE_CONFIG_DIR or CODEX_HOME, set inside the sandbox), where 'sindri sandbox login' installed them (#1602).
+    // why: an owner-copy Claude login binds the owner's ~/.claude so its hooks are in $HOME/.claude/hooks, while an owner-copy Codex login installs hooks in $AW_STATE_DIR/hooks (providers/codex/install-hooks.sh); a separate-login Step binds only its agent home (CLAUDE_CONFIG_DIR or CODEX_HOME, set inside the sandbox), where 'sindri sandbox login' installed them (#1602).
     private static string HooksDirLine(SandboxPlan plan)
     {
+        var hasClaude = plan.Environment.Any(static e => e.Value is not null && string.Equals(e.Name, "CLAUDE_CONFIG_DIR", StringComparison.Ordinal));
         if (plan.Login == ModelLoginSource.SeparateLogin)
         {
-            var variable = plan.Environment.Any(static e => e.Value is not null && string.Equals(e.Name, "CLAUDE_CONFIG_DIR", StringComparison.Ordinal)) ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME";
-            return "H=\"$" + variable + "/hooks\"";
+            return "H=\"$" + (hasClaude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME") + "/hooks\"";
         }
 
-        return "H=\"$HOME/.claude/hooks\"";
+        return hasClaude ? "H=\"$HOME/.claude/hooks\"" : "H=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}/hooks\"";
     }
 
     private static string HookScript(SandboxPlan plan)
@@ -98,6 +99,8 @@ internal static class SandboxCanaries
     {
         ArgumentNullException.ThrowIfNull(plan);
         List<SandboxCanary> canaries = seatbelt ? [FsDenySeatbelt(plan), FsWrite(plan, SandboxPaths.SeatbeltTemp(plan.Launch)), Env(), LoginSeatbelt(plan)] : [FsDeny(plan), FsWrite(plan, "/tmp"), Env(), Login(plan)];
+        canaries.AddRange(PathLooks(plan, seatbelt));
+
         // why: the hooks live in the agent home a login binds; a plan without one (Check again's fixture when no agent is picked for Steps) has none to run, and every launch's plan has one
         if (plan.Environment.Any(static e => e.Value is not null && (string.Equals(e.Name, "CLAUDE_CONFIG_DIR", StringComparison.Ordinal) || string.Equals(e.Name, "CODEX_HOME", StringComparison.Ordinal))))
         {

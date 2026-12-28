@@ -29,11 +29,27 @@ public static class BoardLinearColumnMap
 
         return (stateType?.Trim().ToLowerInvariant()) switch
         {
-            "canceled" => alreadyOnBoard ? Find(columns, Done) ?? columns[^1] : null,
-            "completed" => Find(columns, Done) ?? columns[^1],
+            "canceled" or "completed" or "duplicate" => alreadyOnBoard ? Find(columns, Done) ?? columns[^1] : null,
             "started" => Find(columns, InProgress) ?? columns[0],
             "triage" or "backlog" or "unstarted" => Find(columns, Backlog) ?? Find(columns, ToDo) ?? columns[0],
             _ => columns[0],
+        };
+    }
+
+    /// <summary>The column of an open issue on an assigned-to-me board: a started state named like a review goes to In Review, an unstarted one to To Do.</summary>
+    /// <param name="stateName">The state's name, or null.</param>
+    /// <param name="stateType">The state's type word.</param>
+    /// <param name="columns">The board's columns, left to right.</param>
+    /// <returns>The column, or null when the board has none.</returns>
+    public static string? MapOpen(string? stateName, string? stateType, IReadOnlyList<string> columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        var review = stateName?.Contains("review", StringComparison.OrdinalIgnoreCase) == true;
+        return stateType?.Trim().ToLowerInvariant() switch
+        {
+            "started" when review && Find(columns, BoardPrOnlyCard.InReview) is { } inReview => inReview,
+            "unstarted" when Find(columns, ToDo) is { } toDo => toDo,
+            _ => Map(stateType, columns, alreadyOnBoard: true),
         };
     }
 

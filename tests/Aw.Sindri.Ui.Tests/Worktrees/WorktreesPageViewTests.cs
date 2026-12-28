@@ -54,8 +54,8 @@ public sealed class WorktreesPageViewTests : FrameHost
         var frames = Frames(window);
 
         Assert.Equal(4, frames.Count);
-        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, /wt/boards/ui", Heard.Name(frames[0]));
-        Assert.Equal("scratch, aw, Untracked · .claude/worktrees, /repos/aw/.claude/worktrees/scratch", Heard.Name(frames[3]));
+        Assert.Equal("boards/ui, aw, Tracked · git, Uncommitted changes, /wt/boards/ui, 1 of 4", Heard.Name(frames[0]));
+        Assert.Equal("scratch, aw, Untracked · .claude/worktrees, /repos/aw/.claude/worktrees/scratch, 4 of 4", Heard.Name(frames[3]));
         Assert.All(frames, frame =>
         {
             Assert.Equal(AutomationControlType.ListItem, ControlAutomationPeer.CreatePeerForElement(frame).GetAutomationControlType());
@@ -63,6 +63,30 @@ public sealed class WorktreesPageViewTests : FrameHost
         });
         Assert.Equal("3 tracked · 1 untracked", Named<TextBlock>(window, "WorktreesHead").Text);
         return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_row_that_was_not_read_carries_its_reason_and_Try_again_reads_the_list_again() => OnPage(async (window, page) =>
+    {
+        Assert.False(Named<WrapPanel>(window, "WorktreesNotRead").IsEffectivelyVisible);
+        Assert.Null(ToolTip.GetTip(In<Border>(Frames(window)[0], "WorktreeDirtyBadge")));
+
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "boards/ui", dirty: true) with { NotRead = true }, Wt.Tracked("wt_b", "fix/done"));
+        await page.Refresh(_url, Token);
+        Settle(window);
+
+        var row = Frames(window)[0];
+        Assert.Equal(page.Rows[0].DirtyTip, ToolTip.GetTip(In<Border>(row, "WorktreeDirtyBadge")));
+        Assert.Equal(page.Rows[0].DirtyTip, AutomationProperties.GetHelpText(row));
+        Assert.True(Named<WrapPanel>(window, "WorktreesNotRead").IsEffectivelyVisible);
+        Assert.Equal("1 worktree was not read in time. Sindri treats it as having changes.", Named<TextBlock>(window, "WorktreesNotReadText").Text);
+
+        _server.SeedWorktrees(Wt.Tracked("wt_a", "boards/ui"), Wt.Tracked("wt_b", "fix/done"));
+        Click(Named<Button>(window, "WorktreesReadAgain"));
+        Settle(window);
+
+        Assert.False(Named<WrapPanel>(window, "WorktreesNotRead").IsEffectivelyVisible);
+        Assert.False(In<Border>(Frames(window)[0], "WorktreeDirtyBadge").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -145,9 +169,9 @@ public sealed class WorktreesPageViewTests : FrameHost
     [Fact]
     public Task After_a_remove_focus_lands_on_the_row_that_took_its_place() => OnPage(async (window, page) =>
     {
+        Click(In<Button>(Frames(window)[1], "WorktreeRemove"));
+        await Until(window, () => page.Rows[1].IsConfirming);   // the press reads the repo fresh first, and the question is on the row that read made (issue 6005)
         var second = Frames(window)[1];
-        Click(In<Button>(second, "WorktreeRemove"));
-        Settle(window);
         Assert.True(In<WrapPanel>(second, "WorktreeConfirm").IsEffectivelyVisible);
         Assert.Equal("Remove now fix/done", Heard.Name(In<Button>(second, "WorktreeRemoveConfirm")));
 
@@ -163,12 +187,11 @@ public sealed class WorktreesPageViewTests : FrameHost
     public Task A_dirty_worktree_stays_and_the_banner_names_SND_WT_004() => OnPage(async (window, page) =>
     {
         _server.RemoveWorktreeError = new Error("SND-WT-004", ErrorKind.Conflict, "/wt/boards/ui has changes and was left as it is");
-        var first = Frames(window)[0];
-        Click(In<Button>(first, "WorktreeRemove"));
-        Settle(window);
+        Click(In<Button>(Frames(window)[0], "WorktreeRemove"));
+        await Until(window, () => page.Rows[0].IsConfirming);   // the question is on the row the fresh read made
         Assert.False(Visible(window, "WorktreesError"));
 
-        Click(In<Button>(first, "WorktreeRemoveConfirm"));
+        Click(In<Button>(Frames(window)[0], "WorktreeRemoveConfirm"));
         await Until(window, () => page.HasError);
 
         Assert.True(Visible(window, "WorktreesError"));

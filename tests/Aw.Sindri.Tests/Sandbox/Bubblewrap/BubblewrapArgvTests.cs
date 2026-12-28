@@ -26,6 +26,8 @@ public sealed class BubblewrapArgvTests
 
         // /var/run is a link to /run, as on the box.
         public string Resolve(string path) => path.StartsWith("/var/run/", StringComparison.Ordinal) ? "/run/" + path["/var/run/".Length..] : path;
+
+        public string? Real(string path) => path;
     }
 
     private static readonly FixtureHost _host = new();

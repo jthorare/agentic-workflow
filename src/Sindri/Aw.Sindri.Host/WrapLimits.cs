@@ -21,7 +21,7 @@ internal sealed record WrapLimits(
     long MemoryMaxBytes,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? WallSeconds = null)
 {
-    private static readonly System.Text.Json.JsonSerializerOptions _json = AwJson.CreateOptions(SindriJsonContext.Default);
+    private static readonly System.Text.Json.JsonSerializerOptions _json = SindriJson.CreateOptions();
 
     /// <summary>Reads a limits file.</summary>
     /// <param name="path">The file.</param>

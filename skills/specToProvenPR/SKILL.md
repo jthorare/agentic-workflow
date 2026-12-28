@@ -21,7 +21,8 @@ Only when the Result block's gate printed `AW_RESULT_SKILL=specToProvenPR`. A pe
 - **No new worktree.** Step 0 uses the Step's own worktree.
 - **One stage per Step.** Ship the first stage in `stages.md` that has no PR. Its branch is `$AW_SINDRI_BRANCH`: push with `git push origin HEAD:refs/heads/$AW_SINDRI_BRANCH`. Stop at step 9's STOP and write the result.
 - **Autonomy contract.** Do not ask: record "pause after each stage".
-- **Questions become `waiting`**, never AskUserQuestion. Examples: the spec is not approved, or a blocking finding is still open after the second review.
+- **Board-approved spec.** When invoked with `--approved` (or when the card's link carries `stage-todo-design:approved` after owner sign-off), treat a `status: draft` front-matter line in `doc.md` as approved and proceed straight into Step 1 without pausing for a second approval.
+- **Questions become `waiting`**, never AskUserQuestion. Examples: the spec is not approved (and not passed `--approved`), or a blocking finding is still open after the second review.
 
 ## Core principle
 
@@ -34,6 +35,16 @@ A stage is **DONE** only when all three gates are green at once:
 3. **GREEN**: the full test suite and CI pass.
 
 Then mark the PR ready and **STOP for human merge**.
+
+## Earlier work first
+
+When the spec names an issue or a tracker key, look for work already started on it before the first stage:
+
+```bash
+bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/prior-work.sh" <ticket>
+```
+
+Continue from a listed pull request or pushed branch (start the stage branch at `origin/<branch>`), or write in the stage's notes why not: wrong, stale or not fetched here. Exit 1 means nobody knows whether work exists; say so.
 
 ## When to use
 
@@ -204,14 +215,15 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/specToProvenPR-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=specToProvenPR`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
-Keys: `skill` (`specToProvenPR`), `artifacts` (absolute paths: `$AW_DIR/plans/<epic>/stages.md` and each stage's evidence files; PR links go in `prs`, not here), `summary` (one line),
-plus `epic` (epic slug); `stages_done` (count of stages with a PR); `prs` (list of PR URLs).
+Keys: `skill` (`specToProvenPR`), `artifacts` (absolute paths: `$AW_DIR/plans/<epic>/stages.md` and each stage's evidence files; PR links go in `pr`/`prs`, not here), `summary` (one line),
+plus `epic` (epic slug); `stages_done` (count of stages with a PR); `pr` (the primary opened PR reference as `owner/repo#N` or full URL); `prs` (list of PR URLs).
 
 ```aw-result
 {
   "skill": "specToProvenPR",
   "epic": "loan-reminders",
   "stages_done": 1,
+  "pr": "acme/api#412",
   "prs": ["https://github.com/acme/api/pull/412"],
   "artifacts": [
     "/home/u/.agentic-workflow/acme-api/plans/loan-reminders/stages.md",
@@ -220,5 +232,7 @@ plus `epic` (epic slug); `stages_done` (count of stages with a PR); `prs` (list 
   "summary": "Ph1 proven in the running app; PR 412 is ready and waits for a human merge."
 }
 ```
+
+Under `AW_RESULT_SKILL`, a run that ends with no pull request leaves `pr` out, keeps `prs` empty and adds `report` (`kind`: `done`, `waiting`, `blocked` or `ready_local`; `summary`; see [`report`](../_shared/output-contract.md#report-ending-without-a-pull-request)). A stage that is only partly built is `blocked` or `waiting`, not `done`.
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

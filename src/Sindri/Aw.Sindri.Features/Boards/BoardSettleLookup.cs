@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>View reads for <see cref="BoardSettler"/>: resolves a card by PR once views are current, and reads the board's last column.</summary>
+/// <summary>View reads for <see cref="BoardSettler"/> and <see cref="BoardCardWaker"/>: resolves a card by PR once views are current, and reads the board's last column.</summary>
 /// <param name="views">The boards and cards views.</param>
 /// <param name="ledger">The ledger head used to wait for current views before PR lookup.</param>
 /// <param name="progress">The projector status for view freshness.</param>
@@ -15,7 +15,7 @@ internal sealed class BoardSettleLookup(IViewReader views, ILedgerStore ledger, 
     /// <summary>Finds the stored card whose primary PR matches <paramref name="formattedPr"/> (case-insensitive) once views reach the ledger head.</summary>
     internal async ValueTask<Result<BoardCardRow?>> FindByPr(string formattedPr, CancellationToken cancellationToken)
     {
-        var ready = await ViewsReady.Wait(progress, ledger, "board_settle could not check cards", cancellationToken).ConfigureAwait(false);
+        var ready = await ViewsReady.Wait(progress, ledger, "the pull request's card was not looked up", cancellationToken).ConfigureAwait(false);
         if (ready.IsError)
         {
             return ready.Error;

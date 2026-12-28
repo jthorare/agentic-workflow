@@ -49,6 +49,16 @@ run '{"hook_event_name":"PostToolUse","tool_name":"Read","tool_input":{"path":"/
 check "a read is not an edit: judge not called" "$(args)" ""
 check "a read is not an edit: exits 0" "$RC" "0"
 
+# A shell command is not a file edit, read-only or not (judge-gate-calibration PR 4): the hook never calls judge for it, even on a host
+# that installs it with no matcher (Cursor), and a command that happens to carry a path field stays out too.
+for cmd in 'git status' 'git diff --stat' 'cat src/a.ts' 'rg TODO src' 'dotnet test tests/Aw.Judge.Tests' 'ls -la'; do
+  for tool in Bash Shell; do
+    run "$(jq -nc --arg t "$tool" --arg c "$cmd" '{hook_event_name:"PostToolUse",tool_name:$t,tool_input:{command:$c,path:"/r/src/a.ts"}}')"
+    check "$tool '$cmd': judge not called" "$(args)" ""
+    check "$tool '$cmd': exits 0" "$RC" "0"
+  done
+done
+
 run '{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":"not-an-object"}'
 check "no paths in tool_input: judge not called" "$(args)" ""
 

@@ -23,8 +23,9 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the verbs write.</param>
 /// <param name="scope">The scope the local verbs resolve their handlers from.</param>
 /// <param name="ensureRunning">Starts the control plane before a human's command, or names why not (API spec §7); null: never start it.</param>
+/// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Only a terminal gets doctor's 'still going' lines.</param>
 internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlaneProbe probe, Output output, IServiceProvider scope,
-    Func<CancellationToken, Task<Kernel.Error?>>? ensureRunning = null)
+    Func<CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal async Task<int> Status(bool json, CancellationToken ct)
     {
@@ -46,12 +47,18 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
     internal static int StatusExitCode(GetStatusResponse status) =>
         status.Health is { } health ? (health.Word == HealthWord.Healthy ? 0 : 1) : 0;
 
-    internal async Task<int> Stop(CancellationToken ct)
+    /// <summary>'sindri stop [--agents]': the agent sessions go on without Sindri (issue 6025); --agents ends them with the stop.</summary>
+    internal async Task<int> Stop(bool agents, CancellationToken ct)
     {
-        var stopped = await client.Post<StopProcessRequest, StopProcessResponse>("/sindri/stop", body: null, ct).ConfigureAwait(false);
-        return stopped.IsError
-            ? await output.Error(stopped.Error).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"stopped (pid {stopped.Value.Value.Pid}, epoch {stopped.Value.Value.Epoch} released)\n"), 0).ConfigureAwait(false);
+        var stopped = await client.Post<StopProcessRequest, StopProcessResponse>(agents ? "/sindri/stop?agents=true" : "/sindri/stop", body: null, ct).ConfigureAwait(false);
+        if (stopped.IsError)
+        {
+            return await output.Error(stopped.Error).ConfigureAwait(false);
+        }
+
+        var response = stopped.Value.Value;
+        var (sessions, code) = StopText.Sessions(agents, response);
+        return await output.Text(string.Create(CultureInfo.InvariantCulture, $"stopped (pid {response.Pid}, epoch {response.Epoch} released); {sessions}\n"), code).ConfigureAwait(false);
     }
 
     /// <summary>'sindri views rebuild': starts the control plane if this CLI may (API spec §7), then posts RebuildViews and prints the sequence it recorded.</summary>
@@ -97,16 +104,11 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
     }
 
     /// <summary>
-    /// 'profile set &lt;key&gt; &lt;value&gt; [--json]': sets one scalar key of the live profile in place; the edit is live at once; local, like init. A CLI with no readable per-start human token, or a session Sindri launched, is refused (SND-AUTH-002, like 'sandbox login'). 
-    /// Exit 0 set or unchanged, 1 an invalid key or value or a layout it won't edit (nothing written), 2 refused or the file can't be read or written.
+    /// 'profile set &lt;key&gt; &lt;value&gt; [--json]': sets one scalar key of the live profile in place; the edit is live at once; local, like init. A person and an agent session may both run it.
+    /// Exit 0 set or unchanged, 1 an invalid key or value or a layout it won't edit (nothing written), 2 the file can't be read or written.
     /// </summary>
-    internal async Task<int> SetProfileKey(string key, string value, bool json, CallerHeaders caller, CancellationToken ct)
+    internal async Task<int> SetProfileKey(string key, string value, bool json, CancellationToken ct)
     {
-        if (await caller.Resolve(ct).ConfigureAwait(false) is { } reason)
-        {
-            return await output.Error(SindriErrors.AuthRefused.With($"profile set is for the person at the keyboard, and this is {reason} (fix: run it from your own terminal)")).ConfigureAwait(false);
-        }
-
         var set = await scope.GetRequiredService<IService<SetProfileKeyRequest, SetProfileKeyResponse>>().Handle(new SetProfileKeyRequest(key, value), ct).ConfigureAwait(false);
         if (set.IsError)
         {
@@ -124,15 +126,25 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
 
     internal async Task<int> Doctor(bool json, CancellationToken ct, Func<CancellationToken, ValueTask<IReadOnlyList<DoctorCheck>>>? harnesses = null)
     {
+        var clock = scope.GetRequiredService<TimeProvider>();
+        var running = new RunningChecks(clock);
+        using var screen = !json && (stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected) ? new DoctorScreen(output, running, clock) : null;   // only a person at a terminal reads what is still going (issue 6585)
         var request = new RunDoctorRequest
         {
-            OnRow = json ? null : row => { output.Out.Write(Line(row)); output.Out.Flush(); },   // text: each row prints as its check finishes (#3390)
+            OnRow = json ? null : screen is null ? Print : screen.Row,   // text: each row prints as its check finishes (#3390)
+            Running = running,
             Harnesses = harnesses,   // the pinned harness probe's lines (engine spec §6.2), in the same parallel pass (#3390)
         };
         var report = (await scope.GetRequiredService<IService<RunDoctorRequest, RunDoctorResponse>>().Handle(request, ct).ConfigureAwait(false)).Value;
         return json
             ? await output.Json(report, report.ExitCode).ConfigureAwait(false)
             : report.ExitCode;
+
+        void Print(DoctorCheck row)
+        {
+            output.Out.Write(DoctorText.Line(row));
+            output.Out.Flush();
+        }
     }
 
     // No profile, a profile that can't be read, or one that can't be written: exit 2 (the file), not 1 (the key or value).
@@ -141,20 +153,10 @@ internal sealed class Verbs(ControlPlaneClient client, Core.Control.IControlPlan
         || string.Equals(error.Code, SindriErrors.ProfileUnreadable.Code, StringComparison.Ordinal)
         || string.Equals(error.Code, SindriErrors.ProfileUnwritable.Code, StringComparison.Ordinal);
 
-    private static string Line(DoctorCheck c) => $"{Word(c.State),-5} {c.Name,-17} {c.Detail}{(c.Fix is null ? string.Empty : $" (fix: {c.Fix})")}\n";
-
     /// <summary>'profile approve [&lt;hash&gt;]' after approval is gone (#2258 PR 1): says so and exits 0, so an old script keeps going; needs no control plane.</summary>
     internal async Task<int> Approve(string? hashText, CancellationToken ct)
     {
         _ = (hashText, ct);
         return await output.Text("removed: edits apply on save (nothing to approve; `sindri profile set`, `repo add` and the app write the live profile)\n", 0).ConfigureAwait(false);
     }
-
-    private static string Word(CheckState state) => state switch
-    {
-        CheckState.Ok => "ok",
-        CheckState.Warn => "warn",
-        CheckState.Fail => "fail",
-        _ => "?",
-    };
 }

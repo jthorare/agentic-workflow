@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Wake gating (lever 1A): send-gate.sh + record-teammate-name.sh (PreToolUse)
-# and outbox-flush.sh (TeammateIdle). Deliberately NOT part of installing
+# and outbox-flush.sh (Stop and TeammateIdle). Deliberately NOT part of installing
 # judge itself — the user approves live steps one at a time, and "install judge"
 # silently turning on the send gate for every future SendMessage would
 # violate that. Split out in the style of install-context-guard.sh.
@@ -28,6 +28,7 @@ if [ "${1:-}" = "--uninstall" ]; then
   merge_hook "$SETTINGS_FILE" PreToolUse aw:send-gate null
   merge_hook "$SETTINGS_FILE" PreToolUse aw:record-teammate-name null
   merge_hook "$SETTINGS_FILE" TeammateIdle aw:outbox-flush null
+  merge_hook "$SETTINGS_FILE" Stop aw:outbox-flush null
   echo "  wake-gating: hook entries removed from $SETTINGS_FILE"
 
   OUTBOX_DIR="$STATE_DIR/judge/outbox"
@@ -36,7 +37,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     # queued items — an item still in outbox/*.jsonl means an orchestrator is
     # relying on it to be flushed; deleting it out from under that would lose
     # real progress, not just tear down a hook.
-    QUEUED_FILES="$(find "$OUTBOX_DIR" -maxdepth 1 -name '*.jsonl' ! -name 'expired.jsonl' ! -empty 2>/dev/null)"
+    QUEUED_FILES="$(find "$OUTBOX_DIR" -maxdepth 1 \( -name '*.jsonl' -o -name '*.jsonl.bad' \) ! -name 'expired.jsonl' ! -empty 2>/dev/null)"
     if [ -n "$QUEUED_FILES" ]; then
       echo "  wake-gating: WARN: $OUTBOX_DIR has queued items, leaving it in place:"
       printf '    %s\n' $QUEUED_FILES
@@ -52,7 +53,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     echo "  wake-gating: removed $TEAMMATE_NAMES_FILE"
   fi
 
-  for lib in locks.sh heavy-config.sh; do
+  for lib in locks.sh heavy-config.sh outbox.sh; do
     if [ -f "$HOOKS_DIR/lib/$lib" ]; then
       rm "$HOOKS_DIR/lib/$lib"
       echo "  wake-gating: removed $HOOKS_DIR/lib/$lib"
@@ -83,6 +84,7 @@ mkdir -p "$HOOKS_DIR"
 mkdir -p "$HOOKS_DIR/lib"
 cp "$ROOT/config/lib/locks.sh" "$HOOKS_DIR/lib/locks.sh"
 cp "$ROOT/config/lib/heavy-config.sh" "$HOOKS_DIR/lib/heavy-config.sh"   # locks.sh sources it from its own folder
+cp "$ROOT/config/lib/outbox.sh" "$HOOKS_DIR/lib/outbox.sh"
 aw_install_failopen_lib "$HOOKS_DIR"
 
 cp "$ROOT/config/hooks/send-gate.sh" "$HOOKS_DIR/send-gate.sh"
@@ -99,5 +101,6 @@ cp "$ROOT/config/hooks/outbox-flush.sh" "$HOOKS_DIR/outbox-flush.sh"
 chmod +x "$HOOKS_DIR/outbox-flush.sh"
 FLUSH_ENTRY=$(jq -nc --arg c "$HOOKS_DIR/outbox-flush.sh # aw:outbox-flush" '{hooks:[{type:"command",command:$c}]}')
 merge_hook "$SETTINGS_FILE" TeammateIdle aw:outbox-flush "$FLUSH_ENTRY"
+merge_hook "$SETTINGS_FILE" Stop aw:outbox-flush "$FLUSH_ENTRY"   # the lead has no TeammateIdle (#6139)
 
 echo "  wake-gating: send-gate, record-teammate-name, outbox-flush hooks installed (lever 1A)"

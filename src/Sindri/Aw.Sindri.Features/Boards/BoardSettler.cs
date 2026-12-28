@@ -1,17 +1,19 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Settles a card whose PR merged (boards spec REQ-9, REQ-10), under the card's lock (<see cref="ICardAutomationGate"/>), so hands-off lands before all of it or after it. In order: the run may do it
-/// (<see cref="BoardSettleAuthority"/>), a stored PR record says merged, the host still holds the lease, the card's worktrees are removed (never forced), the card moves to its board's last column. Every check comes before the first change.
-/// A crash between the removal and the move leaves a card with no worktree: the retry finds none to remove and moves it. The card writer takes no card lock, so calling it in here can't deadlock.
+/// (<see cref="BoardSettleAuthority"/>), a stored PR record or the run's merge event says merged, the host still holds the lease, the card's worktrees are removed (never forced; one that has to stay is named, linked to the card with the reason, and doesn't hold the card back), the card moves to its board's last column. Every check comes before the first change.
+/// A crash between the removal and the move leaves a card with no worktree: the retry finds none to remove and moves it. An error after the removal carries the removed names (<see cref="SettledWorktrees.On"/>). The card writer takes no card lock, so calling it in here can't deadlock.
 /// </summary>
 /// <param name="gate">The card's lock and the hands-off check.</param>
 /// <param name="authority">Whether the run may settle the card.</param>
@@ -22,6 +24,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="held">The lease this host holds; checked before any disk or registry mutation.</param>
 internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthority authority, IOpenPrIndex pulls, BoardSettleLookup lookup, BoardSettleWorktrees trees, IBoardCards cards, HeldLease held) : IBoardSettlePort
 {
+    private const int MaxReason = 250;   // a link's note is at most 300 characters
+
     public ValueTask<Result<BoardSettled>> Settle(WorkflowRunId run, BoardCardId card, CancellationToken cancellationToken) =>
         gate.Automated(card, (row, ct) => Held(run, row, ct), cancellationToken);
 
@@ -49,12 +53,13 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
 
     private async ValueTask<Result<BoardSettled>> Held(WorkflowRunId run, BoardCardRow card, CancellationToken cancellationToken)
     {
-        if (await authority.Refusal(run, card, cancellationToken).ConfigureAwait(false) is { } refused)
+        var trigger = await authority.Allowed(run, card, cancellationToken).ConfigureAwait(false);
+        if (trigger.IsError)
         {
-            return refused;
+            return trigger.Error;
         }
 
-        var pr = await Merged(card, cancellationToken).ConfigureAwait(false);
+        var pr = await Merged(card, trigger.Value, cancellationToken).ConfigureAwait(false);
         if (pr.IsError)
         {
             return pr.Error;
@@ -71,18 +76,40 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        var removed = await trees.Remove(card, pr.Value.Pr, pr.Value.HeadSha, cancellationToken).ConfigureAwait(false);
-        if (removed.IsError)
+        var cleaned = await trees.Remove(run, card, pr.Value.Pr, pr.Value.HeadSha, cancellationToken).ConfigureAwait(false);
+        if (cleaned.IsError)
         {
-            return removed.Error;
+            return cleaned.Error;
         }
 
-        var moved = await cards.Move(new BoardCardMoving(card.Id, column.Value, card.Version, Automated: true) { Archive = true }, cancellationToken).ConfigureAwait(false);
-        return moved.IsError ? moved.Error : new BoardSettled(card.Id, moved.Value.Card.Column, removed.Value, moved.Value.Changed);
+        var settled = await Finish(card, column.Value, cleaned.Value, cancellationToken).ConfigureAwait(false);
+        return settled.IsError ? cleaned.Value.On(settled.Error) : settled;
     }
 
-    // the card's PR and its merged head commit, once a stored record says it merged
-    private async ValueTask<Result<(string Pr, string? HeadSha)>> Merged(BoardCardRow card, CancellationToken cancellationToken)
+    // the kept trees go on the card, then the card moves
+    private async ValueTask<Result<BoardSettled>> Finish(BoardCardRow card, string column, SettledWorktrees worktrees, CancellationToken cancellationToken)
+    {
+        foreach (var kept in worktrees.Kept)
+        {
+            // why a link: it stays in the archived card's history, a second settle writes no second one, and it leaves the card's version alone
+            var reason = "worktree kept: " + SafeText.Line(SafeText.Escape(kept.Reason), MaxReason);
+            var linked = await cards.Link(new BoardCardLinking(card.Id, BoardCardLinkKind.Evidence, kept.Path, From: reason), cancellationToken).ConfigureAwait(false);
+            if (linked.IsError && !Unlinkable(linked.Error))
+            {
+                return linked.Error;
+            }
+        }
+
+        var moved = await cards.Move(new BoardCardMoving(card.Id, column, card.Version, Automated: true) { Archive = true }, cancellationToken).ConfigureAwait(false);
+        return moved.IsError ? moved.Error : new BoardSettled(card.Id, moved.Value.Card.Column, worktrees.Removed, moved.Value.Changed) { Kept = [.. worktrees.Kept.Select(static k => k.Reason)] };
+    }
+
+    // why: another card holds the link, or the path is too long for one; no retry changes that, and the step's output still names the tree
+    private static bool Unlinkable(Error error) =>
+        string.Equals(error.Code, SindriErrors.CardLinkConflict.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.InvalidInput.Code, StringComparison.Ordinal);
+
+    // the card's PR and its merged head commit, once a stored record or the run's own merge event says it merged
+    private async ValueTask<Result<(string Pr, string? HeadSha)>> Merged(BoardCardRow card, string trigger, CancellationToken cancellationToken)
     {
         if (!BoardPr.TryParse(card.PrimaryPr, out var repo, out var number))
         {
@@ -96,13 +123,21 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return closed.Error;
         }
 
-        if (closed.Value is not { } records)
+        if (closed.Value?.TryGetValue(pr, out var found) == true)
         {
-            return SindriErrors.GraphBlockFailed.With($"board_settle: the stored GitHub records can't say whether {pr} merged (sindri doctor shows the source)");
+            return found.Merged ? (pr, found.HeadSha) : NotMerged(pr);
         }
 
-        return records.TryGetValue(pr, out var found) && found.Merged
-            ? (pr, found.HeadSha)
-            : SindriErrors.GraphBlockFailed.With($"board_settle: no stored record says {pr} merged; a record is stored at the next GitHub sync");
+        // why: the event starts the run at once, the stored record learns of the merge at the next GitHub sync (issue 5849)
+        if (BoardSettleTrigger.SaysMerged(trigger, card, out var head))
+        {
+            return (pr, head);
+        }
+
+        return closed.Value is null
+            ? SindriErrors.GraphBlockFailed.With($"board_settle: the stored GitHub records can't say whether {pr} merged (sindri doctor shows the source)")
+            : NotMerged(pr);
     }
+
+    private static Error NotMerged(string pr) => SindriErrors.GraphBlockFailed.With($"board_settle: no stored record says {pr} merged; a record is stored at the next GitHub sync");
 }

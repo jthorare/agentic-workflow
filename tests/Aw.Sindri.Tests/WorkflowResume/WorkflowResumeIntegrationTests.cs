@@ -55,6 +55,8 @@ public sealed class WorkflowResumeIntegrationTests
             await _release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
             return Unit.Value;
         }
+
+        public ValueTask<Result<GraphAnswer?>> Taken(GraphAnswer answer, CancellationToken cancellationToken) => ValueTask.FromResult<Result<GraphAnswer?>>((GraphAnswer?)null);
     }
 
     [Fact]
@@ -121,6 +123,20 @@ public sealed class WorkflowResumeIntegrationTests
         Assert.Equal(intent.DeliveryKey, delivered.DeliveryKey);
         var all = (await ledger.ReadAfter(0, 500, Token)).Value;
         _ = Assert.Single(all, e => string.Equals(e.Envelope.Type, EventTypes.WorkflowAnswered, StringComparison.Ordinal));
+    }
+
+    // why: these routes keep no note, and an unknown field is skipped by default, so each refuses one by name
+    [Theory]
+    [InlineData("/sindri/workflow-runs/morning-check%401%3A1/nodes/ask/resume", "{\"choice\":\"ship\",\"questionSequence\":1,\"note\":\"later\"}")]
+    [InlineData("/sindri/home/rows/gh%3Apr%3Ao%2Fr%231/act", "{\"action\":\"choose\",\"choice\":\"ship\",\"note\":\"later\"}")]
+    public async Task A_route_that_keeps_no_note_refuses_one(string route, string body)
+    {
+        await using var host = await GoldenHost.Start(temporary: true, Token);
+
+        var refused = await host.Http.Ask(Post(route, body, Human(host.Token.Value)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.Status);
+        Assert.Contains("takes no 'note'", refused.Body, StringComparison.Ordinal);
     }
 
     [Fact]

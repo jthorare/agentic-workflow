@@ -30,10 +30,10 @@ antigravity_register_mcp() {
     map({key: .name, value: ({command: .command, args: (.args // [])}
       + (if (.env // {}) == {} then {} else {env: .env} end))}) | from_entries')"
   tmp="$(mktemp)"
-  if [ -s "$mcp_file" ]; then
-    if ! jq -e 'type == "object"' "$mcp_file" &>/dev/null; then
-      echo "  WARN: $mcp_file is not valid JSON — leaving it alone"
-      rm -f "$tmp"; return 0
+  if [ -f "$mcp_file" ] && ! aw_json_blank "$mcp_file"; then
+    if ! aw_json_object "$mcp_file"; then
+      echo "  WARN: $mcp_file is not valid JSON (one object) — leaving it alone"
+      rm -f "$tmp"; config_refused=1; return 0
     fi
     cp "$mcp_file" "$tmp"
   else
@@ -46,10 +46,16 @@ antigravity_register_mcp() {
       if aw_dry; then echo "  [dry-run] would remove $name from $mcp_file (retired)"; else echo "  $name: removed (retired)"; fi
     fi
   done
-  jq --argjson ours "$servers" --argjson retired "$retired" \
+  if ! jq --argjson ours "$servers" --argjson retired "$retired" \
     '.mcpServers = (((.mcpServers // {}) | with_entries(select(.key as $k | $retired | index($k) | not))) + $ours)' \
-    "$tmp" > "$tmp.next"
-  mv "$tmp.next" "$tmp"
+    "$tmp" > "$tmp.next" || ! jq -es 'length == 1 and (.[0] | type == "object")' "$tmp.next" >/dev/null 2>&1; then
+    echo "  WARN: could not merge into $mcp_file (is mcpServers an object?) — leaving it alone"
+    rm -f "$tmp" "$tmp.next"; return 0
+  fi
+  if ! mv "$tmp.next" "$tmp"; then
+    echo "  WARN: could not write $mcp_file — leaving it alone"
+    rm -f "$tmp" "$tmp.next"; config_refused=1; return 0
+  fi
 
   if [ -s "$mcp_file" ] && cmp -s "$tmp" "$mcp_file"; then
     echo "  mcp_config.json: up to date ($(printf '%s' "$servers" | jq -r 'keys | join(", ")'))"
@@ -57,7 +63,10 @@ antigravity_register_mcp() {
     echo "  [dry-run] would upsert into $mcp_file: $(printf '%s' "$servers" | jq -r 'keys | join(", ")')"
   else
     mkdir -p "$ANTIGRAVITY_CONFIG_DIR"
-    mv "$tmp" "$mcp_file"
+    if ! aw_replace_json "$mcp_file" "$tmp"; then
+      echo "  WARN: could not write $mcp_file — leaving it alone"
+      rm -f "$tmp"; config_refused=1; return 0
+    fi
     chmod 600 "$mcp_file"
     echo "  mcp_config.json: upserted $(printf '%s' "$servers" | jq -r 'keys | join(", ")')"
   fi

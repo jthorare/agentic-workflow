@@ -16,4 +16,10 @@ public interface IBoardWritePort
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The upserted card, or why it was refused.</returns>
     public ValueTask<Result<BoardCardMade>> UpsertCard(BoardCardToUpsert card, CancellationToken cancellationToken);
+
+    /// <summary>Links a PR, evidence path, run, session, or branch onto a board card.</summary>
+    /// <param name="link">The link to add.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The updated card summary, or why it was refused.</returns>
+    public ValueTask<Result<BoardCardLinkedResult>> LinkCard(BoardCardToLink link, CancellationToken cancellationToken);
 }

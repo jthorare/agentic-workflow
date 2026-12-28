@@ -13,4 +13,5 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Conflict">True when GitHub says it can't merge; null when unknown.</param>
 /// <param name="UpdatedAt">Its newest activity.</param>
 /// <param name="Radar">Its radar bucket, or null when it isn't left behind.</param>
-public sealed record BoardPrStatus(string Pr, string Title, string Author, string? Url, bool Draft, BoardReview Review, ReviewCi? Ci, bool? Conflict, DateTimeOffset UpdatedAt, BoardRadar? Radar);
+/// <param name="NotRun">The cancelled check when <paramref name="Ci"/> is cancelled ("Bash tests"); else null.</param>
+public sealed record BoardPrStatus(string Pr, string Title, string Author, string? Url, bool Draft, BoardReview Review, ReviewCi? Ci, bool? Conflict, DateTimeOffset UpdatedAt, BoardRadar? Radar, string? NotRun = null);

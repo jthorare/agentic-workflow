@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Controls.WebView" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,7 +33,9 @@
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Frames.Home.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Frames.Pages.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Frames.Panels.Tests" />
+    <InternalsVisibleTo Include="Aw.Sindri.Ui.Frames.Services.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Frames.Shell.Tests" />
+    <InternalsVisibleTo Include="Aw.Sindri.Ui.Frames.SystemPage.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Frames.Workflows.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Ui.Controls.Tests" />
   </ItemGroup>

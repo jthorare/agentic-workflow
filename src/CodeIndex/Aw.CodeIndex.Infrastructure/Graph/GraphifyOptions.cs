@@ -9,6 +9,9 @@ internal sealed record GraphifyOptions(string Pin, string Binary, string TempRoo
     private const string LockedVersion = "0.9.67";
     private const string LockedRequirements = "ebe4304d077e";
 
+    /// <summary>The first 12 hex digits of the requirements hash the environment was installed from; with the version it names the tool whose graph a build may keep.</summary>
+    public string Requirements { get; init; } = LockedRequirements;
+
     /// <summary>The longest one run may take.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromHours(2);
 

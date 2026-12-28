@@ -15,8 +15,8 @@ internal static class ProjectRows
 
     private static readonly string[] _stateOrder = ["inProgress", "planned", "paused", "backlog"];
 
-    // The PRs cell's glyphs, left to right; drafts come last, after a hairline, since they never count toward health.
-    private static readonly string[] _prOrder = ["ciRed", "waiting", "unknown", "ready"];
+    // The PRs cell's glyphs and the sheet's open PR groups, in priority order; drafts come last, after a hairline, since they never count toward health.
+    internal static IReadOnlyList<string> PrStateOrder { get; } = ["ciRed", "waiting", "unknown", "ready", "draft"];
 
     /// <summary>True when Sindri couldn't read its own PR, check and agent facts: the page then has a "sindri" freshness row, and every card's truth is empty.</summary>
     /// <param name="list">The list as served.</param>
@@ -92,19 +92,13 @@ internal static class ProjectRows
         }
 
         var glyphs = new List<ProjectPrGlyph>();
-        foreach (var state in _prOrder)
+        foreach (var state in PrStateOrder)
         {
             var count = truth.OpenPrs.Count(p => Is(p.State, state));
             if (count > 0)
             {
-                glyphs.Add(new ProjectPrGlyph(state, count, afterHairline: false));
+                glyphs.Add(new ProjectPrGlyph(state, count, afterHairline: Is(state, "draft") && glyphs.Count > 0));
             }
-        }
-
-        var drafts = truth.OpenPrs.Count(p => Is(p.State, "draft"));
-        if (drafts > 0)
-        {
-            glyphs.Add(new ProjectPrGlyph("draft", drafts, afterHairline: glyphs.Count > 0));
         }
 
         return glyphs;
@@ -132,7 +126,7 @@ internal static class ProjectRows
         }
 
         return truth.OpenPrs.Select(p => p.WaitingOn).FirstOrDefault(w => !string.IsNullOrWhiteSpace(w)) is { } who
-            ? who.Split(',')[0].Trim()
+            ? UntrustedText.Line(who.Split(',')[0]).Trim()
             : string.Empty;
     }
 
@@ -167,7 +161,7 @@ internal static class ProjectRows
 
         if (TargetDay(target) is not { } day)
         {
-            return (target, false);
+            return (UntrustedText.Line(target), false);
         }
 
         var words = day.ToString("MMM d", CultureInfo.InvariantCulture);

@@ -35,12 +35,14 @@ internal static class Packages
         "Aw.BugFix.Features",
         "Aw.BugFix.Infrastructure",
         "Aw.BugFix.Host",
+        "Aw.Executor.Host",
         "Aw.Sindri.Core",
         "Aw.Sindri.Features",
         "Aw.Sindri.Infrastructure",
         "Aw.Sindri.Host",
         "Aw.Sindri.Ui",
         "Aw.Sindri.Ui.Desktop",
+        "Aw.Sindri.Ui.Phone",
         "Aw.Context.Core",
         "Aw.Context.Features",
         "Aw.Context.Infrastructure",
@@ -64,6 +66,9 @@ internal static class Packages
         "Aw.Transcripts.Core",
         "Aw.Transcripts.Features",
         "Aw.Transcripts.Infrastructure",
+        "Aw.RemoteLink.Core",
+        "Aw.RemoteLink.Features",
+        "Aw.RemoteLink.Infrastructure",
     ];
 
     /// <summary>
@@ -72,5 +77,5 @@ internal static class Packages
     /// not inferred, so a misnamed project inside a shaped root (Aw.Sindri.Engine) still fails ARCH-PLACE-001; ARCH-REG-003
     /// fails a registered project that is neither tier 0, a layer project nor listed here.
     /// </summary>
-    public static IReadOnlyList<string> Unshaped { get; } = ["Aw.Sindri.Ui", "Aw.Sindri.Ui.Desktop", "Aw.UiDriver.Avalonia", "Aw.UiDriver.Cli", "Aw.Sindri.Toolkit", "Aw.Sindri.CodeRunner"];
+    public static IReadOnlyList<string> Unshaped { get; } = ["Aw.Sindri.Ui", "Aw.Sindri.Ui.Desktop", "Aw.Sindri.Ui.Phone", "Aw.UiDriver.Avalonia", "Aw.UiDriver.Cli", "Aw.Sindri.Toolkit", "Aw.Sindri.CodeRunner"];
 }

@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>The card sizes and gaps, and the wrap layout the canvas asks for (<see cref="WorkflowGraphViewModel"/>, continued; #3684).</summary>
@@ -56,6 +58,35 @@ internal sealed partial class WorkflowGraphViewModel
         }
     }
 
+    /// <summary>The height a stage needs to show the whole graph at this width, never over what the window leaves it (issue 5901).</summary>
+    /// <param name="width">The canvas's width.</param>
+    /// <param name="maxHeight">The stage's height when the graph needs all of it.</param>
+    /// <param name="textScale">The text size setting as a factor.</param>
+    /// <returns>The stage's height, the zoom band included.</returns>
+    internal double NeededHeight(double width, double maxHeight, double textScale)
+    {
+        var fit = GraphFit.Compute(Layers(), width, maxHeight - GraphZoom.StripHeight, textScale);
+        var content = (fit.Height + (EndLabelHeight * textScale)) * fit.Zoom;   // a missing branch's words may hang under its card
+        return Math.Min(maxHeight, Math.Ceiling(content) + GraphZoom.StripHeight);
+    }
+
+    // The gaps count the saved connections, not the drawn arrows: two connections drawn as one arrow keep the fork gap, so no card moves (#6587).
+    private GraphFitInput Layers() => new(_layers, [.. SavedEdges(_spec, Nodes).Select(static e => (e.From, e.To))]);
+
+    // Every connection the spec saves between two drawn steps, in saved order; Output is empty for a plain one.
+    private static List<(string From, string To, string Output)> SavedEdges(JsonElement spec, IReadOnlyList<GraphNodeViewModel> nodes)
+    {
+        if (spec.ValueKind != JsonValueKind.Object || !spec.TryGetProperty("edges", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var drawn = nodes.Select(static n => n.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. list.EnumerateArray()
+            .Select(static e => (From: Text(e, "from"), To: Text(e, "to"), Output: Text(e, "output")))
+            .Where(e => drawn.Contains(e.From) && drawn.Contains(e.To))];
+    }
+
     /// <summary>Puts every card where <see cref="GraphFit"/> wraps it for this canvas; the served positions then only give the layer order. Edges and missing-branch words follow the cards.</summary>
     /// <param name="canvasWidth">The canvas clip's width in pixels.</param>
     /// <param name="canvasHeight">The canvas clip's height in pixels.</param>
@@ -64,7 +95,7 @@ internal sealed partial class WorkflowGraphViewModel
     internal double Relayout(double canvasWidth, double canvasHeight, double textScale)
     {
         RelayoutCount++;
-        var fit = GraphFit.Compute(new GraphFitInput(_layers, [.. Edges.Select(e => (e.From, e.To))]), canvasWidth, canvasHeight, textScale);   // every card one line tall (#4203)
+        var fit = GraphFit.Compute(Layers(), canvasWidth, canvasHeight, textScale);   // every card one line tall (#4203)
         foreach (var node in Nodes)
         {
             if (fit.Cards.TryGetValue(node.Id, out var card))

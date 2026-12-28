@@ -32,4 +32,7 @@ public sealed record Trait(
 
     /// <summary>The SHA-256 of the trait file's bytes, lowercase hex, or empty when unknown; part of a cached verdict's key.</summary>
     public string FileHash { get; init; } = "";
+
+    /// <summary>The repo linter that already enforces this rule ('oxlint', 'eslint', 'dotnet-format', 'ruff'), or null. The trait is skipped in a repo that runs that linter.</summary>
+    public string? CoveredByLinter { get; init; }
 }

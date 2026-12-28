@@ -51,6 +51,10 @@
       "y": 0
     }
   ],
+  "payloadReads": {
+    "names": [],
+    "whole": false
+  },
   "summaries": [
     {
       "node": "start",

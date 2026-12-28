@@ -70,6 +70,15 @@ public static class PreviewRules
         return new PreviewText(kept, cut || dropped);
     }
 
+    /// <summary>The whole text without escape sequences, control characters and bidi controls; line feeds and tabs stay. Nothing is cut.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The plain text.</returns>
+    public static string Plain(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Strip(text);
+    }
+
     /// <summary>True when the session's process is <paramref name="panePid"/> or has it as an ancestor within <see cref="MaxHops"/> hops.</summary>
     /// <param name="pid">The session's process id.</param>
     /// <param name="startTicks">Its start ticks: the table's process at that pid must have them.</param>
