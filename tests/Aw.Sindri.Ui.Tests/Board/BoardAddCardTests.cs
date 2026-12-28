@@ -350,6 +350,16 @@ public sealed class BoardAddCardTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task A_long_column_shows_Add_card_without_scrolling() => OnBoard((window, _) =>
+    {
+        var button = window.GetVisualDescendants().OfType<Button>().First(
+            static b => b.IsEffectivelyVisible && b.Classes.Contains("board-add-card") && b.DataContext is BoardColumnViewModel { Cards.Count: > 0 });
+        var bottom = button.TranslatePoint(new Point(0, button.Bounds.Height), window)!.Value.Y;
+        Assert.True(bottom <= window.Height);
+        return Task.CompletedTask;
+    }, more: 40);
+
     private static TextBox Draft(Window window, BoardHubViewModel hub, string text, BoardColumnViewModel? column = null)
     {
         var into = column ?? hub.Columns[0];
