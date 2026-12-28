@@ -206,6 +206,22 @@ public sealed class AgentStepRebuildTests
         Assert.Equal([Docs], request.Step.Policy!.ReadOnlyPaths);
     }
 
+    [Fact]
+    public async Task A_timers_resume_after_a_move_to_the_second_agent_never_takes_the_model_the_step_names()
+    {
+        var config = Config();
+        _ = config.Remove("readOnlyRepos");
+        config["model"] = "a-model";
+        var (launching, node) = await Setup("run_agent", """{"kind":"manual"}""", config);
+
+        _ = await launching.Resume(node with { Pivot = true, From = "claude-code" }, _next, (_session, Model: null), "go on", Token);
+
+        var request = Assert.Single(_launcher.Requests);
+        Assert.Equal("codex", request.Agent.Value);
+        Assert.Null(request.Step!.Model);
+        Assert.Null(request.Task!.Model);
+    }
+
     private static LaunchRow Row(LaunchId launch, string target) => new(
         launch, A.FirstItemId, Repo: null, LaunchMode.Open, AgentId.From(target), "engine", LaunchState.Started,
         KnownInstants.Epoch, OutcomeAt: null, Code: null, Message: null, Stage: null, _session, ReportedSessionId: null,

@@ -21,11 +21,12 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> ReadOnlyRepos, string? Agent, string Prompt, IReadOnlyDictionary<string, string> Outputs, TimeSpan Timeout, IReadOnlyList<string> Connections, TimeSpan? Wall, bool AllowPush = false)
 {
     private static readonly string[] _types = ["string", "number", "boolean", "object", "array"];
+    private static readonly string[] _names = ["model", "effort"];
 
     /// <summary>The agents a node may name.</summary>
     public static IReadOnlyList<string> Agents { get; } = ["claude-code", "codex", "cursor", "antigravity", "agy"];
 
-    /// <summary>The model the node names, or null: then the launch picks one as for a node with none. A name this computer doesn't know is kept.</summary>
+    /// <summary>The model the node names, or null for the picked model or the agent's default. A name this computer doesn't know is kept.</summary>
     public string? Model { get; init; }
 
     /// <summary>The effort the node names, or null. It is kept and nothing reads it yet.</summary>
@@ -50,7 +51,7 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             return SindriErrors.GraphBlockFailed.With("run_agent needs a 'prompt'");
         }
 
-        var agent = Text(config["agent"]);
+        var agent = Named(config["agent"]);
         if (agent is not null && !Agents.Contains(agent, StringComparer.Ordinal))
         {
             return SindriErrors.GraphBlockFailed.With($"run_agent's 'agent' is '{agent}'; use one of {string.Join(", ", Agents)}");
@@ -69,19 +70,24 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             return SindriErrors.GraphBlockFailed.With("run_agent's 'allowPush' must be true or false");
         }
 
+        if (NameProblems(config).FirstOrDefault() is { Field: { } field, Problem: var problem })
+        {
+            return SindriErrors.GraphBlockFailed.With($"run_agent's '{field}' {problem}");
+        }
+
         return timeoutBad || wallBad
             ? SindriErrors.GraphBlockFailed.With("run_agent's 'timeout' and 'resources.wall' are a whole number and m, h or d, such as '45m'")
-            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent == "agy" ? "antigravity" : agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall, allowPush);
+            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent == "agy" ? "antigravity" : agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall, allowPush) { Model = Named(config["model"]), Effort = Named(config["effort"]) };
     }
 
-    /// <summary>Problems in a node's config that the field types can't express: a bad agent, a bad output name or type, a reserved name, a bad duration.</summary>
+    /// <summary>Problems in a node's config that the field types can't express: a bad agent, a control character in the model or effort, a bad output name or type, a reserved name, a bad duration.</summary>
     /// <param name="config">The node's config, as written.</param>
     /// <returns>One problem per field: the field's name and what to change.</returns>
     public static IReadOnlyList<(string Field, string Problem)> Problems(JsonObject config)
     {
         ArgumentNullException.ThrowIfNull(config);
         var problems = new List<(string Field, string Problem)>();
-        if (Text(config["agent"]) is { } agent && !Reference(agent) && !Agents.Contains(agent, StringComparer.Ordinal))
+        if (Named(config["agent"]) is { } agent && !Reference(agent) && !Agents.Contains(agent, StringComparer.Ordinal))
         {
             problems.Add(("agent", $"is '{agent}'; use one of {string.Join(", ", Agents)}"));
         }
@@ -91,6 +97,7 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             problems.Add(("readOnlyRepos", $"can't be used with agent '{Text(config["agent"])}': its policy form has no read-only paths (SND-LAUNCH-013 at launch); use claude-code or cursor, or drop readOnlyRepos"));
         }
 
+        problems.AddRange(NameProblems(config));
         problems.AddRange((config["outputs"] as JsonObject ?? []).Select(o => OutputProblem(o.Key, Text(o.Value))).OfType<string>().Select(static p => ("outputs", p)));
         if (DurationProblem(config["timeout"]) is { } timeout)
         {
@@ -109,6 +116,10 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
 
         return problems;
     }
+
+    // why: both go to the agent as an argument of its own, so a line break or another control character is a typing fault; any other name is kept, since another computer may know it
+    private static IEnumerable<(string Field, string Problem)> NameProblems(JsonObject config) =>
+        _names.Where(name => Text(config[name]) is { } text && text.Any(char.IsControl)).Select(static name => (name, "holds a line break or another control character; remove it"));
 
     private static string? AllowPushProblem(JsonNode? node) =>
         node is not null && node.GetValueKind() is not (System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False)
@@ -156,6 +167,9 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
     private static bool Reference(string text) => text.Contains("{{", StringComparison.Ordinal);
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    // why: the editor's "The order decides" is an empty text, which names nothing
+    private static string? Named(JsonNode? node) => Text(node) is { Length: > 0 } text ? text : null;
 
     private static IReadOnlyList<string> Strings(JsonNode? node) => node is JsonArray list ? [.. list.Select(Text).OfType<string>()] : [];
 

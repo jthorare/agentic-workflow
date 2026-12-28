@@ -1480,7 +1480,43 @@
               "type": "text",
               "required": false,
               "caption": "Agent",
+              "presets": [
+                {
+                  "value": "",
+                  "label": "The order decides"
+                },
+                {
+                  "value": "claude-code",
+                  "label": "Claude Code"
+                },
+                {
+                  "value": "codex",
+                  "label": "Codex"
+                },
+                {
+                  "value": "cursor",
+                  "label": "Cursor"
+                },
+                {
+                  "value": "antigravity",
+                  "label": "Antigravity"
+                }
+              ],
               "advanced": false
+            },
+            {
+              "name": "model",
+              "type": "text",
+              "required": false,
+              "caption": "Model",
+              "advanced": false
+            },
+            {
+              "name": "effort",
+              "type": "text",
+              "required": false,
+              "caption": "Effort (does nothing yet)",
+              "advanced": true
             },
             {
               "name": "outputs",
