@@ -1,8 +1,8 @@
 using System.Globalization;
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Media;
+using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -23,38 +23,80 @@ public sealed class PhoneWallAsksTests
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
+    // why: the line lies over the terminal's top. A line that took height would give the computer's window other rows at each question
     [Theory]
-    [InlineData(381, 1)]
-    [InlineData(381, 1.5)]
-    [InlineData(381, Largest)]
-    [InlineData(866, 1)]
-    [InlineData(866, 1.5)]
-    [InlineData(866, Largest)]
-    public Task A_waiting_pane_says_the_repo_and_what_it_waits_for(int width, double text) => WallScreen.OnUi(text, async () =>
+    [InlineData(381, 678, 1)]
+    [InlineData(381, 678, Largest)]
+    [InlineData(866, 669, 1)]
+    [InlineData(866, 669, Largest)]
+    public Task A_question_changes_no_rows_of_the_computer_s_window(int width, int height, double text) => WallScreen.OnUi(text, async () =>
     {
-        var (window, wall) = await Show(width, Session("asking", "approval", "mcp__sample_server__export_the_orders_of_the_day", "acme/shop"));
+        using var wall = await WallScreen.Show(40, width, height);
+        var quiet = wall.Sessions;
+        Fit(wall);
+        var size = Assert.Single(Sizes(wall));
+        var room = Room(wall);
 
-        var line = Assert.Single(Lines(window));
-        Assert.Equal("shop · Waits for your approval: mcp__sample_server__export_the_orders_of_the_day", line.Text);
-        Assert.Equal((TextWrapping.Wrap, TextTrimming.None), (line.TextWrapping, line.TextTrimming));
-        var area = new Rect(line.TranslatePoint(default, window)!.Value, line.Bounds.Size);
-        Assert.True(area.X >= 0 && area.Right <= width + 0.5 && area.Height > 0, $"the line stands at {area}");
-        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"phone-wall-asks-{width}-{text * 10:0}"));
-        Close(window, wall);
+        wall.Sessions = [Waiting(quiet[0]), quiet[1]];
+        await wall.Read();
+        var line = Assert.Single(Lines(wall.Window));
+        Assert.Equal(room, Room(wall));
+        Assert.Equal([size], Sizes(wall), StringComparer.Ordinal);
+        var covered = wall.Area(line).Bottom - wall.Area(wall.Panes()[0]).Top;
+        Assert.True(covered <= room / 2, string.Create(CultureInfo.InvariantCulture, $"the line covers {covered} of {room}"));
+        FrameFile.Save(wall.Window, string.Create(CultureInfo.InvariantCulture, $"phone-wall-asks-{width}-{text * 10:0}"));
+
+        wall.Sessions = quiet;
+        await wall.Read();
+        Assert.Empty(Lines(wall.Window));
+        Assert.Equal(room, Room(wall));
+        Assert.Equal([size], Sizes(wall), StringComparer.Ordinal);
     });
 
     [Theory]
-    [InlineData("approval", "Bash", "acme/shop", "shop · Waits for your approval: Bash", "In shop. Waits for your approval: Bash")]
-    [InlineData("input", null, "shop", "shop · Waits for your answer", "In shop. Waits for your answer")]
-    [InlineData("auth", null, null, "Waits for a sign-in", "Waits for a sign-in")]
-    [InlineData("something-new", null, null, "Waits for you", "Waits for you")]
+    [InlineData(381, 678, 1)]
+    [InlineData(381, 678, Largest)]
+    [InlineData(866, 669, 1)]
+    [InlineData(866, 669, Largest)]
+    public Task Fit_asks_for_the_same_rows_during_a_question(int width, int height, double text) => WallScreen.OnUi(text, async () =>
+    {
+        using var quiet = await WallScreen.Show(40, width, height);
+        Fit(quiet);
+        using var asking = await WallScreen.Show(40, width, height);
+        asking.Sessions = [Waiting(asking.Sessions[0]), asking.Sessions[1]];
+        await asking.Read();
+
+        Fit(asking);
+
+        Assert.Equal(Sizes(quiet), Sizes(asking), StringComparer.Ordinal);
+    });
+
+    // why: the line must not lie over what is being typed at
+    [Fact]
+    public Task While_the_terminal_is_typed_in_the_line_is_away() => WallScreen.OnUi(1, async () =>
+    {
+        using var wall = await WallScreen.Show(40, 381);
+        wall.Sessions = [Waiting(wall.Sessions[0]), wall.Sessions[1]];
+        await wall.Read();
+
+        _ = wall.Window.GetVisualDescendants().OfType<TextBox>().First(static b => b.IsEffectivelyVisible).Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(Lines(wall.Window));
+    });
+
+    [Theory]
+    [InlineData("approval", "Bash", "acme/shop", "shop · Approve Bash?", "In shop. Waits for your approval: Bash")]
+    [InlineData("approval", null, null, "Needs your approval", "Waits for your approval")]
+    [InlineData("input", null, "shop", "shop · Answer a question", "In shop. Waits for your answer")]
+    [InlineData("auth", null, null, "Sign in", "Waits for a sign-in")]
+    [InlineData("something-new", null, null, "Needs you", "Waits for you")]
     public Task The_line_and_what_a_screen_reader_says(string reason, string? tool, string? repo, string shown, string spoken) => WallScreen.OnUi(1, async () =>
     {
-        var (window, wall) = await Show(381, Session("asking", reason, tool, repo));
+        using var screen = await Show(Session("asking", reason, tool, repo));
 
-        var line = Assert.Single(Lines(window));
+        var line = Assert.Single(Lines(screen.Window));
         Assert.Equal((shown, spoken), (line.Text, AutomationProperties.GetName(line)));
-        Close(window, wall);
     });
 
     // why: an older Sindri says "asking" and nothing about it, and a session that runs waits for nothing
@@ -64,43 +106,48 @@ public sealed class PhoneWallAsksTests
     [InlineData("idle", null)]
     public Task A_pane_with_nothing_to_wait_for_has_no_line(string state, string? reason) => WallScreen.OnUi(1, async () =>
     {
-        var (window, wall) = await Show(381, Session(state, reason, tool: null, "acme/shop"));
+        using var screen = await Show(Session(state, reason, tool: null, "acme/shop"));
 
-        Assert.Empty(Lines(window));
-        Close(window, wall);
+        Assert.Empty(Lines(screen.Window));
     });
 
     [Fact]
     public Task A_picture_of_a_wall_that_hears_nothing_claims_no_wait() => WallScreen.OnUi(1, async () =>
     {
-        var (window, wall) = await Show(381, Session("asking", "approval", "Bash", "acme/shop"));
+        using var screen = await Show(Session("asking", "approval", "Bash", "acme/shop"));
 
-        wall.Keep(picture: true);
-        wall.Shown(on: false);
+        screen.Wall.Keep(picture: true);
+        screen.Wall.Shown(on: false);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Empty(Lines(window));
-        Close(window, wall);
+        Assert.Empty(Lines(screen.Window));
     });
 
-    private static async Task<(Window Window, PhoneWallViewModel Wall)> Show(int width, SessionRowView session)
+    private static async Task<Screen> Show(SessionRowView session)
     {
-        var wall = new PhoneWallViewModel(
-            _ => Task.FromResult<Result<SessionList>>(new SessionList([session], [], [], new SessionListCounts(1, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
-            static _ => new NoTerminal());
-        var window = new Window { Width = width, Height = 678, Content = new PhoneWallView { DataContext = wall } };
-        window.Show();
-        wall.Show();
-        await wall.Refresh(Cancel);
+        var screen = new Screen(session);
+        screen.Window.Show();
+        screen.Wall.Show();
+        await screen.Wall.Refresh(Cancel);
         Dispatcher.UIThread.RunJobs();
-        return (window, wall);
+        return screen;
     }
 
-    private static void Close(Window window, PhoneWallViewModel wall)
+    private static void Fit(WallScreen wall)
     {
-        window.Close();
-        wall.Dispose();
+        var button = Assert.IsType<ToggleButton>(wall.Buttons("Fit to phone")[0]);
+        button.IsChecked = true;
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
     }
+
+    private static List<string> Sizes(WallScreen wall) => [.. wall.Computers["a"].Sent.Where(static m => m.StartsWith("""{"t":"size",""", StringComparison.Ordinal))];
+
+    // the height the first pane's terminal has, which is what its rows are counted from
+    private static double Room(WallScreen wall) => wall.Panes()[0].FindAncestorOfType<ScrollViewer>()!.Viewport.Height;
+
+    private static SessionRowView Waiting(SessionRowView session) =>
+        session with { State = "asking", Asking = new SessionAskingView("approval", "mcp__sample_server__export_the_orders_of_the_day", DateTimeOffset.UnixEpoch), Repo = "acme/shop" };
 
     private static List<TextBlock> Lines(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && t.Classes.Contains("asks"))];
@@ -109,6 +156,27 @@ public sealed class PhoneWallAsksTests
         "claude-code/a", "claude-code", "Claude", "a", IdKnown: true, state, reason is null ? null : new SessionAskingView(reason, tool, DateTimeOffset.UnixEpoch), "hook", Estimated: false, repo, Worktree: null,
         new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch,
         new SessionFocusView("none", Possible: false, Why: null), Title: "the sample session", Pid: null);
+
+    private sealed class Screen : IDisposable
+    {
+        internal Screen(SessionRowView session)
+        {
+            Wall = new PhoneWallViewModel(
+                _ => Task.FromResult<Result<SessionList>>(new SessionList([session], [], [], new SessionListCounts(1, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+                static _ => new NoTerminal());
+            Window = new Window { Width = 381, Height = 678, Content = new PhoneWallView { DataContext = Wall } };
+        }
+
+        internal Window Window { get; }
+
+        internal PhoneWallViewModel Wall { get; }
+
+        public void Dispose()
+        {
+            Window.Close();
+            Wall.Dispose();
+        }
+    }
 
     private sealed class NoTerminal : IWallTerminal
     {

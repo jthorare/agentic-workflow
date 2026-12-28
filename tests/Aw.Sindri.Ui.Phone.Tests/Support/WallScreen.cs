@@ -32,14 +32,24 @@ internal sealed class WallScreen : IDisposable
             }
         }
 
-        SessionRowView[] sessions = [Session("a"), Session("b")];
+        Sessions = [Session("a"), Session("b")];
         _wall = new PhoneWallViewModel(
-            _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+            _ => Task.FromResult<Result<SessionList>>(new SessionList([.. Sessions], [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
             target => new PhoneTerminal(Computers[target.Id], static () => RemoteSindri.Address(5000), target));
         Window = new Window { Width = width, Height = height, Content = new PhoneWallView { DataContext = _wall } };
     }
 
     internal Window Window { get; }
+
+    /// <summary>What the next read says.</summary>
+    internal SessionRowView[] Sessions { get; set; }
+
+    /// <summary>Reads the sessions again and lays the page out.</summary>
+    internal async Task Read()
+    {
+        await _wall.Refresh(TestContext.Current.CancellationToken);
+        await Settle();
+    }
 
     internal Dictionary<string, FakeTerminals> Computers { get; } = new(StringComparer.Ordinal) { ["a"] = new(), ["b"] = new() };
 
