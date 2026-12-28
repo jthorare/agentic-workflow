@@ -99,30 +99,37 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
         }
     }
 
-    // On a thread of its own: a start stuck in work that no token ends (issue 7149) must give the turn back, so the next start can try again.
     private async Task<Result<(WebApplication App, int Port)>> ListenInTime(int control, CancellationToken cancellationToken)
     {
         using var limit = new CancellationTokenSource(StartLimit, clock);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
-        var token = either.Token;
-        var listening = Task.Run(() => Listen(control, token), CancellationToken.None);
         try
         {
-            return await listening.WaitAsync(token).ConfigureAwait(false);
+            return await ListenApart(control, either.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _ = DisposeLate(listening);
-            if (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-
             return SindriErrors.MateForwarderDown.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"its listener did not start within {StartLimit.TotalSeconds:0} s"));
         }
     }
 
-    // Nobody waits for this listener any more: one that still comes up is closed again.
+    // On a thread of its own: a start stuck in work that no token ends (issue 7149) must give the turn back, so the next start can try again.
+    // It outlives this call only after its token is cancelled, so it starts no listener any more.
+    private async Task<Result<(WebApplication App, int Port)>> ListenApart(int control, CancellationToken cancellationToken)
+    {
+        var listening = Task.Run(() => Listen(control, cancellationToken), CancellationToken.None);
+        try
+        {
+            return await listening.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _ = DisposeLate(listening);
+            throw;
+        }
+    }
+
+    // Nobody waits for this listener any more: one that came up in the same moment is closed again.
     private static async Task DisposeLate(Task<Result<(WebApplication App, int Port)>> listening)
     {
         await ((Task)listening).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
