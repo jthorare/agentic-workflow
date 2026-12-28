@@ -64,7 +64,7 @@ internal sealed class FakeSession : ISessionSource, IChatMemory
 
     private sealed class Screen(Action closed) : IWallTerminal
     {
-        public Control View { get; } = new Border();
+        public Control View { get; } = new Border { Child = new TextBox() };
 
         public void Dispose() => closed();
     }

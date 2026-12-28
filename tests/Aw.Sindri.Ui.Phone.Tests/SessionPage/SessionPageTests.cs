@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Phone.SessionPage;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -61,6 +63,39 @@ public sealed class SessionPageTests
         Assert.True(page is { ShowsTerminal: true, ShowsChat: false, OffersChat: true });
     });
 
+    [Fact]
+    public Task The_focus_in_the_terminal_keeps_it_when_the_chat_arrives() => OnUi(() =>
+    {
+        _computer.Now = FakeSession.NoChat();
+        var (window, page, view) = Show(Closed);
+
+        _ = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible).Focus();
+        Dispatcher.UIThread.RunJobs();
+        _computer.Now = FakeSession.View("idle", FakeSession.Said(1, "mate", "Ready."));
+        page.Reload.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(page is { ShowsTerminal: true, ShowsChat: false, OffersChat: true });
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(Closed)]
+    [InlineData(Opened)]
+    public Task At_the_largest_text_the_button_that_takes_a_message_away_is_tall_and_inside(double width) => OnUi(() =>
+    {
+        _computer.Answer = static _ => new Error("SND-CHAT-004", ErrorKind.Conflict, "the id is too old");
+        var (window, page, view) = Show(width);
+        window.Resources["Phone.Size.Text"] = 32d;
+        page.Chat.Draft = "go on";
+        page.Chat.Send.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+
+        var button = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.Content is "Dismiss");
+        Assert.True(button.Bounds.Height >= 44 && button.Bounds.Right <= width, button.Bounds.ToString());
+        window.Close();
+    });
+
     [Theory]
     [InlineData(Closed)]
     [InlineData(Opened)]
@@ -70,11 +105,12 @@ public sealed class SessionPageTests
         window.Resources["Phone.Size.Body"] = 34d;
         Dispatcher.UIThread.RunJobs();
 
-        var chat = view.GetVisualDescendants().OfType<ChatView>().Single();
-        Assert.All(chat.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible), b =>
+        // the chat's buttons and, closed, the one that opens the terminal
+        Assert.All(view.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible), b =>
         {
+            var right = b.TranslatePoint(new Point(b.Bounds.Width, 0), view)!.Value.X;
             Assert.True(b.Bounds.Height >= 44, b.Bounds.ToString());
-            Assert.True(b.Bounds.Width <= chat.Bounds.Width, b.Bounds.ToString());
+            Assert.True(right <= view.Bounds.Width + 0.5, b.Bounds.ToString());
         });
         window.Close();
     });

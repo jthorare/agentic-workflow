@@ -290,6 +290,61 @@ public sealed class SessionTabTests
         Assert.Equal(first, _computer.Kept!.Messages[0].Tried);
     });
 
+    [Fact]
+    public Task A_read_only_session_that_works_says_both() => OnUi(async () =>
+    {
+        _computer.Now = new SessionRead(new MateMessagesView("a", "working", [Said(1, "mate", "Ready.")]), CanSend: false);
+
+        Assert.Equal("Working… · Read only here. Type in its terminal.", Page().BoxLine);
+        await Task.CompletedTask;
+    });
+
+    // why: the first try's time matches the transcript, and only the last one tells whether an answer is due
+    [Fact]
+    public Task A_message_sent_again_much_later_is_looked_for_every_second() => OnUi(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        var page = Page();
+        await Say(page, "go on");
+        await Pass(600);
+        await page.Chat.Lines.OfType<ChatBubble>().Last().Retry.Run();
+        var reads = _computer.Reads;
+
+        await Pass(1);
+
+        Assert.Equal(reads + 1, _computer.Reads);
+    });
+
+    [Fact]
+    public Task A_message_with_too_old_an_id_is_taken_away_by_a_tap_also_after_a_restart() => OnUi(async () =>
+    {
+        _computer.Answer = static _ => new Error("SND-CHAT-004", ErrorKind.Conflict, "the id is too old");
+        var first = Page();
+        await Say(first, "go on");
+        first.Dispose();
+        var page = Page();
+        var bubble = page.Chat.Lines.OfType<ChatBubble>().Last();
+        Assert.True(bubble.CanDismiss);
+
+        await bubble.Dismiss.Run();
+
+        Assert.DoesNotContain(page.Chat.Lines.OfType<ChatBubble>(), static b => b.IsYours);
+        Assert.Empty(_computer.Kept!.Messages);
+        Assert.Null(page.BoxLine);
+    });
+
+    // why: a tap may send it again, so it must not vanish
+    [Fact]
+    public Task A_message_that_can_be_sent_again_has_nothing_to_dismiss() => OnUi(async () =>
+    {
+        _computer.Answer = static _ => SindriUiErrors.Unreachable.With("the link dropped");
+        var page = Page();
+
+        await Say(page, "go on");
+
+        Assert.False(page.Chat.Lines.OfType<ChatBubble>().Last().CanDismiss);
+    });
+
     // why: the fake terminal's screen is a control, which only the UI thread of the headless tests may make
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SessionTabTests).Assembly).Dispatch(
         async () =>

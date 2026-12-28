@@ -74,6 +74,12 @@ internal sealed class ChatBubble : ObservableObject
     /// <summary>Gets what sends it again.</summary>
     public PhoneCommand Retry { get; private init; }
 
+    /// <summary>Gets a value indicating whether a tap takes it away.</summary>
+    public bool CanDismiss { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets what takes it away.</summary>
+    public PhoneCommand Dismiss { get; private init; } = new(static () => { });
+
     /// <summary>Gets when it was sent last.</summary>
     internal DateTimeOffset Tried { get; private set; }
 
