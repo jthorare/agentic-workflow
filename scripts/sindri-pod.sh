@@ -341,9 +341,11 @@ trap 'exit 0' INT TERM
 sleep_for() { sleep "$(awk -v p="$poll" -v n="$1" 'BEGIN { print p * n }')"; }
 
 write_home() {   # atomic, owner-only
+  # why: the token first and control.json last. A reader takes a new epoch in control.json to mean that the home is complete,
+  # and reads the token next.
+  printf '%s\n' "$cur_token" > "$home/auth/human.token.tmp" && mv "$home/auth/human.token.tmp" "$home/auth/human.token" || return 1
   jq -n --arg url "http://127.0.0.1:$lport" --argjson pid "$cur_pid" --argjson epoch "$cur_epoch" \
     '{url: $url, pid: $pid, epoch: $epoch}' > "$home/control.json.tmp" && mv "$home/control.json.tmp" "$home/control.json" || return 1
-  printf '%s\n' "$cur_token" > "$home/auth/human.token.tmp" && mv "$home/auth/human.token.tmp" "$home/auth/human.token" || return 1
   chmod 700 "$home" "$home/auth"; chmod 600 "$home/control.json" "$home/auth/human.token"
 }
 
