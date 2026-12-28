@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 
@@ -117,7 +118,8 @@ public abstract partial class SindriApiContract
     {
         var catalog = (await Reach(new FakeSindriApi()).Commands(_api, Token)).Value;
 
-        Expect.Equal(208, catalog.Rows.Count);
+        var served = JsonNode.Parse(GoldenFiles.Api("commands", "catalog"))!["rows"]!.AsArray(); // why: the golden is an object with a rows array
+        Expect.Sequence(served.Select(static r => r!["action"]!.GetValue<string>()), catalog.Rows.Select(static r => r.Action)); // why: every row has an action
         Expect.Equal("ready", catalog.Rows.Single(r => r.Action == "RebuildViews").Ui);
         Expect.Equal("ready", catalog.Rows.Single(r => r.Action == "ClearNotices").Ui);
         Expect.True(catalog.Rows.All(r => r.Action != "ApproveProfile"));
