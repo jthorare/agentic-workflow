@@ -42,9 +42,13 @@ public sealed class PictureFrameTests
     [Fact]
     public void A_display_with_twice_the_pixels_gets_a_line_twice_as_wide_at_the_same_place()
     {
-        int Line(int width) => Enumerable.Range(0, width / 2).Count(x => IsRed(Read(Taken(width, new PartBox(0.25, 0.25, 0.5, 0.5), high: 40)), x, 20));
-
         Assert.Equal((4, 8), (Line(1000), Line(2000)));
+
+        static int Line(int width)
+        {
+            var file = Read(Taken(width, new PartBox(0.25, 0.25, 0.5, 0.5), high: 40));
+            return Enumerable.Range((width / 4) - 20, 20).Count(x => IsRed(file, x, 20));
+        }
     }
 
     [Fact]
