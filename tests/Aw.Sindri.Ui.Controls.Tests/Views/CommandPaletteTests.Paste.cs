@@ -7,14 +7,16 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Tests.Board;
+using Aw.Sindri.Ui.ViewModels.Shell;
 using Aw.Sindri.Ui.Views.Palette;
+using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Controls.Tests.Views;
 
 /// <summary>A link pasted outside the palette, as keys, and the bold letters as drawn (issue 6088).</summary>
 public sealed partial class CommandPaletteTests
 {
-    private async Task<(Aw.Sindri.Ui.Views.Shell.ShellWindow Window, Aw.Sindri.Ui.ViewModels.Shell.ShellViewModel Shell)> WithCard12()
+    private async Task<(ShellWindow Window, ShellViewModel Shell)> WithCard12()
     {
         _server.SeedBoards(BoardSamples.Board([BoardSamples.Card("crd_12", "In Review", "Retry the upload", BoardSamples.Pr(12))], [], leftBehind: 0, BoardSamples.Github));
         var (window, shell) = await Connected();
