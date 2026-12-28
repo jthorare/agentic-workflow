@@ -191,6 +191,21 @@ public sealed class MateChatOlderViewTests
         window.Close();
     });
 
+    // why: over a huge tool result the first read can hold no message, and then no row asks for the older ones
+    [Theory]
+    [InlineData(Closed)]
+    [InlineData(Open)]
+    public Task A_first_answer_without_a_message_reads_the_older_ones_by_itself(double width) => OnUi(() =>
+    {
+        var computer = new Computer(80) { Silent = true };
+        var (window, chat) = Show(width, computer);
+
+        Assert.Equal(81, computer.Asked[0]);
+        Assert.NotEmpty(chat.Lines);
+        Assert.True(AtEnd(Scroll(window)));
+        window.Close();
+    });
+
     private static MateMessageView Said(int seq, int words) => new(
         seq, seq % 2 == 0 ? "you" : "mate", DateTimeOffset.UnixEpoch,
         "message " + seq.ToString(CultureInfo.InvariantCulture) + " " + string.Join(' ', Enumerable.Repeat("The checks pass.", seq % 4 * words)));
@@ -248,7 +263,9 @@ public sealed class MateChatOlderViewTests
 
         public int Fails { get; set; }
 
-        public MateMessagesView Newest() => Part(count + 1);
+        public bool Silent { get; init; }
+
+        public MateMessagesView Newest() => Silent ? new("a", "idle", [], Earlier: true, Before: count + 1) : Part(count + 1);
 
         public Task<Result<MateMessagesView>> Before(long before)
         {

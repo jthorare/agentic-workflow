@@ -16,7 +16,8 @@ public sealed class MateChatEmptyAnswerTests
     private readonly MateChat _chat;
     private MateMessagesView _view = Empty(before: 500);
 
-    public MateChatEmptyAnswerTests() =>
+    public MateChatEmptyAnswerTests()
+    {
         _chat = new MateChat(
             (_, _, _) => Task.FromResult<Result<MateMessagesView>>(_view),
             static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
@@ -28,6 +29,7 @@ public sealed class MateChatEmptyAnswerTests
                 return Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", [Said(100)], Earlier: true, Before: 100));
             },
         };
+    }
 
     [Fact]
     public void Polls_add_nothing_and_the_phone_goes_on_from_the_answers_place() => UiPump.Run(async () =>
@@ -71,7 +73,7 @@ public sealed class MateChatEmptyAnswerTests
         await Poll();
 
         Assert.Equal(words, Assert.IsType<MateDivider>(_chat.Lines[^1]).Text);
-        Assert.Single(_chat.Lines.OfType<MateDivider>(), d => string.Equals(d.Text, words, StringComparison.Ordinal));
+        _ = Assert.Single(_chat.Lines.OfType<MateDivider>(), d => string.Equals(d.Text, words, StringComparison.Ordinal));
         _chat.Shown(on: false);
     });
 
