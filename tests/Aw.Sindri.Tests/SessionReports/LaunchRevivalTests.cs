@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.NeedsYou;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Views;
@@ -116,6 +117,24 @@ public sealed class LaunchRevivalTests
         Assert.Equal(NeedsYouKind.AgentBack, row.Kind);   // the app drops 'park' rows
         Assert.Equal(ActionId.From("ReviveSession"), row.PrimaryAction);
         Assert.False(Returned()[^1].Running);
+    }
+
+    [Fact]
+    public async Task The_row_says_in_words_when_the_agent_was_lost_and_names_the_repo()
+    {
+        var repo = RepoName.From("demo");
+        _ = await _s.Views.Slice.HoldLease();
+        await _s.Views.Item(repo);
+        await Lost();
+        var lost = _s.Now;
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(7));
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
+
+        await _s.Views.Fold(EventTypes.LaunchReturned, Returned()[^1]);
+
+        var row = Assert.Single((await _s.Views.Views.List<NeedsYouRowRecord>(ViewNames.NeedsYou, Token)).Value).Row;
+        Assert.Equal(lost.ToString("'lost at 'HH:mm", System.Globalization.CultureInfo.InvariantCulture), row.Label);
+        Assert.Equal(repo, row.Repo);
     }
 
     private List<LaunchReturned> Returned() =>
