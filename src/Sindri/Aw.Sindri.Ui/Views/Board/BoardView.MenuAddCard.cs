@@ -12,7 +12,7 @@ internal sealed partial class BoardView
     // the box shows only after this layout pass, so the focus is asked for once it did
     private void OnAddKeysAsked(object? sender, EventArgs e) => Dispatcher.UIThread.Post(TakeAddKeys, DispatcherPriority.Background);
 
-    // it stays asked until the box can take the focus; behind a dialog, the palette or a sheet it is let go
+    // it stays asked until the box can take the focus; on a covered page, or behind a dialog or the palette, it is let go
     private void TakeAddKeys()
     {
         if (Hub is not { AddKeysFor: { } column } hub)
@@ -20,7 +20,8 @@ internal sealed partial class BoardView
             return;
         }
 
-        if (this.FindAncestorOfType<ShellView>()?.DataContext is ShellViewModel shell && (shell.IsSheetShown || ShellView.AnyLayerOpen(shell)))
+        // why: a sheet that covers the page disables it; a sheet beside the page and the Mate drawer leave the box in view
+        if (!IsEffectivelyEnabled || (this.FindAncestorOfType<ShellView>()?.DataContext is ShellViewModel shell && ShellView.AnyDialogOpen(shell)))
         {
             hub.AddKeysTaken();
             return;
