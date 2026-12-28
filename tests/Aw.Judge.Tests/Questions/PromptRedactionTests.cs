@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Aw.Judge.Core.Config;
+using Aw.Judge.Core.Evaluation;
 using Aw.Judge.Core.Providers;
 using Aw.Judge.Core.Questions;
 using Aw.Judge.Testing;
@@ -45,6 +47,43 @@ public sealed class PromptRedactionTests
 
         Assert.DoesNotContain(SampleSecrets.AnthropicKey[..12], Assert.Single(cli.Calls).Question.Prompt, StringComparison.Ordinal);
     }
+
+    // choose cuts a fact to the input cap less the mark of the cut, and the question line to a field's cap.
+    [Theory]
+    [InlineData("fact", ProvidersConfig.DefaultInputCapChars)]
+    [InlineData("prompt", UntrustedText.FieldCap)]
+    public async Task No_piece_of_a_token_across_a_choose_cap_reaches_the_prompt(string field, int cap)
+    {
+        var token = AcrossTheCap(cap - 15) + new string('z', 10_000);
+        var input = Choose(string.Equals(field, "prompt", StringComparison.Ordinal) ? token : "Which surface changed?", string.Equals(field, "fact", StringComparison.Ordinal) ? token : "a small diff", "only UI files changed");
+        var cli = QuestionRun.Cli(ContentClass.Brief).Decides("ui", 0.9);
+
+        _ = await new QuestionRun().AskByName(ChooseQuestion.Name, input, cli);
+
+        Assert.DoesNotContain(SampleSecrets.AnthropicKey[..12], Assert.Single(cli.Calls).Question.Prompt, StringComparison.Ordinal);
+    }
+
+    // A criterion is never cut: one over its limit is refused before any model sees it.
+    [Fact]
+    public async Task A_criterion_with_a_token_across_its_limit_reaches_no_model()
+    {
+        var input = Choose("Which surface changed?", "a small diff", AcrossTheCap(ChooseQuestion.MaxCriterionLength));
+        var cli = QuestionRun.Cli(ContentClass.Brief).Decides("ui", 0.9);
+
+        var outcome = await new QuestionRun().AskByName(ChooseQuestion.Name, input, cli);
+
+        Assert.Equal("invalid-input", Assert.IsType<EscalatedOutcome>(outcome).ReasonCode);
+        Assert.Empty(cli.Calls);
+    }
+
+    private static string Choose(string prompt, string fact, string criterion) => new JsonObject
+    {
+        ["prompt"] = prompt,
+        ["state"] = new JsonObject { ["diff"] = fact },
+        ["choices"] = new JsonArray(
+            new JsonObject { ["name"] = "ui", ["criterion"] = criterion },
+            new JsonObject { ["name"] = "api", ["criterion"] = "an HTTP route changed" }),
+    }.ToJsonString();
 
     // bugfix-state computes the digest from the bytes it sent, so redacting for the prompt must not change it.
     [Fact]
