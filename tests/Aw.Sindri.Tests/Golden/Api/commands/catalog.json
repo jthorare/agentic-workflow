@@ -238,6 +238,23 @@
       "confirm": null
     },
     {
+      "action": "ApproveWorkshop",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workshop/approve",
+      "cli": "sindri workshop approve <hash>",
+      "ui": "pending:Workshop",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ArchiveBoard",
       "class": "desk",
       "allowedCallers": [
@@ -1573,14 +1590,13 @@
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
-        "human",
-        "session"
+        "human"
       ],
       "terminal": false,
       "method": "POST",
       "route": "/sindri/board-cards/merge",
-      "cli": "sindri board card merge <card> --head <sha>",
-      "ui": "pending:W11",
+      "cli": "sindri board card merge",
+      "ui": "ready",
       "destructive": true,
       "readsViews": false,
       "shortcut": null,
@@ -1944,6 +1960,23 @@
       "method": "POST",
       "route": "/sindri/linear/projects/{project}/updates",
       "cli": "sindri linear project update <project> <text> --health <health>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "PostReviewFinding",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/{owner}/{repo}/{number}/comment",
+      "cli": "sindri",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

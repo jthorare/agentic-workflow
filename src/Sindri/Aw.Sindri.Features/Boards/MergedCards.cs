@@ -166,7 +166,7 @@ internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPull
         history.Any(l => l.At >= since && (l.Change == BoardCardChange.Reopened || (l.Change == BoardCardChange.Moved && BoardAutoChain.IsPerson(l.Actor))));
 
     // the card's pull requests: the primary one and every other link it still holds
-    private static IEnumerable<string> Linked(IReadOnlyList<BoardCardHistoryRow> history, string? primary)
+    internal static IEnumerable<string> Linked(IReadOnlyList<BoardCardHistoryRow> history, string? primary)
     {
         var replaced = history.Select(static l => l.Replaced).OfType<string>().Select(BoardSessionScope.NormalPr).ToHashSet(StringComparer.Ordinal);
         // why: a line that holds names its target
@@ -230,7 +230,7 @@ internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPull
         return answer.IsError ? answer.Error : answer.Value;
     }
 
-    private static string Key(string pr) => $"{EventTypes.BoardPrClosed}:{pr}:merged";
+    internal static string Key(string pr) => $"{EventTypes.BoardPrClosed}:{pr}:merged";
 
     private async ValueTask<Result<Unit>> Keep(BoardPrClosed answer, string key, CancellationToken cancellationToken)
     {

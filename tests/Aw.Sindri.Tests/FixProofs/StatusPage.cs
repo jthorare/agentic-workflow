@@ -10,7 +10,10 @@ internal sealed class StatusPage : IAsyncDisposable
 {
     private readonly WebApplication _app;
 
-    private StatusPage(WebApplication app) => _app = app;
+    private StatusPage(WebApplication app)
+    {
+        _app = app;
+    }
 
     /// <summary>Where it answers.</summary>
     internal Uri Address => new(_app.Urls.Single());

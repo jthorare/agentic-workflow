@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -59,6 +62,61 @@ public sealed class AgentsEndedFoldTests : FrameHost
         var row = Assert.Single(Rows(window));
         Assert.Equal("no resume command", Named<TextBlock>(row, "EndedResume").Text);
         Assert.False(Named<Button>(row, "EndedCopy").IsEnabled);
+    });
+
+    private const string Said = "The export is ready and all tests pass.\n\nShall I open the pull request?";
+
+    private static SelectableTextBlock MessageOf(EndedSessionRow row) =>
+        Assert.IsType<Control>(Assert.IsType<Flyout>(Named<Button>(row, "EndedMessage").Flyout).Content, exactMatch: false).GetVisualDescendants().OfType<SelectableTextBlock>().Single();
+
+    private async Task<(Window Window, EndedSessionRow Row)> SaidRow()
+    {
+        Server.EndedMessageAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, new JsonObject { ["state"] = "said", ["text"] = Said, ["cut"] = false }.ToJsonString());
+        var window = await Shown();
+        Toggle(window);
+        FrameFile.Save(window, "agents-ended-row");
+        return (window, Assert.Single(Rows(window)));
+    }
+
+    private static void Click(Window window, Visual target)
+    {
+        var at = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;   // why: the target is in the window
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+    }
+
+    [Fact]
+    public Task A_press_on_Last_message_shows_what_the_ended_agent_said() => OnUi(async () =>
+    {
+        var (window, row) = await SaidRow();
+        Assert.Empty(Server.EndedMessageCalls);   // a row nobody opened reads nothing
+
+        Click(window, Named<Button>(row, "EndedMessage"));
+        Settle(window);
+
+        Assert.Equal(Said, MessageOf(row).Text);
+        Assert.Equal(["claude-code/aaaaaaaa-0000-4000-8000-000000000001"], Server.EndedMessageCalls);
+        FrameFile.Save(window, "agents-ended-message");
+    });
+
+    [Fact]
+    public Task Enter_on_the_ended_row_shows_it_too_also_where_the_button_has_no_room() => OnUi(async () =>
+    {
+        var (window, row) = await SaidRow();
+        var button = Named<Button>(row, "EndedMessage");
+        button.IsVisible = false;
+        _ = Named<Border>(row, "EndedRowFrame").Focus();
+        Settle(window);
+
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Settle(window);
+
+        Assert.True(button.Flyout!.IsOpen);   // why: the row's button always has its flyout
+        Assert.Equal(Said, MessageOf(row).Text);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Settle(window);
+        Assert.False(button.Flyout.IsOpen);
+        Assert.Same(Named<Border>(row, "EndedRowFrame"), window.FocusManager?.GetFocusedElement());
     });
 
     // Opens the sheet of the ended row: the one-session read says the session is gone, as it does for a session that ended.

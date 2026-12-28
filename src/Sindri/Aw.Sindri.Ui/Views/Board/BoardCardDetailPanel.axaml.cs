@@ -18,6 +18,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     {
         InitializeComponent();
         _typing = new TerminalTyping(DetailChatTerminal, DispatchChatKey);
+        OpenDetailsAtTheirTop();
         KeepPrFocus();
         DataContextChanged += (_, _) => FollowRail();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
@@ -188,16 +189,6 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     private void OnShowDetails(object? sender, RoutedEventArgs e) => Hub?.ShowDetailPropertiesTab();
 
     private void OnPeek(object? sender, RoutedEventArgs e) => CurrentCard?.Peek();
-
-#pragma warning disable MA0155 // why: an Avalonia RoutedEvent handler returns void, so it can only be async void
-    private async void OnLoadLastMessage(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: StepMessageViewModel message })
-        {
-            await message.Load(CancellationToken.None).ConfigureAwait(true);
-        }
-    }
-#pragma warning restore MA0155
 
     private void OnToggleRunSteps(object? sender, RoutedEventArgs e) => CurrentCard?.ToggleSteps();
 

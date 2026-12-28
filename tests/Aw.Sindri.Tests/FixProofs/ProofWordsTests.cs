@@ -18,14 +18,13 @@ public sealed class ProofWordsTests
             "4. Press Escape in the text \"Notes\". Expects the text \"Error\" not to show.",
             "5. Click the element \"row\" (number 2). Expects the address to be /orders/2.",
         ],
-        ProofWords.Of("""
-            {"viewports":["desktop","phone"],"localStorage":{"theme":"dark"},"steps":[
-            {"action":"goto","target":"/orders","expectedState":{"kind":"testid-visible","testId":"save"}},
-            {"action":"fill","target":"amount","value":"2","expectedState":{"kind":"input-value","testId":"amount","value":"2"}},
-            {"action":"click","target":"role:button|Save","expectedState":{"kind":"text-visible","text":"Saved"}},
-            {"action":"press","key":"Escape","target":"text:Notes","expectedState":{"kind":"text-absent","text":"Error"}},
-            {"action":"click","target":"row","index":1,"expectedState":{"kind":"url-path","path":"/orders/2"}}]}
-            """),
+        ProofWords.Of(
+            """{"viewports":["desktop","phone"],"localStorage":{"theme":"dark"},"steps":[""" +
+            """{"action":"goto","target":"/orders","expectedState":{"kind":"testid-visible","testId":"save"}},""" +
+            """{"action":"fill","target":"amount","value":"2","expectedState":{"kind":"input-value","testId":"amount","value":"2"}},""" +
+            """{"action":"click","target":"role:button|Save","expectedState":{"kind":"text-visible","text":"Saved"}},""" +
+            """{"action":"press","key":"Escape","target":"text:Notes","expectedState":{"kind":"text-absent","text":"Error"}},""" +
+            """{"action":"click","target":"row","index":1,"expectedState":{"kind":"url-path","path":"/orders/2"}}]}"""),
         StringComparer.Ordinal);
 
     [Fact]

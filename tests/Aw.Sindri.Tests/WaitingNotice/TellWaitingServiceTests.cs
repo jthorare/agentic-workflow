@@ -315,6 +315,8 @@ public sealed class TellWaitingServiceTests
     {
         public ValueTask<Result<IReadOnlyList<AskingCard>>> Due(DateTimeOffset now, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<IReadOnlyList<AskingCard>>>(new Error("SND-TEST", ErrorKind.Unavailable, "no read"));
+
+        public ValueTask<Result<IReadOnlyList<AskingCard>>> All(DateTimeOffset now, CancellationToken cancellationToken) => Due(now, cancellationToken);
     }
 
     private async Task Card(string card, string title, string? issueKey = null)

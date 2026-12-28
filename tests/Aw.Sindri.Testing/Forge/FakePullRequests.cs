@@ -21,6 +21,15 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     /// <summary>Gets or sets an error that Find, Open, Update and PushBranch answer when set.</summary>
     public Error? Failure { get; set; }
 
+    /// <summary>Gets or sets what <see cref="SubmitReview"/> answers after it has posted: the review arrived and its answer was lost.</summary>
+    public Error? ReviewAnswerLost { get; set; }
+
+    /// <summary>Gets or sets what a <see cref="SubmitReview"/> waits for before it reads and posts.</summary>
+    public TaskCompletionSource? ReviewGate { get; set; }
+
+    /// <summary>Gets how many <see cref="SubmitReview"/> calls have arrived.</summary>
+    public int ReviewsEntered { get; private set; }
+
     /// <summary>Gets or sets an error that <see cref="Get"/> answers when set (the forge is unreachable).</summary>
     public Error? GetFailure { get; set; }
 
@@ -68,6 +77,9 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
 
     /// <summary>Gets or sets a status Merge answers instead of merging; null merges when the expected head holds.</summary>
     public PullMergeStatus? MergeStatus { get; set; }
+
+    /// <summary>Gets or sets the reason a <see cref="MergeStatus"/> answer carries.</summary>
+    public string? MergeReason { get; set; }
 
     /// <summary>Gets or sets an outcome Push answers instead of checking its lease; null checks it.</summary>
     public PullPushOutcome? PushAnswer { get; set; }
@@ -293,32 +305,63 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         return Done(Locate(link).Map<IReadOnlyList<PullThread>>(p => [.. p.Threads]));
     }
 
+    /// <summary>Gets or sets an error that <see cref="Merge"/> answers when set.</summary>
+    public Error? MergeFailure { get; set; }
+
+    /// <summary>Gets or sets whether the merge behind <see cref="MergeFailure"/> still happens: a lost answer.</summary>
+    public bool MergeLandsAnyway { get; set; }
+
+    /// <summary>Gets or sets an error that <see cref="Get"/> answers from the moment <see cref="Merge"/> is called.</summary>
+    public Error? GetFailureAfterMerge { get; set; }
+
+    /// <summary>Gets or sets what runs during <see cref="Merge"/> after the call is recorded.</summary>
+    public Action? OnMerge { get; set; }
+
     /// <inheritdoc />
     public ValueTask<Result<PullMergeOutcome>> Merge(PullMerge request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         Calls.Add("Merge");
         Merges.Add(request);
-        return Done(Locate(request.Link).Map(p =>
+        OnMerge?.Invoke();
+        GetFailure = GetFailureAfterMerge ?? GetFailure;
+        if (MergeFailure is { } failure)
         {
-            if (MergeStatus is { } forced)
+            if (MergeLandsAnyway)
             {
-                return new PullMergeOutcome(forced, MergedSha: null, "set by the test");
+                _ = Locate(request.Link).Map(static p => p.State = PullState.Merged);
             }
 
-            if (p.State != PullState.Open)
+            return ValueTask.FromResult<Result<PullMergeOutcome>>(failure);
+        }
+
+        return Done(Locate(request.Link).Map(p => Outcome(p, request.ExpectedHead)));
+    }
+
+    private PullMergeOutcome Outcome(FakePull p, string expectedHead)
+    {
+        if (MergeStatus is { } forced)
+        {
+            if (MergeLandsAnyway)
             {
-                return new PullMergeOutcome(PullMergeStatus.Blocked, MergedSha: null, "already merged or closed");
+                p.State = PullState.Merged;
             }
 
-            if (p.HeadSha != request.ExpectedHead)
-            {
-                return new PullMergeOutcome(PullMergeStatus.HeadMoved, MergedSha: null, Reason: null);
-            }
+            return new PullMergeOutcome(forced, MergedSha: null, MergeReason ?? "set by the test");
+        }
 
-            p.State = PullState.Merged;
-            return new PullMergeOutcome(PullMergeStatus.Merged, new string('m', 40), Reason: null);
-        }));
+        if (p.State != PullState.Open)
+        {
+            return new PullMergeOutcome(PullMergeStatus.Blocked, MergedSha: null, "already merged or closed");
+        }
+
+        if (p.HeadSha != expectedHead)
+        {
+            return new PullMergeOutcome(PullMergeStatus.HeadMoved, MergedSha: null, Reason: null);
+        }
+
+        p.State = PullState.Merged;
+        return new PullMergeOutcome(PullMergeStatus.Merged, new string('m', 40), Reason: null);
     }
 
     /// <inheritdoc />
@@ -574,13 +617,21 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
     }
 
     /// <inheritdoc />
-    public ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken)
+    public async ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(review);
         Calls.Add("SubmitReview");
-        return Done(Locate(review.Link).Map(p =>
+        ReviewsEntered++;
+        // why: the real forge reads and then writes, so what was read before the wait is what the post goes by
+        var seen = Locate(review.Link) is { IsSuccess: true } at && at.Value.Reviews.ContainsKey(review.Marker);
+        if (ReviewGate is { } gate)
         {
-            if (p.Reviews.ContainsKey(review.Marker))
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await Done(Locate(review.Link).Map(p =>
+        {
+            if (seen)
             {
                 return PullReviewOutcome.AlreadyDelivered;
             }
@@ -599,7 +650,7 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
             var key = string.Create(CultureInfo.InvariantCulture, $"review-{p.Reviews.Count}");
             p.Threads.Add(new PullThread(key, PullCommentKind.Review, "sindri", "MEMBER", IsBot: false, Resolved: false, Outdated: false, Path: null, review.Body, [review.Marker], new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero).AddMinutes(p.Threads.Count), Line: null, EditedAt: null, $"{p.Link}#{key}"));
             return PullReviewOutcome.Posted;
-        }));
+        }).Bind(outcome => ReviewAnswerLost is { } lost && outcome == PullReviewOutcome.Posted ? (Result<PullReviewOutcome>)lost : outcome)).ConfigureAwait(false);
     }
 
     // why: the same sets the forge's check summary uses (GitHubForge.Summarise); Sindri's testing project can't reference the forge package, so they are repeated here.

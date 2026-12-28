@@ -44,7 +44,7 @@ public sealed class OlderStoreDoctorTests : IDisposable
         var report = await Doctor();
 
         var ledger = report.Checks.Single(c => c.Name == "ledger");
-        Assert.Equal(new DoctorCheck("ledger", CheckState.Fail, string.Create(CultureInfo.InvariantCulture, $"ledger.db is older than this build (schema {needs - 1}, this build needs {needs})"), Restart), ledger);
+        Assert.Equal(new DoctorCheck("ledger", CheckState.Fail, string.Create(CultureInfo.InvariantCulture, $"ledger.db is older than this build (schema {needs - 1}, this build needs {needs})"), Restart), ledger with { ElapsedMs = null });
         Assert.Contains(report.Checks, c => c.Name == "lease");
         Assert.Contains(report.Checks, c => c.Name == "views");
         Assert.NotEqual(0, report.ExitCode);
@@ -60,7 +60,7 @@ public sealed class OlderStoreDoctorTests : IDisposable
         var report = await Doctor();
 
         var views = report.Checks.Single(c => c.Name == "views");
-        Assert.Equal(new DoctorCheck("views", CheckState.Fail, string.Create(CultureInfo.InvariantCulture, $"views.db is older than this build (schema {needs - 1}, this build needs {needs})"), Restart), views);
+        Assert.Equal(new DoctorCheck("views", CheckState.Fail, string.Create(CultureInfo.InvariantCulture, $"views.db is older than this build (schema {needs - 1}, this build needs {needs})"), Restart), views with { ElapsedMs = null });
         Assert.Equal(CheckState.Ok, report.Checks.Single(c => c.Name == "ledger").State);
     }
 

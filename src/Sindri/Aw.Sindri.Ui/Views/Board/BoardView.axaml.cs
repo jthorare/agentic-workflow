@@ -43,6 +43,7 @@ internal sealed partial class BoardView : UserControl
         {
             _wiredHub.DrawPeekFrame = null;
             _wiredHub.DrawDetailFrame = null;
+            _wiredHub.RevealCard = null;
             _wiredHub.PropertyChanged -= OnHubPropertyChanged;
         }
 
@@ -51,6 +52,7 @@ internal sealed partial class BoardView : UserControl
         {
             _wiredHub.DrawPeekFrame = grid => BoardPeekTerminal.PaneDrawing.Draw(grid);
             _wiredHub.DrawDetailFrame = grid => BoardCardDetail.ChatTerminal.PaneDrawing.Draw(grid);
+            _wiredHub.RevealCard = ShowNewCard;
             _wiredHub.PropertyChanged += OnHubPropertyChanged;
             _peekTick.IsEnabled = _wiredHub.HasPeek || _wiredHub.HasDetailChat;
         }
@@ -107,14 +109,6 @@ internal sealed partial class BoardView : UserControl
     }
 
     private void OnToggleColumnCollapse(object? sender, RoutedEventArgs e) => Column(sender)?.ToggleCollapsed();
-
-    private void OnBeginAddCard(object? sender, RoutedEventArgs e)
-    {
-        Column(sender)?.BeginAddCard();
-        // why: the button hides with the focus on it, and letters typed on the page are the app's shortcuts
-        var box = (sender as Visual)?.GetVisualParent()?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(static t => string.Equals(t.Name, "BoardAddCardBox", StringComparison.Ordinal));
-        _ = box?.Focus();
-    }
 
     private void OnPeekCard(object? sender, RoutedEventArgs e) => Card(sender)?.Peek();
 
@@ -238,14 +232,6 @@ internal sealed partial class BoardView : UserControl
         {
             e.Handled = true;
             hub.CancelAddBoard();
-        }
-    }
-
-    private async void OnAddAndStart(object? sender, RoutedEventArgs e)
-    {
-        if (Column(sender) is { } col && Hub is { } hub)
-        {
-            await hub.AddAndStartCard(col, CancellationToken.None).ConfigureAwait(true);
         }
     }
 

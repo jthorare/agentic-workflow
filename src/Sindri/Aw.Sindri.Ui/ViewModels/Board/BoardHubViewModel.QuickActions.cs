@@ -75,8 +75,28 @@ internal sealed partial class BoardHubViewModel
             .ToList();
         Patch.To(AvailableWorkflowSlugs, slugs);
         UpdateActiveWorkflowSlugs(rows);
+        SyncDraftWorkflowWithList(slugs);
         OnChanged(nameof(HasAvailableWorkflows));
         RefreshCardQuickActions();
+    }
+
+    private void SyncDraftWorkflowWithList(List<string> slugs)
+    {
+        if (slugs.Count == 0)
+        {
+            return;
+        }
+
+        var typed = DraftWorkflowSlug.Trim();
+        var match = slugs.FirstOrDefault(s => string.Equals(s, typed, StringComparison.Ordinal));
+        if (match is not null)
+        {
+            SelectedWorkflowSlug = match;
+            return;
+        }
+
+        SelectedWorkflowSlug = null;
+        DraftWorkflowSlug = string.Empty;
     }
 
     private async Task<Result<WorkflowRunStarted>> RunCardWorkflowAsync(BoardCardViewModel card, string workflowSlug, CancellationToken cancellationToken)

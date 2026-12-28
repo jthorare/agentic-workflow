@@ -31,6 +31,7 @@ using Aw.Sindri.Features.CreateWorkflow;
 using Aw.Sindri.Features.Decide;
 using Aw.Sindri.Features.DeleteWorkflow;
 using Aw.Sindri.Features.FileRequest;
+using Aw.Sindri.Features.GetEndedSessionMessage;
 using Aw.Sindri.Features.GetEventCatalog;
 using Aw.Sindri.Features.GetItem;
 using Aw.Sindri.Features.GetItemTimeline;
@@ -157,7 +158,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddSessionSlices().AddTerminalSocket()
             .AddLaunchSlices()
             .AddLaunchTargetJob()
-            .AddAddRepo().AddToolkits().AddRemoteTunnel().AddProposals().AddRemoteAccess().AddAttachArtifact().AddKeepAttachment().AddPinConcepts().AddFixProofs().AddSetPages().AddRegisterMcpJob().AddOnboardRepo();
+            .AddAddRepo().AddToolkits().AddWorkshop().AddRemoteTunnel().AddProposals().AddRemoteAccess().AddAttachArtifact().AddKeepAttachment().AddPinConcepts().AddFixProofs().AddSetPages().AddRegisterMcpJob().AddOnboardRepo();
         return services;
     }
 
@@ -259,9 +260,8 @@ public static class SindriFeaturesServiceCollectionExtensions
         _ = services.AddScoped<IValidator<ListServicesRequest>, AcceptAllValidator<ListServicesRequest>>().AddQuery<ListServicesRequest, ListServicesResponse, ListServicesService>();
         _ = services.AddScoped<LaunchFacts>().AddScoped<ListSessionsBoardScope>().AddScoped<SessionCheckouts>();
         _ = services.AddScoped<IValidator<ListSessionsRequest>, AcceptAllValidator<ListSessionsRequest>>().AddQuery<ListSessionsRequest, SessionList, ListSessionsService>();
-        _ = services.AddScoped<IValidator<GetSessionRequest>, AcceptAllValidator<GetSessionRequest>>().AddQuery<GetSessionRequest, SessionView, GetSessionService>();
-        _ = services.AddSingleton<PaneCaptures>();
-        _ = services.AddScoped<IValidator<GetSessionPreviewRequest>, AcceptAllValidator<GetSessionPreviewRequest>>().AddQuery<GetSessionPreviewRequest, GetSessionPreviewResponse, GetSessionPreviewService>();
+        _ = services.AddScoped<IValidator<GetSessionRequest>, AcceptAllValidator<GetSessionRequest>>().AddQuery<GetSessionRequest, SessionView, GetSessionService>().AddScoped<IValidator<GetEndedSessionMessageRequest>, AcceptAllValidator<GetEndedSessionMessageRequest>>().AddQuery<GetEndedSessionMessageRequest, GetEndedSessionMessageResponse, GetEndedSessionMessageService>();   // issue 7009
+        _ = services.AddSingleton<PaneCaptures>().AddScoped<IValidator<GetSessionPreviewRequest>, AcceptAllValidator<GetSessionPreviewRequest>>().AddQuery<GetSessionPreviewRequest, GetSessionPreviewResponse, GetSessionPreviewService>();
         _ = services.AddScoped<IValidator<PingProcessRequest>, AcceptAllValidator<PingProcessRequest>>().AddQuery<PingProcessRequest, Ping, PingProcessService>();
         _ = services.AddScoped<IValidator<ShowContextNodeRequest>, AcceptAllValidator<ShowContextNodeRequest>>().AddQuery<ShowContextNodeRequest, NodeView, ShowContextNodeService>();
         _ = services.AddScoped<IValidator<ListContextNeighborsRequest>, AcceptAllValidator<ListContextNeighborsRequest>>().AddQuery<ListContextNeighborsRequest, NeighborsView, ListContextNeighborsService>();

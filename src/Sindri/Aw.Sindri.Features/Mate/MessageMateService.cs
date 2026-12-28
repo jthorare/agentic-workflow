@@ -106,7 +106,7 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
 
         // why: a caller that goes away must not stop the typing between the text and Enter
         var send = await terminal.Send(seat.Target, text, CancellationToken.None).ConfigureAwait(false);
-        if (send is MateSend.Refused or MateSend.Asking or MateSend.Starting)
+        if (send is MateSend.Refused or MateSend.Asking or MateSend.Starting or MateSend.Draft or MateSend.NoLetters)
         {
             _ = receipts.Save(before);   // nothing was typed, so the id stays free; when this fails, a repeat is "uncertain", never a second time typed
             return NothingTyped(send);
@@ -126,6 +126,11 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
         if (send == MateSend.Starting)
         {
             return SindriErrors.MateChatUnavailable.With("the Mate hasn't reported its start yet; nothing was typed (fix: open the Mate's terminal and see what it is waiting for)");
+        }
+
+        if (MatePromptRefusals.Of(send) is { } prompt)
+        {
+            return prompt;
         }
 
         return SindriErrors.MateChatUnavailable.With("its terminal takes no input, or the Mate was just replaced; nothing was typed (fix: try again)");

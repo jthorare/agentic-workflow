@@ -216,7 +216,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<ISlotWaits>(static sp => new SlotWaitFiles(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "locks"), sp.GetRequiredService<IProcessProbe>()))
             .AddSingleton(sp => HeavyLockSettings.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
-            .AddToolkitInfrastructure(environment).AddTunnelInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger
+            .AddToolkitInfrastructure(environment).AddWorkshopInfrastructure().AddTunnelInfrastructure(environment).AddSingleton<IProposalStore, SqliteProposalStore>()   // issue 3787: the evolve proposals in the ledger
             .AddSingleton<IHarnessVersions, CommandHarnessVersions>().AddSingleton<Core.Remote.IPairedDeviceStore, Remote.SqlitePairedDeviceStore>().AddSingleton<Core.Remote.IRemoteEntropy, Remote.CryptoRemoteEntropy>()   // boards PR 13: paired devices
             .AddSingleton<IOsNotifier>(static sp => OperatingSystem.IsLinux() ? new NotifySendNotifier(NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory)) : new OsascriptNotifier(OperatingSystem.IsMacOS(), NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable, AppContext.BaseDirectory), sp.GetRequiredService<ILogger<OsascriptNotifier>>()))   // engine P6 unit (c): the only OS notifiers (README X5, X50)
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
