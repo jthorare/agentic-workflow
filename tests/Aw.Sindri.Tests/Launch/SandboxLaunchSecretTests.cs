@@ -74,7 +74,6 @@ public sealed class SandboxLaunchSecretTests : IDisposable
         var control = new ControlEndpoint(new Uri("http://127.0.0.1:7480"), Environment.ProcessId, Epoch: 0);
         return new SandboxLaunch(
             new HostlessBox(_provider.GetRequiredService<ISandbox>(), Path.Combine(SindriHome, "launch"), hideLaunchDirectory),
-            new FileSessionCap(Path.Combine(_dir, "sessions.lock"), new FakeSliceScopes()),
             new FixedStages(Request()),
             new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), SindriHome, new LauncherOptions(LauncherHome).SecretsDirectory, () => control),
             Registry);   // wiring only (#2163): SandboxLaunch now takes the registry it Puts the launch secret into

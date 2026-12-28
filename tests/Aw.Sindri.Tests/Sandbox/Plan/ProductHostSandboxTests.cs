@@ -27,13 +27,11 @@ public sealed class ProductHostSandboxTests
         {
             Assert.Null(descriptor.ImplementationType);   // the bubblewrap factory
             _ = Assert.IsType<BubblewrapSandbox>(provider.GetRequiredService<ISandbox>());
-            _ = Assert.IsType<FileSessionCap>(provider.GetRequiredService<ISessionCap>());
         }
         else if (OperatingSystem.IsMacOS())
         {
             Assert.Null(descriptor.ImplementationType);   // the Seatbelt factory
             _ = Assert.IsType<SeatbeltSandbox>(provider.GetRequiredService<ISandbox>());
-            _ = Assert.IsType<FileSessionCap>(provider.GetRequiredService<ISessionCap>());
         }
         else
         {
