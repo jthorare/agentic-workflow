@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Avalonia;
 using Avalonia.Controls;
@@ -30,13 +31,13 @@ public sealed class HomeRowDividersTests : FrameHost
 
     private static NeedsYouEntry Failed(string workflow, int occurrence)
     {
-        var run = FormattableString.Invariant($"{workflow}@1:{occurrence}");
+        var run = string.Create(CultureInfo.InvariantCulture, $"{workflow}@1:{occurrence}");
         return new NeedsYouEntry("run-failed:" + run, NeedsYouUrgency.Colour)
         {
             Kind = "run-failed",
             Title = "Run of " + workflow + " failed",
             Label = "workflow · run failed",
-            Subject = new NeedsYouSubject("workflow-run", FormattableString.Invariant($"{workflow}.1:{occurrence}")),
+            Subject = new NeedsYouSubject("workflow-run", string.Create(CultureInfo.InvariantCulture, $"{workflow}.1:{occurrence}")),
         };
     }
 
@@ -66,6 +67,7 @@ public sealed class HomeRowDividersTests : FrameHost
     [Fact]
     public Task A_failed_run_heading_sits_under_the_line_that_starts_its_group() => OnUi(async () =>
     {
+        Motion.Set(reduce: true);   // why: a row that slides in moves its line for 180 ms
         var (window, shell) = await Connected(width: 1440, height: 900);
         shell.ShowNeedsYou(new NeedsYouFeed([NeedsYouRows.Park(), Failed("check-packages", 2), Failed("check-packages", 1), Failed("nightly-fix", 1)], ""));
         Settle(window);
@@ -89,6 +91,7 @@ public sealed class HomeRowDividersTests : FrameHost
     [Fact]
     public Task A_selected_row_under_a_heading_keeps_its_selection_edge() => OnUi(async () =>
     {
+        Motion.Set(reduce: true);   // why: a row that slides in moves its line for 180 ms
         var (window, shell) = await Connected(width: 1440, height: 900);
         shell.ShowNeedsYou(new NeedsYouFeed([NeedsYouRows.Park(), Failed("check-packages", 1)], ""));
         shell.SelectNeedsYouRow("run-failed:check-packages@1:1");
@@ -96,7 +99,7 @@ public sealed class HomeRowDividersTests : FrameHost
 
         var frame = Frames(window, "NeedsYouRows")[1];
 
-        Assert.Contains("selected", frame.Classes);
+        Assert.Contains("selected", frame.Classes, StringComparer.Ordinal);
         Assert.Equal(2, frame.BorderThickness.Left);
         Assert.True(frame.BorderBrush is ISolidColorBrush { Color.A: > 0 });
     });
@@ -138,7 +141,7 @@ public sealed class HomeRowDividersTests : FrameHost
         else
         {
             Assert.True(row.Focus(NavigationMethod.Tab));
-            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, keySymbol: null);
         }
 
         await Until(window, () => shell.Workflows.IsRun, "the row never opened its run");
