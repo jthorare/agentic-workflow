@@ -55,11 +55,37 @@ public sealed class ReviewFindingsReturnTests
         Assert.False(findings.CanReview);
         _ = findings.Review(Token);
         Assert.Empty(_server.StartedWorkflows);
-        ReviewFindingsRun.Serve(_server, "succeeded");
+        Succeed();
         _clock.Advance(TimeSpan.FromSeconds(2));
         await findings.Work;
-        Assert.Equal((true, false), (findings.CanReview, findings.Status.StartsWith(Running, StringComparison.Ordinal)));
+        AssertShowsTheFinding(shell);
     }, Token);
+
+    [Theory]
+    [InlineData(PageId.Home)]
+    [InlineData(PageId.Settings)]
+    public Task Coming_back_after_the_review_ended_shows_its_findings(PageId away) => UiThread.Run(async () =>
+    {
+        var shell = await OnRunningReview();
+        var findings = shell.ReviewPage.Findings;
+        shell.GoTo(away);
+        Succeed();   // the run ends while the page is away: no time passes here, so no poll of an old watch can see it
+
+        shell.GoTo(PageId.Reviews);
+        await findings.Work.WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        AssertShowsTheFinding(shell);
+    }, Token);
+
+    private void Succeed() =>
+        ReviewFindingsRun.Serve(_server, "succeeded", findings: ReviewFindingsRun.Finding("src/Api/A/A.Core/X.cs", 12, "issue", "Off by one."));
+
+    private static void AssertShowsTheFinding(ShellViewModel shell)
+    {
+        var findings = shell.ReviewPage.Findings;
+        Assert.Equal((true, false), (findings.CanReview, findings.Status.StartsWith(Running, StringComparison.Ordinal)));
+        Assert.Contains(shell.ReviewPage.Diff.Rows, static r => r is ReviewDiffFindingRow);
+    }
 
     [Theory]
     [InlineData(PageId.Home)]
