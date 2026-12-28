@@ -71,7 +71,8 @@ internal static class WallFixtures
         _ => Task.FromResult<Result<SessionList>>(new SessionList(
             [Session("api", "running"), Session("web", "asking"), Session("docs", "idle")], [], [], new SessionListCounts(3, 1, 0), Empty: null, DateTimeOffset.UnixEpoch)),
         target => new PhoneTerminal(new CannedTerminals(older), context.Address, target),
-        context.Clock);
+        context.Clock,
+        static (_, _) => { });
 
     private static SessionRowView Session(string name, string state) => new(
         "claude-code/" + name, "claude-code", "Claude", name, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,

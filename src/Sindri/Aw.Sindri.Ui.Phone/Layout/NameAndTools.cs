@@ -13,19 +13,30 @@ internal sealed class NameAndTools : Panel
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
-        var (name, tools) = (Children[0], Children[1]);
-        tools.Measure(availableSize);
-        var side = Side(tools);
+        var (name, side, height) = (Children[0], 0d, 0d);
+        for (var i = 1; i < Children.Count; i++)
+        {
+            Children[i].Measure(availableSize);
+            side += Side(Children[i]);
+            height = Math.Max(height, Children[i].DesiredSize.Height);
+        }
+
         name.Measure(availableSize.WithWidth(Math.Max(0, availableSize.Width - side)));
-        return new Size(Math.Min(name.DesiredSize.Width + side, availableSize.Width), Math.Max(name.DesiredSize.Height, tools.DesiredSize.Height));
+        return new Size(Math.Min(name.DesiredSize.Width + side, availableSize.Width), Math.Max(name.DesiredSize.Height, height));
     }
 
     /// <inheritdoc />
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var (name, tools) = (Children[0], Children[1]);
-        name.Arrange(new Rect(0, 0, Math.Max(0, finalSize.Width - Side(tools)), finalSize.Height));
-        tools.Arrange(new Rect(Math.Max(0, finalSize.Width - tools.DesiredSize.Width), 0, tools.DesiredSize.Width, finalSize.Height));
+        var right = finalSize.Width;
+        for (var i = Children.Count - 1; i > 0; i--)
+        {
+            var tools = Children[i];
+            tools.Arrange(new Rect(Math.Max(0, right - tools.DesiredSize.Width), 0, tools.DesiredSize.Width, finalSize.Height));
+            right -= Side(tools);
+        }
+
+        Children[0].Arrange(new Rect(0, 0, Math.Max(0, right), finalSize.Height));
         return finalSize;
     }
 

@@ -26,6 +26,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     private bool _wantsTerminal;
     private bool _answered;
     private DateTimeOffset? _readAt;
+    private string? _closed;
 
     private object? TerminalTools { get; set; }
 
@@ -42,8 +43,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     internal SessionTab(WallTarget target, ISessionSource source, Func<IWallTerminal> open, IChatMemory memory, TimeProvider clock)
     {
         (_open, _clock) = (open, clock);
-        // why: only these two write a transcript that Sindri reads
-        _keepsTalk = string.Equals(target.Provider, "claude-code", StringComparison.Ordinal) || string.Equals(target.Provider, "codex", StringComparison.Ordinal);
+        _keepsTalk = target.KeepsTalk;
         Chat = new ChatTalk((after, conversation, cancellationToken) => Read(source, after, conversation, cancellationToken), source.Send, clock, SessionWords.Subject)
         {
             ReadOlder = source.ReadOlder,
@@ -140,7 +140,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
             }
 
             // why: an agent may have run for long, so nothing says that it has to start until the computer answered
-            return _answered ? Chat.Status : SessionWords.Loading;
+            return _answered ? _closed ?? Chat.Status : SessionWords.Loading;
         }
     }
 
@@ -161,7 +161,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
 
     private bool Takes => SourceTakes && !Ended;
 
-    private bool HasTalk => _keepsTalk && (Chat.HasChat || Chat.Lines.Count > 0 || Chat.Draft.Length > 0);
+    private bool HasTalk => _keepsTalk && _closed is null && (Chat.HasChat || Chat.Lines.Count > 0 || Chat.Draft.Length > 0);
 
     /// <inheritdoc />
     public void Shown(bool on)
@@ -192,6 +192,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
         }
 
         (SourceTakes, Ended, _readAt) = (read.Value.CanSend, string.Equals(read.Value.Chat.State, "ended", StringComparison.Ordinal), _clock.GetUtcNow());
+        _closed = read.Value.Closed;
         return read.Value.Chat;
     }
 

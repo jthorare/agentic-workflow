@@ -6,5 +6,5 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed record WallTarget(string Provider, string Id)
 {
     /// <summary>Gets a value indicating whether Sindri reads this agent's transcript, so there is a chat with it.</summary>
-    internal bool KeepsTalk => false;
+    internal bool KeepsTalk => string.Equals(Provider, "claude-code", StringComparison.Ordinal) || string.Equals(Provider, "codex", StringComparison.Ordinal);
 }

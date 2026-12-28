@@ -36,7 +36,9 @@ internal static class SessionFixtures
         ["12g-session-starting"] = () => Screen(shows, new("unknown", Conversation: null)),
         ["12h-session-no-chat"] = () => Screen(shows, new("idle", Provider: "cursor")),
         ["12i-session-may-have-arrived"] = () => Screen(shows, new("idle"), then: static (_, tab) => Say(tab, "and close the old branch")),
-        ["12j-session-refused"] = () => Screen(shows, new("idle", Refuses: true), then: static (_, tab) => Say(tab, "and close the old branch")),
+        ["12j-session-refused"] = () => Screen(shows, new("idle", Refuses: "SND-MATE-013"), then: static (_, tab) => Say(tab, "and close the old branch")),
+        ["12l-session-not-open"] = () => Screen(shows, new("unknown", Conversation: null, Closed: true)),
+        ["12m-session-dismiss"] = () => Screen(shows, new("idle", Refuses: "SND-CHAT-004"), then: static (_, tab) => Say(tab, "and close the old branch")),
         ["12k-session-waiting"] = () => Screen(shows, new("working", Delivers: true), then: static (_, tab) => Say(tab, "then run the tests")),
     };
 
@@ -48,7 +50,7 @@ internal static class SessionFixtures
 
     private static HomeViewModel Screen(Func<PhonePage, HomeViewModel> shows, Sample sample, Action<HomeViewModel, SessionTab>? then = null)
     {
-        var view = new SessionRead(new MateMessagesView(sample.Conversation, sample.State, sample.Conversation is null ? [] : _talk), sample.CanSend);
+        var view = new SessionRead(new MateMessagesView(sample.Conversation, sample.State, sample.Conversation is null ? [] : _talk), sample.CanSend, sample.Closed ? SessionWords.NotOpen : null);
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var tab = new SessionTab(
             new WallTarget(sample.Provider, "api"), new Canned(view, sample.Refuses, sample.Delivers), static () => WallFixtures.Open(columns: 40, state: null), new Nothing(), new StillClock());
@@ -58,7 +60,7 @@ internal static class SessionFixtures
         return home;
     }
 
-    private sealed record Sample(string State, string? Conversation = "a", bool CanSend = true, string Provider = "claude-code", bool Refuses = false, bool Delivers = false);
+    private sealed record Sample(string State, string? Conversation = "a", bool CanSend = true, string Provider = "claude-code", string? Refuses = null, bool Delivers = false, bool Closed = false);
 
     private sealed class Nothing : IChatMemory
     {
@@ -69,7 +71,7 @@ internal static class SessionFixtures
         }
     }
 
-    private sealed class Canned(SessionRead view, bool refuses, bool delivers) : ISessionSource
+    private sealed class Canned(SessionRead view, string? refuses, bool delivers) : ISessionSource
     {
         public Task<Result<SessionRead>> Read(long? after, string? conversation, CancellationToken cancellationToken) => Task.FromResult<Result<SessionRead>>(view);
 
@@ -78,9 +80,9 @@ internal static class SessionFixtures
 
         public Task<Result<MateMessageResult>> Send(MateMessageBody body, CancellationToken cancellationToken)
         {
-            if (refuses)
+            if (refuses is not null)
             {
-                return Task.FromResult<Result<MateMessageResult>>(new Error("SND-MATE-013", ErrorKind.Conflict, "the box on the computer holds another text"));
+                return Task.FromResult<Result<MateMessageResult>>(new Error(refuses, ErrorKind.Conflict, "the box on the computer holds another text"));
             }
 
             return Task.FromResult(delivers

@@ -10,7 +10,6 @@ using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
-using Aw.Sindri.Ui.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.SessionPage;
@@ -94,7 +93,7 @@ public sealed class SessionWayInTests : IDisposable
     {
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = new Computer(ComputerId.Create(id).Value, id, id + ".local", "dev");
-        return new PhoneTabContext(computer, RemoteSindri.Client(_http, secrets, computer.Id, _clock), static () => RemoteSindri.Address(5000), new FakeAppLock(), secrets, _clock, _shown.Add)
+        return new PhoneTabContext(computer, RemoteSindri.Client(_http, secrets, computer.Id, _clock), static () => RemoteSindri.Address(1), new FakeAppLock(), secrets, _clock, _shown.Add)
         {
             ChatFolder = _folder.Path,
         };

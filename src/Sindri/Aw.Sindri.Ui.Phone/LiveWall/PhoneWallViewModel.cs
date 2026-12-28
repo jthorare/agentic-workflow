@@ -29,6 +29,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private string? _selected;
     private string? _first;   // the leftmost shown session: a row that leaves before it doesn't move the panes
     private readonly TimeProvider _clock;
+    private readonly Action<string, WallTarget>? _chat;
     private CancellationTokenSource? _reading;
     private string _pilled = string.Empty;
     private int _columns = 1;
@@ -38,9 +39,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     /// <summary>The wall of the connected computer.</summary>
     /// <param name="context">What a tab of that computer gets.</param>
+    /// <param name="chat">Puts the chat with a session over the tabs, under its name; null for a wall that offers none.</param>
     /// <returns>The wall.</returns>
-    internal static PhoneWallViewModel For(PhoneTabContext context) => new(
-        token => context.Api.Sessions(context.Address(), new SessionQuery(), token), PhoneTerminal.For(context), context.Clock);
+    internal static PhoneWallViewModel For(PhoneTabContext context, Action<string, WallTarget>? chat = null) => new(
+        token => context.Api.Sessions(context.Address(), new SessionQuery(), token), PhoneTerminal.For(context), context.Clock, chat);
 
     /// <summary>A wall over one computer's sessions.</summary>
     /// <param name="list">Reads the live sessions.</param>
@@ -49,8 +51,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     /// <param name="chat">Puts the chat with a session over the tabs, under its name; null for a wall that offers none.</param>
     internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open, TimeProvider? clock = null, Action<string, WallTarget>? chat = null)
     {
-        _ = chat;
-        (_list, _open, _clock) = (list, open, clock ?? TimeProvider.System);
+        (_list, _open, _clock, _chat) = (list, open, clock ?? TimeProvider.System, chat);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
     }
 

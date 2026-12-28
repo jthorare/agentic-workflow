@@ -28,6 +28,9 @@ internal static class SessionRoutes
 
     internal static string One(string provider, string id) => $"{Root}/{Uri.EscapeDataString(provider)}/{Uri.EscapeDataString(id)}";
 
+    /// <summary>GET and POST /sindri/sessions/{provider}/{id}/messages: the chat with one session (issue 7040).</summary>
+    internal static string Messages(string provider, string id) => One(provider, id) + "/messages";
+
     private static void Add(List<string> parts, string name, string? value)
     {
         if (!string.IsNullOrEmpty(value))

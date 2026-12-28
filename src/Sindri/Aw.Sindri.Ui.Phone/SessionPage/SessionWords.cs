@@ -8,6 +8,7 @@ internal static class SessionWords
 {
     internal const string Comes = "The chat comes when the agent has started";
     internal const string NoChat = "This session has no chat. Use its terminal.";
+    internal const string NotOpen = "Sindri on the computer doesn't give this phone the chat yet. Use the terminal.";
     internal const string Lost = "May have arrived";
     internal const string LookThere = "May have arrived. Look in the terminal.";
     internal const string Working = "Working…";

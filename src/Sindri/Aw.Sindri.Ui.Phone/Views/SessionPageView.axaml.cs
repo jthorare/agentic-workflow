@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
@@ -7,7 +6,6 @@ using Aw.Sindri.Ui.Phone.SessionPage;
 namespace Aw.Sindri.Ui.Phone.Views;
 
 /// <summary>The page of one session. It tells its model whether chat and terminal fit side by side, and whether somebody types.</summary>
-[SuppressMessage("Design", "MA0182", Justification = "The way to a session page, card 11 of issue 7040, makes one.")]
 internal sealed partial class SessionPageView : UserControl
 {
     // The width from which two panes sit side by side (.agents/rules/iphone-duo.md).

@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 internal sealed class WallPane(Control? view, Control? tools, Control? keys) : ObservableObject
 {
     /// <summary>Gets what opens the chat with this session, or null for one without a chat.</summary>
-    public PhoneCommand? Chat { get; init; }
+    public PhoneCommand? Chat { get; set; }
 
     /// <summary>Gets the terminal.</summary>
     public Control? View { get; } = view;
