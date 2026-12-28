@@ -2,26 +2,36 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
 /// <summary>
-/// The chat's rows, one under another, that stay quick to fold (issue 6039). After a change of width only the rows near the reader are measured again. A row further
-/// away keeps its old layout, with its height scaled by old width / new width, until it comes near.
+/// The chat's rows, one under another, that stay quick to fold (issue 6039) and to read at another text size (issue 7117). After a change of width or of text size
+/// only the rows near the reader are measured again. A row further away keeps its old layout, with its height scaled to the new shape, until it comes near.
 /// </summary>
 internal sealed class ChatRows : Panel
 {
     /// <summary>Defines <see cref="RowWidth"/>.</summary>
     public static readonly StyledProperty<double> RowWidthProperty = AvaloniaProperty.Register<ChatRows, double>(nameof(RowWidth), double.PositiveInfinity);
 
-    private static readonly AttachedProperty<Widths> _measuredFor = AvaloniaProperty.RegisterAttached<ChatRows, Control, Widths>("MeasuredFor");
+    /// <summary>Defines <see cref="BodySize"/>.</summary>
+    public static readonly StyledProperty<double> BodySizeProperty = AvaloniaProperty.Register<ChatRows, double>(nameof(BodySize));
 
-    private Widths _now;
+    /// <summary>Defines <see cref="TextSize"/>.</summary>
+    public static readonly StyledProperty<double> TextSizeProperty = AvaloniaProperty.Register<ChatRows, double>(nameof(TextSize));
+
+    /// <summary>Defines <see cref="CaptionSize"/>.</summary>
+    public static readonly StyledProperty<double> CaptionSizeProperty = AvaloniaProperty.Register<ChatRows, double>(nameof(CaptionSize));
+
+    private static readonly AttachedProperty<Shape> _measuredFor = AvaloniaProperty.RegisterAttached<ChatRows, Control, Shape>("MeasuredFor");
+
+    private Shape _now;
 
     static ChatRows()
     {
-        AffectsMeasure<ChatRows>(RowWidthProperty);
+        AffectsMeasure<ChatRows>(RowWidthProperty, BodySizeProperty, TextSizeProperty, CaptionSizeProperty);
     }
 
     /// <summary>Gets or sets how wide a message is at most. It is set here, not by a style: a style would lay out every message again at once.</summary>
@@ -31,13 +41,34 @@ internal sealed class ChatRows : Panel
         set => SetValue(RowWidthProperty, value);
     }
 
-    /// <summary>Gets a value indicating whether a row near the reader still has the layout of another width.</summary>
+    /// <summary>Gets or sets the size of a message's words. A row gets the sizes when it is measured: from the app they would lay out every message again at once.</summary>
+    public double BodySize
+    {
+        get => GetValue(BodySizeProperty);
+        set => SetValue(BodySizeProperty, value);
+    }
+
+    /// <summary>Gets or sets the size of the words of a message's buttons.</summary>
+    public double TextSize
+    {
+        get => GetValue(TextSizeProperty);
+        set => SetValue(TextSizeProperty, value);
+    }
+
+    /// <summary>Gets or sets the size of the small words around a message.</summary>
+    public double CaptionSize
+    {
+        get => GetValue(CaptionSizeProperty);
+        set => SetValue(CaptionSizeProperty, value);
+    }
+
+    /// <summary>Gets a value indicating whether a row near the reader still has the layout of another width or text size.</summary>
     internal bool HasLate => Near().Any(IsLate);
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
-        _now = new Widths(availableSize.Width, Math.Min(availableSize.Width, RowWidth));
+        _now = new Shape(availableSize.Width, Math.Min(availableSize.Width, RowWidth), new Sizes(BodySize, TextSize, CaptionSize));
 
         // why: in this order, because how far "near" reaches depends on the new heights
         foreach (var row in Near())
@@ -78,12 +109,27 @@ internal sealed class ChatRows : Panel
 
     private bool IsLate(Control row) => row.GetValue(_measuredFor) is var was && was != default && was != _now;
 
-    private double PlaceHeight(Control row) => IsLate(row) && _now.Message > 0
-        ? Math.Round(row.DesiredSize.Height * row.GetValue(_measuredFor).Message / _now.Message, MidpointRounding.ToEven)
-        : row.DesiredSize.Height;
+    // why: an estimate, good enough for the scroll bar: wider rows are lower and larger words are higher
+    private double PlaceHeight(Control row)
+    {
+        if (!IsLate(row) || _now.Message <= 0)
+        {
+            return row.DesiredSize.Height;
+        }
+
+        var was = row.GetValue(_measuredFor);
+        var grown = was.Sizes.Body > 0 ? _now.Sizes.Body / was.Sizes.Body : 1;
+        return Math.Round(row.DesiredSize.Height * grown * was.Message / _now.Message, MidpointRounding.ToEven);
+    }
 
     private void Measure(Control row)
     {
+        var was = row.GetValue(_measuredFor);
+        if (was.Sizes != _now.Sizes)
+        {
+            Pin(row, _now.Sizes, again: was != default);
+        }
+
         row.ApplyTemplate();
         if (row is ContentPresenter { Child: StackPanel message } && message.Classes.Contains("message"))
         {
@@ -92,6 +138,32 @@ internal sealed class ChatRows : Panel
 
         row.Measure(new Size(_now.Room, double.PositiveInfinity));
         _ = row.SetValue(_measuredFor, _now);
+    }
+
+    // The row's own sizes stand before the app's, so a change of the app's reaches no row until the row is measured here.
+    private static void Pin(Control row, Sizes sizes, bool again)
+    {
+        if (sizes.Body <= 0)
+        {
+            return;
+        }
+
+        row.Resources = new ResourceDictionary
+        {
+            ["Phone.Size.Body"] = sizes.Body,
+            ["Phone.Size.Text"] = sizes.Text,
+            ["Phone.Size.Caption"] = sizes.Caption,
+        };
+        if (again)
+        {
+            // why: Measure alone would leave the old height, and how far "near" reaches depends on the new one
+            foreach (var part in row.GetVisualDescendants().OfType<Layoutable>())
+            {
+                part.InvalidateMeasure();
+            }
+
+            row.InvalidateMeasure();
+        }
     }
 
     // The row being read, or the last one, with a screen above and below. At the end two screens above.
@@ -130,7 +202,10 @@ internal sealed class ChatRows : Panel
         public Control? ReadingRow { get; }
     }
 
-    // The room's width and a message's widest, as a row was last measured for.
+    // The room's width, a message's widest and the sizes of its words, as a row was last measured for.
     [StructLayout(LayoutKind.Auto)]
-    private readonly record struct Widths(double Room, double Message);
+    private readonly record struct Shape(double Room, double Message, Sizes Sizes);
+
+    [StructLayout(LayoutKind.Auto)]
+    private readonly record struct Sizes(double Body, double Text, double Caption);
 }
