@@ -165,11 +165,6 @@ internal sealed partial class GraphRig : IAsyncDisposable
     /// <returns>The started rig.</returns>
     public static Task<GraphRig> StartAsync(IAgentNodeRuntime agents, Action<TemporalWorkerOptions> moreActivities) => StartAsync(agents, forEachLimits: null, moreActivities: moreActivities);
 
-    /// <summary>A rig whose worker options the test changes, such as an interceptor of its own.</summary>
-    /// <param name="moreOptions">Changes them before the worker starts.</param>
-    /// <returns>The started rig.</returns>
-    public static Task<GraphRig> StartAsync(Action<TemporalWorkerOptions> moreOptions) => StartAsync(agents: null, forEachLimits: null, moreActivities: moreOptions);
-
     private static TemporalWorkerOptions With(TemporalWorkerOptions options, Action<TemporalWorkerOptions>? more)
     {
         more?.Invoke(options);

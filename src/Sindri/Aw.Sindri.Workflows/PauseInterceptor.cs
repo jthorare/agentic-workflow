@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <summary>
 /// Lets a run live through a pause of the writes (issue 7057). The ledger refuses every write then, and ten refused attempts (about 51 s) fail the run. So what a run records waits here until
 /// the writes are open, inside its attempt, and runs again when a pause began under it: those writes are idempotent. A step waits only before it starts: it may have effects outside, so it never runs twice.
-/// Every other activity, such as watching an agent, goes on.
+/// Every other activity, such as watching an agent, goes on. A stop of the worker ends the wait at once: the record or the step is asked for again after the next start (issue 7119).
 /// </summary>
 /// <param name="held">The lease this process holds.</param>
 internal sealed class PauseInterceptor(HeldLease held) : IWorkerInterceptor
@@ -61,7 +61,8 @@ internal sealed class PauseInterceptor(HeldLease held) : IWorkerInterceptor
 
             var longest = (activity.Info.StartToCloseTimeout ?? TimeSpan.FromHours(1)) * Share;
 #pragma warning disable RS0030 // why: activity code, not workflow code
-            using var bound = CancellationTokenSource.CreateLinkedTokenSource(activity.CancellationToken);
+            // why: a stop never cancels a local activity, and the worker waits for it to end
+            using var bound = CancellationTokenSource.CreateLinkedTokenSource(activity.CancellationToken, activity.WorkerShutdownToken);
             bound.CancelAfter(longest);
 #pragma warning restore RS0030
             try
@@ -69,6 +70,10 @@ internal sealed class PauseInterceptor(HeldLease held) : IWorkerInterceptor
                 // a local activity has no heartbeat: its worker is the one that waits for it
                 await (activity.Info.IsLocal ? held.WhenResumed(bound.Token) : ActivityHeartbeat.Run(Resumed, bound.Token)).ConfigureAwait(false);
                 return;
+            }
+            catch (OperationCanceledException) when (activity.WorkerShutdownToken.IsCancellationRequested)
+            {
+                throw StoppedBeforeStart.Failure();
             }
             catch (OperationCanceledException) when (!activity.CancellationToken.IsCancellationRequested)
             {

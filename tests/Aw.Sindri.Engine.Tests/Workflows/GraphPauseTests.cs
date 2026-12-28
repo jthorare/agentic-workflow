@@ -41,7 +41,7 @@ public sealed class GraphPauseTests
     public async Task A_stop_ends_a_waiting_record_at_once_and_the_run_goes_on_after_the_next_start()
     {
         var arrivals = new ActivityArrivals();
-        await using var rig = await GraphRig.StartAsync(arrivals.Watch);
+        await using var rig = await RestartableRig(arrivals);
         var workflow = await rig.Define(GraphRig.Spec("queue",
             [GraphRig.Node("start", "manual"), GraphRig.Node("busy", "hold"), GraphRig.Node("after", "echo")],
             [GraphRig.Edge("start", "busy"), GraphRig.Edge("busy", "after")]));
@@ -63,7 +63,7 @@ public sealed class GraphPauseTests
     public async Task A_step_that_a_stop_met_before_it_started_runs_once_after_the_next_start()
     {
         var arrivals = new ActivityArrivals();
-        await using var rig = await GraphRig.StartAsync(arrivals.Watch);
+        await using var rig = await RestartableRig(arrivals);
         var workflow = await rig.Define(GraphRig.Spec("queue",
             [GraphRig.Node("start", "manual"), GraphRig.Node("busy", "hold"), GraphRig.Node("after", "echo")],
             [GraphRig.Edge("start", "busy"), GraphRig.Edge("busy", "after")]));
@@ -81,6 +81,13 @@ public sealed class GraphPauseTests
         Assert.True(run.Status == WorkflowRunStatus.Succeeded, run.Error);
         _ = Assert.Single(rig.Blocks.Log, line => line.EndsWith("/after", StringComparison.Ordinal));
     }
+
+    // why: no cache: the time-skipping server never moves a workflow task off a stopped worker's sticky queue
+    private static Task<GraphRig> RestartableRig(ActivityArrivals arrivals) => GraphRig.StartAsync(agents: null!, options =>
+    {
+        options.MaxCachedWorkflows = 0;
+        arrivals.Watch(options);
+    });
 
     private static LeaseGrant Pause(GraphRig rig)
     {
