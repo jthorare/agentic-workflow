@@ -87,6 +87,8 @@ internal static class PhoneFixtures
         ["L1b-locked-passcode-only"] = () => new LockViewModel(IAppLock.Passcode, asks: true, static _ => Task.CompletedTask),
         ["L2-cover"] = () => new LockViewModel("Touch ID", asks: false, static _ => Task.CompletedTask),
         ["L3-lock-settings"] = () => new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(null), Skip),
+        ["L4-notifications"] = () => Notices(NoticePermission.Allowed, "On", "Turned on at the next connect", "Its Sindri is too old for notifications. Update Sindri on it."),
+        ["L4b-notifications-refused"] = () => Notices(NoticePermission.Denied, "Off", "Off", "Off"),
     };
 
     internal static IEnumerable<string> Names => _all.Keys;
@@ -105,9 +107,17 @@ internal static class PhoneFixtures
 
     private static ComputersViewModel List(params ComputerRow[] rows)
     {
-        var list = new ComputersViewModel(Skip, Skip, Skip, Skip);
+        var list = new ComputersViewModel(Skip, Skip, Skip, Skip, Wait);
         list.Show(rows, "After 5 minutes", setAside: null);
         return list;
+    }
+
+    private static NoticesViewModel Notices(NoticePermission permission, string first, string second, string third)
+    {
+        var page = new NoticesViewModel(new NoticeActions(static () => Task.FromResult(NoticePermission.Allowed), Wait, Wait, Skip, Skip));
+        NoticeRow[] rows = [new("studio-mac", first), new("work laptop", second), new("build-box", third)];
+        page.Show(permission == NoticePermission.Allowed, permission, rows, canTryAgain: permission == NoticePermission.Allowed);
+        return page;
     }
 
     private static ComputerFormViewModel Form(FormMode mode, string host) =>

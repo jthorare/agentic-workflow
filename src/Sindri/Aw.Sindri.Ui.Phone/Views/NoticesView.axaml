@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.NoticesView"
+             x:DataType="vm:NoticesViewModel">
+  <DockPanel>
+    <v:NavPanel DockPanel.Dock="Top" Classes="nav">
+      <Button Classes="phone nav" Content="Computers" Command="{Binding Back}" />
+      <TextBlock Classes="phone-title" Text="Notifications" />
+    </v:NavPanel>
+    <ScrollViewer>
+      <StackPanel Margin="16,0,16,16" Spacing="12">
+        <Border Classes="phone-card">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,8">
+            <TextBlock Classes="phone-strong" VerticalAlignment="Center" Text="Notifications" TextWrapping="Wrap" />
+            <ToggleSwitch x:Name="NoticeSwitch" Grid.Column="1" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Toggle}" AutomationProperties.Name="Notifications" />
+          </Grid>
+        </Border>
+        <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="Lets your computers send this phone a notification. Each one gets this phone's address the next time the phone connects to it." />
+        <Border Classes="phone-card" IsVisible="{Binding IsRefused}" AutomationProperties.LiveSetting="Polite">
+          <StackPanel Margin="16,12" Spacing="8">
+            <TextBlock Classes="phone-strong" TextWrapping="Wrap" Text="iOS says no" />
+            <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="Open Settings, tap Notifications and allow them for Sindri. Then turn them on here." />
+            <Button Classes="phone primary" Content="Open Settings" Command="{Binding OpenSettings}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="phone-card" IsVisible="{Binding HasRows}">
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:NoticeRow">
+                <StackPanel Margin="16,10">
+                  <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
+                  <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="{Binding Line}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="Add a computer to get notifications from it." IsVisible="{Binding !HasRows}" />
+        <Button Classes="phone nav" Content="Try again" Command="{Binding TryAgain}" IsVisible="{Binding CanTryAgain}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

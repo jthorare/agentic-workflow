@@ -14,4 +14,7 @@ public sealed record PhoneData(IReadOnlyList<SavedComputer> Computers, bool Lock
     /// because this phone's key may still be on those computers.
     /// </summary>
     public string? SetAside { get; init; }
+
+    /// <summary>Gets a value indicating whether the person turned notifications on. A new phone has them off.</summary>
+    public bool Notices { get; init; }
 }

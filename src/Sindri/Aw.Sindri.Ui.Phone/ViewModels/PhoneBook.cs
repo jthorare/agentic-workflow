@@ -111,6 +111,21 @@ internal sealed class PhoneBook(IPhoneStore store)
         }
     }
 
+    /// <summary>Saves whether notifications are on.</summary>
+    /// <param name="on">Whether the person turned them on.</param>
+    internal void SetNotices(bool on)
+    {
+        lock (_lock)
+        {
+            Save(_data with { Notices = on });
+        }
+    }
+
+    /// <summary>Saves whether a computer may hold this phone's address for notifications.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="held">Whether it may.</param>
+    internal void NoteAddress(ComputerId id, bool held) => Change(id, saved => saved with { HasAddress = held });
+
     /// <summary>The person has seen that saved computers couldn't be read.</summary>
     internal void SeenSetAside()
     {

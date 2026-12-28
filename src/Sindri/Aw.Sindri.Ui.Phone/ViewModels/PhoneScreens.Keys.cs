@@ -30,6 +30,7 @@ internal sealed partial class PhoneScreens
 
     private async Task<string?> Drop(Computer computer)
     {
+        await Notices.Forget(computer.Id).ConfigureAwait(true);
         await _session.Disconnect(computer.Id).ConfigureAwait(true);
         try
         {
