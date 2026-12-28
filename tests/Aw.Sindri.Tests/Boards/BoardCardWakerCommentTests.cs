@@ -122,6 +122,34 @@ public sealed class BoardCardWakerCommentTests
         Assert.Equal(BoardWakeBranch.Told, woken.Branch);
     }
 
+    // such a run may hold an agent that pushes to the branch, so the card's agent is not told beside it
+    [Theory]
+    [InlineData("run_skill", false)]
+    [InlineData("run_skill", true)]
+    [InlineData("run_workflow", false)]
+    [InlineData("run_workflow", true)]
+    [InlineData("run_agent", false)]
+    [InlineData("run_agent", true)]
+    [InlineData("a_step_nobody_listed", false)]
+    [InlineData("a_step_nobody_listed", true)]
+    public async Task A_red_check_and_a_conflict_wait_for_a_comment_run_that_can_start_an_agent(string step, bool conflict)
+    {
+        using var rig = await BoardWakeRig.Start();
+        await rig.LinkedAgent(await rig.Card());
+        if (conflict)
+        {
+            rig.RedAndConflicting();
+        }
+
+        _ = await rig.CommentRunWithStep(step);
+        rig.Later();
+
+        var woken = conflict ? await rig.Conflict() : (await rig.Red()).Value;
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
+        Assert.Contains("still open for this pull request", woken.Reason, StringComparison.Ordinal);
+    }
+
     // one waiting line covers many comments, so a comment waits for no run of its own workflow
     [Fact]
     public async Task A_comment_does_not_wait_for_an_older_comments_run()
