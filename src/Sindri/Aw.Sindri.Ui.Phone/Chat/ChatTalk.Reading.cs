@@ -1,10 +1,10 @@
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
 
-namespace Aw.Sindri.Ui.Phone.Mate;
+namespace Aw.Sindri.Ui.Phone.Chat;
 
 /// <content>Takes what a read of the transcript answered.</content>
-internal sealed partial class MateChat
+internal sealed partial class ChatTalk
 {
     // True when newer messages follow the ones it took.
     private async Task<bool> ReadOnce(CancellationToken stop)
@@ -36,7 +36,7 @@ internal sealed partial class MateChat
 
         _missingSince ??= _clock.GetUtcNow();
         HasNoChat = _clock.GetUtcNow() - _missingSince >= _patience;
-        Status = HasNoChat ? MateChatWords.NoChat : MateChatWords.Waiting;
+        Status = HasNoChat ? Subject.NoChat : Subject.Waiting;
     }
 
     private void Take(MateMessagesView view, string conversation)
@@ -55,7 +55,7 @@ internal sealed partial class MateChat
 
         _after = Added(view);
         TellStart();
-        Status = Lines.Count == 0 && !HasMore ? MateChatWords.Nothing : null;
+        Status = Lines.Count == 0 && !HasMore ? ChatWords.Nothing : null;
     }
 
     // The place to read on from. A chat that began without a message still has one, so no hole opens when many messages come at once.
@@ -66,7 +66,7 @@ internal sealed partial class MateChat
     {
         if (_after is not null)
         {
-            _lines.Divide(MateChatWords.LeftOut);
+            _lines.Divide(ChatWords.LeftOut);
         }
         else if (!_began)
         {
@@ -76,7 +76,7 @@ internal sealed partial class MateChat
             }
             else
             {
-                _lines.Divide(MateChatWords.Older);
+                _lines.Divide(ChatWords.Older);
             }
         }
     }

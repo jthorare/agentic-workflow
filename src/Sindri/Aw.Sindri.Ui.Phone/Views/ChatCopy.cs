@@ -7,7 +7,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Chat;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
@@ -15,7 +15,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// A finger that copies from the chat: a double tap or a long press on a word selects it and shows Copy above it. Elsewhere on a message a long press
 /// offers the whole message. A finger that scrolls selects nothing.
 /// </summary>
-internal sealed class MateCopy
+internal sealed class ChatCopy
 {
     // the menu stands this far over what it belongs to, so that the finger that lifts is not on it
     private const double Gap = 8;
@@ -30,7 +30,7 @@ internal sealed class MateCopy
     private Point? _placedAt;
     private bool _moving;
 
-    private MateCopy(Control chat, MenuFlyout menu, MenuItem copy)
+    private ChatCopy(Control chat, MenuFlyout menu, MenuItem copy)
     {
         (_chat, _menu) = (chat, menu);
         menu.CustomPopupPlacementCallback = Place;
@@ -84,9 +84,9 @@ internal sealed class MateCopy
     /// <param name="chat">The chat's view.</param>
     internal static void Attach(Control chat)
     {
-        if (chat.Resources["Mate.Copy"] is MenuFlyout { Items: [MenuItem copy] } menu)
+        if (chat.Resources["Chat.Copy"] is MenuFlyout { Items: [MenuItem copy] } menu)
         {
-            _ = new MateCopy(chat, menu, copy);
+            _ = new ChatCopy(chat, menu, copy);
         }
     }
 
@@ -241,7 +241,7 @@ internal sealed class MateCopy
 
     private async Task Copy()
     {
-        if (_words is { DataContext: MateBubble bubble } words && TopLevel.GetTopLevel(words)?.Clipboard is { } clipboard)
+        if (_words is { DataContext: ChatBubble bubble } words && TopLevel.GetTopLevel(words)?.Clipboard is { } clipboard)
         {
             await clipboard.SetTextAsync(words.SelectedText is { Length: > 0 } selected ? selected : bubble.Text).ConfigureAwait(true);
         }

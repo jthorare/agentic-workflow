@@ -1,14 +1,15 @@
 using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api.Boards;
 
-namespace Aw.Sindri.Ui.Phone.Mate;
+namespace Aw.Sindri.Ui.Phone.Chat;
 
 /// <summary>
 /// The lines of the chat in order: what the transcript holds, then your messages that it doesn't hold yet. When one of them turns up in the transcript, its bubble moves
 /// to that place, so nothing shows twice.
 /// </summary>
 /// <param name="clock">Knows the phone's time zone.</param>
-internal sealed class MateLines(TimeProvider clock)
+/// <param name="subject">What is special about the other side.</param>
+internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
 {
     // why: the view builds only the end, and reading back this far builds them all; the computer has the rest
     private const int Most = 500;
@@ -17,9 +18,9 @@ internal sealed class MateLines(TimeProvider clock)
     private static readonly TimeSpan _soon = TimeSpan.FromMinutes(1);
 
     // oldest first; they stand at the end of the lines
-    private readonly List<MateBubble> _open = [];
+    private readonly List<ChatBubble> _open = [];
 
-    /// <summary>Gets the messages (<see cref="MateBubble"/>) and dividers (<see cref="MateDivider"/>).</summary>
+    /// <summary>Gets the messages (<see cref="ChatBubble"/>) and dividers (<see cref="ChatDivider"/>).</summary>
     internal ObservableCollection<object> All { get; } = [];
 
     /// <summary>Gets a value indicating whether no message of the transcript is here yet.</summary>
@@ -31,7 +32,7 @@ internal sealed class MateLines(TimeProvider clock)
     /// <summary>Gets a value indicating whether the oldest messages were let go.</summary>
     internal bool LetGo { get; private set; }
 
-    private int Held => All.OfType<MateBubble>().Count() - _open.Count;
+    private int Held => All.OfType<ChatBubble>().Count() - _open.Count;
 
     /// <summary>Gets a value indicating whether a message of yours should turn up in the transcript any moment.</summary>
     internal bool Expects => _open.Exists(b => clock.GetUtcNow() - b.Tried < _soon);
@@ -39,11 +40,11 @@ internal sealed class MateLines(TimeProvider clock)
     /// <summary>Whether a message of yours is not in the transcript yet.</summary>
     /// <param name="bubble">Its bubble.</param>
     /// <returns>True while it isn't.</returns>
-    internal bool IsOpen(MateBubble bubble) => _open.Contains(bubble);
+    internal bool IsOpen(ChatBubble bubble) => _open.Contains(bubble);
 
     /// <summary>Adds a message of yours that is on its way.</summary>
     /// <param name="bubble">Its bubble.</param>
-    internal void Hold(MateBubble bubble)
+    internal void Hold(ChatBubble bubble)
     {
         All.Add(bubble);
         _open.Add(bubble);
@@ -51,7 +52,7 @@ internal sealed class MateLines(TimeProvider clock)
 
     /// <summary>Takes back a message of yours that never left.</summary>
     /// <param name="bubble">Its bubble.</param>
-    internal void Drop(MateBubble bubble)
+    internal void Drop(ChatBubble bubble)
     {
         _ = _open.Remove(bubble);
         _ = All.Remove(bubble);
@@ -91,7 +92,7 @@ internal sealed class MateLines(TimeProvider clock)
             return;
         }
 
-        Insert(new MateBubble(message, clock));
+        Insert(new ChatBubble(message, clock));
     }
 
     /// <summary>Adds older messages above all lines, as many as still fit. None of them is one of your open ones: those are newer.</summary>
@@ -103,7 +104,7 @@ internal sealed class MateLines(TimeProvider clock)
         // why: each goes in at the top, the newest of them first, so no one takes it for a new message
         for (var i = 1; i <= fit; i++)
         {
-            All.Insert(0, new MateBubble(messages[^i], clock));
+            All.Insert(0, new ChatBubble(messages[^i], clock));
         }
     }
 
@@ -112,24 +113,24 @@ internal sealed class MateLines(TimeProvider clock)
     internal void Divide(string words)
     {
         var at = All.Count - _open.Count;
-        if (at == 0 || All[at - 1] is not MateDivider last || !string.Equals(last.Text, words, StringComparison.Ordinal))
+        if (at == 0 || All[at - 1] is not ChatDivider last || !string.Equals(last.Text, words, StringComparison.Ordinal))
         {
-            Insert(new MateDivider(words));
+            Insert(new ChatDivider(words));
         }
     }
 
-    /// <summary>The Mate started a new conversation. Nobody will see there whether an open message reached the old one.</summary>
+    /// <summary>The other side started a new conversation. Nobody will see there whether an open message reached the old one.</summary>
     internal void Leave()
     {
         foreach (var bubble in _open)
         {
-            bubble.Say(MateChatWords.Lost);
+            bubble.Say(subject.Lost, doubtful: true);
         }
 
         _open.Clear();
         if (All.Count > 0)
         {
-            Divide(MateChatWords.NewConversation);
+            Divide(ChatWords.NewConversation);
         }
     }
 
@@ -144,7 +145,7 @@ internal sealed class MateLines(TimeProvider clock)
     {
         for (var over = Held - Most; over > 0; All.RemoveAt(0))
         {
-            over -= All[0] is MateBubble ? 1 : 0;
+            over -= All[0] is ChatBubble ? 1 : 0;
             LetGo = true;
         }
     }

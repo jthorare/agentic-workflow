@@ -3,10 +3,10 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 
-namespace Aw.Sindri.Ui.Phone.Mate;
+namespace Aw.Sindri.Ui.Phone.Chat;
 
-/// <summary>One message in the chat. One of yours shows what became of it until the Mate's transcript holds it.</summary>
-internal sealed class MateBubble : ObservableObject
+/// <summary>One message in the chat. One of yours shows what became of it until the transcript holds it.</summary>
+internal sealed class ChatBubble : ObservableObject
 {
     private readonly TimeProvider _clock;
     private const string Hidden = "[REDACTED";
@@ -19,16 +19,16 @@ internal sealed class MateBubble : ObservableObject
     /// <summary>A message of the transcript.</summary>
     /// <param name="message">The message.</param>
     /// <param name="clock">Knows the phone's time zone.</param>
-    internal MateBubble(MateMessageView message, TimeProvider clock)
+    internal ChatBubble(MateMessageView message, TimeProvider clock)
         : this(string.Equals(message.From, "you", StringComparison.Ordinal), UntrustedText.Block(message.Text), message.At, clock)
     {
         IsCut = message.Cut;
     }
 
-    private MateBubble(bool yours, string text, DateTimeOffset at, TimeProvider clock)
+    private ChatBubble(bool yours, string text, DateTimeOffset at, TimeProvider clock)
     {
         (IsYours, Text, _at, _clock) = (yours, text, at, clock);
-        Links = MateChatWords.LinksIn(text);
+        Links = ChatWords.LinksIn(text);
         Caption = Told(mark: null);
         Retry = new PhoneCommand(static () => { });
         IsLong = text.Length > Longest;
@@ -87,10 +87,10 @@ internal sealed class MateBubble : ObservableObject
     /// <param name="clock">Tells when it was sent.</param>
     /// <param name="retry">Sends it again.</param>
     /// <returns>The bubble.</returns>
-    internal static MateBubble Mine(string id, string text, TimeProvider clock, Func<MateBubble, Task> retry)
+    internal static ChatBubble Mine(string id, string text, TimeProvider clock, Func<ChatBubble, Task> retry)
     {
-        MateBubble? made = null;
-        made = new MateBubble(yours: true, text, clock.GetUtcNow(), clock) { Id = id, Retry = new PhoneCommand(() => made is { } bubble ? retry(bubble) : Task.CompletedTask) };
+        ChatBubble? made = null;
+        made = new ChatBubble(yours: true, text, clock.GetUtcNow(), clock) { Id = id, Retry = new PhoneCommand(() => made is { } bubble ? retry(bubble) : Task.CompletedTask) };
         return made;
     }
 
@@ -124,12 +124,13 @@ internal sealed class MateBubble : ObservableObject
     /// <summary>Says what became of it.</summary>
     /// <param name="mark">The words, or null for nothing.</param>
     /// <param name="canRetry">Whether it may be sent again.</param>
-    internal void Say(string? mark, bool canRetry = false)
+    /// <param name="doubtful">Whether nobody can say that it is there.</param>
+    internal void Say(string? mark, bool canRetry = false, bool doubtful = false)
     {
         (Caption, CanRetry) = (Told(mark), canRetry);
-        IsDoubtful = string.Equals(mark, MateChatWords.Lost, StringComparison.Ordinal) || string.Equals(mark, MateChatWords.LookThere, StringComparison.Ordinal);
-        IsRefused = mark?.StartsWith(MateChatWords.NotSent, StringComparison.Ordinal) == true;
-        Tried = string.Equals(mark, MateChatWords.Sending, StringComparison.Ordinal) ? _clock.GetUtcNow() : Tried;
+        IsDoubtful = doubtful;
+        IsRefused = mark?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
+        Tried = string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal) ? _clock.GetUtcNow() : Tried;
     }
 
     /// <summary>The transcript holds it.</summary>
