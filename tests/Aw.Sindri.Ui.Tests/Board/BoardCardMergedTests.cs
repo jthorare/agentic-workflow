@@ -169,7 +169,7 @@ public sealed class BoardCardMergedTests
 
         Assert.Equal(offered, card.PrimaryQuickActionLabel);
         Assert.True(card.IsRailSecond);
-        Assert.Single(card.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.Wake);
+        _ = Assert.Single(card.QuickActionMenuItems, static a => a.Kind == BoardCardQuickActionKind.Wake);
     }
 
     [Theory]

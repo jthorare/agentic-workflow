@@ -70,7 +70,7 @@ public sealed class BoardCardMergedViewTests
 
         Assert.Equal((false, "Done"), (card.IsStarting, card.Column));
         Assert.Empty(_server.Woken);
-        Assert.Single(_server.BoardCallLog, static c => c.StartsWith("move-card", StringComparison.Ordinal));
+        _ = Assert.Single(_server.BoardCallLog, static c => c.StartsWith("move-card", StringComparison.Ordinal));
     });
 
     // the card in its column; a move draws it anew
