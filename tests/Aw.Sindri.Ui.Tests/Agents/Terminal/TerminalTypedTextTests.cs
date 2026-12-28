@@ -30,7 +30,7 @@ public sealed class TerminalTypedTextTests
             _ = Press(pane.Window, Key.D0 + digit, RawInputModifiers.Shift, PhysicalKey.Digit0 + digit, symbol: null, shifted[digit].ToString());
         }
 
-        Assert.Equal(shifted.Select(static c => c.ToString()), Texts(pane));
+        Assert.Equal(shifted.Select(static c => c.ToString()), Texts(pane), StringComparer.Ordinal);
     });
 
     [Theory]
@@ -85,7 +85,7 @@ public sealed class TerminalTypedTextTests
         Assert.Equal(0, seen);
     });
 
-    private static Task In(string terminal, Action<TypedTerminal> body) =>
+    private static Task<bool> In(string terminal, Action<TypedTerminal> body) =>
         HeadlessUnitTestSession.GetOrStartForAssembly(typeof(TerminalTypedTextTests).Assembly).Dispatch(async () =>
         {
             using var pane = await TypedTerminal.Open(terminal, Token);
