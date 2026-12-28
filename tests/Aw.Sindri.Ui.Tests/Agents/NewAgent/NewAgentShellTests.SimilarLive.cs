@@ -238,7 +238,6 @@ public sealed partial class NewAgentShellTests
         await shell.SimilarRead;
         var held = new TaskCompletionSource();
         Array.ForEach(["a", "b", "c"], repo => _server.HoldBoardCall("get repo:o:" + repo, held.Task));
-
         int Gets() => _server.BoardCallLog.Count(c => c.StartsWith("get repo:o:", StringComparison.Ordinal));
         var before = Gets();
         _server.Push(A.Event(++_sequence, "session.ended"));
