@@ -22,17 +22,18 @@ internal static class StartWords
     internal const string Checking = "Checking...";
     internal const string MayBeStarting = "It may still be starting.";
 
-    private static readonly string[] _aboutTheStart = ["SND-AGENT-012", "SND-AGENT-013", "SND-AGENT-014", "SND-AGENT-017"];
-
     internal static string Sent(DateTimeOffset at) =>
         string.Create(CultureInfo.InvariantCulture, $"Sent {at:d MMM, HH:mm}. The agent may be running already.");
 
     internal static string RepoGone(string repo) => "The repo " + repo + " is gone from the computer. Pick another one.";
 
-    /// <summary>Says whether a refusal is about the start itself, so that it settles one that was sent before.</summary>
+    /// <summary>Says what a refused "Check again" leaves open.</summary>
     /// <param name="error">The refusal.</param>
-    /// <returns>Whether it is.</returns>
-    internal static bool IsAboutTheStart(Error error) => _aboutTheStart.Contains(error.Code, StringComparer.Ordinal);
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>The words.</returns>
+    internal static string StillUnsure(Error error, string agent) => Unsure + " " + (string.Equals(error.Code, "SND-AGENT-014", StringComparison.Ordinal)
+        ? "It may be running already: look on the computer before you forget this start."   // why: also the answer when the first try's session is there
+        : Refused(error, agent));
 
     // why: a start from the phone runs the agent without asking before it acts; the person must know that before the tap
     internal static string On(string computer) => "Starts on " + computer + ", without permission prompts";

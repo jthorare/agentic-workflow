@@ -139,10 +139,10 @@ internal sealed partial class StartViewModel
 
     private void Failed(StartAgentRequest request, bool checking, Error error)
     {
-        // why: a code of this app means that the computer's own answer never arrived; and a check that is refused for a reason of its own
-        // says nothing about the first send. In both the agent may be running.
+        // why: a code of this app means that the computer's own answer never arrived. And no refusal of a check says that the first send
+        // started nothing: the computer checks the repo and the agent again before it looks for the session. In both the agent may be running.
         var lost = error.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
-        if (lost || (checking && !StartWords.IsAboutTheStart(error)))
+        if (lost || checking)
         {
             (_lost, Status) = (request, LostWords(request, lost, error));
             Changed();
@@ -154,15 +154,15 @@ internal sealed partial class StartViewModel
             _ports.Prompt.Keep(null);
         }
 
-        (_lost, Status) = (null, Refusal(request, error));
+        (_lost, Status) = (null, StartWords.Refused(error, AgentName(request)));
         Changed();
         Reload.Execute(parameter: null);   // the refusal may say that the repos or the agents have changed
     }
 
     // why: the time limit alone says only that the answer is slow
     private string LostWords(StartAgentRequest request, bool lost, Error error) =>
-        SindriUiErrors.IsDeadline(error) ? StartWords.MayBeStarting : lost ? StartWords.Unsure : StartWords.Unsure + " " + Refusal(request, error);
+        SindriUiErrors.IsDeadline(error) ? StartWords.MayBeStarting : lost ? StartWords.Unsure : StartWords.StillUnsure(error, AgentName(request));
 
-    private string Refusal(StartAgentRequest request, Error error) => StartWords.Refused(
-        error, _agents.FirstOrDefault(a => string.Equals(a.Id, request.Agent, StringComparison.Ordinal))?.Label ?? request.Agent);
+    private string AgentName(StartAgentRequest request) =>
+        _agents.FirstOrDefault(a => string.Equals(a.Id, request.Agent, StringComparison.Ordinal))?.Label ?? request.Agent;
 }
