@@ -45,6 +45,8 @@ internal sealed class NoForgePullRequests : IPullRequests
 
     public ValueTask<Result<string>> DefaultBranch(PullRepo repo, CancellationToken cancellationToken) => None<string>();
 
+    public ValueTask<Result<string>> BranchHead(PullRepo repo, string branch, CancellationToken cancellationToken) => None<string>();
+
     public ValueTask<Result<IReadOnlyList<PullDigest>>> Digest(IReadOnlyList<string> links, CancellationToken cancellationToken) => None<IReadOnlyList<PullDigest>>();
 
     private static ValueTask<Result<T>> None<T>() => ValueTask.FromResult<Result<T>>(SindriErrors.NoForge.With("No forge is configured (fix: connect GitHub in Connections or set workflow.forge.adapter in the profile)"));

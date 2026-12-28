@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 
@@ -244,6 +245,7 @@ public sealed class BoardCardWakerTests
         pull.ChecksState = PullChecksState.Passing;
         pull.Mergeable = mergeable;
         pull.BaseSha = "ba5e111";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
 
         Assert.Equal(branch, (await rig.Conflict()).Branch);
     }
@@ -256,13 +258,76 @@ public sealed class BoardCardWakerTests
         var pull = rig.OnForge();
         pull.Mergeable = false;
         pull.BaseSha = "ba5e111";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
 
         var first = await rig.Conflict();
         var same = await rig.Conflict();
-        pull.BaseSha = "ba5e222";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
         var moved = await rig.Conflict();
 
         Assert.Equal((BoardWakeBranch.Start, BoardWakeBranch.Skip, BoardWakeBranch.Start), (first.Branch, same.Branch, moved.Branch));
+    }
+
+    [Fact]
+    public async Task A_conflict_against_a_newer_base_branch_wakes_again_even_when_pull_base_sha_stays()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        pull.BaseSha = "ba5e111";
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e111", [])];
+
+        var first = await rig.Conflict();
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
+        var moved = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Start, BoardWakeBranch.Start), (first.Branch, moved.Branch));
+    }
+
+    [Fact]
+    public async Task A_newer_conflict_drops_an_older_waiting_conflict_line()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        await rig.LinkedAgent(card);
+        rig.Wakes.Waiting.Add(new CardWake(card, "kept-1", "hash", "conflict", CardWakeState.Waiting) { EventKey = $"conflict:{BoardWakeRig.Sha}:ba5e111" });
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        rig.Forge.BranchChecks[pull.Base] = [new BranchCommitChecks("ba5e222", [])];
+
+        _ = await rig.Conflict();
+
+        Assert.Equal(["kept-1"], rig.Wakes.Cancelled);
+    }
+
+    [Fact]
+    public async Task A_closed_pull_request_ends_a_conflict_ask_without_reading_the_base_branch()
+    {
+        using var rig = await BoardWakeRig.Start();
+        _ = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+        pull.State = PullState.Closed;
+
+        var woken = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Skip, false), (woken.Branch, woken.AskAgain));
+        Assert.DoesNotContain("BranchHead", rig.Forge.Calls, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_conflict_ask_skips_and_asks_again_when_the_base_branch_cannot_be_read()
+    {
+        using var rig = await BoardWakeRig.Start();
+        var card = await rig.Card();
+        var pull = rig.OnForge();
+        pull.Mergeable = false;
+
+        var woken = await rig.Conflict();
+
+        Assert.Equal((BoardWakeBranch.Skip, true), (woken.Branch, woken.AskAgain));
+        Assert.Empty((await rig.Wakes.Open(card, TestContext.Current.CancellationToken)).Value);
     }
 
     [Fact]

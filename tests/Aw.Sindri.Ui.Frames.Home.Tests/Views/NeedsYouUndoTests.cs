@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.ViewModels.Shell;
@@ -13,7 +14,7 @@ using Aw.Sindri.Ui.Views.Shell;
 
 namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 
-/// <summary>Mark all seen offers Undo for SeenTracker.UndoFor on Home (proof B2): a visible "N marked seen · Undo", reachable by keyboard, announced once.</summary>
+/// <summary>Mark all read offers Undo for SeenTracker.UndoFor on Home (proof B2): a visible "N marked read · Undo", reachable by keyboard, announced once.</summary>
 [Lane(TestLane.Integration)]
 public sealed class NeedsYouUndoTests : IDisposable
 {
@@ -108,6 +109,43 @@ public sealed class NeedsYouUndoTests : IDisposable
         Assert.False(offer.IsEffectivelyVisible);
         Assert.False(shell.NeedsYou.Seen.UndoOffered);
         Assert.All(shell.NeedsYou.Rows, r => Assert.True(r.IsPulsing));
+    });
+
+    // #6591: failed runs never show "new", so a press would change nothing on the screen.
+    [Fact]
+    public Task Only_failed_runs_show_no_Mark_all_read_button() => OnUi(async () =>
+    {
+        var (window, shell) = await WithFeed(() => [NeedsYouRows.FailedRun("nightly@1:1"), NeedsYouRows.FailedRun("nightly@1:2"), NeedsYouRows.FailedRun("nightly@1:3")]);
+        shell.MarkAllSeen();
+        Settle(window);
+        FrameFile.Save(window, "mark-all-read-only-failed-runs");
+
+        Assert.Equal(3, shell.NeedsYou.Rows.Count);
+        Assert.False(Named<Button>(window, "MarkAllSeen").IsEffectivelyVisible);
+        Assert.False(Named<Control>(window, "NeedsYouUndo").IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task The_line_names_as_many_rows_as_lost_their_new_word_and_the_button_goes() => OnUi(async () =>
+    {
+        var (window, shell) = await WithFeed(() => [.. Parks(2), NeedsYouRows.FailedRun("nightly@1:1")]);
+        var button = Named<Button>(window, "MarkAllSeen");
+        Assert.True(button.IsEffectivelyVisible);
+        FrameFile.Save(window, "mark-all-read-two-new");
+        Assert.True(button.Focus(NavigationMethod.Tab));
+
+        button.RaiseEvent(_click);
+        for (var i = 0; i < 20; i++)
+        {
+            await Task.Delay(10, Token);
+            Settle(window);
+        }
+
+        FrameFile.Save(window, "mark-all-read-pressed");
+        Assert.Equal(Labels.MarkedSeen(2), Named<TextBlock>(window, "NeedsYouUndoText").Text);
+        Assert.Equal(3, shell.NeedsYou.Rows.Count);
+        Assert.False(button.IsEffectivelyVisible);
+        Assert.True(Focused(window)?.IsEffectivelyVisible);   // the button took focus with it: it moves on
     });
 
     // #2780: the count (the display number and "need you") moved out of the header row, so the marked-seen text has the header to itself.
