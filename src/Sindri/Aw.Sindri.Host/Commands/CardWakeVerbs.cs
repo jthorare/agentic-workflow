@@ -77,7 +77,7 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
     {
         if (parsed.Value("--agent") is null || parsed.Value("--seat") is not null)
         {
-            return parsed.Value("--seat") is { } given ? Number(given) : (long?)null;
+            return parsed.Value("--seat") is { } given ? Number(given) : null;
         }
 
         var read = await client.GetView<CardAgentSeat>(SeatPath(parsed.Words[0]), ct).ConfigureAwait(false);
