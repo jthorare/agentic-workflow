@@ -41,6 +41,7 @@ public sealed class AgentAsksRowsTests
         Assert.Equal(("agent-asks:crd-1", NeedsYouKind.AgentAsks, "Print the delivery list"), (row.Id.Value, row.Kind, row.Title));
         Assert.Equal("The agent waits for your approval to use Bash.", row.Reason);
         Assert.Equal(("card/brd-1/crd-1", "demo"), (row.Open.Route, row.Repo?.Value));
+        Assert.Equal("claude-code/ses_1", row.Open.Session);
         Assert.Null(row.PrimaryAction);
         Assert.Empty(row.Actions);
     }
@@ -180,6 +181,19 @@ public sealed class AgentAsksRowsTests
         await Agent("ses_1", "crd-1", SessionState.Asking);
 
         Assert.Equal(2, (await Query()).Rows.Count);
+    }
+
+    [Fact]
+    public async Task The_named_session_is_the_one_that_has_waited_longest_as_the_words_are()
+    {
+        await Card("crd-1", "Print the delivery list");
+        await Agent("ses_2", "crd-1", SessionState.Asking, s => s with { Reason = AskingReason.Auth });
+        _views.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Agent("ses_1", "crd-1", SessionState.Asking, s => s with { Reason = AskingReason.Input });
+
+        var row = Assert.Single((await Query()).Rows);
+
+        Assert.Equal(("claude-code/ses_2", "The agent needs a login. 1 more agent on this card waits too."), (row.Open.Session, row.Reason));
     }
 
     private async Task Card(string card, string title)

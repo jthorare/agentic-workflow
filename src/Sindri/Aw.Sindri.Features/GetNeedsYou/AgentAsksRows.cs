@@ -50,7 +50,7 @@ internal static class AgentAsksRows
             PrimaryAction: null,
             [],
             cli.Value.Text,
-            new NeedsYouOpen(NeedsYouRoutes.Card(card.BoardId, card.Card), "Answer in its terminal"));
+            new NeedsYouOpen(NeedsYouRoutes.Card(card.BoardId, card.Card), "Answer in its terminal", Session: first.Session));   // why: the same agent the words are about
     }
 
     /// <summary>

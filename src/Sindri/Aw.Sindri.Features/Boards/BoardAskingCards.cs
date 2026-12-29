@@ -70,7 +70,7 @@ internal sealed class BoardAskingCards(IViewReader views, ISessionSnapshot sessi
             if (on.Exists(s => s.Since <= askedBy))
             {
                 var waiting = new WaitingCard(card.Id, card.Title, card.Board, boards[card.Board].Name);
-                told.AddRange(on.Select(s => new AskingCard(waiting, s.Since) { Reason = s.Reason, Tool = s.Tool, Launch = s.LaunchId, Repo = s.Repo }));
+                told.AddRange(on.Select(s => new AskingCard(waiting, s.Since) { Reason = s.Reason, Tool = s.Tool, Launch = s.LaunchId, Repo = s.Repo, Session = s.Ref.ToString() }));
             }
         }
 

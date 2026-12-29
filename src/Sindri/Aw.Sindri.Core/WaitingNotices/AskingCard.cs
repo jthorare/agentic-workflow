@@ -18,6 +18,9 @@ public sealed record AskingCard(WaitingCard Card, DateTimeOffset Since)
     /// <summary>The Sindri launch of the asking session.</summary>
     public LaunchId? Launch { get; init; }
 
+    /// <summary>The asking session as the session list names it ('&lt;provider&gt;/&lt;id&gt;'), or null.</summary>
+    public string? Session { get; init; }
+
     /// <summary>The profile repo the asking session works in.</summary>
     public RepoName? Repo { get; init; }
 }
