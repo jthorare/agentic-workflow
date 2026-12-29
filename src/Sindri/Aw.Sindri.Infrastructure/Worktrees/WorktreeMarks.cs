@@ -54,9 +54,9 @@ internal static class WorktreeMarks
         }
 
         var name = head[Symbolic.Length..];
-        if (!name.StartsWith("refs/", StringComparison.Ordinal) || name.Contains("..", StringComparison.Ordinal))
+        if (!name.StartsWith("refs/heads/", StringComparison.Ordinal) || name.Contains("..", StringComparison.Ordinal))
         {
-            return null;
+            return null;   // a tree's own refs (refs/bisect, refs/worktree) are not in the shared folder
         }
 
         var pointer = Path.Combine(git, "commondir");   // a linked tree's branches are in the main checkout's git folder

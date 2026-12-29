@@ -85,6 +85,24 @@ public sealed class GitWorktreeChangesTests
         Assert.NotEqual(packed, staged, StringComparer.Ordinal);
     }
 
+    [Theory]
+    [InlineData("refs/heads/main", false)]
+    [InlineData("refs/heads/main", true)]   // the branch is in packed-refs only
+    [InlineData("HEAD", false)]   // detached
+    public async Task The_stamp_moves_when_only_what_HEAD_points_at_does(string moved, bool packed)
+    {
+        using var repo = await TempGitRepo.Create(2);
+        var (first, last) = ((await repo.Git("rev-parse", "HEAD~1")).Trim(), (await repo.Git("rev-parse", "HEAD")).Trim());
+        _ = moved == "HEAD" ? await repo.Git("checkout", "-q", "--detach") : packed ? await repo.Git("pack-refs", "--all") : string.Empty;
+        var changes = new GitWorktreeChanges();
+        var before = await changes.Fingerprint(repo.Path, Ct);
+
+        _ = await repo.Git("update-ref", "--no-deref", moved, first);   // no index, no file and no folder moves
+
+        Assert.StartsWith(last, before, StringComparison.Ordinal);
+        Assert.StartsWith(first, await changes.Fingerprint(repo.Path, Ct), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task After_a_merge_of_main_only_the_branchs_own_files_are_listed()
     {
