@@ -464,6 +464,7 @@ public sealed class CardReplyTakeBackTests : IDisposable
         await _talk.Send.Run();
 
         Assert.Equal(("go on", CardLabels.TapAgainUnseen, 0), (_talk.Draft, _talk.Note, _sindri.Sent.Count));
+        Assert.Equal("You wrote this before the card showed its agent. Tap Send again to send it to this agent.", _talk.Note);
         Assert.NotEqual(CardLabels.AnotherAgent, _talk.Status, StringComparer.Ordinal);
         await _talk.Send.Run();
         _ = Assert.Single(_sindri.Sent);
