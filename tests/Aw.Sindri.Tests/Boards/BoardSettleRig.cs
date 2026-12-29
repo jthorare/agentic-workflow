@@ -114,7 +114,14 @@ internal sealed class BoardSettleRig : IDisposable
         var card = await Cards.Card(key);
         var row = await Cards.Row(card);
         await Cards.H.Record(EventTypes.BoardCardPrBound, new BoardCardPrBound(card, pr, row.Version + 1), "test.pr-bound:" + card.Value);
+        await Cards.H.Record(EventTypes.BoardSettingsUpdated, new BoardSettingsUpdated(row.Board, AutoMove: true), "test.auto-move:" + card.Value);
         return card;
+    }
+
+    internal async Task AutoMoveOff(BoardCardId card)
+    {
+        var row = await Cards.Row(card);
+        await Cards.H.Record(EventTypes.BoardSettingsUpdated, new BoardSettingsUpdated(row.Board, AutoMove: false), "test.auto-move-off:" + card.Value);
     }
 
     /// <summary>A real worktree on a new branch, tracked for a PR or a card.</summary>

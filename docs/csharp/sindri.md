@@ -1010,13 +1010,13 @@ A card made by hand from an issue key (the add box, `sindri session bind --issue
 
 ### Adding an issue from the add box
 
-A title that is only an issue key or an issue link makes the card of that issue, with the issue's title and key: `AW-12` or a Linear issue link, and `#34`, `GH-34` or a GitHub issue link of the board's repository. Any other text is a plain title. So is a GitHub link to another repository, and any GitHub link on a board that names no repository.
+A title that is only an issue key or an issue link makes the card of that issue, with the issue's title and key: `AW-12` or a Linear issue link, and `#34`, `GH-34` or a GitHub issue link of the board's repository. A link may end in a query or a comment anchor, such as `#issuecomment-345`. Any other text is a plain title. So is a GitHub link to another repository, and any GitHub link on a board that names no repository.
 
 1. The board has a card of that issue: that card stays as it is.
 2. The card was removed, or cleanup archived it: it comes back in the column you typed in.
 3. The board has no card: Sindri adds one. When no tracker gives a title within 3 seconds, the card keeps the text you pasted.
 
-In the app's add box you can write on after an issue link, on the same line or below it. The link makes the issue's card, and your text goes into its notes. A link further on in the text changes nothing.
+In the app's add box you can write on after an issue link, on the same line or below it. The link makes the issue's card, and your text goes into its notes. A link with a query or a comment anchor goes into the notes too, because it names the comment. A link further on in the text changes nothing.
 
 A new or returning card of a closed issue goes hands-off, as after a restore, so cleanup leaves it on the board.
 
@@ -1220,8 +1220,8 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LINEAR-011` | A Linear write when Linear never confirmed them and the one re-read didn't find them (504, with `outcome: "unknown"` and `clientId`): "Linear didn't confirm the comment on ENG-12 (fix: retry; the same client id is never posted twice)" |
 | `SND-LINEAR-404` | The same read when the profile picks no Linear team (404): "Sindri has nothing stored for OPS yet" |
 | `SND-MATE-001` | The Centralized Mate is not running, so there is no session to attach to (404; fix: `sindri mate restart`) |
-| `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, or tmux refused (503) |
-| `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri (503) |
+| `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, tmux refused, the restart took over 90 s, or an earlier start has not ended yet (503) |
+| `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri; a listener that is not up after 20 s ends with this too (503) |
 | `SND-MATE-008` | A start with `onlyIfStopped`, or the recovery after a control plane restart: Rex or tmux did not say in time whether the Mate runs, so nothing was started or stopped (503; try again) |
 | `SND-MATE-004` | The Mate watch could not scan the ledger (its scratch store is full or unwritable); nothing is offered and the next scan starts over (503) |
 | `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
@@ -1702,5 +1702,15 @@ The command prints `delivered` or `queued` with the card and the request id. The
 - A message that the terminal refused 5 times is not sent again. It stays on the card with its text, and it holds back no later message. Take it back and
   send it again.
 
-Exit 0 delivered or waiting, 1 Sindri is not running, 2 refused and nothing sent, 3 delivery unknown. After exit 3, look at the agent's terminal. Then the
-owner runs `sindri board card reply <card> --release <uuid>` with the request id, and Sindri never sends that message again.
+- When an agent is brought back, the outcome `resumed` or `started` speaks of the agent alone. `text` in the JSON, and `text queued` on the printed line, say
+  what became of your message. Repeat the call with the same `--request-id` to read it again.
+- Sindri types into a resumed Claude Code only after its input box shows, because a long conversation takes seconds to load. While no box
+  shows, the message waits, and after 2 minutes the card asks you to open the terminal.
+- When the screen does not prove that a message arrived, Sindri looks for it in the agent's own conversation. A message that is there counts as delivered.
+  One line proves only one message, and only when it is from after Sindri typed that message.
+  Sindri sends a message again by itself only when it is certain that the message is not there. Only plain text goes out again, at most once more. Any other
+  message stays uncertain and blocks the card. The card says what Sindri knows about it, and you release it or send it again.
+
+Exit 0 delivered or waiting, 1 Sindri is not running, 2 refused and nothing sent, 3 delivery unknown. After exit 3, repeat the call with the same
+`--request-id` after a minute. If the answer is still `uncertain`, look at the agent's terminal. Then the owner runs
+`sindri board card reply <card> --release <uuid>` with the request id, and Sindri never sends that message again.

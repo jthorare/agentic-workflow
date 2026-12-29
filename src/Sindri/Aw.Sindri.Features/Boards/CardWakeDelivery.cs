@@ -8,9 +8,9 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Types a waiting message into the card's agent when its turn has ended (issue 6030). The message is marked before it is typed: after a stop in
-/// between it is uncertain and never typed again. A card with no agent, or whose run asks a question, keeps its messages waiting.
+/// between it is uncertain, and <see cref="CardWakeArrival"/> says what became of it. A card with no agent, or whose run asks a question, keeps its messages waiting.
 /// </summary>
-internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null) : ICardWakeDelivery
+internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null, CardWakeArrival? arrival = null) : ICardWakeDelivery
 {
     public async ValueTask<Result<Unit>> Start(CancellationToken cancellationToken)
     {
@@ -21,6 +21,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     // why: one card's error must not keep the cards after it waiting, so the pass goes on and answers with the first error
     public async ValueTask<Result<Unit>> Pass(CancellationToken cancellationToken)
     {
+        var looked = arrival is null ? Unit.Value : await Uncertain(arrival, cancellationToken).ConfigureAwait(false);
         var recorded = await RecordDelivered(cancellationToken).ConfigureAwait(false);
         var waiting = await ports.Wakes.WaitingCards(cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
@@ -28,7 +29,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return waiting.Error;
         }
 
-        var first = recorded;
+        var first = looked.IsError ? looked : recorded;
         foreach (var card in waiting.Value)
         {
             var sent = await Deliver(card, held: false, cancellationToken).ConfigureAwait(false);
@@ -184,7 +185,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return taken.IsError ? taken.Error : Unit.Value;
         }
 
-        var aimed = await ports.Wakes.Aim(wake.Request, at.Launch.Value, CancellationToken.None).ConfigureAwait(false);
+        var aimed = await ports.Wakes.Typing(wake.Request, at.Launch.Value, CancellationToken.None).ConfigureAwait(false);
         if (aimed.IsError)
         {
             // why: nothing was typed, so the message goes back to waiting and is not stuck as being sent
@@ -235,41 +236,10 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         return await EndedTurn(launch, cancellationToken).ConfigureAwait(false) is { } turn ? (launch, turn) : none;
     }
 
-    // the turn that takes a message now, or null: a session a person holds is left alone
-    private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, CancellationToken cancellationToken)
-    {
-        if (ports.Files.TakenOver(launch))
-        {
-            return null;
-        }
-
-        // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
-        if (!ports.Files.ReportsTurnEnds(launch))
-        {
-            if (!ports.Files.Started(launch))
-            {
-                return null;   // why: Sindri types only to an agent that has reported its start; text typed earlier can get lost
-            }
-
-            var now = clock.GetUtcNow();
-            return turns.Due(launch, now, now) && await MayType(launch, took: false, cancellationToken).ConfigureAwait(false) ? now : null;
-        }
-
-        if ((ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is not { } turn || !turns.Due(launch, turn, clock.GetUtcNow()))
-        {
-            return null;
-        }
-
-        // the message before began no turn that was reported, so only an empty box says that the agent waits for text
-        return await MayType(launch, turns.Took(launch, turn), cancellationToken).ConfigureAwait(false) ? turn : null;
-    }
-
-    private async ValueTask<bool> MayType(LaunchId launch, bool took, CancellationToken cancellationToken) =>
-        (!took && !turns.HoldsText(launch)) || await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false);
-
     // why: no cancellation from here on: a caller that stops must not turn a delivery into an unknown one
-    private async ValueTask<Result<Unit>> Type(CardWake wake, (LaunchId Launch, DateTimeOffset Turn) at)
+    private async ValueTask<Result<Unit>> Type(CardWake wake, (LaunchId Launch, DateTimeOffset Turn) at, bool again = false)
     {
+        turns.Typing(wake.Request, at.Turn, again);
         CardReplySend typed;
         try
         {
@@ -287,6 +257,6 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return unknown.IsError ? unknown.Error : SindriErrors.WakeUncertainEarlier.With("Typing a card's message failed (fix: look at the terminal, then release it): " + e.Message);
         }
 
-        return await AfterTyped(wake, at, typed).ConfigureAwait(false);
+        return await AfterTyped(wake, at, typed, again).ConfigureAwait(false);
     }
 }
