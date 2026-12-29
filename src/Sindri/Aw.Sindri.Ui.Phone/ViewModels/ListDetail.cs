@@ -29,6 +29,9 @@ internal sealed class ListDetail : ObservableObject
     /// <summary>Gets or sets what is told that another item is drawn, or none.</summary>
     internal Action? Drawn { get; set; }
 
+    /// <summary>Gets or sets what is told that a person left the picked item: closed its page, or chose another one.</summary>
+    internal Action? Left { get; set; }
+
     /// <summary>Gets or sets what brings the picked item into view; the view sets it.</summary>
     internal Action? BringUp { get; set; }
 
@@ -83,6 +86,11 @@ internal sealed class ListDetail : ObservableObject
     internal void Pick(string id)
     {
         _opened = _pages;
+        if (!string.Equals(id, _id, StringComparison.Ordinal))
+        {
+            Left?.Invoke();
+        }
+
         Lead(id);
     }
 
@@ -109,6 +117,7 @@ internal sealed class ListDetail : ObservableObject
     private void Close()
     {
         _opened = false;
+        Left?.Invoke();
         if (IsGone)
         {
             Forget();

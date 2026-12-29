@@ -59,6 +59,7 @@
         <Button Classes="phone small" Content="Try again" Command="{Binding TryAgain}" v:PressAnswer.Says="{Binding ProblemUnder}" />
       </StackPanel>
     </Border>
+    <TextBlock Classes="phone-text" Margin="0,8,0,0" Text="{Binding MovingLine}" TextWrapping="Wrap" IsVisible="{Binding MovingLine, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
     <TextBlock Classes="phone-caption" Margin="0,8,0,0" Text="{Binding SourceText}" TextWrapping="Wrap" IsVisible="{Binding SourceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <TextBlock Classes="phone-caption" Margin="0,8,0,0" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
   </StackPanel>

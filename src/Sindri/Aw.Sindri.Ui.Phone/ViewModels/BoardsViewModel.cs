@@ -38,7 +38,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     {
         (_api, _address, _doors, _clock) = (api, address, doors ?? new BoardDoors(static (_, _) => { }, new NeedsYouDoor()), clock ?? TimeProvider.System);
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
-        Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
+        Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn, Left = () => MovingLine = null };
         Reload = new PhoneCommand(Load);
         TryAgain = new PhoneCommand(() => _missed is { } board ? Pick(board) : Load());
     }
@@ -123,7 +123,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
     void IPhoneTab.LinkLost()
     {
-        _stale = true;
+        (_stale, MovingLine) = (true, null);
         Date();
     }
 

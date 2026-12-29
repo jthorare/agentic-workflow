@@ -31,6 +31,10 @@ internal sealed partial class BoardsViewModel
         {
             _ = Watch(_watch);
         }
+        else
+        {
+            MovingLine = null;
+        }
     }
 
     // Another card shows, or none.
