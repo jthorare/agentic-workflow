@@ -33,7 +33,7 @@ public sealed class BoardSettleBlockTests
 
         Assert.Equal((context.RunId, _card), Assert.Single(_port.Asked));
         var outputs = new JsonObject(done.Value.Outputs.Select(static o => KeyValuePair.Create(o.Key, o.Value?.DeepClone())));
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"cardId":"crd-1","column":"Done","removedWorktrees":["wt_000000000001"],"keptWorktrees":[],"changed":true}"""), outputs), outputs.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"cardId":"crd-1","column":"Done","removedWorktrees":["wt_000000000001"],"keptWorktrees":[],"changed":true,"note":""}"""), outputs), outputs.ToJsonString());
     }
 
     [Fact]
@@ -87,11 +87,11 @@ public sealed class BoardSettleBlockTests
 
         Assert.True(matched.IsSuccess);
         var matchedOutputs = new JsonObject(matched.Value.Outputs.Select(static o => KeyValuePair.Create(o.Key, o.Value?.DeepClone())));
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"cardId":"crd-1","column":"Done","removedWorktrees":["wt_000000000001"],"keptWorktrees":[],"changed":true}"""), matchedOutputs), matchedOutputs.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"cardId":"crd-1","column":"Done","removedWorktrees":["wt_000000000001"],"keptWorktrees":[],"changed":true,"note":""}"""), matchedOutputs), matchedOutputs.ToJsonString());
 
         Assert.True(unmatched.IsSuccess);
         var unmatchedOutputs = new JsonObject(unmatched.Value.Outputs.Select(static o => KeyValuePair.Create(o.Key, o.Value?.DeepClone())));
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"cardId":"","column":"","removedWorktrees":[],"keptWorktrees":[],"changed":false}"""), unmatchedOutputs), unmatchedOutputs.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"cardId":"","column":"","removedWorktrees":[],"keptWorktrees":[],"changed":false,"note":""}"""), unmatchedOutputs), unmatchedOutputs.ToJsonString());
         Assert.Equal(["acme/api#42", "acme/api#999"], _port.AskedByPr.Select(static c => c.Pr), StringComparer.Ordinal);
     }
 
@@ -124,6 +124,18 @@ public sealed class BoardSettleBlockTests
 
         Assert.True(done.Value.Changed);
         _ = Assert.Single(_port.Asked);
+    }
+
+    [Fact]
+    public async Task A_note_clears_cardId_and_forwards_the_note()
+    {
+        _port.Put(_card, new BoardSettleCase(Note: "Auto-move is off"));
+
+        var done = await new BoardSettleBlock(_port).Execute(BlockFakes.Context(Config()), Token);
+
+        Assert.True(done.IsSuccess);
+        Assert.Equal(string.Empty, done.Value.Outputs["cardId"]?.GetValue<string>());
+        Assert.Equal("Auto-move is off", done.Value.Outputs["note"]?.GetValue<string>());
     }
 
     [Fact]

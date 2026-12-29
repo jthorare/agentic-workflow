@@ -23,8 +23,6 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>"Ended 14:02" on an ended pane; empty otherwise.</summary>
     public string EndedText => _endedAt is { } at ? Labels.TerminalEndedAt(at) : string.Empty;
 
-    public bool CanRemoveWorktree => State == TerminalState.Ended && Target is { Kind: TerminalKind.OneOff, WorktreePath.Length: > 0 };
-
     public bool CanDiscardSession => State == TerminalState.Ended && Target is { Kind: TerminalKind.OneOff };
 
     /// <summary>A screen came from the socket.</summary>
@@ -105,15 +103,6 @@ internal sealed partial class TerminalViewViewModel
 
         Side = TerminalSide.List;
         Refresh();
-    }
-
-    /// <summary>Remove worktree on an ended one-off banner.</summary>
-    public void RemoveWorktree()
-    {
-        if (CanRemoveWorktree && Target is { } t)
-        {
-            RemoveWorktreeRequested?.Invoke(this, new TerminalActEventArgs(t.ActId));
-        }
     }
 
     /// <summary>Discard session on an ended one-off banner: ends the tmux session.</summary>

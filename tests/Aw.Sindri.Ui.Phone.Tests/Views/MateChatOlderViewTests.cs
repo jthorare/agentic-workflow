@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
@@ -70,7 +71,7 @@ public sealed partial class MateChatOlderViewTests
 
         Assert.Equal(230, Talk(window).GetRealizedContainers().Count());
         Assert.Equal(0, Scroll(window).Offset.Y);
-        Assert.StartsWith("message 1 ", Assert.IsType<MateBubble>(chat.Lines[0]).Text, StringComparison.Ordinal);
+        Assert.StartsWith("message 1 ", Assert.IsType<ChatBubble>(chat.Lines[0]).Text, StringComparison.Ordinal);
         Assert.Equal([181L, 131, 81, 31], computer.Asked);
         Assert.False(chat.HasNew);
         Assert.Null(chat.Start);
@@ -142,7 +143,7 @@ public sealed partial class MateChatOlderViewTests
         Dispatcher.UIThread.RunJobs();
         var (place, top) = (scroll.Offset.Y, AtTop(window));
 
-        chat.Lines.Add(new MateBubble(new MateMessageView(121, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
+        chat.Lines.Add(new ChatBubble(new MateMessageView(121, "mate", DateTimeOffset.UnixEpoch, "One more."), new StillClock()));
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal((place, true), (scroll.Offset.Y, chat.HasNew));
@@ -185,9 +186,9 @@ public sealed partial class MateChatOlderViewTests
         var computer = new Computer(80) { Fails = 1 };
         var (window, chat) = Show(Closed, computer);
         ToTop(window);
-        Assert.Equal((1, MateChatWords.OlderFailed), (computer.Asked.Count, chat.OlderNote));
+        Assert.Equal((1, ChatWords.OlderFailed), (computer.Asked.Count, chat.OlderNote));
         var scroll = Scroll(window);
-        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && string.Equals(t.Text, MateChatWords.OlderFailed, StringComparison.Ordinal));
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && string.Equals(t.Text, ChatWords.OlderFailed, StringComparison.Ordinal));
 
         Fingers.Draw(window);   // why: a touch lands on the last frame drawn
         Fingers.Swipe(window, Fingers.Middle(window, scroll), new Vector(0, 120));
@@ -218,12 +219,12 @@ public sealed partial class MateChatOlderViewTests
         seq, seq % 2 == 0 ? "you" : "mate", DateTimeOffset.UnixEpoch,
         "message " + seq.ToString(CultureInfo.InvariantCulture) + " " + string.Join(' ', Enumerable.Repeat("The checks pass.", seq % 4 * words)));
 
-    private static (Window Window, MateChat Chat) Show(double width, Computer computer)
+    private static (Window Window, ChatTalk Chat) Show(double width, Computer computer)
     {
-        var chat = new MateChat(
+        var chat = new ChatTalk(
             (_, _, _) => computer.Read(),
             static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-            new StillClock())
+            new StillClock(), MateChatWords.Subject)
         {
             ReadOlder = (before, _, _) => computer.Before(before),
         };
@@ -231,9 +232,9 @@ public sealed partial class MateChatOlderViewTests
         return (Opened(width, chat), chat);
     }
 
-    private static Window Opened(double width, MateChat chat)
+    private static Window Opened(double width, ChatTalk chat)
     {
-        var window = new Window { Width = width, Height = 600, Content = new MateChatView { DataContext = chat } };
+        var window = new Window { Width = width, Height = 600, Content = new ChatView { DataContext = chat } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
@@ -256,7 +257,7 @@ public sealed partial class MateChatOlderViewTests
     private static ItemsControl Talk(Window window) => window.GetVisualDescendants().OfType<ItemsControl>().Single(static c => string.Equals(c.Name, "Talk", StringComparison.Ordinal));
 
     private static Control Row(Window window, string start) =>
-        Talk(window).GetRealizedContainers().Single(c => c.DataContext is MateBubble b && b.Text.StartsWith(start, StringComparison.Ordinal));
+        Talk(window).GetRealizedContainers().Single(c => c.DataContext is ChatBubble b && b.Text.StartsWith(start, StringComparison.Ordinal));
 
     private static object? AtTop(Window window) =>
         Talk(window).GetRealizedContainers().First(c => c.TranslatePoint(new Point(0, c.Bounds.Height), Scroll(window))!.Value.Y > 0).DataContext;

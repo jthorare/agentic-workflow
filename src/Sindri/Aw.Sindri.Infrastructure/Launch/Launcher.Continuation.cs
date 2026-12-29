@@ -22,9 +22,27 @@ internal sealed partial class Launcher
             return "the process table can't be read, so an agent may still work in the step's worktree";
         }
 
-        var worktree = RunAgentLaunches.WorktreeFor(origin, string.Empty);   // "/.claude/worktrees/wf-<slug>-<run>", whatever the repo's path
-        var worker = table.Value.FirstOrDefault(p => processes.Cwd(p.Pid) is { } cwd && (cwd.EndsWith(worktree, StringComparison.Ordinal) || cwd.Contains(worktree + "/", StringComparison.Ordinal)));
-        return worker is null ? null : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {worker.Pid} ({worker.Comm}) still works in the step's worktree");
+        return WorktreeHolder(processes, table.Value, RunAgentLaunches.WorktreeFor(origin, string.Empty));   // "/.claude/worktrees/wf-<slug>-<run>", whatever the repo's path
+    }
+
+    // why: an agent whose folder can't be read may be the earlier one (issue 7215). Any other process's unknown folder says nothing: many can't be read
+    private string? WorktreeHolder(Core.Sessions.IProcessTable processes, IReadOnlyList<Core.Sessions.ProcessEntry> table, string worktree)
+    {
+        foreach (var process in table)
+        {
+            var cwd = processes.Cwd(process.Pid);
+            if (cwd is not null && (cwd.EndsWith(worktree, StringComparison.Ordinal) || cwd.Contains(worktree + "/", StringComparison.Ordinal)))
+            {
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {process.Pid} ({process.Comm}) still works in the step's worktree");
+            }
+
+            if (cwd is null && Core.Sessions.AgentProcessRules.Match(process, parts.Catalog.All) is not null)
+            {
+                return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {process.Pid} ({process.Comm}) is an agent whose folder can't be read, so it may still work in the step's worktree");
+            }
+        }
+
+        return null;
     }
 
     // why: a continuation may wait in the queue; an earlier agent's terminal can be back by the time it starts, so the check is made again here (#6198)
