@@ -51,6 +51,14 @@ public sealed class EdgeStateTests
         Assert.InRange(why.TranslatePoint(default, page)!.Value.Y, 0, page.Bounds.Height - why.Bounds.Height + 0.5);
     });
 
+    [Fact]
+    public Task The_walls_message_grows_with_the_text_size() => OnUi("8k-live-wall-unread", Largest, static window =>
+    {
+        var message = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text?.StartsWith("Couldn't read the sessions", StringComparison.Ordinal) == true);
+
+        Assert.Equal(16 * Largest, message.FontSize, 3);
+    });
+
     private static TextBlock Text(Window window, string words) =>
         Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.Ordinal));
 
