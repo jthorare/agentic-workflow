@@ -177,5 +177,14 @@ public sealed class FailureTextTests
     public void A_short_host_counts_only_as_a_whole_word(string line, bool names) =>
         Assert.Equal(names, FailureText.NamesAddress(line, "air"));
 
+    // why: a name written in full ends with a dot, and ssh may write it either way
+    [Theory]
+    [InlineData("studio.local.", "ssh: connect to host studio.local port: timed out")]
+    [InlineData("studio.local.", "no route to STUDIO.local")]
+    [InlineData("studio.local.", "no route to studio.local.")]
+    [InlineData("studio.local", "no route to studio.local.")]
+    [InlineData("studio.local", "studio.local.: connection closed")]
+    public void A_host_is_named_with_or_without_its_trailing_dot(string host, string line) => Assert.True(FailureText.NamesAddress(line, host));
+
     private static FailureCard Card(LinkFailure failure, string? detail = null) => FailureText.For(failure, PhoneRig.Studio, detail, asksForLocalNetwork: false);
 }
