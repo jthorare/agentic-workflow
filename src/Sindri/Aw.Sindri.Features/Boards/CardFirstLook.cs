@@ -41,8 +41,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
         }
 
         // why: a run_skill launch has no session link on the card, so its rows come from the card's runs for guards, idle cleanup, and carrying waiting messages (issue 5696)
-        var runIds = ofCard.Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
-        var steps = listed.Value.Where(l => l.Step.Run is { } run && runIds.Contains(run)).ToList();
+        var steps = CardSessionLinks.StepLaunches(card, listed.Value, runs.Value);
         return await Count(card, (listed.Value, steps), (lost, pressed, chosen), cancellationToken).ConfigureAwait(false);
     }
 
@@ -137,9 +136,8 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             return listed.IsError ? listed.Error : runs.Error;
         }
 
-        var runIds = runs.Value.Of(card.Card.Id.Value).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
-        return CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card))
-            .Concat(listed.Value.Where(l => l.Step.Run is { } run && runIds.Contains(run)))
+        return CardSessionLinks.OfCard(card, listed.Value, runs.Value)
+            .Where(l => l.StartedProcess || LaunchRules.InFlight(l, proof.Now))
             .MaxBy(static l => l.Sequence)?.Target.Value;
     }
 

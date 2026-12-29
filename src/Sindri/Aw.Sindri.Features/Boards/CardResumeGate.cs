@@ -50,15 +50,8 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return origin.IsError ? origin.Error : Results.Success<CardResumeHold?>(value: null);
         }
 
-        var written = await Written(step.Step, cancellationToken).ConfigureAwait(false);
-        if (written.IsError)
-        {
-            return Hold(Unknown);
-        }
-
-        return written.Value is null
-            ? Hold(NoSettings) with { ForGood = true }
-            : Results.Success<CardResumeHold?>(value: null);
+        var (hold, _) = await ReadWritten(step.Step, cancellationToken).ConfigureAwait(false);
+        return Results.Success(hold);
     }
 
     internal async ValueTask<Result<CardResumeHold?>> Blocks(LaunchRow last, CancellationToken cancellationToken)
@@ -148,15 +141,22 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return known && whole ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
         }
 
-        var written = await Written(step.Step, cancellationToken).ConfigureAwait(false);
+        var (hold, settings) = await ReadWritten(step.Step, cancellationToken).ConfigureAwait(false);
+        return settings is { } found
+            ? await Lacking(last, await Filled(found, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
+            : Results.Success(hold);
+    }
+
+    // classifies a step's recorded settings: transient read error -> Unknown, gone/run_skill -> ForGood NoSettings, else the settings json
+    private async ValueTask<(CardResumeHold? Hold, JsonObject? Settings)> ReadWritten(LaunchStep step, CancellationToken cancellationToken)
+    {
+        var written = await Written(step, cancellationToken).ConfigureAwait(false);
         if (written.IsError)
         {
-            return Hold(Unknown);   // why: a read that failed may work the next time, so the conversation is not given up
+            return (Hold(Unknown), null);   // why: a read that failed may work the next time, so the conversation is not given up
         }
 
-        return written.Value is { } settings
-            ? await Lacking(last, await Filled(settings, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
-            : Hold(NoSettings) with { ForGood = true };
+        return written.Value is { } settings ? (null, settings) : (Hold(NoSettings) with { ForGood = true }, null);
     }
 
     private async ValueTask<Result<(LaunchRow? Step, bool Known, bool Whole)>> Origin(LaunchRow last, CancellationToken cancellationToken)

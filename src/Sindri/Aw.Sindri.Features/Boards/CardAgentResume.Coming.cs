@@ -132,23 +132,37 @@ internal sealed partial class CardAgentResume
     }
 
     // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
-    private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
+    private ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken) =>
+        Asked(links, all: true, cancellationToken);
+
+    private async ValueTask<Result<bool>> Asked(IEnumerable<string> links, bool all, CancellationToken cancellationToken)
     {
         foreach (var link in links)
         {
-            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+            var found = await LinkAsked(link, cancellationToken).ConfigureAwait(false);
+            if (found.IsError)
             {
-                return false;
+                return found.Error;
             }
 
-            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
-            if (asked.IsError || asked.Value is null)
+            if (found.Value != all)
             {
-                return asked.IsError ? asked.Error : false;
+                return !all;
             }
         }
 
-        return true;
+        return all;
+    }
+
+    private async ValueTask<Result<bool>> LinkAsked(string link, CancellationToken cancellationToken)
+    {
+        if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+        {
+            return false;
+        }
+
+        var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+        return asked.IsError ? asked.Error : asked.Value is not null;
     }
 
     /// <summary>The linked sessions that no launch names.</summary>
@@ -193,7 +207,7 @@ internal sealed partial class CardAgentResume
             return listed.IsError ? listed.Error : runs.Error;
         }
 
-        var pending = await AnyAsked(Foreign(listed.Value, CardSessionLinks.Of(card)), cancellationToken).ConfigureAwait(false);
+        var pending = await Asked(Foreign(listed.Value, CardSessionLinks.Of(card)), all: false, cancellationToken).ConfigureAwait(false);
         if (pending.IsError || pending.Value)
         {
             return pending.IsError ? pending.Error : Results.Success<(string, string)?>(value: null);
@@ -214,35 +228,13 @@ internal sealed partial class CardAgentResume
         return why is null ? null : (newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent.");
     }
 
-    // why: a replacement launch is linked and recorded in the ledger before the launches view shows it
-    private async ValueTask<Result<bool>> AnyAsked(IEnumerable<string> links, CancellationToken cancellationToken)
-    {
-        foreach (var link in links)
-        {
-            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
-            {
-                continue;
-            }
-
-            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
-            if (asked.IsError || asked.Value is not null)
-            {
-                return asked.IsError ? asked.Error : true;
-            }
-        }
-
-        return false;
-    }
-
-    // newest started or in-flight launch of the card, across both linked sessions and the card's runs (a run_skill launch has no session link)
-    private LaunchRow? NewestOf(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs)
-    {
-        var runIds = runs.Of(card.Card.Id.Value).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
-        return CardSessionLinks.Follow(launches, CardSessionLinks.Of(card))
-            .Concat(launches.Where(l => l.Step.Run is { } run && runIds.Contains(run)))
-            .Where(l => l.StartedProcess || LaunchRules.InFlight(l, old.Proof.Now))
-            .MaxBy(static l => l.Sequence);
-    }
+    // newest started or in-flight launch of the card once no run is open, across both linked sessions and the card's runs
+    private LaunchRow? NewestOf(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs) =>
+        runs.Of(card.Card.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status))
+            ? null
+            : CardSessionLinks.OfCard(card, launches, runs)
+                .Where(l => l.StartedProcess || LaunchRules.InFlight(l, old.Proof.Now))
+                .MaxBy(static l => l.Sequence);
 
     /// <summary>Whether the card's ended step has no way back, so a person's press of Start may hand it to a new agent of their choice (issue 5696).</summary>
     internal async ValueTask<Result<bool>> StepHandoff(BoardCardDetail card, CardResumeGate? gate, CancellationToken cancellationToken)
