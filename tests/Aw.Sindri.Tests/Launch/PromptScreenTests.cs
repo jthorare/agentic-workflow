@@ -19,6 +19,13 @@ public sealed class PromptScreenTests
     [InlineData("❯ \u001b[7mm\u001b[0my words", "mywords")]   // normal mode, the cursor on the first letter
     [InlineData("❯ \u001b[38;5;2mgreen\u001b[39m \u001b[38;2;2;2;2mgrey\u001b[0m", "greengrey")]   // a 2 inside a color doesn't mean dim
     [InlineData("❯ one\n  two", "onetwo")]
+    [InlineData("> ", "")]
+    [InlineData("\u001b[94m>\u001b[39m \u001b[90mAuto mode: edits & safe commands auto-approved (shift+tab to cycle)\u001b[39m", "")]
+    [InlineData("\u001b[94m>\u001b[39m my antigravity words", "myantigravitywords")]
+    [InlineData("\u001b[90m> \u001b[38:5:15mcolon color\u001b[39m", "coloncolor")]
+    [InlineData("\u001b[90m> \u001b[38;5;15msemi color\u001b[39m", "semicolor")]
+    [InlineData("> \u001b[38;5;90mpurple\u001b[39m", "purple")]
+    [InlineData("\u001b[90m> \u001b[22mstill muted\u001b[31mred\u001b[0m", "red")]
     public void Only_what_somebody_typed_counts_as_a_draft(string box, string typed) =>
         Assert.Equal(typed, PromptScreen.Read("Done." + Rule + box + Rule + "  -- INSERT --\n").Typed);
 

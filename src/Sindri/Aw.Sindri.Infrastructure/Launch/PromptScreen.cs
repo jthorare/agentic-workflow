@@ -6,7 +6,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>What a screen captured with its styles shows of an agent's prompt.</summary>
 /// <param name="Text">The screen without its styles.</param>
-/// <param name="Typed">For Claude Code: what somebody typed in the input box, without white space and without the prompt Claude suggests there in dim text. Null when no such box shows.</param>
+/// <param name="Typed">For Claude Code and Antigravity: what somebody typed in the input box, without white space and without the prompt suggested there in dim or muted text. Null when no such box shows.</param>
 /// <param name="Mode">The mode of its vim keys, named under the box.</param>
 internal sealed partial record PromptScreen(string Text, string? Typed, PromptMode Mode)
 {
@@ -27,7 +27,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
             return new PromptScreen(text, Typed: null, PromptMode.Unnamed);
         }
 
-        var marked = rows[box.Start].StartsWith('❯');
+        var marked = rows[box.Start].StartsWith('❯') || AgentInputBox.IsAntigravityPrompt(rows[box.Start]);
         var scrolled = AgentInputBox.IsScrolledRule(rows[box.Start - 1]);
         if (!marked && !scrolled)
         {
@@ -93,14 +93,14 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     {
         var text = new StringBuilder(styled.Length);
         var styles = new StringBuilder(styled.Length);
-        var (dim, reverse, at) = (false, false, 0);
+        var (dim, muted, reverse, at) = (false, false, false, 0);
         foreach (Match escape in Escape.Matches(styled))
         {
             Add(styled.AsSpan(at, escape.Index - at));
             at = escape.Index + escape.Length;
             if (escape.Groups["sgr"] is { Success: true } sgr)
             {
-                (dim, reverse) = Style(sgr.Value.Split(';'), dim, reverse);
+                (dim, muted, reverse) = Style(sgr.Value.Split(';'), dim, muted, reverse);
             }
         }
 
@@ -114,7 +114,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
                 if (c is '\n' or '\t' || !char.IsControl(c))
                 {
                     _ = text.Append(c);
-                    _ = styles.Append(StyleOf(dim, reverse));
+                    _ = styles.Append(StyleOf(dim || muted, reverse));
                 }
             }
         }
@@ -130,18 +130,24 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
         return reverse ? Reverse : Normal;
     }
 
-    private static (bool Dim, bool Reverse) Style(string[] codes, bool dim, bool reverse)
+    private static (bool Dim, bool Muted, bool Reverse) Style(string[] codes, bool dim, bool muted, bool reverse)
     {
         for (var i = 0; i < codes.Length; i++)
         {
-            var code = Number(codes[i]);
+            var colon = codes[i].IndexOf(':', StringComparison.Ordinal);
+            var code = Number(colon >= 0 ? codes[i][..colon] : codes[i]);
             dim = Turned(dim, code, on: 2, off: 22);
+            muted = Muted(muted, code);
             reverse = Turned(reverse, code, on: 7, off: 27);
-            i += code is 38 or 48 or 58 ? ColorLength(codes, i + 1) : 0;
+            i += colon < 0 && code is 38 or 48 or 58 ? ColorLength(codes, i + 1) : 0;
         }
 
-        return (dim, reverse);
+        return (dim, muted, reverse);
     }
+
+    // why: Antigravity draws its empty-box placeholder in bright black (SGR 90) rather than SGR 2 dim
+    private static bool Muted(bool was, int code) =>
+        code == 90 || (was && code is not (0 or (>= 30 and <= 39) or (>= 91 and <= 97)));
 
     private static int Number(string code)
     {

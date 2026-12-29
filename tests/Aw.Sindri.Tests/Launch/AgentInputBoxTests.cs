@@ -123,6 +123,42 @@ public sealed class AgentInputBoxTests
         Assert.False(await Shows(LongMessage, mismatch));
     }
 
+    [Fact]
+    public async Task An_antigravity_framed_prompt_box_is_detected_and_verified()
+    {
+        const string empty = "OK\n────────────────────\n> \n────────────────────\n-- INSERT --\n";
+        const string bare = "OK\n────────────────────\n>\n────────────────────\n-- INSERT --\n";
+        const string holding = "OK\n────────────────────\n> /rootCause\n────────────────────\n-- INSERT --\n";
+        const string withFooter = "OK\n────────────────────\n> /rootCause\n────────────────────\n  > hint footer\n";
+
+        Assert.False(AgentInputBox.Holds(empty, "/rootCause"));
+        Assert.False(AgentInputBox.Holds(bare, "/rootCause"));
+        Assert.True(AgentInputBox.Holds(holding, "/rootCause"));
+        Assert.True(AgentInputBox.MarksBox(holding));
+        Assert.True(AgentInputBox.MarksBox(withFooter));
+        Assert.True(await Shows("/rootCause", holding));
+        Assert.False(await Shows("/rootCause", empty));
+    }
+
+    [Fact]
+    public void A_blockquote_or_non_prompt_gt_line_never_hides_pickers_or_codex_boxes()
+    {
+        const string pickerWithGtBelow = "Which one?\n❯ 1. Yes\n  2. No\n  > footer hint\n";
+        const string pickerWithUnclosedGtRule = "Which one?\n❯ 1. Yes\n  2. No\n────────────────────\n> Esc to cancel\n";
+        const string codexWithRuleAndQuote = "────────────────────\n> Note: quote\n────────────────────\n\n› \n  gpt-6-astra · ~/repo\n";
+        const string conflictMarker = "────────────────────\n>>>>>>> HEAD\n────────────────────\n";
+        const string shellPrompt = "────────────────────\n>_\n────────────────────\n";
+
+        Assert.True(AgentInputBox.AsksToPick(pickerWithGtBelow));
+        Assert.True(AgentInputBox.MarksAnother(pickerWithGtBelow, "hello"));
+        Assert.True(AgentInputBox.AsksToPick(pickerWithUnclosedGtRule));
+        Assert.True(AgentInputBox.MarksAnother(pickerWithUnclosedGtRule, "hello"));
+        Assert.Null(AgentInputBox.Holds(codexWithRuleAndQuote, "hello"));
+        Assert.Null(PromptScreen.Read(codexWithRuleAndQuote).Typed);
+        Assert.Null(AgentInputBox.Holds(conflictMarker, "HEAD"));
+        Assert.Null(AgentInputBox.Holds(shellPrompt, "_"));
+    }
+
     private static ValueTask<bool?> Shows(string line, string screen) => AgentPrompt.Shows(
         new PromptTerminal(
             () => ValueTask.FromResult<string?>(screen),
