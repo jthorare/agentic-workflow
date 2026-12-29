@@ -157,7 +157,7 @@ public sealed class NeedsYouChatTests
         var named = session is null ? string.Empty : $",\"session\":\"{session}\"";
         sindri.On(
             "GET /sindri/needs-you",
-            $$"""{"rows":[{"id":"agent-asks:crd-1","kind":"{{kind}}","label":"agent","subject":null,"item":null,"title":"Print the list","reason":"The agent asked you a question.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":null,"actions":[],"cli":"x","open":{"route":"card/brd-1/crd-1","label":"Answer in its terminal"{{named}}}}],"empty":null,"asOf":{{AsOf}}}""");
+            $$$"""{"rows":[{"id":"agent-asks:crd-1","kind":"{{{kind}}}","label":"agent","subject":null,"item":null,"title":"Print the list","reason":"The agent asked you a question.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":null,"actions":[],"cli":"x","open":{"route":"card/brd-1/crd-1","label":"Answer in its terminal"{{{named}}}}}],"empty":null,"asOf":{{{AsOf}}}}""");
     }
 
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(NeedsYouChatTests).Assembly).Dispatch(
