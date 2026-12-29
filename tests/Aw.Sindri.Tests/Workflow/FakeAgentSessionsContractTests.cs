@@ -3,8 +3,8 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
-using Xunit;
 
 namespace Aw.Sindri.Tests.Workflow;
 
@@ -61,7 +61,7 @@ public sealed class FakeAgentSessionsContractTests : AgentSessionsContract
         {
             for (var i = 2; i < 300_000 && !reads.IsCompleted; i++)
             {
-                var other = LaunchId.From(string.Create(CultureInfo.InvariantCulture, $"LCH-{i:x32}"));
+                var other = LaunchId.From("LCH-" + i.ToString("x32", CultureInfo.InvariantCulture));
                 sessions.End(other, SessionEndReason.Lost);
                 sessions.Spend(other, 1, 1);
             }

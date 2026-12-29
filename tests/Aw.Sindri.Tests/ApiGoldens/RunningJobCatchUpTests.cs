@@ -38,7 +38,7 @@ public sealed class RunningJobCatchUpTests
     {
         public async ValueTask<Result<LedgerAppend>> Append(LedgerEntry entry, LeaseGrant grant, CancellationToken cancellationToken)
         {
-            if (string.Equals(entry.Type, EventTypes.JobProgress, StringComparison.Ordinal))
+            if (string.Equals(entry.Envelope.Type, EventTypes.JobProgress, StringComparison.Ordinal))
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(500), TimeProvider.System, cancellationToken);
             }
