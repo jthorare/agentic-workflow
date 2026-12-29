@@ -25,6 +25,30 @@ public sealed class LinkGaveUpFlowTests
         Assert.Equal(1, page.GaveUp);
     }
 
+    [Fact]
+    public void The_page_over_the_tabs_is_told_too_also_one_that_opens_afterwards()
+    {
+        var (under, over, later) = (new Page(), new Page(), new Page());
+        Action<PhonePage>? open = null;
+        var home = new HomeViewModel(
+            new Computer(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev"),
+            static () => Task.CompletedTask,
+            static () => { },
+            show =>
+            {
+                open = show;
+                return [new PhonePage("Probe", under, static () => new object())];
+            });
+        home.Follow(LinkState.Connected(7415));
+        open!(new PhonePage("Over", over, static () => new object()));
+
+        home.Follow(LinkState.Failed(LinkFailure.ConnectionLost));
+        Assert.Equal(1, over.GaveUp);
+
+        open(new PhonePage("Later", later, static () => new object()));
+        Assert.Equal(1, later.GaveUp);
+    }
+
     private sealed class Page : ObservableObject, IPhoneTab
     {
         public PhoneCommand Reload { get; } = new(static () => Task.CompletedTask);

@@ -159,11 +159,28 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         Changed();
     }
 
+    // why: no read comes by itself any more, so the line that promised one goes
+    void IPhoneTab.LinkGaveUp()
+    {
+        _stale = true;   // a form that opened without a link never heard of the loss
+        if (string.Equals(NoForm, StartWords.Reading, StringComparison.Ordinal))
+        {
+            NoForm = null;
+            Changed();
+        }
+    }
+
     // why: nothing else reads an open form again when the link is back
     void IPhoneTab.Shown(bool on)
     {
         if (on && _stale)
         {
+            if (NoForm is null && !HasChoices)
+            {
+                NoForm = StartWords.Reading;
+                Changed();
+            }
+
             _ = Reload.Fresh();   // why: the read from before the loss may still run, and it ends with no answer
         }
     }

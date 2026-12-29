@@ -16,12 +16,12 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     private readonly SindriApiClient _api;
     private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
+    private readonly TimeProvider _clock;
     private readonly SteadyCards _list;
     private readonly Dictionary<string, TapNote> _why = new(StringComparer.Ordinal);
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
     private int _generation;
-    private readonly TimeProvider _clock;
 
     internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock)
     {

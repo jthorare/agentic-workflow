@@ -172,6 +172,18 @@ public sealed partial class SessionTabTests
         await page.Chat.Send.Run();
     }
 
+    [Fact]
+    public Task A_page_opened_after_the_link_gave_up_promises_no_chat() => OnUi(async () =>
+    {
+        var page = new SessionTab(new WallTarget("claude-code", "s1"), _computer, _computer.Open, _computer, _clock);
+        Assert.Equal("Loading the chat…", page.Line);
+
+        ((IPhoneTab)page).LinkGaveUp();
+
+        Assert.Equal("Away", page.Line);
+        await Task.CompletedTask;
+    });
+
     private SessionTab Page(string provider = "claude-code")
     {
         var page = new SessionTab(new WallTarget(provider, "s1"), _computer, _computer.Open, _computer, _clock);
