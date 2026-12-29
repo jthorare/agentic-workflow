@@ -1,0 +1,93 @@
+using System.Diagnostics;
+using Aw.Sindri.Infrastructure.Control;
+using Aw.Sindri.Infrastructure.Locks;
+using Aw.Sindri.Tests.Ledger;
+
+namespace Aw.Sindri.Tests.Control;
+
+/// <summary>serve.log within its limit (issue 7354).</summary>
+public sealed class ServeLogRotationTests : IDisposable
+{
+    private readonly TempHome _home = new();
+
+    private string Log => Path.Combine(_home.Path, "serve.log");
+
+    public void Dispose() => _home.Dispose();
+
+    /// <summary>The shell and the app append; launchd or a unit may not.</summary>
+    [Theory(Timeout = 60_000), Trait("Lane", "integration")]
+    [InlineData(">>")]
+    [InlineData(">")]
+    public async Task A_running_process_goes_on_in_a_new_file_and_no_line_is_lost(string redirect)
+    {
+        var code = await Child($"2{redirect}\"$1\"");
+
+        Assert.Equal(0, code);
+        Assert.Equal(["console before", "stream before"], await File.ReadAllLinesAsync(Log + ".1", TestContext.Current.CancellationToken));
+        Assert.Equal(["console after", "stream after"], await File.ReadAllLinesAsync(Log, TestContext.Current.CancellationToken));
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task A_log_that_the_process_does_not_write_is_left_alone()
+    {
+        await File.WriteAllTextAsync(Log, "of another serve\n", TestContext.Current.CancellationToken);
+
+        var code = await Child("2>/dev/null <\"$1\"");   // a reader is no writer
+
+        Assert.Equal(3, code);
+        Assert.False(File.Exists(Log + ".1"));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void Old_files_move_up_and_the_oldest_goes()
+    {
+        File.WriteAllText(Log + ".1", "one");
+        File.WriteAllText(Log + ".2", "two");
+        File.WriteAllText(Log + ".3", "three");
+        File.WriteAllText(Log, "newest");
+        using var output = Libc.OpenToAppend(Log);
+
+        var rotated = new ServeLogRotation(Log, limit: 1, standard: [(int)output.DangerousGetHandle()]).Rotate();
+
+        Assert.True(rotated);
+        Assert.Equal(["newest", "one", "two"], new[] { ".1", ".2", ".3" }.Select(n => File.ReadAllText(Log + n)));
+        Assert.False(File.Exists(Log + ".4"));
+        Assert.Equal(0, RandomAccess.GetLength(output));   // the descriptor leads to the new file
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void A_log_under_its_limit_stays()
+    {
+        File.WriteAllText(Log, "short");
+        using var output = Libc.OpenToAppend(Log);
+
+        Assert.False(new ServeLogRotation(Log, limit: 100, standard: [(int)output.DangerousGetHandle()]).Rotate());
+        Assert.False(File.Exists(Log + ".1"));
+    }
+
+    private async Task<int> Child(string redirects)
+    {
+        var self = Environment.ProcessPath!;
+        var dll = string.Equals(Path.GetFileNameWithoutExtension(self), "dotnet", StringComparison.Ordinal) ? typeof(RotatingChild).Assembly.Location : string.Empty;
+        var start = new ProcessStartInfo("/bin/sh") { RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-c", $"exec \"$0\" ${{2:+\"$2\"}} {RotatingChild.Argument} \"$1\" {redirects}", self, Log, dll })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var child = Process.Start(start)!;
+        try
+        {
+            await child.WaitForExitAsync(TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            if (!child.HasExited)
+            {
+                child.Kill();
+            }
+        }
+
+        return child.ExitCode;
+    }
+}

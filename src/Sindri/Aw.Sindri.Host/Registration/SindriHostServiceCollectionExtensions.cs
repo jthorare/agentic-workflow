@@ -104,6 +104,7 @@ internal static class SindriHostServiceCollectionExtensions
         .AddHostedService<AnswerRerunHost>()   // the re-run an answer asked for, when the finish could not start it (issue 6370)
         .AddHostedService<LostSessionsHost>()
         .AddHostedService<SessionUsageHost>()
+        .AddHostedService<ServeLogHost>()   // serve.log stays within its size limit (issue 7354)
         .AddHostedService<WorktreeSizeHost>()   // the worktree list's folder sizes (issue 5042)
         .AddHostedService<WorktreeStateHost>()   // and its tree states (issue 6005)
         .AddHostedService<ReviewHeadHost>()   // the Reviews list's CI, read from the forge behind the list (#5996)
