@@ -153,8 +153,13 @@ Revoking ends the device's access. It does not end its ssh access. A device that
 
 1. Run `sindri remote status` to find the id of the device. Then run `sindri remote revoke <device>` with that id.
 2. Remove the device's key from `~/.ssh/authorized_keys` on this host. A phone's line ends in `sindri-phone:` and an id.
+   This is not the id from step 1. If you can't tell which line is the lost phone's, remove every `sindri-phone:` line
+   and add your other phones again.
+3. Run `sindri remote status` again and revoke any device you don't know.
 
-If the phone signed in with a password, change that password too. To remove a phone that you still have, remove the computer in the app too. Open **Computers**, tap **Edit**, tap the computer, then tap **Remove computer**. That takes the phone's key off the computer but does not revoke the pairing.
+Removing a key does not end an ssh connection that is already open. To end it, restart the computer after step 2.
+
+The app never saves the password, so changing it after a password sign-in is only a precaution. To remove a phone that you still have, remove the computer in the app too. Open **Computers**, tap **Edit**, tap the computer, then tap **Remove computer**. Leave **Also remove this phone's key from the computer** on, then tap **Remove computer** again. The computer must be reachable. That takes the phone's key off the computer but does not revoke the pairing.
 
 A revoked device never pairs again by itself. It pairs again only when a person asks for it on that device.
 
@@ -162,9 +167,9 @@ A revoked device never pairs again by itself. It pairs again only when a person 
 
 A paired device is the owner on another machine, with a short list of rights. The list is an allow list in `RemoteScope` (`src/Sindri/Aw.Sindri.Core/Remote/RemoteScope.cs`). The test golden `tests/Aw.Sindri.Tests/Golden/Remote/allowed-routes.txt` holds every open route.
 
-- Boards: read them, move, reopen, add and link cards.
+- Boards: read them, move, reopen, add and link cards. Turn a card's hands-off on or off; on cancels its automated runs.
 - Home and decisions: read the list, act on a row, answer a decision.
-- A card's agent: see it, wake it, or reply to it. A device can also take a wake back.
+- A card's agent: see it, wake it, or reply to it. A device can also take a wake back. If no agent runs, a wake can start one or resume the last one.
 - Also: sync a board with Linear, put a board on the Rex wall, focus a Rex block, and read projects and usage limits.
 - What needs you: read it, settle a decision, answer a question. Your yes from a paired device also approves a high-risk command, as your yes at the keyboard does (see "High-risk questions").
 - The wall: the sessions and each session's terminal.
