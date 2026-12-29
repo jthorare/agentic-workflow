@@ -22,6 +22,9 @@ internal static partial class PhoneFixtures
         ["2d-add-computer-refused"] = NoPassword,
         ["7g-needs-you-long"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Many: true)),
         ["8k-live-wall-unread"] = () => ReadAgain(Home(LinkState.Connected(7415), "Wall", sample: new Sample(WallUnread: true))),
+        ["8l-live-wall-starting"] = () => Started(Home(LinkState.Connected(7415), "Wall"), "sindri-new"),
+        ["8m-live-wall-new-agent-ready"] = () => Started(Home(LinkState.Connected(7415), "Wall"), "web", typing: true),
+        ["8n-live-wall-start-missing"] = () => Started(Home(LinkState.Connected(7415), "Wall"), "sindri-new", patience: TimeSpan.Zero),
         ["10d-usage-failed"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Broken: "/sindri/home")),
         ["6f-boards-unread"] = () => Home(LinkState.Connected(7415), sample: new Sample(Broken: "/sindri/boards")),
         ["6g-boards-loading"] = () => Home(LinkState.Connected(7415), sample: new Sample(Slow: true)),
@@ -113,6 +116,21 @@ internal static partial class PhoneFixtures
     private static HomeViewModel ReadAgain(HomeViewModel home)
     {
         foreach (var wall in home.Pages.Select(static p => p.Model).OfType<PhoneWallViewModel>())
+        {
+            wall.Reload.Execute(parameter: null);
+        }
+
+        return home;
+    }
+
+    // the wall after a start, as it stands until a read has the new agent
+    private static HomeViewModel Started(HomeViewModel home, string session, bool typing = false, TimeSpan? patience = null)
+    {
+        var wall = home.Pages.Select(static p => p.Model).OfType<PhoneWallViewModel>().Single();
+        wall.IsTypingThere = typing;
+        wall.Patience = patience ?? TimeSpan.FromSeconds(30);
+        wall.Follow(session);
+        if (typing || patience is not null)
         {
             wall.Reload.Execute(parameter: null);
         }

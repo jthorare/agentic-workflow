@@ -25,6 +25,7 @@ internal sealed partial class PhoneWallView
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _heard?.IsTypingThere = false;
         Hear(wall: null);   // the row can stand in one view at a time
         base.OnDetachedFromVisualTree(e);
     }
@@ -90,6 +91,7 @@ internal sealed partial class PhoneWallView
     {
         if (e.Source is TextBox box && PaneOf(box) is { } pane)
         {
+            _heard?.IsTypingThere = true;
             _heard?.Type(pane);
         }
     }

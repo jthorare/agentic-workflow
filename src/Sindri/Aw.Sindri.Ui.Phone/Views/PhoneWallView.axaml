@@ -43,6 +43,16 @@
       </ScrollViewer>
       <Button Grid.Row="1" Margin="0,8,0,0" Classes="phone small" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding CanRetry}" v:PressAnswer.Says="{Binding Message}" />
     </Grid>
+    <!-- The agent just started, in the same place as the line above and for the same reason. -->
+    <Grid DockPanel.Dock="{Binding Panes.Count, Converter={x:Static v:PhoneWallView.MessageSide}}" Margin="16,8" RowDefinitions="*,Auto" IsVisible="{Binding StartedLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <ScrollViewer MaxHeight="240">
+        <TextBlock x:Name="StartedSays" Classes="phone-text" TextWrapping="Wrap" Text="{Binding StartedLine}" AutomationProperties.LiveSetting="Polite" />
+      </ScrollViewer>
+      <Panel Grid.Row="1">
+        <Button Margin="0,8,0,0" Classes="phone small" Content="Show it" Command="{Binding ShowStarted}" IsVisible="{Binding CanShowStarted}" />
+        <Button Margin="0,8,0,0" Classes="phone small" Content="Dismiss" Command="{Binding DismissStarted}" IsVisible="{Binding CanDismissStarted}" />
+      </Panel>
+    </Grid>
     <Button DockPanel.Dock="Top" Classes="phone primary" HorizontalAlignment="Center" MinWidth="{DynamicResource Phone.Button.MinWidth}" HorizontalContentAlignment="Center" Margin="{DynamicResource Phone.Form.Inset}"
             Content="Start an agent" Command="{Binding StartAgent}" IsVisible="{Binding OffersStart}" />
     <Border x:Name="WallPane" Background="Transparent">

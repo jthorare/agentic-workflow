@@ -222,6 +222,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         var at = IndexOf(session);
         if (at >= 0)
         {
+            Picked(session);
             Pick(session, _sessions[FirstShown(at)].Ref);
         }
     }

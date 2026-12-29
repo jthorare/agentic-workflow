@@ -27,6 +27,7 @@ internal sealed partial class PhoneWallView : UserControl
         DataContextChanged += (_, _) => Measured();
         DataContextChanged += (_, _) => Hear(DataContext as PhoneWallViewModel);
         WallPane.AddHandler(GotFocusEvent, OnKeyboard);
+        WallPane.AddHandler(LostFocusEvent, (_, _) => _heard?.IsTypingThere = false);
     }
 
     /// <summary>Gets where the line about the sessions stands, from how many panes show.</summary>
