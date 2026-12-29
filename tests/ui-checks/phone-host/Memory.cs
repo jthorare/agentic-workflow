@@ -48,6 +48,8 @@ internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPho
 
     public void Announce(string words, bool interrupts) => say($"announce: {words}");
 
+    public void PageChanged() => say("page-changed");
+
     public Task<bool> Unlock(UnlockMethod method, string reason, CancellationToken cancellationToken)
     {
         say($"owner-check {method}: {reason}");
