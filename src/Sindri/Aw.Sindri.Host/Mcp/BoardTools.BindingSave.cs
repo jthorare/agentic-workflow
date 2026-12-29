@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core;
 using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using ModelContextProtocol.Protocol;
 
@@ -45,6 +46,7 @@ internal static partial class BoardTools
             },
             ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
             ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"),
+            ["maxAutoEntries"] = Limit(),
             ["id"] = ContextTools.Property("string", "Optional existing binding id ('bnd_...') to update in place"),
             ["hasIssue"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked issue key"),
             ["hasPr"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked primary PR"),
@@ -54,6 +56,13 @@ internal static partial class BoardTools
         }, required: ["board", "column", "event"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
+
+    private static JsonObject Limit()
+    {
+        var limit = ContextTools.Property("integer", "With event 'enter': how many times a card may enter the column on its own before a person has to move it (default 1). Give every column of a loop 2 or more, e.g. 3 for Review and Address review; any other circle is refused", minimum: 1);
+        limit["maximum"] = BoardAutoChain.MostEntries;
+        return limit;
+    }
 
     private static Result<IReadOnlyList<BoardColumnSkill>?> ReadColumnSkills(IDictionary<string, JsonElement>? arguments)
     {

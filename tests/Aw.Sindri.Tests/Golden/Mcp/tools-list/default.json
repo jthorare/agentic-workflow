@@ -1433,6 +1433,12 @@
           "type": "string",
           "description": "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"
         },
+        "maxAutoEntries": {
+          "type": "integer",
+          "description": "With event 'enter': how many times a card may enter the column on its own before a person has to move it (default 1). Give every column of a loop 2 or more, e.g. 3 for Review and Address review; any other circle is refused",
+          "minimum": 1,
+          "maximum": 5
+        },
         "id": {
           "type": "string",
           "description": "Optional existing binding id ('bnd_...') to update in place"
