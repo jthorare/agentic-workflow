@@ -23,10 +23,19 @@ failopen() {
 
 # A tool this hook needs that fails (stopped, killed or missing) blocks the command: only exit 2 blocks, and any other
 # code would let it run unchecked.
+# The probe answers ok when the tool works. Not --version: macOS sed and cat exit 1 on it. The agent's own shell is
+# blocked, so the person runs it.
 # unreadable <tool>
 unreadable() {
+  local probe="echo ok | $1"
+  case "$1" in
+    awk) probe='echo ok | awk 1' ;;
+    sed) probe='echo ok | sed -n p' ;;
+    grep) probe='echo ok | grep ok' ;;
+    jq) probe='echo ok | jq -rR .' ;;
+  esac
   echo "BLOCKED: detect-secrets could not check the command: $1 failed." >&2
-  echo "Suggestion: run \"$1 --version\" in your own terminal, fix PATH or the tool, then try again." >&2
+  echo "Suggestion: ask the person to run \`$probe\` in their own terminal, because your shell is blocked. It must answer ok; if it doesn't, fix PATH or the tool, then try again." >&2
   exit 2
 }
 
@@ -46,9 +55,11 @@ WIDE_SPACE=$'\xc2\xa0|\xe1\x9a\x80|\xe2\x80[\x80-\x8a\xa8\xa9\xaf]|\xe2\x81\x9f|
 COMMAND=$(printf '%s\n' "$COMMAND" | sed -E "s/$WIDE_SPACE/ /g") || unreadable sed
 
 # found <grep options> <pattern>: true when the command matches. A grep that fails blocks the command.
+# grep -c reads all of its input. A grep that stops at the first match can end the pipe early (141), and the hook would
+# then say that grep failed. No <<<: bash writes a temp file for it, and a failed write reads as "no secret".
 found() {
-  local rc=0
-  printf '%s\n' "$COMMAND" | grep "$@" > /dev/null || rc=$?
+  local n rc=0
+  n="$(printf '%s\n' "$COMMAND" | grep -c "$@")" || rc=$?
   [ "$rc" -le 1 ] || unreadable grep
   return "$rc"
 }

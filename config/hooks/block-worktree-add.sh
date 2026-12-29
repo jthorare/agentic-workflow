@@ -20,10 +20,19 @@ failopen() {
 
 # A tool this hook needs that fails (stopped, killed or missing) blocks the command: only exit 2 blocks, and any other
 # code would let it run unchecked.
+# The probe answers ok when the tool works. Not --version: macOS sed and cat exit 1 on it. The agent's own shell is
+# blocked, so the person runs it.
 # unreadable <tool>
 unreadable() {
+  local probe="echo ok | $1"
+  case "$1" in
+    awk) probe='echo ok | awk 1' ;;
+    sed) probe='echo ok | sed -n p' ;;
+    grep) probe='echo ok | grep ok' ;;
+    jq) probe='echo ok | jq -rR .' ;;
+  esac
   echo "BLOCKED: block-worktree-add could not check the command: $1 failed." >&2
-  echo "Suggestion: run \"$1 --version\" in your own terminal, fix PATH or the tool, then try again." >&2
+  echo "Suggestion: ask the person to run \`$probe\` in their own terminal, because your shell is blocked. It must answer ok; if it doesn't, fix PATH or the tool, then try again." >&2
   exit 2
 }
 
@@ -63,17 +72,25 @@ sindri_profile() {
   printf '%s' "${AW_SINDRI_PROFILE:-${AW_SINDRI_HOME:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/sindri-app}/profile/profile.yaml}"
 }
 
-# The command was read, the profile was not.
+# The command was read, the profile was not. The path is printed with ~ for HOME.
 unreadable_profile() {
-  echo "BLOCKED: block-worktree-add could not check the command: awk failed to read the Sindri profile $(sindri_profile)." >&2
-  echo "Suggestion: check that the file is readable and that \"awk --version\" runs in your own terminal, then try again." >&2
+  local path
+  # Without HOME and an AW_* path there is no path to name. The guard keeps set -e from ending the hook with exit 1.
+  if ! path="$(sindri_profile 2>/dev/null)"; then
+    echo "BLOCKED: block-worktree-add could not check the command: HOME is not set, so the Sindri profile has no path." >&2
+    echo "Suggestion: ask the person to set HOME where the agent runs, then try again." >&2
+    exit 2
+  fi
+  if [ -n "${HOME:-}" ]; then case "$path" in "$HOME"/*) path="~${path#"$HOME"}" ;; esac; fi
+  echo "BLOCKED: block-worktree-add could not check the command: awk failed to read the Sindri profile $path." >&2
+  echo "Suggestion: ask the person to run \`echo ok | awk 1\` in their own terminal, because your shell is blocked. It must answer ok; if it does, check that the file is readable." >&2
   exit 2
 }
 
 # Prints the profiled repo roots, one per line, each as written and (when it exists) with symlinks resolved.
 sindri_roots() {
   local profile root real raw
-  profile="$(sindri_profile)"
+  profile="$(sindri_profile 2>/dev/null)" || return 1
   [ -f "$profile" ] || return 0
   # Top-level `repos:` only (sandbox.repos, launch.repos and projects[].repos are other keys): block list items, as
   # `sindri repo add` writes them, or flow-mapping items (`- { name: x, path: /p }`).
@@ -106,7 +123,7 @@ sindri_roots() {
         next
       }
       if (keycol != "" && match(line, /^ *path:/) && RLENGTH - 5 == keycol) { v = substr(line, RLENGTH + 1); emit(v) }
-    }' "$profile") || return 1
+    }' "$profile" 2>/dev/null) || return 1
   while IFS= read -r root; do
     [ -n "$root" ] || continue
     case "$root" in "~") root="$HOME" ;; "~/"*) root="$HOME/${root#\~/}" ;; esac

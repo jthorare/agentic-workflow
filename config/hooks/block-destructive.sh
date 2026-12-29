@@ -23,10 +23,19 @@ failopen() {
 
 # A tool this hook needs that fails (stopped, killed or missing) blocks the command: only exit 2 blocks, and any other
 # code would let it run unchecked.
+# The probe answers ok when the tool works. Not --version: macOS sed and cat exit 1 on it. The agent's own shell is
+# blocked, so the person runs it.
 # unreadable <tool>
 unreadable() {
+  local probe="echo ok | $1"
+  case "$1" in
+    awk) probe='echo ok | awk 1' ;;
+    sed) probe='echo ok | sed -n p' ;;
+    grep) probe='echo ok | grep ok' ;;
+    jq) probe='echo ok | jq -rR .' ;;
+  esac
   echo "BLOCKED: block-destructive could not check the command: $1 failed." >&2
-  echo "Suggestion: run \"$1 --version\" in your own terminal, fix PATH or the tool, then try again." >&2
+  echo "Suggestion: ask the person to run \`$probe\` in their own terminal, because your shell is blocked. It must answer ok; if it doesn't, fix PATH or the tool, then try again." >&2
   exit 2
 }
 
