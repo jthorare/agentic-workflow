@@ -135,7 +135,7 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
                 return ContextErrors.SyncCapped.Code;   // every run completes at least one record; the rest wait for the next
             }
 
-            var failed = await One(stored, seen.Known, cancellationToken).ConfigureAwait(false);
+            var failed = await One(stored, SameVersion(seen.Waiting, stored), seen.Known, cancellationToken).ConfigureAwait(false);
             if (failed is not null)
             {
                 return failed;
@@ -145,8 +145,8 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
         return null;
     }
 
-    /// <summary>Links, commits and extracts one record; a code when the run must stop.</summary>
-    private async ValueTask<string?> One(StoredRecord stored, Dictionary<string, IntentRecord> known, CancellationToken cancellationToken)
+    /// <summary>Links, commits and extracts one record; a code when the run must stop. A waiting record that reaches the token cap is not written: it is queued with its links already.</summary>
+    private async ValueTask<string?> One(StoredRecord stored, bool waiting, Dictionary<string, IntentRecord> known, CancellationToken cancellationToken)
     {
         var chunks = await ports.Records.Chunks(stored.Key, cancellationToken).ConfigureAwait(false);
         if (chunks.IsError)
@@ -159,6 +159,25 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
         var before = known.GetValueOrDefault(record.Key.Value);
         known[record.Key.Value] = record;
         var found = Link(record.Key, text, known);
+        var pending = new PendingRecord(record, text, found);
+        if (waiting && before is not null && Decisions.StopsBefore(pending))
+        {
+            known[record.Key.Value] = before;
+            return await Realias(stored, known, cancellationToken).ConfigureAwait(false);
+        }
+
+        var failed = await Commit(record, found, before, cancellationToken).ConfigureAwait(false);
+        if (failed is null)
+        {
+            await Decisions.Run([pending], cancellationToken).ConfigureAwait(false);
+        }
+
+        return failed;
+    }
+
+    /// <summary>Stores one record with its links, and its aliases when only they changed; a code when the run must stop.</summary>
+    private async ValueTask<string?> Commit(IntentRecord record, IReadOnlyList<IntentLink> found, IntentRecord? before, CancellationToken cancellationToken)
+    {
         _fetched++;
         _linked += found.Count;
         _unlinked += found.Count == 0 ? 1 : 0;
@@ -179,7 +198,6 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
             }
         }
 
-        await Decisions.Run([new PendingRecord(record, text, found)], cancellationToken).ConfigureAwait(false);
         return null;
     }
 
