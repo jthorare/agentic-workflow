@@ -581,6 +581,22 @@ public sealed partial class CardReplyServiceTests
         Assert.Contains((await w.Wakes.Open(_card, Token)).Value, static x => x.State == CardWakeState.Waiting && string.Equals(x.Payload, Line42, StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("findings,clean,blocked,needs-answer", "outcome findings, clean, blocked or needs-answer.")]
+    [InlineData("done", "outcome done.")]
+    [InlineData("", "outcome done, blocked or needs-answer.")]
+    public async Task A_columns_line_names_the_outcomes_given_or_falls_back_when_empty(string outcomes, string expected)
+    {
+        var (w, _, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        IReadOnlyList<string> given = outcomes.Length == 0 ? [] : outcomes.Split(',');
+
+        var sent = await columns.Send(Champion(Entry) with { Outcomes = given }, Token);
+
+        Assert.True(sent.IsSuccess, sent.IsError ? sent.Error.Message : null);
+        Assert.EndsWith(expected, Assert.Single(await Requests(w)).Say, StringComparison.Ordinal);
+    }
+
     private static ColumnSkill Champion(string key) => new(_card, "prChampion", ColumnSkillInput.Pull, key);
 
     private async Task<(World World, Never Card, IColumnSkills Columns)> Columns(string title = "Add a button")

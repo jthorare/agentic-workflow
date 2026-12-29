@@ -30,11 +30,11 @@ internal static class StoppedCardRows
 
         var open = boards.Value.Where(static b => !b.Archived).ToDictionary(static b => b.Id);
         return [.. cards.Value
-            .Where(c => c is { Archived: false, Removed: false, HandsOff: false } && open.TryGetValue(c.Board, out var board) && board.Shows(c.Id))
-            .Select(c => Of(c, scrubber)).OfType<NeedsYouRow>()];
+            .Select(c => c is { Archived: false, Removed: false, HandsOff: false } && open.TryGetValue(c.Board, out var board) && board.Shows(c.Id) ? Of(c, board, scrubber) : null)
+            .OfType<NeedsYouRow>()];
     }
 
-    private static NeedsYouRow? Of(BoardCardRow card, ITextScrubber scrubber)
+    private static NeedsYouRow? Of(BoardCardRow card, BoardRow board, ITextScrubber scrubber)
     {
         if (card.AutoMove is not { Reason: BoardAutoMoveReasons.OutcomeStays or BoardAutoMoveReasons.ChainStopped } stopped
             || CliForm.Parse("sindri board card agent <card>").Bind(form => form.Fill("card", card.Id)) is not { IsSuccess: true } cli)
@@ -42,6 +42,7 @@ internal static class StoppedCardRows
             return null;
         }
 
+        var repo = board.Repo is { } name && RepoName.TryFrom(name, out var parsed) ? parsed : (RepoName?)null;
         return new NeedsYouRow(
             NeedsYouRowIds.AgentAsks(card.Id),   // why: one row per card, and the row of an agent that asks now stands in its place
             NeedsYouKind.AgentAsks,
@@ -50,7 +51,7 @@ internal static class StoppedCardRows
             Item: null,
             SafeText.Clean(scrubber, card.Title, TitleMax),
             SafeText.Clean(scrubber, stopped.Text, ReasonMax),
-            Repo: null,
+            repo,
             Urgency.Colour,
             stopped.At,
             RecordedOnly: false,

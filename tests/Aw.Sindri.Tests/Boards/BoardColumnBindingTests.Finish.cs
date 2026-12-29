@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
@@ -73,16 +74,20 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task The_agents_note_is_cleaned_before_it_is_shortened()
+    public async Task The_agents_note_is_cleaned_before_it_is_shortened_and_control_characters_are_escaped()
     {
-        var (rig, card) = await Sent(_two);
+        var (rig, card) = await Sent(_two[0]);
         var wakes = new NoWakes();
         wakes.Lines.Add(Delivered(card, ColumnSkills.Request(card, Assert.Single(rig.Columns.Sent).EventKey), _agent));
         var scrubber = new Recording();
 
-        _ = (await Reports(rig, wakes, _agent, scrubber: scrubber)(new FinishColumnSkillRequest("rootCause", ColumnReport.Done, new string('a', 495) + "DUMMY-VALUE"))).Value;
+        _ = (await Reports(rig, wakes, _agent, scrubber: scrubber)(new FinishColumnSkillRequest("rootCause", ColumnReport.Blocked, "\x1b[31m" + new string('a', 495) + "DUMMY-VALUE"))).Value;
+        await rig.CatchUp();
 
-        Assert.Equal(506, Assert.Single(scrubber.Seen).Length);
+        Assert.Equal(511, Assert.Single(scrubber.Seen).Length);
+        var shown = (await rig.Harness.Detail(card)).Card.AutoMove?.Text;
+        Assert.Contains("\\x1B[31m", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("\x1b", shown, StringComparison.Ordinal);
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -162,6 +167,52 @@ public sealed partial class BoardColumnBindingTests
         Assert.Null((await rig.Harness.Detail(card)).Card.AutoMove);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_stale_report_from_an_earlier_skill_never_overwrites_the_running_next_skill()
+    {
+        var (rig, card) = await Sent(_two);
+        var first = (await rig.Harness.Detail(card)).Card.ColumnRun!;
+        await Says(rig, card, ColumnReport.Done);
+        Assert.Equal((2, "2 of 2: review"), ((await rig.Harness.Detail(card)).Card.ColumnRun?.Position, (await rig.Harness.Detail(card)).Card.AutoMove?.Text));
+
+        await rig.Harness.Record(EventTypes.BoardColumnReported, new BoardColumnReported(card, first.Entry, Position: 1, ColumnReport.Blocked, "old"), "stale-pos-1");
+        await rig.CatchUp();
+        var router = new ColumnOutcomeRouter(rig.Bindings, rig.Cards, rig.Gate, new CardHistoryEntries(), rig.Dispatcher, rig.Harness.Boards.Slice.Callers, new PassThroughScrubber());
+        Assert.True((await router.Route(new ColumnOutcome(card, first with { Reported = ColumnReport.Blocked }, ColumnReport.Blocked, "old", Sequence: 999), Token)).IsSuccess);
+        await rig.CatchUp();
+
+        var shown = (await rig.Harness.Detail(card)).Card;
+        Assert.Equal((2, null, "2 of 2: review"), (shown.ColumnRun?.Position, shown.ColumnRun?.Reported, shown.AutoMove?.Text));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_removed_card_refuses_finish_and_a_moved_hands_off_card_is_not_overwritten()
+    {
+        var (rig, card) = await Routed(done: null, ("clean", Review));
+        var before = (await rig.Harness.Detail(card)).Card;
+        _ = (await rig.Cards.SetRemoved(new BoardCardArchiving(card, Archived: true, before.Version), Token)).Value;
+        await rig.CatchUp();
+        var line = Assert.Single(rig.Columns.Sent);
+        var router1 = new ColumnOutcomeRouter(rig.Bindings, rig.Cards, rig.Gate, new CardHistoryEntries(), rig.Dispatcher, rig.Harness.Boards.Slice.Callers, new PassThroughScrubber());
+
+        var refused = await router1.Record(card, _agent.Value, new FinishColumnSkillRequest(line.Skill, ColumnReport.Clean), Token);
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, refused.Error.Code);
+
+        var (rig2, card2) = await Routed(done: null, ("clean", Review));
+        var run2 = (await rig2.Harness.Detail(card2)).Card.ColumnRun!;
+        _ = (await rig2.Cards.SetHandsOff(new BoardCardFlagging(card2, HandsOff: true), Token)).Value;
+        await rig2.CatchUp();
+        await HumanMove(rig2, card2, "Drafts");
+        await rig2.CatchUp();
+        var router = new ColumnOutcomeRouter(rig2.Bindings, rig2.Cards, rig2.Gate, new CardHistoryEntries(), rig2.Dispatcher, rig2.Harness.Boards.Slice.Callers, new PassThroughScrubber());
+        Assert.True((await router.Route(new ColumnOutcome(card2, run2 with { Reported = ColumnReport.Clean }, ColumnReport.Clean, Note: null, Sequence: 999), Token)).IsSuccess);
+        await rig2.CatchUp();
+
+        var after = (await rig2.Harness.Detail(card2)).Card;
+        Assert.Equal(("Drafts", null), (after.Column, after.AutoMove));
+    }
+
     private static async Task<(Rig Rig, BoardCardId Card)> Sent(params BoardColumnSkill[] skills)
     {
         var rig = await Rig.Start();
@@ -187,9 +238,18 @@ public sealed partial class BoardColumnBindingTests
     private static Func<FinishColumnSkillRequest, ValueTask<Result<FinishColumnSkillResponse>>> Reports(Rig rig, NoWakes wakes, LaunchId? caller, IViewReader? launches = null, ITextScrubber? scrubber = null)
     {
         var session = A.Caller().Human().Build() with { Class = CallerClass.Session, Actor = "session:cli", Launch = caller };
-        var service = new FinishColumnSkillService(rig.Bindings, rig.Cards, new CardHistoryEntries(), wakes, rig.Gate, new CardCallerAgent(new FixedCallerContextAccessor(session), launches ?? new ConversationViews()),
-            new ColumnOutcomeRouter(rig.Bindings, rig.Cards, rig.Gate, new CardHistoryEntries(), rig.Dispatcher, rig.Harness.Boards.Slice.Callers, scrubber ?? new PassThroughScrubber()));
+        var service = new FinishColumnSkillService(
+            rig.Bindings,
+            wakes,
+            new CardCallerAgent(new FixedCallerContextAccessor(session), launches ?? new ConversationViews()),
+            new ColumnOutcomeRouter(rig.Bindings, rig.Cards, rig.Gate, new CardHistoryEntries(), rig.Dispatcher, rig.Harness.Boards.Slice.Callers, scrubber ?? new PassThroughScrubber()),
+            new OpenCommandGate());
         return asked => service.Handle(asked, Token);
+    }
+
+    private sealed class OpenCommandGate : ICommandGate
+    {
+        public ValueTask<IDisposable?> Enter(CancellationToken cancellationToken) => ValueTask.FromResult<IDisposable?>(null);
     }
 
     private sealed class Recording : ITextScrubber

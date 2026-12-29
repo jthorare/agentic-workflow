@@ -1101,8 +1101,8 @@ The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve star
 - **Other reasons to stay.** The card was hands-off during the run, something else moved it (when it was another workflow, the card says so), or the binding changed after it started the run.
 - **The card says why.** A card that stayed for one of these reasons shows one sentence. The sentence goes when the card moves.
 - **A column with skills.** The card's agent ends a skill with MCP `board_card_finish` and one word: `done`, `findings`, `clean`, `ready`, `merged`, `blocked` or `needs-answer`.
-  - `done` sends the column's next skill. After the last skill it moves the card to the rule's `outcomeDestination`.
-  - `outcomeRoutes` of the rule names a column for each other word, for example `{"findings": "Address review", "clean": "Ship"}` (`POST /sindri/boards/{board}/bindings`, MCP `board_binding_save`). A save that leaves it out keeps the routes, and `{}` takes them away.
+  - `done` sends the column's next skill. After the last skill it moves the card to the rule's `outcomeRoutes["done"]` or `outcomeDestination`.
+  - `outcomeRoutes` of the rule names a column for each moving word (`done`, `findings`, `clean`, `ready`, `merged`), for example `{"findings": "Address review", "clean": "Ship"}` (`POST /sindri/boards/{board}/bindings`, MCP `board_binding_save`). A non-`done` routed word moves the card right away even when more skills remain. A save that leaves it out keeps the routes, and `{}` takes them away.
   - The move happens also with Auto-move off, and its actor is `service:columns`. It sends the next column's skill and starts no workflow there.
   - `blocked`, `needs-answer` and a word without a column leave the card where it is. The card shows the agent's note, and Needs you has a row for it. A card that already went through the column on its own stays too.
 - **Two outcome columns.** One move can start two workflows, and both can name an outcome column. The first one that succeeds moves the card. The card then says that another workflow moved it.

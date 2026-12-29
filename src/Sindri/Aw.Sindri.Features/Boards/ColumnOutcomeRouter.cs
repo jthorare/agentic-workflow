@@ -19,21 +19,9 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
 {
     private const int NoteMax = 500;
 
-    /// <summary>Keeps the agent's word; the caller holds the card's lock.</summary>
-    internal async ValueTask<Result<ColumnOutcome>> Record(BoardCardId card, ColumnSequence run, DateTimeOffset? shown, string? note, CancellationToken cancellationToken)
-    {
-        if (store.Held.Current is not { } grant)
-        {
-            return BoardBindings.NotRunning();
-        }
-
-        var said = note is null ? null : scrubber.Scrub(note);
-        said = said?.Length > NoteMax ? said[..NoteMax] : said;
-        var reported = new BoardColumnReported(card, run.Entry, run.Position, run.Reported.GetValueOrDefault(), said);
-        var entry = store.Events.Entry(EventTypes.BoardColumnReported, reported, string.Create(CultureInfo.InvariantCulture, $"board.column.reported:{card.Value}:{run.Entry}:{run.Position}:{run.Reported}:{shown?.UtcTicks}"));
-        var appended = await store.Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : new ColumnOutcome(card, run, reported.Report, said, appended.Value.Sequence);
-    }
+    /// <summary>Records the agent's word under the card's lock once views have caught up.</summary>
+    internal ValueTask<Result<ColumnOutcome>> Record(BoardCardId card, string launch, FinishColumnSkillRequest request, CancellationToken cancellationToken) =>
+        gate.Owner(card, ct => RecordHeld(card, launch, request, ct), cancellationToken);
 
     /// <summary>Does what follows from a kept word; it takes the card's lock itself.</summary>
     internal async ValueTask<Result<Unit>> Route(ColumnOutcome outcome, CancellationToken cancellationToken)
@@ -44,7 +32,7 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
         if (decided.IsError)
         {
             return string.Equals(decided.Error.Code, SindriErrors.CardHandsOff.Code, StringComparison.Ordinal)
-                ? await Stay(outcome, "The card is hands-off, so nothing follows.", cancellationToken).ConfigureAwait(false)
+                ? await gate.Owner(outcome.Card, ct => StayIfHandsOff(outcome, ct), cancellationToken).ConfigureAwait(false)
                 : decided.Error;
         }
 
@@ -55,6 +43,63 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
             { Moved: { } moved } => Told(await dispatcher.DispatchDetailed(moved, cancellationToken).ConfigureAwait(false)),
             _ => Unit.Value,
         };
+    }
+
+    private async ValueTask<Result<ColumnOutcome>> RecordHeld(BoardCardId card, string launch, FinishColumnSkillRequest request, CancellationToken cancellationToken)
+    {
+        var ready = await store.Ready("the column skill wasn't recorded", cancellationToken).ConfigureAwait(false);
+        if (ready.IsError)
+        {
+            return ready.Error;
+        }
+
+        var read = await cards.Get(card, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        if (read.Value is not { } detail)
+        {
+            return SindriErrors.CardNotFound.With($"No card {card.Value}");
+        }
+
+        if (detail.Card.Removed)
+        {
+            return SindriErrors.CardHandsOff.With($"The card {card.Value} was removed from its board; nothing changed");
+        }
+
+        if (detail.Card.Archived || detail.Card.ColumnRun is not { } run)
+        {
+            return SindriErrors.CardNotFound.With($"No card {card.Value}");
+        }
+
+        var entry = await entries.Current(detail, cancellationToken).ConfigureAwait(false);
+        if (entry.IsError)
+        {
+            return entry.Error;
+        }
+
+        var finished = (run with { Launch = launch, Reported = Unrouted(detail.Card, request.Outcome) ? null : run.Reported })
+            .Finish(request.Skill.TrimStart('/'), request.Outcome, launch, entry.Value.Entry);
+        return finished.IsError
+            ? finished.Error
+            : await AppendReport(detail, finished.Value, request.Note, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<ColumnOutcome>> AppendReport(BoardCardDetail detail, ColumnSequence run, string? note, CancellationToken cancellationToken)
+    {
+        if (store.Held.Current is not { } grant)
+        {
+            return BoardBindings.NotRunning();
+        }
+
+        var said = note is null ? null : SafeText.Line(Blanks.Replace(SafeText.Escape(scrubber.Scrub(note)), " "), NoteMax);
+        var reported = new BoardColumnReported(detail.Card.Id, run.Entry, run.Position, run.Reported.GetValueOrDefault(), said);
+        var after = detail.History.Count > 0 ? detail.History.Max(static l => l.Sequence) : 0L;
+        var entry = store.Events.Entry(EventTypes.BoardColumnReported, reported, string.Create(CultureInfo.InvariantCulture, $"board.column.reported:{detail.Card.Id.Value}:{run.Entry}:{run.Position}:{run.Reported}:{after}"));
+        var appended = await store.Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
+        return appended.IsError ? appended.Error : new ColumnOutcome(detail.Card.Id, run, reported.Report, said, appended.Value.Sequence);
     }
 
     private async ValueTask<Result<Step>> Decide(ColumnOutcome outcome, BoardCardRow card, CancellationToken cancellationToken)
@@ -76,6 +121,31 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
             : Kept(await Stay(outcome, Why(outcome.Report, rule), cancellationToken).ConfigureAwait(false));
     }
 
+    private async ValueTask<Result<Unit>> StayIfHandsOff(ColumnOutcome outcome, CancellationToken cancellationToken)
+    {
+        var ready = await store.Ready("the card wasn't checked", cancellationToken).ConfigureAwait(false);
+        if (ready.IsError)
+        {
+            return ready.Error;
+        }
+
+        var read = await cards.Get(outcome.Card, cancellationToken).ConfigureAwait(false);
+        if (read.IsError)
+        {
+            return read.Error;
+        }
+
+        if (read.Value is not { Card: { Archived: false, Removed: false, HandsOff: true } } detail)
+        {
+            return Unit.Value;
+        }
+
+        var here = await StillHere(outcome, detail, cancellationToken).ConfigureAwait(false);
+        return here.IsError || !here.Value
+            ? here.IsError ? here.Error : Unit.Value
+            : await Stay(outcome, "The card is hands-off, so nothing follows.", cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<Step>> Follow(ColumnOutcome outcome, BoardBindingRow rule, BoardCardRow card, CancellationToken cancellationToken)
     {
         if (outcome is { Report: ColumnReport.Done, Run: var run } && run.Position < run.Skills.Count)
@@ -88,16 +158,26 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
             : Kept(await Stay(outcome, Why(outcome.Report, rule), cancellationToken).ConfigureAwait(false));
     }
 
-    // why: a person who moved the card after the word was recorded has the last say
+    // why: a person who moved the card, or a later skill/report that superseded this one, has the last say
     private async ValueTask<Result<bool>> StillHere(ColumnOutcome outcome, CancellationToken cancellationToken)
     {
         var read = await cards.Get(outcome.Card, cancellationToken).ConfigureAwait(false);
-        if (read.IsError || read.Value is not { Card.Archived: false } card)
+        return read.IsError || read.Value is not { } detail
+            ? read.IsError ? read.Error : false
+            : await StillHere(outcome, detail, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<bool>> StillHere(ColumnOutcome outcome, BoardCardDetail detail, CancellationToken cancellationToken)
+    {
+        if (detail.Card is not { Archived: false, Removed: false, ColumnRun: { } current }
+            || current.Entry != outcome.Run.Entry
+            || current.Position != outcome.Run.Position
+            || current.Reported != outcome.Report)
         {
-            return read.IsError ? read.Error : false;
+            return false;
         }
 
-        var entry = await entries.Current(card, cancellationToken).ConfigureAwait(false);
+        var entry = await entries.Current(detail, cancellationToken).ConfigureAwait(false);
         return entry.IsError ? entry.Error : entry.Value.Entry == outcome.Run.Entry;
     }
 
@@ -129,7 +209,7 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
     // "review ended with findings. This column names no next column for that. The agent says: ..."
     private ValueTask<Result<Unit>> Stay(ColumnOutcome outcome, string why, CancellationToken cancellationToken)
     {
-        var said = string.IsNullOrWhiteSpace(outcome.Note) ? string.Empty : $" The agent says: {Blanks.Replace(outcome.Note, " ").Trim()}";
+        var said = string.IsNullOrWhiteSpace(outcome.Note) ? string.Empty : $" The agent says: {outcome.Note}";
         var text = $"{outcome.Run.Skills[outcome.Run.Position - 1].Skill} ended with {ColumnOutcomes.Word(outcome.Report)}. {why}{said}";
         return Settle(outcome, new BoardBindingSettled(outcome.Card, Moved: false, BoardAutoMoveReasons.OutcomeStays) { Detail = text }, cancellationToken);
     }
@@ -145,6 +225,10 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
         var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, key), grant, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : Unit.Value;
     }
+
+    // why: every follow-up moves the card, sends a skill or replaces the card's line, so the line of a word that stands alone means Sindri stopped before it; the agent may say it again
+    private static bool Unrouted(BoardCardRow card, ColumnReport report) =>
+        card.ColumnRun?.Reported == report && string.Equals(card.AutoMove?.Reason, BoardAutoMoveReasons.ColumnSkill, StringComparison.Ordinal);
 
     private static Result<Step> Kept(Result<Unit> said) => said.IsError ? said.Error : new Step();
 

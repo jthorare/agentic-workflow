@@ -29,7 +29,7 @@ internal sealed partial class BoardCardsProjection
         }
 
         var held = await fold.Card(payload.Value.Card).ConfigureAwait(false);
-        return held.IsError || held.Value is not { ColumnRun: { } run } card || run.Entry != payload.Value.Entry
+        return held.IsError || held.Value is not { ColumnRun: { } run } card || run.Entry != payload.Value.Entry || run.Position != payload.Value.Position
             ? held.IsError ? held.Error : Unit.Value
             : await ColumnLine(fold, card, run with { Reported = payload.Value.Report }).ConfigureAwait(false);
     }

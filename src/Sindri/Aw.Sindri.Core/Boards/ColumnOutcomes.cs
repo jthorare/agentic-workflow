@@ -26,7 +26,7 @@ public static class ColumnOutcomes
     public static ColumnReport? Read(string? word) =>
         Array.Find(_words, w => string.Equals(w.Word, word?.Trim(), StringComparison.OrdinalIgnoreCase)) is { Word: not null } known ? known.Report : null;
 
-    /// <summary>The column a rule sends the card to when its last skill ends with <paramref name="report"/>.</summary>
+    /// <summary>The column a rule sends the card to when a skill ends with <paramref name="report"/>; 'done' advances to the next skill first when more remain.</summary>
     /// <param name="rule">The column's rule.</param>
     /// <param name="report">What the agent said.</param>
     /// <returns>The column; null when the card stays, which it always does for blocked and needs-answer.</returns>
@@ -94,7 +94,9 @@ public static class ColumnOutcomes
     /// <param name="routes">The columns by outcome.</param>
     /// <returns>The columns, each once.</returns>
     public static IReadOnlyList<string> Destinations(string? destination, IReadOnlyDictionary<string, string>? routes) =>
-        [.. (routes?.Values ?? []).Append(destination ?? string.Empty).Where(static c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. (routes?.Values ?? [])
+            .Concat(routes?.ContainsKey(Word(ColumnReport.Done)) == true || string.IsNullOrEmpty(destination) ? [] : [destination])
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
 
     private static bool AsksThePerson(ColumnReport report) => report is ColumnReport.Blocked or ColumnReport.NeedsAnswer;
 }

@@ -35,6 +35,9 @@ internal sealed partial class BoardBindings(
 
     internal EventFactory Events { get; } = events;
 
+    internal ValueTask<Result<Unit>> Ready(string notDone, CancellationToken cancellationToken) =>
+        ViewsReady.Wait(progress, Ledger, notDone, cancellationToken);
+
     /// <summary>Lists all bindings configured on <paramref name="board"/>.</summary>
     internal async ValueTask<Result<IReadOnlyList<BoardBindingRow>>> List(BoardId board, CancellationToken cancellationToken)
     {
@@ -142,6 +145,13 @@ internal sealed partial class BoardBindings(
 
         var r = resolved.Value;
         var previewId = ParseOrDeriveId(request.Binding, r);
+        var existing = await Views.Get<BoardBindingRow>(ViewNames.BoardBindings, previewId.Value, cancellationToken).ConfigureAwait(false);
+        if (existing.IsError)
+        {
+            return existing.Error;
+        }
+
+        r = r.Over(existing.Value);
         if (await ClosedCircle(previewId, r.Board.Id, (r.Column, r.Event, r.Destinations), cancellationToken).ConfigureAwait(false) is { } circle)
         {
             return new PreviewBoardBindingResponse(WouldDispatch: false, circle.Code, circle.Message, PinnedRevision: null, PinnedSpecHash: null, PinnedRepo: null, MappedInputs: null);
@@ -275,7 +285,6 @@ internal sealed partial class BoardBindings(
 
         internal IReadOnlyList<string> Destinations => ColumnOutcomes.Destinations(OutcomeDestination, OutcomeRoutes);
     }
-
 
     internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
 }

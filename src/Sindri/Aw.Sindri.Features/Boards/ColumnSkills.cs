@@ -90,8 +90,9 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
 
     private static string Ask(ColumnSkill skill)
     {
-        var words = skill.Outcomes ?? ["done", "blocked", "needs-answer"];
-        return $" When this skill has ended, call board_card_finish with skill {skill.Skill} and outcome {string.Join(", ", words.SkipLast(1))} or {words[^1]}.";
+        var words = skill.Outcomes is { Count: > 0 } given ? given : ["done", "blocked", "needs-answer"];
+        var choices = words.Count == 1 ? words[0] : $"{string.Join(", ", words.SkipLast(1))} or {words[^1]}";
+        return $" When this skill has ended, call board_card_finish with skill {skill.Skill} and outcome {choices}.";
     }
 
     // a line that was kept and not typed: dropped when the card moved on, else the same line again

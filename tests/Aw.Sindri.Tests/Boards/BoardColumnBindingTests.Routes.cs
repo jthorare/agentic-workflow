@@ -136,10 +136,10 @@ public sealed partial class BoardColumnBindingTests
     public async Task The_agent_is_told_the_outcomes_the_rule_names()
     {
         var (rig, card) = await Routed(done: null, ("findings", "Drafts"), ("clean", Review));
-        Assert.Equal(["findings", "clean", "blocked", "needs-answer"], Assert.Single(rig.Columns.Sent).Outcomes!, StringComparer.Ordinal);
+        Assert.Equal(["findings", "clean", "blocked", "needs-answer"], Assert.Single(rig.Columns.Sent).Outcomes, StringComparer.Ordinal);
 
         var (two, _) = await Sent(_two);
-        Assert.Equal(["done", "blocked", "needs-answer"], Assert.Single(two.Columns.Sent).Outcomes!, StringComparer.Ordinal);
+        Assert.Equal(["done", "blocked", "needs-answer"], Assert.Single(two.Columns.Sent).Outcomes, StringComparer.Ordinal);
         Assert.Equal(Doing, (await rig.Harness.Detail(card)).Card.Column);
     }
 
@@ -184,10 +184,51 @@ public sealed partial class BoardColumnBindingTests
 
         await rig.SaveSkills(new BoardColumnSkill("review"));
         await rig.Restart();
-        Assert.Equal([KeyValuePair.Create("clean", Review)], (await Rule(rig)).OutcomeRoutes!);
+        Assert.Equal([KeyValuePair.Create("clean", Review)], (await Rule(rig)).OutcomeRoutes);
 
         await SaveRoutes(rig, Doing, "review", new Dictionary<string, string>(StringComparer.Ordinal), done: null);
         Assert.Null((await Rule(rig)).OutcomeRoutes);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task On_a_two_skill_column_a_routed_outcome_moves_immediately_while_done_sends_the_next_skill()
+    {
+        var rig = await Rig.Start();
+        var routes = new Dictionary<string, string>(StringComparer.Ordinal) { ["findings"] = "Drafts" };
+        _ = (await rig.Bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, Doing, BoardBindingRules.EventEnter, Workflow: null, OutcomeDestination: Review, Skills: _two, OutcomeRoutes: routes), Token)).Value;
+        await rig.CatchUp();
+        var card = (await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12")).Id;
+        await HumanMove(rig, card, Doing);
+
+        Assert.Equal(["done", "findings", "blocked", "needs-answer"], Assert.Single(rig.Columns.Sent).Outcomes, StringComparer.Ordinal);
+        await Says(rig, card, ColumnReport.Findings);
+
+        Assert.Equal("Drafts", (await rig.Harness.Detail(card)).Card.Column);
+        _ = Assert.Single(rig.Columns.Sent);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Preview_unpausing_and_sentences_see_outcome_routes_and_ignore_overridden_done_destination()
+    {
+        var (rig, _) = await Routed(done: null, ("clean", Review));
+        await SaveRoutes(rig, Review, "addressReview", routes: null, done: null);
+        var reviewRule = (await rig.Bindings.List(BoardCardsHarness.Bugs, Token)).Value.Single(static r => string.Equals(r.Column, Review, StringComparison.Ordinal));
+        _ = (await rig.Bindings.SetState(new SetBoardBindingStateRequest(BoardCardsHarness.Bugs.Value, reviewRule.Id.Value, Paused: true, Disabled: false), Token)).Value;
+        await rig.CatchUp();
+        await SaveRoutes(rig, Review, "addressReview", routes: null, done: Doing);
+
+        var unpaused = await rig.Bindings.SetState(new SetBoardBindingStateRequest(BoardCardsHarness.Bugs.Value, reviewRule.Id.Value, Paused: false, Disabled: false), Token);
+        Assert.Equal(SindriErrors.BoardBindingLoop.Code, unpaused.Error.Code);
+
+        var sample = new BoardCardRow(BoardCardId.From("crd-sample"), BoardCardsHarness.Bugs, "To Do", "Sample", "ENG-1", PrimaryPr: null, HandsOff: false, Version: 1, rig.Clock.GetUtcNow());
+        var preview = await rig.Bindings.Preview(new PreviewBoardBindingRequest(RouteRule(Review, "addressReview", routes: null, done: Doing), sample, "To Do", Review), Token);
+        Assert.Equal(SindriErrors.BoardBindingLoop.Code, preview.Value.Code);
+
+        var active = (await rig.Bindings.List(BoardCardsHarness.Bugs, Token)).Value.Select(static r => r with { Paused = false }).ToList();
+        Assert.Contains("review", Assert.Single(BoardBindingCircles.Sentences(active)), StringComparison.Ordinal);
+
+        // overriding 'done' in outcomeRoutes makes OutcomeDestination unreachable so it does not cause a false loop
+        Assert.Equal(["Drafts"], ColumnOutcomes.Destinations(Doing, new Dictionary<string, string>(StringComparer.Ordinal) { ["done"] = "Drafts" }), StringComparer.Ordinal);
     }
 
     private static async Task<BoardBindingRow> Rule(Rig rig) => Assert.Single((await rig.Bindings.List(BoardCardsHarness.Bugs, Token)).Value);
