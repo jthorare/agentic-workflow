@@ -51,7 +51,7 @@ internal sealed partial class SearchWords
     {
         if (IsLink)
         {
-            return pull.Url is { } url && _path.StartsWith(url.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase) ? 0 : null;
+            return pull.Url is { } url && (Under(url) || Under(url.Replace("/pull/", "/issues/", StringComparison.Ordinal))) ? 0 : null;
         }
 
         var number = pull.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -73,6 +73,9 @@ internal sealed partial class SearchWords
 
         return exact ? 0 : Numbered(issue.Key) ? 1 : Titled(issue.Title) ? 2 : null;
     }
+
+    // why: GitHub numbers issues and pull requests in one row and sends '/issues/<n>' on to the pull request, so that link names it too
+    private bool Under(string page) => _path.StartsWith(page.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase);
 
     private bool Numbered(string tag) => _text.Any(char.IsAsciiDigit) && tag.Contains(_text, StringComparison.OrdinalIgnoreCase);
 

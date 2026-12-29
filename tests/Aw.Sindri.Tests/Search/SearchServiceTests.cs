@@ -78,6 +78,29 @@ public sealed class SearchServiceTests
     }
 
     [Theory]
+    [InlineData("https://github.com/acme/app/issues/12")]
+    [InlineData("https://github.com/Acme/App/issues/12/")]
+    [InlineData("https://github.com/acme/app/issues/12#issuecomment-1")]
+    public async Task An_issue_link_finds_the_pull_request_of_that_number(string query)
+    {
+        var found = await Search(query);
+
+        Assert.Equal(12, Assert.Single(found.PullRequests).Number);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/acme/app/issues/1")]
+    [InlineData("https://github.com/acme/app/issues/123")]
+    [InlineData("https://github.com/other/app/issues/12")]
+    [InlineData("https://example.com/acme/app/issues/12")]
+    public async Task An_issue_link_of_another_number_or_repository_finds_no_pull_request(string query)
+    {
+        var found = await Search(query);
+
+        Assert.Empty(found.PullRequests);
+    }
+
+    [Theory]
     [InlineData("audit log")]
     [InlineData("AuditLog")]
     public async Task Words_of_a_title_find_it_whatever_the_case_and_the_spaces(string query)
