@@ -29,8 +29,11 @@ public sealed class SpokenStartAndChatTests
     private readonly List<string> _said = [];
 
     [Theory]
-    [InlineData("9-start", "Repo, shop-api")]
-    [InlineData("9-start", "Agent, Claude Code")]
+    [InlineData("9-start", "Repo, shop-api, collapsed")]
+    [InlineData("9-start", "Agent, Claude Code, collapsed")]
+    [InlineData("9i-start-agents", "Agent, Claude Code, expanded")]
+    [InlineData("9i-start-agents", "Repo, shop-api, collapsed")]
+    [InlineData("9j-start-repos", "Repo, shop-api, expanded")]
     [InlineData("9i-start-agents", "Claude Code, selected")]
     [InlineData("9i-start-agents", "Codex, Not signed in on the computer")]
     [InlineData("9j-start-repos", "shop-api, selected")]
@@ -41,6 +44,27 @@ public sealed class SpokenStartAndChatTests
         var names = window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible).Select(Name);
 
         Assert.Contains(expected, names);
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    // why: an open list is told by a turned arrow, which is a drawing, and iOS gets no expanded state from Avalonia
+    [Fact]
+    public Task A_tap_on_a_row_is_heard_to_open_and_close_its_list() => OnUi(() =>
+    {
+        var (window, _, home) = Open("9-start");
+        var form = Assert.IsType<StartViewModel>(home.Sheet!.Model);
+        var row = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.DataContext == form.Rows[0]);
+        var peer = ControlAutomationPeer.CreatePeerForElement(row);
+        Assert.Equal("Repo, shop-api, collapsed", peer.GetName());
+
+        form.Rows[0].Toggle.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Repo, shop-api, expanded", peer.GetName());
+
+        form.Rows[0].Toggle.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Repo, shop-api, collapsed", peer.GetName());
         window.Close();
         return Task.CompletedTask;
     });
