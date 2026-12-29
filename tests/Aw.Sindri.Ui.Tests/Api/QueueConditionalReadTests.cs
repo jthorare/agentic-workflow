@@ -65,6 +65,21 @@ public sealed class QueueConditionalReadTests
         Assert.Equal([null, null], script.IfNoneMatch);
     }
 
+    [Fact]
+    public async Task Another_ledger_at_the_same_address_sends_no_if_none_match()
+    {
+        static (HttpStatusCode, string, string?) Ping(int pid) => (HttpStatusCode.OK, $$"""{"pid":{{pid}},"epoch":1}""", null);
+        var script = new Script(Ping(1), Ok("t1"), Ping(2), Ok("t1"));
+        var client = Client(script);
+
+        _ = await client.Ping(_api, Token);
+        _ = await client.Queue(_api, Token);
+        _ = await client.Ping(_api, Token);
+        _ = await client.Queue(_api, Token);
+
+        Assert.Equal([null, null, null, null], script.IfNoneMatch);
+    }
+
     // The tag leaves the cursor out, so a 304 would freeze "Rebuilding views 3 of 9" and the footer's time at the kept view's.
     [Theory]
     [InlineData(1, 2, false)]
