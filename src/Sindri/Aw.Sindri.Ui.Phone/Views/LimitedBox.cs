@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// A text box with a <see cref="TextBox.MaxLength"/> that says in <see cref="CutNote"/> when a typed or pasted text lost its end, until the person
 /// shortens the text. It leaves a sign of more than one UTF-16 unit out whole, which <see cref="TextBox.MaxLength"/> alone cuts apart.
 /// </summary>
-internal sealed class LimitedBox : TextBox
+internal sealed class LimitedBox : SpokenBox
 #pragma warning restore MA0182
 {
     public static readonly DirectProperty<LimitedBox, string?> CutNoteProperty =
@@ -29,8 +29,6 @@ internal sealed class LimitedBox : TextBox
         get => _cutNote;
         private set => SetAndRaise(CutNoteProperty, ref _cutNote, value);
     }
-
-    protected override Type StyleKeyOverride => typeof(TextBox);
 
     protected override void OnTextInput(TextInputEventArgs e)
     {

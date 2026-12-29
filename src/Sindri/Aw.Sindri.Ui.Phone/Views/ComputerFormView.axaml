@@ -33,8 +33,8 @@
         <StackPanel IsVisible="{Binding AsksPassword}" Spacing="4">
           <TextBlock Classes="phone-label" Text="The computer's password" />
           <!-- No undo: the box would keep what was typed after the field is emptied. No reveal button, no suggestions, and no password content type: the phone must not offer to save it. -->
-          <TextBox x:Name="PasswordBox" Classes="phone" Text="{Binding Password}" PasswordChar="•" IsUndoEnabled="False" AutomationProperties.Name="The computer's password"
-                   PlaceholderText="Password" TextInputOptions.IsSensitive="True" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />
+          <v:SpokenBox x:Name="PasswordBox" Classes="phone" Text="{Binding Password}" PasswordChar="•" IsUndoEnabled="False" AutomationProperties.Name="The computer's password"
+                       PlaceholderText="Password" TextInputOptions.IsSensitive="True" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />
           <Border Classes="phone-note">
             <TextBlock Classes="phone-caption">
               <Run FontWeight="SemiBold" Text="Used once, never saved." />
