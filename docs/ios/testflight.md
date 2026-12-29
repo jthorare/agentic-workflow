@@ -121,7 +121,7 @@ Set `ITSAppUsesNonExemptEncryption` in `release.conf`: `false` for no or only ex
 
 ## Proven, and not yet
 
-The release uploaded build 7 on 27 December 2026 (#6027). So the build for a phone, the phone tests, cloud signing and the upload have worked on a Mac.
+The release uploaded build 7 on 27 December 2026 ([the note on build 7](https://github.com/jthorare/agentic-workflow/issues/6031#issuecomment-8137863038)). So the build for a phone, the phone tests, cloud signing and the upload have worked on a Mac.
 
 The test suite uses stand-ins for Xcode, launchd and App Store Connect. These are still open:
 

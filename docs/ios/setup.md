@@ -23,7 +23,7 @@ The box reads requests from GitHub and keeps its reports on the Mac. The Claude 
   - A paid Apple Developer Program account, with the Account Holder or Admin role.
   - The app's bundle id, registered, and the app made in App Store Connect.
   - An App Store Connect API team key with the Admin role. The `.p8` file downloads only once.
-  - No certificate on the Mac: Apple signs at the upload ("cloud signing"). Not proven yet.
+  - No certificate on the Mac: Apple signs at the upload ("cloud signing"). This has worked since build 4.
   - Your answer to Apple's export compliance question, `true` or `false`. The app uses ssh. The answer is your legal statement, so read Apple's page "Complying with Encryption Export Regulations".
 
 ## A. Try the app (your user)
