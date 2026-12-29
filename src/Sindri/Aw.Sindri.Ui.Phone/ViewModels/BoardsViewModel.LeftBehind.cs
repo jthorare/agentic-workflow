@@ -22,7 +22,7 @@ internal sealed partial class BoardsViewModel
     // An open list stays when its last PR goes, so that no card of a column appears under the finger.
     private void ShowPill(ComposedBoardView board)
     {
-        SourceText = board.Github is { Usable: false } github ? Labels.BoardGithubStale(github.LastCode) : null;
+        SourceText = board.Github is { } github && (!github.Usable || Failed(github.LastCode)) ? Labels.BoardGithubStale(github.LastCode) : null;
         if (_radar && SourceText is not null)
         {
             // why: the card in front of a person stays there when the list closes by itself
@@ -32,6 +32,9 @@ internal sealed partial class BoardsViewModel
         var count = board.LeftBehind;
         LeftBehind = SourceText is null && (count > 0 || _radar) ? new PhoneChoice(CardLabels.LeftBehindPill(count), _radar, new PhoneCommand(ToggleRadar)) : null;
     }
+
+    // why: a source that synced once stays usable after a later sync fails (#5972); the time cap is not a failure, as on the desktop
+    private static bool Failed(string? code) => code is not null && !string.Equals(code, Labels.ContextCapCode, StringComparison.Ordinal);
 
     private static string? ColumnOf(ComposedBoardView board, string? id) =>
         board.Cards?.FirstOrDefault(c => string.Equals(c.Card.Id, id, StringComparison.Ordinal))?.Card.Column
