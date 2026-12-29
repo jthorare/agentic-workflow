@@ -13,7 +13,7 @@ The Sindri app on your iPhone reaches your computer over ssh. The phone asks the
 
 These steps are for a Mac. The last part of step 1 and of step 4 covers Linux.
 
-1. Turn on **System Settings › General › Sharing › Remote Login**. On Linux, start `sshd`.
+1. Turn on **System Settings › General › Sharing › Remote Login**. Under **Allow access for**, include your own user. On Linux, start `sshd`.
 2. If the computer has no Sindri, run these three commands.
 
    ```bash
@@ -30,7 +30,7 @@ These steps are for a Mac. The last part of step 1 and of step 4 covers Linux.
    ```
 
 5. Run `whoami` to see your login name.
-6. Note the computer's host name. The Remote Login page shows it.
+6. Note the computer's host name. The Remote Login page shows it. It works at home; see **Away from home** below.
 
 With no paired device, the status ends with `no paired devices (pair one: sindri remote pair)`. You don't need that command: the phone runs it over ssh.
 
@@ -45,6 +45,10 @@ Other first lines, and what they mean:
 The app has the same switch under **Settings**, **Remote access**: **Turn on** and **Turn off**.
 
 The phone must be able to reach the computer: the same network, or your VPN.
+
+### Away from home
+
+A VPN usually does not carry `.local` names. Use the computer's VPN name or address as the host. To change it later, open **Computers**, tap **Edit**, tap the computer, change **Host** and tap **Save**. The phone keeps the fingerprint you trusted.
 
 ## Install the app
 
@@ -68,7 +72,7 @@ Your build must be in TestFlight first, and you must be on its tester list ([tes
 10. The **Fingerprint** screen says `First time connecting to studio-mac.local. Make sure this is your computer: its fingerprint must match.`
 11. On the computer, run the command under **To see it on the computer, run**. For example: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 12. Compare the two fingerprints. The phone shows its one in groups of eight.
-13. Tap **It matches: trust this computer**. If they differ, tap **Doesn't match: stop**.
+13. Tap **It matches: trust this computer** only if every character after `SHA256:` is the same. Ignore the phone's spaces. If not, tap **Doesn't match: stop** and check **Host**.
 
 Under **Connecting…**, the phone ticks these steps: `Reaching studio-mac.local`, `Signing in as alex`, `Checking Sindri`, `Opening the connection` and `Pairing this phone`.
 
@@ -93,7 +97,7 @@ Under **Connecting…**, the phone ticks these steps: `Reaching studio-mac.local
 1. The phone shows the computer's tabs, with `Studio Mac` at the top.
 2. Tap `Studio Mac`. Under **Computers**, its row says `alex@studio-mac.local · connected`.
 3. On the computer, `sindri remote status` lists the phone with its id, its name and when it paired. So does **Paired devices** in the app's settings.
-4. Sindri also writes a notice that starts `A device was paired with Sindri:` and ends with the command that removes the phone. [remote.md](../sindri/remote.md) says where it goes.
+4. Sindri also adds a notice to `notifications.jsonl` in its folder (`~/.agentic-workflow/sindri-app` unless you changed it). The notice starts `A device was paired with Sindri:` and ends with the command that removes the phone. A Mac shows a banner only with `terminal-notifier` installed, and Linux uses `notify-send`.
 
 A paired phone can do much on your computer, such as type into a terminal and start agents. Read [What a paired device may do](../sindri/remote.md#what-a-paired-device-may-do).
 
@@ -127,7 +131,7 @@ The first column gives the screen's title. **Try again**, and each other button,
 | `<computer> has this phone's key but refuses it` | ssh ignores the key. | Allow key sign-in for `<user>`, make `~/.ssh` writable by you only, then tap **Try again**. |
 | `<computer> refused the connection` | Remote Login is probably off. | Turn it on, or start `sshd`. Tap **Try again**. |
 | `Can't reach <computer>` | It is asleep, off, or on another network. | Wake it or open its lid. Tap **Try again**. |
-| `Away from home? <host> only answers on your home network. Connect your VPN first.` | The host is a home-network address. | Connect your VPN. |
+| `Away from home? <host> only answers on your home network. Connect your VPN first.` | The host is a home-network name. | Connect your VPN, and see **Away from home** above. |
 | `If it is awake, iPhone may be keeping Sindri off your network. ...` | iOS may block the local network. | Tap **Open Settings** and turn on **Local Network** for Sindri. |
 | `This phone has no network` | The phone is offline. | Connect to Wi-Fi or mobile data. |
 | `Sindri isn't installed on <computer>` | The phone signed in but found no `sindri`. | Tap **Copy install steps**, run them on the computer, then tap **Try again**. |
@@ -135,7 +139,7 @@ The first column gives the screen's title. **Try again**, and each other button,
 | `<computer> is still starting` | Sindri is opening its port. | Wait, then tap **Try again**. |
 | `<computer> is still starting. This phone tries again by itself.` | The same, while the phone connects. | Wait. |
 | `Remote access is off on <computer>` | Someone turned remote access off. | On the computer: **Settings**, **Remote access**, **Turn on**. |
-| `<computer>'s fingerprint changed` | The host key is new, for example after a reinstall. | Tap **Compare fingerprints**. Trust the new one only if you know why. |
+| `<computer>'s fingerprint changed` | The host key is new, for example after a reinstall. | Tap **Compare fingerprints**. Run the command shown on the computer itself. Trust the new one only if it matches and you know why it changed. |
 | `This isn't the <computer> this phone knows` | Another Sindri install answers under this name. | If you reinstalled Sindri, tap **It's a new install: use it**, then **Use this install**. Otherwise tap **Don't connect**. |
 | `... change the password you typed.` (same screen) | That computer may have your password and the phone's key. | If it isn't yours, change the password. Tap **Remove this phone's key**. |
 | `This phone's access ended` | The computer no longer accepts the phone. | Tap **Pair again**. |
@@ -154,7 +158,7 @@ This title covers the other failures. The line under it says which one. Tap **Tr
 | `It met an error that this phone can't explain. Run 'sindri doctor' on the computer.` | The cause holds an address, so the phone hides it. A closed port can end here. | Run `sindri remote status` and `sindri doctor`. |
 | `remote access is on, but its port isn't listening` ... | Sindri runs, but its remote port is closed. | Run `sindri remote status`. It says why. |
 | `nothing answered the pair call` | The computer didn't answer through the tunnel. | Wake the computer. |
-| `the computer answered the pair call with` and a number | Sindri refused to pair. `429` means too many wrong codes. | Wait a minute. If it stays, run `sindri doctor`. |
+| `the computer answered the pair call with` and a number | Sindri refused to pair. With `429`, the code was wrong after too many wrong codes, for example because a newer code replaced it. | Wait a minute, then try again. If it stays, run `sindri remote status` and `sindri doctor`. |
 | `the computer named no install id or no usable remote port (update Sindri on the computer)` | Sindri there is too old. | Update Sindri: `git pull`, then `./setup.sh`. |
 | `'sindri remote status --json' answered in a shape this app can't read` ... | The app and Sindri don't match. The line can name `remote pair` instead. | Update Sindri and the app. |
 | `'sindri remote status --json' said:` ... | Sindri refused and gave an `SND-` code. The line can name `remote pair`. | Read the code, and run `sindri doctor`. |
@@ -165,6 +169,8 @@ This title covers the other failures. The line under it says which one. Tap **Tr
 ## Remove the phone
 
 Do all three parts. Removing the computer on the phone does not end the pairing. Revoking does not end ssh access.
+
+Lost the phone? Don't start here. Follow [A lost or stolen laptop or phone](../sindri/remote.md#a-lost-or-stolen-laptop-or-phone): revoke, delete the key line, restart the computer, then check again.
 
 ### On the phone
 
@@ -196,6 +202,6 @@ Or use **Settings**, **Remote access** in the app: tap **Remove** beside the pho
 
 ### On the computer: take the key off
 
-If the phone did not delete its key, delete its line in `~/.ssh/authorized_keys`. The line ends in `sindri-phone:` and an id. If the phone signed in with a password and you lost it, change that password too.
+If the phone did not delete its key, delete its line in `~/.ssh/authorized_keys`. The line ends in `sindri-phone:` and an id. This is not the id from `sindri remote status`. The app never saves the password, so changing it is only a precaution.
 
-See [Revoke](../sindri/remote.md#revoke) and [A lost or stolen laptop](../sindri/remote.md#a-lost-or-stolen-laptop). The same steps hold for a phone.
+See [Revoke](../sindri/remote.md#revoke) and [A lost or stolen laptop or phone](../sindri/remote.md#a-lost-or-stolen-laptop-or-phone).
