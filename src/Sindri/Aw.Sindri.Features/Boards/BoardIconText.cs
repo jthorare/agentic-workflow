@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Aw.Kernel;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -11,7 +12,6 @@ internal static class BoardIconText
 
     private const int MaxLength = 64;
     private const int Joiner = 0x200D;
-    private const string BlackFlag = "\U0001F3F4";
 
     /// <summary>True when <paramref name="icon"/> is short, has something to see and holds no invisible or direction-changing character.</summary>
     internal static bool IsUsable(string icon) =>
@@ -29,12 +29,10 @@ internal static class BoardIconText
         }
     }
 
-    // the joiner builds an emoji, and tag characters spell a flag (England's) after the black flag; every other format character hides or reorders text
-    private static bool IsClean(string element)
-    {
-        var flag = element.StartsWith(BlackFlag, StringComparison.Ordinal);
-        return element.EnumerateRunes().All(r => r.Value == Joiner || (flag && IsTag(r)) || !IsHidden(r));
-    }
+    // the joiner builds an emoji, and tag characters only spell the flags of TagFlags; every other format character hides or reorders text
+    private static bool IsClean(string element) => element.EnumerateRunes().Any(IsTag)
+        ? TagFlags.Holds(element)
+        : element.EnumerateRunes().All(static r => r.Value == Joiner || !IsHidden(r));
 
     private static bool IsTag(Rune rune) => rune.Value is >= 0xE0020 and <= 0xE007F;
 
