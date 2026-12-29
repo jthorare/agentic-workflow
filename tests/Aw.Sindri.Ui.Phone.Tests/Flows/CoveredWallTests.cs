@@ -70,6 +70,7 @@ public sealed class CoveredWallTests : IDisposable
         Assert.Equal((reads, dials), (_reads, _dials));
 
         await _rig.Tap();
+        _rig.Clock.Advance(TimeSpan.FromSeconds(6));   // the wall reads its list on a 5 s clock
         await Turn();
 
         Assert.Equal((reads + 1, dials + 1), (_reads, _dials));
@@ -81,8 +82,8 @@ public sealed class CoveredWallTests : IDisposable
         await home.OpenComputers.Run();
         await PassTheWait();
         await _rig.Tap(row: 1);
-        await _rig.Until<FingerprintViewModel>();
-        await _rig.On<FingerprintViewModel>().Stop.Run();
+        var question = await _rig.Until<FingerprintViewModel>();
+        await question.Stop.Run();
         await PassTheWait();
         var (reads, dials) = (_reads, _dials);
 
