@@ -51,9 +51,12 @@
         </Button>
         <TextBlock Classes="phone-body" TextWrapping="Wrap" Text="{Binding NoFormFirst}" IsVisible="{Binding NoFormFirst, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
         <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding UnreadFirst}" v:PressAnswer.Says="{Binding NoForm}" />
-        <v:LimitedBox x:Name="PromptBox" Classes="phone" Text="{Binding Prompt}" AutomationProperties.Name="Prompt" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="8000"
-                      MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" IsReadOnly="{Binding !CanEdit}" PlaceholderText="What should it do?" />
-        <v:CutLine Text="{Binding #PromptBox.CutNote}" />
+        <!-- One block, so that the line comes up over the keyboard with the box. -->
+        <StackPanel x:Name="PromptBlock" Classes="keep" Spacing="{DynamicResource Phone.Form.Gap}">
+          <v:LimitedBox x:Name="PromptBox" Classes="phone" Text="{Binding Prompt}" AutomationProperties.Name="Prompt" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="8000"
+                        MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" IsReadOnly="{Binding !CanEdit}" PlaceholderText="What should it do?" />
+          <v:CutLine Text="{Binding #PromptBox.CutNote}" />
+        </StackPanel>
         <StackPanel x:Name="Choices" IsVisible="{Binding HasChoices}" IsEnabled="{Binding CanEdit}" Spacing="{DynamicResource Phone.Form.Gap}">
           <Border Classes="phone-card">
             <StackPanel>

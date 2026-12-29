@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 
 namespace Aw.Sindri.Ui.Phone.Views;
@@ -10,6 +11,10 @@ namespace Aw.Sindri.Ui.Phone.Views;
 internal sealed class CutLine : TextBlock
 #pragma warning restore MA0182
 {
+    /// <summary>The line's words have come, so it takes room where it took none.</summary>
+    internal static readonly RoutedEvent<RoutedEventArgs> WordsCameEvent =
+        RoutedEvent.Register<CutLine, RoutedEventArgs>("WordsCame", RoutingStrategies.Bubble);
+
     public CutLine()
     {
         // "once": spoken also when the keyboard has it out of sight
@@ -28,6 +33,10 @@ internal sealed class CutLine : TextBlock
         if (change.Property == TextProperty)
         {
             IsVisible = Text is not null;
+            if (IsVisible)
+            {
+                RaiseEvent(new RoutedEventArgs(WordsCameEvent));
+            }
         }
     }
 }

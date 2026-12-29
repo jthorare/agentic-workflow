@@ -30,6 +30,8 @@ internal sealed partial class PhoneView : UserControl
         ResourcesChanged += (_, _) => Classes.Set("reduce-motion", this.TryFindResource("Phone.LessMotion", out var still) && still is true);
         _finger = new Finger(Composing);
         AddHandler(BoxRow.UnderChangedEvent, (_, _) => Composing());
+        // why: a letter that does not fit a full box changes no text, and its line must still come up over the keyboard
+        AddHandler(CutLine.WordsCameEvent, (_, _) => KeepInView());
         AddHandler(KeyDownEvent, OnReturn);
         // why: a long press that began before the app left is still timed and would open its menu over the cover
         AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);

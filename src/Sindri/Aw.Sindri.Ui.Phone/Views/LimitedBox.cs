@@ -10,7 +10,7 @@ namespace Aw.Sindri.Ui.Phone.Views;
 #pragma warning disable MA0182 // why: the screens' axaml places it, which the analyzer cannot see
 /// <summary>
 /// A text box with a <see cref="TextBox.MaxLength"/> that says in <see cref="CutNote"/> when a typed or pasted text lost its end, until the person
-/// shortens the text. It leaves a sign of more than one UTF-16 unit out whole, which <see cref="TextBox.MaxLength"/> alone cuts apart.
+/// shortens the text or puts in one that fits whole. It leaves a sign of more than one UTF-16 unit out whole, which <see cref="TextBox.MaxLength"/> alone cuts apart.
 /// </summary>
 internal sealed class LimitedBox : TextBox
 #pragma warning restore MA0182
@@ -92,6 +92,11 @@ internal sealed class LimitedBox : TextBox
         {
             _cutAt = Text?.Length ?? 0;
             CutNote = string.Create(CultureInfo.InvariantCulture, $"The text was cut at {MaxLength:N0} characters.");
+        }
+        else if (fits.Length > 0)
+        {
+            // why: a text of the same length in place of the cut one leaves the length, by which the note goes, as it was
+            (CutNote, _cutAt) = (null, 0);
         }
     }
 
