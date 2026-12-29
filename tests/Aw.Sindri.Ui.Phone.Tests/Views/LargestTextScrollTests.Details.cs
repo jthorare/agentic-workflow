@@ -45,7 +45,7 @@ public sealed partial class LargestTextScrollTests
         FrameFile.Save(window, "phone-card-row-largest");
 
         Assert.Contains("urgent priority", words.Text, StringComparison.Ordinal);
-        Assert.Contains("Overdue: 2020-01-31", words.Text, StringComparison.Ordinal);
+        Assert.Contains("Overdue: 2025-12-31", words.Text, StringComparison.Ordinal);
         var area = Area(words, window);
         Assert.True(words.TextLayout.TextLines.Sum(static line => line.Length) >= words.Text!.Length, $"words are left out of '{words.Text}'");
         Assert.True(area.Left >= -Edge && area.Right <= window.ClientSize.Width + Edge, $"'{words.Text}' is at {area}");
