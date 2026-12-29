@@ -298,7 +298,9 @@ app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 # a link could point at a file of this Mac, and the upload would carry it to Apple. An iOS app has none.
 [ -z "$(find "$app" "$(dirname "$app")"/*.dSYM -type l -print 2>/dev/null | head -n 1)" ] || failed "the built app or its symbols hold a link: not uploaded"
 # only the main app's rights are signed and read, so an extension, a watch app or an app clip inside it would go up unchecked
-[ -z "$(find "$app" \( -name PlugIns -o -name '*.appex' -o -name Watch -o -name AppClips \) -print 2>/dev/null | head -n 1)" ] || failed "the built app has an extension, a watch app or an app clip (PlugIns, .appex, Watch or AppClips), and this release reads the main app's rights only: not uploaded"
+nested=$(find "$app" -mindepth 1 \( -name PlugIns -o -name '*.appex' -o -name '*.app' -o -name '*.xpc' -o -name Watch -o -name AppClips \) -print) \
+  || failed "could not look through the built app for extensions: not uploaded"
+[ -z "$nested" ] || failed "the built app has an extension, a watch app, an app clip or another app (PlugIns, .appex, .app, .xpc, Watch or AppClips), and this release reads the main app's rights only: not uploaded, take it out of the phone project"
 # the UI driver lets another program press buttons in the app: a debug tool that no released app may hold
 [ -z "$(find "$app" -iname '*UiDriver*' -print 2>/dev/null | head -n 1)" ] || failed "the built app has the UI driver in it, a debug tool: the project must refer to Aw.UiDriver in Debug only"
 answer=$(aw_plist_value "$app/Info.plist" ITSAppUsesNonExemptEncryption) || answer=""
@@ -376,7 +378,7 @@ export_archive "$check" "$logs/export-check.log" \
 unzip -q "$check"/*.ipa -d "$check/app" 2>/dev/null || failed "the local export left no .ipa to read: nothing is uploaded"
 codesign -d --entitlements - --xml "$check"/app/Payload/*.app >"$check/rights.plist" 2>/dev/null \
   || failed "could not read the rights of the exported app: nothing is uploaded"
-m=$(rights_check "$check/rights.plist" "$team.$bundle" "$team" 2>&1) || failed "the exported app does not have the listed rights, $m. Nothing is uploaded"
+m=$(rights_check "$check/rights.plist" "$team.$bundle" "$team" 2>&1) || failed "the exported app does not have the listed rights, $m. Nothing is uploaded (docs/ios/testflight.md \"The app's rights\")"
 write_options upload
 echo "signing and uploading"
 # both must be on disk before anything leaves: the number is then never used twice, and the commit never goes up twice unasked
