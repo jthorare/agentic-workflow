@@ -22,8 +22,8 @@ internal static partial class PhoneFixtures
         ["7g-needs-you-long"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Many: true)),
         ["8k-live-wall-unread"] = () => ReadAgain(Home(LinkState.Connected(7415), "Wall", sample: new Sample(Unread: true))),
         ["10d-usage-failed"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Broken: "/sindri/home")),
-        ["E3-boards-unread"] = () => Home(LinkState.Connected(7415), sample: new Sample(Broken: "/sindri/boards")),
-        ["E4-boards-loading"] = () => Home(LinkState.Connected(7415), sample: new Sample(Slow: true)),
+        ["6f-boards-unread"] = () => Home(LinkState.Connected(7415), sample: new Sample(Broken: "/sindri/boards")),
+        ["6g-boards-loading"] = () => Home(LinkState.Connected(7415), sample: new Sample(Slow: true)),
     };
 
     // saved computers with long names, under the line about a file that couldn't be read

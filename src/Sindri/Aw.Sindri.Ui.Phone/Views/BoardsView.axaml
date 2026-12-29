@@ -83,7 +83,7 @@
     <Button DockPanel.Dock="Top" Classes="phone nav" Margin="8,0,16,0" Content="{Binding BackLabel}" Command="{Binding Panes.Back}" IsVisible="{Binding Panes.IsPage}" />
     <ScrollViewer x:Name="Side">
       <StackPanel Margin="{Binding Panes.IsPage, Converter={x:Static v:BoardsView.Edges}}">
-        <TextBlock Classes="phone-text" Margin="12" Text="{Binding Gone}" TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
+        <TextBlock Classes="phone-text" Margin="12" Text="{Binding Gone}" TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" AutomationProperties.LiveSetting="Polite" />
         <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" />
       </StackPanel>
     </ScrollViewer>

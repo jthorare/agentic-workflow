@@ -25,7 +25,7 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="{DynamicResource Phone.Form.Inset}">
                   <StackPanel VerticalAlignment="Center">
                     <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
-                    <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="{Binding Line}" />
+                    <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="{Binding Line}" AutomationProperties.LiveSetting="Polite" />
                   </StackPanel>
                   <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Name, StringFormat='Notifications from {0}'}" />
                 </Grid>
@@ -33,11 +33,11 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
+        <Button Classes="phone nav" Content="Try again" Command="{Binding TryAgain}" IsVisible="{Binding CanTryAgain}" />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding HasRows}" Text="The text goes through Apple. It only says how many questions wait. It never names a repo, a card or the question." />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding HasRows}" Text="A question you answer within 20 seconds sends nothing." />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding HasRows}" Text="A Focus mode can keep the phone silent, unless you allow Sindri in it. Needs You still lists what waits." />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" Text="Add a computer to get notifications from it." />
-        <Button Classes="phone nav" Content="Try again" Command="{Binding TryAgain}" IsVisible="{Binding CanTryAgain}" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>
