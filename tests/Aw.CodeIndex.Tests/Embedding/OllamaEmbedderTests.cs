@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Planning;
 using Aw.CodeIndex.Infrastructure.Embedding;
 using Aw.CodeIndex.Testing;
 
@@ -16,6 +17,15 @@ public sealed class OllamaEmbedderTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static OllamaEmbedder Over(FakeOllamaServer server) => new(_pin, server);
+
+    // why: the stamp names the first model in its own literal; were the two to drift apart, every index would be built again
+    [Fact]
+    public void The_shipped_model_leaves_the_structure_stamp_unmarked()
+    {
+        using var embedder = new OllamaEmbedder();
+
+        Assert.Equal("p:1", StructureStamp.WithModel("p:1", embedder.IdentityFor(_settings)));
+    }
 
     [Fact]
     public async Task Probe_reads_the_tags_once_and_sends_nothing_to_embed()
