@@ -16,9 +16,14 @@ internal static class UiSource
     internal static string Theme => Path.Combine(Library, "Theme");
 
     /// <summary>Every .axaml file of the UI projects (the library and its heads), outside bin and obj.</summary>
-    internal static IEnumerable<string> Axaml =>
+    internal static IEnumerable<string> Axaml => Files("*.axaml");
+
+    /// <summary>Every .cs file of the UI projects, outside bin and obj.</summary>
+    internal static IEnumerable<string> Code => Files("*.cs");
+
+    private static IEnumerable<string> Files(string pattern) =>
         Directory.EnumerateDirectories(Path.Combine(Root, "src", "Sindri"), "Aw.Sindri.Ui*")
-            .SelectMany(d => Directory.EnumerateFiles(d, "*.axaml", SearchOption.AllDirectories))
+            .SelectMany(d => Directory.EnumerateFiles(d, pattern, SearchOption.AllDirectories))
             .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(p => string.Equals(p, "bin", StringComparison.Ordinal) || string.Equals(p, "obj", StringComparison.Ordinal)));
 
     /// <summary>The checkout's root (the folder with AgenticWorkflow.slnx).</summary>
