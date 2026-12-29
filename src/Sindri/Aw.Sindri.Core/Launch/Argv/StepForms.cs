@@ -49,7 +49,7 @@ public static class StepForms
 
     internal static Result<IReadOnlyList<string>> Effort(AgentEntry entry, string effort)
     {
-        if (InvalidEffort(effort))
+        if (!EffortLevels.IsValidToken(effort))
         {
             return SindriErrors.RequestInvalid.With("the effort level is empty, starts with '-', or holds invalid characters (fix: pass a listed effort level)");
         }
@@ -64,12 +64,6 @@ public static class StepForms
             _ => Unsupported(entry, "effort", "its model form is unknown"),
         };
     }
-
-    private static bool InvalidEffort(string effort) =>
-        string.IsNullOrWhiteSpace(effort)
-        || !string.Equals(effort, effort.Trim(), StringComparison.Ordinal)
-        || effort.StartsWith('-')
-        || effort.Any(static c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or '\\');
 
     private static Result<IReadOnlyList<string>> ListedEffort(IReadOnlyList<string> allowed, string effort, AgentEntry entry) =>
         allowed.Contains(effort, StringComparer.Ordinal)

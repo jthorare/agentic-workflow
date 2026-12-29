@@ -18,4 +18,13 @@ public static class EffortLevels
         ModelForm.Antigravity => Antigravity,
         ModelForm.CodexFlag or ModelForm.CursorFlag or ModelForm.None or _ => [],
     };
+
+    /// <summary>True when <paramref name="effort"/> is a non-empty trimmed token with no leading '-', whitespace, control characters, quotes or backslashes.</summary>
+    /// <param name="effort">The candidate effort level.</param>
+    /// <returns>True when the token is safe to validate and pass on argv.</returns>
+    public static bool IsValidToken(string effort) =>
+        !string.IsNullOrWhiteSpace(effort)
+        && string.Equals(effort, effort.Trim(), StringComparison.Ordinal)
+        && !effort.StartsWith('-')
+        && !effort.Any(static c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or '\\');
 }

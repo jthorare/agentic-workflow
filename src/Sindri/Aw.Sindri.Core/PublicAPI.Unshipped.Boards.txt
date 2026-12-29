@@ -1215,6 +1215,7 @@ Aw.Sindri.Core.Launch.EffortLevels
 static Aw.Sindri.Core.Launch.EffortLevels.Claude.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.EffortLevels.Antigravity.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Aw.Sindri.Core.Launch.EffortLevels.ForForm(Aw.Sindri.Core.Launch.ModelForm form) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launch.EffortLevels.IsValidToken(string! effort) -> bool
 Aw.Sindri.Core.Launches.ILaunchEfforts
 Aw.Sindri.Core.Launches.ILaunchEfforts.Of(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 Aw.Sindri.Core.Launches.LaunchEfforts

@@ -55,15 +55,29 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
             return null;
         }
 
-        if (message.Model is not null && agent.ModelForm == ModelForm.None)
+        if (FormRefusal(agent, chosen, message) is { } unsupported)
         {
-            return SindriErrors.LaunchFormUnsupported.With($"{CardAgents.Name(chosen)} can't take a chosen model, so nothing started (fix: leave model out)");
+            return unsupported;
         }
 
         var listed = await models.ModelsOf(agent.Id, cancellationToken).ConfigureAwait(false);
         return InvalidModel(chosen, message.Model, listed)
             ?? (message.Effort is { } effort ? InvalidEffort(agent, chosen, message.Model ?? SeatModel(chosen, old), effort, listed) : null);
     }
+
+    private static Error? FormRefusal(AgentEntry agent, string chosen, NewCardWake message)
+    {
+        if (message.Model is not null && agent.ModelForm == ModelForm.None)
+        {
+            return SindriErrors.LaunchFormUnsupported.With($"{CardAgents.Name(chosen)} can't take a chosen model, so nothing started (fix: leave model out)");
+        }
+
+        return message.Model is null && message.Effort is not null && !TakesEffort(agent.ModelForm)
+            ? SindriErrors.WakeEffortUnknown.With($"{CardAgents.Name(chosen)} does not offer an effort choice, so nothing started (fix: leave effort out)")
+            : null;
+    }
+
+    private static bool TakesEffort(ModelForm form) => form is ModelForm.ClaudeFlag or ModelForm.CodexFlag or ModelForm.Antigravity;
 
     private static string? SeatModel(string chosen, LaunchRow? old) =>
         old is not null && string.Equals(chosen, old.Target.Value, StringComparison.Ordinal) ? old.Model : null;
@@ -87,7 +101,7 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
 
     private static Error? InvalidEffort(AgentEntry agent, string chosen, string? model, string effort, IReadOnlyList<ModelFacts> listed)
     {
-        if (agent.ModelForm is not (ModelForm.ClaudeFlag or ModelForm.CodexFlag or ModelForm.Antigravity))
+        if (!TakesEffort(agent.ModelForm))
         {
             return SindriErrors.WakeEffortUnknown.With($"{CardAgents.Name(chosen)} does not offer an effort choice, so nothing started (fix: leave effort out)");
         }
@@ -113,7 +127,7 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
     private static Error? CheckAgentEffort(AgentEntry agent, string chosen, string effort, IReadOnlyList<ModelFacts> listed)
     {
         string[] fromModels = [.. listed.SelectMany(static m => m.Efforts ?? []).Distinct(StringComparer.Ordinal)];
-        var offered = fromModels.Length > 0 ? fromModels : EffortLevels.ForForm(agent.ModelForm);
+        var offered = listed.Count > 0 ? fromModels : EffortLevels.ForForm(agent.ModelForm);
         if (offered.Count == 0)
         {
             return listed.Count == 0 && agent.ModelForm == ModelForm.CodexFlag

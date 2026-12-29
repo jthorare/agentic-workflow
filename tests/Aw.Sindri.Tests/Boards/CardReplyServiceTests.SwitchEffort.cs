@@ -109,6 +109,8 @@ public sealed partial class CardReplyServiceTests
     [InlineData(null, "high", "SND-CLI-003")]
     [InlineData(0L, "-high", "SND-CLI-003")]
     [InlineData(0L, " high", "SND-CLI-003")]
+    [InlineData(0L, "high\nlow", "SND-CLI-003")]
+    [InlineData(0L, "high\"x", "SND-CLI-003")]
     [InlineData(0L, " ", "SND-CLI-003")]
     [InlineData(3L, "high", "SND-WAKE-004")]
     public async Task A_chosen_effort_needs_a_valid_level_and_the_seat_the_caller_saw(long? seat, string effort, string code)
@@ -223,7 +225,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task Card_wake_of_an_ended_agent_with_same_effort_resumes_and_other_effort_switches()
+    public async Task Card_wake_of_an_ended_agent_with_another_effort_switches()
     {
         var (w, first, waker, old) = await Owned("claude-code");
         var started = new LaunchStarted(old.Launch, old.Item, LaunchMode.Open, AgentId.From("claude-code"), SessionId.From(EndedConversation), "sindri",
@@ -238,5 +240,73 @@ public sealed partial class CardReplyServiceTests
         Assert.True(switched.IsSuccess, switched.IsError ? switched.Error.Message : null);
         var next = (await Requests(w))[^1];
         Assert.Equal(("started", LaunchMode.Open, "sonnet", "high", old.Launch), (switched.Value.Outcome, next.Mode, next.Model, next.Effort, next.TakesOverFrom));
+    }
+
+    [Fact]
+    public async Task Card_wake_of_an_ended_agent_with_the_same_effort_resumes_instead_of_switching()
+    {
+        var (w, first, waker, old) = await Owned("claude-code");
+        var started = new LaunchStarted(old.Launch, old.Item, LaunchMode.Open, AgentId.From("claude-code"), SessionId.From(EndedConversation), "sindri",
+            new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:a", Model: "sonnet")
+        { Effort = "low" };
+        _ = await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.LaunchStarted, started, "launch.outcome:" + old.Launch.Value, old.Item.Value), w.Slice.Held.Current!, Token);   // why: World.Start holds the lease
+        first.Views.Launches[0] = first.Views.Launches[0] with { Model = "sonnet", Ended = new LaunchEnd(SessionEndReason.Exit, 0, w.Slice.Clock.GetUtcNow()) };
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var resumed = await waker.Handle(Wake(Second, text: string.Empty) with { Effort = "low", ExpectSeat = 1 }, Token);
+
+        Assert.True(resumed.IsSuccess, resumed.IsError ? resumed.Error.Message : null);
+        var next = (await Requests(w))[^1];
+        Assert.Equal(("resumed", LaunchMode.Resume, old.Launch), (resumed.Value.Outcome, next.Mode, next.Resumes));
+    }
+
+    [Fact]
+    public async Task Switching_to_another_agent_with_effort_and_no_model_checks_the_new_agents_levels_and_clears_old_model()
+    {
+        var (w, first, waker, old) = await Owned("claude-code");
+        first.Views.Launches[0] = first.Views.Launches[0] with { Model = "sonnet" };
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var refused = await waker.Handle(Switch(Second, "codex") with { Effort = "max" }, Token);
+        await Unchanged(w, refused, SindriErrors.WakeEffortUnknown.Code, "max");
+
+        var switched = await waker.Handle(Switch(Third, "codex") with { Effort = "xhigh" }, Token);
+
+        Assert.True(switched.IsSuccess, switched.IsError ? switched.Error.Message : null);
+        Assert.Equal([old.Launch], w.Launcher.Stops);
+        var next = (await Requests(w))[^1];
+        Assert.Equal(("codex", null, "xhigh", old.Launch), (next.Target.Value, next.Model, next.Effort, next.TakesOverFrom));
+    }
+
+    [Fact]
+    public async Task Switching_model_alone_on_a_seat_with_effort_does_not_carry_over_the_old_effort()
+    {
+        var (w, first, waker, old) = await Owned("codex");
+        var started = new LaunchStarted(old.Launch, old.Item, LaunchMode.Open, AgentId.From("codex"), SessionId.From(EndedConversation), "sindri",
+            new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:a", Model: "gpt-5.4")
+        { Effort = "xhigh" };
+        _ = await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.LaunchStarted, started, "launch.outcome:" + old.Launch.Value, old.Item.Value), w.Slice.Held.Current!, Token);   // why: World.Start holds the lease
+        first.Views.Launches[0] = first.Views.Launches[0] with { Model = "gpt-5.4" };
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var switched = await waker.Handle(Wake(Second, text: "go on") with { Model = "gpt-5.4-mini", ExpectSeat = 1 }, Token);
+
+        Assert.True(switched.IsSuccess, switched.IsError ? switched.Error.Message : null);
+        var next = (await Requests(w))[^1];
+        Assert.Equal(("codex", "gpt-5.4-mini", null, old.Launch), (next.Target.Value, next.Model, next.Effort, next.TakesOverFrom));
+    }
+
+    [Fact]
+    public async Task Effort_with_no_model_on_codex_when_model_list_cannot_be_read_is_refused_and_keeps_old_agent()
+    {
+        var (w, first, waker, _) = await Owned("codex");
+        _ = first.Models.With(AgentId.From("codex"));
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var refused = await waker.Handle(Wake(Second, text: "go on") with { Effort = "high", ExpectSeat = 1 }, Token);
+
+        Assert.Equal(SindriErrors.ModelListUnavailable.Code, refused.Error.Code);
+        Assert.Empty(w.Launcher.Stops);
+        _ = Assert.Single(await Requests(w));
     }
 }

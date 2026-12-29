@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Aw.Sindri.Core.Launch;
 
 /// <summary>One model an agent offers (model-pick spec §3).</summary>
@@ -8,8 +10,10 @@ namespace Aw.Sindri.Core.Launch;
 public sealed record ModelFacts(string Slug, string DisplayName, ModelSource Source, int? Order = null)
 {
     /// <summary>The effort levels the model takes, in listed order, or null when it has none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Efforts { get; init; }
 
     /// <summary>The model's default effort level when known, or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DefaultEffort { get; init; }
 }

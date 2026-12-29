@@ -128,7 +128,7 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "another model needs a model id as 'model' and the 'expectSeat' you saw";
         }
 
-        return request.Effort is { } effort && (request.ExpectSeat is null || InvalidChoiceToken(effort))
+        return request.Effort is { } effort && (request.ExpectSeat is null || !EffortLevels.IsValidToken(effort))
             ? "another effort needs a level as 'effort' and the 'expectSeat' you saw"
             : null;
     }

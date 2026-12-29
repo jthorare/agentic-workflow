@@ -59,15 +59,9 @@ internal static class CodexModels
         string[] values = [.. levels
             .Select(static l => l.Effort)
             .OfType<string>()
-            .Where(ValidEffort)
+            .Where(EffortLevels.IsValidToken)
             .Distinct(StringComparer.Ordinal)];
         return values.Length > 0 ? values : null;
     }
-
-    private static bool ValidEffort(string effort) =>
-        !string.IsNullOrWhiteSpace(effort)
-        && string.Equals(effort, effort.Trim(), StringComparison.Ordinal)
-        && !effort.StartsWith('-')
-        && !effort.Any(static c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '"' or '\\');
 }
 #pragma warning restore MA0182
