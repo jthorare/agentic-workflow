@@ -1,6 +1,9 @@
+using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
@@ -48,6 +51,36 @@ public sealed class LinkGaveUpFlowTests
         open(new PhonePage("Later", later, static () => new object()));
         Assert.Equal(1, later.GaveUp);
     }
+
+    [Fact]
+    public void A_link_that_stays_away_for_twenty_seconds_tells_each_tab_until_it_is_back() => UiPump.Run(async () =>
+    {
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var page = new Page();
+        var home = new HomeViewModel(
+            new Computer(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev"),
+            static () => Task.CompletedTask,
+            static () => { },
+            _ => [new PhonePage("Probe", page, static () => new object())],
+            banner: new AwayBanner(clock: clock));
+        home.Follow(LinkState.Reconnecting(1));
+        Assert.Equal(0, page.GaveUp);
+
+        clock.Advance(TimeSpan.FromSeconds(20));
+        await Task.Yield();
+        await Task.Yield();
+
+        Assert.True(page.GaveUp >= 1, "the tab hears that no read is coming");
+
+        home.Follow(LinkState.Connected(7415));
+        var told = page.GaveUp;
+        clock.Advance(TimeSpan.FromSeconds(60));
+        await Task.Yield();
+        await Task.Yield();
+
+        Assert.Equal(told, page.GaveUp);
+        home.Drop();
+    });
 
     private sealed class Page : ObservableObject, IPhoneTab
     {
