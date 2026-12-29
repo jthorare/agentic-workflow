@@ -68,7 +68,15 @@ fi
 # The files: the *.md under each path that git tracks or doesn't ignore (or changed since --base); a named file
 # is taken as is.
 files_list="$(mktemp "${TMPDIR:-/tmp}/check-prose.XXXXXX")"
-trap 'rm -f "$files_list" "$files_list".*' EXIT
+vales=()   # the background vale calls that may still run
+cleanup() {
+  [ "${#vales[@]}" -eq 0 ] || kill "${vales[@]}" 2>/dev/null || true
+  rm -f "$files_list" "$files_list".*
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 for p in "${paths[@]}"; do
   if [ -n "$base" ]; then
     git diff --name-only --diff-filter=ACMR "$base" -- "$p" | grep '\.md$' || true
@@ -88,13 +96,18 @@ fi
 # Vale on every file: JSON alerts on stdout, one JSON error object per unreadable file on stderr.
 # Vale is most of a full run and mostly reads one file after the other, so a long list goes to 4 of them side by side.
 # Each writes its own files: two writers on one file would cut into each other's JSON.
+# Each is started by name, not through xargs, so that $! is vale's own pid: a background job ignores Ctrl-C, so
+# cleanup has to end it.
 parts=1
 [ "$(wc -l <"$files_list")" -lt 100 ] || parts=4
 for ((i = 0; i < parts; i++)); do
-  awk -v n="$parts" -v i="$i" 'NR % n == i' "$files_list" | tr '\n' '\0' |
-    xargs -0 "$VALE" --config "$ROOT/.vale.ini" --no-exit --output JSON >"$files_list.out.$i" 2>"$files_list.err.$i" &
+  part=()
+  while IFS= read -r f; do part+=("$f"); done < <(awk -v n="$parts" -v i="$i" 'NR % n == i' "$files_list")
+  "$VALE" --config "$ROOT/.vale.ini" --no-exit --output JSON "${part[@]}" >"$files_list.out.$i" 2>"$files_list.err.$i" &
+  vales+=($!)
 done
 wait
+vales=()
 cat "$files_list".out.* >"$files_list.out"
 cat "$files_list".err.* >"$files_list.err"
 if ! jq -s -e 'all(type == "object")' "$files_list.out" >/dev/null 2>&1; then
