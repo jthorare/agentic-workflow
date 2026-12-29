@@ -46,18 +46,18 @@ internal sealed class CardSwitchSeat(IViewReader views, ILedgerStore ledger, IPr
     internal async ValueTask<Result<CardAgentTold>?> Arriving(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
         var coming = await look.Arriving(card.Card.Id, cancellationToken).ConfigureAwait(false);
-        if (coming.IsError || coming.Value is not { } launch)
+        if (coming.IsError || coming.Value is not { } arriving)
         {
             return coming.IsError ? coming.Error : (Result<CardAgentTold>?)null;
         }
 
         if (message.Payload.Length == 0)
         {
-            return CardFirstAgent.Same(message, launch.Value) with { Started = true };
+            return CardFirstAgent.Same(message, arriving.Launch.Value, arriving.Provider) with { Started = true };
         }
 
-        var kept = await wakes.Add(message with { Launch = launch.Value }, cancellationToken).ConfigureAwait(false);
-        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, launch.Value, Run: null, Node: null, CardWakeSentences.Waiting);
+        var kept = await wakes.Add(message with { Launch = arriving.Launch.Value }, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, arriving.Launch.Value, Run: null, Node: null, CardWakeSentences.Waiting) { Provider = arriving.Provider };
     }
 
     /// <summary>Waits a moment for the views to show the stop and the start, so the next message under the card's lock doesn't see the old agent.</summary>

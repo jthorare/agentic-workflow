@@ -112,6 +112,28 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
         Assert.Equal(expected, await send);
     }
 
+    [Theory(Timeout = 30_000)]
+    [InlineData("  merge main, strict build and your own classes, push once and\n  send me the head.", 2, CardReplySend.Sent, 2)]
+    [InlineData("  unrelated text standing at the bottom of the scrolled box.", 4, CardReplySend.Unknown, 1)]
+    public async Task A_long_reply_in_a_scrolled_box_gets_enter_only_when_its_end_matches(string body, int pauses, CardReplySend expected, int expectedKeys)
+    {
+        const string line =
+            "Please finish the card cleanly: rebase onto origin/main, verify every analyzer rule, " +
+            "merge main, strict build and your own classes, push once and send me the head.";
+        var scrolled = "─── ↑ 3 more ────────────────────────\n" + body + "\n─────────────────────────────────────\n";
+        var (host, log) = Recording("───\n❯ \n───\n  -- INSERT --\n", "───\n❯ \n───\n", '\u276F', scrolled);
+
+        var send = host.SendReply(_session, line, TestContext.Current.CancellationToken).AsTask();
+        for (var pause = 0; pause < pauses; pause++)
+        {
+            await _clock.Paused();
+            _clock.Advance(TimeSpan.FromMilliseconds(500));
+        }
+
+        Assert.Equal(expected, await send);
+        Assert.Equal(expectedKeys, Keys(log).Length);
+    }
+
     // Claude Code's permission prompt and Codex's approval prompt
     [Theory(Timeout = 30_000)]
     [InlineData("───\n Bash command\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n")]
@@ -169,16 +191,25 @@ public sealed class TmuxSessionHostTypingTests : IDisposable
 
     private static string[] Keys(string log) => [.. File.ReadAllLines(log).Where(static l => l.Contains("send-keys", StringComparison.Ordinal))];
 
-    private (TmuxSessionHost Host, string Log) Recording(string screen = "───\n› \n───\n", string? entered = null, char mark = '\u203A')
+    private (TmuxSessionHost Host, string Log) Recording(string screen = "───\n› \n───\n", string? entered = null, char mark = '\u203A', string? typed = null)
     {
         var shown = Path.Combine(_tmux.Scratch, "screen");
         File.WriteAllText(shown, screen);
         var after = Path.Combine(_tmux.Scratch, "after");
         File.WriteAllText(after, entered ?? screen);
+        var typedFile = Path.Combine(_tmux.Scratch, "typed");
+        if (typed is not null)
+        {
+            File.WriteAllText(typedFile, typed);
+        }
+
+        var onType = typed is not null
+            ? "cp '" + typedFile + "' '" + shown + "'"
+            : "for last; do :; done; printf '\u2500\u2500\u2500\\n" + mark + " %s\\n\u2500\u2500\u2500\\n' \"$last\" > '" + shown + "'";
         var log = Path.Combine(_tmux.Scratch, "calls");
         var script = Path.Combine(_tmux.Scratch, "fake-tmux");
         _ = ExecutableScript.Write(script, "printf '%s\\n' \"$*\" >> '" + log + "'\ncase \" $* \" in *\" display-message \"*) echo '0 0';; *\" capture-pane \"*) cat '" + shown + "';; "
-            + "*\" -l \"*) for last; do :; done; printf '\u2500\u2500\u2500\\n" + mark + " %s\\n\u2500\u2500\u2500\\n' \"$last\" > '" + shown + "';; *\" Enter \"*) cp '" + after + "' '" + shown + "';; esac\n");
+            + "*\" -l \"*) " + onType + ";; *\" Enter \"*) cp '" + after + "' '" + shown + "';; esac\n");
         return (new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch"), _clock), log);
     }
 

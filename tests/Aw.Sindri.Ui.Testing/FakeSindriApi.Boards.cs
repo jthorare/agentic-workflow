@@ -151,6 +151,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>What GetMate and RestartMate answer: stopped until a restart.</summary>
     public MateStatusView MateStatus { get; set; } = new("stopped", "snd-mate", ForwarderPort: null, "sindri-launch", Attach: null);
 
+    /// <summary>When set, RestartMate answers this status instead of its default running one.</summary>
+    public MateStatusView? RestartMateStatus { get; set; }
+
     /// <summary>When set, RestartMate answers this refusal and the Mate stays stopped.</summary>
     public Error? RestartMateError { get; set; }
 
@@ -190,7 +193,7 @@ internal sealed partial class FakeSindriApi
             LastRestartMateToken = cancellationToken;
             if (RestartMateError is null)
             {
-                MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux -L sindri-launch attach -t snd-mate");
+                MateStatus = RestartMateStatus ?? new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux -L sindri-launch attach -t snd-mate");
             }
         }
 

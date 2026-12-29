@@ -32,6 +32,9 @@ internal static class BoardRoutes
     /// <summary>POST /sindri/mate/restart: starts the Centralized Mate or replaces the one that runs.</summary>
     internal const string MateRestart = "/sindri/mate/restart";
 
+    /// <summary>POST /sindri/mate/switch: another agent or model goes on as the Mate (issue 5696).</summary>
+    internal const string MateSwitch = "/sindri/mate/switch";
+
     /// <summary>GET and POST /sindri/mate/messages: the owner's chat with the Mate.</summary>
     internal const string MateMessages = "/sindri/mate/messages";
 

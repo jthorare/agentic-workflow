@@ -375,7 +375,7 @@ public sealed partial class CardReplyServiceTests
             Sequence = 2,
         };
         first.Views.Launches.Add(failed);
-        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(failed.Id)), Token);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(failed.Target, failed.Id)), Token);
         var waker = first.Waker();
         var seat = (await first.Seat()).Value;
 
@@ -400,7 +400,7 @@ public sealed partial class CardReplyServiceTests
         first.Views.Runs.Add(Run(StepRun, "succeeded"));
         if (linked)
         {
-            _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
+            _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Target, step.Id)), Token);
         }
 
         return (first, step.Id);

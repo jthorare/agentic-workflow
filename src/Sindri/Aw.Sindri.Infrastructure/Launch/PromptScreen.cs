@@ -22,14 +22,23 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     {
         var (text, styles) = Unstyle(styled);
         var rows = text.Split('\n');
-        if (AgentInputBox.Find(rows) is not { } box || rows[box.Start][0] != '❯')
+        if (AgentInputBox.Find(rows) is not { } box)
         {
             return new PromptScreen(text, Typed: null, PromptMode.Unnamed);
         }
 
-        var from = rows.Take(box.Start).Sum(static r => r.Length + 1) + 1;   // behind the mark
-        var length = rows[box.Start..box.End].Sum(static r => r.Length + 1) - 2;
-        return new PromptScreen(text, ByHand(text.AsSpan(from, length), styles.AsSpan(from, length)), Named(rows[box.End..]));
+        var marked = rows[box.Start].StartsWith('❯');
+        var scrolled = AgentInputBox.IsScrolledRule(rows[box.Start - 1]);
+        if (!marked && !scrolled)
+        {
+            return new PromptScreen(text, Typed: null, PromptMode.Unnamed);
+        }
+
+        var skip = scrolled ? 0 : 1;   // behind the mark when the first row is still visible
+        var from = rows.Take(box.Start).Sum(static r => r.Length + 1) + skip;
+        var length = rows[box.Start..box.End].Sum(static r => r.Length + 1) - 1 - skip;
+        var typed = ByHand(text.AsSpan(from, length), styles.AsSpan(from, length));
+        return new PromptScreen(text, scrolled && typed.Length == 0 ? "\u2191" : typed, Named(rows[box.End..]));
     }
 
     /// <summary>A capture's text with every dim character blanked.</summary>

@@ -16,4 +16,7 @@ public sealed record CardAgentTold(CardWake Wake, string? Launch, string? Run, s
 
     /// <summary>True when the message is kept and no agent is asked for, until what holds it changes.</summary>
     public bool Held { get; init; }
+
+    /// <summary>The agent provider of <see cref="Launch"/> (e.g. 'claude-code', 'antigravity', 'codex'), or null when unknown.</summary>
+    public string? Provider { get; init; }
 }

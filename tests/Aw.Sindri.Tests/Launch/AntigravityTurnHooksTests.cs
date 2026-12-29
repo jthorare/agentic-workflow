@@ -92,6 +92,35 @@ public sealed class AntigravityTurnHooksTests : IDisposable
         Assert.True(File.Exists(ended));
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task SessionStart_touches_started_and_on_resume_also_marks_turn_ended()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        Directory.CreateDirectory(Path.Combine(_home, LaunchFiles.Directory));
+
+        var openLaunch = "LCH-00000000000000000000000000000003";
+        using (var openDoc = JsonDocument.Parse(AntigravityTurnHooks.Render()))
+        {
+            var startCmd = openDoc.RootElement.GetProperty("aw:sindri-turn-hooks").GetProperty("SessionStart")[0].GetProperty("command").GetString()!;
+            Assert.Equal("{}", await RunHook(startCmd, openLaunch, ct));
+        }
+
+        Assert.True(File.Exists(Path.Combine(_home, LaunchFiles.Directory, openLaunch + LaunchFiles.StartedSuffix)));
+        Assert.False(File.Exists(Path.Combine(_home, LaunchFiles.Directory, openLaunch + LaunchFiles.TurnEndedSuffix)));
+
+        var resumeLaunch = "LCH-00000000000000000000000000000004";
+        using (var resumeDoc = JsonDocument.Parse(AntigravityTurnHooks.Render(resume: true)))
+        {
+            foreach (var handler in resumeDoc.RootElement.GetProperty("aw:sindri-turn-hooks").GetProperty("SessionStart").EnumerateArray())
+            {
+                Assert.Equal("{}", await RunHook(handler.GetProperty("command").GetString()!, resumeLaunch, ct));
+            }
+        }
+
+        Assert.True(File.Exists(Path.Combine(_home, LaunchFiles.Directory, resumeLaunch + LaunchFiles.StartedSuffix)));
+        Assert.True(File.Exists(Path.Combine(_home, LaunchFiles.Directory, resumeLaunch + LaunchFiles.TurnEndedSuffix)));
+    }
+
     private static (string Stop, string PreInvocation) ReadCommands()
     {
         using var doc = JsonDocument.Parse(AntigravityTurnHooks.Render());

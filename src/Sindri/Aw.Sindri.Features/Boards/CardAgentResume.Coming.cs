@@ -174,12 +174,12 @@ internal sealed partial class CardAgentResume
     {
         if (!proof.Revivable(last))
         {
-            return new CardConversation(last.Id.Value, Gone: null);
+            return new CardConversation(last.Id.Value, Gone: null) { Provider = last.Target.Value };
         }
 
         return last.ResumableId is null || !string.IsNullOrEmpty(last.Step.Run)
             ? null
-            : new CardConversation(last.Id.Value, last);
+            : new CardConversation(last.Id.Value, last) { Provider = last.Target.Value };
     }
 
     /// <summary>Whether the ended agent's conversation is a workflow step's, or may be one: a new agent would not have the step's settings.</summary>
@@ -198,7 +198,7 @@ internal sealed partial class CardAgentResume
     /// Why the card's newest agent, a workflow step's that ended, can't be brought back at all; null when it can, or the newest is no step's. Its
     /// message is kept: no agent of the card's own takes its place.
     /// </summary>
-    internal async ValueTask<Result<(string Launch, string Why)?>> NoWayBack(BoardCardDetail card, CancellationToken cancellationToken)
+    internal async ValueTask<Result<(string Launch, string Why, string Provider)?>> NoWayBack(BoardCardDetail card, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
@@ -210,22 +210,22 @@ internal sealed partial class CardAgentResume
         var pending = await Asked(Foreign(listed.Value, CardSessionLinks.Of(card)), all: false, cancellationToken).ConfigureAwait(false);
         if (pending.IsError || pending.Value)
         {
-            return pending.IsError ? pending.Error : Results.Success<(string, string)?>(value: null);
+            return pending.IsError ? pending.Error : Results.Success<(string, string, string)?>(value: null);
         }
 
         var newest = NewestOf(card, listed.Value, runs.Value);
         return newest is null || !old.Proof.Revivable(newest) || !ResumeChain.OfAStep(newest, listed.Value)
-            ? Results.Success<(string, string)?>(value: null)
+            ? Results.Success<(string, string, string)?>(value: null)
             : Results.Success(WhyNoWayBack(newest));
     }
 
     // why: an agent without a resume command in the catalog, or a step without a recorded conversation id, has no way back (issue 5696)
-    private (string Launch, string Why)? WhyNoWayBack(LaunchRow newest)
+    private (string Launch, string Why, string Provider)? WhyNoWayBack(LaunchRow newest)
     {
         var why = !old.Proof.CanResume(newest) ? $"This step ran in {newest.Target.Value}, which has no resume command."
             : newest.ResumableId is null ? "Sindri has no record of this step's conversation, so it can't come back."
             : null;
-        return why is null ? null : (newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent.");
+        return why is null ? null : (newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent.", newest.Target.Value);
     }
 
     // newest started or in-flight launch of the card once no run is open, across both linked sessions and the card's runs

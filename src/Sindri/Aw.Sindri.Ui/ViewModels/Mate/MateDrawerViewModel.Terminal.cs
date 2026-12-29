@@ -14,7 +14,7 @@ internal sealed partial class MateDrawerViewModel
             return;
         }
 
-        Terminal.Open(new TerminalTarget { Key = Provider + "/" + SessionId, Name = Title, Kind = TerminalKind.Listed, SocketKind = string.IsNullOrWhiteSpace(_rexBlock) ? "tmux" : "rex", CanAttach = true }, TerminalOpenIntent.Type);
+        Terminal.Open(new TerminalTarget { Key = ActiveProvider + "/" + SessionId, Name = Title, Kind = TerminalKind.Listed, SocketKind = string.IsNullOrWhiteSpace(_rexBlock) ? "tmux" : "rex", CanAttach = true }, TerminalOpenIntent.Type);
         StartStream(url, _connector);
     }
 
@@ -35,7 +35,7 @@ internal sealed partial class MateDrawerViewModel
         _session = session;
         TerminalSocketOps.Prime(session, _fit, attention: null);   // the drawer sends no attention
         var (cols, rows) = _fit ?? (DefaultCols, DefaultRows);
-        _ = TerminalSocketOps.Pump(session, new TerminalOpen(url, Provider, SessionId, cols, rows), ends);
+        _ = TerminalSocketOps.Pump(session, new TerminalOpen(url, ActiveProvider, SessionId, cols, rows), ends);
     }
 
     /// <summary>A key typed in the terminal goes to the Mate's session.</summary>

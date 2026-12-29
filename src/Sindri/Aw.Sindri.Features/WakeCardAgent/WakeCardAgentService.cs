@@ -156,13 +156,15 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
     private static WakeCardAgentResponse Answer(WakeAsk ask, CardAgentTold told, long seat)
     {
         var note = ask.Joined ? string.Join(' ', new[] { told.Note, WakeAsk.OneLine }.Where(static n => n is not null)) : told.Note;
-        var session = told.Launch is { } launch ? "claude-code/" + LaunchSessionName.For(LaunchId.From(launch)) : null;
         return new(ask.Request, told.Wake.Card, told.Started ? "started" : told.Resumed ? "resumed" : Outcome(told.Wake.State), seat, told.Run is { Length: > 0 } ? "step" : "mate", told.Launch, told.Run, told.Node, told.Started ? "new" : "same", note)
         {
-            Session = session,
+            Session = SessionOf(told),
             Text = (told.Started || told.Resumed) && told.Wake.Payload.Length > 0 ? Outcome(told.Wake.State) : null,
         };
     }
+
+    private static string? SessionOf(CardAgentTold told) =>
+        told.Launch is { } launch ? LaunchSessionName.Ref(told.Provider ?? "claude-code", LaunchId.From(launch)) : null;
 
     private static string Outcome(CardWakeState state) => state switch
     {

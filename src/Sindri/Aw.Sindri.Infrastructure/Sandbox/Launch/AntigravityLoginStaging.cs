@@ -37,6 +37,13 @@ internal static class AntigravityLoginStaging
             {
                 OwnerOnly.WriteAtomically(config + "/hooks.json", AntigravityTurnHooks.Render());
             }
+            else if (request.Attended)
+            {
+                var hooks = request.Mode == LaunchMode.Resume || request.Opening is not null
+                    ? AntigravityTurnHooks.Render(request.Mode == LaunchMode.Resume)
+                    : AntigravityTurnHooks.RenderStart();
+                OwnerOnly.WriteAtomically(config + "/hooks.json", hooks);
+            }
 
             return request.Skill is not { } skill || AntigravitySkillStaging.Stage(config, skill, ownerHome);
         }
