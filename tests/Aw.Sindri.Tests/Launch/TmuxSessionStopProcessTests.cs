@@ -58,18 +58,20 @@ public sealed class TmuxSessionStopProcessTests : IDisposable
     public async Task Stop_ends_a_command_whose_parent_ended_before_it()
     {
         var launch = LaunchId.For(RealTime.NewGuid());
-        var (host, session, pid) = await StartOrphan(launch, "sleeper");
+        var (host, session, pid) = await StartOrphan(launch, "node");
 
         _ = await host.Stop(session, CancellationToken.None);
 
         Expect.True(await IsGone(pid));
     }
 
-    [Fact]
-    public async Task Stop_leaves_a_shared_server_whose_parent_ended_before_it()
+    [Theory]
+    [InlineData("VBCSCompiler")]
+    [InlineData("made-up-editor")]
+    public async Task Stop_leaves_a_server_or_an_app_whose_parent_ended_before_it(string program)
     {
         var launch = LaunchId.For(RealTime.NewGuid());
-        var (host, session, pid) = await StartOrphan(launch, "VBCSCompiler");
+        var (host, session, pid) = await StartOrphan(launch, program);
 
         _ = await host.Stop(session, CancellationToken.None);
 
@@ -80,8 +82,8 @@ public sealed class TmuxSessionStopProcessTests : IDisposable
     [Fact]
     public async Task Stop_leaves_a_command_of_another_launch_whose_parent_ended()
     {
-        var (_, _, other) = await StartOrphan(LaunchId.For(RealTime.NewGuid()), "sleeper");
-        var (host, ended, _) = await StartOrphan(LaunchId.For(RealTime.NewGuid()), "sleeper");
+        var (_, _, other) = await StartOrphan(LaunchId.For(RealTime.NewGuid()), "node");
+        var (host, ended, _) = await StartOrphan(LaunchId.For(RealTime.NewGuid()), "node");
 
         _ = await host.Stop(ended, CancellationToken.None);
 
@@ -89,12 +91,13 @@ public sealed class TmuxSessionStopProcessTests : IDisposable
         _ = Libc.Signal(other, 9);
     }
 
-    // The shell between the pane and the command has ended by the time the pid is written, so nothing under the pane leads to it.
+    // The shell between the pane and the command has ended by the time the pid is there, so nothing under the pane leads to it.
+    // why: the pid is there a second later, when the command has taken its own name
     private Task<(TmuxSessionHost Host, HostRef Session, int Pid)> StartOrphan(LaunchId launch, string program)
     {
         var name = LaunchSessionName.For(launch);
         var pidFile = Path.Combine(_tmux.Scratch, name + ".pid");
-        var script = $"(nohup '{Program(program)}' 60 >/dev/null 2>&1 & echo $! > '{pidFile}.tmp'); mv '{pidFile}.tmp' '{pidFile}'; sleep 60";
+        var script = $"(nohup '{Program(program)}' 60 >/dev/null 2>&1 & echo $! > '{pidFile}.tmp'); sleep 1; mv '{pidFile}.tmp' '{pidFile}'; sleep 60";
         return Start(name, script, new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_SINDRI_LAUNCH"] = launch.Value });
     }
 
