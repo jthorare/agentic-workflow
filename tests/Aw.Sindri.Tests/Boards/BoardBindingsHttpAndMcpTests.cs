@@ -3,8 +3,10 @@ using System.Text.Json;
 using Aw.Context.Core;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.ContextCalls;
 using Aw.Sindri.Tests.Jobs;
@@ -103,7 +105,7 @@ public sealed class BoardBindingsHttpAndMcpTests
     public async Task Mcp_board_binding_save_takes_a_columns_skills_and_no_workflow()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var world = await McpWorld.Start(ct);
+        await using var world = await McpWorld.Start(ct, extra: static services => services.AddSingleton<IAgentSkills>(new OneSkill()));
         await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
         var created = await mcp.Call("board_create", """{"name":"Skill Board"}""", ct);
         var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
@@ -116,6 +118,13 @@ public sealed class BoardBindingsHttpAndMcpTests
         Assert.Equal(true, unknownInput.IsError);
         Assert.Contains(ContextErrors.McpArgumentsInvalid.Code, ToolText(unknownInput), StringComparison.Ordinal);
         Assert.True(saved.IsError != true, ToolText(saved));
+        var choices = await world.Host.Http.Ask(Get($"/sindri/boards/{boardId}/skills", JobHost.Human(world.Host)));
+        Assert.Equal(HttpStatusCode.OK, choices.Status);
+        using var offered = JsonDocument.Parse(choices.Body);
+        var choice = Assert.Single(offered.RootElement.GetProperty("skills").EnumerateArray());
+        Assert.Equal(("prChampion", "Gets a pull request ready", false),
+            (choice.GetProperty("name").GetString(), choice.GetProperty("description").GetString(), offered.RootElement.GetProperty("noCopy").GetBoolean()));
+        Assert.Equal("champion", Assert.Single(choice.GetProperty("aliases").EnumerateArray()).GetString());
         var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
         // why: an app from before this reads every row of 'bindings' and refuses the whole list at one without a workflow, so a skills rule has a field of its own
         Assert.Empty(listed.StructuredContent!.Value.GetProperty("bindings").EnumerateArray());
@@ -237,5 +246,23 @@ public sealed class BoardBindingsHttpAndMcpTests
         {
             _ = (await workflows.Activate(wfId, 1, ct)).Value;
         }
+    }
+
+    // why: the registrations are one long line that two changes of one day edit; one that is lost in a merge must show
+    [Fact(Timeout = 60_000)]
+    public async Task The_host_builds_a_columns_waiting_line_with_the_rule_it_is_read_by()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct, pump: false);
+        await using var scope = world.Host.App.Services.CreateAsyncScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<CardColumnLines>());
+    }
+
+    private sealed class OneSkill : IAgentSkills
+    {
+        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) => string.Equals(skill, "prChampion", StringComparison.Ordinal);
+
+        public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("prChampion", "Gets a pull request ready", ["champion"])];
     }
 }

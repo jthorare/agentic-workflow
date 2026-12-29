@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
@@ -44,9 +43,9 @@ internal sealed partial class BoardBindings
 
     private async ValueTask<Result<ResolvedBinding>> ResolveForSave(SaveBoardBindingRequest request, CancellationToken cancellationToken)
     {
-        if (request.Skills is { } skills)
+        if (request.IsColumnRule)
         {
-            return await ResolveSkills(request, skills, cancellationToken).ConfigureAwait(false);
+            return await ResolveColumn(request, cancellationToken).ConfigureAwait(false);
         }
 
         if (request.OutcomeRoutes is { Count: > 0 })
@@ -76,40 +75,6 @@ internal sealed partial class BoardBindings
             ? validated.Error
             : new ResolvedBinding(board.Value, slug, pinned.Value.Revision, pinned.Value.SpecHash, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination, Skills: null);
     }
-
-    private async ValueTask<Result<ResolvedBinding>> ResolveSkills(SaveBoardBindingRequest request, IReadOnlyList<BoardColumnSkill> skills, CancellationToken cancellationToken)
-    {
-        if (!string.IsNullOrWhiteSpace(request.Workflow) || request.InputMap is not null || !string.IsNullOrWhiteSpace(request.Id))
-        {
-            return SindriErrors.InvalidInput.With("a column's skills take no workflow, inputMap or id; nothing was saved");
-        }
-
-        if (skills.Count is 0 or > MaxSkills || !skills.All(Usable))
-        {
-            return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name when the input is a path and only then; nothing was saved");
-        }
-
-        var board = await LoadBoard(request.Board, cancellationToken).ConfigureAwait(false);
-        if (board.IsError)
-        {
-            return board.Error;
-        }
-
-        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, SpecHash: null) { HasSkills = true });
-        if (validated.IsError)
-        {
-            return validated.Error;
-        }
-
-        var routes = ColumnOutcomes.Routes(board.Value, validated.Value.Column, request.OutcomeRoutes);
-        return routes.IsError
-            ? routes.Error
-            : new ResolvedBinding(board.Value, Slug: null, ActiveRevision: 0, SpecHash: null, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination, skills) { OutcomeRoutes = routes.Value };
-    }
-
-    private static bool Usable(BoardColumnSkill? skill) =>
-        skill is { Skill: { } name } && ColumnSkillLine.Name.IsMatch(name) && Enum.IsDefined(skill.Input)
-        && (skill.Input == ColumnSkillInput.Path ? skill.Output is { } output && ColumnSkillLine.Name.IsMatch(output) : skill.Output is null);
 
     private async ValueTask<Result<(int Revision, string SpecHash)>> ResolveActiveWorkflow(WorkflowSlug slug, CancellationToken cancellationToken)
     {
@@ -156,4 +121,49 @@ internal sealed partial class BoardBindings
         return listed.Value.FirstOrDefault(w => string.Equals(w.Slug.Value, slug.Value, StringComparison.Ordinal))
             ?? (Result<WorkflowRecord>)SindriErrors.GraphNotFound.With($"No workflow '{slug.Value}'");
     }
+
+    /// <summary>Loads active workflow revisions for <paramref name="slugs"/> in one list query plus one revision query per distinct matching workflow; propagates store errors.</summary>
+    internal async ValueTask<Result<Dictionary<string, ActiveWorkflowInfo>>> LoadActiveWorkflows(IReadOnlyCollection<WorkflowSlug> slugs, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, ActiveWorkflowInfo>(StringComparer.Ordinal);
+        if (slugs.Count == 0)
+        {
+            return result;
+        }
+
+        var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var bySlug = listed.Value.ToDictionary(static w => w.Slug.Value, StringComparer.Ordinal);
+        foreach (var slug in slugs.Select(static s => s.Value).Distinct(StringComparer.Ordinal))
+        {
+            var resolved = await LoadOneActive(bySlug.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
+            if (resolved.IsError)
+            {
+                return resolved.Error;
+            }
+
+            result[slug] = resolved.Value;
+        }
+
+        return result;
+    }
+
+    private async ValueTask<Result<ActiveWorkflowInfo>> LoadOneActive(WorkflowRecord? wf, CancellationToken cancellationToken)
+    {
+        if (wf is null || wf.ActiveRevision is not { } active)
+        {
+            return new ActiveWorkflowInfo(wf, Revision: null, SpecHash: null);
+        }
+
+        var rev = await workflows.GetRevision(wf.Id, active, cancellationToken).ConfigureAwait(false);
+        return rev.IsError
+            ? rev.Error
+            : new ActiveWorkflowInfo(wf, rev.Value, GraphJson.Hash(rev.Value.Spec));
+    }
+
+    internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
 }

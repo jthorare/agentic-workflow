@@ -48,7 +48,7 @@ public sealed class WorktreeAddHookTests : IAsyncLifetime
         var made = await WorktreeAdd.Detached("git", _repo.Path, Tree, _head, Token);
 
         Assert.False(File.Exists(Ended), "the add waited for the hook's process");
-        Assert.True(made);
+        Assert.Equal(0, made.Exit);
         Assert.Equal(_head, await TempGitRepo.GitOut(Tree, "rev-parse", "HEAD"));
     }
 
@@ -71,7 +71,7 @@ public sealed class WorktreeAddHookTests : IAsyncLifetime
         var made = await WorktreeAdd.Detached(git.Write(PruneBroke, failures: 1, LeaveProcess), _repo.Path, Tree, _head, Token);
 
         Assert.False(File.Exists(Ended), "the add waited for the process");
-        Assert.True(made);
+        Assert.Equal(0, made.Exit);
         Assert.Equal(2, await git.Adds());   // the second try needs the message of the first
     }
 

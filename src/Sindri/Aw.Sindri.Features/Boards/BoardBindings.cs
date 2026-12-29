@@ -159,61 +159,20 @@ internal sealed partial class BoardBindings(
 
         var actionName = NormalizedAction(r.Event, request.Binding.ActionName);
         var candidate = new BoardBindingRow(
-            previewId, r.Board.Id, r.Column, r.Event, actionName, request.Binding.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo,
+            previewId, r.Board.Id, r.Column, r.Event, actionName, r.Filter ?? request.Binding.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo,
             request.Binding.InputMap, r.OutcomeDestination, Paused: false, Disabled: false, Revision: 1, clock.GetUtcNow())
         {
             Skills = r.Skills,
             OutcomeRoutes = r.OutcomeRoutes,
+            Guidance = r.Guidance,
+            Workflows = r.Workflows,
         };
         var transition = new BoardBindingTransition(request.SampleCard.Id, request.SampleCard.Version, r.Event, request.FromColumn, request.ToColumn ?? request.SampleCard.Column, request.ActionName ?? actionName);
         var decision = BoardBindingRules.Evaluate(candidate, request.SampleCard, r.Board, transition, new BoardBindingWorkflowState(r.ActiveRevision, r.SpecHash));
         return new PreviewBoardBindingResponse(decision.ShouldDispatch, decision.Code, decision.Reason, r.ActiveRevision, r.SpecHash, r.Board.Repo, decision.MappedInputs);
     }
 
-    /// <summary>Loads active workflow revisions for <paramref name="slugs"/> in one list query plus one revision query per distinct matching workflow; propagates store errors.</summary>
-    internal async ValueTask<Result<Dictionary<string, ActiveWorkflowInfo>>> LoadActiveWorkflows(IReadOnlyCollection<WorkflowSlug> slugs, CancellationToken cancellationToken)
-    {
-        var result = new Dictionary<string, ActiveWorkflowInfo>(StringComparer.Ordinal);
-        if (slugs.Count == 0)
-        {
-            return result;
-        }
-
-        var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
-        {
-            return listed.Error;
-        }
-
-        var bySlug = listed.Value.ToDictionary(static w => w.Slug.Value, StringComparer.Ordinal);
-        foreach (var slug in slugs.Select(static s => s.Value).Distinct(StringComparer.Ordinal))
-        {
-            var resolved = await LoadOneActive(bySlug.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
-            if (resolved.IsError)
-            {
-                return resolved.Error;
-            }
-
-            result[slug] = resolved.Value;
-        }
-
-        return result;
-    }
-
     internal static Error NotRunning() => SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
-
-    private async ValueTask<Result<ActiveWorkflowInfo>> LoadOneActive(WorkflowRecord? wf, CancellationToken cancellationToken)
-    {
-        if (wf is null || wf.ActiveRevision is not { } active)
-        {
-            return new ActiveWorkflowInfo(wf, Revision: null, SpecHash: null);
-        }
-
-        var rev = await workflows.GetRevision(wf.Id, active, cancellationToken).ConfigureAwait(false);
-        return rev.IsError
-            ? rev.Error
-            : new ActiveWorkflowInfo(wf, rev.Value, GraphJson.Hash(rev.Value.Spec));
-    }
 
     private async ValueTask<Result<BoardBindingResponse>> WriteSaved(SaveBoardBindingRequest request, ResolvedBinding r, LeaseGrant grant, CancellationToken cancellationToken)
     {
@@ -230,20 +189,13 @@ internal sealed partial class BoardBindings(
             return circle;
         }
 
-        // why: an older build reads only one of the two kinds, so a rule never turns into the other
-        if (existing.Value is { } prior && (prior.Skills is null) != (r.Skills is null))
+        if (Clash(existing.Value, id, r) is { } clash)
         {
-            return SindriErrors.InvalidInput.With($"the rule {id.Value} holds a column's skills; nothing was saved (fix: leave the id out, or remove that rule first)");
+            return clash;
         }
 
         var nextRev = (existing.Value?.Revision ?? 0) + 1;
-        var saved = new BoardBindingSaved(
-            id, r.Board.Id, r.Column, r.Event, NormalizedAction(r.Event, request.ActionName),
-            request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev)
-        {
-            Skills = r.Skills,
-            OutcomeRoutes = r.OutcomeRoutes,
-        };
+        var saved = Saved(request, r, id, nextRev);
         var entry = Events.Entry(SavedType(saved), saved, RevisionKey(id, nextRev));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
@@ -256,6 +208,28 @@ internal sealed partial class BoardBindings(
             : new BoardBindingResponse(Row(saved, existing.Value, entry.Envelope.OccurredAt), appended.Value.Sequence);
     }
 
+    private static BoardBindingSaved Saved(SaveBoardBindingRequest request, ResolvedBinding r, BoardBindingId id, long nextRev) => new(
+        id, r.Board.Id, r.Column, r.Event, NormalizedAction(r.Event, request.ActionName),
+        r.Filter ?? request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev)
+    {
+        Skills = r.Skills,
+        OutcomeRoutes = r.OutcomeRoutes,
+        Guidance = r.Guidance,
+        Workflows = r.Workflows,
+    };
+
+    private static Error? Clash(BoardBindingRow? existing, BoardBindingId id, ResolvedBinding r)
+    {
+        // why: an older build reads only one of the two kinds, so a rule never turns into the other
+        if (existing is not null && (existing.Skills is null) != (r.Skills is null))
+        {
+            return SindriErrors.InvalidInput.With($"the rule {id.Value} holds a column's skills; nothing was saved (fix: leave the id out, or remove that rule first)");
+        }
+
+        // why: the rule's other parts were read before, so a change since then must not be written over
+        return r.Read is { } read && read != (existing?.Revision ?? 0) ? Conflict(id, read + 1) : null;
+    }
+
     private static BoardBindingRow Row(BoardBindingSaved saved, BoardBindingRow? before, DateTimeOffset at) => new(
         saved.Id, saved.Board, saved.Column, saved.Event, saved.ActionName, saved.Filter, saved.Workflow, saved.WorkflowRevision,
         saved.SpecHash, saved.Repo, saved.InputMap, saved.OutcomeDestination,
@@ -263,6 +237,8 @@ internal sealed partial class BoardBindings(
     {
         Skills = saved.Skills,
         OutcomeRoutes = saved.OutcomeRoutes,
+        Guidance = saved.Guidance,
+        Workflows = saved.Workflows,
     };
 
     private static string SavedType(BoardBindingSaved saved) => saved.Skills is null ? EventTypes.BoardBindingSaved : EventTypes.BoardColumnRuleSaved;
@@ -278,13 +254,15 @@ internal sealed partial class BoardBindings(
     private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills)
     {
         internal IReadOnlyDictionary<string, string>? OutcomeRoutes { get; init; }
+        public string? Guidance { get; init; }
+        public IReadOnlyList<WorkflowSlug>? Workflows { get; init; }
+        public BoardBindingFilter? Filter { get; init; }
+        public long? Read { get; init; }
 
         // why: a caller that doesn't know the routes, such as an older one, must not take them away; an empty map does
         internal ResolvedBinding Over(BoardBindingRow? before) =>
-            this with { OutcomeRoutes = Skills is not null && (OutcomeRoutes ?? before?.OutcomeRoutes) is { Count: > 0 } routes ? routes : null };
+            this with { OutcomeRoutes = Skills is not null && (OutcomeRoutes ?? InUse(before)?.OutcomeRoutes) is { Count: > 0 } routes ? routes : null };
 
         internal IReadOnlyList<string> Destinations => ColumnOutcomes.Destinations(OutcomeDestination, OutcomeRoutes);
     }
-
-    internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
 }

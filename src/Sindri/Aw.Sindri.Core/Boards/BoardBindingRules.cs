@@ -244,6 +244,20 @@ public static class BoardBindingRules
             : null;
     }
 
+    /// <summary>Whether <paramref name="rule"/> is a column's own rule, is on, and holds for a card that stands in its column.</summary>
+    /// <param name="rule">The rule.</param>
+    /// <param name="card">The card.</param>
+    /// <returns>True when it does.</returns>
+    public static bool HoldsFor(BoardBindingRow rule, BoardCardRow card)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        ArgumentNullException.ThrowIfNull(card);
+        return rule is { Skills: not null, Paused: false, Disabled: false }
+            && string.Equals(rule.Event, EventEnter, StringComparison.Ordinal)
+            && string.Equals(rule.Column, card.Column, StringComparison.OrdinalIgnoreCase)
+            && (rule.Filter is not { } filter || MatchesFilter(filter, card));
+    }
+
     private static bool MatchesFilter(BoardBindingFilter filter, BoardCardRow card) =>
         MatchesFilterFlags(filter, card) && MatchesFilterText(filter, card);
 

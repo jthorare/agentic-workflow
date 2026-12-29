@@ -107,7 +107,7 @@ internal sealed partial class BoardHubViewModel
                 return;
             }
 
-            SettingsStatus = $"Bound {slug} to {column} ({DraftTrigger.ToLowerInvariant()}).";
+            SettingsStatus = $"Bound {slug} to {column} ({DraftTrigger.ToLowerInvariant()})." + BothRun(column, eventKind);
             DraftWorkflowSlug = string.Empty;
             SelectedWorkflowSlug = null;
             await LoadBoardBindingsAsync(url, boardId, _asked, cancellationToken).ConfigureAwait(true);
@@ -190,11 +190,8 @@ internal sealed partial class BoardHubViewModel
         return Task.CompletedTask;
     }
 
-    private async Task LoadBoardBindingsAsync(Uri url, string boardId, int asked, CancellationToken cancellationToken)
-    {
-        var listed = await _api.ListBoardBindings(url, boardId, cancellationToken).ConfigureAwait(true);
-        ApplyLoadedBindings(boardId, asked, listed);
-    }
+    private Task LoadBoardBindingsAsync(Uri url, string boardId, int asked, CancellationToken cancellationToken) =>
+        TakeBindingsAsync(url, boardId, asked, _api.ListBoardBindings(url, boardId, cancellationToken), cancellationToken);
 
     private void ApplyLoadedBindings(string boardId, int asked, Result<BoardBindingsListView> listed)
     {
@@ -214,7 +211,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         _bound = asked;
-        var rows = listed.Value.Bindings ?? [];
+        var rows = AllRules(listed.Value);
         _bindingsCache[boardId] = rows;
         BoardAutoMove = listed.Value.AutoMove;
         _circles = listed.Value.Circles ?? [];
@@ -235,7 +232,8 @@ internal sealed partial class BoardHubViewModel
 
     private void ApplyBindings(IReadOnlyList<BoardBindingRowView> rows)
     {
-        if (rows.Count == _rawBindings.Count && rows.Zip(_rawBindings).All(static p => Same(p.First, p.Second)))
+        rows = TakeSkillRules(rows);
+        if (rows.Count == _rawBindings.Count && rows.Zip(_rawBindings).All(static p => p.First.Same(p.Second)))
         {
             return;
         }
@@ -248,14 +246,12 @@ internal sealed partial class BoardHubViewModel
         Changed(nameof(HasBindings), nameof(ShowsNoBindings), nameof(ActiveBindingsCount), nameof(WorkflowsButtonText));
     }
 
-    // InputMap is a dictionary, which records compare by reference; a changed one comes with a new Revision
-    private static bool Same(BoardBindingRowView a, BoardBindingRowView b) => (a with { InputMap = null }) == (b with { InputMap = null });
-
     private void ApplyColumnBadges()
     {
         foreach (var col in Columns)
         {
             col.SetWorkflowBadges(_rawBindings);
+            col.Skill.Workflows = RunsOnEnter(col.Key);
         }
     }
 
@@ -285,7 +281,7 @@ internal sealed partial class BoardHubViewModel
         _circles = [];
         IsArchiveConfirming = false;
         BoardAutoMove = false;
-        _rawBindings = [];
+        _rawBindings = TakeSkillRules([]);
         Bindings.Clear();
         OutcomeColumnChoices.Clear();
         OutcomeColumnChoices.Add(Labels.BoardSettingsNoOutcome);

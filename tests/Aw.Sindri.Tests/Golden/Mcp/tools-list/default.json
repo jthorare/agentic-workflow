@@ -1423,6 +1423,13 @@
             }
           }
         },
+        "workflows": {
+          "type": "array",
+          "description": "Slugs of active workflows the column offers its card's agent, 20 at most; for a column's own rule, so without 'workflow'. Left out, the list stays; empty, it is cleared. The column's guidance is written by a person only.",
+          "items": {
+            "type": "string"
+          }
+        },
         "actionName": {
           "type": "string",
           "description": "Required action name when event is 'action'"

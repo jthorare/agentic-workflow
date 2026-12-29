@@ -1,4 +1,5 @@
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
 
 namespace Aw.CodeIndex.Core.Ports;
@@ -92,10 +93,11 @@ public interface IIndexBuild : IAsyncDisposable
     public ValueTask<Result<IReadOnlySet<string>>> FilesWithoutBodiesOrVectors(CancellationToken cancellationToken);
 
     /// <summary>The symbols still to embed, with their stored text (class-like symbols included).</summary>
+    /// <param name="after">Only symbols past this one, or null for the start.</param>
     /// <param name="limit">At most this many.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The candidates, in a stable order.</returns>
-    public ValueTask<Result<IReadOnlyList<EmbedCandidate>>> EmbedCandidates(int limit, CancellationToken cancellationToken);
+    /// <returns>The candidates, in ref order.</returns>
+    public ValueTask<Result<IReadOnlyList<EmbedCandidate>>> EmbedCandidates(SymbolRef? after, int limit, CancellationToken cancellationToken);
 
     /// <summary>Stores vectors and drops the stored body of each embedded symbol.</summary>
     /// <param name="vectors">The vectors.</param>

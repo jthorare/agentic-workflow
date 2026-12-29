@@ -60,4 +60,16 @@ public interface IIndexReader : IAsyncDisposable
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The embedded symbols by path then line; a path with none contributes nothing.</returns>
     public ValueTask<Result<IReadOnlyList<SymbolVector>>> SymbolVectors(IReadOnlyList<string> paths, string model, CancellationToken cancellationToken);
+
+    /// <summary>The symbols still to embed, with their stored text (class-like symbols included).</summary>
+    /// <param name="after">Only symbols past this one, or null for the start.</param>
+    /// <param name="limit">At most this many.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The candidates, in ref order.</returns>
+    public ValueTask<Result<IReadOnlyList<EmbedCandidate>>> EmbedCandidates(SymbolRef? after, int limit, CancellationToken cancellationToken);
+
+    /// <summary>How many symbols have a vector and how many should.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The counts.</returns>
+    public ValueTask<Result<EmbeddingProgress>> CountEmbeddings(CancellationToken cancellationToken);
 }

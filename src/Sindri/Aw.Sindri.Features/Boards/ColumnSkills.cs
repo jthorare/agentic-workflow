@@ -85,17 +85,17 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
         }
 
         var line = await skillLine.Of(card, skill, cancellationToken).ConfigureAwait(false);
-        return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, line.Value + Ask(skill)));
+        return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, line.Value + Ask(skill.Skill, skill.Outcomes)));
     }
 
-    private static string Ask(ColumnSkill skill)
+    internal static string Ask(string skill, IReadOnlyList<string>? outcomes = null)
     {
-        var words = skill.Outcomes is { Count: > 0 } given ? given : ["done", "blocked", "needs-answer"];
+        var words = outcomes is { Count: > 0 } given ? given : ["done", "blocked", "needs-answer"];
         var choices = words.Count == 1 ? words[0] : $"{string.Join(", ", words.SkipLast(1))} or {words[^1]}";
-        return $" When this skill has ended, call board_card_finish with skill {skill.Skill} and outcome {choices}.";
+        return $" When this skill has ended, call board_card_finish with skill {skill} and outcome {choices}.";
     }
 
-    // a line that was kept and not typed: dropped when the card moved on, else the same line again
+    // a line that was kept and not typed: dropped when the card or the rule moved on, else the line as the rule reads now
     private async ValueTask<Result<NewCardWake?>> Waiting(BoardCardDetail card, ColumnSkill skill, CardWake known, CancellationToken cancellationToken)
     {
         var dropped = await lines.Dropped(card, known, cancellationToken).ConfigureAwait(false);
@@ -104,7 +104,8 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
             return dropped.IsError ? dropped.Error : Results.Success<NewCardWake?>(value: null);
         }
 
-        return New(card, skill, known.Request, (known.Hash, known.Payload));
+        var current = await lines.Current(card, known, cancellationToken).ConfigureAwait(false);
+        return current.IsError || current.Value is not { } now ? (current.IsError ? current.Error : Results.Success<NewCardWake?>(value: null)) : New(card, skill, now.Request, (now.Hash, now.Payload));
     }
 
     // why: the hash of a column's message is the stay in the column it was sent for
