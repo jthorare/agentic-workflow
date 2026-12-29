@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:Aw.Sindri.Ui.Phone.SessionPage"
+             x:Class="Aw.Sindri.Ui.Phone.Views.SessionPageView"
+             x:DataType="s:SessionTab">
+  <!-- One agent's session: the chat, and its terminal one tap away or beside it. -->
+  <DockPanel>
+    <WrapPanel DockPanel.Dock="Top" HorizontalAlignment="Right" Margin="{DynamicResource Space.XS.Thickness}" IsVisible="{Binding ShowsSwitch}">
+      <Button Classes="phone small" Content="Terminal" Command="{Binding OpenTerminal}" IsVisible="{Binding OffersTerminal}" />
+      <Button Classes="phone small" Content="Chat" AutomationProperties.Name="Back to the chat" Command="{Binding Back}" IsVisible="{Binding OffersChat}" />
+    </WrapPanel>
+    <TextBlock DockPanel.Dock="Top" Classes="phone-caption" Margin="{DynamicResource Space.SM.Thickness}" Text="{Binding Line}" TextWrapping="Wrap"
+               IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+    <UniformGrid Rows="1" ClipToBounds="True">
+      <ContentControl x:Name="Chat" DataContext="{Binding Chat}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                      IsVisible="{Binding $parent[UserControl].((s:SessionTab)DataContext).ShowsChat, FallbackValue=False}" />
+      <ContentControl x:Name="Terminal" Content="{Binding Screen}" Margin="{DynamicResource Space.XS.Thickness}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                      IsVisible="{Binding ShowsTerminal}" />
+    </UniformGrid>
+  </DockPanel>
+</UserControl>

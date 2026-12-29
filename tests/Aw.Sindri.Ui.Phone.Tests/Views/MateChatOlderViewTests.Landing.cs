@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
-using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 
@@ -108,7 +108,7 @@ public sealed partial class MateChatOlderViewTests
         var computer = new Computer(80) { Fails = 1 };
         var (window, chat) = Show(Closed, computer);
         ToTop(window);
-        Assert.Equal(MateChatWords.OlderFailed, chat.OlderNote);
+        Assert.Equal(ChatWords.OlderFailed, chat.OlderNote);
 
         Fingers.Draw(window);
         window.MouseWheel(Fingers.Middle(window, Scroll(window)), new Vector(0, 1));

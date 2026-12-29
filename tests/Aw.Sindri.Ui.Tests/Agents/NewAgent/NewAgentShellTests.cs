@@ -47,7 +47,7 @@ public sealed class NewAgentShellTests
     [Fact]
     public Task The_form_offers_what_Sindri_says_this_computer_may_use() => UiThread.Run(async () =>
     {
-        _server.LastStartAnswer = new(Repo: null, Agent: null) { Agents = [new("claude-code")] };
+        _server.LastStartAnswer = new(Repo: null, Agent: null) { Agents = [new("claude-code", "Claude Code", Installed: true, SignedIn: true)] };
         var shell = await OnAgents();
 
         await shell.OpenNewAgent(Token);

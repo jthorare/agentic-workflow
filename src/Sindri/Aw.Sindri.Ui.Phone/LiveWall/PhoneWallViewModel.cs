@@ -29,6 +29,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private string? _selected;
     private string? _first;   // the leftmost shown session: a row that leaves before it doesn't move the panes
     private readonly TimeProvider _clock;
+    private readonly Action<string, WallTarget>? _chat;
     private CancellationTokenSource? _reading;
     private string _pilled = string.Empty;
     private int _columns = 1;
@@ -38,17 +39,19 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     /// <summary>The wall of the connected computer.</summary>
     /// <param name="context">What a tab of that computer gets.</param>
+    /// <param name="chat">Puts the chat with a session over the tabs, under its name; null for a wall that offers none.</param>
     /// <returns>The wall.</returns>
-    internal static PhoneWallViewModel For(PhoneTabContext context) => new(
-        token => context.Api.Sessions(context.Address(), new SessionQuery(), token), PhoneTerminal.For(context), context.Clock);
+    internal static PhoneWallViewModel For(PhoneTabContext context, Action<string, WallTarget>? chat = null) => new(
+        token => context.Api.Sessions(context.Address(), new SessionQuery(), token), PhoneTerminal.For(context), context.Clock, chat);
 
     /// <summary>A wall over one computer's sessions.</summary>
     /// <param name="list">Reads the live sessions.</param>
     /// <param name="open">Opens a terminal of one session.</param>
     /// <param name="clock">Times the reads while the tab is up.</param>
-    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open, TimeProvider? clock = null)
+    /// <param name="chat">Puts the chat with a session over the tabs, under its name; null for a wall that offers none.</param>
+    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open, TimeProvider? clock = null, Action<string, WallTarget>? chat = null)
     {
-        (_list, _open, _clock) = (list, open, clock ?? TimeProvider.System);
+        (_list, _open, _clock, _chat) = (list, open, clock ?? TimeProvider.System, chat);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
     }
 
@@ -62,7 +65,16 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     public ObservableCollection<WallPane> Panes { get; } = [];
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
-    public string Message { get; private set => Set(ref field, value); } = string.Empty;
+    public string Message
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(OffersStart));
+            OnChanged(nameof(OffersPlus));
+        }
+    } = string.Empty;
 
     /// <inheritdoc />
     public void Shown(bool on)
@@ -169,6 +181,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             return;
         }
 
+        FollowStarted(read.Value.Sessions);
         _sessions = KeepingEnded(read.Value.Sessions);
         Message = _sessions.Count == 0 ? NoSessions : string.Empty;
         if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))

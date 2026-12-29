@@ -116,12 +116,9 @@ internal sealed partial class BoardView : UserControl
 
     private void OnCardPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is Control source && source.FindAncestorOfType<Button>() is not null)
-        {
-            return;
-        }
-
-        if (Card(sender) is not { } card)
+        // why: a press in the card's menu or flyout reaches the card too; only one drawn inside the card opens it
+        if (sender is not Visual host || e.Source is not Control source || (source != host && !host.IsVisualAncestorOf(source))
+            || source.FindAncestorOfType<Button>() is not null || Card(sender) is not { } card)
         {
             return;
         }
@@ -275,7 +272,15 @@ internal sealed partial class BoardView : UserControl
     {
         if (Card(sender) is { } card)
         {
-            _ = await card.OpenLink(CancellationToken.None).ConfigureAwait(true);
+            _ = await card.OpenCornerLink(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnOpenIssue(object? sender, RoutedEventArgs e)
+    {
+        if (Card(sender) is { } card)
+        {
+            _ = await card.OpenIssue(CancellationToken.None).ConfigureAwait(true);
         }
     }
 #pragma warning restore MA0155

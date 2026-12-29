@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Chat;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
 
@@ -107,5 +107,5 @@ public sealed class MateTailTests
 
     private static IEnumerable<object> Numbers(int from, int to) => Enumerable.Range(from, to - from + 1).Cast<object>();
 
-    private MateTail Tail() => new(_lines, () => _follows, 30);
+    private ChatTail Tail() => new(_lines, () => _follows, 30);
 }
