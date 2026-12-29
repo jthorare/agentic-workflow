@@ -34,7 +34,8 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private readonly TimeProvider _clock;
     private readonly Action<string, WallTarget>? _chat;
     private CancellationTokenSource? _reading;
-    private int _asked;   // counts the reads, so that only the newest one's answer counts
+    private int _asked;   // numbers the reads in the order they were asked
+    private int _answered;   // the number of the read that answered last: an answer to an earlier one is too late
     private readonly ObservableCollection<WallPill> _pills = [];
     private int _columns = 1;
     private bool _shown;
@@ -173,7 +174,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     /// <summary>
     /// Reads the sessions again. A failed read keeps what shows; one that fails while the wall is off the screen says nothing, and nor does one that
-    /// a newer read overtook.
+    /// ends after a newer read has answered.
     /// </summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>When the list is in.</returns>
@@ -181,10 +182,12 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     {
         var asked = ++_asked;
         var read = await _list(cancellationToken).ConfigureAwait(true);
-        if (asked != _asked)
+        if (asked < _answered)
         {
             return;
         }
+
+        _answered = asked;
 
         if (read.IsError)
         {
