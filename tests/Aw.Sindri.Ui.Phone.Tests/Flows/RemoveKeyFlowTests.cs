@@ -176,7 +176,7 @@ public sealed class RemoveKeyFlowTests
     });
 
     [Fact]
-    public void A_full_disk_after_a_host_edit_that_was_not_saved_does_not_stop_the_removal() => _rig.Run(async () =>
+    public void A_host_edit_that_was_not_saved_stops_the_removal_on_a_full_disk_and_says_so() => _rig.Run(async () =>
     {
         await _rig.Known(PhoneRig.Studio);
         _rig.Store.Full = true;
@@ -190,8 +190,8 @@ public sealed class RemoveKeyFlowTests
 
         await _rig.On<RemoveComputerViewModel>().Remove.Run();
 
-        Assert.DoesNotContain("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
-        Assert.True(_rig.On<ComputersViewModel>().IsEmpty);
+        Stays(_rig.On<RemoveComputerViewModel>(), "couldn't save");
+        Assert.Contains("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
     });
 
     [Fact]
