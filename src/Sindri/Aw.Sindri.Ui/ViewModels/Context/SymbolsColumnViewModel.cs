@@ -151,7 +151,7 @@ internal sealed class SymbolsColumnViewModel
         return Labels.ContextSymbolsCell([.. file.Symbols.Take(NamesShown).Select(static s => s.Name)], Math.Max(0, file.Symbols.Count - NamesShown));
     }
 
-    // Why only C# files get names, with the fix for each reason (#3862): the profile turned the graph off, or the graph did not build; null when the graph is on and up.
+    // Why only parsed files get names, with the fix for each reason (#3862): the profile turned the graph off, or the graph did not build; null when the graph is on and up.
     private static string? GraphWhy(string? reason) => reason switch
     {
         "graph-off" => Labels.ContextSymbolsGraphOff,
