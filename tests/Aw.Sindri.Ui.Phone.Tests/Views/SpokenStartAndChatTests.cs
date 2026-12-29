@@ -83,6 +83,31 @@ public sealed class SpokenStartAndChatTests
         return Task.CompletedTask;
     });
 
+    // why: VoiceOver stays on a control, and a row that is made anew takes its place away
+    [Fact]
+    public Task A_tap_on_a_row_and_a_pick_keep_the_same_buttons() => OnUi(() =>
+    {
+        var (window, _, home) = Open("9-start");
+        var form = Assert.IsType<StartViewModel>(home.Sheet!.Model);
+        Button[] Buttons() => [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.DataContext is StartRow or StartChoice)];
+
+        form.Rows[0].Toggle.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+        var before = Buttons();
+        form.Repos[1].Open.Execute(parameter: null);
+        form.Reload.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+        form.Rows[0].Toggle.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+
+        var after = Buttons();
+        Assert.Equal(before.Length, after.Length);
+        Assert.All(before.Zip(after), static pair => Assert.Same(pair.First, pair.Second));
+        Assert.Contains(form.Repos[1].Label + ", selected", after.Select(Name));
+        window.Close();
+        return Task.CompletedTask;
+    });
+
     [Theory]
     [InlineData(true, 1, "Codex isn't signed in on the computer.")]
     [InlineData(false, 2, StartWords.NotOnboarded)]
