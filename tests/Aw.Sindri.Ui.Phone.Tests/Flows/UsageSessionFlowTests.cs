@@ -231,6 +231,7 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         Assert.Equal("Retry: Codex stopped at its usage limit", Assert.Single(_tab.Stops).Title);
         Assert.True(_tab.IsLoading);
+        Assert.True(_tab.ShowsProviders);
         held.SetResult();
         await load;
         Assert.False(_tab.IsLoading);
