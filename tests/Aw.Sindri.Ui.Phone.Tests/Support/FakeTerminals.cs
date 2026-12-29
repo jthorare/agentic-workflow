@@ -55,6 +55,9 @@ internal sealed class FakeTerminals : ITerminalConnector
         /// <summary>Gets or sets a value indicating whether a send fails, as on a socket that is no longer open.</summary>
         internal bool Refuses { get; set; }
 
+        /// <summary>Gets or sets a value indicating whether a send is canceled, as one in flight when the socket is aborted.</summary>
+        internal bool Aborts { get; set; }
+
         internal void Say(string message) => _ = _messages.Writer.TryWrite(message);
 
         /// <summary>The computer closes the socket with a code, after what it has said.</summary>
@@ -76,6 +79,11 @@ internal sealed class FakeTerminals : ITerminalConnector
 
         public Task<bool> Send(string json, CancellationToken cancellationToken)
         {
+            if (Aborts)
+            {
+                return Task.FromException<bool>(new OperationCanceledException("the socket was aborted"));
+            }
+
             if (!Refuses)
             {
                 _owner.Sent.Add(json);

@@ -188,6 +188,23 @@ public sealed partial class PhoneTerminalTypingTests
         window.Close();
     });
 
+    // why: a send in flight when the socket is aborted is canceled, and the view is still open
+    [Fact]
+    public Task A_key_whose_send_is_canceled_while_the_view_is_open_is_said() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+        link.Aborts = true;
+
+        window.KeyTextInput("q");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains(NotSent, Words(terminal), StringComparer.Ordinal);
+        Assert.Empty(_terminals.Sent);
+        window.Close();
+    });
+
     [Fact]
     public Task A_tap_on_the_terminal_takes_the_words_of_a_lost_key_away() => OnUi(async () =>
     {
