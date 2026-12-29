@@ -1014,3 +1014,5 @@ static readonly Aw.Sindri.Core.SindriErrors.StandingTextStale -> Aw.Kernel.Error
 Aw.Sindri.Core.Launches.IClaudeLimits
 Aw.Sindri.Core.Launches.IClaudeLimits.LimitedAt(Aw.Sindri.Core.Ids.SessionId session) -> System.DateTimeOffset?
 Aw.Sindri.Core.Launches.LaunchFacts.WithOneOffLimits(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.SessionRow!>! rows, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.ObservedSession!>! sessions) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.SessionRow!>!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
