@@ -150,10 +150,10 @@ internal sealed partial class BoardColumnViewModel : ObservableObject
     /// <summary>The column's accessible name: "In Review, 3 cards".</summary>
     public string AccessibleName { get; private set => Set(ref field, value); } = string.Empty;
 
-#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The line of a column with no card.</summary>
-    public string EmptyText => Labels.BoardColumnEmpty;
+    public string EmptyText { get; private set => Set(ref field, value); } = Labels.BoardColumnEmpty;
 
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The "+ Add card" button text.</summary>
     public string AddCardText => Labels.BoardAddCard;
 
@@ -243,7 +243,13 @@ internal sealed partial class BoardColumnViewModel : ObservableObject
     {
         Patch.To(Cards, [.. _all.Where(c => (!leftBehindOnly || c.IsLeftBehind) && c.MatchesFilter(searchQuery))]);
         IsEmpty = Cards.Count == 0;
-        CountText = Cards.Count.ToString(CultureInfo.InvariantCulture);
-        AccessibleName = Labels.BoardColumnName(Name, Cards.Count);
+        var filtered = !string.IsNullOrWhiteSpace(searchQuery) && Cards.Count < _all.Count;
+        CountText = filtered
+            ? Labels.BoardColumnFilteredCount(Cards.Count, _all.Count)
+            : Cards.Count.ToString(CultureInfo.InvariantCulture);
+        AccessibleName = filtered
+            ? Labels.BoardColumnFilteredName(Name, Cards.Count, _all.Count)
+            : Labels.BoardColumnName(Name, Cards.Count);
+        EmptyText = filtered && IsEmpty ? Labels.BoardColumnNoMatch : Labels.BoardColumnEmpty;
     }
 }

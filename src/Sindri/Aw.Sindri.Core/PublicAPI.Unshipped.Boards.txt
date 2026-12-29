@@ -1191,6 +1191,8 @@ Aw.Sindri.Core.Boards.CardAgentTold.Provider.get -> string?
 Aw.Sindri.Core.Boards.CardAgentTold.Provider.init -> void
 static Aw.Sindri.Core.Launch.LaunchSessionName.Ref(Aw.Sindri.Core.Launch.AgentId provider, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 static Aw.Sindri.Core.Launch.LaunchSessionName.Ref(string! provider, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Launches.LaunchLimitText
+static Aw.Sindri.Core.Launches.LaunchLimitText.IsProxyLimit(string? tail) -> bool
 Aw.Sindri.Core.Boards.NewCardWake.Model.get -> string?
 Aw.Sindri.Core.Boards.NewCardWake.Model.init -> void
 Aw.Sindri.Core.Events.ItemOpenRequested.Model.get -> string?
