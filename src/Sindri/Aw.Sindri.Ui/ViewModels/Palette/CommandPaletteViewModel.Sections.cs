@@ -90,8 +90,12 @@ internal sealed partial class CommandPaletteViewModel
 
     private static bool NothingFound(IReadOnlyList<PaletteSection> sections) => sections.All(static s => s.Entries.All(static e => e.IsOffer));
 
-    // a button that is not selected is heard by its name all the same
-    private string Unchosen() => string.Concat(Entries.Where(static e => e.IsOffer).Select(static e => ". " + e.Name));
+    // an offer that is not selected is heard by its name all the same, and that Enter does not run it
+    private string Unchosen()
+    {
+        var offers = string.Concat(Entries.Where(e => e.NewCardTitle is not null && e != Selected).Select(static e => ". " + e.Name));
+        return offers.Length == 0 ? string.Empty : offers + ". " + (Selected is null ? Labels.PaletteEnterWaits : Labels.PaletteNotSelected);
+    }
 
     // in a group of its own at the end, so it moves no other row; Filter never selects it by itself
     private IReadOnlyList<PaletteSection> WithAnotherCard(IReadOnlyList<PaletteSection> sections, string query)

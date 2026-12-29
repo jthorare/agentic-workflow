@@ -45,10 +45,11 @@ internal sealed partial class CommandPaletteViewModel
             return sections;
         }
 
-        return [.. sections, new(Labels.PaletteAddHeading, [PaletteEntry.ForIssueCard(board, issue.Name, issue.Link, unchosen: AgentsUnknown || SearchFailed(query))])];
+        return [.. sections, new(Labels.PaletteAddHeading, [PaletteEntry.ForIssueCard(board, issue.Name, issue.Link, unchosen: Unsure(query))])];
     }
 
-    private bool SearchFailed(string query) => Kept(query)?.Failed.Count > 0;
+    // a source failed, or the agents are still read; a link can't name an agent, so it does not wait for them
+    private bool Unsure(string query) => _agentsFailed || Kept(query)?.Failed.Count > 0 || (_agentsReading && !IsLink(query));
 
     // a card or a found pull request already stands for the number
     private bool Taken(TypedIssue issue, string query) =>
