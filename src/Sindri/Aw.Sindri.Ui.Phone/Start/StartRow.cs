@@ -34,8 +34,14 @@ internal sealed class StartRow(string name, PhoneCommand toggle) : ObservableObj
         get;
         private set
         {
-            Set(ref field, value);
-            OnChanged(nameof(Spoken));
+            if (field != value)
+            {
+                field = value;
+
+                // why: the name first, so that VoiceOver has it before the list comes
+                OnChanged(nameof(Spoken));
+                OnChanged(nameof(IsOpen));
+            }
         }
     }
 
