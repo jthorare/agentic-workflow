@@ -22,7 +22,7 @@ public sealed class FewerWaitsTests : IDisposable
     private readonly CannedSindri _sindri = new();
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly HttpClient _http;
-    private readonly ISindriApi _api;
+    private readonly SindriApiClient _api;
 
     public FewerWaitsTests()
     {
