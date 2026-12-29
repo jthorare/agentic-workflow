@@ -84,6 +84,9 @@ internal static class PhoneLabels
 
     internal static string StillReconnecting(string name, string why) => $"Reconnecting to {name}: {why}";
 
+    internal static string NextTry(string said, int seconds) =>
+        seconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"{said}. Next try in {seconds} s") : $"{said}. Trying now";
+
     internal static string Lost(string? detail) => string.IsNullOrEmpty(detail) ? LostConnection : $"Lost the connection: {detail}";
 
     internal static string Filled(HostParts parts)
