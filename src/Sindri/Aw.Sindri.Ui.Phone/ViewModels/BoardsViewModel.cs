@@ -121,6 +121,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 
         (_board, Problem) = (read.Value.Board, null);
         var before = Shown;
+        AskAgainIfNotSynced();
         Show();
         if (before is not null && ReferenceEquals(before, Shown))
         {

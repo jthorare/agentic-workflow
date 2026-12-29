@@ -14,8 +14,9 @@ internal sealed partial class BoardsViewModel
     private readonly BoardDoors _doors;
     private readonly TimeProvider _clock;
     private readonly CardTaps _taps;
-    private readonly Dictionary<string, Uri?> _pages = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Uri> _pages = new(StringComparer.Ordinal);
     private string? _askedPage;
+    private bool _notSynced;   // the last answer about that page was "not found"
     private int _watch;
 
     /// <summary>Gets the last read of the shown card, for a test to await.</summary>
@@ -115,6 +116,15 @@ internal sealed partial class BoardsViewModel
         }
     }
 
+    // why: a board read can follow the sync that brought the issue. Nothing else is asked for again, so a refusal isn't repeated at every read
+    private void AskAgainIfNotSynced()
+    {
+        if (_notSynced)
+        {
+            (_askedPage, _notSynced) = (null, false);
+        }
+    }
+
     // Only Linear knows the address of its issue. A page that was found stays known. Any other is asked for again when the card is opened again.
     private async Task<Uri?> AskPage(string key)
     {
@@ -123,7 +133,7 @@ internal sealed partial class BoardsViewModel
             return null;
         }
 
-        _askedPage = key;
+        (_askedPage, _notSynced) = (key, false);
         var issue = await _api.LinearIssue(_address(), key, CancellationToken.None).ConfigureAwait(true);
         if (issue.IsError && issue.Error.Kind != ErrorKind.NotFound)
         {
@@ -131,6 +141,18 @@ internal sealed partial class BoardsViewModel
             return null;
         }
 
-        return _pages[key] = issue.IsError ? null : BoardText.HttpsLink(issue.Value.Url);
+        if (issue.IsError)
+        {
+            _notSynced = true;   // why: Sindri says "not found" also for an issue that it hasn't synced yet
+            return null;
+        }
+
+        var page = BoardText.HttpsLink(issue.Value.Url);
+        if (page is not null)
+        {
+            _pages[key] = page;
+        }
+
+        return page;
     }
 }
