@@ -13,7 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
 /// <summary>A waiting reply shows its text and sender and can be taken back; a reply can wait for an agent that can be resumed (#6386).</summary>
 [Trait("Lane", "unit")]
-public sealed class CardReplyTakeBackTests : IDisposable
+public sealed partial class CardReplyTakeBackTests : IDisposable
 {
     private const string Detail = "GET /sindri/board-cards/card_1";
     private const string Reply = "POST /sindri/boards/cards/card_1/reply";
