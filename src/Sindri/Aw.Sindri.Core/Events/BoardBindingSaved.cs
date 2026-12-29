@@ -36,4 +36,12 @@ public sealed record BoardBindingSaved(
     /// <summary>The column's skills, on <c language="text">board.column.rule.saved</c> only.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardColumnSkill>? Skills { get; init; }
+
+    /// <summary>A person's words for the card's agent, on a column's rule only. Only a person writes them (issue 6858).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Guidance { get; init; }
+
+    /// <summary>The workflows the column offers to the card's agent, on a column's rule only.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WorkflowSlug>? Workflows { get; init; }
 }

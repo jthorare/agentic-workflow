@@ -94,6 +94,14 @@ public interface ILaunchFiles
     {
     }
 
+    /// <summary>Removes the brief written for an earlier text and, with a <paramref name="context"/>, writes the one for this text: the prompt hook prints it when the
+    /// prompt is exactly <paramref name="prompt"/>. A brief that can't be written is left out and holds nothing back.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="prompt">The text Sindri types, or the first message.</param>
+    /// <param name="context">The brief, or null for a text that brings none.</param>
+    /// <returns>True when a brief was written.</returns>
+    public bool Brief(LaunchId launch, string prompt, string? context) => false;
+
     /// <summary>Whether a tool call is running in the launch's session: the PreToolUse hook's file, deleted when the call returns or fails and when the turn ends.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>True while the marker exists.</returns>

@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Views;
 
@@ -22,6 +23,12 @@ internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjector
         if (caller.IsError)
         {
             return caller.Error;
+        }
+
+        // why: the agent follows guidance as an instruction, so an agent must not write it (issue 6858)
+        if (request.Guidance is not null && caller.Value.Class is not (CallerClass.Human or CallerClass.RemoteHuman))
+        {
+            return SindriErrors.AuthRefused.With("only a person writes a column's guidance; nothing was saved (fix: propose the words to the owner)");
         }
 
         var checkedSkills = await skills.Check(request, cancellationToken).ConfigureAwait(false);

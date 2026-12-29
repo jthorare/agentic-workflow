@@ -133,7 +133,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         var (say, data, held) = Words(card, message, open.Value, first, scrub);
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
         var (agent, instructions) = brief.Value;
-        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, Chosen(card, message, agent)), (say, Brief(card, instructions, data), message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
+        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, Chosen(card, message, agent)), (say, Brief(card, instructions, data), message.Request, held, data, message.Hash), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError
             ? sent.Error
             : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = held.Contains(message.Request, StringComparer.Ordinal) };

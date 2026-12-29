@@ -5,7 +5,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>
 /// The shell commands a Step session's hooks run to tell Sindri when its turn ends (the Stop hook touches launches/&lt;launch&gt;.turn-ended; StopFailure touches .turn-failed) and starts (a prompt or a tool call deletes those
 /// files), so a session that ends its turn with no report can be ended as idle and one an API error stopped can be nudged first. A tool call in flight is marked (.tool-running, from PreToolUse until PostToolUse, PostToolUseFailure
-/// or the turn's end), so a long build is never taken for an idle session. A skill block's session also marks each prompt (.prompted) and the owner's own ones (.owner-prompted). The commands never fail the hook, print nothing but the prompt hook's reminder of a standing question, and do nothing outside a launch (no
+/// or the turn's end), so a long build is never taken for an idle session. A skill block's session also marks each prompt (.prompted) and the owner's own ones (.owner-prompted). The commands never fail the hook, print nothing but the prompt hook's reminder of a standing question and the brief of the card's column, and do nothing outside a launch (no
 /// AW_SINDRI_LAUNCH or AW_SINDRI_HOME). Claude Code reads them from its settings file; Codex from the worktree's '.codex/hooks.json' (<see cref="CodexTurnHooks"/>).
 /// </summary>
 internal static class TurnHookCommands
@@ -20,6 +20,8 @@ internal static class TurnHookCommands
     private const string OwnerPrompted = Prefix + LaunchFiles.OwnerPromptedSuffix + "\"";
     private const string SindriLine = Prefix + LaunchFiles.SindriLineSuffix + "\"";
     private const string SindriPrompted = Prefix + LaunchFiles.SindriPromptedSuffix + "\"";
+
+    private const string Brief = Prefix + LaunchFiles.BriefSuffix + "\"";
 
     /// <summary>What every command starts with, so <see cref="CodexTurnHooks"/> knows a file an older Sindri wrote.</summary>
     internal const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
@@ -77,6 +79,11 @@ internal static class TurnHookCommands
     // why: a line Sindri types by itself (a column's skill, issue 6782) is nobody's prompt. It holds no quote or backslash, so the hook's JSON has it as it is
     private const string Sindris = "[ -e " + SindriLine + " ] && line=$(cat " + SindriLine + ") && printf '%s' \"$body\" | grep -qF -e \"\\\"prompt\\\":\\\"$line\\\"\" -e \"\\\"prompt\\\": \\\"$line\\\"\"";
 
+    // why: the brief of the card's column belongs to one text, so both JSON texts are read and the whole prompts compared (issue 6858). Claude Code adds what the hook prints to
+    // the agent's context. Without jq, or with a file that can't be read, it prints nothing.
+    private const string Column = "if [ -r " + Brief + " ] && printf '%s' \"$body\" | jq -e --slurpfile b " + Brief
+        + " '(.prompt | type) == \"string\" and ($b[0].context | type) == \"string\" and .prompt == $b[0].prompt' >/dev/null 2>&1; then jq -r .context " + Brief + " 2>/dev/null; rm -f " + Brief + "; fi";
+
     // The result file still asks the owner: a 'waiting' text, or a report that is not done.
     private const string Asks = "grep -qE '\"waiting\"[[:space:]]*:[[:space:]]*\"[^\"]|\"kind\"[[:space:]]*:[[:space:]]*\"(waiting|blocked|ready_local)\"' \"$AW_RESULT_FILE\" 2>/dev/null";
 
@@ -90,11 +97,12 @@ internal static class TurnHookCommands
 
     /// <summary>A prompt started a turn: the end markers go; a skill block's session also marks the prompt, and one the owner sent is marked as theirs and reminded of a question the result file still asks.</summary>
     /// <param name="markers">True for a skill block's session.</param>
+    /// <param name="column">True for an agent whose card's column may have a brief: Claude Code.</param>
     /// <returns>The command.</returns>
-    internal static string Prompt(bool markers) =>
+    internal static string Prompt(bool markers, bool column = true) =>
         Run(markers
-            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if " + Sindris + "; then rm -f " + SindriLine + "; touch " + SindriPrompted + "; elif ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi"
-            : "rm -f " + Ended + "; rm -f " + Failed);
+            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if " + Sindris + "; then rm -f " + SindriLine + "; touch " + SindriPrompted + "; elif ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi" + (column ? "; " + Column : string.Empty)
+            : "rm -f " + Ended + "; rm -f " + Failed + "; body=$(cat 2>/dev/null || true); " + Column);
 
     /// <summary>
     /// Antigravity's PreInvocation fires before every model call in a turn, not only on user prompt submission.

@@ -39,7 +39,7 @@ internal static class CodexTurnHooks
             ["hooks"] = new JsonObject
             {
                 ["Stop"] = new JsonArray(Hook(TurnHookCommands.Stop)),
-                ["UserPromptSubmit"] = new JsonArray(Hook(TurnHookCommands.Prompt(markers: true))),
+                ["UserPromptSubmit"] = new JsonArray(Hook(TurnHookCommands.Prompt(markers: true, column: false))),
                 ["PreToolUse"] = new JsonArray(Hook(TurnHookCommands.PreTool, ".*")),
                 ["PostToolUse"] = new JsonArray(Hook(TurnHookCommands.PostTool, ".*")),
             },
@@ -108,7 +108,7 @@ internal static class CodexTurnHooks
             var root = File.Exists(hooksPath) && JsonNode.Parse(File.ReadAllBytes(hooksPath)) is JsonObject existing ? existing : [];
             var hooks = root["hooks"] as JsonObject ?? (JsonObject)(root["hooks"] = new JsonObject());
             AppendHook(hooks, "Stop", BuildGroup(TurnHookCommands.Stop));
-            AppendHook(hooks, "UserPromptSubmit", BuildGroup(TurnHookCommands.Prompt(markers: true)));
+            AppendHook(hooks, "UserPromptSubmit", BuildGroup(TurnHookCommands.Prompt(markers: true, column: false)));
             AppendHook(hooks, "PreToolUse", BuildGroup(TurnHookCommands.PreTool, ".*"));
             AppendHook(hooks, "PostToolUse", BuildGroup(TurnHookCommands.PostTool, ".*"));
             OwnerOnly.WriteAtomically(hooksPath, [.. Encoding.UTF8.GetBytes(root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })), .. "\n"u8]);

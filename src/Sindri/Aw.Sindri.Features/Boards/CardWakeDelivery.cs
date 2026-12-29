@@ -1,5 +1,4 @@
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -10,7 +9,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Types a waiting message into the card's agent when its turn has ended (issue 6030). The message is marked before it is typed: after a stop in
 /// between it is uncertain and never typed again. A card with no agent, or whose run asks a question, keeps its messages waiting.
 /// </summary>
-internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null) : ICardWakeDelivery
+internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null, CardBriefing? briefing = null) : ICardWakeDelivery
 {
     public async ValueTask<Result<Unit>> Start(CancellationToken cancellationToken)
     {
@@ -170,12 +169,13 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return silent.IsError ? silent.Error : false;
         }
 
-        var sent = await Send(detail.Card.Id, wake.Request, at).ConfigureAwait(false);
+        var brief = await BriefFor(detail, wake, at.Launch, cancellationToken).ConfigureAwait(false);
+        var sent = await Send(detail.Card.Id, wake.Request, at, brief).ConfigureAwait(false);
         // why: a message with no text typed nothing, so the one behind it goes now
         return sent.IsError ? sent.Error : wake.Payload.Length > 0;
     }
 
-    private async ValueTask<Result<Unit>> Send(BoardCardId card, string request, (LaunchId Launch, DateTimeOffset Turn) at)
+    private async ValueTask<Result<Unit>> Send(BoardCardId card, string request, (LaunchId Launch, DateTimeOffset Turn) at, CardBrief? brief)
     {
         // why: no cancellation from the mark on: a caller that hangs up must not leave a message marked and never typed
         var taken = await ports.Wakes.Next(card, request, CancellationToken.None).ConfigureAwait(false);
@@ -195,7 +195,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         // why: an empty line would press Enter in the agent's terminal, which can answer a question it shows
         return wake.Payload.Length == 0
             ? await ports.Wakes.Settle(wake.Request, proven: true, CancellationToken.None).ConfigureAwait(false)
-            : await Type(wake with { Launch = at.Launch.Value }, at).ConfigureAwait(false);
+            : await Type(wake with { Launch = at.Launch.Value }, at, brief).ConfigureAwait(false);
     }
 
     // the agent that may get this message now, or null: a card with no agent, or one that asks through its run, keeps it
@@ -262,36 +262,5 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
 
         // the message before began no turn that was reported, so only an empty box says that the agent waits for text
         return !turns.Took(launch, turn) || await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false) ? turn : null;
-    }
-
-    // why: no cancellation from here on: a caller that stops must not turn a delivery into an unknown one
-    private async ValueTask<Result<Unit>> Type(CardWake wake, (LaunchId Launch, DateTimeOffset Turn) at)
-    {
-        CardReplySend typed;
-        try
-        {
-            if (CardColumnLines.Is(wake))
-            {
-                ports.Files.SindriTypes(at.Launch, wake.Payload);
-            }
-
-            typed = (await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false)).Sent;
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            // why: the line may be typed or not, so it is uncertain and a person looks; left as being sent it would block the card until a restart
-            var unknown = await ports.Wakes.Settle(wake.Request, proven: false, CancellationToken.None).ConfigureAwait(false);
-            return unknown.IsError ? unknown.Error : SindriErrors.WakeUncertainEarlier.With("Typing a card's message failed (fix: look at the terminal, then release it): " + e.Message);
-        }
-
-        if (typed is CardReplySend.Refused or CardReplySend.Asking)
-        {
-            turns.Refused(at.Launch, clock.GetUtcNow());
-            return await ports.Wakes.Requeue(wake.Request, CancellationToken.None).ConfigureAwait(false);
-        }
-
-        turns.Sent(at.Launch, at.Turn, clock.GetUtcNow());
-        var settled = await ports.Wakes.Settle(wake.Request, proven: typed == CardReplySend.Sent, CancellationToken.None).ConfigureAwait(false);
-        return settled.IsError || typed != CardReplySend.Sent ? settled : await RecordDelivered(CancellationToken.None).ConfigureAwait(false);
     }
 }
