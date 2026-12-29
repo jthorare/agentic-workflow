@@ -143,6 +143,9 @@ internal sealed class HomeViewModel : ObservableObject
     /// <summary>Gets the banner, or null while the link is up.</summary>
     public string? Banner => _banner.Words(Name);
 
+    /// <summary>Gets when the next try is, or null. Apart from the banner's words, so that a screen reader is not told each second.</summary>
+    public string? NextTry { get; }
+
     /// <summary>Gets the banner's colour.</summary>
     public PhoneTone BannerTone => CanRetry ? PhoneTone.Error : PhoneTone.Warning;
 
