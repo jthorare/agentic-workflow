@@ -49,7 +49,7 @@ public sealed class StillAwayTests
         Assert.Equal(Plain, home.Banner);
 
         var redrawn = false;
-        home.PropertyChanged += (_, e) => redrawn |= string.Equals(e.PropertyName, nameof(HomeViewModel.Banner), StringComparison.Ordinal);
+        home.PropertyChanged += (_, e) => redrawn |= string.Equals(e.PropertyName, nameof(HomeViewModel.NextTry), StringComparison.Ordinal);
         (int Seconds, string Words)[] steps = [(20, "Next try in 10 s"), (1, "Next try in 9 s"), (9, "Trying now")];
         foreach (var (seconds, words) in steps)
         {
@@ -57,8 +57,28 @@ public sealed class StillAwayTests
             clock.Advance(TimeSpan.FromSeconds(seconds));
             await Task.Yield();
             await Task.Yield();
-            Assert.Equal((true, $"{Why}. {words}"), (redrawn, home.Banner));
+            Assert.Equal((true, Why, words), (redrawn, home.Banner, home.NextTry));
         }
+    });
+
+    // why: a link that keeps trying never ends on the card that has "Start Sindri", so the banner offers it
+    [Fact]
+    public void A_lost_link_to_a_stopped_Sindri_starts_it_from_the_banner_once_for_two_taps() => Flow(async home =>
+    {
+        _rig.Machine.SindriRunning = false;
+        _rig.Transport.Drop();
+        await _rig.Until(() => string.Equals(home.RetryLabel, "Start Sindri", StringComparison.Ordinal), clock: true);
+        Assert.DoesNotContain(SindriCommands.Start, _rig.Transport.Commands, StringComparer.Ordinal);
+
+        var tapped = home.Retry.Run();
+        var again = home.Retry.Run();
+        await _rig.Until(() => _rig.Transport.Commands.Contains(SindriCommands.Start, StringComparer.Ordinal), clock: true);
+        _rig.Machine.SindriRunning = true;
+        await _rig.Until(() => _rig.App.Screen is HomeViewModel { IsLive: true }, clock: true);
+        await Soon(tapped);
+        await Soon(again);
+
+        Assert.Single(_rig.Transport.Commands, static c => string.Equals(c, SindriCommands.Start, StringComparison.Ordinal));
     });
 
     [Fact]
@@ -70,7 +90,7 @@ public sealed class StillAwayTests
         // why: the next countdown after a dial is the start of a long pause
         var before = _rig.Transport.Opens;
         await _rig.Until(() => _rig.Transport.Opens > before, clock: true);
-        await _rig.Until(() => home.Banner!.Contains("Next try in", StringComparison.Ordinal), clock: true);
+        await _rig.Until(() => home.NextTry?.StartsWith("Next try in", StringComparison.Ordinal) == true, clock: true);
 
         // why: a dial waits out the gap after the last one, and the pause it is in by now is far longer
         _rig.Clock.Advance(LinkRules.DialGap);
@@ -88,7 +108,7 @@ public sealed class StillAwayTests
         var dialling = _rig.Gate.Reached(FakeStep.Open);
         _ = await Lose(home);
         await _rig.Until(() => dialling.IsCompleted && home.OffersRetry, clock: true);
-        Assert.Equal(("Reconnecting to studio-mac: no answer yet. Trying now", "Try again", false), (home.Banner, home.RetryLabel, home.IsTrying));
+        Assert.Equal(("Reconnecting to studio-mac: no answer yet", "Trying now", "Try again", false), (home.Banner, home.NextTry, home.RetryLabel, home.IsTrying));
         var opens = _rig.Transport.Opens;
 
         var tapped = home.Retry.Run();
