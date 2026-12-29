@@ -25,7 +25,7 @@ PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '[^A-Za-z0-9_/.,:=@%+-]' | p
 # has since gained only the team's `-L <team>`, the legacy-socket check lines and remain-on-exit (#2856) (`bash meta-launch.test.sh --print-golden
 # <scripts dir>` regenerates it; review the diff); the test compares the current scripts to it.
 golden_transcript() {
-  local S="$1" G; G="$(mktemp -d)"
+  local S="$1" G; G="$(mktemp -d ${LOGS:+"$LOGS/golden.XXXXXX"})"   # under $LOGS, so a stopped run leaves nothing
   (
     export HOME="$G/home" AW_STATE_DIR="$G/state" AW_WARP_LAUNCH_DIR="$G/warp" CALLS="$G/calls"
     export SHELL=/bin/bash   # the golden names bash, whatever the box's login shell is
@@ -80,7 +80,7 @@ fi
 # and takes nothing from another part. META_LAUNCH_SERIAL=1 runs the parts one by one.
 setup_part() {
 WORK="$(mktemp -d)"
-trap 'tmux -L t1-legacy kill-server 2> /dev/null; ttmux_cleanup; rm -r "$WORK"' EXIT
+trap 'killstubs "" 2> /dev/null; kill $(jobs -p) 2> /dev/null; tmux -L t1-legacy kill-server 2> /dev/null; ttmux_cleanup; rm -r "$WORK"' EXIT
 for v in $(compgen -e | grep '^AW_META_'); do unset "$v"; done   # the caller may be a meta session: its team config, bin and claude must not reach the stubs
 export HOME="$WORK/home" AW_STATE_DIR="$WORK/state" AW_WARP_LAUNCH_DIR="$WORK/warp"
 mkdir -p "$HOME/.claude/projects/p" "$WORK/repo" "$WORK/prompts" "$AW_STATE_DIR/meta"
@@ -126,6 +126,8 @@ stop_server() {
   case "$p" in ''|*[!0-9]*) return 0 ;; esac
   for _ in $(seq 600); do kill -0 "$p" 2> /dev/null || return 0; sleep 0.05; done
 }
+# killstubs [name]: this part's stubs (all of them with ''), each with its child: a stub killed alone leaves its `sleep 600` behind.
+killstubs() { local p; for p in $(pgrep -f "$WORK/${1-codex}"); do kill $(pgrep -P "$p") "$p" 2> /dev/null; done; sleep 0.1; }
 reset() { # a fresh tmux server and lane state
   stop_server
   find "$AW_STATE_DIR/meta/lane-sessions" -mindepth 1 -delete 2> /dev/null   # files and the start-lock directory alike
@@ -139,13 +141,13 @@ part_golden() {
 
 # The golden: with no launcher.json the Warp layout, every tmux command and every claude command line are unchanged.
 GOLDEN="$DIR/tests/fixtures/meta-launch/no-launcher.golden.txt"
-golden_transcript "$DIR" > "${TMPDIR:-/tmp}/meta-launch-golden.$$"
-if diff -u "$GOLDEN" "${TMPDIR:-/tmp}/meta-launch-golden.$$" > "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"; then
+golden_transcript "$DIR" > "$LOGS/golden.out"
+if diff -u "$GOLDEN" "$LOGS/golden.out" > "$LOGS/golden.diff"; then
   echo "ok - no launcher.json: dry-run, Warp YAML, tmux commands and claude command lines match the committed golden"
 else
-  echo "not ok - no launcher.json: output differs from the committed golden"; sed 's/^/  /' "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"; fail=1
+  echo "not ok - no launcher.json: output differs from the committed golden"; sed 's/^/  /' "$LOGS/golden.diff"; fail=1
 fi
-unlink "${TMPDIR:-/tmp}/meta-launch-golden.$$"; unlink "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"
+unlink "$LOGS/golden.out"; unlink "$LOGS/golden.diff"
 }
 
 part_base() {
@@ -645,7 +647,6 @@ check "with another processName that pane counts as exited and is restarted" "$(
 pkill -f "$WORK/fakebin2/codex 60" 2> /dev/null
 
 # A refused prompt ({seed} starting with "-", spec section 4) starts no agent and records no id, whatever the agent.
-killstubs() { pkill -f "$WORK/codex" 2> /dev/null; sleep 0.1; }
 jq -n '{schema:1, viewer:{kind:"print"}}' > "$WORK/print.json"
 for first in '- First: read the spec' '---'; do
   printf '%s\nbody\n' "$first" > "$WORK/prompts/refuse.md"; : > "$CALLS"; rm -f "$ids/refuse"
@@ -1132,14 +1133,25 @@ LOGS="$(mktemp -d)"; PIDS=""
 trap 'for p in $PIDS; do kill "$p" 2> /dev/null; done; wait; find "$LOGS" -delete' EXIT
 trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
 # Three lanes, not one per part: some cases are about what a loaded computer does to the launcher, so the load stays low.
+# A lane passes a stop on to the part it runs, so the part's EXIT trap takes its server, processes and $WORK with it.
 for lane in "golden base misc" "launcher" "agents"; do
-  (rc=0; for part in $lane; do (run_part "$part") > "$LOGS/$part" 2>&1 < /dev/null || rc=1; done; exit "$rc") &
+  (
+    rc=0; p=""
+    trap 'kill "$p" 2> /dev/null; wait "$p"; exit 143' TERM HUP
+    for part in $lane; do
+      (run_part "$part") > "$LOGS/$part" 2>&1 < /dev/null & p=$!
+      wait "$p" || rc=1
+    done
+    exit "$rc"
+  ) &
   PIDS="$PIDS $!"
   [ "${META_LAUNCH_SERIAL:-}" != 1 ] || wait "$!" || fail=1
 done
 for p in $PIDS; do wait "$p" || fail=1; done
 for part in $PARTS; do
   grep -vx '@end@' "$LOGS/$part"
+  # a function or command this file names and the part does not have: bash says so and goes on, and no case fails
+  ! grep -E 'meta-launch\.test\.sh: line [0-9]+: .*command not found' "$LOGS/$part" > /dev/null || { echo "not ok - part $part ran a command that does not exist"; fail=1; }
   [ "$(tail -n 1 "$LOGS/$part")" = "@end@" ] || { echo "not ok - part $part ended before its last case"; fail=1; }
 done
 exit $fail
