@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Workshop;
 
@@ -45,6 +46,9 @@ internal sealed record MarkedPart(string Tag, string Name, string Path, PartBox 
 
     /// <summary>The window's height in the page's pixels.</summary>
     public int WindowHeight { get; private init; }
+
+    /// <summary>A number for the view the page shows, made of its address: another number is another view.</summary>
+    public int View { get; private init; }
 
     /// <summary>Reads the answer of the script. Anything that is not of its shape is no part.</summary>
     /// <param name="answer">The page's answer, or null.</param>
@@ -93,8 +97,16 @@ internal sealed record MarkedPart(string Tag, string Name, string Path, PartBox 
             Items = Whole(root, "items"),
             WindowWidth = Whole(root, "windowWidth"),
             WindowHeight = Whole(root, "windowHeight"),
+            View = Whole(root, "view"),
         };
     }
+
+    /// <summary>True when another answer is about the same part: it can have moved, and with an id its words can have changed. A test id alone is often on each row of a list.</summary>
+    /// <param name="other">The other answer.</param>
+    /// <returns>Whether both name one part.</returns>
+    internal bool IsSame(MarkedPart other) =>
+        (Tag, Type, Role, Id, TestId, Within, Path) == (other.Tag, other.Type, other.Role, other.Id, other.TestId, other.Within, other.Path)
+        && (Id.Length > 0 || string.Equals(Name, other.Name, StringComparison.Ordinal));
 
     // the part of the box that is inside the window
     private static PartBox? BoxOf(JsonElement root)

@@ -5,9 +5,10 @@ internal static partial class Labels
 {
     public const string FaultMark = "Mark a fault";
     public const string FaultMarkStop = "Stop marking";
-    public const string FaultMarkHint = "Click the part that is wrong. Esc stops.";
+    public const string FaultMarkHint = "Click the part that is wrong, or go to it with Tab and press Enter. Esc stops.";
     public const string FaultLayerName = "The page, to mark a part of it";
     public const string FaultNoPart = "Couldn't name that part. Click it again, or click a part next to it.";
+    public const string FaultNoneInView = "No part is in view that the keyboard can go to.";
     public const string FaultPageWent = "The page went on or loaded again, so marking stopped.";
     public const string FaultPageClosed = "The page closed, so marking stopped.";
     public const string FaultPageSilent = "The page doesn't answer, so marking stopped.";

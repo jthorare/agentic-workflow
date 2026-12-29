@@ -199,7 +199,7 @@ static readonly Aw.Sindri.Ui.Views.Controls.BusyButton.KeyHintProperty -> Avalon
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.get -> System.Action<string!>?
 Aw.Sindri.Ui.Platform.SindriPlatform.FreezeLine.init -> void
 Aw.Sindri.Ui.Platform.IMarkablePage
-Aw.Sindri.Ui.Platform.IMarkablePage.Picture(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Sindri.Ui.Platform.PagePicture?>!
+Aw.Sindri.Ui.Platform.IMarkablePage.Picture(Aw.Sindri.Ui.Platform.PartBox marked, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Sindri.Ui.Platform.PagePicture?>!
 Aw.Sindri.Ui.Platform.IMarkablePage.Run(string! script, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<string?>!
 Aw.Sindri.Ui.Platform.PagePicture
 Aw.Sindri.Ui.Platform.PagePicture.<Clone>$() -> Aw.Sindri.Ui.Platform.PagePicture!
@@ -247,3 +247,22 @@ Aw.Sindri.Ui.Platform.WebPageStep.Failed = 3 -> Aw.Sindri.Ui.Platform.WebPageSte
 Aw.Sindri.Ui.Platform.WebPageStep.Finished = 2 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Refused = 5 -> Aw.Sindri.Ui.Platform.WebPageStep
 Aw.Sindri.Ui.Platform.WebPageStep.Started = 0 -> Aw.Sindri.Ui.Platform.WebPageStep
+Aw.Sindri.Ui.Platform.PartBox
+Aw.Sindri.Ui.Platform.PartBox.Height.get -> double
+Aw.Sindri.Ui.Platform.PartBox.Left.get -> double
+Aw.Sindri.Ui.Platform.PartBox.Top.get -> double
+Aw.Sindri.Ui.Platform.PartBox.Width.get -> double
+Aw.Sindri.Ui.Platform.PartBox.Height.init -> void
+Aw.Sindri.Ui.Platform.PartBox.Left.init -> void
+Aw.Sindri.Ui.Platform.PartBox.Top.init -> void
+Aw.Sindri.Ui.Platform.PartBox.Width.init -> void
+Aw.Sindri.Ui.Platform.PartBox.PartBox() -> void
+Aw.Sindri.Ui.Platform.PartBox.PartBox(double Left, double Top, double Width, double Height) -> void
+Aw.Sindri.Ui.Platform.PartBox.Deconstruct(out double Left, out double Top, out double Width, out double Height) -> void
+Aw.Sindri.Ui.Platform.PartBox.Equals(Aw.Sindri.Ui.Platform.PartBox other) -> bool
+override Aw.Sindri.Ui.Platform.PartBox.GetHashCode() -> int
+static Aw.Sindri.Ui.Platform.PartBox.operator !=(Aw.Sindri.Ui.Platform.PartBox left, Aw.Sindri.Ui.Platform.PartBox right) -> bool
+static Aw.Sindri.Ui.Platform.PartBox.operator ==(Aw.Sindri.Ui.Platform.PartBox left, Aw.Sindri.Ui.Platform.PartBox right) -> bool
+static Aw.Sindri.Ui.Platform.PagePicture.Of(byte[]! pixels, int width, Aw.Sindri.Ui.Platform.PartBox marked) -> Aw.Sindri.Ui.Platform.PagePicture?
+~override Aw.Sindri.Ui.Platform.PartBox.Equals(object obj) -> bool
+~override Aw.Sindri.Ui.Platform.PartBox.ToString() -> string

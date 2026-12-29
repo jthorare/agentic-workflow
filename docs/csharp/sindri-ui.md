@@ -1126,7 +1126,7 @@ A person presses "Mark a fault", clicks a part of the running app and writes one
 
 How it is joined to the Workshop's page:
 
-1. `SystemWebPage` implements `Platform/IMarkablePage`: `Run` runs a script and gives its text, `Picture` gives a PNG with its pixels. An engine that can't answer gives null.
+1. `SystemWebPage` implements `Platform/IMarkablePage`: `Run` runs a script and gives its text, `Picture` gives a PNG with a frame round the marked part. An engine that can't answer gives null.
 2. The shell makes one `FaultMarkViewModel`, which asks for the page that is open now. `WorkshopPageViewModel.CanMark` is true once the page has arrived.
 3. `MarkLayer` lies over the web view. `FaultForm` opens beside the page, so the page gets narrower while a person marks.
 4. `WorkshopPageViewModel` calls `End` with one line when the page goes on, loads again, fails, crashes or closes. A page that gives no answer in 2 seconds ends the marking too.
@@ -1135,6 +1135,15 @@ On Linux `GtkPageReads` asks WebKitGTK itself, on GTK's thread, and nothing wait
 scripts can't see it or change what it calls. The picture is `webkit_web_view_get_snapshot`, because Avalonia's own render shows the page black.
 On macOS and Windows the script goes through the package, and there is no picture yet: macOS needs `takeSnapshot` of WKWebView. Nobody has tried marking there.
 The layer needs a web view that draws inside the window. A native child window would cover the layer.
+
+The keyboard marks too. Tab goes to the next part in view, Shift+Tab goes back, Enter takes the part and Esc stops. The form names the part the keyboard is at. When the page puts another part there, the form names that one, and Enter never takes a part that the form didn't name.
+Only the parts of the page itself that are in view have a turn: buttons, links, fields, headings, pictures and parts with a test id. A frame counts as no part, and the script looks at the first 2000.
+
+A page can show another view without a load, and the engine says nothing of it. So `FaultMarkViewModel.Follow.cs` asks the page again once a second. Another path or
+`#` part ends the marking with the same line as a load. A part that moved takes its outline along. The script looks for the part's id and test id. When it has neither, or another part has the same ones, the point decides. When something else stands there, the outline goes and the form stays.
+
+`PartFrame` draws the frame into the pixels before `PngFile` writes them. It measures in shares of the page, so a display with more pixels gets a wider line at the same
+place. A part that is only partly in view has all four sides in the picture. `PagePicture.Of` first asks if the picture shows anything, because a frame would hide a black page.
 
 What keeps the page as it was: the layer takes the pointer, so the page gets no event, and a link leads nowhere. `page-part.js` only reads. It climbs from the
 point to the nearest button, link or field, looks into open shadow roots and frames of the same origin, and finds disabled controls too. It never reads the value of a field.
@@ -1151,7 +1160,8 @@ or when the page goes, the next "Mark a fault" brings it back with its part and 
 page stay short and on their own labelled line.
 
 A second press after a failure makes no second card and tells the agent once: `FaultSender` keeps the card's local key, the kept picture and the request id. A new mark
-starts a new one. While a fault is on its way, no other one starts. The link of an issue makes that issue's card, as in the add box, and the fault goes under the notes that are there.
+starts a new one. While a fault is on its way, no other one starts: the pressed button shows it, and the other one is off.
+When the agent can't start, the card stays and the form says why. The link of an issue makes that issue's card, as in the add box, and the fault goes under the notes that are there.
 
 `scripts/tests/workshop-page-part.test.sh` runs the script on a small model of a page, without a browser. `tests/ui-checks/workshop-mark.sh` does the whole task on a
-real page in a scratch Sindri, with real mouse presses. It goes red when the page notices anything, when the picture is not the page, or when a made-up key reaches the card.
+real page in a scratch Sindri, with real mouse presses. Its agent is a fake `claude`, and its tmux server is its own. It goes red when the page notices anything, when the picture is not the page, or when a made-up key reaches the card.

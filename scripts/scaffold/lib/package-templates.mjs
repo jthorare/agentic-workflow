@@ -389,10 +389,7 @@ internal static class LoopbackBinding
             throw new ArgumentException("This host takes no command-line arguments: its address is fixed to loopback.", nameof(args));
         }
 
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [] });
-        builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
-        _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
-        _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);
+        var builder = CreateBuilder();
         _ = builder.WebHost.UseKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, PortFrom(environment)));
         _ = builder.Logging.ClearProviders();   // Kernel telemetry (AddKernelTelemetry in Compose) is the only logger: scrubbed JSON lines
         _ = Composition.Compose(builder.Services, environment, clock);
@@ -401,6 +398,26 @@ internal static class LoopbackBinding
         var app = builder.Build();
         _ = app.Services.GetRequiredService<TelemetryRuntime>();   // resolved here, so the container disposes it with the app (Program.cs and every test)
         return app;
+    }
+
+    /// <summary>The one place this package makes a web host's builder: it reads no file, no environment variable and no argument, and watches no folder.</summary>
+    private static WebApplicationBuilder CreateBuilder()
+    {
+        // The content root is the build folder, never the working directory: without these options the builder watches every
+        // folder under the working directory for appsettings changes, which takes minutes in a large one. The argument turns that watcher off.
+        var options = new WebApplicationOptions
+        {
+            Args = ["--hostBuilder:reloadConfigOnChange=false"],
+            EnvironmentName = Environments.Production,
+            ContentRootPath = AppContext.BaseDirectory,
+        };
+#pragma warning disable RS0030 // this is the package's one shared builder: its options set the content root and turn the reload watcher off
+        var builder = WebApplication.CreateSlimBuilder(options);
+#pragma warning restore RS0030
+        builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
+        _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
+        _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);
+        return builder;
     }
 
     private static int PortFrom(Func<string, string?> environment)
@@ -692,6 +709,25 @@ public sealed class LoopbackBindingTests
             () => LoopbackBinding.Build([option, value], _ => null, new FakeTimeProvider()));
 
         Assert.Equal("args", refused.ParamName);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_content_root_is_the_build_folder_and_not_the_working_directory()
+    {
+        var before = Environment.CurrentDirectory;
+        Environment.CurrentDirectory = Path.GetTempPath();
+        try
+        {
+            var app = LoopbackBinding.Build([], _ => null, new FakeTimeProvider());
+            await using (app)
+            {
+                Assert.Equal(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), Path.TrimEndingDirectorySeparator(app.Environment.ContentRootPath), StringComparer.Ordinal);
+            }
+        }
+        finally
+        {
+            Environment.CurrentDirectory = before;
+        }
     }
 
     // WebApplicationBuilder registers its own ILoggerFactory before Compose runs, so the http host's guarantee is the
