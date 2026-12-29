@@ -16,5 +16,11 @@ public static partial class SindriErrors
     /// <summary>SND-WORKSHOP-004: the file with the approvals can't be read or written, so nothing counts as approved.</summary>
     public static readonly ErrorDefinition WorkshopApprovalsUnusable = new("SND-WORKSHOP-004", ErrorKind.Unavailable, "The workshop approvals can't be read or written");
 
-    private static ErrorDefinition[] EveryWorkshop() => [WorkshopFileMissing, WorkshopFileInvalid, WorkshopChanged, WorkshopApprovalsUnusable];
+    /// <summary>Nothing in the checkout says how its app starts, so there is no draft.</summary>
+    public static readonly ErrorDefinition WorkshopNothingToDraft = new("SND-WORKSHOP-009", ErrorKind.NotFound, "Sindri found nothing that says how this app starts");
+
+    /// <summary>The checkout has a workshop file already; a draft never replaces it.</summary>
+    public static readonly ErrorDefinition WorkshopFileExists = new("SND-WORKSHOP-010", ErrorKind.Conflict, "This checkout already has a workshop file");
+
+    private static ErrorDefinition[] EveryWorkshop() => [WorkshopFileMissing, WorkshopFileInvalid, WorkshopChanged, WorkshopApprovalsUnusable, WorkshopNothingToDraft, WorkshopFileExists];
 }

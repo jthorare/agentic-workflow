@@ -3765,6 +3765,23 @@
       "readsViews": false,
       "shortcut": null,
       "confirm": null
+    },
+    {
+      "action": "WriteWorkshopDraft",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workshop/draft/write",
+      "cli": "sindri workshop draft <hash>",
+      "ui": "pending:Workshop",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
     }
   ]
 }

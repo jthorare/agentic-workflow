@@ -54,5 +54,9 @@ Sindri keeps the approvals in `$AW_SINDRI_HOME/workshop/approvals.json`, readabl
 |---|---|
 | `sindri workshop show [--repo <r>] [--worktree <path>] [--json]` | `GET /sindri/workshop?repo=&worktree=` |
 | `sindri workshop approve <hash> [--repo <r>] [--worktree <path>] [--json]` | `POST /sindri/workshop/approve` with `{hash, repo, worktree}` |
+| `sindri workshop draft [--repo <r>] [--worktree <path>] [--json]` | `GET /sindri/workshop/draft?repo=&worktree=` |
+| `sindri workshop draft <hash> [--repo <r>] [--worktree <path>] [--json]` | `POST /sindri/workshop/draft/write` with `{hash, repo, worktree}` |
+
+The last two draft the file from the repo's own files: [learn a repo](learn-a-repo.md).
 
 Without `--repo` and `--worktree` the command takes the checkout of the current folder. With only `--repo` it takes that repo's main checkout. The folder must be in a repo of the profile or in one of its worktrees.

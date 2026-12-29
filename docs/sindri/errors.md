@@ -186,6 +186,8 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-002` | The workshop file breaks a rule, or a path leads out of the repo. The message names the step. | Correct that step. |
 | `SND-WORKSHOP-003` | The steps changed since the person read them. | `sindri workshop show`, then approve the new hash. |
 | `SND-WORKSHOP-004` | The file with the approvals can't be read or written. Nothing counts as approved. | Check `$AW_SINDRI_HOME/workshop/approvals.json`. |
+| `SND-WORKSHOP-009` | Nothing in the checkout says how its app starts, so there is no draft. | Write the file by hand: `docs/sindri/workshop.md`. |
+| `SND-WORKSHOP-010` | The checkout has a workshop file already. A draft never replaces it. | Edit the file, or remove it and draft again. |
 
 ## Retired (reserved, never reused)
 
