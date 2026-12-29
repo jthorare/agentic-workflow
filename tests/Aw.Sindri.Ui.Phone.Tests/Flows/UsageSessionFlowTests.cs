@@ -201,5 +201,21 @@ public sealed class UsageSessionFlowTests : IDisposable
         await _tab.Load();
 
         Assert.Equal(["Retry: Codex stopped at its usage limit", "api is out of usage"], _tab.Stops.Select(static s => s.Title), StringComparer.Ordinal);
+        Assert.Equal("Home couldn't be read, so the lanes may be old.", _tab.Old);
+    }
+
+    [Fact]
+    public async Task With_Home_unread_no_headline_about_teams_stands_over_a_stopped_session()
+    {
+        Home(NoTeam);
+        await _tab.Load();
+        Assert.NotNull(_tab.Unseen);
+        _sindri.Drop("GET /sindri/home");
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+
+        await _tab.Load();
+
+        _ = Assert.Single(_tab.Stops);
+        Assert.Equal((null, null, null), (_tab.Unseen, _tab.UnseenNext, _tab.Old));
     }
 }
