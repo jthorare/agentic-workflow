@@ -131,6 +131,36 @@ printf 'const a = process.env.AW_T10_LINE;\n' >> "$d/judge/src/lines.ts"
 printf 'const b = process.env.AW_T10_LINE;\n' >> "$d/judge/src/lines.ts"; run "$d"
 expect_out "reports the first read by line number, not text order" 'ENV-EXAMPLE-001: AW_T10_LINE .*judge/src/lines.ts:9 '
 
+# Many files and many hits must not mean many processes: count every external command the check starts.
+d="$(fixture many-files)"; i=0
+while [ "$i" -lt 100 ]; do
+  printf 'a(process.env.AW_PORT, process.env.AW_PORT);\n' > "$d/judge/src/f$i.ts"
+  printf 'X="${AW_HOOK_DIR:-}${AW_HOOK_DIR:-}"\n' > "$d/config/hooks/f$i.sh"
+  i=$((i + 1))
+done
+SHIMS="$TMPROOT/shims"; mkdir -p "$SHIMS"; : > "$SHIMS/log"
+for tool in awk find grep sed sort tr xargs; do
+  printf '#!/bin/sh\necho %s >> "%s"\nexec "%s" "$@"\n' "$tool" "$SHIMS/log" "$(command -v "$tool")" > "$SHIMS/$tool"
+  chmod +x "$SHIMS/$tool"
+done
+OLD_PATH="$PATH"; PATH="$SHIMS:$PATH"; run "$d"; PATH="$OLD_PATH"
+expect_rc "a tree with 200 more files passes" 0
+started="$(wc -l < "$SHIMS/log" | tr -d ' ')"
+if [ "$started" -gt 0 ] && [ "$started" -le 40 ]; then ok "200 more files start few processes ($started)"; else fail "started $started external processes, want 1 to 40"; fi
+
+# A grep that is killed leaves files unread: that is a tool error, never a pass.
+d="$(fixture killed-scan)"; printf 'const h = process.env.AW_HOOK_DIR;\n' >> "$d/judge/src/config.ts"
+printf 'X="${AW_T10_UNSEEN:-x}"\n' >> "$d/config/hooks/demo.sh"
+KILL="$TMPROOT/killshim"; mkdir -p "$KILL"
+printf '#!/bin/sh\ncase "$*" in *demo.sh*) kill -9 $$ ;; esac\nexec "%s" "$@"\n' "$(command -v grep)" > "$KILL/grep"
+chmod +x "$KILL/grep"
+OLD_PATH="$PATH"; PATH="$KILL:$PATH"; run "$d"; PATH="$OLD_PATH"
+expect_rc "a killed grep is a tool error" 2
+expect_out "says that a scan failed" 'ENV-EXAMPLE: a scan failed'
+
+d="$(fixture nul-byte)"; printf 'const n = "\0"; process.env.AW_T10_NUL;\n' > "$d/judge/src/nul.ts"; run "$d"
+expect_out "a read in a file with a NUL byte keeps its path" 'ENV-EXAMPLE-001: AW_T10_NUL .*judge/src/nul.ts:1 '
+
 d="$(fixture no-env-example)"; unlink "$d/.env.example"; run "$d"
 expect_rc "a missing .env.example is a tool error" 2
 

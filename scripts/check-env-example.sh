@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/check-env-example.sh — every environment variable the repo's code reads is documented in
 # .env.example (readiness spec §6 W5). Exit 0 when it is, 1 on drift, 2 when the root, .env.example or a
-# temp directory is missing (other tool failures are not detected separately).
+# temp directory is missing or a scan fails (files that were not read can't count as checked).
 #
 # What counts as a read (a heuristic scan, not a proof):
 #   TS / JS   process.env.<NAME>, process.env["<NAME>"], <x>.env.<NAME>, <x>.env['<NAME>'],
@@ -51,28 +51,30 @@ source_files() {
     -o -type f \( "$@" \) ! -name '*.test.*' ! -name '*.spec.*' -print | LC_ALL=C sort
 }
 
-# Each scan prints "NAME<TAB>path<TAB>line".
-scan() { # $1 = grep -E pattern, $2 = sed script that reduces a match to the name; files on stdin
-  local f
-  while IFS= read -r f; do
-    grep -HnoE -- "$1" "$f" 2>/dev/null | sed -E 's|^\./||' | while IFS= read -r hit; do
-      local path="${hit%%:*}" rest="${hit#*:}"
-      local line="${rest%%:*}" match="${rest#*:}"
-      printf '%s\t%s\t%s\n' "$(printf '%s' "$match" | sed -E "$2")" "$path" "$line"
-    done
-  done
+# Each scan prints "NAME<TAB>path<TAB>line". The file names (stdin) go to grep in as few calls as xargs
+# can make and one awk reads all the hits: never one process per file or per hit, the repo has over 20,000
+# files to scan. /dev/null keeps grep off stdin when there is no file. grep exits 1 for "no match"; anything
+# above that (a killed or failing grep) fails the scan. -a keeps path and line for a file with a NUL byte.
+scan() { # $1 = grep -E pattern; the name is the last run of [A-Z0-9_] in a match
+  tr '\n' '\0' | xargs -0 sh -c 'grep -aHnoE -- "$0" "$@" /dev/null; [ $? -le 1 ]' "$1" | LC_ALL=C awk '
+    { sub(/^\.\//, "")
+      i = index($0, ":"); path = substr($0, 1, i - 1); rest = substr($0, i + 1)
+      i = index(rest, ":"); line = substr(rest, 1, i - 1); name = substr(rest, i + 1)
+      sub(/[^A-Z0-9_]+$/, "", name); match(name, /[A-Z0-9_]*$/)
+      printf "%s\t%s\t%s\n", substr(name, RSTART), path, line }'
 }
 
+SCAN_FAILED=0
 {
   source_files -name '*.ts' -o -name '*.tsx' -o -name '*.mts' -o -name '*.cts' \
     -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' |
-    scan "(^|[^A-Za-z0-9_\$])env(\\.[A-Z][A-Z0-9_]*|\\[[\"'][A-Z][A-Z0-9_]*[\"']\\]|\\.get\\([\"'][A-Z][A-Z0-9_]*[\"'])" \
-      "s/.*env(\\.get\\([\"']|\\.|\\[[\"'])//; s/[]\"']+\$//"
+    scan "(^|[^A-Za-z0-9_\$])env(\\.[A-Z][A-Z0-9_]*|\\[[\"'][A-Z][A-Z0-9_]*[\"']\\]|\\.get\\([\"'][A-Z][A-Z0-9_]*[\"'])" || SCAN_FAILED=1
   source_files -name '*.cs' |
-    scan "(GetEnvironmentVariable|environment)\\(\"[A-Z][A-Z0-9_]*\"" 's/.*\("//; s/"$//'
+    scan "(GetEnvironmentVariable|environment)\\(\"[A-Z][A-Z0-9_]*\"" || SCAN_FAILED=1
   source_files -name '*.sh' -o -name '*.bash' |
-    scan '\$\{[A-Z][A-Z0-9_]*:?[-=?+]' 's/^\$\{//; s/:?[-=?+]$//'
+    scan '\$\{[A-Z][A-Z0-9_]*:?[-=?+]' || SCAN_FAILED=1
 } > "$TMP/reads.raw"
+[ "$SCAN_FAILED" -eq 0 ] || { echo "ENV-EXAMPLE: a scan failed" >&2; exit 2; }
 # First location per name: paths in byte order, then line numbers numerically, so the report is stable.
 LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2 -k3,3n "$TMP/reads.raw" |
   awk -F'\t' '!seen[$1]++ { printf "%s\t%s:%s\n", $1, $2, $3 }' > "$TMP/reads"
