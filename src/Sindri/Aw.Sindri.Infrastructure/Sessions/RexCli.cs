@@ -83,6 +83,28 @@ internal sealed class RexCli(IToolRunner runner, Func<string, string?> environme
     internal bool Answers(RexBinary rex, CancellationToken cancellationToken, TimeSpan? atMost = null) =>
         Call(rex, RexArgv.Version(), standardInput: null, cancellationToken, atMost) is { } probe && probe.Trim().Length > 0;
 
+    /// <summary>The Unix socket of the running Rex server, or null when it names none.</summary>
+    /// <param name="rex">The binary.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>The socket's path, or null.</returns>
+    internal string? ControlSocket(RexBinary rex, CancellationToken cancellationToken)
+    {
+        if (Call(rex, RexArgv.ServerStatus(), standardInput: null, cancellationToken) is not { } json)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var status = System.Text.Json.JsonDocument.Parse(json);
+            return RexControlJson.UnixSocket(status.RootElement);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// The facts of a block, or null when Rex does not know it or its answer names no session.
     /// First tries `rex block inspect &lt;block&gt; --json`; when Sindri runs headless outside any Rex session that exits non-zero,
