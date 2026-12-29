@@ -50,7 +50,7 @@ internal sealed class StartRow(string name, PhoneCommand toggle) : ObservableObj
 
     /// <summary>Gets what a screen reader says.</summary>
     // why: not as a hint, which comes late and can be turned off. The open list is told by a turned arrow, which is a drawing
-    public string Spoken => (Value.Length == 0 ? Name : Name + ", " + Value) + (IsOpen ? ", expanded" : ", collapsed");
+    public string Spoken => OpenState.Spoken(Value.Length == 0 ? Name : Name + ", " + Value, IsOpen);
 
     /// <summary>Shows an answer and a list.</summary>
     /// <param name="value">The answer.</param>
