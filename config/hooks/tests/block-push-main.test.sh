@@ -492,4 +492,42 @@ else
   echo "ok - UTF-8 locale rows skipped: en_US.UTF-8 is not installed"
 fi
 
+
+# `<<<` is a here-string, not a heredoc: the lines after it are commands.
+blocked "here-string, then a push to main" $'cat <<< EOF\ngit push origin main'
+blocked "here-string with no space" $'cat <<<EOF\nbody\ngit push origin main'
+blocked "here-string with a quoted word" $'cat <<<"EOF"\ngit push origin main'
+blocked "here-string, then a bare push on main" $'cat <<< EOF\ngit push' main
+allowed "here-string that only holds a push" "cat <<< 'git push origin main'"
+
+# Many pushes in one command: the first one that blocks gives the reason.
+run_hook "git push; git push origin main" main
+check "bare push first: the reason names the branch" "$(printf '%s' "$err" | grep -c "You are on 'main'")" "1"
+run_hook "git push origin main; git push" main
+check "explicit target first: the reason names no branch" "$(printf '%s' "$err" | grep -c "You are on")" "0"
+blocked_in "a second dir on main after many pushes elsewhere" "$WT" "git push; git push; git -C $MAIN_TREE push"
+blocked_in "a lost dir after many pushes, main tree named last" "$WT" "cd \"\$X\"; git push; git push; cd $MAIN_TREE; cd \"\$X\"; git push"
+
+# A long command finishes: the work grows with its length. The payload goes through a file because it can be too long
+# for an argument. perl's alarm stands in for timeout, which macOS has not.
+# big <label> <command file> <expected rc> <seconds>
+big() {
+  jq -Rsc --arg d "$REPO" '{tool_name:"Bash",cwd:$d,tool_input:{command:.}}' "$2" > "$WORK/big.json"
+  git -C "$REPO" checkout -q feature
+  (cd "$REPO" && perl -e 'alarm shift; exec @ARGV' "$4" "$BASH" "$HOOK" < "$WORK/big.json" > /dev/null 2>&1)
+  check "$1: exit $3 within $4 s" "$?" "$3"
+}
+# repeat <text> <times>: the text that many times, on one line.
+repeat() { awk -v t="$1" -v n="$2" 'BEGIN { r = ""; while (n > 0) { if (n % 2) r = r t; n = int(n / 2); if (n) t = t t } printf "%s", r }'; }
+repeat 'git push;' 455 > "$WORK/big"
+big "4 KB of bare pushes" "$WORK/big" 0 8
+repeat 'cd "$X"; git push;' 228 > "$WORK/big"
+big "4 KB of pushes in a lost dir" "$WORK/big" 0 8
+repeat "cd $WT; git push;" 100 > "$WORK/big"
+big "100 cd and push pairs" "$WORK/big" 0 8
+{ repeat 'git push;' 7280; printf 'git push origin main'; } > "$WORK/big"
+big "64 KB of bare pushes, then a push to main" "$WORK/big" 2 30
+{ printf 'echo '; repeat aaaaaaaa 131072; printf '; git push origin main'; } > "$WORK/big"
+big "1 MB word, then a push to main" "$WORK/big" 2 30
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1

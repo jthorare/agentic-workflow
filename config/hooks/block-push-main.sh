@@ -67,73 +67,89 @@ fi
 FLAT=$(printf '%s\n' "$COMMAND" | LC_ALL=C awk '
 # Byte by byte (C locale): the macOS awk stops on half a UTF-8 character. Only ASCII is looked for.
 # An empty quoted word (a pair of quotes with nothing between) becomes the byte 0x1d, so `cd` with it is not a bare cd (review of #5084).
-function closeq(line, i) {
-  nx = substr(line, i + 1, 1)
-  if (length(out) == qlen && (qprev == "" || qprev ~ /[ \t]/) && (nx == "" || nx ~ /[ \t;&|)]/)) out = out EMPTY
+# The text is printed as it is read: olen is its length so far and last its last character. substr in a loop and
+# out = out c each cost the length of the line, so their total grew with its square.
+function emit(x) { printf "%s", x; olen += length(x); last = substr(x, length(x), 1) }
+function closeq(nx) {
+  if (olen == qlen && (qprev == "" || qprev ~ /[ \t]/) && (nx == "" || nx ~ /[ \t;&|)]/)) emit(EMPTY)
 }
-BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c", 29); st = "n"; hd = ""; hdtab = 0; acc = "" }
+BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c", 29); st = "n"; hd = ""; hdtab = 0; olen = 0; last = "" }
 {
-  line = $0
   if (st == "h") {
-    t = line
+    t = $0
     if (hdtab) sub(/^\t+/, "", t)
     if (t == hd) st = "n"
     next
   }
-  out = acc; n = length(line); i = 1; pend = ""; cont = 0
+  n = split($0, ch, ""); i = 1; from = 0; len = 0; cont = 0
   while (i <= n) {
-    c = substr(line, i, 1)
+    c = ch[i]
     if (st == "s") {
-      if (c == sq) { st = "n"; closeq(line, i) }
-      else if (c ~ /[;&|()]/) out = out " "
-      else out = out c
+      if (c == sq) { st = "n"; closeq(ch[i + 1]) }
+      else if (c ~ /[;&|()]/) emit(" ")
+      else emit(c)
       i++; continue
     }
     if (st == "d") {
       if (c == "\\" && i == n) { cont = 1; i++; continue }
-      if (c == "\\") { out = out substr(line, i + 1, 1); i += 2; continue }
-      if (c == dquote) { st = "n"; closeq(line, i) }
-      else if (c ~ /[;&|()]/) out = out " "
-      else out = out c
+      if (c == "\\") { emit(ch[i + 1]); i += 2; continue }
+      if (c == dquote) { st = "n"; closeq(ch[i + 1]) }
+      else if (c ~ /[;&|()]/) emit(" ")
+      else emit(c)
       i++; continue
     }
     # An unquoted # at the start of a word starts a comment: the rest of the line is dropped, so its quotes and a
     # backslash at its end mean nothing (round 6 of #5084). A # inside a word (`a#b`) is text.
-    if (c == "#") { pc = substr(out, length(out), 1); if (pc == "" || pc ~ /[ \t;&|()]/) break }
+    if (c == "#" && (last == "" || last ~ /[ \t;&|()]/)) break
     # A backslash at the end of a line joins the next one (review of #5084: `cd <main> \` then `&& git push`).
     if (c == "\\" && i == n) { cont = 1; i++; continue }
     # Outside quotes bash drops a backslash and keeps the next character (`ma\in` is `main`). A backslash before a
     # character that means something to this scan (a separator, a quote, #, a redirect, a space) stays with it.
     if (c == "\\") {
-      nxt = substr(line, i + 1, 1)
-      if (nxt ~ /[;&|()#<> \t\\"]/ || nxt == sq) out = out c nxt; else out = out nxt
+      nxt = ch[i + 1]
+      if (nxt ~ /[;&|()#<> \t\\"]/ || nxt == sq) emit(c nxt); else emit(nxt)
       i += 2; continue
     }
-    if (c == sq || c == dquote) { st = (c == sq) ? "s" : "d"; qlen = length(out); qprev = substr(out, qlen, 1); i++; continue }
-    if (c == "<" && substr(line, i, 2) == "<<" && substr(line, i, 3) != "<<<") {
-      rest = substr(line, i + 2)
-      if (match(rest, /^-?[ \t]*[\047"\\]?[A-Za-z_][A-Za-z0-9_]*/)) {
-        w = substr(rest, 1, RLENGTH)
-        hdtab = (substr(w, 1, 1) == "-")
-        sub(/^-?[ \t]*[\047"\\]?/, "", w)
-        pend = w
+    if (c == sq || c == dquote) { st = (c == sq) ? "s" : "d"; qlen = olen; qprev = last; i++; continue }
+    if (c == "<" && ch[i + 1] == "<") {
+      # <<< is a here-string: take all three, or its last two read as a heredoc.
+      if (ch[i + 2] == "<") { emit("<<<"); i += 3; continue }
+      j = i + 2
+      tab = (ch[j] == "-")
+      if (tab) j++
+      while (ch[j] == " " || ch[j] == "\t") j++
+      if (ch[j] == sq || ch[j] == dquote || ch[j] == "\\") j++
+      if (ch[j] ~ /^[A-Za-z_]$/) {
+        from = j
+        while (ch[j] ~ /^[A-Za-z0-9_]$/) j++
+        len = j - from
+        hdtab = tab
       }
-      out = out "<<"; i += 2; continue
+      emit("<<"); i += 2; continue
     }
-    out = out c; i++
+    emit(c); i++
   }
-  if (cont && pend == "") { acc = out; next }
-  if (st == "s" || st == "d") { acc = out " "; next }
-  acc = ""
-  print out
-  if (pend != "") { hd = pend; st = "h" }
+  # A logical line goes on after a backslash at its end, and inside quotes (a newline there is a space).
+  if (cont && len == 0) next
+  if (st == "s" || st == "d") { emit(" "); next }
+  printf "\n"; olen = 0; last = ""
+  if (len > 0) { hd = substr($0, from, len); st = "h" }
 }
-END { if (acc != "") print acc }')
-# One line per push, three fields with the byte 0x1c between them (a tab would fold two empty fields into one):
-# `git push <rest>`, the directory the command names, the git dir it names (each empty when it names none).
+END { if (olen > 0) printf "\n" }')
+# The same pass judges the refspecs of each push (#5129). An option that takes its value as the next word is skipped with
+# it. The first word left is the remote; the others are refspecs, `[+]<src>[:<dst>]`, and the destination is the part after
+# `:` (or the whole word). A destination of main or master blocks at once. A push with no refspec, or a destination of HEAD
+# or `@`, lands on the branch of the dir it runs in, so it goes to the branch check below. A lone word `main` blocks too (a
+# remote of that name is rare, and `git push main` used to be blocked).
+# Blocks: git push origin main, git push -u origin master, git push origin HEAD:main, git push origin main:main
+# Allows: git push origin main:feature (pushing main TO a non-main refspec)
+# `git push --tags` with no refspec pushes tags only, so it is allowed on main (#5171).
+# It prints, in the order of the command, `M` for a push that names main and `B <dir> <gitdir>` for a branch check, with
+# the byte 0x1c between the fields (a tab would fold two empty fields into one). Each dir is printed once: the check below
+# runs git once per dir, however many pushes the command holds.
 BASE=$(printf '%s\n' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null) || true
 if [ -z "$BASE" ] || [ ! -d "$BASE" ]; then BASE="$PWD"; fi
-PUSHES=$(printf '%s\n' "$FLAT" | AW_PUSH_BASE="$BASE" LC_ALL=C awk '
+CHECKS=$(printf '%s\n' "$FLAT" | AW_PUSH_BASE="$BASE" LC_ALL=C awk '
 function join(base, d) { if (base == "" || d ~ /^[\/~$]/) return d; return base "/" d }
 # A path the hook cannot expand: a variable other than $HOME, $(...), a backtick.
 function unknown(d) { return (d ~ /[$`]/ && d !~ /^\$(HOME|\{HOME\})(\/[^$`]*)?$/) }
@@ -149,7 +165,7 @@ function resolve(d) {
   return base "/" d
 }
 function shq(x,   parts, m, o, j) { m = split(x, parts, sq); o = parts[1]; for (j = 2; j <= m; j++) o = o sq "\\" sq sq parts[j]; return sq o sq }
-function exists(d) { return system("test -d " shq(resolve(d))) == 0 }
+function exists(d,   x) { x = resolve(d); if (!(x in seen_dir)) seen_dir[x] = (system("test -d " shq(x)) == 0); return seen_dir[x] }
 # lose: the hook no longer knows the dir. The candidates are the payload cwd (written "."), every dir named so far and
 # the current one; a push is then blocked if any of them is on main or master (review of #5084).
 function lose() {
@@ -215,6 +231,64 @@ function dirop(q,   A, nw, verb, i, t, tmp, tl, nl) {
   if (verb == "pushd") { tmp = cdir; tl = pl }
   if (moveto(t) && verb == "pushd") { nd++; dstack[nd] = tmp; dlost[nd] = tl }
 }
+# judge: the refspecs of one push. Sets pmain (a refspec names main or master) and phead (the push lands on the branch of the dir).
+function judge(rest,   W, n, k, w, d, name, pos, skip, tags, odd, eoo) {
+  pmain = 0; phead = 0; pos = 0; skip = 0; tags = 0; odd = 0; eoo = 0
+  n = split(rest, W, /[ \t]+/)
+  for (k = 1; k <= n; k++) {
+    w = W[k]
+    if (w == "") continue
+    if (skip) { skip = 0; continue }
+    # `--` ends the options: every word after it is a positional, the remote first and then refspecs, even one that
+    # starts with `-` (`git push origin -- -x:main` pushes the ref `-x`).
+    if (!eoo && w == "--") { eoo = 1; continue }
+    if (!eoo) {
+      # A dash word other than these leaves `--tags` no tags-only allow (git takes any unambiguous prefix of an option,
+      # so `--no-ta` is `--no-tags`). `--follow-tags` also pushes the branch, so it is not listed (#5171, #5183).
+      # Only whole words are listed: a bundle of listed short flags (`--tags -q4`, `--tags -46`) is a dash word "other
+      # than these" too, so it loses the allow and the push is blocked on main. That fails closed (#5220).
+      if (w == "--tags") { tags = 1; continue }
+      if (w ~ /^(-q|--quiet|-v|--verbose|--porcelain|--dry-run|-n)$/) continue
+      # Flags with no value that change nothing but how tags are sent (#5192). `--force-with-lease=<ref>` has a value.
+      if (w ~ /^--(no-verify|verify|atomic|no-atomic|force-with-lease|no-force-with-lease)$/) continue
+      if (w ~ /^(--force-if-includes|--thin|--no-thin|--progress|--no-progress|--ipv4|--ipv6|-4|-6)$/) continue
+      if (w ~ /^--.*=/) { odd = 1; continue }
+      if (w ~ /^-/) odd = 1
+      # A run of short flags that take no value, then `o` (`-qo`): the `o` takes the next word as its push-option value. An
+      # attached value (`-ofoo`) takes no next word.
+      if (w ~ /^-[vqnfdu46]*o$/) { skip = 1; continue }
+      if (w ~ /^--/) {
+        name = substr(w, 3)
+        # `--repo <remote>`: its value is skipped and never read as the remote. the first positional word of git is the remote
+        # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The
+        # long options that take a value as the next word are matched by any prefix of two or more characters.
+        # `--e` is `--exec`, the only long option that starts with e, so one letter is enough for it.
+        if (prefix(name, "exec") || (length(name) >= 2 && (prefix(name, "repo") || prefix(name, "push-option") || prefix(name, "receive-pack") || prefix(name, "recurse-submodules")))) skip = 1
+        # --all, --branches and --mirror push every branch, main included, from any dir: block (#5183).
+        if ((length(name) >= 2 && prefix(name, "all")) || prefix(name, "branches") || prefix(name, "mirror")) pmain = 1
+        continue
+      }
+      if (w ~ /^-/) continue
+    }
+    pos++
+    sub(/^\+/, "", w)
+    # The matching refspec `:` (or `+:`) pushes every branch that has a same-named remote branch, main included.
+    if (w == ":") { pmain = 1; continue }
+    if (pos == 1) { if (w == "main" || w == "master") pmain = 1; continue }
+    d = w; sub(/^[^:]*:/, "", d)
+    # git reads `heads/main` and `refs/heads/main` as the same ref.
+    sub(/^refs\//, "", d)
+    # A glob can match main: block it, except under tags/.
+    if (d ~ /^tags\//) continue
+    if (index(d, "*") > 0) pmain = 1
+    sub(/^heads\//, "", d)
+    if (d == "main" || d == "master") pmain = 1
+    else if (d == "HEAD" || d == "@" || d == "") phead = 1
+  }
+  if (pos <= 1 && (!tags || odd)) phead = 1
+}
+function prefix(x, full) { return x != "" && index(full, x) == 1 }
+function check(d, g,   key) { key = d SEP g; if (key in asked) return; asked[key] = 1; print "B" SEP key }
 # pl: the hook does not know the current dir. sl: it does not know the stack. named: every dir the command named so far.
 # condpend: a dir op ran after `&&`; it holds while only `&&` follows, and a later `;` or `||` loses the dir.
 BEGIN {
@@ -313,92 +387,18 @@ BEGIN {
         a = substr(w, 11); gd = unknown(a) ? "" : a
       }
     }
-    # A lost dir carries every dir the command named, so the push is judged against each of them (fail closed).
-    if (r ~ /^push([ \t]|$)/) { gsub(/\t/, " ", r); gsub(EMPTY, "", r); print "git " r SEP dir SEP gd SEP (lost ? "lost" substr(pc, 2) : "") }
+    if (r !~ /^push([ \t]|$)/) continue
+    gsub(/\t/, " ", r); gsub(EMPTY, "", r)
+    judge(substr(r, 5))
+    if (pmain) { print "M"; continue }
+    if (!phead) continue
+    check(dir, gd)
+    # The hook lost the dir (`cd -`, `popd -1`, `pushd +1`, a variable): judge the push in every dir the command
+    # named and in the payload cwd too, and block if any is on main or master (review of #5084).
+    if (lost && gd == "") { m = split(substr(pc, 2), C, LSEP); for (j = 1; j <= m; j++) check(C[j], "") }
   }
 }')
-[ -n "$PUSHES" ] || exit 0
-
-# Judge the refspecs of each push (#5129). An option that takes its value as the next word is skipped with it. The first
-# word left is the remote; the others are refspecs, `[+]<src>[:<dst>]`, and the destination is the part after `:` (or the
-# whole word). A destination of main or master blocks at once. A push with no refspec, or a destination of HEAD or `@`,
-# lands on the branch of the dir it runs in, so it goes to the branch check below. A lone word `main` blocks too (a remote
-# of that name is rare, and `git push main` used to be blocked).
-# Blocks: git push origin main, git push -u origin master, git push origin HEAD:main, git push origin main:main
-# Allows: git push origin main:feature (pushing main TO a non-main refspec)
-# `git push --tags` with no refspec pushes tags only, so it is allowed on main (#5171).
-# push_judge <push command>: sets PUSH_MAIN (a refspec names main or master) and PUSH_HEAD (the push lands on the dir's branch)
-push_judge() {
-  PUSH_MAIN=0; PUSH_HEAD=0
-  local -a W=(); local pos=0 w d skip=0 tags=0 odd=0 eoo=0 opt rest="${1#git push}" name
-  read -r -a W <<<"$rest"
-  for w in "${W[@]+"${W[@]}"}"; do
-    if [ "$skip" = 1 ]; then skip=0; continue; fi
-    # `--` ends the options: every word after it is a positional, the remote first and then refspecs, even one that
-    # starts with `-` (`git push origin -- -x:main` pushes the ref `-x`).
-    if [ "$eoo" = 0 ] && [ "$w" = "--" ]; then eoo=1; continue; fi
-    if [ "$eoo" = 0 ]; then
-      case "$w" in
-        # A dash word other than these leaves `--tags` no tags-only allow (git takes any unambiguous prefix of an option,
-        # so `--no-ta` is `--no-tags`). `--follow-tags` also pushes the branch, so it is not listed (#5171, #5183).
-        # Only whole words are listed: a bundle of listed short flags (`--tags -q4`, `--tags -46`) is a dash word "other
-        # than these" too, so it loses the allow and the push is blocked on main. That fails closed (#5220).
-        --tags) tags=1; continue ;;
-        -q | --quiet | -v | --verbose | --porcelain | --dry-run | -n) continue ;;
-        # Flags with no value that change nothing but how tags are sent (#5192). `--force-with-lease=<ref>` has a value.
-        --no-verify | --verify | --atomic | --no-atomic | --force-with-lease | --no-force-with-lease) continue ;;
-        --force-if-includes | --thin | --no-thin | --progress | --no-progress | --ipv4 | --ipv6 | -4 | -6) continue ;;
-        --*=*) odd=1; continue ;;
-        -*) odd=1 ;;
-      esac
-      # A run of short flags that take no value, then `o` (`-qo`): the `o` takes the next word as its push-option value. An
-      # attached value (`-ofoo`) takes no next word.
-      if [[ $w =~ ^-[vqnfdu46]*o$ ]]; then skip=1; continue; fi
-      case "$w" in
-        --*)
-          name="${w#--}"
-          # `--repo <remote>`: its value is skipped and never read as the remote. git's first positional word is the remote
-          # and overrides --repo, so `git push --repo=fork origin` on main pushes main to origin (review of #5182). The
-          # long options that take a value as the next word are matched by any prefix of two or more characters.
-          # `--e` is `--exec`, the only long option that starts with e, so one letter is enough for it.
-          for opt in repo push-option receive-pack exec recurse-submodules; do
-            [ -n "$name" ] && [[ $opt == "$name"* ]] || continue
-            if [ "${#name}" -ge 2 ] || [ "$opt" = exec ]; then skip=1; fi
-          done
-          # --all, --branches and --mirror push every branch, main included, from any dir: block (#5183).
-          if [ "${#name}" -ge 2 ]; then [[ all == "$name"* ]] && PUSH_MAIN=1; fi
-          if [ "${#name}" -ge 1 ]; then
-            [[ branches == "$name"* ]] && PUSH_MAIN=1
-            [[ mirror == "$name"* ]] && PUSH_MAIN=1
-          fi
-          continue ;;
-        -*) continue ;;
-      esac
-    fi
-    pos=$((pos + 1))
-    w="${w#+}"
-    # The matching refspec `:` (or `+:`) pushes every branch that has a same-named remote branch, main included.
-    if [ "$w" = ":" ]; then PUSH_MAIN=1; continue; fi
-    if [ "$pos" = 1 ]; then
-      case "$w" in main | master) PUSH_MAIN=1 ;; esac
-      continue
-    fi
-    case "$w" in *:*) d="${w#*:}" ;; *) d="$w" ;; esac
-    # git reads `heads/main` and `refs/heads/main` as the same ref.
-    d="${d#refs/}"
-    case "$d" in
-      # A glob can match main: block it, except under tags/.
-      tags/*) continue ;;
-      *"*"*) PUSH_MAIN=1 ;;
-    esac
-    d="${d#heads/}"
-    case "$d" in
-      main | master) PUSH_MAIN=1 ;;
-      HEAD | @ | "") PUSH_HEAD=1 ;;
-    esac
-  done
-  if [ "$pos" -le 1 ] && { [ "$tags" = 0 ] || [ "$odd" = 1 ]; }; then PUSH_HEAD=1; fi
-}
+[ -n "$CHECKS" ] || exit 0
 
 # The branch check: a push with no refspec, or one to HEAD, lands on the current branch (git push, git push origin,
 # git push --tags, git push -u origin HEAD; each as its own command, so `git push && echo done` counts).
@@ -427,33 +427,20 @@ branch_of() {
     CURRENT_BRANCH=$(git -C "$1" branch --show-current 2>/dev/null || echo "")
   fi
 }
-while IFS=$'\034' read -r cmd dir gitdir named; do
-  push_judge "$cmd"
-  if [ "$PUSH_MAIN" = 1 ]; then
+while IFS=$'\034' read -r kind dir gitdir; do
+  if [ "$kind" = M ]; then
     echo "BLOCKED: Pushing directly to main/master is not allowed." >&2
     echo "Suggestion: Create a feature branch and open a pull request instead." >&2
     exit 2
   fi
-  if [ "$PUSH_HEAD" = 1 ]; then
-    resolve_dir "$dir" "$BASE"; dir="$RESOLVED"
-    # Note: "" in a non-git or unreadable directory: the branch check silently passes (known limitation)
-    branch_of "$dir" "$gitdir"
-    # The hook lost the dir (`cd -`, `popd -1`, `pushd +1`, a variable): judge the push in every dir the command
-    # named and in the payload cwd, and block if any is on main or master (review of #5084).
-    if [ "$CURRENT_BRANCH" != "main" ] && [ "$CURRENT_BRANCH" != "master" ] && [ -n "$named" ] && [ -z "$gitdir" ]; then
-      # Field 4 is `lost`, then each named dir after the byte 0x1e; an empty candidate is the payload cwd.
-      IFS=$'\036' read -r -a CANDIDATES <<<"${named#lost}"
-      for cand in "${CANDIDATES[@]}"; do
-        resolve_dir "$cand" "$BASE"; branch_of "$RESOLVED" ""
-        if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then break; fi
-      done
-    fi
-    if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then
-      echo "BLOCKED: You are on '$CURRENT_BRANCH'. Pushing directly to main/master is not allowed." >&2
-      echo "Suggestion: Create a feature branch and open a pull request instead." >&2
-      exit 2
-    fi
+  resolve_dir "$dir" "$BASE"; dir="$RESOLVED"
+  # Note: "" in a non-git or unreadable directory: the branch check silently passes (known limitation)
+  branch_of "$dir" "$gitdir"
+  if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then
+    echo "BLOCKED: You are on '$CURRENT_BRANCH'. Pushing directly to main/master is not allowed." >&2
+    echo "Suggestion: Create a feature branch and open a pull request instead." >&2
+    exit 2
   fi
-done <<<"$PUSHES"
+done <<<"$CHECKS"
 
 exit 0
