@@ -29,14 +29,22 @@ internal sealed class StartRow(string name, PhoneCommand toggle) : ObservableObj
     } = string.Empty;
 
     /// <summary>Gets a value indicating whether the list shows.</summary>
-    public bool IsOpen { get; private set => Set(ref field, value); }
+    public bool IsOpen
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(Spoken));
+        }
+    }
 
     /// <summary>Gets the list.</summary>
     public IReadOnlyList<StartChoice> Choices { get; private set => Set(ref field, value); } = [];
 
     /// <summary>Gets what a screen reader says.</summary>
-    // why: not as a hint, which comes late and can be turned off
-    public string Spoken => Value.Length == 0 ? Name : Name + ", " + Value;
+    // why: not as a hint, which comes late and can be turned off. The open list is told by a turned arrow, which is a drawing
+    public string Spoken => (Value.Length == 0 ? Name : Name + ", " + Value) + (IsOpen ? ", expanded" : ", collapsed");
 
     /// <summary>Shows an answer and a list.</summary>
     /// <param name="value">The answer.</param>
