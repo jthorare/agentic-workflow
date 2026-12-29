@@ -1195,3 +1195,25 @@ Aw.Sindri.Core.Launch.Argv.ArgvInputs.Model.get -> string?
 Aw.Sindri.Core.Launch.Argv.ArgvInputs.Model.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.Model.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.Model.init -> void
+Aw.Sindri.Core.Boards.NewCardWake.Effort.get -> string?
+Aw.Sindri.Core.Boards.NewCardWake.Effort.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequested.Effort.get -> string?
+Aw.Sindri.Core.Events.ItemOpenRequested.Effort.init -> void
+Aw.Sindri.Core.Events.LaunchStarted.Effort.get -> string?
+Aw.Sindri.Core.Events.LaunchStarted.Effort.init -> void
+Aw.Sindri.Core.Events.LaunchStartedPublic.Effort.get -> string?
+Aw.Sindri.Core.Events.LaunchStartedPublic.Effort.init -> void
+Aw.Sindri.Core.Launch.Argv.ArgvInputs.Effort.get -> string?
+Aw.Sindri.Core.Launch.Argv.ArgvInputs.Effort.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.Effort.get -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.Effort.init -> void
+Aw.Sindri.Core.Launch.ModelFacts.Efforts.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Launch.ModelFacts.Efforts.init -> void
+Aw.Sindri.Core.Launch.ModelFacts.DefaultEffort.get -> string?
+Aw.Sindri.Core.Launch.ModelFacts.DefaultEffort.init -> void
+Aw.Sindri.Core.Launch.EffortLevels
+static Aw.Sindri.Core.Launch.EffortLevels.Claude.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launch.EffortLevels.Antigravity.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Launch.EffortLevels.ForForm(Aw.Sindri.Core.Launch.ModelForm form) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Launches.ILaunchEfforts
+Aw.Sindri.Core.Launches.ILaunchEfforts.Of(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>

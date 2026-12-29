@@ -29,4 +29,7 @@ public sealed record ArgvInputs(
 
     /// <summary>The model an attended launch asks for (issue 5696), or null.</summary>
     public string? Model { get; init; }
+
+    /// <summary>The effort an attended launch asks for (issue 5696), or null.</summary>
+    public string? Effort { get; init; }
 }
