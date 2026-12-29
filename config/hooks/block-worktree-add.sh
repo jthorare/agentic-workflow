@@ -198,7 +198,7 @@ fi
 # backslash. Both readings are judged: this reader is no shell, so the second one only ever adds a deny.
 read_command() {
   printf '%s\n' "$COMMAND" | LC_ALL=C awk -v bash="$1" '
-BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; open = 0; cont = 0; inword = 0; pend = "" }
+BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; open = 0; cont = 0; inword = 0; pend = ""; opened = 0 }
 # One pass over an array of the line, printed as it is read: substr in a loop and out = out c each cost the length of
 # the line, so their total grew with its square.
 {
@@ -209,7 +209,8 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
     next
   }
   # A line that a backslash continues goes on: inword says that it stopped inside a word. ar counts the parentheses of an
-  # open `((`, where `<<` is a shift and not a heredoc.
+  # open `((`, where `<<` is a shift and not a heredoc. opened: a double-quoted string holds `$(`, so this reader can be
+  # wrong about which quotes are open; no # is a comment until a line ends outside them.
   n = split($0, ch, ""); i = 1; joined = cont; cont = 0; esc = 0; ar = 0
   while (i <= n) {
     c = ch[i]
@@ -221,6 +222,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
     }
     if (st == "d") {
       if (c == "\\") { if (bash && i == n) cont = 1; else printf "%s", ch[i + 1]; i += 2; continue }
+      if (c == "$" && ch[i + 1] == "(") opened = 1
       if (c == dquote) st = "n"
       else if (c ~ /[;&|()]/) printf " "
       else printf "%s", c
@@ -228,7 +230,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
     }
     # A `#` that starts a word starts a comment: the rest of the line is dropped, so a quote or a `<<` in it means
     # nothing. A `#` behind an escaped space, or behind a word that a backslash continues from the line above, is text.
-    if (bash && c == "#" && !ar && (i == 1 ? !(joined && inword) : ch[i - 1] ~ /[ \t;&|()]/ && esc != i - 1)) break
+    if (bash && c == "#" && !ar && !opened && (i == 1 ? !(joined && inword) : ch[i - 1] ~ /[ \t;&|()]/ && esc != i - 1)) break
     if (c == "\\") {
       # At the end of a line, the backslash and the newline go away, as bash reads them.
       if (bash && i == n) { cont = 1; inword = (i == 1) ? joined && inword : ch[i - 1] !~ /[ \t;&|()]/ || esc == i - 1; break }
@@ -260,7 +262,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
   if (cont) { open = 1; next }
   # Inside quotes the logical line goes on: the newline is a space.
   if (st == "s" || st == "d") { printf " "; open = 1; pend = ""; next }
-  printf "\n"; open = 0
+  printf "\n"; open = 0; opened = 0
   if (pend != "") { hd = pend; pend = ""; st = "h" }
 }
 END { if (open) printf "\n" }'

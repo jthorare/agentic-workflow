@@ -76,7 +76,7 @@ pick() {
 # only ever adds a deny.
 read_command() {
   printf '%s\n' "$COMMAND" | awk -v bash="$1" '
-BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; cont = 0; inword = 0; pend = "" }
+BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; cont = 0; inword = 0; pend = ""; opened = 0 }
 # One pass over an array of the line: substr in a loop and out = out c each cost the length of the line, so their total
 # grew with its square.
 {
@@ -86,18 +86,20 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
     if (t == hd) st = "n"
     next
   }
-  # inword: the line above stopped inside a word. ar counts the parentheses of an open `((`.
+  # inword: the line above stopped inside a word. ar counts the parentheses of an open `((`. opened: a double-quoted string
+  # holds `$(`, so this reader can be wrong about which quotes are open; no # is a comment until a line ends outside them.
   n = split($0, ch, ""); i = 1; joined = cont; cont = 0; esc = 0; ar = 0
   while (i <= n) {
     c = ch[i]
     if (st == "s") { if (c == sq) { st = "n"; printf "%s", c } i++; continue }
     if (st == "d") {
       if (c == "\\") { if (bash && i == n) cont = 1; i += 2; continue }
+      if (c == "$" && ch[i + 1] == "(") opened = 1
       if (c == dquote) { st = "n"; printf "%s", c }
       i++; continue
     }
     # A `#` that starts a word starts a comment, unless an escaped space or a continued word is before it.
-    if (bash && c == "#" && !ar && (i == 1 ? !(joined && inword) : ch[i - 1] ~ /[ \t;&|()]/ && esc != i - 1)) break
+    if (bash && c == "#" && !ar && !opened && (i == 1 ? !(joined && inword) : ch[i - 1] ~ /[ \t;&|()]/ && esc != i - 1)) break
     if (c == "\\") {
       if (bash && i == n) { cont = 1; inword = (i == 1) ? joined && inword : ch[i - 1] !~ /[ \t;&|()]/ || esc == i - 1; break }
       esc = i + 1; printf "%s%s", c, ch[i + 1]; i += 2; continue
@@ -127,6 +129,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
   }
   if (cont) next
   printf "\n"
+  if (st == "n") opened = 0
   if (pend != "") { hd = pend; pend = ""; st = "h" }
 }'
 }
