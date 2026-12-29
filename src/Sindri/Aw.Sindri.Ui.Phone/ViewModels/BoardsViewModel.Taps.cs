@@ -6,6 +6,7 @@ internal sealed partial class BoardsViewModel
     // why: a tapped board is marked before it is read; one that can't be read gives the mark back to the board on the screen
     private void Failed(string why)
     {
+        _missed = _picked;
         if (_picked is not null)
         {
             (_boardId, _picked) = (_board?.Board.Id, null);
@@ -20,7 +21,6 @@ internal sealed partial class BoardsViewModel
     private Task Pick(string board)
     {
         (_boardId, _picked, Gone) = (board, board, CardLabels.Gone);
-        Panes.Forget();
         ShowBoards();
         return Load();
     }

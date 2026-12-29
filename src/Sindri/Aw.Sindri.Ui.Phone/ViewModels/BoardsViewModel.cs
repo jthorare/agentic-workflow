@@ -22,6 +22,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     private string? _boardId;
     private string? _picked;   // a tapped board that no read has answered for yet
     private string? _column;
+    private string? _missed;   // the tapped board whose read failed, for "Try again"
     private int _generation;
     private bool _moving;
     private bool _gone;
@@ -38,7 +39,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         (_api, _address, _doors, _clock) = (api, address, doors ?? new BoardDoors(static (_, _) => { }, new NeedsYouDoor()), clock ?? TimeProvider.System);
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
         Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
-        Reload = new PhoneCommand(Load);
+        Reload = new PhoneCommand(() => _missed is { } board ? Pick(board) : Load());
     }
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
@@ -175,9 +176,12 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         }
 
         IsLoading = false;
+        _missed = null;
         if (_picked is not null)
         {
+            // why: only now is the old board gone for good; until then its picked card stays
             (_radar, _picked) = (false, null);
+            Panes.Forget();
         }
 
         (_readAt, _stale) = (_clock.GetUtcNow(), false);
