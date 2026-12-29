@@ -148,10 +148,12 @@ internal sealed class EndedSessionViewModel : ObservableObject
         }
     }
 
-    // New agent names its tmux session "sindri-<act id>" on Sindri's own server; the same name on another server is somebody else's.
+    // New agent names its tmux session "sindri-<act id>" on a server of the kind "sindri". A team called sindri has that kind too, with lanes such as "sindri-api":
+    // an act id is 8 to 32 of a-z and 0-9 (the server's own rule), which leaves out most lanes, and the server refuses the rest (it recorded no such start).
     private static string ActOf(SessionRowView row) =>
-        row is { Worktree.Length: > 0, Host.Session: { } name } && string.Equals(row.Host.SocketKind, "sindri", StringComparison.Ordinal) && name.StartsWith(ActPrefix, StringComparison.Ordinal)
-            ? name[ActPrefix.Length..]
+        row is { Worktree.Length: > 0, Host.Session: { } name } && string.Equals(row.Host.SocketKind, "sindri", StringComparison.Ordinal)
+        && name.StartsWith(ActPrefix, StringComparison.Ordinal) && name[ActPrefix.Length..] is { Length: >= 8 and <= 32 } act && act.All(static c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c))
+            ? act
             : string.Empty;
 
     // The argv as one shell line; empty when there is none, or when an argument or the folder holds a control character (a line break in a pasted line would run its rest).

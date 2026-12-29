@@ -124,7 +124,7 @@ internal sealed partial class TerminalViewViewModel
     }
 
     /// <summary>The page learned more about the shown session (how to resume it): the buttons are drawn again.</summary>
-    internal void ActsChanged() => ButtonsChanged();
+    internal void ActsChanged() => Refresh();
 
     private static TerminalCardButton[] If(bool can, TerminalCardButton button) => can ? [button] : [];
 }

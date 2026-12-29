@@ -42,6 +42,7 @@ public sealed class SindriApiClientSessionsTests
 
         Assert.Equal(new RemovedSessionWorktree("abcd1234", "/wt/oneoff-fix"), removed.Value);
         Assert.Equal("/sindri/sessions/abcd1234/worktree", Assert.Single(canned.Seen).AbsolutePath);
+        Assert.Equal([HttpMethod.Delete], canned.Methods);
     }
 
     [Fact]
@@ -93,11 +94,14 @@ public sealed class SindriApiClientSessionsTests
     {
         public List<Uri> Seen { get; } = [];
 
+        public List<HttpMethod> Methods { get; } = [];
+
         public List<(string? Caller, string? Client, string? Token, string? Terminal)> Headers { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string? Header(string name) => request.Headers.TryGetValues(name, out var values) ? values.Single() : null;
+            Methods.Add(request.Method);
             Seen.Add(request.RequestUri!); // why: HttpClient always sets the URI
             Headers.Add((Header("X-Sindri-Caller"), Header("X-Sindri-Client"), Header("X-Sindri-Token"), Header("X-Sindri-Terminal")));
             return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") });

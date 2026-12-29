@@ -23,7 +23,7 @@ internal sealed partial class TerminalViewViewModel
         var version = TargetVersion;
         _ = _treesRemoved.Add(act);
         ActNote = Labels.TerminalRemovingWorktree;
-        ButtonsChanged();
+        Refresh();
         var why = await remove(act, cancellationToken).ConfigureAwait(true);
         if (why is not null)
         {
@@ -33,19 +33,7 @@ internal sealed partial class TerminalViewViewModel
         if (version == TargetVersion)
         {
             ActNote = why ?? Labels.TerminalWorktreeRemoved;
-            ButtonsChanged();
+            Refresh();
         }
-    }
-
-    // why: the focused button may be the one that left, and the footer names the focused one
-    private void ButtonsChanged()
-    {
-        if (Side == TerminalSide.Card)
-        {
-            var last = CardButtons.Count - 1;
-            (Side, FocusedButton) = last < 0 ? (TerminalSide.List, 0) : (TerminalSide.Card, Math.Min(FocusedButton, last));
-        }
-
-        Refresh();
     }
 }
