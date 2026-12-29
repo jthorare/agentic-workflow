@@ -11,7 +11,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// Runs a block again when it was refused because the views were behind the ledger, rebuilding or couldn't be updated for a moment (issue 5977). A block waits 2 s for the views
 /// (<see cref="ViewsReady"/>), some of them while they hold a card's lock or the command gate; the long wait is here, with no lock held.
 /// A second execution repeats no write: most blocks are refused before they write, 'board_settle' may have removed the card's worktrees already and finds none left, and an error that
-/// carries an 'outcome' came back after an outside service was asked to write, so it is never taken for lag. A run that ended during the wait is not run again.
+/// carries an 'outcome' came back after an outside service was asked to write, or after 'board_card_move' moved its card, so it is never taken for lag. A run that ended during the wait is not run again.
 /// </summary>
 /// <param name="views">How far the projector is.</param>
 /// <param name="ledger">The ledger, for its head.</param>

@@ -27,9 +27,10 @@ public sealed class ConceptSynthesisNoChangeTests
 
     private static async Task<ConceptSynthesisReport> RunsInFull(SynthesisRig rig, int maxTokens = 50_000, ConceptSynthesisSettings? settings = null, IReadOnlyList<string>? libraryRoots = null)
     {
-        var before = rig.Scan.Calls;
+        var before = rig.Records.VectorRowsRead;
         var report = await rig.Run(maxTokens, settings, libraryRoots);
-        Assert.True(rig.Scan.Calls > before, "the run grouped nothing");
+        Assert.True(rig.Records.VectorRowsRead > before + 1, "the run loaded no vectors");
+        Assert.NotEmpty(report.Cosines);   // only a run that groups has them
         return report;
     }
 

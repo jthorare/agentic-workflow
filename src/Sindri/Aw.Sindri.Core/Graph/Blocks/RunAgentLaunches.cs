@@ -68,11 +68,11 @@ public static class RunAgentLaunches
         // Never plan mode: plan mode runs read-only tools only, so the session couldn't run 'sindri workflow complete'. The node may report, write its own worktree and commit it, nothing else.
         // why: nobody sits at the node's terminal, so a question asked there hangs the run until its time limit (issue 6647); the brief tells the agent to report its question instead
         var policy = new StepPolicy([.. _report, .. _mcp, .. _commit, .. _push], StepPermissionMode.Default, worktree) { DeniedTools = _questions };
-        var step = new StepArgs(Model: null, policy, new StepRef(address.Node.Value, "run_agent"), message);
+        var step = new StepArgs(config.Model, policy, new StepRef(address.Node.Value, "run_agent"), message);
         return new LaunchRequest(address.Launch(), target.Item, agent, LaunchMode.Open, Attended: false, target.RepoPath, Instance: null, worktree, step, Run: null)
         {
             Node = address,
-            Task = new AgentTask(message, config.Outputs, groups),
+            Task = new AgentTask(message, config.Outputs, groups, config.Model),
             StepTimeout = config.Wall ?? config.Timeout,
         };
     }

@@ -5,7 +5,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 
 public static partial class GraphFence
 {
-    /// <summary>Wraps the board write port: board creation and card upsert are recorded as "would have" rows during test runs.</summary>
+    /// <summary>Wraps the board write port: board creation and card upserts, links and moves are recorded as "would have" rows during test runs.</summary>
     /// <param name="live">The live port.</param>
     /// <returns>The fenced port.</returns>
     public static IBoardWritePort BoardWrites(IBoardWritePort live) => new FencedBoardWrites(live);
@@ -55,6 +55,17 @@ public static partial class GraphFence
 
             GraphTestRecorder.Record($"would have: link {link.Kind.ToString().ToLowerInvariant()} '{link.Reference}' onto '{link.Card.Value}'");
             return Done(new BoardCardLinkedResult(link.Card, Version: 1, link.Primary && link.Kind == Events.BoardCardLinkKind.Pr ? link.Reference : null, Changed: true));
+        }
+
+        public ValueTask<Result<BoardCardMovedResult>> MoveCard(BoardCardToMove move, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active)
+            {
+                return live.MoveCard(move, cancellationToken);
+            }
+
+            GraphTestRecorder.Record($"would have: move '{move.Card.Value}' to '{move.Column}'");
+            return Done(new BoardCardMovedResult(move.Card, move.Column, Version: 1, Changed: true));
         }
     }
 }

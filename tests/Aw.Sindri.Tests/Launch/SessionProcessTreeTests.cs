@@ -131,7 +131,7 @@ public sealed class SessionProcessTreeTests
 
     private SessionProcessTree Tree(FakeSessionProcesses processes)
     {
-        var tree = SessionProcessTree.Under(processes, [10], _clock, CancellationToken.None);
+        var tree = SessionProcessTree.Under(processes, [10], launch: null, _clock, CancellationToken.None);
         Assert.NotNull(tree);
         return tree;
     }
