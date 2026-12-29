@@ -44,7 +44,7 @@ internal sealed partial class FakeSindriApi
         {
             return _startAnswers.Count > 0
                 ? _startAnswers.Dequeue()
-                : new AgentStartedView("sindri-" + request.ActId, request.ActId, "starting", new AgentStartedHost("/tmp/tmux-1/sindri-launch", "sindri-" + request.ActId, "%1")));
+                : new AgentStartedView("sindri-" + request.ActId, request.ActId, "starting", new AgentStartedHost("/tmp/tmux-1/sindri-launch", "sindri-" + request.ActId, "%1"));
         }
     }
 
