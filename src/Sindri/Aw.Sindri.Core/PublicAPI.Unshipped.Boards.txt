@@ -1091,6 +1091,7 @@ Aw.Sindri.Core.Launch.LaunchRequest.ColumnBrief.init -> void
 Aw.Sindri.Core.Boards.ICardLiveAgent.Number(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
+Aw.Sindri.Core.Secrets.ISecretPointers.Forget() -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.BoardCardMoveBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!

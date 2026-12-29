@@ -6,12 +6,16 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Proxy;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Launch.Usage;
+using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Infrastructure.Telemetry;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Tests.Sandbox.Egress;
 using Microsoft.AspNetCore.Http;
@@ -181,7 +185,8 @@ public sealed class LlmProxyServiceTests
         var credentials = new FakeConnectionSecrets();
         var pointer = credentials.Store(ConnectionName.Parse("anthropic:work").Value, new TokenSet("fixture", RefreshToken: null, ExpiresAt: null)).Value;
         _ = services.AddLogging().AddSingleton(new LauncherOptions(temp.Path)).AddSingleton<ILaunchSecrets>(launches)
-            .AddSingleton<ILaunchFiles>(new StubLaunchFiles(valid: true)).AddSingleton<IConnectionSecrets>(credentials);
+            .AddSingleton<ILaunchFiles>(new StubLaunchFiles(valid: true)).AddSingleton<IConnectionSecrets>(credentials)
+            .AddSingleton<ISecretPointers>(new PointerSecrets(static _ => null, new FakeToolRunner(ToolRun.Missing)));
         _ = Composition.RegisterProxy(services, name => name switch
         {
             "AW_SINDRI_PROXY_ANTHROPIC" => pointer.ToString(),
