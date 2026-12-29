@@ -40,6 +40,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
         Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
         Reload = new PhoneCommand(() => _missed is { } board ? Pick(board) : Load());
+        TryAgain = new PhoneCommand(Load);
     }
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
@@ -98,6 +99,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
+
+    /// <summary>Gets what "Try again" does.</summary>
+    public PhoneCommand TryAgain { get; }
 
     /// <inheritdoc />
     public void Dispose()

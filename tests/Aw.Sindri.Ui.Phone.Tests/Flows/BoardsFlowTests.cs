@@ -184,7 +184,40 @@ public sealed class BoardsFlowTests : IDisposable
         await _tab.Boards[1].Open.Run();
         AnswerLater();
 
+        await _tab.TryAgain.Run();
+
+        Assert.True(_tab.Boards[1].IsOn);
+        Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
+    }
+
+    // why: the app runs this by itself, on an event and after a lost read; it must not switch boards without a tap
+    [Fact]
+    public async Task A_read_by_itself_after_a_tapped_board_failed_keeps_the_board_and_its_picked_card()
+    {
+        await LoadTwoBoards();
+        _tab.Panes.IsWide = true;
+        _tab.Panes.Pick("card_2");
+        _sindri.Drop(LaterRead);
+        await _tab.Boards[1].Open.Run();
+        AnswerLater();
+
         await _tab.Reload.Run();
+
+        Assert.True(_tab.Boards[0].IsOn);
+        Assert.Equal("card_2", _tab.Panes.Picked?.Id);
+    }
+
+    [Fact]
+    public async Task Try_again_still_reads_the_tapped_board_after_a_read_by_itself_failed_too()
+    {
+        await LoadTwoBoards();
+        _sindri.Drop(LaterRead);
+        await _tab.Boards[1].Open.Run();
+        _sindri.Drop("GET /sindri/boards/brd_1");
+        await _tab.Reload.Run();
+        AnswerLater();
+
+        await _tab.TryAgain.Run();
 
         Assert.True(_tab.Boards[1].IsOn);
         Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
