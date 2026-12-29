@@ -5,6 +5,11 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// <summary>Scrolling on an open terminal socket (<see cref="TerminalSession"/>, continued): keyboard page scroll and pointer wheel/trackpad scroll.</summary>
 internal sealed partial class TerminalSession
 {
+    // Serve turns one `wheel` message into at most 5 arrow keys, or one mouse tick for each 3 lines (TmuxTerminalPaneSource.Scroll.cs). Messages of 3 lines go through
+    // whole either way. The limit keeps a hard flick from queueing more than the pane's program can follow.
+    private const int WheelMessageLines = 3;
+    private const int MaxWheelMessages = 5;
+
     /// <summary>
     /// Shift+PageUp (pages 1) or Shift+PageDown (pages -1): one screen further back or towards live, as one `scroll` message on the normal screen,
     /// or PageUp/PageDown keys on the alternate screen. On the normal screen the offset is clamped to 0..the history the last frame named, so PageDown
@@ -38,7 +43,7 @@ internal sealed partial class TerminalSession
     /// <summary>
     /// Mouse wheel or trackpad scroll: positive <paramref name="lines"/> scrolls up / back into history, negative scrolls down / towards live.
     /// On the normal screen with scrollback history, updates <see cref="Back"/> by <paramref name="lines"/> and sends a `scroll` message.
-    /// On the alternate screen (or when history is empty so the pane may be handling mouse input), forwards a `wheel` message to Serve.
+    /// On the alternate screen (or when history is empty so the pane may be handling mouse input), forwards `wheel` messages of at most 3 lines to Serve.
     /// </summary>
     /// <param name="lines">Signed line delta: positive up / back, negative down / towards live.</param>
     /// <param name="col">1-based pointer column, or 0 when unknown.</param>
@@ -64,7 +69,24 @@ internal sealed partial class TerminalSession
             return await link.Send(TerminalSocketMessages.Scroll(back), cancellationToken).ConfigureAwait(true);
         }
 
-        return await link.Send(TerminalSocketMessages.Wheel(lines, col, row), cancellationToken).ConfigureAwait(true);
+        return await SendWheel(link, lines, (col, row), cancellationToken).ConfigureAwait(true);
+    }
+
+    private static async Task<bool> SendWheel(ITerminalLink link, int lines, (int Col, int Row) at, CancellationToken cancellationToken)
+    {
+        var left = Math.Clamp(lines, -WheelMessageLines * MaxWheelMessages, WheelMessageLines * MaxWheelMessages);
+        while (left != 0)
+        {
+            var part = Math.Clamp(left, -WheelMessageLines, WheelMessageLines);
+            if (!await link.Send(TerminalSocketMessages.Wheel(part, at.Col, at.Row), cancellationToken).ConfigureAwait(true))
+            {
+                return false;
+            }
+
+            left -= part;
+        }
+
+        return true;
     }
 
     private static async Task<bool> SendPageKeys(ITerminalLink link, int pages, CancellationToken cancellationToken)

@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.Workshop;
 public sealed class WorkshopApprovalTests
 {
     [Fact]
-    public async Task A_new_file_is_not_approved_and_names_its_settings_without_reading_them()
+    public async Task A_new_file_is_not_approved_and_shows_the_names_of_its_settings_and_no_value()
     {
         using var rig = await WorkshopRig.Create();
         await File.WriteAllTextAsync(Path.Combine(rig.Repo.Path, ".env"), "TOKEN=hunter2-hunter2", TestContext.Current.CancellationToken);
@@ -21,6 +21,8 @@ public sealed class WorkshopApprovalTests
         Assert.Null(workshop.Approval);
         Assert.Equal(["api", "web"], workshop.Steps.Select(static s => s.Name), StringComparer.Ordinal);
         Assert.Equal(".env", workshop.Steps[0].Settings);
+        var settings = Assert.Single(workshop.SettingsFiles);
+        Assert.Equal((".env", true, "TOKEN"), (settings.Path, settings.Found, Assert.Single(settings.Names)));
         Assert.DoesNotContain("hunter2", System.Text.Json.JsonSerializer.Serialize(workshop, SliceHarness.Json), StringComparison.Ordinal);
     }
 
@@ -37,6 +39,29 @@ public sealed class WorkshopApprovalTests
         Assert.True((await rig.Get()).Value.Approved);
         var there = (await rig.Get(worktree: tree)).Value;
         Assert.Equal((tree, true), (there.Worktree, there.Approved));
+    }
+
+    [Fact]
+    public async Task A_changed_settings_file_asks_again_and_the_old_one_stays_approved()
+    {
+        using var rig = await WorkshopRig.Create();
+        var file = Path.Combine(rig.Repo.Path, ".env");
+        var ct = TestContext.Current.CancellationToken;
+        var missing = (await rig.Get()).Value;
+        Assert.False(Assert.Single(missing.SettingsFiles).Found);
+        _ = (await rig.Approve(missing.Hash)).Value;
+
+        await File.WriteAllTextAsync(file, "MODE=one", ct);
+        var first = (await rig.Get()).Value;
+        Assert.False(first.Approved);
+        _ = (await rig.Approve(first.Hash)).Value;
+
+        await File.WriteAllTextAsync(file, "MODE=two", ct);
+        Assert.False((await rig.Get()).Value.Approved);
+        Assert.Equal(SindriErrors.WorkshopChanged.Code, (await rig.Approve(first.Hash)).Error.Code);
+
+        await File.WriteAllTextAsync(file, "MODE=one", ct);
+        Assert.True((await rig.Get()).Value.Approved);
     }
 
     [Fact]

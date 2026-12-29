@@ -27,7 +27,16 @@ public sealed class WorkshopPathTests : IDisposable
     [InlineData("settings")]
     public async Task A_step_whose_path_leads_out_of_the_repo_is_refused(string field)
     {
-        _ = Directory.CreateDirectory(Path.Combine(_repo.Path, "inside"));
+        var inside = Path.Combine(_repo.Path, "inside");
+        if (string.Equals(field, "dir", StringComparison.Ordinal))
+        {
+            _ = Directory.CreateDirectory(inside);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(inside, "MODE=x", TestContext.Current.CancellationToken);
+        }
+
         WorkshopRig.Write(_repo.Path, $$"""{ "version": 1, "steps": [ { "name": "api", "kind": "server", "run": ["serve"], "ready": "/", "{{field}}": "place" } ] }""");
         var place = Path.Combine(_repo.Path, "place");
 
@@ -38,7 +47,9 @@ public sealed class WorkshopPathTests : IDisposable
 
         File.Delete(place);
         _ = File.CreateSymbolicLink(place, _other.Path);
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, (await Read()).Error.Code);
+        var refused = (await Read()).Error;
+        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, refused.Code);
+        Assert.Contains("leads out of the repo", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]

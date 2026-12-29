@@ -13,23 +13,32 @@ public static class ConceptGrouper
     /// <param name="settings">The knobs.</param>
     /// <param name="scan">The vector scan.</param>
     /// <returns>The groups and every neighbour cosine seen; the scan's error when it fails, or SND-CONTEXT-232 when the vectors differ in dimension.</returns>
-    public static Result<GroupingResult> Group(IReadOnlyList<RecordVector> records, GroupingSettings settings, IVectorScan scan)
+    public static Result<GroupingResult> Group(IReadOnlyList<RecordVector> records, GroupingSettings settings, IVectorScan scan) =>
+        Group(records, settings, scan, last: null).Map(g => g.Found);
+
+    /// <summary>Groups as <see cref="Group(IReadOnlyList{RecordVector}, GroupingSettings, IVectorScan)"/> does, and finds the same, but compares only what changed since the last grouping.</summary>
+    /// <param name="records">The record vectors, one per record key, all of one dimension and in record order.</param>
+    /// <param name="settings">The knobs.</param>
+    /// <param name="scan">The vector scan.</param>
+    /// <param name="last">The lists the last grouping gave back, or null to compare all records.</param>
+    /// <returns>What it found and the lists for the next grouping (null when there is no record), or the error.</returns>
+    internal static Result<(GroupingResult Found, NeighbourLists? Lists)> Group(IReadOnlyList<RecordVector> records, GroupingSettings settings, IVectorScan scan, NeighbourLists? last)
     {
         ArgumentNullException.ThrowIfNull(records);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(scan);
         if (records.Count == 0)
         {
-            return new GroupingResult([], []);
+            return (new GroupingResult([], []), null);
         }
 
-        var found = NearestEdges(records, settings, scan);
+        var found = NeighbourSearch.Find(records, settings, scan, last);
         if (found.IsError)
         {
             return found.Error;
         }
 
-        var edges = found.Value;
+        var edges = Edges(found.Value.Lists);
         var parts = new List<List<int>>();
         Split([.. Enumerable.Range(0, records.Count)], edges, settings.MinCosine, settings, parts);
 
@@ -38,42 +47,22 @@ public static class ConceptGrouper
             .Where(g => g.Members.Count >= settings.MinRecords && g.SourceCount >= settings.MinSources)
             .OrderBy(g => g.Members[0].Record, StringComparer.Ordinal)
             .ToList();
-        return new GroupingResult(groups, [.. edges.Select(e => e.Cosine)]);
+        return (new GroupingResult(groups, [.. edges.Select(e => e.Cosine)]), found.Value);
     }
 
-    // Each record's nearest neighbours, every pair once (the scan's score is the cosine: the vectors are unit length).
-    private static Result<List<Edge>> NearestEdges(IReadOnlyList<RecordVector> records, GroupingSettings settings, IVectorScan scan)
+    // Every pair of near rows once (the scan's score is the cosine: the vectors are unit length).
+    private static List<Edge> Edges(IReadOnlyList<IReadOnlyList<Neighbour>> lists)
     {
-        var dim = records[0].Vector.Length;
-        var data = new float[records.Count * dim];
-        for (var i = 0; i < records.Count; i++)
-        {
-            if (records[i].Vector.Length != dim)
-            {
-                return ContextErrors.VectorScanInvalid.With("every record vector must have the same dimension");
-            }
-
-            records[i].Vector.CopyTo(data.AsMemory(i * dim, dim));
-        }
-
-        var matrix = new VectorMatrix(dim, data, [.. records.Select(r => r.Record)]);
-        var count = Math.Clamp(settings.Neighbours + 1, 1, Math.Min(records.Count, 1000));
         var seen = new HashSet<(int, int)>();
         var edges = new List<Edge>();
-        for (var i = 0; i < records.Count; i++)
+        for (var i = 0; i < lists.Count; i++)
         {
-            var top = scan.Top(matrix, records[i].Vector, ReadOnlyMemory<bool>.Empty, count);
-            if (top.IsError)
+            foreach (var near in lists[i].Where(n => n.Row != i))
             {
-                return top.Error;
-            }
-
-            foreach (var hit in top.Value.Where(h => h.Row != i))
-            {
-                var pair = (Math.Min(i, hit.Row), Math.Max(i, hit.Row));
+                var pair = (Math.Min(i, near.Row), Math.Max(i, near.Row));
                 if (seen.Add(pair))
                 {
-                    edges.Add(new Edge(pair.Item1, pair.Item2, hit.Score));
+                    edges.Add(new Edge(pair.Item1, pair.Item2, near.Score));
                 }
             }
         }

@@ -71,3 +71,5 @@ Aw.Kernel.Telemetry.TelemetryStart
 Aw.Kernel.Telemetry.TelemetryStart.Started.get -> bool
 Aw.Kernel.Telemetry.TelemetryStart.TelemetryStart() -> void
 static Aw.Kernel.Telemetry.KernelTelemetryServiceCollectionExtensions.AddDeferredKernelTelemetry(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Aw.Kernel.Telemetry.TelemetryOptions! options) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Aw.Kernel.Telemetry.TelemetryOptions.QuietCategories.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Kernel.Telemetry.TelemetryOptions.QuietCategories.init -> void

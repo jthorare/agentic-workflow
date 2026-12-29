@@ -43,6 +43,10 @@ internal static partial class Composition
     internal static System.Diagnostics.ProcessStartInfo StartChild(string fileName, IEnumerable<string>? arguments = null) =>
         ChildEnvironment.Start(fileName, arguments);
 
+    /// <summary>Ends this process at once with <paramref name="code"/> (Infrastructure's '_exit'): serve's last resort.</summary>
+    /// <param name="code">The exit code.</param>
+    internal static void EndProcess(int code) => Infrastructure.Locks.Libc.EndProcess(code);
+
     /// <summary>The state directory (AW_SINDRI_HOME or its default), for the Host code that runs before or beside the container.</summary>
     /// <param name="environment">Reads an environment variable.</param>
     /// <returns>The directory's path.</returns>
@@ -52,13 +56,23 @@ internal static partial class Composition
     /// <param name="path">The folder.</param>
     internal static void OwnerFolder(string path) => OwnerOnly.EnsureDirectory(path);
 
+    /// <summary>
+    /// Sindri's telemetry options. ASP.NET Core and the generic host log at warning and above unless AW_LOG_LEVEL asks for debug or trace: at information they wrote
+    /// four lines for each request, and the app, the session wrappers and the agents ask all day (#5742: 88% of a 1 GB serve.log).
+    /// </summary>
+    /// <param name="environment">Reads an environment variable.</param>
+    /// <param name="clock">The clock.</param>
+    /// <returns>The options.</returns>
+    internal static TelemetryOptions Telemetry(Func<string, string?> environment, TimeProvider clock) =>
+        TelemetryOptions.FromEnvironment("sindri", environment, clock) with { QuietCategories = ["Microsoft.AspNetCore", "Microsoft.Hosting"] };
+
     internal static IServiceCollection Compose(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
         => services
             .AddSingleton(clock)
             .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
             .AddSingleton<Endpoints.HandoffRateLimit>().AddSingleton<Endpoints.IHandoffPeer, Endpoints.ConnectionHandoffPeer>()   // where POST /sindri/handoff came from (#2258 PR 12)
             .AddSingleton(SindriJson.CreateOptions())
-            .AddKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
+            .AddKernelTelemetry(Telemetry(environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSindriCore()
             .AddSindriFeatures()
             .AddSindriInfrastructure(environment)
@@ -116,7 +130,7 @@ internal static partial class Composition
             .AddSingleton(clock)
             .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
             .AddSingleton(SindriJson.CreateOptions())
-            .AddDeferredKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // a client verb neither logs nor starts a span, so nothing starts until needed (#3727); an unknown AW_LOG_LEVEL still warns at once, as Compose's does
+            .AddDeferredKernelTelemetry(Telemetry(environment, clock))   // a client verb neither logs nor starts a span, so nothing starts until needed (#3727); an unknown AW_LOG_LEVEL still warns at once, as Compose's does
             .AddSindriClientInfrastructure(environment);
 
     /// <summary>
