@@ -16,6 +16,8 @@ internal sealed partial class SessionProcessTree
     private static readonly TimeSpan _rootKillAt = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan _full = TimeSpan.FromSeconds(9);
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(100);
+    // why: each signal pass gets its own read budget, so slow waits before it can't cancel SIGKILL and leave a SIGTERM-ignoring process running
+    private static readonly TimeSpan _sendBudget = TimeSpan.FromSeconds(5);
 
     private readonly ISessionProcesses _processes;
     private readonly TimeProvider _clock;
@@ -65,26 +67,36 @@ internal sealed partial class SessionProcessTree
         var span = within < _full ? within : _full;
         var share = span / _full;
         var from = _clock.GetTimestamp();
-        using var limit = new CancellationTokenSource(span, _clock);   // bounds every read
-        if (await Gone(from, _termAt * share, limit.Token).ConfigureAwait(false))
+        using var limit = new CancellationTokenSource(span, _clock);   // bounds the waits
+        var (done, table) = await Gone(from, _termAt * share, limit.Token).ConfigureAwait(false);
+        if (done)
         {
             return true;
         }
 
-        Send(SigTerm, rootsToo: true, limit.Token);
-        if (await Gone(from, _killAt * share, limit.Token).ConfigureAwait(false))
+        Send(SigTerm, rootsToo: true, table);
+        (done, table) = await Gone(from, _killAt * share, limit.Token).ConfigureAwait(false);
+        if (done)
         {
             return true;
         }
 
-        Send(SigKill, rootsToo: false, limit.Token);
-        if (await Gone(from, _rootKillAt * share, limit.Token).ConfigureAwait(false))
+        Send(SigKill, rootsToo: false, table);
+        (done, table) = await Gone(from, _rootKillAt * share, limit.Token).ConfigureAwait(false);
+        if (done)
         {
             return true;
         }
 
-        Send(SigKill, rootsToo: true, limit.Token);
-        return await Gone(from, span, limit.Token).ConfigureAwait(false);
+        Send(SigKill, rootsToo: true, table);
+        (done, _) = await Gone(from, span, limit.Token).ConfigureAwait(false);
+        if (done)
+        {
+            return true;
+        }
+
+        using var check = new CancellationTokenSource(_sendBudget, _clock);
+        return IsAllGone(_processes.Table(check.Token), check.Token);
     }
 
     // why: a pane's program is the session itself, whatever its arguments (a prompt) say, so it is never taken for a shared server
@@ -147,48 +159,67 @@ internal sealed partial class SessionProcessTree
 
     private bool IsMember(SessionProcess process) => _members.TryGetValue(process.Pid, out var started) && started == process.Started;
 
-    // Waits until no member runs, at most until 'until' after 'from'.
-    private async Task<bool> Gone(long from, TimeSpan until, CancellationToken limit)
+    // Waits until no member runs, at most until 'until' after 'from'. Returns the last table read so Send need not read it again back-to-back.
+    private async Task<(bool Done, IReadOnlyList<SessionProcess>? Table)> Gone(long from, TimeSpan until, CancellationToken limit)
     {
-        while (true)
+        IReadOnlyList<SessionProcess>? latest = null;
+        while (_clock.GetElapsedTime(from) < until && !limit.IsCancellationRequested)
         {
-            if (_processes.Table(limit) is { } table)
+            latest = _processes.Table(limit);
+            if (IsAllGone(latest, limit))
             {
-                _last = table;
-                // why: a command can lose its parent while the session ends, so the environment is asked once more before the end is called done
-                if (!table.Any(IsMember) && !TakeOrphans(table, limit))
-                {
-                    return true;
-                }
+                return (true, latest);
             }
 
             if (_clock.GetElapsedTime(from) >= until || limit.IsCancellationRequested)
             {
-                return false;
+                return (false, latest);
             }
 
             await Task.Delay(_poll, _clock, CancellationToken.None).ConfigureAwait(false);
         }
+
+        return (false, latest);
+    }
+
+    private bool IsAllGone(IReadOnlyList<SessionProcess>? table, CancellationToken cancellationToken)
+    {
+        if (table is null)
+        {
+            return false;
+        }
+
+        _last = table;
+        // why: a command can lose its parent while the session ends, so the environment is asked once more before the end is called done
+        return !table.Any(IsMember) && !TakeOrphans(table, cancellationToken);
     }
 
     // A failed read sends nothing. Children forked since the collection are taken while their parent still lives.
-    private void Send(int signal, bool rootsToo, CancellationToken limit)
+    private void Send(int signal, bool rootsToo, IReadOnlyList<SessionProcess>? knownTable)
     {
-        if (_processes.Table(limit) is not { } table)
+        var table = knownTable ?? ReadTable();
+        if (table is null)
         {
             return;
         }
 
+        using var read = new CancellationTokenSource(_sendBudget, _clock);
         _last = table;
-        Grow(table, limit);
+        Grow(table, read.Token);
         SessionProcess[] known = [.. table.Where(IsMember)];
-        SendTo(known, signal, rootsToo, limit);
+        SendTo(known, signal, rootsToo, read.Token);
 
         // why: after what is known, so a slow look for orphans can't use up the time to end the rest
-        if (TakeOrphans(table, limit))
+        if (TakeOrphans(table, read.Token))
         {
-            SendTo(table.Where(IsMember).Except(known), signal, rootsToo, limit);
+            SendTo(table.Where(IsMember).Except(known), signal, rootsToo, read.Token);
         }
+    }
+
+    private IReadOnlyList<SessionProcess>? ReadTable()
+    {
+        using var read = new CancellationTokenSource(_sendBudget, _clock);
+        return _processes.Table(read.Token);
     }
 
     private void SendTo(IEnumerable<SessionProcess> members, int signal, bool rootsToo, CancellationToken limit)
