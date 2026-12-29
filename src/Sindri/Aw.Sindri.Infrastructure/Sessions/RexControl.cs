@@ -154,9 +154,14 @@ internal sealed class RexControl : IAsyncDisposable
         var answer = _waiting[id] = new TaskCompletionSource<RexReply>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            await _sending.WaitAsync(_ended).ConfigureAwait(false);
+            await _sending.WaitAsync(CancellationToken.None).ConfigureAwait(false);   // held for one send, which the end of the connection ends
             try
             {
+                if (!IsOpen)
+                {
+                    return RexReply.Refused;   // it ended while this waited: nothing went out
+                }
+
                 await _socket.SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, _ended).ConfigureAwait(false);
             }
             finally
@@ -218,7 +223,8 @@ internal sealed class RexControl : IAsyncDisposable
         var root = document.RootElement;
         if (RexControlJson.Text(root, "type") == "response" && RexControlJson.Text(root, "id") is { } id && _waiting.TryGetValue(id, out var answer))
         {
-            _ = answer.TrySetResult(root.TryGetProperty("payload", out var payload) ? new RexReply(RexOutcome.Answered, payload.Clone()) : RexReply.Refused);
+            // why: only an error says that nothing was typed; an answer of another shape must not type the text again
+            _ = answer.TrySetResult(root.TryGetProperty("error", out _) ? RexReply.Refused : new RexReply(RexOutcome.Answered, root.TryGetProperty("payload", out var payload) ? payload.Clone() : default));
         }
     }
 }

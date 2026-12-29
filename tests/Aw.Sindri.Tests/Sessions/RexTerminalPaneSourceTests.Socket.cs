@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Aw.Sindri.Core.Launch;
 
@@ -98,16 +99,48 @@ public sealed partial class RexTerminalPaneSourceTests
         Assert.Equal("hi", await File.ReadAllTextAsync(Path.Combine(_bin, "typed"), Token));
     }
 
-    [Fact]
-    public async Task Text_that_went_out_without_an_answer_is_never_typed_again()
+    [Theory]
+    [InlineData("write", null)]   // the connection breaks
+    [InlineData(null, "write")]   // Rex says nothing for 3 s
+    public async Task Text_that_went_out_without_an_answer_is_never_typed_again(string? drops, string? ignores)
     {
         await using var rex = await Server();
         await using var pane = (await Rex().Open(Ref(), size: null, Token)).Value;
-        rex.Drops = "write";
+        (rex.Drops, rex.Ignores) = (drops, ignores);
 
         Assert.Equal("SND-AGENT-020", (await pane.SendText("rm x", Token)).Error.Code);
 
         Assert.DoesNotContain(Calls, static c => c.StartsWith("send", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_answer_without_a_payload_counts_as_typed()
+    {
+        await using var rex = await Server();
+        await using var pane = (await Rex().Open(Ref(), size: null, Token)).Value;
+        rex.AnswersBare = "write";
+
+        Assert.True((await pane.SendText("hi", Token)).IsSuccess);
+
+        Assert.DoesNotContain(Calls, static c => c.StartsWith("send", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_long_history_of_wide_characters_is_read_whole_across_its_parts()
+    {
+        await using var rex = await Server();
+        rex.Screen = string.Concat(Enumerable.Range(1, 9_000).Select(static i => Wide(i) + "\n"));   // about 1.3 MB
+        await using var pane = (await Rex().Open(Ref(), new HostSize(100, 10), Token)).Value;
+        using var limit = Limit();
+        await using var frames = pane.Frames(limit.Token).GetAsyncEnumerator(limit.Token);
+        var live = await Until(frames, static f => f.Seq == 1);
+
+        for (var back = 10; back < live.Hist; back += 10)
+        {
+            Assert.True((await pane.Scroll(back, Token)).IsSuccess);
+            var rows = (await Until(frames, f => f.Back == back)).Rows;
+            Assert.Equal(Enumerable.Range(9_000 - back - 9, 10).Select(Wide), rows, StringComparer.Ordinal);
+        }
     }
 
     [Fact]
@@ -134,6 +167,8 @@ public sealed partial class RexTerminalPaneSourceTests
 
         Assert.Equal(["claude> ready", "line two"], (await First(pane)).Rows);
     }
+
+    private static string Wide(int row) => row.ToString(CultureInfo.InvariantCulture) + " ééééééééééééééééééééééééééééééééé€€€€€€€€€€€€€€€€€€€€€€€";
 
     private async Task<FakeRexServer> Server()
     {

@@ -11,6 +11,7 @@ internal sealed class RexBlockControl(RexControl control, string session, string
 {
     private const int First = 256 * 1024;   // bytes: a history up to this comes in one answer
     private const int Tail = 512 * 1024;   // of a longer one only the newest part is read: Rex keeps up to 64 MiB
+    private const int Longest = 4 * 1024 * 1024;   // read at most, for a view that stays scrolled back while the program prints on
     private readonly RexControl _control = control;
     private long _from;
 
@@ -18,9 +19,10 @@ internal sealed class RexBlockControl(RexControl control, string session, string
     internal bool Open => _control.IsOpen;
 
     /// <summary>Reads the rows and the modes that matter for scrolling.</summary>
+    /// <param name="scrolled">True while the view shows older rows: they stay in the read.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The screen, or null when Rex gave none: the CLI then says why.</returns>
-    internal async Task<RexScreen?> Capture(CancellationToken cancellationToken)
+    internal async Task<RexScreen?> Capture(bool scrolled, CancellationToken cancellationToken)
     {
         var reply = await Method("format", static json =>
         {
@@ -42,7 +44,11 @@ internal sealed class RexBlockControl(RexControl control, string session, string
 
         // why: rows are counted from where the read starts, so it starts at the same place until that gets too far back
         var total = RexControlJson.Number(reply.Payload, "total") ?? 0;
-        _from = _from > 0 && _from <= total && total - _from <= 2 * Tail ? _from : Math.Max(0, total - Tail);
+        if (_from == 0 || _from > total || total - _from > (scrolled ? Longest : 2 * Tail))
+        {
+            _from = await Start(id, Math.Max(0, total - Tail), cancellationToken).ConfigureAwait(false);
+        }
+
         return await Rest(id, _from, cancellationToken).ConfigureAwait(false) is { } rest ? screen with { Text = rest, From = _from } : null;
     }
 
@@ -92,13 +98,8 @@ internal sealed class RexBlockControl(RexControl control, string session, string
         var text = new StringBuilder();
         for (var (at, end) = (from, false); !end;)
         {
-            var part = (await Method("blob_read", json =>
-            {
-                json.WriteNumber("id", id);
-                json.WriteNumber("offset", at);
-                json.WriteNumber("max_bytes", 960 * 1024);
-            }, cancellationToken).ConfigureAwait(false)).Payload;
-            if (RexControlJson.Text(part, "data") is not { } data)
+            var part = await Read(id, at, 960 * 1024, cancellationToken).ConfigureAwait(false);
+            if (RexControlJson.Text(part, "data") is not { } data || text.Length > Longest)
             {
                 return null;
             }
@@ -111,6 +112,28 @@ internal sealed class RexBlockControl(RexControl control, string session, string
         var rows = text.ToString();
         return from == 0 ? rows : rows[(rows.IndexOf('\n', StringComparison.Ordinal) + 1)..];   // the read starts inside a row
     }
+
+    // why: Rex answers a read that starts inside a character with U+FFFD, which is longer than what it stands for, so the next read would start too far on
+    private async Task<long> Start(long id, long at, CancellationToken cancellationToken)
+    {
+        for (var tries = 0; tries < 3; tries++)
+        {
+            var part = await Read(id, at + tries, 64, cancellationToken).ConfigureAwait(false);
+            if (RexControlJson.Text(part, "data") is { } data && !data.StartsWith('\uFFFD'))
+            {
+                return at + tries;
+            }
+        }
+
+        return at + 3;
+    }
+
+    private async Task<JsonElement> Read(long id, long at, int most, CancellationToken cancellationToken) => (await Method("blob_read", json =>
+    {
+        json.WriteNumber("id", id);
+        json.WriteNumber("offset", at);
+        json.WriteNumber("max_bytes", most);
+    }, cancellationToken).ConfigureAwait(false)).Payload;
 
     private Task<RexReply> Method(string method, Action<Utf8JsonWriter> arguments, CancellationToken cancellationToken) => Ask("block.method", json =>
     {

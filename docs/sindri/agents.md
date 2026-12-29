@@ -36,7 +36,7 @@ A session that runs in Rex opens through the same route. `RexTerminalPaneSource`
 
 - **Without the connection** (an older or newer Rex, or the connection broke) the pane uses `rex capture`, `rex send` and `rex send-key`, one process for each call. A pane whose connection broke stays with the CLI until it is opened again. Text that went out without an answer gets SND-AGENT-020 and is never typed twice.
 - **Rate:** a capture every 350 ms with focus, every 1,500 ms on screen, none off screen. After a key, text or paste it captures at once and again after 15, 35, 70 and 140 ms (over the connection first after 3 and 8 ms), so an echo does not wait for the next capture.
-- **Scrollback:** `hist` is the rows above the view, 10,000 at most. `scroll` and `wheel` cut other rows out of the last capture and ask Rex for nothing. Of a history over 256 KiB only the newest 512 KiB to 1 MiB is read. While such a view is scrolled back and that much new output arrives, it can jump once.
+- **Scrollback:** `hist` is the rows above the view, 10,000 at most. `scroll` and `wheel` cut other rows out of the last capture and ask Rex for nothing. Of a history over 256 KiB only the newest 512 KiB to 1 MiB is read, and up to 4 MiB while the view is scrolled back. Past that a scrolled view jumps.
 - **Alternate screen:** `alt` is true and `hist` is 0. A `wheel` goes to the program: as a mouse report when it asked for the mouse, else as `Up` and `Down`. The CLI does not say which screen a block shows, so without the connection `alt` is false and such a `wheel` does nothing.
 - **Paste:** bracketed over the connection. `rex send` has no bracketed paste, so with the CLI a paste is typed text.
 - The cursor position is not real: it is always the start of the last row.

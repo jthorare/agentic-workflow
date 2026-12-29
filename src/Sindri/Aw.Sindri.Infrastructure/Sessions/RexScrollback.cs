@@ -20,7 +20,7 @@ internal sealed class RexScrollback(int cols, int rows)
     private string[] _lines = [];
     private int _total;   // the rows of the capture, also those not kept
     private int _cols = cols;
-    private int _rows = rows;
+    private int _rows = Math.Clamp(rows, 1, TallestView);   // the first size comes from the client unchecked
     private int _back;
     private long _seq;
     private bool _changed;
@@ -28,6 +28,18 @@ internal sealed class RexScrollback(int cols, int rows)
     private int Height => Math.Min(_rows, _lines.Length);
 
     private int History => _screen is { Alternate: false } ? Math.Min(_lines.Length - Height, MaxHistory) : 0;
+
+    /// <summary>True while the view shows older rows.</summary>
+    internal bool IsScrolled
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _back > 0;
+            }
+        }
+    }
 
     /// <summary>What the program in the block does with a wheel: whether it has the alternate screen, whether it asked for the mouse, and the rows of it above the view.</summary>
     internal (bool Alternate, bool Mouse, int Above) Program

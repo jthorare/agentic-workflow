@@ -88,7 +88,7 @@ internal sealed partial class RexBlockStream(RexCli cli, RexBinary rex, string b
     // The CLI also answers for a connection that broke or refused, so one place decides whether Rex or only the block is gone.
     private async Task<RexScreen?> Capture(CancellationToken cancellationToken)
     {
-        if (control is { Open: true } && await control.Capture(cancellationToken).ConfigureAwait(false) is { } screen)
+        if (control is { Open: true } && await control.Capture(_view.IsScrolled, cancellationToken).ConfigureAwait(false) is { } screen)
         {
             return screen;
         }

@@ -36,6 +36,12 @@ internal sealed class FakeRexServer : IAsyncDisposable
     /// <summary>The method that ends the connection without an answer.</summary>
     public string? Drops { get; set; }
 
+    /// <summary>The method that gets no answer.</summary>
+    public string? Ignores { get; set; }
+
+    /// <summary>The method answered without a payload.</summary>
+    public string? AnswersBare { get; set; }
+
     /// <summary>What was attached, typed, pressed, pasted and turned, in order.</summary>
     public string[] Heard => [.. _heard];
 
@@ -76,8 +82,19 @@ internal sealed class FakeRexServer : IAsyncDisposable
                     return;
                 }
 
+                if (name == Ignores)
+                {
+                    continue;
+                }
+
                 var answer = new JsonObject { ["type"] = "response", ["id"] = (string)request["id"]! };
-                answer[name == Refuses ? "error" : "payload"] = name == Refuses ? new JsonObject { ["code"] = "bad_request" } : Answer(name, payload);
+                var refused = name == Refuses || !IsForTheBlock(method, payload);
+                answer[refused ? "error" : "payload"] = refused ? new JsonObject { ["code"] = "bad_request" } : Answer(name, payload);
+                if (name == AnswersBare)
+                {
+                    _ = answer.Remove("payload");
+                }
+
                 await Send(socket, new JsonObject { ["type"] = "event" });   // Rex sends the session's events in between
                 await Send(socket, answer);
             }
@@ -88,6 +105,9 @@ internal sealed class FakeRexServer : IAsyncDisposable
         }
     }
 
+    private static bool IsForTheBlock(string method, JsonNode payload) =>
+        (string?)payload["session_id"] == "sess-9" && (method == "session.attach" || (string?)payload["block_id"] == "blk_1");
+
     private JsonObject Answer(string name, JsonNode payload)
     {
         switch (name)
@@ -95,9 +115,7 @@ internal sealed class FakeRexServer : IAsyncDisposable
             case "format":
                 return Format((int)payload["args"]!["max_bytes"]!);
             case "blob_read":
-                var from = (int)payload["args"]!["offset"]!;
-                var part = Encoding.UTF8.GetString(_long.AsSpan(from, Math.Min(200_000, _long.Length - from)));   // shorter than asked for, as Rex may
-                return new JsonObject { ["data"] = part, ["eof"] = from + part.Length == _long.Length };
+                return Part((int)payload["args"]!["offset"]!, (int)payload["args"]!["max_bytes"]!);
             case "size":
                 return new JsonObject { ["columns"] = 80, ["rows"] = 24 };
             case "write":
@@ -132,6 +150,17 @@ internal sealed class FakeRexServer : IAsyncDisposable
 
         _long = all;
         return new JsonObject { ["content"] = Encoding.UTF8.GetString(all.AsSpan(0, most)), ["total"] = all.Length, ["id"] = 7 };
+    }
+
+    private JsonObject Part(int from, int most)
+    {
+        var end = Math.Min(from + Math.Min(200_000, most), _long.Length);   // shorter than asked for, as Rex may
+        while (end < _long.Length && (_long[end] & 0xC0) == 0x80)
+        {
+            end--;   // Rex never ends a part inside a character, but it starts one there: with U+FFFD
+        }
+
+        return new JsonObject { ["data"] = Encoding.UTF8.GetString(_long.AsSpan(from, end - from)), ["eof"] = end == _long.Length };
     }
 
     private async Task<JsonNode?> Read(WebSocket socket)
