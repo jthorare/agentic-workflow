@@ -168,6 +168,26 @@ public sealed class ConnectFlowTests
         _ = await f.Link.Disconnect();
     }
 
+    // why: the phone notes on its disk that the key goes out as this step is told, and a full disk throws from there
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_key_step_that_the_phone_can_t_note_adds_no_key_and_closes_its_session()
+    {
+        var f = new LinkFixture();
+        await f.Rig.PinHostKey();
+        f.Rig.Observer.OnChanged = static state =>
+        {
+            if (state.Phase == LinkPhase.InstallingKey)
+            {
+                throw new IOException("the disk is full");
+            }
+        };
+
+        _ = await Assert.ThrowsAsync<IOException>(async () => await f.Link.InstallKey(new LinkPassword(f.Machine.Password), LinkFixture.Ct));
+
+        Assert.Null(f.Machine.AuthorizedKeys);
+        Assert.True(Assert.Single(f.Transport.Sessions).Disposed);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_wrong_password_ends_with_WrongPassword_and_it_is_not_kept()
     {
