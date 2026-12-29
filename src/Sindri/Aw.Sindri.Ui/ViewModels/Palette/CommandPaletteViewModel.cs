@@ -261,7 +261,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     {
         var runs = Counted();
         return IsEmpty ? Labels.NoMatches + Unheard()
-            : Selected is { } selected ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{selected.Name}, {runs.IndexOf(selected) + 1} of {runs.Count}") + (moved ? string.Empty : Unheard())
+            : Selected is { } selected ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{selected.Name}, {runs.IndexOf(selected) + 1} of {runs.Count}") + (moved ? string.Empty : Unchosen() + Unheard())
             : Labels.Palette + Unchosen() + Unheard();
     }
 
