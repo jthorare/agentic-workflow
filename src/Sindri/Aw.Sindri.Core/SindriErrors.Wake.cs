@@ -56,7 +56,7 @@ public static partial class SindriErrors
     /// <summary>SND-WAKE-017: neither the card, its board nor the request names a repo of this computer, so no first agent can start.</summary>
     public static readonly ErrorDefinition WakeNoRepo = new("SND-WAKE-017", ErrorKind.Conflict, "No repo of this computer is named for the card's agent");
 
-    /// <summary>SND-WAKE-018: the skill a column sends is not installed for the card's agent, or that agent is not Claude Code.</summary>
+    /// <summary>SND-WAKE-018: the skill a column sends is not installed for the card's agent, or that agent runs no skills.</summary>
     public static readonly ErrorDefinition WakeSkillMissing = new("SND-WAKE-018", ErrorKind.Conflict, "That skill is not installed for the card's agent");
 
     /// <summary>SND-WAKE-019: the card has no such value for the column's skill, or its form is wrong.</summary>

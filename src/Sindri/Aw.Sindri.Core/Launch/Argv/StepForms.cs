@@ -30,7 +30,7 @@ public static class StepForms
         return policy.IsError ? policy.Error : Results.Success<IReadOnlyList<string>>([.. model.Value, .. policy.Value]);
     }
 
-    private static Result<IReadOnlyList<string>> Model(AgentEntry entry, string model)
+    internal static Result<IReadOnlyList<string>> Model(AgentEntry entry, string model)
     {
         if (model.Length == 0 || model.StartsWith('-'))
         {
