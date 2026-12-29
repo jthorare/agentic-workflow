@@ -54,7 +54,7 @@ public sealed class TmuxScrollRaceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_scrolled_pane_that_prints_before_every_capture_still_sends_frames()
+    public async Task A_scrolled_pane_that_prints_before_every_capture_keeps_its_rows()
     {
         using var source = await Start();
         await using var pane = await Open(source);
@@ -64,8 +64,13 @@ public sealed class TmuxScrollRaceTests : IDisposable
 
         await File.WriteAllTextAsync(Races, "1000", Token);
 
-        Assert.True(await frames.MoveNextAsync());
-        Assert.True(await frames.MoveNextAsync());
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.True(await frames.MoveNextAsync());
+            Assert.Equal(before.Rows, frames.Current.Rows, StringComparer.Ordinal);
+            Assert.Equal(Back + (frames.Current.Hist - before.Hist), frames.Current.Back);
+        }
+
         Assert.True(frames.Current.Hist > before.Hist);
     }
 
