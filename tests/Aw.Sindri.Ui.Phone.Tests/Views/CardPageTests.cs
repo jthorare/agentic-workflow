@@ -195,7 +195,7 @@ public sealed class CardPageTests : IDisposable
 
             Assert.Contains("POST /sindri/agents/wake/cancel", _sindri.Calls, StringComparer.Ordinal);
             _ = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, CardLabels.TookBack, StringComparison.Ordinal));
-            _ = Button(window, "Copy it");
+            _ = Button(window, "Copy");
             window.Close();
         }
         finally
@@ -206,7 +206,7 @@ public sealed class CardPageTests : IDisposable
 
     private static void CopiesAndDismisses(Window window, double width, string typed)
     {
-        foreach (var label in (string[])["Copy it", "Dismiss"])
+        foreach (var label in (string[])["Copy", "Dismiss"])
         {
             var button = Button(window, label);
             Assert.True(button.Bounds.Height >= 44);
@@ -215,7 +215,7 @@ public sealed class CardPageTests : IDisposable
         }
 
         Assert.Contains(typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
-        Button(window, "Copy it").RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Button(window, "Copy").RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         var copied = Button(window, "Copied");
         Tap(Button(window, "Dismiss"));

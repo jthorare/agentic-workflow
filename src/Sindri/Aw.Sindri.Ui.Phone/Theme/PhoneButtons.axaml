@@ -44,6 +44,8 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.phone:pressed"><Setter Property="Opacity" Value="0.7" /></Style>
+  <!-- The buttons on a session's row are not phone buttons; they fade like one when pressed. -->
+  <Style Selector=":is(Panel).terminal-tools.beside :is(Button):pressed"><Setter Property="Opacity" Value="0.7" /></Style>
   <Style Selector="Button.phone:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
   <Style Selector="Button.phone.primary">
     <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />

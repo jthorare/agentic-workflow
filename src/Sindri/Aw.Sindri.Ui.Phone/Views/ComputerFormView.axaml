@@ -10,7 +10,7 @@
       <TextBlock Classes="phone-title" Text="{Binding Title}" />
     </v:NavPanel>
     <ScrollViewer>
-      <StackPanel Margin="16,0,16,16" Spacing="4">
+      <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="4">
         <TextBlock Classes="phone-label" Text="Name" />
         <TextBox Classes="phone" Text="{Binding Name}" AutomationProperties.Name="Name" TextInputOptions.ShowSuggestions="False" />
         <TextBlock Classes="phone-label" Text="Host" />

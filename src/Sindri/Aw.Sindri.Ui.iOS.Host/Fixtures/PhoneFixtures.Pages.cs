@@ -36,4 +36,25 @@ internal static partial class PhoneFixtures
 
     private static FailureViewModel Failure(LinkFailure failure, bool asksForLocalNetwork = false, PasswordTrace sent = PasswordTrace.None) =>
         new("studio-mac", FailureText.For(failure, _studio, detail: null, asksForLocalNetwork, sent), static _ => Task.CompletedTask, Skip);
+
+    // the line over the list when a tapped notification could not lead anywhere
+    private static ComputersViewModel TapNoted(ComputersViewModel list)
+    {
+        list.TapLine = PhoneLabels.TapNotReached(_studio);
+        return list;
+    }
+
+    // the line under the cards that stay when a later read of Needs You failed
+    private static HomeViewModel NotReadAgain(HomeViewModel home)
+    {
+        foreach (var page in home.Pages)
+        {
+            if (page.Model is NeedsYouViewModel needsYou)
+            {
+                needsYou.Problem = "Sindri didn't answer. Check that it runs on your computer.";
+            }
+        }
+
+        return home;
+    }
 }

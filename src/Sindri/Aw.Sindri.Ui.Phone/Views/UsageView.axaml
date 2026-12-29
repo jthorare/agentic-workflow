@@ -19,9 +19,10 @@
       </Border>
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
       <ItemsControl ItemsSource="{Binding Providers}" IsVisible="{Binding ShowsProviders}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="{DynamicResource Phone.Page.Gap}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:UsageProvider">
-            <Border Classes="phone-card" Classes.old="{Binding IsOld}" Padding="{DynamicResource Phone.Card.Inset}" Margin="0,0,0,12">
+            <Border Classes="phone-card" Classes.old="{Binding IsOld}" Padding="{DynamicResource Phone.Card.Inset}">
               <StackPanel Spacing="8">
                 <TextBlock Classes="phone-strong" Text="{Binding Name}" />
                 <TextBlock Classes="phone-text" Text="{Binding Unknown}" TextWrapping="Wrap" IsVisible="{Binding Unknown, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -48,9 +49,10 @@
       <TextBlock Classes="phone-text" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <TextBlock Classes="phone-text" Text="{Binding Partial}" TextWrapping="Wrap" IsVisible="{Binding Partial, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <ItemsControl ItemsSource="{Binding StopCards}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="{DynamicResource Phone.Page.Gap}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:UsageStopCard">
-            <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" Margin="0,0,0,12">
+            <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}">
               <StackPanel Spacing="4">
                 <TextBlock Classes="phone-strong" Text="{Binding Stop.Title}" TextWrapping="Wrap" />
                 <TextBlock Classes="phone-caption" Text="{Binding Stop.Detail}" TextWrapping="Wrap" IsVisible="{Binding Stop.Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />

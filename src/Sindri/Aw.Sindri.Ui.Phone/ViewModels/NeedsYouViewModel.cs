@@ -61,7 +61,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     public string? Problem
     {
         get;
-        private set => Set(ref field, value);
+        internal set => Set(ref field, value);
     }
 
     /// <summary>Gets why the last answer didn't count.</summary>

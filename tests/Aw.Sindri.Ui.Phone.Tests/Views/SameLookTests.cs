@@ -6,7 +6,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Theme;
-using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -21,9 +20,9 @@ public sealed class SameLookTests
     // A card's padding and its border of one point.
     private const double CardText = 12 + 1;
 
-    private static readonly string[] _textCards = ["1-computers", "7-needs-you", "10-usage", "L4b-notifications-refused"];
+    private static readonly string[] _textCards = ["1c-computers-tap-note", "7-needs-you", "10-usage", "L4b-notifications-refused"];
 
-    private static readonly string[] _pages = ["1-computers", "7-needs-you", "10-usage", "L3-lock-settings", "L4-notifications", "11-remove"];
+    private static readonly string[] _pages = ["1c-computers-tap-note", "7-needs-you", "10-usage", "L3-lock-settings", "L4-notifications", "11-remove"];
 
     public static MatrixTheoryData<string, double> TextCards => new(_textCards, [1, Largest]);
 
@@ -59,14 +58,18 @@ public sealed class SameLookTests
     [InlineData(Largest)]
     public Task Two_cards_stand_as_far_apart_on_every_page(double text) => OnUi(() =>
     {
-        foreach (var name in (string[])["1-computers", "7b-needs-you-choices", "10-usage"])
+        // the computers' page has buttons between its later cards, so only its first two are neighbours
+        foreach (var (name, all) in ((string, bool)[])[("1c-computers-tap-note", false), ("7b-needs-you-choices", true), ("10-usage", true)])
         {
             With(name, text, window =>
             {
                 var cards = Cards(window);
-                var first = cards[0].TranslatePoint(default, window)!.Value.Y + cards[0].Bounds.Height;
+                for (var i = 1; i < (all ? cards.Count : 2); i++)
+                {
+                    var end = cards[i - 1].TranslatePoint(default, window)!.Value.Y + cards[i - 1].Bounds.Height;
 
-                Assert.Equal(12, cards[1].TranslatePoint(default, window)!.Value.Y - first, 0.5);
+                    Assert.Equal(12, cards[i].TranslatePoint(default, window)!.Value.Y - end, 0.5);
+                }
             });
         }
     });
@@ -86,12 +89,13 @@ public sealed class SameLookTests
     [Theory]
     [InlineData(1)]
     [InlineData(Largest)]
-    public Task A_row_of_a_split_list_has_the_edge_of_a_card(double text) => OnUi(() => With("7b-needs-you-choices", text, static window =>
+    public Task A_row_of_a_split_list_has_its_bottom_line_in_the_colour_of_a_card_s_edge(double text) => OnUi(() => With("7b-needs-you-choices", text, static window =>
     {
         var row = window.GetVisualDescendants().OfType<PickList>().Single(static l => l.IsEffectivelyVisible)
             .GetVisualDescendants().OfType<Button>().First(static b => b.Classes.Contains("row") && !b.Classes.Contains("on"));
         var card = Cards(window)[0];
 
+        Assert.Equal(new Thickness(0, 0, 0, 1), row.BorderThickness);
         Assert.Equal(Colour(card.BorderBrush), Colour(row.BorderBrush));
     }, width: 866));
 
@@ -101,18 +105,6 @@ public sealed class SameLookTests
         .Where(static b => b.Classes.Contains("phone-card") && b.IsEffectivelyVisible && b.Bounds.Height > 0)
         .OrderBy(b => b.TranslatePoint(default, window)!.Value.Y)];
 
-    // why: the computers' notes have no fixture, and they are two of the cards this is about
-    private static object Page(string name)
-    {
-        var page = PhoneFixtures.Make(name);
-        if (page is ComputersViewModel computers)
-        {
-            computers.TapLine = "Can't reach studio-mac. Tap it to try again.";
-        }
-
-        return page;
-    }
-
     private static void With(string name, double text, Action<Window> body, double width = 381)
     {
         // why: the session's app is PhoneApp, set by TestAppBuilder
@@ -121,12 +113,18 @@ public sealed class SameLookTests
         try
         {
             var view = new PhoneView();
-            view.Slot.Content = Page(name);
+            view.Slot.Content = PhoneFixtures.Make(name);
             var window = new Window { Width = width, Height = 678, Content = view };
             window.Show();
-            Dispatcher.UIThread.RunJobs();
-            body(window);
-            window.Close();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                body(window);
+            }
+            finally
+            {
+                window.Close();
+            }
         }
         finally
         {

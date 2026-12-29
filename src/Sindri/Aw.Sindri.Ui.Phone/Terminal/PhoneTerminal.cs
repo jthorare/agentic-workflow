@@ -163,7 +163,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     {
         _hangUp = static () => { };   // the stream's source is disposed when the stream returns
         Off();
-        (_retry.Content, _retry.IsVisible) = ("Try again", retry);
+        _retry.IsVisible = retry;
         _type.IsVisible = _fit.IsVisible = false;   // neither can do anything now
         Say(words);
     }
@@ -203,7 +203,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     // The stream goes on asking by itself; the button asks now. The last picture stays.
     private void Waiting(string words)
     {
-        (_retry.Content, _retry.IsVisible) = ("Try again", true);
+        _retry.IsVisible = true;
         _type.IsVisible = _fit.IsVisible = false;   // as after an end
         Say(words);
     }
