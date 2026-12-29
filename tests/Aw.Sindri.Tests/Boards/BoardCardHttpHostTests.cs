@@ -139,6 +139,8 @@ public sealed class BoardCardHttpHostTests
         await using var host = await JobHost.Start(ct);
         var board = await CreateBoard(host, "Seat");
         var card = await CreateCard(host, new UpsertBoardCardRequest(board, "Fix login", LocalKey: "seat"));
+        var off = await host.Http.Ask(Post("/sindri/board-cards/hands-off", $$"""{"card":"{{card}}","on":true}""", JobHost.Human(host)));
+        Assert.Equal(HttpStatusCode.OK, off.Status);
         await ViewScenarios.CatchUp(host, ct);
 
         var plain = await host.Http.Ask(Get($"/sindri/board-cards/{card}", JobHost.Human(host)));
@@ -148,7 +150,7 @@ public sealed class BoardCardHttpHostTests
         using var plainDoc = JsonDocument.Parse(plain.Body);
         Assert.True(plainDoc.RootElement.TryGetProperty("agent", out var agent), "the card read holds no 'agent'");
         Assert.Equal(("none", "none", "none", 0), (agent.GetProperty("route").GetString(), agent.GetProperty("occupant").GetString(), agent.GetProperty("state").GetString(), agent.GetProperty("generation").GetInt64()));
-        Assert.Equal(SindriErrors.WakeNotBuilt.Code, agent.GetProperty("refusal").GetProperty("code").GetString());
+        Assert.Equal(SindriErrors.CardHandsOff.Code, agent.GetProperty("refusal").GetProperty("code").GetString());
         Assert.Equal(0, agent.GetProperty("waiting").GetArrayLength());
         using var fencedDoc = JsonDocument.Parse(session.Body);
         AssertFenced(fencedDoc.RootElement.GetProperty("agent").GetProperty("refusal").GetProperty("detail").GetString());

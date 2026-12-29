@@ -46,7 +46,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_waiting_wake_is_not_typed_into_the_agent_that_replaced_the_one_its_sender_saw()
+    public async Task A_waiting_wake_goes_to_the_cards_next_agent_once_the_one_its_sender_saw_is_over()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(Caller("phone"));
@@ -58,7 +58,7 @@ public sealed partial class CardReplyServiceTests
         Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
 
         Assert.Equal("queued", queued.Value.Outcome);
-        Assert.Empty(w.Terminal.Sent);
+        Assert.Equal([Line], w.Terminal.Sent);   // the number guards the call; a kept message follows the card's next agent
     }
 
     [Fact]
@@ -144,6 +144,7 @@ public sealed partial class CardReplyServiceTests
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(Caller("phone"));
         _ = w.Files.Reporting.Add(_launch);
+        _ = w.Files.Reporting.Add(_runLaunch);   // it stays in its turn, so the delivery moves no kept message on to it
         _ = w.Views.Unborn.Add(_runLaunch);
         var seen = (await Seat(w)).Value.Generation;
         ReplacedAfter(w, after);
