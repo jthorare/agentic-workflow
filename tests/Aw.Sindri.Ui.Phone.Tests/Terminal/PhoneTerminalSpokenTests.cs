@@ -74,6 +74,29 @@ public sealed class PhoneTerminalSpokenTests
         Assert.Equal([(NoAnswer, true)], rig.System.Announced);
     });
 
+    // why: a flapping link says it after every picture that breaks, and must not cut off what the person is hearing
+    [Fact]
+    public Task Two_breaks_say_that_the_view_keeps_stopping_and_wait_their_turn() => OnUi(async (rig, show) =>
+    {
+        const string KeepsStopping = "The live view keeps stopping.";
+        var first = _terminals.Add();
+        var second = _terminals.Add();
+        var terminal = show();
+        rig.Clock.Advance(TimeSpan.FromSeconds(2));
+        first.Say(FakeTerminals.Frame);
+        await Until(() => !Words(terminal).Contains("Connecting\u2026", StringComparer.Ordinal));
+        first.Break();
+        await Until(() => _terminals.Opened.Count == 2);
+        Dispatcher.UIThread.RunJobs();
+        second.Say(FakeTerminals.Frame);
+        await Until(() => !Words(terminal).Contains("Connecting\u2026", StringComparer.Ordinal));
+        second.Break();
+        await Until(() => Words(terminal).Contains(KeepsStopping, StringComparer.Ordinal));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal([("Connecting\u2026", false), (KeepsStopping, false)], rig.System.Announced);
+    });
+
     [Fact]
     public Task A_key_that_did_not_go_out_is_said() => OnUi(async (rig, show) =>
     {
