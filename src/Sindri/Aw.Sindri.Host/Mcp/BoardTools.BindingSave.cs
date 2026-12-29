@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core;
 using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using ModelContextProtocol.Protocol;
 
@@ -12,7 +13,7 @@ internal static partial class BoardTools
     private static Tool BindingSaveTool { get; } = new()
     {
         Name = BindingSave,
-        Description = "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': the first skill is typed to the card's agent. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when Claude Code has no such skill.",
+        Description = "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': the first skill is typed to the card's agent. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when its agent has no such skill. Claude Code, Codex and Antigravity can run one.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["board"] = BoardIdProp,
@@ -32,7 +33,8 @@ internal static partial class BoardTools
                     {
                         ["skill"] = ContextTools.Property("string", "Installed skill name, 'name' or 'plugin:name'"),
                         ["input"] = ContextTools.Property("string", "The card's value typed after the name", bounds: new ContextTools.PropertyBounds(Allowed: ["none", "pull", "ticket", "branch", "path"])),
-                        ["output"] = ContextTools.Property("string", "The output name, when input is 'path'"),
+                        ["output"] = ContextTools.Property("string", "The output name, when input is 'path'. Left out or 'spec': the spec an earlier skill reported, else the card's newest evidence link that is a .md path in the repo, one with 'spec' in it first"),
+                        ["args"] = ContextTools.Property("string", "Fixed arguments typed after the value, at most 200 characters, one space between two, e.g. '--no-champion'. Each starts with a letter or digit, after at most two dashes, and holds only letters, digits and . _ : / = , + -. They are the rule's, never the card's"),
                     },
                 },
             },
@@ -44,6 +46,7 @@ internal static partial class BoardTools
             },
             ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
             ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"),
+            ["maxAutoEntries"] = Limit(),
             ["id"] = ContextTools.Property("string", "Optional existing binding id ('bnd_...') to update in place"),
             ["hasIssue"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked issue key"),
             ["hasPr"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked primary PR"),
@@ -53,6 +56,13 @@ internal static partial class BoardTools
         }, required: ["board", "column", "event"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
+
+    private static JsonObject Limit()
+    {
+        var limit = ContextTools.Property("integer", "With event 'enter': how many times a card may enter the column on its own before a person has to move it (default 1). Give every column of a loop 2 or more, e.g. 3 for Review and Address review; any other circle is refused", minimum: 1);
+        limit["maximum"] = BoardAutoChain.MostEntries;
+        return limit;
+    }
 
     private static Result<IReadOnlyList<BoardColumnSkill>?> ReadColumnSkills(IDictionary<string, JsonElement>? arguments)
     {
@@ -67,7 +77,7 @@ internal static partial class BoardTools
             if (ReadColumnSkill(item) is not { } skill)
             {
                 return ContextErrors.McpArgumentsInvalid.With(
-                    $"{BindingSave} needs 'skills', a list of {{\"skill\": \"prChampion\", \"input\": \"pull\"}}, where input is none, pull, ticket, branch or path (with 'output')");
+                    $"{BindingSave} needs 'skills', a list of {{\"skill\": \"prChampion\", \"input\": \"pull\"}}, where input is none, pull, ticket, branch or path (with 'output'), and 'args' is a string of fixed arguments");
             }
 
             skills.Add(skill);
@@ -92,7 +102,7 @@ internal static partial class BoardTools
     private static BoardColumnSkill? ReadColumnSkill(JsonElement item)
     {
         if (item.ValueKind != JsonValueKind.Object
-            || item.EnumerateObject().Any(static p => p.Name is not ("skill" or "input" or "output") || p.Value.ValueKind != JsonValueKind.String)
+            || item.EnumerateObject().Any(static p => p.Name is not ("skill" or "input" or "output" or "args") || p.Value.ValueKind != JsonValueKind.String)
             || !item.TryGetProperty("skill", out var name))
         {
             return null;
@@ -105,8 +115,10 @@ internal static partial class BoardTools
         }
 
         // why: a String kind always has a string
-        return new BoardColumnSkill(name.GetString()!, input) { Output = item.TryGetProperty("output", out var output) ? output.GetString() : null };
+        return new BoardColumnSkill(name.GetString()!, input) { Output = Text(item, "output"), Args = Text(item, "args") };
     }
+
+    private static string? Text(JsonElement item, string name) => item.TryGetProperty(name, out var value) ? value.GetString() : null;
 
     private static bool Named(ColumnSkillInput value, string? word, ref ColumnSkillInput input)
     {

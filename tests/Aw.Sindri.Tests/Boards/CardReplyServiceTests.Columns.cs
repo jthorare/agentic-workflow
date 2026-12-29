@@ -832,14 +832,14 @@ public sealed partial class CardReplyServiceTests
     }
 
     // the rule of the card's column as it reads now; none when 'skill' is null
-    private static void Rule(Never card, string? skill, ColumnSkillInput input = ColumnSkillInput.None, bool paused = false)
+    private static void Rule(Never card, string? skill, ColumnSkillInput input = ColumnSkillInput.None, bool paused = false, string? args = null)
     {
         card.Views.Bindings.Clear();
         if (skill is not null)
         {
             card.Views.Bindings.Add(new BoardBindingRow(BoardBindingId.From("bnd-1"), card.Cards.Card.Board, card.Cards.Card.Column, "enter", ActionName: null, Filter: null, Workflow: null,
                 WorkflowRevision: 0, SpecHash: null, Repo: null, InputMap: null, OutcomeDestination: null, paused, Disabled: false, Revision: 1, KnownInstants.Epoch)
-            { Skills = [new BoardColumnSkill(skill, input)] });
+            { Skills = [new BoardColumnSkill(skill, input) { Args = args }] });
         }
     }
 
@@ -860,8 +860,11 @@ public sealed partial class CardReplyServiceTests
 
     private sealed class Skills : IAgentSkills
     {
-        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) =>
-            string.Equals(skill, "prChampion", StringComparison.Ordinal) || string.Equals(skill, "review", StringComparison.Ordinal);
+        private static readonly HashSet<string> _names = new(["prChampion", "bugFixOrchestrator", "shipRelease", "review", "specToProvenPR"], StringComparer.Ordinal);
+
+        public HashSet<string> Agents { get; } = new(["claude-code", "codex", "antigravity", "cursor"], StringComparer.Ordinal);
+
+        public bool Installed(string agent, string skill, IReadOnlyList<string> projects, bool sandboxed) => Agents.Contains(agent) && _names.Contains(skill);
 
         public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("prChampion", "Gets a pull request ready")];
     }

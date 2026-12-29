@@ -14,7 +14,8 @@ internal sealed record SaveBoardBindingRequest(
     IReadOnlyDictionary<string, string>? InputMap = null,
     string? OutcomeDestination = null,
     string? Id = null,
-    IReadOnlyList<BoardColumnSkill>? Skills = null) : ICommand<BoardBindingResponse>
+    IReadOnlyList<BoardColumnSkill>? Skills = null,
+    int? MaxAutoEntries = null) : ICommand<BoardBindingResponse>
 {
     /// <summary>A person's words for the agent of a card in the column: null leaves them as they are, an empty text clears them.</summary>
     public string? Guidance { get; init; }

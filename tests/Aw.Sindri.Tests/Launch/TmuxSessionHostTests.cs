@@ -348,9 +348,10 @@ public sealed class TmuxSessionHostTests : SessionHostContract, IDisposable
         var started = await Create().Start(session, _deadline, CancellationToken.None);
 
         Expect.True(started.IsSuccess);
-        var seen = await ReadWhenWritten(marker);
-        Expect.True(seen.Contains("KEPT_VALUE=yes", StringComparison.Ordinal) && seen.Contains("TERM=", StringComparison.Ordinal));
-        Expect.True(!seen.Contains("AW_", StringComparison.Ordinal));
+        var lines = EnvLines(await ReadWhenWritten(marker));
+        Expect.True(lines.Contains("KEPT_VALUE=yes", StringComparer.Ordinal)
+            && lines.Any(static l => l.StartsWith("TERM=", StringComparison.Ordinal)));
+        Expect.True(lines.All(static l => !l.StartsWith("AW_", StringComparison.Ordinal)));
     }
 
     // why: the tmux server keeps the environment of whoever started it, so a Sindri restarted from a Rex pane would hand every agent that pane's id
@@ -364,12 +365,17 @@ public sealed class TmuxSessionHostTests : SessionHostContract, IDisposable
 
         Expect.True((await Create().Start(first, _deadline, CancellationToken.None)).IsSuccess);
         _ = _tmux.Run("set-environment", "-g", "REX_BLOCK", "blk-of-the-server");
+        _ = _tmux.Run("set-environment", "-g", "UNRELATED_META", "mentions REX_BLOCK in value");
         Expect.True((await Create().Start(second, _deadline, CancellationToken.None)).IsSuccess);
 
-        var seen = await ReadWhenWritten(marker);
-        Expect.True(seen.Contains("KEPT_VALUE=yes", StringComparison.Ordinal));
-        Expect.True(!seen.Contains("REX_BLOCK", StringComparison.Ordinal));
+        var lines = EnvLines(await ReadWhenWritten(marker));
+        Expect.True(lines.Contains("KEPT_VALUE=yes", StringComparer.Ordinal));
+        Expect.True(lines.Contains("UNRELATED_META=mentions REX_BLOCK in value", StringComparer.Ordinal));
+        Expect.True(lines.All(static l => !l.StartsWith("REX_BLOCK=", StringComparison.Ordinal)));
     }
+
+    private static string[] EnvLines(string output) =>
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>A stand-in 'tmux' that logs its arguments and prints a version banner; every session is new to it.</summary>
     private sealed record FakeTmux(string Path, string Log)

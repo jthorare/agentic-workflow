@@ -12,36 +12,48 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Builds '/skill value' from the card (issue 6782). No caller passes text: the skill's name and the value are checked for form, the skill must be
-/// installed where the card's agent works, and the value comes from the card.
+/// Builds '/skill value arguments' ('$skill value arguments' for Codex) (issue 6782). The value comes from the card and the arguments from the column's rule; both and the skill's name are checked for form, the skill must be
+/// installed where the card's agent works.
 /// </summary>
-internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber)
+internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber, ILaunchFiles files)
 {
     internal async ValueTask<Result<string>> Of(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
     {
-        var installed = await Installed(card, skill.Skill, cancellationToken).ConfigureAwait(false);
-        if (installed.IsError)
+        var agent = await Runner(card, skill.Skill, cancellationToken).ConfigureAwait(false);
+        if (agent.IsError)
         {
-            return installed.Error;
+            return agent.Error;
         }
 
-        if (skill.Input == ColumnSkillInput.None)
+        var name = CardAgents.Typed(agent.Value, skill.Skill);
+
+        // why: the save checks them too; a rule from before a stricter check, or from an edited ledger, sends nothing
+        if (!ColumnSkillArgs.Usable(skill.Args) || Whole(name, skill.Args) is not { } bare)
         {
-            return "/" + skill.Skill;
+            return SindriErrors.WakeSkillValue.With($"The column's fixed arguments for {name} can't be typed, or look like a secret. Save the column's skill again with other ones; nothing was sent");
         }
 
+        return skill.Input == ColumnSkillInput.None ? bare : await WithValue(card, skill, name, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<string>> WithValue(BoardCardDetail card, ColumnSkill skill, string name, CancellationToken cancellationToken)
+    {
         var value = await Value(card, skill, cancellationToken).ConfigureAwait(false);
         if (value.IsError)
         {
             return value.Error;
         }
 
-        var line = value.Value is { } found && Argument.IsMatch(found) ? $"/{skill.Skill} {found}" : null;
-
-        // why: a line the redaction would change is not the card's value any more
-        return line is not null && string.Equals(scrubber.Scrub(line), line, StringComparison.Ordinal)
+        return value.Value is { } found && Argument.IsMatch(found) && Whole($"{name} {found}", skill.Args) is { } line
             ? line
             : SindriErrors.WakeSkillValue.With($"The card {card.Card.Id.Value} has no usable {Named(skill)}: a value is one word with no leading dash or @, quote or backslash; nothing was sent");
+    }
+
+    // why: a line the redaction would change is not what the card and the rule say any more
+    private string? Whole(string start, string? args)
+    {
+        var line = args is null ? start : $"{start} {args}";
+        return string.Equals(scrubber.Scrub(line), line, StringComparison.Ordinal) ? line : null;
     }
 
     // why: no space, line break, control or format character, quote or backslash, so the line is one word after the name and the same inside the prompt hook's JSON
@@ -56,6 +68,7 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         ColumnSkillInput.Pull => "pull request",
         ColumnSkillInput.Ticket => "ticket",
         ColumnSkillInput.Branch => "branch",
+        ColumnSkillInput.Path when IsSpec(skill) => "spec, a .md path in the repo from an evidence link (input path)",
         ColumnSkillInput.Path => $"output '{skill.Output}' (input path)",
         ColumnSkillInput.None => "value",
         _ => "value",
@@ -63,13 +76,24 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
 
     private async ValueTask<Result<string?>> Value(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
     {
-        if (skill is { Input: ColumnSkillInput.Path, Output: { Length: > 0 } output })
+        if (skill.Input != ColumnSkillInput.Path)
         {
-            return await outputs.Find(card.Card.Id, output, cancellationToken).ConfigureAwait(false);
+            return Results.Success(OnCard(card, skill.Input));
         }
 
-        return Results.Success(OnCard(card, skill.Input));
+        var reported = await outputs.Find(card.Card.Id, OutputName(skill), cancellationToken).ConfigureAwait(false);
+        if (reported.IsError || !IsSpec(skill))
+        {
+            return reported;
+        }
+
+        var path = reported.Value ?? CardSpecPath.Linked(card);
+        return Results.Success(path is not null && CardSpecPath.Safe(path) ? path : null);
     }
+
+    private static string OutputName(ColumnSkill skill) => string.IsNullOrEmpty(skill.Output) ? CardSpecPath.Output : skill.Output;
+
+    private static bool IsSpec(ColumnSkill skill) => string.Equals(OutputName(skill), CardSpecPath.Output, StringComparison.Ordinal);
 
     private static string? OnCard(BoardCardDetail card, ColumnSkillInput input) => input switch
     {
@@ -80,8 +104,8 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         _ => null,
     };
 
-    // why: the skill folders are the ones of the agent that gets the line: the card's running or last one, else the one the card would start
-    private async ValueTask<Result<Unit>> Installed(BoardCardDetail card, string skill, CancellationToken cancellationToken)
+    // the agent that gets the line, when it has the skill: the card's running or last one, else the one the card would start
+    private async ValueTask<Result<string>> Runner(BoardCardDetail card, string skill, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -89,11 +113,11 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
             return listed.Error;
         }
 
-        var last = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).Where(static l => string.IsNullOrEmpty(l.Step.Run)).OrderByDescending(static l => l.Live).ThenByDescending(static l => l.Sequence).FirstOrDefault();
+        var last = CardAgents.Last(listed.Value, card);
         var agent = last?.Target.Value ?? CardAgents.Of(card.Card);
-        if (!string.Equals(agent, CardAgents.Claude, StringComparison.Ordinal))
+        if (Refused(last, agent, skill) is { } refused)
         {
-            return SindriErrors.WakeSkillMissing.With($"This column runs /{skill}, and {CardAgents.Name(agent)} can't run it here; nothing was sent");
+            return refused;
         }
 
         var folders = await Folders(card, last, cancellationToken).ConfigureAwait(false);
@@ -102,9 +126,24 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
             return folders.Error;
         }
 
-        return Name.IsMatch(skill) && skills.Installed(skill, folders.Value, last?.Sandbox is not null)
-            ? Unit.Value
-            : SindriErrors.WakeSkillMissing.With($"Claude Code loads no skill '{(Name.IsMatch(skill) ? skill : "of that form")}' for the card's agent (names match case); nothing was sent");
+        return Name.IsMatch(skill) && skills.Installed(agent, skill, folders.Value, last?.Sandbox is not null)
+            ? agent
+            : SindriErrors.WakeSkillMissing.With($"{CardAgents.Name(agent)} loads no skill '{(Name.IsMatch(skill) ? skill : "of that form")}' for the card's agent (names match case); nothing was sent");
+    }
+
+    // why the card's agent can take no skill at all, or null
+    private Error? Refused(LaunchRow? last, string agent, string skill)
+    {
+        var typed = Name.IsMatch(skill) ? CardAgents.Typed(agent, skill) : "a skill";
+        if (!CardAgents.WithSkills.Contains(agent, StringComparer.Ordinal))
+        {
+            return SindriErrors.WakeSkillMissing.With($"This column runs {typed}, and {CardAgents.Name(agent)} can't run it here; nothing was sent");
+        }
+
+        // why: Sindri never types to such an agent, and an ended one comes back only by a press, so the line would wait for ever
+        return CardAgents.WaitsInTerminal(last, agent, last is not null && files.ReportsTurnEnds(last.Id))
+            ? SindriErrors.WakeSkillMissing.With($"This column runs {typed}, and the {CardAgents.Name(agent)} agent of this card gets messages only in its terminal. Type it there; nothing was sent")
+            : null;
     }
 
     // the agent's own folder first; the repo's checkout for an agent that has none yet, whose worktree comes from it

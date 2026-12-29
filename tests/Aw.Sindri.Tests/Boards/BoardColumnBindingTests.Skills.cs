@@ -227,12 +227,28 @@ public sealed partial class BoardColumnBindingTests
         var board = await rig.BoardWithRepo("acme/api");
 
         var missing = await rig.SaveThroughService(board, "prChampoin");
+        var cursor = await rig.SaveThroughService(board, "forCursor");
         var there = await rig.SaveThroughService(board, "prChampion");
 
         Assert.Equal(SindriErrors.InvalidInput.Code, missing.Error.Code);
-        Assert.Contains("loads no skill 'prChampoin'", missing.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("Claude Code, Codex and Antigravity load no skill 'prChampoin'", missing.Error.Message, StringComparison.Ordinal);
+        Assert.Equal(SindriErrors.InvalidInput.Code, cursor.Error.Code);
         Assert.True(there.IsSuccess, there.IsError ? there.Error.Message : null);
         Assert.Equal(1, rig.Harness.Count(EventTypes.BoardColumnRuleSaved));
+    }
+
+    // why: a column holds cards of every agent, so the save asks for one that can run it; the card says when its own can't
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("forCodex")]
+    [InlineData("forAntigravity")]
+    public async Task A_skill_that_only_another_agent_has_is_saved(string skill)
+    {
+        var rig = await Rig.Start();
+        var board = await rig.BoardWithRepo("acme/api");
+
+        var saved = await rig.SaveThroughService(board, skill);
+
+        Assert.True(saved.IsSuccess, saved.IsError ? saved.Error.Message : null);
     }
 
     // why: with no repo there is no folder to look in, so the card says it when the line is sent
@@ -287,15 +303,16 @@ public sealed partial class BoardColumnBindingTests
 
     private sealed class Listed(IReadOnlyList<InstalledSkill> skills) : IAgentSkills
     {
-        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) => false;
+        public bool Installed(string agent, string skill, IReadOnlyList<string> projects, bool sandboxed) => false;
 
         public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => skills;
     }
 
     private sealed class OnlyPrChampion : IAgentSkills
     {
-        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) =>
-            string.Equals(skill, "prChampion", StringComparison.Ordinal) && projects is ["/home/joi/code/api"];
+        public bool Installed(string agent, string skill, IReadOnlyList<string> projects, bool sandboxed) =>
+            projects is ["/home/joi/code/api"]
+            && (agent, skill) is ("claude-code", "prChampion") or ("codex", "forCodex") or ("antigravity", "forAntigravity") or ("cursor", "forCursor");
 
         public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("prChampion", "Gets a pull request ready")];
     }
@@ -315,7 +332,7 @@ public sealed partial class BoardColumnBindingTests
         internal async Task<Result<ListColumnSkillsResponse>> ListSkills(BoardId board, IAgentSkills? skills = null, ITextScrubber? scrubber = null, bool signedIn = true)
         {
             var slice = Harness.Boards.Slice;
-            var check = new ColumnSkillCheck(Bindings, new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen), new OnlyPrChampion());
+            var check = new ColumnSkillCheck(Bindings, new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen), new OnlyPrChampion(), new PassThroughScrubber());
             using var human = signedIn ? Harness.Boards.Human() : null;
             return await new ListColumnSkillsService(check, skills ?? new OnlyPrChampion(), scrubber ?? new PassThroughScrubber(), slice.Callers).Handle(new ListColumnSkillsRequest(board.Value), Token);
         }
@@ -325,7 +342,7 @@ public sealed partial class BoardColumnBindingTests
             var slice = Harness.Boards.Slice;
             var repos = new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen);
             var service = new SaveBoardBindingService(
-                Bindings, Harness.Boards.Views.Progress, slice.Callers, new ColumnSkillCheck(Bindings, repos, new OnlyPrChampion()));
+                Bindings, Harness.Boards.Views.Progress, slice.Callers, new ColumnSkillCheck(Bindings, repos, new OnlyPrChampion(), new PassThroughScrubber()));
             using (Harness.Boards.Human())
             {
                 return await service.Handle(

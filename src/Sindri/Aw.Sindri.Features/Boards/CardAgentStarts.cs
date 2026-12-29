@@ -9,21 +9,19 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A message for a card where no agent runs (issues 6030 and 6086): the ended conversation goes on, or the card's first agent starts.</summary>
-internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardResumeGate? gate = null, CardSeatHolder? seat = null)
+internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardResumeGate? gate = null, CardSeatHolder? seat = null, CardAgentSwitch? swap = null)
 {
     private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
-
     private const string StepLost = "The conversation of this step's agent can't go on, and can't come back. Your message is kept. Press Start to give it to a new agent.";
-
     private const string Closing = "The card's run is still open. Your message goes in after the run ends.";
 
     /// <summary>What a message does while a workflow step's agent is on its way to the card: it waits for that agent; null when none is.</summary>
     internal async ValueTask<Result<CardAgentTold?>> Coming(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
-        // why: a chosen agent that the card can't take is refused before anything is kept
-        if (message.Agent is { } agent && await Choosable(card, agent, cancellationToken).ConfigureAwait(false) is { IsError: true } refused)
+        // why: a chosen agent or model takes the place of the card's own one, or is refused, before anything is kept
+        if (swap is not null && await swap.Take(card, message, scrubber.Scrub, cancellationToken).ConfigureAwait(false) is { } decided)
         {
-            return refused.Error;
+            return decided;
         }
 
         var coming = seat is null ? Results.Success<LaunchId?>(value: null) : await seat.Coming(card.Card.Id, cancellationToken).ConfigureAwait(false);
@@ -47,13 +45,15 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     private async ValueTask<string?> ProviderOf(LaunchId launch, CancellationToken cancellationToken) =>
         await resume.Row(launch.Value, cancellationToken).ConfigureAwait(false) is { IsSuccess: true } row ? row.Value?.Target.Value : null;
 
-    /// <summary>Whether <paramref name="agent"/> can be chosen for the card now.</summary>
-    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken) =>
-        first is null ? Unit.Value : await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false);
-
     /// <summary>Resumes, starts, or keeps the message for an agent that is not proven gone.</summary>
     internal async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
+        // why: while the new agent of a switch is on its way, the old conversation could still be resumed beside it
+        if (swap is not null && await swap.Arriving(card, message, cancellationToken).ConfigureAwait(false) is { } waits)
+        {
+            return waits;
+        }
+
         var found = string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal)
             ? await resume.FindOwn(card, cancellationToken).ConfigureAwait(false)
             : await resume.Find(card, besideForeign: string.Equals(message.Source, BoardWakeMessenger.Source, StringComparison.Ordinal), cancellationToken).ConfigureAwait(false);
@@ -155,12 +155,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         var started = first is null || !message.MayStart
             ? Results.Success<CardAgentTold?>(value: null)
             : await first.Tell(card, message, scrubber.Scrub, lost, cancellationToken).ConfigureAwait(false);
-        if (started.IsError)
-        {
-            return started.Error;
-        }
-
-        return started.Value is { } told ? told : otherwise;
+        return started.IsError ? started.Error : started.Value is { } told ? told : otherwise;
     }
 
     // why: the run has only not closed yet, so the message is kept and the delivery pass brings the agent back (issue 6752)

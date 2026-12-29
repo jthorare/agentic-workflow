@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 
@@ -58,7 +59,7 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
             return unstarted;   // why: nothing is recorded yet, so the next pass starts them
         }
 
-        var decision = new BoardBindingSettled(started.Card, outcome.Value.Move is not null, outcome.Value.Reason, outcome.Value.Column, run, started.Binding);
+        var decision = new BoardBindingSettled(started.Card, outcome.Value.Move is not null, outcome.Value.Reason, outcome.Value.Column, run, started.Binding) { Detail = outcome.Value.Detail };
         var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, BoardRunOutcomeRules.Key(run)), grant, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : outcome.Value.MovedNow;
     }
@@ -212,7 +213,7 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
         return new Outcome(BoardAutoMoveReasons.Moved, own.Move.Column, Transition(trigger, (own.Move.Card, own.Move.Version), left, own.Move.Column));
     }
 
-    private static BoardBindingTransition Transition(BoardRunTrigger trigger, (Core.Ids.BoardCardId Id, long Version) card, string? from, string to) =>
+    private static BoardBindingTransition Transition(BoardRunTrigger trigger, (BoardCardId Id, long Version) card, string? from, string to) =>
         new(card.Id, card.Version, BoardBindingRules.EventEnter, from, to, OriginBinding: trigger.Binding);
 
     private async ValueTask<Result<Outcome>> MoveUnderLock(WorkflowRunId run, BoardRunTrigger trigger, bool undone, BoardCardRow card, CancellationToken cancellationToken)
@@ -238,7 +239,7 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
         var destination = facts.Value.Binding?.OutcomeDestination;
         if (destination is null || !string.Equals(reason, BoardAutoMoveReasons.Moved, StringComparison.Ordinal))
         {
-            return new Outcome(reason, destination);
+            return new Outcome(reason, destination) { Detail = string.Equals(reason, BoardAutoMoveReasons.ChainStopped, StringComparison.Ordinal) ? BoardRunOutcomeRules.Times(facts.Value.MaxEntries) : null };
         }
 
         if (undone)
@@ -267,8 +268,29 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
         }
 
         var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
-        return history.IsError ? history.Error : new BoardRunFacts(card, board.Value is { Archived: false } activeBoard ? activeBoard : null, binding.Value, touched, history.Value);
+        if (history.IsError)
+        {
+            return history.Error;
+        }
+
+        var limit = await Limit(card.Board, binding.Value?.OutcomeDestination, cancellationToken).ConfigureAwait(false);
+        return limit.IsError ? limit.Error : new BoardRunFacts(card, board.Value is { Archived: false } activeBoard ? activeBoard : null, binding.Value, touched, history.Value, limit.Value);
     }
 
-    private sealed record Outcome(string Reason, string? Column = null, BoardBindingTransition? Move = null, bool MovedNow = false);
+    // the limit belongs to the column the card would enter, so it is read from that column's own rules
+    private async ValueTask<Result<int>> Limit(BoardId board, string? destination, CancellationToken cancellationToken)
+    {
+        if (destination is null)
+        {
+            return 1;
+        }
+
+        var rules = await store.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
+        return rules.IsError ? rules.Error : BoardAutoChain.MaxEntries(rules.Value, destination);
+    }
+
+    private sealed record Outcome(string Reason, string? Column = null, BoardBindingTransition? Move = null, bool MovedNow = false)
+    {
+        internal string? Detail { get; init; }
+    }
 }

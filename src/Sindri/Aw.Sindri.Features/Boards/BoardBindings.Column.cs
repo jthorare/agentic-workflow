@@ -25,7 +25,7 @@ internal sealed partial class BoardBindings
             return board.Error;
         }
 
-        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, SpecHash: null) { HasSkills = true });
+        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, SpecHash: null) { HasSkills = true, MaxAutoEntries = request.MaxAutoEntries });
         var offered = validated.IsError ? validated.Error : await Offered(request.Workflows, cancellationToken).ConfigureAwait(false);
         if (offered.IsError)
         {
@@ -40,7 +40,7 @@ internal sealed partial class BoardBindings
     private static ResolvedBinding Merged(SaveBoardBindingRequest request, (BoardRow Board, string Column, string Event) at, IReadOnlyList<WorkflowSlug>? offered, BoardBindingRow? stored)
     {
         var before = InUse(stored);
-        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, OutcomeDestination: null, Sent(request.Skills, before))
+        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, OutcomeDestination: null, Sent(request.Skills, before), request.MaxAutoEntries ?? KeptLimit(request, before))
         {
             Guidance = Guided(request.Guidance, stored),   // why: also of a removed rule, or an agent that may not write it could clear it by removing the rule
             Workflows = Listed(offered, before),
@@ -63,6 +63,9 @@ internal sealed partial class BoardBindings
     // why: a save of the skills replaces the rule's filter, as before; a save of the words or the list alone leaves it
     private static BoardBindingFilter? KeptFilter(SaveBoardBindingRequest request, BoardBindingRow? before) => request.Skills is null ? before?.Filter : null;
 
+    // why: same for maxAutoEntries — editing guidance or offered workflows alone leaves the column's limit
+    private static int? KeptLimit(SaveBoardBindingRequest request, BoardBindingRow? before) => request.Skills is null ? before?.MaxAutoEntries : null;
+
     private static Error? Unusable(SaveBoardBindingRequest request)
     {
         if (!string.IsNullOrWhiteSpace(request.Workflow) || request.InputMap is not null || !string.IsNullOrWhiteSpace(request.Id))
@@ -74,7 +77,7 @@ internal sealed partial class BoardBindings
         var empty = request is { Skills.Count: 0, Guidance: null, Workflows: null };
         if (empty || request.Skills is { Count: > MaxSkills } || request.Skills?.All(Usable) == false)
         {
-            return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name when the input is a path and only then; nothing was saved");
+            return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name only when the input is a path, and fixed arguments of at most 200 letters, digits, dashes and . _ : / = , + with one space between two; nothing was saved");
         }
 
         return UnusableWords(request.Guidance);
@@ -119,6 +122,6 @@ internal sealed partial class BoardBindings
     }
 
     private static bool Usable(BoardColumnSkill? skill) =>
-        skill is { Skill: { } name } && ColumnSkillLine.Name.IsMatch(name) && Enum.IsDefined(skill.Input)
-        && (skill.Input == ColumnSkillInput.Path ? skill.Output is { } output && ColumnSkillLine.Name.IsMatch(output) : skill.Output is null);
+        skill is { Skill: { } name } && ColumnSkillLine.Name.IsMatch(name) && Enum.IsDefined(skill.Input) && ColumnSkillArgs.Usable(skill.Args)
+        && (skill.Input == ColumnSkillInput.Path ? string.IsNullOrEmpty(skill.Output) || ColumnSkillLine.Name.IsMatch(skill.Output) : skill.Output is null);
 }

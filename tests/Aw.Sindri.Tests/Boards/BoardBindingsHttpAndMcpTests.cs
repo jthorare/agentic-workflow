@@ -134,6 +134,60 @@ public sealed class BoardBindingsHttpAndMcpTests
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task A_columns_limit_goes_in_and_comes_back_over_mcp_and_http()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await SeedWorkflow(world.Host, "WF-00000000000000000000000000005527", "review-loop", activate: true, ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var created = await mcp.Call("board_create", """{"name":"Loop Board"}""", ct);
+        var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var tooMany = await mcp.Call("board_binding_save", $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","workflow":"review-loop","maxAutoEntries":6}""", ct);
+        var byMcp = await mcp.Call("board_binding_save", $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","workflow":"review-loop","outcomeDestination":"Drafts","maxAutoEntries":3}""", ct);
+        var byHttp = await world.Host.Http.Ask(Post($"/sindri/boards/{boardId}/bindings", """{"column":"Drafts","event":"enter","workflow":"review-loop","outcomeDestination":"In Review","maxAutoEntries":3}""", JobHost.Human(world.Host)));
+        await ViewScenarios.CatchUp(world.Host, ct);
+
+        Assert.Equal(true, tooMany.IsError);
+        Assert.True(byMcp.IsError != true, ToolText(byMcp));
+        Assert.Equal((HttpStatusCode.OK, null), (byHttp.Status, byHttp.Code));   // both columns count, so the loop is saved
+        var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
+        Assert.Equal([3, 3], listed.StructuredContent!.Value.GetProperty("bindings").EnumerateArray().Select(static b => b.GetProperty("maxAutoEntries").GetInt32()));
+        Assert.Equal(0, listed.StructuredContent!.Value.GetProperty("circles").GetArrayLength());
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task Mcp_board_binding_save_takes_fixed_arguments_and_refuses_a_secret_in_them()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var created = await mcp.Call("board_create", """{"name":"Args Board"}""", ct);
+        var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var secret = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"prChampion","args":"--token=ghp_{{new string('a', 36)}}"}]}""", ct);
+        var saved = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"prChampion","input":"pull","args":"--ready --skip-initial-review"}]}""", ct);
+        var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
+
+        Assert.Equal(true, secret.IsError);
+        Assert.Contains("looks like a secret", ToolText(secret), StringComparison.Ordinal);
+        Assert.DoesNotContain("ghp_", ToolText(secret), StringComparison.Ordinal);
+        Assert.True(saved.IsError != true, ToolText(saved));
+        var written = Assert.Single(saved.StructuredContent!.Value.GetProperty("binding").GetProperty("skills").EnumerateArray()).GetProperty("args").GetString();
+        var rule = Assert.Single(listed.StructuredContent!.Value.GetProperty("skillRules").EnumerateArray());
+        var read = Assert.Single(rule.GetProperty("skills").EnumerateArray()).GetProperty("args").GetString();
+
+        // why: an argument may be plain words that another session wrote
+        Assert.All([written, read], static args =>
+        {
+            Assert.StartsWith(Fence, args, StringComparison.Ordinal);
+            Assert.Contains("--ready --skip-initial-review", args, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task Mcp_board_binding_and_settings_tools_drive_full_lifecycle_and_fence_responses()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -225,7 +279,7 @@ public sealed class BoardBindingsHttpAndMcpTests
 
     private sealed class OneSkill : IAgentSkills
     {
-        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) => string.Equals(skill, "prChampion", StringComparison.Ordinal);
+        public bool Installed(string agent, string skill, IReadOnlyList<string> projects, bool sandboxed) => string.Equals(skill, "prChampion", StringComparison.Ordinal);
 
         public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("prChampion", "Gets a pull request ready", ["champion"])];
     }

@@ -16,6 +16,13 @@ public interface IBranchTips
     /// <returns>The branch name without 'refs/heads/', or null.</returns>
     public ValueTask<string?> Current(string checkout, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
 
+    /// <summary>Reads the commit that origin's branch had when the checkout last pushed or fetched it (issue 5696).</summary>
+    /// <param name="checkout">The checkout's folder.</param>
+    /// <param name="branch">The remote's branch name, without 'refs/remotes/origin/'.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The full commit id, or null when the checkout knows no such branch or can't be read.</returns>
+    public ValueTask<string?> Pushed(string checkout, string branch, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+
     /// <summary>Whether a commit contains another one in its history.</summary>
     /// <param name="checkout">The checkout's folder.</param>
     /// <param name="tip">The newer commit.</param>

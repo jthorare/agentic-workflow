@@ -37,6 +37,10 @@ public sealed record BoardBindingSaved(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardColumnSkill>? Skills { get; init; }
 
+    /// <summary>How many times a card may enter the column on its own before a person has to move it (1 to 5); null is once.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxAutoEntries { get; init; }
+
     /// <summary>A person's words for the card's agent, on a column's rule only. Only a person writes them (issue 6858).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Guidance { get; init; }
