@@ -25,6 +25,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 public sealed partial class PhoneTerminalTypingTests
 {
     private static readonly string[] _actions = ["Hide keyboard", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
+    private const string NotSent = "Your last key or paste didn't go out.";
     private readonly FakeTerminals _terminals = new();
 
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
@@ -158,6 +159,67 @@ public sealed partial class PhoneTerminalTypingTests
         await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
 
         Assert.Empty(_terminals.Sent);
+        window.Close();
+    });
+
+    // why: "Connecting…" takes the words away at once, so they come back with the next picture. The text is not repeated or sent again
+    [Fact]
+    public Task A_key_that_did_not_go_out_is_said_at_the_next_picture_and_not_sent_again() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        var next = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+        link.Refuses = true;
+
+        window.KeyTextInput("q");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(NotSent, Words(terminal), StringComparer.Ordinal);
+        link.Break();
+        await Until(() => !Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        Assert.DoesNotContain(NotSent, Words(terminal), StringComparer.Ordinal);
+        next.Say(Screen(40));
+        await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+
+        Assert.Contains(NotSent, Words(terminal), StringComparer.Ordinal);
+        Assert.Empty(_terminals.Sent);
+        Tap(terminal, "Esc");
+        Assert.DoesNotContain(NotSent, Words(terminal), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_tap_on_the_terminal_takes_the_words_of_a_lost_key_away() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+        link.Refuses = true;
+        window.KeyTextInput("q");
+        Dispatcher.UIThread.RunJobs();
+        var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null);
+        var middle = scroll.TranslatePoint(new Point(scroll.Bounds.Width / 2, scroll.Bounds.Height / 2), window)!.Value;
+
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseUp(middle, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotContain(NotSent, Words(terminal), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    // why: a size is not something the person typed
+    [Fact]
+    public Task A_size_that_did_not_go_out_says_nothing() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+        link.Refuses = true;
+
+        Tap(terminal, "Fit to phone");
+
+        Assert.DoesNotContain(NotSent, Words(terminal), StringComparer.Ordinal);
         window.Close();
     });
 

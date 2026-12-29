@@ -52,6 +52,9 @@ internal sealed class FakeTerminals : ITerminalConnector
 
         internal bool Disposed { get; private set; }
 
+        /// <summary>Gets or sets a value indicating whether a send fails, as on a socket that is no longer open.</summary>
+        internal bool Refuses { get; set; }
+
         internal void Say(string message) => _ = _messages.Writer.TryWrite(message);
 
         /// <summary>The computer closes the socket with a code, after what it has said.</summary>
@@ -73,8 +76,12 @@ internal sealed class FakeTerminals : ITerminalConnector
 
         public Task<bool> Send(string json, CancellationToken cancellationToken)
         {
-            _owner.Sent.Add(json);
-            return Task.FromResult(true);
+            if (!Refuses)
+            {
+                _owner.Sent.Add(json);
+            }
+
+            return Task.FromResult(!Refuses);
         }
 
         public ValueTask DisposeAsync()
