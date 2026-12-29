@@ -1,8 +1,6 @@
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
-using Aw.Sindri.Ui.ViewModels.Palette;
-using Aw.Sindri.Ui.ViewModels.Shell;
 
 namespace Aw.Sindri.Ui.Tests.Palette;
 
@@ -53,7 +51,7 @@ public sealed partial class CommandPaletteSearchTests
         // the one that waits on the person first; the idle one is not at work
         Assert.Equal(["agent:" + Asking, "agent:" + Running], agents.Select(e => e.Id), StringComparer.Ordinal);
         Assert.Equal(["web · waiting on you", "api · working"], agents.Select(e => e.Detail), StringComparer.Ordinal);
-        Assert.Equal([PaletteDot.Waiting, PaletteDot.Running], agents.Select(e => e.Dot));
+        Assert.Equal([(true, false), (false, true)], agents.Select(e => (e.IsDotWaiting, e.IsDotRunning)));
         Assert.Empty(_server.SearchQueries);
 
         await shell.Palette.Run(agents[1], Token);
