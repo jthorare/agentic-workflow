@@ -148,13 +148,13 @@ public sealed partial class LargestTextScrollTests
             asked++;
             return Task.CompletedTask;
         }));
-        var button = Assert.Single(Shown<Button>(view));
+        var button = Assert.Single(Shown<Button>(view), static b => Equals(b.Content, "Unlock with Touch ID"));
         var before = asked;
 
         foreach (var open in (bool[])[true, false])
         {
             Resize(window, open);
-            Assert.Same(button, Assert.Single(Shown<Button>(view)));
+            Assert.Same(button, Assert.Single(Shown<Button>(view), static b => Equals(b.Content, "Unlock with Touch ID")));
             Assert.Equal(before, asked);
             Assert.True(Seen(button, window).Height >= button.Bounds.Height - Edge, "the button is cut");
         }

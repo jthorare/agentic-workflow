@@ -70,6 +70,12 @@ public sealed class SessionPageTests
 
         Assert.True(page is { ShowsChat: true, ShowsTerminal: false });
         Assert.Equal(0, _computer.Streams);
+
+        window.Width = Closed;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: false });
+        Assert.Equal(0, _computer.Streams);
         window.Close();
     });
 
