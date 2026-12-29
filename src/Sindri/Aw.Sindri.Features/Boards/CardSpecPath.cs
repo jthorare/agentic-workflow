@@ -16,7 +16,10 @@ internal static partial class CardSpecPath
 
     internal static bool Safe(string path) => Form.IsMatch(path);
 
-    // why: links are oldest first and can't be taken away, so the newest one is how a person replaces a spec; evidence that is no such path is skipped
-    internal static string? Linked(BoardCardDetail card) =>
-        card.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Evidence), StringComparison.OrdinalIgnoreCase)).Select(static l => l.Reference).LastOrDefault(Safe);
+    // why: links are oldest first and can't be taken away, so a newer one replaces a spec. Proofs are evidence too, so a path with 'spec' in it goes first
+    internal static string? Linked(BoardCardDetail card)
+    {
+        List<string> paths = [.. card.Links.Where(static l => string.Equals(l.Kind, nameof(BoardCardLinkKind.Evidence), StringComparison.OrdinalIgnoreCase)).Select(static l => l.Reference).Where(Safe)];
+        return paths.FindLast(static p => p.Contains(Output, StringComparison.OrdinalIgnoreCase)) ?? paths.LastOrDefault();
+    }
 }

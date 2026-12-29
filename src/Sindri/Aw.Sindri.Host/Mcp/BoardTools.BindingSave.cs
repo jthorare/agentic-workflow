@@ -32,8 +32,8 @@ internal static partial class BoardTools
                     {
                         ["skill"] = ContextTools.Property("string", "Installed skill name, 'name' or 'plugin:name'"),
                         ["input"] = ContextTools.Property("string", "The card's value typed after the name", bounds: new ContextTools.PropertyBounds(Allowed: ["none", "pull", "ticket", "branch", "path"])),
-                        ["output"] = ContextTools.Property("string", "The output name, when input is 'path'. Left out or 'spec': the spec an earlier skill reported, else the card's newest evidence link that is a .md path in the repo"),
-                        ["args"] = ContextTools.Property("string", "Fixed arguments typed after the value, at most 200 characters, one space between two, e.g. '--no-champion'. Letters, digits and . _ : / = , + - only. They are the rule's, never the card's"),
+                        ["output"] = ContextTools.Property("string", "The output name, when input is 'path'. Left out or 'spec': the spec an earlier skill reported, else the card's newest evidence link that is a .md path in the repo, one with 'spec' in it first"),
+                        ["args"] = ContextTools.Property("string", "Fixed arguments typed after the value, at most 200 characters, one space between two, e.g. '--no-champion'. Each starts with a letter or digit, after at most two dashes, and holds only letters, digits and . _ : / = , + -. They are the rule's, never the card's"),
                     },
                 },
             },

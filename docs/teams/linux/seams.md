@@ -117,7 +117,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `Card` | the card that entered the column |
 | `Skill` | `name` or `plugin:name`, exact case |
 | `Input` | `None`, `Pull` (the number of the primary pull request), `Ticket` (the card's issue key, as stored), `Branch` (the card's branch link) or `Path` |
-| `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs`. None, or `spec`: the card's spec, which is that output, else the newest evidence link that is a relative `.md` path in the repo (no `..`, leading `/` or space) |
+| `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs`. None, or `spec`: the card's spec, which is that output, else the newest evidence link that is a relative `.md` path in the repo (no `..`, leading `/` or space). A path with `spec` in it goes before a newer one without |
 | `Args` | optional, from the column's rule and never from the card: fixed arguments such as `--no-champion`, at most 200 characters of letters, digits and `. _ : / = , + -`, one space between two |
 | `EventKey` | `column:<column id>:<entry>:<try>:<position>`. One key sends once, across repeats and a restart. Try and position are 1 until F10 |
 

@@ -203,7 +203,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     private static readonly string[] _cardTexts =
     [
         "title", "issueKey", "primaryPr", "source.workspace", "notes", "priority", "due", "labels", "autoMove.text",
-        "reopened.reason", "reopened.revertPr", "conflicts[].target", "conflicts[].from",
+        "reopened.reason", "reopened.revertPr", "conflicts[].target", "conflicts[].from", "columnRun.skills[].args",
     ];
 
     // a run's texts are written by an agent, a tool or a workflow file

@@ -26,19 +26,12 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         }
 
         // why: the save checks them too; a rule from before a stricter check, or from an edited ledger, sends nothing
-        if (!ColumnSkillArgs.Usable(skill.Args))
+        if (!ColumnSkillArgs.Usable(skill.Args) || Whole($"/{skill.Skill}", skill.Args) is not { } bare)
         {
-            return SindriErrors.WakeSkillValue.With($"The column's fixed arguments for /{skill.Skill} hold a character that can't be typed; nothing was sent");
+            return SindriErrors.WakeSkillValue.With($"The column's fixed arguments for /{skill.Skill} can't be typed, or look like a secret. Save the column's skill again with other ones; nothing was sent");
         }
 
-        if (skill.Input != ColumnSkillInput.None)
-        {
-            return await WithValue(card, skill, cancellationToken).ConfigureAwait(false);
-        }
-
-        return Whole($"/{skill.Skill}", skill.Args) is { } line
-            ? line
-            : SindriErrors.WakeSkillValue.With($"The redaction would change the column's fixed arguments for /{skill.Skill}; nothing was sent");
+        return skill.Input == ColumnSkillInput.None ? bare : await WithValue(card, skill, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<string>> WithValue(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
