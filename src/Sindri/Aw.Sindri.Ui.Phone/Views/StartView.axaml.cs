@@ -6,6 +6,8 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// <summary>The form that starts an agent.</summary>
 internal sealed partial class StartView : UserControl
 {
+    private bool _placing;
+
     public StartView()
     {
         InitializeComponent();
@@ -24,7 +26,7 @@ internal sealed partial class StartView : UserControl
         // why: at large text the reason stands at the top, far from the row that was tapped; a person who types stays where they are
         AgentNoteLine.PropertyChanged += (_, change) =>
         {
-            if (change.Property == TextBlock.TextProperty && change.NewValue is not null && IsAtTop(AgentNoteLine) && !PromptBox.IsFocused)
+            if (change.Property == TextBlock.TextProperty && change.NewValue is not null && !_placing && IsAtTop(AgentNoteLine) && !PromptBox.IsFocused)
             {
                 ShowTop();
             }
@@ -48,7 +50,10 @@ internal sealed partial class StartView : UserControl
 
         // why: at large text the line is higher than Start itself, and under the page the two took half the screen
         var tall = WhereLine.DesiredSize.Height > StartButton.DesiredSize.Height;
+        // why: a moved note loses its text and gets it back, which is not a new reason
+        _placing = true;
         PlaceWords(tall);
+        _placing = false;
         PlaceStart(tall);
     }
 
