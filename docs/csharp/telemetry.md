@@ -104,9 +104,10 @@ and the host reads no `Logging:LogLevel` configuration, with **one per-category 
 starting … / Request finished …" lines carry the URL with its query string, which may hold user text or secrets that
 no scrubber rule recognizes (Sindri's `GET /sindri/context/query?q=…` put the question in `serve.log`). The cost: no
 per-request line, and so no trace id on one, at information or debug. Every other ASP.NET category (routing, Kestrel,
-lifetime) still follows `MinimumLevel`, so at information each request writes its routing lines. A host that finds
-those too loud sets `AW_LOG_LEVEL=warning`; more per-category minimums are a `TelemetryOptions` change for when a host
-needs them.
+lifetime) follows `MinimumLevel`, so at information each request writes its routing lines. A host that finds those too
+loud names the category prefixes in `TelemetryOptions.QuietCategories`: at information they log warnings and above only,
+and `AW_LOG_LEVEL=debug` brings every line back. Sindri names `Microsoft.AspNetCore` and `Microsoft.Hosting`, because
+the four lines of each request were 88% of a 1 GB `serve.log` (#5742).
 
 ## Scrubbing on every path
 
