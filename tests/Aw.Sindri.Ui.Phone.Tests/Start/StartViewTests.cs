@@ -104,7 +104,7 @@ public sealed class StartViewTests
             var (window, view, home) = Open("9-start", 381, 678);
             view.Fit(default, 678 * 0.4);
             Dispatcher.UIThread.RunJobs();
-            var page = view.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.GetVisualParent() is DockPanel && s.FindAncestorOfType<StartView>() is not null);
+            var page = view.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => string.Equals(s.Name, "Page", StringComparison.Ordinal));
             page.ScrollToEnd();
             Dispatcher.UIThread.RunJobs();
             Assert.True(page.Offset.Y > 0);
@@ -138,7 +138,7 @@ public sealed class StartViewTests
             Assert.True(box.Focus());
             view.Fit(default, height * 0.4);
             Dispatcher.UIThread.RunJobs();
-            var page = view.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.GetVisualParent() is DockPanel && s.FindAncestorOfType<StartView>() is not null);
+            var page = view.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => string.Equals(s.Name, "Page", StringComparison.Ordinal));
             var root = (Control)page.GetVisualParent()!;
             Assert.True(
                 page.Viewport.Height >= 2 * 1.2 * box.FontSize,
