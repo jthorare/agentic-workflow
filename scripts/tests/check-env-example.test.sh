@@ -131,6 +131,23 @@ printf 'const a = process.env.AW_T10_LINE;\n' >> "$d/judge/src/lines.ts"
 printf 'const b = process.env.AW_T10_LINE;\n' >> "$d/judge/src/lines.ts"; run "$d"
 expect_out "reports the first read by line number, not text order" 'ENV-EXAMPLE-001: AW_T10_LINE .*judge/src/lines.ts:9 '
 
+# Many files and many hits must not mean many processes: count every external command the check starts.
+d="$(fixture many-files)"; i=0
+while [ "$i" -lt 100 ]; do
+  printf 'a(process.env.AW_PORT, process.env.AW_PORT);\n' > "$d/judge/src/f$i.ts"
+  printf 'X="${AW_HOOK_DIR:-}${AW_HOOK_DIR:-}"\n' > "$d/config/hooks/f$i.sh"
+  i=$((i + 1))
+done
+SHIMS="$TMPROOT/shims"; mkdir -p "$SHIMS"; : > "$SHIMS/log"
+for tool in awk find grep sed sort tr xargs; do
+  printf '#!/bin/sh\necho %s >> "%s"\nexec "%s" "$@"\n' "$tool" "$SHIMS/log" "$(command -v "$tool")" > "$SHIMS/$tool"
+  chmod +x "$SHIMS/$tool"
+done
+OLD_PATH="$PATH"; PATH="$SHIMS:$PATH"; run "$d"; PATH="$OLD_PATH"
+expect_rc "a tree with 200 more files passes" 0
+started="$(wc -l < "$SHIMS/log" | tr -d ' ')"
+if [ "$started" -gt 0 ] && [ "$started" -le 40 ]; then ok "200 more files start few processes ($started)"; else fail "started $started external processes, want 1 to 40"; fi
+
 d="$(fixture no-env-example)"; unlink "$d/.env.example"; run "$d"
 expect_rc "a missing .env.example is a tool error" 2
 
