@@ -64,7 +64,7 @@ public sealed class KeyboardAwayTests
     public Task A_drag_that_scrolls_keeps_the_keyboard(bool open) => OnUi(1, () =>
     {
         var (window, view, box) = Typing("9k-mate-long-message", open);
-        var scroll = view.GetVisualDescendants().OfType<MateChatView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First(static s => string.Equals(s.Name, "Scroll", StringComparison.Ordinal));
+        var scroll = view.GetVisualDescendants().OfType<ChatView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First(static s => string.Equals(s.Name, "Scroll", StringComparison.Ordinal));
         window.UpdateLayout();
         var from = scroll.TranslatePoint(new Point(40, 30), window)!.Value;
         var before = scroll.Offset.Y;
@@ -229,7 +229,7 @@ public sealed class KeyboardAwayTests
 
     private static Point Spot(Window window, PhoneView view, string spot)
     {
-        var chat = view.GetVisualDescendants().OfType<MateChatView>().SingleOrDefault();
+        var chat = view.GetVisualDescendants().OfType<ChatView>().SingleOrDefault();
         var title = view.GetVisualDescendants().OfType<TextBlock>().First(static t => t.IsEffectivelyVisible && t.Classes.Contains("phone-title"));
         switch (spot)
         {

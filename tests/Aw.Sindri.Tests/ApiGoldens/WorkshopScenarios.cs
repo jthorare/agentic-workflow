@@ -69,7 +69,7 @@ internal static class WorkshopScenarios
             new WorkshopStep("install", WorkshopStepKind.Command, ["npm", "ci"], Dir: "web"),
             new WorkshopStep("api", WorkshopStepKind.Server, ["python3", "api.py", "{port}"], Ready: "/health", Settings: ".env"),
             new WorkshopStep("web", WorkshopStepKind.Server, ["npm", "run", "dev", "--", "--port", "{port}"], Dir: "web", Ready: "/", Open: true),
-        ]).Value;
+        ], [new WorkshopSettingsFile(".env", new string('a', 64), new Dictionary<string, string>(StringComparer.Ordinal) { ["MODE"] = "never shown", ["API_KEY"] = "never shown" })]).Value;
 
         public ValueTask<Result<WorkshopPlan>> Read(string worktree, CancellationToken cancellationToken) => ValueTask.FromResult<Result<WorkshopPlan>>(Plan);
 

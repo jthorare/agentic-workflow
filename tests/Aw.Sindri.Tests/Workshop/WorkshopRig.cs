@@ -97,6 +97,14 @@ internal sealed class WorkshopRig : IDisposable
             .Handle(new WriteWorkshopDraftRequest(hash), TestContext.Current.CancellationToken);
     }
 
+    /// <summary>Starts a checkout's app, so the approval decides.</summary>
+    internal async Task<Result<WorkshopRun>> Start(IWorkshopRunner runner, string worktree)
+    {
+        using var approvals = new FileWorkshopApprovals(_home.Path);
+        var target = await Worktrees(Human()).Find(repo: null, worktree, TestContext.Current.CancellationToken);
+        return await new WorkshopStarts(_files, approvals, runner).Start(target.Value, TestContext.Current.CancellationToken);
+    }
+
     public void Dispose()
     {
         _registry.Dispose();

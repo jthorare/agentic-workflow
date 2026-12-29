@@ -16,7 +16,7 @@ internal static class WorkshopServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddWorkshop(this IServiceCollection services) => services
-        .AddScoped<WorkshopWorktrees>()
+        .AddScoped<WorkshopWorktrees>().AddScoped<WorkshopStarts>()
         .AddScoped<IValidator<GetWorkshopRequest>, AcceptAllValidator<GetWorkshopRequest>>().AddQuery<GetWorkshopRequest, GetWorkshopResponse, GetWorkshopService>()
         .AddScoped<IValidator<ApproveWorkshopRequest>, AcceptAllValidator<ApproveWorkshopRequest>>().AddCommand<ApproveWorkshopRequest, WorkshopApproval, ApproveWorkshopService>()
         .AddScoped<IValidator<DraftWorkshopRequest>, AcceptAllValidator<DraftWorkshopRequest>>().AddQuery<DraftWorkshopRequest, DraftWorkshopResponse, DraftWorkshopService>()

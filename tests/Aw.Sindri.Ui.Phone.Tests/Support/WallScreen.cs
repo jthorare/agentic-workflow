@@ -35,7 +35,7 @@ internal sealed class WallScreen : IDisposable
         SessionRowView[] sessions = [Session("a"), Session("b")];
         _wall = new PhoneWallViewModel(
             _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
-            target => new PhoneTerminal(Computers[target.Id], static () => RemoteSindri.Address(5000), target));
+            target => new PhoneTerminal(Computers[target.Id], static () => RemoteSindri.Address(5000), target), chat: static (_, _) => { });
         Window = new Window { Width = width, Height = height, Content = new PhoneWallView { DataContext = _wall } };
     }
 

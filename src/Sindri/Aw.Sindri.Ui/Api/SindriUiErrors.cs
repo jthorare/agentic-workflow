@@ -23,9 +23,9 @@ internal static class SindriUiErrors
 
     /// <summary>Whether an error is the deadline passing, as against nothing answering at all.</summary>
     /// <param name="error">The error.</param>
-    /// <returns>True for an SND-UI-002 whose message carries <see cref="DeadlineWords"/>.</returns>
+    /// <returns>True for an SND-UI-002 whose message carries <see cref="DeadlineWords"/>, or of kind Timeout: a client that rewords it keeps that.</returns>
     internal static bool IsDeadline(Error error) =>
-        string.Equals(error.Code, Unreachable.Code, StringComparison.Ordinal) && error.Message.Contains(DeadlineWords, StringComparison.Ordinal);
+        string.Equals(error.Code, Unreachable.Code, StringComparison.Ordinal) && (error.Kind == ErrorKind.Timeout || error.Message.Contains(DeadlineWords, StringComparison.Ordinal));
 
     /// <summary>SND-UI-003: the API answered, but not with the record this build reads.</summary>
     public static readonly ErrorDefinition BadAnswer = new("SND-UI-003", ErrorKind.Invalid, "Sindri's API gave an answer this app can't read");

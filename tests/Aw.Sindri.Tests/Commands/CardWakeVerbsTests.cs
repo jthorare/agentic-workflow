@@ -43,6 +43,20 @@ public sealed class CardWakeVerbsTests : IDisposable
 
     private string Err => _error.ToString().ReplaceLineEndings("\n");
 
+    // "resumed" speaks of the agent, so the line says what became of the text beside it (issue 7124)
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("queued", 0)]
+    [InlineData("delivered", 0)]
+    [InlineData("uncertain", 3)]
+    public async Task A_wake_that_resumes_the_agent_also_says_what_became_of_the_text(string text, int exit)
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("resumed").Replace("\"generation\"", $"\"text\":\"{text}\",\"generation\"", StringComparison.Ordinal));
+
+        var code = await Run(api, "card", "wake", Card, "--text", "The checks are red", "--request-id", Id);
+
+        Assert.Equal((exit, $"resumed {Card} {Id}  text {text}\n"), (code, Out));
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("delivered", null, 0, "delivered " + Card + " " + Id + "\n")]
     [InlineData("queued", "It arrives when the agent's turn ends", 0, "queued " + Card + " " + Id + "  It arrives when the agent's turn ends\n")]
