@@ -4,8 +4,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.SessionPage;
-using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.SessionPage;
@@ -30,7 +30,7 @@ public sealed partial class SessionTabTests
         await sending;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal("1 message failed", page.BoxLine);
+        Assert.Equal("1 message wasn't sent", page.BoxLine);
         Assert.True(Shows(window, page.BoxLine));
         Assert.False(Shows(window, CutWords));
 
