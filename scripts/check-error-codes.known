@@ -4,6 +4,7 @@ SND-AGENT-021 nothing in src/ raises it: the phone only compares it
 SND-BLOCK-001 raised in src/, not on the page yet
 SND-BLOCK-002 raised in src/, not on the page yet
 SND-BLOCK-003 raised in src/, not on the page yet
+SND-BLOCK-004 only DiskRunArea returns it, and nothing calls that
 SND-BLOCK-005 raised in src/, not on the page yet
 SND-BLOCK-006 raised in src/, not on the page yet
 SND-BOARD-011 raised in src/, not on the page yet
