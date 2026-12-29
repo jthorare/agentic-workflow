@@ -202,19 +202,69 @@ public sealed partial class PhoneTerminalTypingTests
         window.Close();
     });
 
+    // why: the computer lets the size go with the socket, and the person asked for the phone's size
     [Fact]
-    public Task A_drop_turns_Fit_to_phone_off_and_sends_no_size_again() => OnUi(async () =>
+    public Task Fit_to_phone_stays_on_over_a_drop_and_asks_again_at_the_first_picture() => OnUi(async () =>
     {
         var link = _terminals.Add();
         var next = _terminals.Add();
         using var terminal = Open();
         var window = await Live(terminal, link);
         Tap(terminal, "Fit to phone");
+        var size = Assert.Single(_terminals.Sent);
 
         link.Break();
         await Until(() => !Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        _ = Assert.Single(_terminals.Sent);
         next.Say(Screen(40));
+        await Until(() => _terminals.Sent.Count == 2);
+
+        Assert.Equal(size, _terminals.Sent[1], StringComparer.Ordinal);
+        Assert.True(Named<ToggleButton>(terminal, "Fit to phone").IsChecked);
+        window.Close();
+    });
+
+    // why: a size worked out while no link takes it must not count as asked
+    [Fact]
+    public Task A_phone_that_opens_during_a_drop_asks_for_its_new_size() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        var next = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+        Tap(terminal, "Fit to phone");
+        var size = Assert.Single(_terminals.Sent);
+
+        link.Break();
+        await Until(() => !Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        (window.Width, window.Height) = (866, 669);
+        Dispatcher.UIThread.RunJobs();
+        next.Say(Screen(40));
+        await Until(() => _terminals.Sent.Count == 2);
+
+        Assert.NotEqual(size, _terminals.Sent[1], StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Fit_to_phone_turned_off_stays_off_over_a_drop() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        var second = _terminals.Add();
+        var third = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+        Tap(terminal, "Fit to phone");
+        Tap(terminal, "Fit to phone");
+        await Until(() => _terminals.Opened.Count == 2);
+        second.Say(Screen(40));
         await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+
+        second.Break();
+        await Until(() => _terminals.Opened.Count == 3);
+        third.Say(Screen(40));
+        await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
+        Dispatcher.UIThread.RunJobs();
 
         Assert.False(Named<ToggleButton>(terminal, "Fit to phone").IsChecked);
         _ = Assert.Single(_terminals.Sent);
