@@ -70,7 +70,7 @@ Turn the right on at Apple **before** the project names it:
 3. Under Capabilities, tick Push Notifications.
 4. Click Save, then Confirm.
 
-The project names its rights in a `CodesignEntitlements` file for the phone build. Never call it `Entitlements.plist`: every build would sign with that file. For such an app a release does this:
+The project names its rights in a `CodesignEntitlements` file for the phone build. Never call it `Entitlements.plist`: every build would sign with that file. A release stops when the project names none, so deleting that line can't ship an app without notifications. A release does this:
 
 1. It stops before the build unless the file holds exactly the list.
 2. It signs the app with the list, using a local signature and no certificate. It never signs with the project's file.

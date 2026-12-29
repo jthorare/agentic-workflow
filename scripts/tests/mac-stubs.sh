@@ -51,13 +51,14 @@ S
 case " $* " in
   *" -version "*) echo "Xcode $(cat "$F/xcode")"; echo "Build version 27A1" ;;
   *" -checkFirstLaunchStatus "*) [ ! -f "$F/first-launch" ] ;;
-  *" -exportArchive "*) p=; for a; do [ "$p" = -exportOptionsPlist ] && opts=$a; [ "$p" = -exportPath ] && out=$a; p=$a; done
+  *" -exportArchive "*) p=; for a; do [ "$p" = -exportOptionsPlist ] && opts=$a; [ "$p" = -exportPath ] && out=$a; [ "$p" = -archivePath ] && arch=$a; p=$a; done
     # destination "export": a local .ipa, signed as Apple's tool signs a store build. export-drops and export-adds spoil its rights
     if grep -q '<string>export</string>' "$opts"; then [ ! -f "$F/local-export.exit" ] || exit "$(cat "$F/local-export.exit")"
-      mkdir -p "$out"; python3 -I - "$out/Phone.ipa" "$F" <<'P'
-import os, plistlib, sys, zipfile
-ipa, f = sys.argv[1:]
-r = {"application-identifier": "fixtureteam.com.example.fixture", "com.apple.developer.team-identifier": "fixtureteam",
+      mkdir -p "$out"; python3 -I - "$out/Phone.ipa" "$F" "$arch" <<'P'
+import glob, os, plistlib, sys, zipfile
+ipa, f, arch = sys.argv[1:]
+app = plistlib.load(open(glob.glob(arch + "/Products/Applications/*/Info.plist")[0], "rb"))["CFBundleIdentifier"]
+r = {"application-identifier": "fixtureteam." + app, "com.apple.developer.team-identifier": "fixtureteam",
      "beta-reports-active": True, "get-task-allow": False}
 if os.path.exists(f + "/signed-rights.plist"):
     r.update(plistlib.load(open(f + "/signed-rights.plist", "rb")))
