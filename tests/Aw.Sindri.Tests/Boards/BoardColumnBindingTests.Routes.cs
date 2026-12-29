@@ -191,6 +191,31 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Guidance_keeps_routes_and_dropping_skills_clears_them_everywhere()
+    {
+        var (rig, card) = await Routed(done: "Drafts", ("clean", Review));
+
+        _ = (await rig.Bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, Doing, BoardBindingRules.EventEnter, Workflow: null) { Guidance = "Keep it small." }, Token)).Value;
+        await rig.CatchUp();
+        var kept = await Rule(rig);
+        Assert.Equal(("Drafts", "Keep it small."), (kept.OutcomeDestination, kept.Guidance));
+        Assert.Equal([KeyValuePair.Create("clean", Review)], kept.OutcomeRoutes);
+
+        var refused = await rig.Bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, Doing, BoardBindingRules.EventEnter, Workflow: null, OutcomeDestination: Review, Skills: []) { Guidance = "Keep it small." }, Token);
+        Assert.Equal(SindriErrors.InvalidInput.Code, refused.Error.Code);
+
+        _ = (await rig.Bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, Doing, BoardBindingRules.EventEnter, Workflow: null, Skills: []) { Guidance = "Keep it small." }, Token)).Value;
+        await rig.CatchUp();
+        var cleared = await Rule(rig);
+        Assert.Equal((null, null, 0), (cleared.OutcomeDestination, cleared.OutcomeRoutes, cleared.Skills?.Count));
+        Assert.True((await rig.Bindings.Save(RouteRule(Review, "addressReview", routes: null, done: Doing), Token)).IsSuccess);
+
+        await Says(rig, card, ColumnReport.Clean);
+        Assert.Equal(Doing, (await rig.Harness.Detail(card)).Card.Column);
+        Assert.Contains("rule is off", (await rig.Harness.Detail(card)).Card.AutoMove?.Text, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task On_a_two_skill_column_a_routed_outcome_moves_immediately_while_done_sends_the_next_skill()
     {
         var rig = await Rig.Start();

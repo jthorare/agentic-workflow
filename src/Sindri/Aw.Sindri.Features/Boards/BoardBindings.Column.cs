@@ -48,23 +48,34 @@ internal sealed partial class BoardBindings
         return stored.IsError ? stored.Error : Merged(request, (board.Value, column, on, destination), (offered.Value, routes.Value), stored.Value);
     }
 
-    private static ResolvedBinding Merged(
+    private static Result<ResolvedBinding> Merged(
         SaveBoardBindingRequest request,
         (BoardRow Board, string Column, string Event, string? Destination) at,
         (IReadOnlyList<WorkflowSlug>? Offered, IReadOnlyDictionary<string, string>? Routes) extras,
         BoardBindingRow? stored)
     {
         var before = InUse(stored);
-        var destination = request.Skills is null ? at.Destination ?? before?.OutcomeDestination : at.Destination;
-        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, destination, Sent(request.Skills, before))
+        var skills = Sent(request.Skills, before);
+        if (skills.Count == 0 && HasOutcome(request))
         {
-            OutcomeRoutes = extras.Routes,
+            return SindriErrors.InvalidInput.With("outcomeDestination and outcomeRoutes need at least one skill on the column; nothing was saved");
+        }
+
+        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, KeptDestination(request, at.Destination, before, skills), skills)
+        {
+            OutcomeRoutes = skills.Count == 0 ? null : extras.Routes,
             Guidance = Guided(request.Guidance, stored),   // why: also of a removed rule, or an agent that may not write it could clear it by removing the rule
             Workflows = Listed(extras.Offered, before),
             Filter = request.Filter ?? KeptFilter(request, before),
             Read = stored?.Revision ?? 0,
         };
     }
+
+    private static bool HasOutcome(SaveBoardBindingRequest request) =>
+        request.OutcomeRoutes is { Count: > 0 } || !string.IsNullOrWhiteSpace(request.OutcomeDestination);
+
+    private static string? KeptDestination(SaveBoardBindingRequest request, string? destination, BoardBindingRow? before, IReadOnlyList<BoardColumnSkill> skills) =>
+        skills.Count == 0 ? null : request.Skills is null ? destination ?? before?.OutcomeDestination : destination;
 
     // why: a removed rule that is made again starts with no skills, workflows or filter
     private static BoardBindingRow? InUse(BoardBindingRow? stored) => stored is { Disabled: false } ? stored : null;

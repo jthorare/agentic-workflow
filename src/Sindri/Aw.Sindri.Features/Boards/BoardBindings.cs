@@ -259,9 +259,9 @@ internal sealed partial class BoardBindings(
         public BoardBindingFilter? Filter { get; init; }
         public long? Read { get; init; }
 
-        // why: a caller that doesn't know the routes, such as an older one, must not take them away; an empty map does
+        // why: a caller that doesn't know the routes, such as an older one, must not take them away; an empty map or dropping skills does
         internal ResolvedBinding Over(BoardBindingRow? before) =>
-            this with { OutcomeRoutes = Skills is not null && (OutcomeRoutes ?? InUse(before)?.OutcomeRoutes) is { Count: > 0 } routes ? routes : null };
+            this with { OutcomeRoutes = Skills is { Count: > 0 } && (OutcomeRoutes ?? InUse(before)?.OutcomeRoutes) is { Count: > 0 } routes ? routes : null };
 
         internal IReadOnlyList<string> Destinations => ColumnOutcomes.Destinations(OutcomeDestination, OutcomeRoutes);
     }

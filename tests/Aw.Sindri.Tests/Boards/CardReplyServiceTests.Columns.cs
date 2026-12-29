@@ -648,6 +648,33 @@ public sealed partial class CardReplyServiceTests
         Assert.EndsWith(expected, Assert.Single(await Requests(w)).Say, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Send_next_delivers_the_second_skill_without_rewriting_it_back_to_the_first()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        BoardColumnSkill[] two = [new("prChampion", ColumnSkillInput.None), new("review", ColumnSkillInput.None)];
+        card.Views.Bindings.Clear();
+        card.Views.Bindings.Add(new BoardBindingRow(BoardBindingId.From("bnd-1"), card.Cards.Card.Board, card.Cards.Card.Column, "enter", ActionName: null, Filter: null, Workflow: null,
+            WorkflowRevision: 0, SpecHash: null, Repo: null, InputMap: null, OutcomeDestination: null, Paused: false, Disabled: false, Revision: 1, KnownInstants.Epoch)
+        { Skills = two, OutcomeRoutes = new Dictionary<string, string>(StringComparer.Ordinal) { ["clean"] = "Done" } });
+        var entry = (await new CardHistoryEntries().Current((await card.Cards.Get(_card, Token)).Value!, Token)).Value.Entry;
+        card.Cards.Card = card.Cards.Card with { ColumnRun = new ColumnSequence(entry, two, Position: 1, launch.Value, ColumnReport.Done) { Request = ColumnSkills.Request(_card, Entry) } };
+        const string nextKey = "column:bnd-1:1:1:2";
+
+        var sent = await columns.Send(new ColumnSkill(_card, "review", ColumnSkillInput.None, nextKey) { Stay = entry, Outcomes = ["clean", "blocked", "needs-answer"] }, Token);
+        Assert.Equal("queued", sent.Value.Outcome);
+        card.Cards.Card = card.Cards.Card with { ColumnRun = new ColumnSequence(entry, two, Position: 2) { Request = ColumnSkills.Request(_card, nextKey) } };
+
+        w.Files.EndTurn(launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal(["/review When this skill has ended, call board_card_finish with skill review and outcome clean, blocked or needs-answer."], w.Terminal.Sent, StringComparer.Ordinal);
+        Assert.Equal(0, await Project(w, card));
+        Assert.Equal(2, card.Cards.Card.ColumnRun?.Position);
+    }
+
     // why: the card's run names the skill its agent may report; a line rewritten to another skill must rename it (review of the menu)
     [Theory]
     [InlineData(false)]

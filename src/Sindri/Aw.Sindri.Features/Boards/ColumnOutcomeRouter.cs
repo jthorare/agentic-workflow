@@ -116,7 +116,7 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
             return rules.Error;
         }
 
-        var rule = rules.Value.FirstOrDefault(r => r is { Skills: not null, Paused: false, Disabled: false } && string.Equals(r.Column, card.Column, StringComparison.OrdinalIgnoreCase));
+        var rule = rules.Value.FirstOrDefault(r => r is { Skills.Count: > 0, Paused: false, Disabled: false } && string.Equals(r.Column, card.Column, StringComparison.OrdinalIgnoreCase));
         return rule is not null ? await Follow(outcome, rule, card, cancellationToken).ConfigureAwait(false)
             : Kept(await Stay(outcome, Why(outcome.Report, rule), cancellationToken).ConfigureAwait(false));
     }

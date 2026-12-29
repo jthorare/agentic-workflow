@@ -15,10 +15,10 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLine, ILedgerStore ledger, EventFactory events, HeldLease held)
 {
     /// <summary>
-    /// The line for the card's column as the line with the id <paramref name="request"/> is to read now, or null with why the column sends nothing any more.
-    /// A line that names another skill than the card's run does is written to the run first.
+    /// The line for the card's column as the waiting line <paramref name="wake"/> is to read now, or null with why the column sends nothing any more.
+    /// A first-skill line that names another skill than the card's run does is written to the run first; later skills of a stay keep their own position.
     /// </summary>
-    internal async ValueTask<Result<(string? Line, string Why)>> Now(BoardCardDetail card, string request, CancellationToken cancellationToken)
+    internal async ValueTask<Result<(string? Line, string Why)>> Now(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {
         var listed = await views.List<BoardBindingRow>(ViewNames.BoardBindings, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -32,16 +32,35 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
             return Nothing(rule is null ? "The column's skill was removed while it waited." : "The column's skill was paused while it waited.");
         }
 
-        var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, first.Skill, first.Input, string.Empty) { Output = first.Output }, cancellationToken).ConfigureAwait(false);
+        return await BuildLine(card, rule, first, wake, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<(string? Line, string Why)>> BuildLine(BoardCardDetail card, BoardBindingRow rule, BoardColumnSkill first, CardWake wake, CancellationToken cancellationToken)
+    {
+        var next = NextSkill(card, wake);
+        var chosen = next?.Skill ?? first;
+        var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, chosen.Skill, chosen.Input, string.Empty) { Output = chosen.Output }, cancellationToken).ConfigureAwait(false);
         if (line.IsError)
         {
             return Refused(line.Error);
         }
 
-        var asked = line.Value + ColumnSkills.Ask(first.Skill, ColumnOutcomes.Asked(rule, rule.Skills.Count > 1));
-        var kept = await Keep(card, rule, (request, asked), cancellationToken).ConfigureAwait(false);
+        var more = next is { } step ? step.Position < step.Count : rule.Skills!.Count > 1;   // why: caller matched Skills is [var first, ..]
+        var asked = line.Value + ColumnSkills.Ask(chosen.Skill, ColumnOutcomes.Asked(rule, more));
+        var kept = next is not null ? Results.Success(Unit.Value) : await Keep(card, rule, (wake.Request, asked), cancellationToken).ConfigureAwait(false);
         return kept.IsError ? kept.Error : Results.Success<(string?, string)>((asked, string.Empty));
     }
+
+    // why: SendNext advances through the stay's own skill list (position >= 2), never back to the rule's first skill
+    private static (BoardColumnSkill Skill, int Position, int Count)? NextSkill(BoardCardDetail card, CardWake wake) =>
+        card.Card.ColumnRun switch
+        {
+            { Position: > 1 } run when string.Equals(run.Request, wake.Request, StringComparison.Ordinal) && run.Position <= run.Skills.Count
+                => (run.Skills[run.Position - 1], run.Position, run.Skills.Count),
+            { Reported: ColumnReport.Done } run when !string.Equals(run.Request, wake.Request, StringComparison.Ordinal) && run.Position < run.Skills.Count
+                => (run.Skills[run.Position], run.Position + 1, run.Skills.Count),
+            _ => null,
+        };
 
     // why: the card's run names the one skill its agent may report, so another skill in the line is written before the line is typed
     private async ValueTask<Result<Unit>> Keep(BoardCardDetail card, BoardBindingRow rule, (string Request, string Line) at, CancellationToken cancellationToken)
