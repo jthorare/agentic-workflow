@@ -21,7 +21,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
 /// <summary>A tap on a card opens it: over the list on the closed phone, beside it on the open one.</summary>
 [Trait("Lane", "integration")]
-public sealed class CardPageTests : IDisposable
+public sealed partial class CardPageTests : IDisposable
 {
     private const double Closed = 381;
     private const double Upright = 585;
