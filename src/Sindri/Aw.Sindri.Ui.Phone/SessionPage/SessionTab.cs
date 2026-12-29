@@ -44,7 +44,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     {
         (_open, _clock) = (open, clock);
         _keepsTalk = target.KeepsTalk;
-        Chat = new ChatTalk((after, conversation, cancellationToken) => Read(source, after, conversation, cancellationToken), source.Send, clock, SessionWords.Subject)
+        Chat = new ChatTalk((after, conversation, cancellationToken) => Read(source, after, conversation, cancellationToken), source.Send, clock, SessionWords.Subject with { Name = SessionWords.Agent(target.Provider) })
         {
             ReadOlder = source.ReadOlder,
         };

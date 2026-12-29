@@ -16,6 +16,9 @@ internal sealed record ChatSubject(
     /// <summary>Gets a value indicating whether a message the computer can't tell about may be tapped again: its id keeps it from arriving twice.</summary>
     public bool RetriesUncertain { get; init; }
 
+    /// <summary>Gets what VoiceOver calls the other side when it says something new.</summary>
+    public string Name { get; init; } = "The agent";
+
     /// <summary>Gets the error code that says the id can't be used again, so the text may be there; null when there is none.</summary>
     public string? IdTooOld { get; init; }
 

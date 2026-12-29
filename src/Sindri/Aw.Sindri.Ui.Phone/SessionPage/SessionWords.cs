@@ -33,6 +33,8 @@ internal static class SessionWords
         IdTooOld = "SND-CHAT-004",
     };
 
+    internal static string Agent(string provider) => string.Equals(provider, "codex", StringComparison.Ordinal) ? "Codex" : "Claude Code";
+
     internal static string AwaySince(string time) => $"{Away}. Last read {time}";
 
     internal static string Failed(int count) => Count(count, "message wasn't sent", "messages weren't sent");
