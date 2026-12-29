@@ -2,12 +2,13 @@
 # scripts/check-error-codes.sh — docs/sindri/errors.md is written by hand: every SND-… code in src/ needs a row, and every row needs a code.
 #
 # A code counts as raised when a .cs or .js file under src/ (not bin/ or obj/) holds it outside a comment. A row is a table line that
-# starts with "| `SND-"; the codes in its first cell are its codes. Codes that never leave Sindri are listed below and need no row.
+# starts with "| `SND-"; the codes in its first cell are its codes. Rows under "## Retired" keep a code
+# from being used again and need no code. Codes that never leave Sindri are listed below and need no row.
 # Findings that were already there are listed in scripts/check-error-codes.known, one "CODE reason" per line; a line there that is no
 # longer a finding is a finding itself, so the list only shrinks by hand.
 #
 # Usage: scripts/check-error-codes.sh [--root DIR]
-# Exit: 0 clean, 1 findings (file:line per finding), 2 usage or a missing input.
+# Exit: 0 clean, 1 findings (file:line per finding), 2 usage, a missing input or no code found in src/.
 # Bash 3.2 compatible.
 set -euo pipefail
 export LC_ALL=C
@@ -53,7 +54,7 @@ INSIDE
 
 # "CODE file:line", the first place of each code
 find src \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name '*.js' \) -print0 |
-    xargs -0 grep -nF 'SND-' /dev/null |
+    { xargs -0 grep -nF 'SND-' /dev/null || true; } | # a batch without a hit makes xargs fail
     awk '
         {
             first = index($0, ":")
@@ -71,9 +72,11 @@ find src \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name
         }' |
     sort -k1,1 -k2,2 -k3,3n |
     awk '!seen[$1]++ { print $1, $2 ":" $3 }' > "$work/raised"
+[ -s "$work/raised" ] || { echo "check-error-codes: no SND- code found in the .cs and .js files under $root/src" >&2; exit 2; }
 
 awk -F'|' -v page="$page" '
-    /^\| *`SND-/ {
+    /^## / { retired = /^## Retired/ }
+    !retired && /^\| *`SND-/ {
         cell = $2
         while (match(cell, /SND-[A-Z0-9]+-[0-9][0-9][0-9]/)) {
             code = substr(cell, RSTART, RLENGTH)
@@ -93,7 +96,7 @@ awk -v known="$known" '
         for (code in raised) {
             if (code in row || code in inside) continue
             if (code in listed) used[code] = 1
-            else print raised[code] ": " code " has no row in docs/sindri/errors.md"
+            else print raised[code] ": " code " has no row: add | `" code "` | Meaning | Fix | to docs/sindri/errors.md"
         }
         for (code in row) {
             if (code in raised) continue
