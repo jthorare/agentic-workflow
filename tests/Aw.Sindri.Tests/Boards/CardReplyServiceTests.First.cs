@@ -757,6 +757,13 @@ public sealed partial class CardReplyServiceTests
 
         public FakeStartChecks Checks { get; } = new();
 
+        public FakeModelCatalog Models { get; } = DefaultModels();
+
+        private static FakeModelCatalog DefaultModels() => new FakeModelCatalog()
+            .With(AgentId.From("claude-code"), new ModelFacts("haiku", "Haiku", ModelSource.Catalog, 0), new ModelFacts("sonnet", "Sonnet", ModelSource.Catalog, 1), new ModelFacts("opus", "Opus", ModelSource.Catalog, 2))
+            .With(AgentId.From("codex"), new ModelFacts("gpt-5.4-mini", "GPT-5.4 Mini", ModelSource.Discovered, 0), new ModelFacts("gpt-5.4", "GPT-5.4", ModelSource.Discovered, 1))
+            .With(AgentId.From("antigravity"), new ModelFacts("gemini-flash", "Gemini Flash", ModelSource.Discovered, 0), new ModelFacts("gemini-pro", "Gemini Pro", ModelSource.Discovered, 1));
+
         /// <summary>The outputs the card's skills reported.</summary>
         public Dictionary<string, string> Outputs { get; } = new(StringComparer.Ordinal);
 
@@ -891,7 +898,7 @@ public sealed partial class CardReplyServiceTests
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var briefing = Briefing = new CardBriefing(Briefs, targets, World.Files, new CardBriefRecords(World.Ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), Cards, new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
-                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock),
+                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Models, new CardAgentUsage(Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock)),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening, briefing), Cards, World.Wakes, World.OldWith(proof));
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = Turns ??= new CardWakeTurns(slice.Clock);

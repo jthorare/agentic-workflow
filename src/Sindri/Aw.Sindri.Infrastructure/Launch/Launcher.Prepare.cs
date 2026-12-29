@@ -175,7 +175,7 @@ internal sealed partial class Launcher
         var seed = SeedFor(request, step, card.Value.SeedNote);
         var (staged, stagedArguments) = McpLaunchConfig.Prepare(McpLaunchConfig.FormFor(entry.McpForm, sandboxEnabled), entry.McpForm == McpForm.None ? null : ForStep(await parts.McpFor(request.RepoPath, cancellationToken).ConfigureAwait(false), request), parts.Options.LaunchDirectory, request.Launch);
         var (mcpPath, mcpArguments) = InSessionHome(staged, stagedArguments, request.Launch, sandboxEnabled);
-        var built = ArgvBuilder.Build(entry, request.Mode, new ArgvInputs(request.Item, workDir, SessionName(request.Launch), seed, session, mcpPath, step, policyPath) { ByPerson = request.ByPerson });
+        var built = ArgvBuilder.Build(entry, request.Mode, new ArgvInputs(request.Item, workDir, SessionName(request.Launch), seed, session, mcpPath, step, policyPath) { ByPerson = request.ByPerson, Model = request.Model });
         if (built.IsError)
         {
             return built.Error;
