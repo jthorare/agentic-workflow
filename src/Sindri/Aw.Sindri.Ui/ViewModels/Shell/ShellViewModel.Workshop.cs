@@ -32,7 +32,7 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Workshop))]
     private void InitWorkshop(IWebEngine? engine)
     {
-        var trying = new TryItViewModel(_api, Health.ApiUrl, _clock) { BackToCard = () => _ = OpenBoard() };
+        var trying = new TryItViewModel(_api, Health.ApiUrl, _clock) { BackToCard = () => _ = OpenBoard(), OpenCard = OpenLinkedCard };
         Workshop = new WorkshopPageViewModel(engine, _clock, () => Health.ApiUrl())
         {
             ReadOwnPorts = ReadOwnPorts,

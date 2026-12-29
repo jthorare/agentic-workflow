@@ -14,6 +14,7 @@ namespace Aw.Sindri.Ui.ViewModels.Workshop;
 internal sealed partial class TryItViewModel(ISindriApi api, Func<Uri?> url, TimeProvider clock) : ObservableObject
 {
     private const string NoFileCode = "SND-WORKSHOP-001";
+    private const string BadFileCode = "SND-WORKSHOP-002";
     private const string ChangedCode = "SND-WORKSHOP-003";
     private const string NotApprovedCode = "SND-WORKSHOP-005";
     private const string RunsCode = "SND-WORKSHOP-006";
@@ -27,6 +28,8 @@ internal sealed partial class TryItViewModel(ISindriApi api, Func<Uri?> url, Tim
     private WorkshopView? _workshop;
     private string? _run;
     private bool _stopWanted;
+    private string _repo = string.Empty;
+    private bool _isFileBad;
 
     /// <summary>Opens the page of a ready app.</summary>
     internal Action<string>? ShowPage { get; set; }
@@ -85,6 +88,13 @@ internal sealed partial class TryItViewModel(ISindriApi api, Func<Uri?> url, Tim
     public bool HasChanges => Changes.Count > 0;
 
     public bool HasLines => Lines.Length > 0;
+
+    /// <summary>True when an agent can be asked to write the workshop file.</summary>
+    public bool CanAskAgent => Stage == TryStage.NoFile;
+
+    public bool CanOpenSetupCard => Stage == TryStage.Asked && OpenCard is not null;
+
+    public bool CanAskFix => Stage == TryStage.Failed || (Stage == TryStage.Error && _isFileBad);
 
     public bool CanApprove => Stage == TryStage.Ask;
 

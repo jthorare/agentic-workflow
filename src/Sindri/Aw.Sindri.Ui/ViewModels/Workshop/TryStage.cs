@@ -12,6 +12,9 @@ internal enum TryStage
     /// <summary>The repo has no workshop file.</summary>
     NoFile,
 
+    /// <summary>An agent was asked to write the workshop file.</summary>
+    Asked,
+
     /// <summary>A person has to read and approve the steps.</summary>
     Ask,
 

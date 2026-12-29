@@ -7,6 +7,18 @@
   <!-- "Try it" before the app's page shows (issue 7050): read, approve, watch the start, or see why it ended. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel x:Name="TryContent" Spacing="{StaticResource Space.SM}" Margin="{StaticResource Space.LG.Thickness}" MaxWidth="720" VerticalAlignment="Center">
+      <ItemsControl x:Name="TryGuide" ItemsSource="{Binding Guide}" IsVisible="{Binding HasGuide}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="ws:RecipeStepRow">
+            <TextBlock Classes.body="{Binding Current}" Classes.caption="{Binding !Current}" Classes.muted="{Binding !Current}" VerticalAlignment="Center" Margin="0,0,16,4" Text="{Binding Text}" AutomationProperties.Name="{Binding Name}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <TextBlock x:Name="TryHeading" Classes="detail-title" Text="{Binding Heading}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Heading}" AutomationProperties.LiveSetting="Polite" />
       <TextBlock x:Name="TryText" Classes="body muted" Text="{Binding Text}" IsVisible="{Binding HasText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Text}" />
 
@@ -33,12 +45,15 @@
       <TextBlock x:Name="TryNote" Classes="caption" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Note}" AutomationProperties.LiveSetting="Polite" />
 
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
+        <Button x:Name="TryAskAgentButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.RecipeAsk}" Click="OnAskAgent" IsVisible="{Binding CanAskAgent}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.RecipeAsk}" />
+        <Button x:Name="TryOpenCardButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.RecipeOpenCard}" Click="OnOpenCard" IsVisible="{Binding CanOpenSetupCard}" AutomationProperties.Name="{x:Static vm:Labels.RecipeOpenCard}" />
         <Button x:Name="TryApproveButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryApprove}" Click="OnApprove" IsVisible="{Binding CanApprove}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryApprove}" />
         <Button x:Name="TryCancelButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.TryCancel}" Click="OnStop" IsVisible="{Binding CanCancel}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryCancel}" />
         <Button x:Name="TryStopAgainButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryStopAgain}" Click="OnStop" IsVisible="{Binding CanStopAgain}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryStopAgain}" />
         <Button x:Name="TryStartAgainButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryStartAgain}" Click="OnStartAgain" IsVisible="{Binding CanStartAgain}" AutomationProperties.Name="{x:Static vm:Labels.TryStartAgain}" />
-        <Button x:Name="TryLookAgainButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryLookAgain}" Click="OnStartAgain" IsVisible="{Binding CanLookAgain}" AutomationProperties.Name="{x:Static vm:Labels.TryLookAgain}" />
+        <Button x:Name="TryLookAgainButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.TryLookAgain}" Click="OnStartAgain" IsVisible="{Binding CanLookAgain}" AutomationProperties.Name="{x:Static vm:Labels.TryLookAgain}" />
         <Button x:Name="TryRetryButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.WorkshopTryAgain}" Click="OnStartAgain" IsVisible="{Binding CanRetry}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopTryAgain}" />
+        <Button x:Name="TryAskFixButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.RecipeFix}" Click="OnAskFix" IsVisible="{Binding CanAskFix}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.RecipeFix}" />
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

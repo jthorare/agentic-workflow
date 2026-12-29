@@ -14,6 +14,8 @@ internal sealed partial class TryItViewModel
         _target = target;
         _run = null;
         _workshop = null;
+        _isFileBad = false;
+        _repo = string.Empty;
         _stopWanted = false;
         IsBusy = false;
         return _asked.Token;
@@ -40,6 +42,7 @@ internal sealed partial class TryItViewModel
             Fail(Labels.TryNoWorktree);
         }
 
+        _repo = found?.Repo ?? string.Empty;
         return found?.Path;
     }
 
@@ -89,6 +92,7 @@ internal sealed partial class TryItViewModel
         }
         else
         {
+            _isFileBad = Is(error, BadFileCode);
             Fail(error.Message);
         }
     }

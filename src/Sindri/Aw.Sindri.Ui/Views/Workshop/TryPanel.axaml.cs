@@ -39,9 +39,15 @@ internal sealed partial class TryPanel : UserControl
 
     private void FocusNext()
     {
-        Button[] order = [TryApproveButton, TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryCancelButton];
+        Button[] order = [TryAskAgentButton, TryOpenCardButton, TryApproveButton, TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryCancelButton];
         _ = order.FirstOrDefault(static b => b is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus(NavigationMethod.Tab);
     }
+
+    private void OnAskAgent(object? sender, RoutedEventArgs e) => _ = Trying?.AskAgent();
+
+    private void OnOpenCard(object? sender, RoutedEventArgs e) => Trying?.OpenSetupCard();
+
+    private void OnAskFix(object? sender, RoutedEventArgs e) => _ = Trying?.AskFix();
 
     private void OnApprove(object? sender, RoutedEventArgs e) => _ = Trying?.Approve();
 
