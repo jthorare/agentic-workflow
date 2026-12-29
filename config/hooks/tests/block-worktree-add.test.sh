@@ -497,6 +497,13 @@ printf '%s' "$(jq -nc --arg c 'git worktree add ../wt' --arg d "$UNMANAGED" '{to
 check "HOME unset: blocked" "$?" "2"
 check "HOME unset: says why" "$(grep -c "^BLOCKED: block-worktree-add could not check the command: HOME is not set" "$WORK/err")" "1"
 
+# A commit message in a heredoc inside "$( )": a quoted # in its body does not turn later body lines into commands.
+MSG=$'git commit -m "$(cat <<\'EOF\'\nfix: x\n\nsay "part of #6259"\ngit worktree add is refused here\nEOF\n)"'
+run_in "$MANAGED" "$MSG"
+check "a # in quoted text of a message heredoc: allowed" "$RC" "0"
+run_in "$MANAGED" "$MSG"$'\ngit worktree add ../wt'
+check "an add after that message: denied" "$RC" "2"
+
 # awk failing at any of the calls that read the command blocks it: the stand-in passes the first calls on, then fails.
 REAL_AWK="$(command -v awk)"
 mkdir -p "$WORK/nth"

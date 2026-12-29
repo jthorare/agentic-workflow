@@ -92,6 +92,10 @@ blocked "a comment that names git reset --hard behind &&" 'ls # && git reset --h
 blocked "a whole-line comment that names it" $'# git reset --hard\nls'
 blocked "apostrophe in a comment, then quoted text" $'# don\'t\necho \'rm -rf x\''
 
+MSG=$'git commit -m "$(cat <<\'EOF\'\nfix: x\n\nsay "part of #6259"\nthe hook blocks rm -rf and git reset --hard\nEOF\n)"'
+allowed "a # in quoted text of a message heredoc" "$MSG"
+blocked "a command after that message" "$MSG"$'\nrm -rf x'
+
 # --- a tool the hook needs fails: the command is blocked with one line, never let through ---
 # A stand-in fails in each way a tool can; "missing" is a PATH that holds every tool but that one.
 REAL_PATH="$PATH"
