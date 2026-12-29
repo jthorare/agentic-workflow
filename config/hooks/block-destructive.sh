@@ -32,56 +32,67 @@ if [ -z "$COMMAND" ]; then
   exit 0
 fi
 
-# In the C locale \s is ASCII only. Make every other space a UTF-8 locale counted (no-break space, U+2000 and so on) a plain one.
+# In the C locale \s is ASCII only. Make every other space a UTF-8 locale counted (no-break space, U+2000 and so on) a plain
+# one, but only after the heredoc pass: such a space is part of a shell word, and a plain one there can turn text into a
+# heredoc whose end never comes, which hides every line after it.
 WIDE_SPACE=$'\xc2\xa0|\xe1\x9a\x80|\xe2\x80[\x80-\x8a\xa8\xa9\xaf]|\xe2\x81\x9f|\xe3\x80\x80'
-COMMAND=$(printf '%s\n' "$COMMAND" | sed -E "s/$WIDE_SPACE/ /g")
+plain_spaces() { printf '%s\n' "$1" | sed -E "s/$WIDE_SPACE/ /g"; }
+SPACED=$(plain_spaces "$COMMAND")
 
 # Judge only the commands themselves (#3621). Text that merely mentions one (a quoted grep pattern, a commit message, a
 # heredoc body) must not match. Steps: blank out heredoc bodies and quoted strings, split the rest into simple commands at
 # `;`, `&&`, `||` and `|`, and run every rule against one command at a time. A shell `-c` string or `eval` runs its quoted
-# text as commands, so a command line holding one is judged unblanked. (The same sanitizer is in block-push-main.sh: the
-# hooks ship as single files, with no shared sourced file.)
+# text as commands, so a command line holding one is judged unblanked. (block-push-main.sh has its own copy of this
+# sanitizer: the hooks ship as single files, with no shared sourced file.)
 # A deny prints its reason on stderr: Claude Code shows only stderr on exit 2 (the adapters join stdout and stderr).
-if grep -qE '(^|[^[:alnum:]_])(ba|z|da|k)?sh[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*-[a-zA-Z]*c\b|(^|[^[:alnum:]_])eval\b' <<<"$COMMAND"; then
-  SANITIZED="$COMMAND"
+if grep -qE '(^|[^[:alnum:]_])(ba|z|da|k)?sh[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*-[a-zA-Z]*c\b|(^|[^[:alnum:]_])eval\b' <<<"$SPACED"; then
+  SANITIZED="$SPACED"
 else
   SANITIZED=$(printf '%s\n' "$COMMAND" | awk '
 BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0 }
+# One pass over an array of the line: substr in a loop and out = out c each cost the length of the line, so their total
+# grew with its square.
 {
-  line = $0
   if (st == "h") {
-    t = line
+    t = $0
     if (hdtab) sub(/^\t+/, "", t)
     if (t == hd) st = "n"
     next
   }
-  out = ""; n = length(line); i = 1; pend = ""
+  n = split($0, ch, ""); i = 1; from = 0; len = 0
   while (i <= n) {
-    c = substr(line, i, 1)
-    if (st == "s") { if (c == sq) { st = "n"; out = out c } i++; continue }
+    c = ch[i]
+    if (st == "s") { if (c == sq) { st = "n"; printf "%s", c } i++; continue }
     if (st == "d") {
       if (c == "\\") { i += 2; continue }
-      if (c == dquote) { st = "n"; out = out c }
+      if (c == dquote) { st = "n"; printf "%s", c }
       i++; continue
     }
-    if (c == "\\") { out = out c substr(line, i + 1, 1); i += 2; continue }
-    if (c == sq) { st = "s"; out = out c; i++; continue }
-    if (c == dquote) { st = "d"; out = out c; i++; continue }
-    if (c == "<" && substr(line, i, 2) == "<<" && substr(line, i, 3) != "<<<") {
-      rest = substr(line, i + 2)
-      if (match(rest, /^-?[ \t]*[\047"\\]?[A-Za-z_][A-Za-z0-9_]*/)) {
-        w = substr(rest, 1, RLENGTH)
-        hdtab = (substr(w, 1, 1) == "-")
-        sub(/^-?[ \t]*[\047"\\]?/, "", w)
-        pend = w
+    if (c == "\\") { printf "%s%s", c, ch[i + 1]; i += 2; continue }
+    if (c == sq) { st = "s"; printf "%s", c; i++; continue }
+    if (c == dquote) { st = "d"; printf "%s", c; i++; continue }
+    if (c == "<" && ch[i + 1] == "<") {
+      # <<< is a here-string: take all three, or its last two read as a heredoc.
+      if (ch[i + 2] == "<") { printf "<<<"; i += 3; continue }
+      j = i + 2
+      tab = (ch[j] == "-")
+      if (tab) j++
+      while (ch[j] == " " || ch[j] == "\t") j++
+      if (ch[j] == sq || ch[j] == dquote || ch[j] == "\\") j++
+      if (ch[j] ~ /^[A-Za-z_]$/) {
+        from = j
+        while (ch[j] ~ /^[A-Za-z0-9_]$/) j++
+        len = j - from
+        hdtab = tab
       }
-      out = out "<<"; i += 2; continue
+      printf "<<"; i += 2; continue
     }
-    out = out c; i++
+    printf "%s", c; i++
   }
-  print out
-  if (pend != "") { hd = pend; st = "h" }
+  printf "\n"
+  if (len > 0) { hd = substr($0, from, len); st = "h" }
 }')
+  SANITIZED=$(plain_spaces "$SANITIZED")
 fi
 
 while IFS= read -r SEG; do
@@ -135,7 +146,7 @@ while IFS= read -r SEG; do
     exit 2
   fi
 done <<EOF
-$(printf '%s\n' "$SANITIZED" | awk '{ gsub(/&&|\|\||;|\|/, "\n"); print }')
+$(printf '%s\n' "$SANITIZED" | sed -E $'s/&&|\\|\\||;|\\|/\\\n/g' | grep -aE '\brm\b|\bgit\s+(reset|push|checkout|restore|clean)\b')
 EOF
 
 exit 0
