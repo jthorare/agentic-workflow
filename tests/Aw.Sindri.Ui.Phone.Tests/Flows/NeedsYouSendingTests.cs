@@ -14,6 +14,7 @@ public sealed class NeedsYouSendingTests : IDisposable
 {
     private const string Sending = "Sending\u2026";
     private const string Wait = "Another answer is still being sent. Wait, then tap again.";
+    private const string Reading = "The list is being read again. Wait, then tap again.";
 
     private readonly CannedSindri _sindri = new();
     private readonly FakeAppLock _owner = new();
@@ -143,6 +144,37 @@ public sealed class NeedsYouSendingTests : IDisposable
         await tap;
     }
 
+    [Fact]
+    public async Task The_line_goes_once_the_answer_is_taken_and_a_tap_before_the_new_list_sends_nothing()
+    {
+        Waits.Decisions(_sindri, risky: false, "DEC-1", "DEC-2");
+        await _tab.Load();
+        var (first, second) = (_tab.Cards[0], _tab.Cards[1]);
+        var held = _sindri.Hold(Waits.Answer("DEC-1"));
+        var tap = Approve(first);
+        await Approve(second);
+        var read = _sindri.Hold(Waits.Rows);
+
+        held.SetResult();
+        await Until(() => _sindri.Calls.Count(static c => string.Equals(c, Waits.Rows, StringComparison.Ordinal)) == 2);
+
+        // the answer was taken, the new list is not here yet
+        Assert.Null(first.Going.Text);
+        Assert.Null(second.Going.Text);
+
+        await Approve(second);
+        await first.Choices.Single(static c => !c.IsYes).Send.Run();
+
+        Assert.Equal((Reading, Reading), (first.Going.Text, second.Going.Text));
+        Assert.Equal([Waits.Answer("DEC-1")], Sent, StringComparer.Ordinal);
+
+        read.SetResult();
+        await tap;
+
+        Assert.Null(first.Going.Text);
+        Assert.Null(second.Going.Text);
+    }
+
     // The line goes from its card, so the ones under it move up under a finger.
     [Fact]
     public async Task A_tap_right_after_the_line_went_counts_as_one_after_a_move()
@@ -161,4 +193,14 @@ public sealed class NeedsYouSendingTests : IDisposable
     private IEnumerable<string> Sent => _sindri.Calls.Where(static c => c.StartsWith("POST ", StringComparison.Ordinal));
 
     private static Task Approve(NeedsYouCard card) => card.Choices.Single(static c => c.IsYes).Send.Run();
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 5000 && !done(); i++)
+        {
+            await Task.Delay(2, TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(done());
+    }
 }
