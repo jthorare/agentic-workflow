@@ -205,3 +205,29 @@ Or use **Settings**, **Remote access** in the app: tap **Remove** beside the pho
 If the phone did not delete its key, delete its line in `~/.ssh/authorized_keys`. The line ends in `sindri-phone:` and an id. This is not the id from `sindri remote status`. The app never saves the password, so changing it is only a precaution.
 
 See [Revoke](../sindri/remote.md#revoke) and [A lost or stolen laptop or phone](../sindri/remote.md#a-lost-or-stolen-laptop-or-phone).
+
+## Keep the computer awake
+
+A computer that sleeps can't answer the phone. While remote access is on, Sindri keeps it from idle sleep only on power. So plug it in, and leave a laptop's lid open: closing the lid puts it to sleep. See [Stay awake while it is on](../sindri/remote.md#stay-awake-while-it-is-on).
+
+## What a paired phone may not do
+
+Sindri refuses these from a phone. Do them on the computer.
+
+- Turn remote access on or off, make a pair code, or remove a paired device.
+- Change the profile, connect an account, or run setup.
+- Stop or restart Sindri.
+- Work with workflows. The phone can still answer a workflow's question.
+- Open the todos or the **Messages** page.
+
+The full list is in [What a paired device may do](../sindri/remote.md#what-a-paired-device-may-do).
+
+## Five things to try on the first day
+
+1. **Answer a question.** Tap **Needs You**, then tap an answer button. To use your own words, type in **Your answer** and tap **Send answer**. A yes to a risky item asks for Face ID or your passcode. With nothing waiting, the page says **Nothing needs you**.
+2. **Open a card.** Tap **Boards**, tap a board, tap a column, then tap the card. With no board, make one on the computer first.
+3. **Type in a terminal.** Tap **Wall**, tap a session's name, then tap **Type**. **View only** means that you type into that session on the computer.
+4. **Start an agent.** Tap **Wall**, then **+**. With no sessions, tap **Start an agent**. Choose a repo and an agent, type in **What should it do?** and tap **Start**. The agent runs without permission prompts.
+5. **Chat with it.** Tap **Wall**, then the speech bubble next to the name of a Claude or Codex session. Type in **Message the agent** and tap **Send**.
+
+[Use your phone](use-your-phone.md) says what else the app does.
