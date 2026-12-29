@@ -284,6 +284,8 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("waiting[].text"), new("lastTerminal"), new("question.choices[]"), new("refusal.detail"), new("lastFailure.detail"), new("recovery.reason"), new("recovery.check.what"), new("recovery.check.found"), new("recovery.check.question"),
         new("agent.waiting[].text"), new("agent.lastTerminal"), new("agent.question.choices[]"), new("agent.refusal.detail"), new("agent.lastFailure.detail"), new("agent.recovery.reason"), new("agent.recovery.check.what"), new("agent.recovery.check.found"), new("agent.recovery.check.question"),
         new("links[].reference"), new("links[].from"),
+        // why: only a person writes the column's guidance, so it stays plain; its workflows' words are anyone's (issue 6858)
+        new("workflows[].purpose"), new("workflows[].inputs[].name"),
         new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("reply.waiting[].text"), new("reply.waiting[].from"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
 

@@ -111,7 +111,7 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
     }
 
     private static LaunchRequest Opened(Core.Events.ItemOpenRequested request, string path, string? folder, SessionId? session) =>
-        new(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, folder, Step: null, Run: null, session) { Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
+        new(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, folder, Step: null, Run: null, session) { Opening = Opening(request), CardFile = request.CardFile, ColumnBrief = request.ColumnBrief, Instructions = Instructions(request), NoViewer = request.NoViewer };
 
     private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
 

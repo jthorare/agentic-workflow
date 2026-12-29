@@ -63,21 +63,22 @@ internal static class StepPolicyFile
             Sandbox = new ClaudeSandbox(sandbox.InnerSandboxOn),
         };
 
+    // why: a resumed session's launch belongs to no step, so the column's lines can reach it and bring the brief; an agent that works for its step gets none (issue 6858)
     private static ClaudeHooks HooksOf(StepPolicy policy) =>
-        policy.ResumeHook ? TurnHooks(policy.TurnMarkers) with { SessionStart = ResumedThenStarted } : TurnHooks(policy.TurnMarkers);
+        policy.ResumeHook ? TurnHooks(policy.TurnMarkers, column: true) with { SessionStart = ResumedThenStarted } : TurnHooks(policy.TurnMarkers);
 
     // why: the start mark too, for nothing is typed into a resumed agent before it reports
     private static ClaudeHookGroup[] ResumedThenStarted => [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Resumed)]) { Matcher = "resume" }, .. StartOnly];
 
     // The Step's session tells Sindri when its turn ends and starts through marker files (TurnHookCommands); Claude Code runs them as settings hooks.
     // StopFailure, which runs instead of Stop when an API error ends the turn, touches .turn-failed.
-    private static ClaudeHooks TurnHooks(bool markers)
+    private static ClaudeHooks TurnHooks(bool markers, bool column = false)
     {
         static ClaudeHookGroup[] Run(string command) => [new ClaudeHookGroup([new ClaudeHookCommand("command", command)])];
         return new ClaudeHooks(
             Stop: Run(TurnHookCommands.Stop),
             StopFailure: Run(TurnHookCommands.StopFailure),
-            UserPromptSubmit: Run(TurnHookCommands.Prompt(markers)),
+            UserPromptSubmit: Run(TurnHookCommands.Prompt(markers, column)),
             PreToolUse: Run(TurnHookCommands.PreTool),
             PostToolUse: Run(TurnHookCommands.PostTool),
             PostToolUseFailure: Run(TurnHookCommands.PostTool))
@@ -159,7 +160,7 @@ internal static class StepPolicyFile
     {
         OwnerOnly.EnsureDirectory(directory);
         var path = PathFor(directory, launch);
-        var hooks = TurnHooks(markers: false) with { SessionStart = ResumedThenStarted };
+        var hooks = TurnHooks(markers: false, column: true) with { SessionStart = ResumedThenStarted };
         OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, hooks), _json), .. "\n"u8]);
         return path;
     }
