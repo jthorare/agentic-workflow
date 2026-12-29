@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -266,7 +267,7 @@ public sealed partial class BoardColumnBindingTests
             var slice = Harness.Boards.Slice;
             var repos = new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen);
             var service = new SaveBoardBindingService(
-                Bindings, Harness.Boards.Views.Progress, slice.Callers, new ColumnSkillCheck(Bindings, repos, new OnlyPrChampion()));
+                Bindings, Harness.Boards.Views.Progress, slice.Callers, new ColumnSkillCheck(Bindings, repos, new OnlyPrChampion(), new PassThroughScrubber()));
             using (Harness.Boards.Human())
             {
                 return await service.Handle(

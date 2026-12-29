@@ -12,8 +12,8 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Builds '/skill value' from the card (issue 6782). No caller passes text: the skill's name and the value are checked for form, the skill must be
-/// installed where the card's agent works, and the value comes from the card.
+/// Builds '/skill value arguments' (issue 6782). The value comes from the card and the arguments from the column's rule; both and the skill's name are checked for form, the skill must be
+/// installed where the card's agent works.
 /// </summary>
 internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber)
 {
@@ -25,23 +25,40 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
             return installed.Error;
         }
 
-        if (skill.Input == ColumnSkillInput.None)
+        // why: the save checks them too; a rule from before a stricter check, or from an edited ledger, sends nothing
+        if (!ColumnSkillArgs.Usable(skill.Args))
         {
-            return "/" + skill.Skill;
+            return SindriErrors.WakeSkillValue.With($"The column's fixed arguments for /{skill.Skill} hold a character that can't be typed; nothing was sent");
         }
 
+        if (skill.Input != ColumnSkillInput.None)
+        {
+            return await WithValue(card, skill, cancellationToken).ConfigureAwait(false);
+        }
+
+        return Whole($"/{skill.Skill}", skill.Args) is { } line
+            ? line
+            : SindriErrors.WakeSkillValue.With($"The redaction would change the column's fixed arguments for /{skill.Skill}; nothing was sent");
+    }
+
+    private async ValueTask<Result<string>> WithValue(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
+    {
         var value = await Value(card, skill, cancellationToken).ConfigureAwait(false);
         if (value.IsError)
         {
             return value.Error;
         }
 
-        var line = value.Value is { } found && Argument.IsMatch(found) ? $"/{skill.Skill} {found}" : null;
-
-        // why: a line the redaction would change is not the card's value any more
-        return line is not null && string.Equals(scrubber.Scrub(line), line, StringComparison.Ordinal)
+        return value.Value is { } found && Argument.IsMatch(found) && Whole($"/{skill.Skill} {found}", skill.Args) is { } line
             ? line
             : SindriErrors.WakeSkillValue.With($"The card {card.Card.Id.Value} has no usable {Named(skill)}: a value is one word with no leading dash or @, quote or backslash; nothing was sent");
+    }
+
+    // why: a line the redaction would change is not what the card and the rule say any more
+    private string? Whole(string start, string? args)
+    {
+        var line = args is null ? start : $"{start} {args}";
+        return string.Equals(scrubber.Scrub(line), line, StringComparison.Ordinal) ? line : null;
     }
 
     // why: no space, line break, control or format character, quote or backslash, so the line is one word after the name and the same inside the prompt hook's JSON
@@ -56,6 +73,7 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         ColumnSkillInput.Pull => "pull request",
         ColumnSkillInput.Ticket => "ticket",
         ColumnSkillInput.Branch => "branch",
+        ColumnSkillInput.Path when IsSpec(skill) => "spec, a .md path in the repo from an evidence link (input path)",
         ColumnSkillInput.Path => $"output '{skill.Output}' (input path)",
         ColumnSkillInput.None => "value",
         _ => "value",
@@ -63,13 +81,24 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
 
     private async ValueTask<Result<string?>> Value(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
     {
-        if (skill is { Input: ColumnSkillInput.Path, Output: { Length: > 0 } output })
+        if (skill.Input != ColumnSkillInput.Path)
         {
-            return await outputs.Find(card.Card.Id, output, cancellationToken).ConfigureAwait(false);
+            return Results.Success(OnCard(card, skill.Input));
         }
 
-        return Results.Success(OnCard(card, skill.Input));
+        var reported = await outputs.Find(card.Card.Id, OutputName(skill), cancellationToken).ConfigureAwait(false);
+        if (reported.IsError || !IsSpec(skill))
+        {
+            return reported;
+        }
+
+        var path = reported.Value ?? CardSpecPath.Linked(card);
+        return Results.Success(path is not null && CardSpecPath.Safe(path) ? path : null);
     }
+
+    private static string OutputName(ColumnSkill skill) => string.IsNullOrEmpty(skill.Output) ? CardSpecPath.Output : skill.Output;
+
+    private static bool IsSpec(ColumnSkill skill) => string.Equals(OutputName(skill), CardSpecPath.Output, StringComparison.Ordinal);
 
     private static string? OnCard(BoardCardDetail card, ColumnSkillInput input) => input switch
     {
