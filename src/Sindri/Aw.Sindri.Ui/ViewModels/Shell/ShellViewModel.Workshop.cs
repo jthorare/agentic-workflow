@@ -31,11 +31,14 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Workshop))]
     private void InitWorkshop(IWebEngine? engine)
     {
+        var trying = new TryItViewModel(_api, Health.ApiUrl, _clock) { BackToCard = () => _ = OpenBoard() };
         Workshop = new WorkshopPageViewModel(engine, _clock, () => Health.ApiUrl())
         {
             ReadOwnPorts = ReadOwnPorts,
+            TryIt = trying,
             Marking = new FaultMarkViewModel(_api, Health.ApiUrl, OpenWebPage, _clock) { OpenCard = OpenLinkedCard },
         };
+        (trying.ShowPage, trying.ClosePage) = (Workshop.ShowApp, Workshop.Clear);
         Health.PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(Health.Api), StringComparison.Ordinal))

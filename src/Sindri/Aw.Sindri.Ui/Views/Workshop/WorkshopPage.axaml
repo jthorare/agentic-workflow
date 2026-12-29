@@ -8,7 +8,7 @@
              x:DataType="ws:WorkshopPageViewModel">
   <!-- The Workshop (issue 7046): an address, the page of a local app under it, and one line that says what loads or what was refused.
        The page fills the window and scrolls by itself. -->
-  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.SM}">
+  <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="{StaticResource Space.SM}">
     <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.SM}">
       <TextBlock Classes="page-title" Text="{x:Static vm:Labels.WorkshopPage}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopPage}" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -40,11 +40,14 @@
                  AutomationProperties.Name="{Binding Line}" AutomationProperties.LiveSetting="Polite" />
     </Panel>
 
-    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+    <wsv:TryBar x:Name="WorkshopTryBar" Grid.Row="2" DataContext="{Binding TryIt}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
+
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
     <Border Classes="card" Padding="0" ClipToBounds="True">
       <Panel>
         <wsv:WebSurface x:Name="WorkshopSurface" Page="{Binding Page}" IsVisible="{Binding IsPageShown}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSurface}" />
         <wsv:MarkLayer x:Name="WorkshopMarkLayer" DataContext="{Binding Marking}" />
+        <wsv:TryPanel x:Name="WorkshopTry" DataContext="{Binding TryIt}" IsVisible="{Binding IsPanelShown, FallbackValue=False}" />
 
         <StackPanel x:Name="WorkshopEmpty" IsVisible="{Binding IsEmpty}" Spacing="{StaticResource Space.XS}" Margin="{StaticResource Space.LG.Thickness}" HorizontalAlignment="Center" VerticalAlignment="Center">
           <TextBlock Classes="detail-title" Text="{x:Static vm:Labels.WorkshopEmptyTitle}" TextWrapping="Wrap" TextAlignment="Center" />

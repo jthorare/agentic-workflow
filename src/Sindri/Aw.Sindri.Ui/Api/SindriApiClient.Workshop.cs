@@ -11,7 +11,7 @@ internal sealed partial class SindriApiClient
     public Task<Result<WorkshopView>> GetWorkshop(Uri api, string? repo, string? worktree, CancellationToken cancellationToken)
     {
         var query = string.Join('&', new[] { (Name: "repo", Value: repo), (Name: "worktree", Value: worktree) }
-            .Where(static p => p.Value is not null).Select(static p => p.Name + "=" + Uri.EscapeDataString(p.Value!)));
+            .Where(static p => p.Value is not null).Select(static p => p.Name + "=" + Uri.EscapeDataString(p.Value!))); // why: only pairs with a value are left
         return Get<WorkshopView>(api, query.Length == 0 ? WorkshopRoutes.Root : WorkshopRoutes.Root + "?" + query, cancellationToken);
     }
 
