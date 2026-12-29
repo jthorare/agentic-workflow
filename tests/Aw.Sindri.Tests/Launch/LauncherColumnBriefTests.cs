@@ -31,7 +31,7 @@ public sealed class LauncherColumnBriefTests : IDisposable
         _ = Assert.IsType<StartedLaunch>(await Start().Launch(Request() with { ColumnBrief = "the brief" }, Token));
 
         using var written = JsonDocument.Parse(Assert.IsType<string>(atStart));
-        var prompt = written.RootElement.GetProperty("prompt").GetString()!;
+        var prompt = written.RootElement.GetProperty("prompt").GetString();
         Assert.Contains("Fix the \"login\" page", prompt, StringComparison.Ordinal);
         Assert.Contains(prompt, Assert.Single(_host.Started).Argv, StringComparer.Ordinal);
         Assert.Equal("the brief", written.RootElement.GetProperty("context").GetString());

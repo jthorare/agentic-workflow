@@ -26,7 +26,7 @@ public sealed class PromptHookBriefTests : IDisposable
     private LaunchFileStore Files() => new(new LauncherOptions(_home));
 
     private Task<string> Submit(string prompt, bool markers = false) =>
-        HookShell.Run(TurnHookCommands.Prompt(markers), _home, A.FirstLaunchId, resultFile: null, JsonSerializer.Serialize(new Dictionary<string, string>(StringComparer.Ordinal) { ["session_id"] = "s", ["prompt"] = prompt }), Token);
+        HookShell.Run(TurnHookCommands.Prompt(markers, column: true), _home, A.FirstLaunchId, resultFile: null, JsonSerializer.Serialize(new Dictionary<string, string>(StringComparer.Ordinal) { ["session_id"] = "s", ["prompt"] = prompt }), Token);
 
     [Theory]
     [InlineData("/prChampion 42", false)]
@@ -83,8 +83,8 @@ public sealed class PromptHookBriefTests : IDisposable
     {
         _ = Files().Brief(A.FirstLaunchId, "/prChampion 42", Context);
 
-        Assert.Empty(await HookShell.Run(TurnHookCommands.Prompt(markers: false), _home, A.FirstLaunchId, resultFile: null, "{}", Token));
-        Assert.Empty(await HookShell.Run(TurnHookCommands.Prompt(markers: false), _home, A.FirstLaunchId, resultFile: null, string.Empty, Token));
+        Assert.Empty(await HookShell.Run(TurnHookCommands.Prompt(markers: false, column: true), _home, A.FirstLaunchId, resultFile: null, "{}", Token));
+        Assert.Empty(await HookShell.Run(TurnHookCommands.Prompt(markers: false, column: true), _home, A.FirstLaunchId, resultFile: null, string.Empty, Token));
     }
 
     // a sandboxed agent sees 'launches' as a link out of its session home
@@ -95,7 +95,7 @@ public sealed class PromptHookBriefTests : IDisposable
         var inside = Directory.CreateDirectory(Path.Combine(_home, "session-home")).FullName;
         _ = Directory.CreateSymbolicLink(Path.Combine(inside, LaunchFiles.Directory), Path.Combine(_home, LaunchFiles.Directory));
 
-        var said = await HookShell.Run(TurnHookCommands.Prompt(markers: false), inside, A.FirstLaunchId, resultFile: null, """{"prompt":"/prChampion 42"}""", Token);
+        var said = await HookShell.Run(TurnHookCommands.Prompt(markers: false, column: true), inside, A.FirstLaunchId, resultFile: null, """{"prompt":"/prChampion 42"}""", Token);
 
         Assert.Equal(Context, said.TrimEnd('\n'));
         Assert.False(File.Exists(BriefFile));

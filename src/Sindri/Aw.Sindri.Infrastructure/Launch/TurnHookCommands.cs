@@ -97,12 +97,12 @@ internal static class TurnHookCommands
 
     /// <summary>A prompt started a turn: the end markers go; a skill block's session also marks the prompt, and one the owner sent is marked as theirs and reminded of a question the result file still asks.</summary>
     /// <param name="markers">True for a skill block's session.</param>
-    /// <param name="column">True for an agent whose card's column may have a brief: Claude Code.</param>
+    /// <param name="column">True for a card's own Claude Code agent, which may get the brief of its column; a workflow step's agent never does.</param>
     /// <returns>The command.</returns>
-    internal static string Prompt(bool markers, bool column = true) =>
+    internal static string Prompt(bool markers, bool column = false) =>
         Run(markers
             ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if " + Sindris + "; then rm -f " + SindriLine + "; touch " + SindriPrompted + "; elif ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi" + (column ? "; " + Column : string.Empty)
-            : "rm -f " + Ended + "; rm -f " + Failed + "; body=$(cat 2>/dev/null || true); " + Column);
+            : "rm -f " + Ended + "; rm -f " + Failed + (column ? "; body=$(cat 2>/dev/null || true); " + Column : string.Empty));
 
     /// <summary>
     /// Antigravity's PreInvocation fires before every model call in a turn, not only on user prompt submission.
