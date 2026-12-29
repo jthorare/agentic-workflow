@@ -8,6 +8,7 @@
 #      heavy's perl fallback read `--expensive` as a perl switch, exit 25; install-cs's staged rows ran `timeout`, exit 127).
 # Parts 4 and 5 (#2584, #2757) add the forms found on the runner since.
 # Part 6 (#5193) runs hook-costs on bash 3.2 in Docker.
+# Part 7 scans for a pipe into a grep that can report a hit as a miss under pipefail.
 # A suite made portable passes every part on Linux and macOS alike; none of this weakens a suite's own assertions.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -85,7 +86,7 @@ FNR == 1 { buf = ""; csp = 0 }
   if (buf == "") at = FNR
   line = buf $0; was = csp; mask($0, 1); q = quoted; if (was) quoted = 0; m = mask(line); quoted = q
   if (join && m ~ /\\$/) { buf = substr(line, 1, length(line) - 1) " "; next }
-  if (join && m ~ /\|\|[ \t]*$/) { buf = m " "; next }
+  if (join && m ~ /\|[ \t]*$/) { buf = m " "; next }
   buf = ""
   if (m ~ /[^ \t]/) print FILENAME ":" at ":" m
 }'
@@ -803,6 +804,62 @@ SH
 else
   echo "SKIP: heavy-cap-reserve without /proc/meminfo (no working bwrap)"
 fi
+
+# Part 7: under pipefail, a reader that leaves at the first hit (grep -q, grep -m, and on GNU grep also grep >/dev/null)
+# kills the command before it with SIGPIPE, and the pipe then reports the hit as a miss. The bash builtin printf writes a
+# line at a time, so a few short lines are enough. Write `grep -q PAT <<< "$var"` or `<<< "$(command)"`.
+PIPE_EARLY='(^|[^|])\|&?[[:space:]]*(([A-Za-z_]+=[^[:space:]]*|command)[[:space:]]+)*[ef]?grep(([[:space:]]+-[^[:space:]]+)*[[:space:]]+(-[A-Za-z0-9]*[qm][A-Za-z0-9]*|--quiet|--silent|--max-count)|[^|;&)]*[^2|;&)]>[[:space:]]*/dev/null)'
+# pipe_hits FILE...: the `FILE:LINE:code` lines of PIPE_EARLY
+pipe_hits() { mask_files -v quoted=1 -v join=1 -- "$@" | grep -E -- "^MASK-FAILED|$PIPE_EARLY" || true; }
+# The files where pipefail is on: the ones that set it, and the ones a script that sets it reads with `source`.
+pipefail_files() {
+  git ls-files -- setup.sh scripts providers skills config/hooks | grep -E '\.sh$' | grep -vE '/tests/|\.test\.sh$' |
+    while IFS= read -r f; do
+      case "$f" in
+        providers/* | scripts/lib/* | scripts/*-lib.sh | scripts/mac/common.sh | scripts/mac/lib.sh) echo "$f" ;;
+        *) if [ -f "$f" ] && grep -qE '^[[:space:]]*set[[:space:]].*pipefail' "$f"; then echo "$f"; fi ;;
+      esac
+    done
+}
+# These cannot lie, as `FILE|part of the line`.
+PIPE_OK='setup.sh|id -nG
+setup.sh|-print -quit
+setup.sh|echo "$PATH"
+scripts/lib/with-tty.sh|script --version
+scripts/skills-toolkit-rewrite.sh|cksum
+scripts/mac/common.sh|workload list
+scripts/mac/lib.sh|$renames
+scripts/check-skill-requires.sh|awk
+config/hooks/meta-outbox.sh|grep -m1'
+# setup.sh: id writes to tr, which writes once; find -print -quit and script --version write one line; tr writes PATH once.
+# cksum writes one line. awk writes a Result block (under 4 KB) once. meta-outbox.sh keeps the value and not the status.
+# scripts/mac/ runs only on macOS, whose grep reads all of its input when it writes to /dev/null.
+TMPF="$SHIM/pipe.sh"
+printf '%s\n' 'a | grep -q x' 'a |' '  LC_ALL=C grep -Eiq x' 'a | grep -m1 x' 'a | grep x >/dev/null' > "$TMPF"
+good="$SHIM/pipe-good.sh"
+printf '%s\n' 'grep -q x <<< "$(a)"' 'a || grep -q x f' 'a | grep x 2>/dev/null' 'echo "a | grep -q x"' 'a | grep -c x' > "$good"
+if [ "$(pipe_hits "$TMPF" | wc -l | tr -d ' ')" = 4 ] && [ -z "$(pipe_hits "$good")" ]; then
+  ok "the rule for pipes into grep tells a bad one from a good one"
+else
+  bad "the rule for pipes into grep tells a bad one from a good one"
+fi
+rm -f "$TMPF" "$good"
+# pipe_new FILE...: the hits that PIPE_OK does not list. A function: bash 3.2 cannot read `case` inside $( ).
+pipe_new() {
+  local hit file part at allowed
+  pipe_hits "$@" | while IFS= read -r hit; do
+    allowed=0
+    at="${hit#*:}"; at="${at%%:*}"
+    while IFS='|' read -r file part; do
+      case "$hit" in "$file":*) case "$(sed -n "${at},$((at + 2))p" "$file")" in *"$part"*) allowed=1 ;; esac ;; esac
+    done <<< "$PIPE_OK"
+    [ "$allowed" = 1 ] || printf '%s\n' "$hit"
+  done
+}
+# shellcheck disable=SC2046  # tracked paths without spaces
+hits="$(cd "$ROOT" && pipe_new $(pipefail_files))"
+label="no pipe under pipefail into a grep that leaves at the first hit (a hit read as a miss)"
+if [ -n "$hits" ]; then bad "$label"; printf '%s\n' "$hits" | sed 's/^/      | /'; else ok "$label"; fi
 
 # Part 6 (#5193): hook-costs on bash 3.2 itself. macOS /bin/bash is 3.2.57: no EPOCHREALTIME, no printf %(%s)T, a process
 #     substitution that starts with INT ignored, and `exec` of a missing script that exits 126. The bash:3.2 Docker image

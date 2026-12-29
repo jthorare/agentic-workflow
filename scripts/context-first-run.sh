@@ -232,7 +232,7 @@ preflight() {
       miss "ollama" "scripts/install-deps.sh (or https://ollama.com/download), then: ollama pull $model"
     elif ! curl -fsS --max-time 5 http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
       miss "the ollama server isn't answering on 127.0.0.1:11434" "ollama serve"
-    elif ! ollama list 2>/dev/null | grep -q "^${model%%:*}"; then
+    elif ! grep -q "^${model%%:*}" <<< "$(ollama list 2>/dev/null)"; then
       miss "the embedding model $model isn't pulled" "ollama pull $model"
     fi
   fi
@@ -566,7 +566,7 @@ stop_app_pid() {
 time_warm_driver() {
   local err rc=0
   err="$(ui_drv ready --wait-ms 1 2>&1 >/dev/null)" || rc=$?
-  if printf '%s\n' "$err" | grep -qE '^aw-ui-driver\.sh: (publishing aw-ui-driver failed|AW_UI_DRIVER_BIN=)'; then
+  if grep -qE '^aw-ui-driver\.sh: (publishing aw-ui-driver failed|AW_UI_DRIVER_BIN=)' <<< "$err"; then
     broke "driver warm-up failed (exit $rc): $err"
   fi
   echo "  driver ready (not on the clock)"

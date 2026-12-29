@@ -67,11 +67,13 @@ mkdir -p "$STUB" "$STATE"
 cat >"$STUB/claude" <<'STUB'
 #!/usr/bin/env bash
 # Stub: records each call; `marketplace add` and `install` leave a marker that `list --json` reports.
+# STUB_LONG=1: each list goes on far past a pipe's buffer after the toolkit's rows.
 echo "$*" >>"$STUB_STATE/calls"
+more() { [ -z "${STUB_LONG:-}" ] || awk 'BEGIN { for (i = 0; i < 20000; i++) print "{\"name\": \"other\"}" }'; }
 case "$1 $2 $3" in
-  "plugin marketplace list") if [ -f "$STUB_STATE/market" ]; then echo '[{"name": "aw-mods"}]'; else echo '[]'; fi ;;
+  "plugin marketplace list") if [ -f "$STUB_STATE/market" ]; then echo '[{"name": "aw-mods"}]'; more; else echo '[]'; fi ;;
   "plugin marketplace add") touch "$STUB_STATE/market" ;;
-  "plugin list --json") for f in "$STUB_STATE"/installed.*; do [ -f "$f" ] && printf '[{"id": "%s"}]\n' "$(cat "$f")"; done; true ;;
+  "plugin list --json") for f in "$STUB_STATE"/installed.*; do [ -f "$f" ] && printf '[{"id": "%s"}]\n' "$(cat "$f")"; done; more ;;
   "plugin install "*) echo "$3" >"$STUB_STATE/installed.${3%%@*}" ;;
 esac
 STUB
@@ -106,6 +108,15 @@ if ! grep -qE 'marketplace add|plugin install' "$STATE/calls" && grep -q 'alread
   ok "second run changes nothing"
 else
   fail "second run: $out"; sed 's/^/      | /' "$STATE/calls"
+fi
+
+# A reader that leaves at the first hit kills the list command, and pipefail then reports the hit as a miss.
+: >"$STATE/calls"
+out="$(STUB_LONG=1 run_install)"
+if ! grep -qE 'marketplace add|plugin install' "$STATE/calls" && grep -q 'already installed' <<< "$out"; then
+  ok "a long list still shows what is installed"
+else
+  fail "long list: $out"; sed 's/^/      | /' "$STATE/calls"
 fi
 
 out="$(run_install --scope nowhere)" && rc=0 || rc=$?

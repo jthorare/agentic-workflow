@@ -232,8 +232,8 @@ TLC_SH="${TLC_SH:-$ROOT/skills/formal-verify/scripts/tlc.sh}"
 tlc_doctor() {   # sets TLC_OUT and TLC_RC from `tlc.sh doctor`, and TLC_JAVA_OK / TLC_JAR_OK from its two lines
   TLC_RC=0; TLC_OUT="$(bash "$TLC_SH" doctor 2>&1)" || TLC_RC=$?
   TLC_JAVA_OK=0; TLC_JAR_OK=0
-  printf '%s\n' "$TLC_OUT" | grep '^java: ok' >/dev/null && TLC_JAVA_OK=1
-  printf '%s\n' "$TLC_OUT" | grep '^tla2tools: ok' >/dev/null && TLC_JAR_OK=1
+  grep -q '^java: ok' <<< "$TLC_OUT" && TLC_JAVA_OK=1
+  grep -q '^tla2tools: ok' <<< "$TLC_OUT" && TLC_JAR_OK=1
   return 0
 }
 tlc_doctor

@@ -469,7 +469,7 @@ claude_install_plugins() {
     return 0
   fi
   local plugin
-  if claude plugins marketplace list 2>&1 | grep -q "claude-plugins-official"; then
+  if grep -q "claude-plugins-official" <<< "$(claude plugins marketplace list 2>&1)"; then
     echo "  marketplace claude-plugins-official: already added"
   else
     claude plugins marketplace add "github:anthropics/claude-plugins-official" 2>&1 && \
@@ -477,7 +477,7 @@ claude_install_plugins() {
       echo "  marketplace claude-plugins-official: failed to add (non-fatal)"
   fi
   for plugin in $(claude_plugins_wanted); do
-    if claude plugins list 2>&1 | grep -q "$plugin"; then
+    if grep -q "$plugin" <<< "$(claude plugins list 2>&1)"; then
       echo "  plugin $plugin: already installed"
     else
       claude plugins install "$plugin" 2>&1 && \
