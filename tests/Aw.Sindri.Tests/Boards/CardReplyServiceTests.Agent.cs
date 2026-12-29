@@ -172,7 +172,7 @@ public sealed partial class CardReplyServiceTests
         var (first, waker, asked) = await Ran(w, "codex");
         first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
 
-        var told = await waker.Handle(Choose(Second, "antigravity"), Token);
+        var told = await waker.Handle(Choose(Second, "antigravity", seat: 1), Token);
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         Assert.Equal("antigravity", (await Requests(w))[1].Target.Value);
