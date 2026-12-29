@@ -548,7 +548,7 @@ public sealed partial class CardReplyServiceTests
         var seat = (await first.Seat()).Value;
 
         Assert.Equal(
-            [new CardSeatChoice(AgentId.From("claude-code"), "Claude Code", Picked: false), new CardSeatChoice(AgentId.From("codex"), "Codex", Picked: true), new CardSeatChoice(AgentId.From("antigravity"), "Antigravity", Picked: false)],
+            [new CardSeatChoice(AgentId.From("antigravity"), "Antigravity", Picked: false), new CardSeatChoice(AgentId.From("claude-code"), "Claude Code", Picked: false), new CardSeatChoice(AgentId.From("codex"), "Codex", Picked: true)],
             seat.Choices);
     }
 

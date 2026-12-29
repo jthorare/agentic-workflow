@@ -83,6 +83,7 @@ internal static partial class LauncherServiceCollectionExtensions
         .AddSingleton<IMateScanIndexFactory>(static sp => new Mate.SqliteMateScanIndexFactory(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "scan")))   // the watch's scan scratch files (issue 5730)
         .AddSingleton<IMateCursorStore>(static sp => new Mate.FileMateCursorStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "cursor.json")))
         .AddSingleton<IMateReceiptStore>(static sp => new Mate.FileMateReceiptStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "messages.json")))   // which messages of the owner were typed (issue 5668)
+        .AddSingleton<ISessionReceiptStore>(static sp => new Mate.FileMateReceiptStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "sessions", "messages.json"), Mate.ReceiptRefusals.Sessions))   // the same for every other session (issue 7040)
         .AddSingleton<IMateStartReport>(static sp => new MateFolder(sp.GetRequiredService<ISindriHome>()))
         .AddSingleton<IMateLaunch>(static sp => new MateLaunchRegistry(sp.GetRequiredService<LauncherOptions>()))
         .AddSingleton<IMateRecordStore>(static sp => new Mate.FileMateRecordStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, MateSession.FolderName)))   // issue 5966
@@ -106,7 +107,6 @@ internal static partial class LauncherServiceCollectionExtensions
             "t3" => t3,
             _ => tmux,
         };
-
         return new LauncherParts(catalog, HostFor, sp.GetRequiredService<ITerminalViewer>(), sp.GetRequiredService<LauncherOptions>(), sp.GetRequiredService<TimeProvider>())
         {
             OtherHosts = [t3],

@@ -52,6 +52,7 @@ internal static class ApiScenarios
         ["Resources"] = ResourceScenarios.All,
         ["AgentStarts"] = AgentStartScenarios.All,
         ["Toolkits"] = ToolkitScenarios.All,
+        ["Workshop"] = WorkshopScenarios.All,
         ["Proposals"] = ProposalScenarios.All,
         ["Digest"] = DigestScenarios.All,
         ["Remote"] = RemoteScenarios.All,
@@ -114,6 +115,8 @@ internal static class ApiScenarios
     private static async Task<GoldenHost> StartSessionOrPlain(string slug, string scenario, CancellationToken ct) =>
         WorktreeScenarios.Handles(slug, scenario)
             ? await WorktreeScenarios.Start(ct)
+            : WorkshopScenarios.Handles(slug, scenario)
+            ? await WorkshopScenarios.Start(ct)
             : UsageLimitScenarios.Handles(slug, scenario)
             ? await UsageLimitScenarios.Start(scenario, ct)
             : BoardScenarios.Handles(slug, scenario)
@@ -220,6 +223,7 @@ internal static class ApiScenarios
         : AgentStartScenarios.Handles(slug, scenario) ? () => AgentStartScenarios.Body(host, slug, scenario)
         : ResourceScenarios.Handles(slug, scenario) ? () => ResourceScenarios.Body(host, slug, scenario, ct)
         : ToolkitScenarios.Handles(slug, scenario) ? () => ToolkitScenarios.Body(host, slug, scenario, ct)
+        : WorkshopScenarios.Handles(slug, scenario) ? () => WorkshopScenarios.Body(host, slug, scenario)
         : ProposalScenarios.Handles(slug, scenario) ? () => ProposalScenarios.Body(host, slug, scenario, ct)
         : DelegatedHomeOrOther(host, slug, scenario, ct);
 

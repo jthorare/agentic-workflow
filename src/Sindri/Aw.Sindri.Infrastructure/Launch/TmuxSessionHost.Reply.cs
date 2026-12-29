@@ -137,7 +137,7 @@ internal sealed partial class TmuxSessionHost
         var textTyped = false;
         try
         {
-            var ready = await AgentPrompt.Ready(prompt, await prompt.Screen().ConfigureAwait(false)).ConfigureAwait(false);
+            var ready = await Ready(prompt).ConfigureAwait(false);
             if (ready.Hindrance is { } hindrance)
             {
                 return new(hindrance, Shown: false);

@@ -9,7 +9,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>A card's seat with the agents a person can choose for its next Start (issue 6916): which are offered, and why one can't be picked here.</summary>
 internal sealed class CardSeatChoices(ICardSeats seats, IAgentCatalog catalog, IStartChecks checks, AgentPicker picker) : ICardSeats
 {
-    private static readonly string[] _offered = [CardAgents.Claude, "codex", "antigravity"];
+    // in the order of the list
+    private static readonly string[] _offered = ["antigravity", CardAgents.Claude, "codex"];
 
     public async ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken)
     {

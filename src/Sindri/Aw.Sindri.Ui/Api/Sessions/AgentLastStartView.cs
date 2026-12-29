@@ -6,5 +6,5 @@ namespace Aw.Sindri.Ui.Api.Sessions;
 internal sealed record AgentLastStartView(string? Repo, string? Agent)
 {
     /// <summary>The ids of the agents this computer may use, the one a start without a named agent takes first; null from a Sindri that does not say.</summary>
-    public IReadOnlyList<string>? Agents { get; init; }
+    public IReadOnlyList<AgentLastStartAgent>? Agents { get; init; }
 }

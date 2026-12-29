@@ -68,7 +68,7 @@ internal static class AgentTools
         }
 
         var answer = await services.GetRequiredService<IService<StartSessionRequest, StartedSession>>().Handle(request.Value, ct).ConfigureAwait(false);
-        return McpResults.From(services, answer, static a => $"started {a.Id.Value} (pane {a.Host.Pane})");
+        return McpResults.From(services, answer, static a => $"started {a.Id.Value} (pane {a.Host?.Pane})");
     }
 
     private static Result<StartSessionRequest> StartRequest(IDictionary<string, JsonElement>? arguments)

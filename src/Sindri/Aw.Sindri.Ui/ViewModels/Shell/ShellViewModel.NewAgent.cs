@@ -46,7 +46,7 @@ internal sealed partial class ShellViewModel
             }
 
             var repos = setup.Value.Steps.Where(s => string.Equals(s.Id, "repo", StringComparison.Ordinal)).SelectMany(s => s.Items ?? []).Select(i => new RepoChoice(i.Repo, string.Equals(i.State, "done", StringComparison.Ordinal))).ToList();
-            NewAgent.SetRepos(repos, last.IsSuccess ? new NewAgentDefaults(last.Value.Repo, last.Value.Agent) { Agents = last.Value.Agents } : new NewAgentDefaults(Repo: null, Agent: null));
+            NewAgent.SetRepos(repos, last.IsSuccess ? new NewAgentDefaults(last.Value.Repo, last.Value.Agent) { Agents = last.Value.Agents?.Select(static a => a.Id).ToList() } : new NewAgentDefaults(Repo: null, Agent: null));
         }
     }
 }

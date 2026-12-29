@@ -16,7 +16,7 @@ internal static class CliCompositions
         ["help" or "--help" or "-h"] or ["mcp", "register", "--help" or "-h"] => CliComposition.None,
         [] or ["--headless"] => CliComposition.Client,
         ["status" or "stop" or "views" or "handoff" or "open" or "ledger" or "answer" or "gateway", ..] => CliComposition.Client,
-        ["queue" or "items" or "item" or "project" or "projects" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "board", ..] => CliComposition.Client,
+        ["queue" or "items" or "item" or "project" or "projects" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "workshop" or "board", ..] => CliComposition.Client,
         ["request" or "requests" or "decisions" or "decide" or "needs-you" or "services" or "jobs", ..] => CliComposition.Client,
         ["remote", "connect" or "list" or "disconnect", ..] => CliComposition.Full,   // tunnel commands read local hosts and run ssh in process
         ["agents" or "skills" or "code-index" or "library" or "digest" or "remote" or "mate" or "instructions", ..] => CliComposition.Client,

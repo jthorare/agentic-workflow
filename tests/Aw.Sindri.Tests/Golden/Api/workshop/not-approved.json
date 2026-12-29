@@ -1,0 +1,50 @@
+{
+  "repo": "demo",
+  "worktree": "/work/demo",
+  "hash": "4a7bcbae0d4ee892b224facfa437be4d7e723de66adf7f923bd78e2a09a5fca5",
+  "approved": false,
+  "approval": null,
+  "steps": [
+    {
+      "name": "install",
+      "kind": "command",
+      "run": [
+        "npm",
+        "ci"
+      ],
+      "dir": "web",
+      "ready": null,
+      "settings": null,
+      "open": false
+    },
+    {
+      "name": "api",
+      "kind": "server",
+      "run": [
+        "python3",
+        "api.py",
+        "{port}"
+      ],
+      "dir": null,
+      "ready": "/health",
+      "settings": ".env",
+      "open": false
+    },
+    {
+      "name": "web",
+      "kind": "server",
+      "run": [
+        "npm",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "{port}"
+      ],
+      "dir": "web",
+      "ready": "/",
+      "settings": null,
+      "open": true
+    }
+  ]
+}

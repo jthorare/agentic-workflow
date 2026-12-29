@@ -1,20 +1,20 @@
 {
   "agents": [
     {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "picked": true,
+      "missing": "not signed in"
+    },
+    {
       "id": "claude-code",
       "name": "Claude Code",
-      "picked": true,
+      "picked": false,
       "missing": "not signed in"
     },
     {
       "id": "codex",
       "name": "Codex",
-      "picked": false,
-      "missing": "not signed in"
-    },
-    {
-      "id": "antigravity",
-      "name": "Antigravity",
       "picked": false,
       "missing": "not signed in"
     }

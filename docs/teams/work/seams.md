@@ -55,17 +55,21 @@ Owner decision: a card's Mate merges on its own only where the owner allowed it 
 
 - Board: `merge` is `ask` (default) or `alone`. Card: `inherit` (default), `ask` or `alone`. The card wins.
 - `POST /sindri/boards/{board}/merge-permission` and `POST /sindri/board-cards/merge-permission`. Class `owner`: an agent session gets `SND-AUTH-002`, except on a mission's card, through the mission's own route. A paired phone may read it, not change it.
-- `POST /sindri/board-cards/merge` with `{card | pull, head, requestId}` is the only merge step in Sindri. A card, the review page and a mission (W29) use it. A pull request without a card always counts as `ask`. Effect `checked` (seam 5 of `linux/seams.md`): before it merges, it reads whether the pull request already merged.
+- `POST /sindri/board-cards/merge` with `{card, pull, base, head, requestId}` is the only merge step in Sindri. A card, the review page and a mission (W29) use it. A pull request without a card always counts as `ask`. Effect `checked` (seam 5 of `linux/seams.md`): before it merges, it reads whether the pull request already merged.
 
-It merges when all of these hold at that moment. Otherwise it answers `409` with every reason, each with a plain sentence:
+Built so far: the owner's press on a card, with the pull request, base and head the app showed. Not built: a pull request without a card, drag to Done (`how`), the merge permission, the list of `reasons`, and replay by `requestId` (a repeated press answers as merged when the pull request merged at that head).
+
+It merges when all of these hold at that moment. Otherwise it answers with the first reason, in a plain sentence:
 
 | Code | Reason |
 |---|---|
 | `SND-MERGE-001` | The permission is `ask` and the call is not the owner's own press on Merge or drag to Done. |
-| `SND-MERGE-002` | `head` is not the head of the pull request now. |
-| `SND-MERGE-003` | The review readiness decision for this head is `held`. Holds its reasons. |
+| `SND-MERGE-002` | `head`, `base` or `pull` is not what the card has now. |
+| `SND-MERGE-003` | No finished review of this head: an approval by somebody who can write to the repository (no bot), or a verified review receipt. Or changes were asked for. |
 | `SND-MERGE-004` | The card has an open question. |
-| `SND-BOARD-003` | Hands-off or removed (exists today). |
+| `SND-MERGE-005` | Draft, conflict, checks not green, none, or none that ran to a pass, no single open pull request, or one outside the board's repository (a board without a repository merges nothing). |
+| `SND-MERGE-006` | The forge's answer was lost and the pull request can't be read, so it may have merged. |
+| `SND-BOARD-003` | Hands-off or removed. |
 
 Each merge records who allowed it: the owner's press or drag, or the permission, its date and who gave it. The request says which in `how` (`press`, the default, or `drag`); it counts only on the owner's own call. Each entry of `reasons` holds `code`, `reason` and, for the review's own reasons, `details`.
 

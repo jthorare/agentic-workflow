@@ -19,7 +19,7 @@ namespace Aw.Sindri.Features.StartSession;
 /// <param name="record">Writes the event and the remembered choice.</param>
 /// <param name="panes">The socket of the started session.</param>
 /// <param name="book">The stored starts.</param>
-/// <param name="callers">The caller: a person or an agent session may start an agent.</param>
+/// <param name="callers">The caller: a person, at the computer or on a paired device, or an agent session may start an agent.</param>
 internal sealed partial class StartSessionService(StartPreflight preflight, DetachedStart start, StartRecord record, ISessionPanes panes, IStartedSessions book, ICallerContextAccessor callers)
     : IService<StartSessionRequest, StartedSession>
 {
@@ -28,9 +28,9 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
     public async ValueTask<Result<StartedSession>> Handle(StartSessionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is not { Class: CallerClass.Human or CallerClass.Session })
+        if (OwnerCaller.RefusalUnlessPaired(callers, "starting an agent") is { } refusal)
         {
-            return SindriErrors.AuthRefused.With("starting an agent is for a person or an agent session: use the app or 'sindri agents start'");
+            return refusal;
         }
 
         if (!request.ActId.IsInitialized() || request.ActId.Value is not { } actId || !ActIdShape.IsMatch(actId))
@@ -44,9 +44,34 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
         }
 
         using var hold = await book.Enter(request.ActId, cancellationToken).ConfigureAwait(false);
-        return book.InMemory(request.ActId) is { } first
-            ? Answer(actId, first.Pane)   // a replay after a 2xx: the first result, nothing started
-            : await Start(request, actId, cancellationToken).ConfigureAwait(false);
+        if (book.InMemory(request.ActId) is { } first)
+        {
+            return Answer(actId, first.Pane);   // a replay after a 2xx: the first result, nothing started
+        }
+
+        var started = await Start(request, actId, cancellationToken).ConfigureAwait(false);
+        return started.IsError ? ForCaller(started.Error, request) : started;
+    }
+
+    // why: the folder-gone message, an agent's fix command and git's and tmux's lines say folders of this computer; a paired device gets the code and plain words
+    private Error ForCaller(Error error, StartSessionRequest request)
+    {
+        if (callers.Current is not { Class: CallerClass.RemoteHuman } || !error.Message.Contains('/', StringComparison.Ordinal))
+        {
+            return error;
+        }
+
+        if (error.Code == SindriErrors.AgentRepoUnusable.Code)
+        {
+            return SindriErrors.AgentRepoUnusable.With($"{request.Repo.Value} can't be used; check it on the computer");
+        }
+
+        if (error.Code == SindriErrors.AgentNotReady.Code)
+        {
+            return SindriErrors.AgentNotReady.With($"{request.Agent?.Value ?? "the agent"} is not ready on the computer; fix it there");
+        }
+
+        return error.Code == SindriErrors.AgentStartFailed.Code ? SindriErrors.AgentStartFailed.With("the session could not be started; see Sindri on the computer") : error;
     }
 
     private async ValueTask<Result<StartedSession>> Start(StartSessionRequest request, string actId, CancellationToken cancellationToken)
@@ -81,7 +106,8 @@ internal sealed partial class StartSessionService(StartPreflight preflight, Deta
             : error.Kind == ErrorKind.Conflict ? SindriErrors.AgentStartFailed.With(error.Message) : error;
 
     private StartedSession Answer(string actId, TmuxPaneId pane) =>
-        new(SessionId.From("sindri-" + actId), ActId.From(actId), "starting", new StartedHost(panes.Socket, "sindri-" + actId, pane.Value));
+        new(SessionId.From("sindri-" + actId), ActId.From(actId), "starting",
+            callers.Current is { Class: CallerClass.RemoteHuman } ? null : new StartedHost(panes.Socket, "sindri-" + actId, pane.Value));   // why: a phone never gets the tmux socket
 
     [GeneratedRegex("^[a-z0-9]{8,32}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ActIdShape { get; }
