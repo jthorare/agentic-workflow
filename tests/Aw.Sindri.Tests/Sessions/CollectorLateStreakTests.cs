@@ -75,6 +75,19 @@ public sealed class CollectorLateStreakTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_server_that_is_skipped_after_its_timeout_still_counts_as_late()
+    {
+        var c = Harness(new SkippingTmux());
+
+        _ = await c.Pass(_budget);
+        Assert.True(Assert.Single(c.Snapshot.Current!.Problems).IsOverrun);
+        _ = await c.After(TimeSpan.FromSeconds(2));
+        _ = await c.After(TimeSpan.FromSeconds(2));
+
+        Assert.Contains("The tmux source has been too slow since", Assert.Single(SessionHealth.Problems(c.Snapshot.Current!.Problems)).Text, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Two_late_passes_and_an_on_time_one_start_the_count_again()
     {
         var tmux = new SwitchTmux();
@@ -155,6 +168,12 @@ public sealed class CollectorLateStreakTests
 
             return SindriErrors.SessionSourceFailed.With("tmux");
         }
+    }
+
+    /// <summary>What the tmux adapter answers for 10 s after a call ran past its own budget (#7379): at once, and as a timeout.</summary>
+    private sealed class SkippingTmux : ITmuxServers
+    {
+        public Result<TmuxServerView> Read(string socket, CancellationToken cancellationToken) => SindriErrors.SessionSourceFailed.With("tmux") with { Kind = ErrorKind.Timeout };
     }
 
     /// <summary>A tmux whose read ignores its token and blocks until the test ends (#4735): the abandoned read is never done while the passes run.</summary>
