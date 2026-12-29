@@ -149,11 +149,10 @@ public sealed class SurpriseLinesTests
         var tab = Boards(http);
         await tab.Load();
         var home = new HomeViewModel(PhoneRig.Studio, static () => Task.CompletedTask, static () => { }, _ => [new PhonePage("Boards", tab, static () => new BoardsView())]);
+        home.Follow(LinkState.Connected(7415));   // before the view: a link that returns under a view holds its touches for a moment
         var view = new PhoneView();
         view.Slot.Content = home;
         var window = Show(view);
-        home.Follow(LinkState.Connected(7415));
-        Dispatcher.UIThread.RunJobs();
 
         sindri.Drop("GET /sindri/boards");
         await tab.Load();

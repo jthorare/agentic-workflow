@@ -13,6 +13,9 @@ internal sealed partial class HomeView : UserControl
     /// <summary>Gets what turns an icon's path data into the drawing. The view models hold text, so they need no renderer.</summary>
     public static FuncValueConverter<string?, Geometry?> Drawing { get; } = new(static data => data is null ? null : StreamGeometry.Parse(data));
 
+    /// <summary>How long the page takes no touch once the link is back. A guess, to tune on the Duo.</summary>
+    internal static readonly TimeSpan TouchHold = TimeSpan.FromMilliseconds(400);
+
     public HomeView()
     {
         InitializeComponent();
