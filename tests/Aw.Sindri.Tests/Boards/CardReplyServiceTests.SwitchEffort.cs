@@ -207,4 +207,36 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(w.Launcher.Stops);
         _ = Assert.Single(await Requests(w));
     }
+
+    [Fact]
+    public async Task Live_seat_exposes_recorded_effort_from_launch_started()
+    {
+        var (w, first, _, old) = await Owned("claude-code");
+        var started = new LaunchStarted(old.Launch, old.Item, LaunchMode.Open, AgentId.From("claude-code"), SessionId.From(EndedConversation), "sindri",
+            new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:a", Model: "opus")
+        { Effort = "high" };
+        _ = await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.LaunchStarted, started, "launch.outcome:" + old.Launch.Value, old.Item.Value), w.Slice.Held.Current!, Token);   // why: World.Start holds the lease
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.Equal("high", seat.Effort);
+    }
+
+    [Fact]
+    public async Task Card_wake_of_an_ended_agent_with_same_effort_resumes_and_other_effort_switches()
+    {
+        var (w, first, waker, old) = await Owned("claude-code");
+        var started = new LaunchStarted(old.Launch, old.Item, LaunchMode.Open, AgentId.From("claude-code"), SessionId.From(EndedConversation), "sindri",
+            new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null), ["tmux"], CatalogSource.Builtin, "sha256:a", Model: "sonnet")
+        { Effort = "low" };
+        _ = await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.LaunchStarted, started, "launch.outcome:" + old.Launch.Value, old.Item.Value), w.Slice.Held.Current!, Token);   // why: World.Start holds the lease
+        first.Views.Launches[0] = first.Views.Launches[0] with { Model = "sonnet", Ended = new LaunchEnd(SessionEndReason.Exit, 0, w.Slice.Clock.GetUtcNow()) };
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var switched = await waker.Handle(Wake(Second, text: "go on") with { Effort = "high", ExpectSeat = 1 }, Token);
+
+        Assert.True(switched.IsSuccess, switched.IsError ? switched.Error.Message : null);
+        var next = (await Requests(w))[^1];
+        Assert.Equal(("started", LaunchMode.Open, "sonnet", "high", old.Launch), (switched.Value.Outcome, next.Mode, next.Model, next.Effort, next.TakesOverFrom));
+    }
 }

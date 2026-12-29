@@ -1217,3 +1217,6 @@ static Aw.Sindri.Core.Launch.EffortLevels.Antigravity.get -> System.Collections.
 static Aw.Sindri.Core.Launch.EffortLevels.ForForm(Aw.Sindri.Core.Launch.ModelForm form) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Launches.ILaunchEfforts
 Aw.Sindri.Core.Launches.ILaunchEfforts.Of(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Launches.LaunchEfforts
+static Aw.Sindri.Core.Launches.LaunchEfforts.Read(Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+static Aw.Sindri.Core.Launches.LaunchEfforts.Read(Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>

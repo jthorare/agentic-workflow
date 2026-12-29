@@ -9,7 +9,17 @@
         {
           "id": "neon-low",
           "name": "Neon Low",
-          "effort": null
+          "effort": {
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": null
+          }
         }
       ],
       "modelsProblem": null,
@@ -27,12 +37,30 @@
         {
           "id": "haiku",
           "name": "Haiku",
-          "effort": null
+          "effort": {
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": null
+          }
         },
         {
           "id": "opus",
           "name": "Opus",
-          "effort": null
+          "effort": {
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": null
+          }
         }
       ],
       "modelsProblem": null,

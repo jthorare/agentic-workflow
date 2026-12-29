@@ -35,6 +35,9 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
     /// <summary>The model the person chose, or null.</summary>
     internal string? Model { get; init; }
 
+    /// <summary>The effort the person chose, or null.</summary>
+    internal string? Effort { get; init; }
+
     /// <summary>The seat's number the caller saw, or null.</summary>
     internal long? Seat { get; init; }
 
@@ -63,7 +66,7 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return SindriErrors.InvalidInput.With("that is not a card id (sindri board show <board> --json lists a board's cards)");
         }
 
-        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Agent = request.Provider, Model = request.Model, Seat = request.ExpectSeat, Repo = request.Repo, Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
+        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Agent = request.Provider, Model = request.Model, Effort = request.Effort, Seat = request.ExpectSeat, Repo = request.Repo, Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
     }
 
     /// <summary>True for 'now' and 'interrupt', which only a person may ask for.</summary>
@@ -120,13 +123,18 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "another agent needs an agent's id as 'provider' and the 'expectSeat' you saw";
         }
 
-        return request.Model is { } model && (request.ExpectSeat is null || InvalidModelId(model))
-            ? "another model needs a model id as 'model' and the 'expectSeat' you saw"
+        if (request.Model is { } model && (request.ExpectSeat is null || InvalidChoiceToken(model)))
+        {
+            return "another model needs a model id as 'model' and the 'expectSeat' you saw";
+        }
+
+        return request.Effort is { } effort && (request.ExpectSeat is null || InvalidChoiceToken(effort))
+            ? "another effort needs a level as 'effort' and the 'expectSeat' you saw"
             : null;
     }
 
-    private static bool InvalidModelId(string model) =>
-        string.IsNullOrWhiteSpace(model) || !string.Equals(model, model.Trim(), StringComparison.Ordinal) || model.StartsWith('-');
+    private static bool InvalidChoiceToken(string value) =>
+        string.IsNullOrWhiteSpace(value) || !string.Equals(value, value.Trim(), StringComparison.Ordinal) || value.StartsWith('-');
 
     // the parts of seam 1 that come with later pull requests of issue 6030
     private static string? NotBuilt(WakeCardAgentRequest request)
@@ -136,13 +144,13 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "Finding the card of a pull request";
         }
 
-        if (InTheTurn(request.When) || request is { ExpectSeat: not null, Provider: null, Model: null })
+        if (InTheTurn(request.When) || request is { ExpectSeat: not null, Provider: null, Model: null, Effort: null })
         {
             return "'when' now or interrupt, and 'expectSeat',";
         }
 
-        return request.Effort is not null || request.Attachments is { Count: > 0 }
-            ? "Another effort, and attachments,"
+        return request.Attachments is { Count: > 0 }
+            ? "Attachments"
             : null;
     }
 

@@ -119,7 +119,7 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
             return moved;
         }
 
-        var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor, Agent = ask.Agent, Model = ask.Model, Repo = ask.Repo, MayStart = speaker.MayStart };
+        var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor, Agent = ask.Agent, Model = ask.Model, Effort = ask.Effort, Repo = ask.Repo, MayStart = speaker.MayStart };
         var told = await live.Tell(detail, wake, cancellationToken).ConfigureAwait(false);
         return told.IsError ? told.Error : Answer(ask, told.Value, await Number(ask.Card, cancellationToken).ConfigureAwait(false));
     }

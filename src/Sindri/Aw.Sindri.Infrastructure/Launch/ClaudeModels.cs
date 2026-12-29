@@ -9,9 +9,9 @@ internal static class ClaudeModels
     /// <summary>The catalog entry's models.</summary>
     public static IReadOnlyList<ModelFacts> Catalog { get; } =
     [
-        new("haiku", "Haiku", ModelSource.Catalog, Order: 0),
-        new("sonnet", "Sonnet", ModelSource.Catalog, Order: 1),
-        new("opus", "Opus", ModelSource.Catalog, Order: 2),
+        new("haiku", "Haiku", ModelSource.Catalog, Order: 0) { Efforts = EffortLevels.Claude },
+        new("sonnet", "Sonnet", ModelSource.Catalog, Order: 1) { Efforts = EffortLevels.Claude },
+        new("opus", "Opus", ModelSource.Catalog, Order: 2) { Efforts = EffortLevels.Claude },
     ];
 }
 #pragma warning restore MA0182
