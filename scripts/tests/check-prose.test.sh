@@ -58,6 +58,40 @@ else fail "a short list takes one vale call: exit $RC, $(calls) call(s)"; fi
 export FAKE_ERR=1; fake_run; unset FAKE_ERR
 expect "an error every vale call reports is one hit" 1 '^one.md:1:1: error Aw.FrontMatter' 'files, 1 errors,'
 
+echo "check-prose signals"
+
+# A script starts background jobs with Ctrl-C ignored, so a fake vale that only waits stands for one that runs on.
+SLOW="$TMPROOT/slow-vale"
+cat >"$SLOW" <<'EOF'
+#!/usr/bin/env bash
+echo "$$" >"$(mktemp "$PIDS.XXXXXX")"
+exec sleep 60
+EOF
+chmod +x "$SLOW"
+for sig in INT TERM; do
+  rm -rf "$TMPROOT/sig"; mkdir -p "$TMPROOT/sig/tmp"
+  # perl: the script must not inherit an ignored signal from whoever runs this suite, or it can't trap it.
+  (cd "$REPO" && TMPDIR="$TMPROOT/sig/tmp" PIDS="$TMPROOT/sig/pid" AW_VALE_BIN="$SLOW" \
+    exec perl -e '$SIG{INT} = $SIG{TERM} = "DEFAULT"; exec @ARGV' bash "$SCRIPT" >/dev/null 2>&1) &
+  script=$!
+  for _ in $(seq 1 600); do [ "$(cat "$TMPROOT"/sig/pid.* 2>/dev/null | wc -l | tr -d ' ')" = 4 ] && break; sleep 0.1; done
+  pids="$(cat "$TMPROOT"/sig/pid.* 2>/dev/null)"
+  kill "-$sig" "$script"
+  for _ in $(seq 1 100); do kill -0 "$script" 2>/dev/null || break; sleep 0.1; done
+  ended=1; kill -0 "$script" 2>/dev/null && { ended=0; kill -KILL "$script"; }
+  rc=0; wait "$script" || rc=$?
+  for _ in $(seq 1 50); do
+    left=""; for p in $pids; do kill -0 "$p" 2>/dev/null && left="$left $p"; done
+    [ -z "$left" ] && break; sleep 0.1
+  done
+  files="$(ls "$TMPROOT/sig/tmp")"
+  want=143; [ "$sig" = TERM ] || want=130
+  if [ "$(printf '%s\n' $pids | grep -c .)" = 4 ] && [ "$ended" = 1 ] && [ "$rc" = "$want" ] && [ -z "$left" ] && [ -z "$files" ]; then
+    ok "$sig ends the 4 vale calls and removes the temp files"
+  else fail "$sig ends the 4 vale calls and removes the temp files: exit $rc want $want, ended=$ended, still running:$left, files: $files"; fi
+  [ -z "$left" ] || kill $left 2>/dev/null || true
+done
+
 echo "check-prose refusals"
 
 run --bogus
