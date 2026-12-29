@@ -18,6 +18,8 @@ public sealed class PhoneSettingsFollowTests
 
     private static readonly string[] _behind = ["Canvas", "Surface1", "Surface2", "AttentionSoft", "ErrorSoft", "SuccessSoft", "PrimarySoft"];
 
+    private static readonly string[] _edged = ["Canvas", "Surface1", "Surface2", "PrimarySoft"];
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -37,6 +39,63 @@ public sealed class PhoneSettingsFollowTests
         }
 
         Assert.True(Ratio(Of("OnPrimary", look), Of("Primary", look)) >= 7);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_selected_edge_is_the_primary_colour_and_can_be_seen(bool dark) => OnUi((_, _) =>
+    {
+        var look = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+
+        Assert.Equal(Of("Primary", look), Of("SelectedEdge", look));
+        foreach (var behind in _edged)
+        {
+            var ratio = Ratio(Of("SelectedEdge", look), Of(behind, look));
+            Assert.True(ratio >= 3, FormattableString.Invariant($"SelectedEdge on {behind}: {ratio:0.00}"));
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task With_more_contrast_the_selected_edge_stands_out_no_less_than_the_others(bool dark) => OnUi((_, system) =>
+    {
+        var look = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+
+        system.ChangeLook(contrast: true, stiller: false);
+
+        foreach (var behind in _edged)
+        {
+            var selected = Ratio(Of("SelectedEdge", look), Of(behind, look));
+            var other = Ratio(Of("HairlineStrong", look), Of(behind, look));
+            Assert.True(selected >= 4.5 && selected >= other, FormattableString.Invariant($"SelectedEdge on {behind}: {selected:0.00}, others {other:0.00}"));
+            var line = Ratio(Of("Hairline", look), Of(behind, look));
+            Assert.True(line >= 3, FormattableString.Invariant($"Hairline on {behind}: {line:0.00}"));
+        }
+
+        Assert.True(Application.Current!.TryGetResource("TextControlBorderBrushFocused", look, out var focused));
+        Assert.Equal(Of("SelectedEdge", look), Assert.IsAssignableFrom<ISolidColorBrush>(focused).Color);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_selected_pill_repaints_its_edge(bool dark) => OnUi((_, system) =>
+    {
+        var look = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        var pill = new Button { Classes = { "phone", "pill" } };
+        var window = new Window { RequestedThemeVariant = look, Content = pill };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Of("Primary", look), Assert.IsAssignableFrom<ISolidColorBrush>(pill.BorderBrush).Color);
+
+        system.ChangeLook(contrast: true, stiller: false);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Of("SelectedEdge", look), Assert.IsAssignableFrom<ISolidColorBrush>(pill.BorderBrush).Color);
+        Assert.NotEqual(Of("Primary", look), Of("SelectedEdge", look));
+        window.Close();
     });
 
     [Theory]
@@ -80,6 +139,19 @@ public sealed class PhoneSettingsFollowTests
         system.ChangeLook(contrast: false, stiller: false);
         Dispatcher.UIThread.RunJobs();
         Assert.DoesNotContain("reduce-motion", view.Classes);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_view_made_while_less_motion_is_on_starts_with_still_switches() => OnUi((_, system) =>
+    {
+        system.ChangeLook(contrast: false, stiller: true);
+        var view = new PhoneView();
+        var window = new Window { Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("reduce-motion", view.Classes);
         window.Close();
     });
 
