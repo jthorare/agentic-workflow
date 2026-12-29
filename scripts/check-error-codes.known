@@ -1,0 +1,141 @@
+# Findings that were there when scripts/check-error-codes.sh was added (2026-12-28). One "CODE reason" per line.
+# Remove a line when the code gets its row, or the row goes. Don't add lines for a new code: write its row.
+SND-AGENT-021 nothing in src/ raises it: the phone only compares it
+SND-BLOCK-001 raised in src/, not on the page yet
+SND-BLOCK-002 raised in src/, not on the page yet
+SND-BLOCK-003 raised in src/, not on the page yet
+SND-BLOCK-004 only DiskRunArea returns it, and nothing calls that
+SND-BLOCK-005 raised in src/, not on the page yet
+SND-BLOCK-006 raised in src/, not on the page yet
+SND-BOARD-011 raised in src/, not on the page yet
+SND-CANVAS-001 raised in src/, not on the page yet
+SND-CANVAS-002 raised in src/, not on the page yet
+SND-CANVAS-404 raised in src/, not on the page yet
+SND-CLI-003 raised in src/, not on the page yet
+SND-CLI-900 on the page, not in src/: probably from the removed TypeScript build
+SND-CONTEXT-038 raised in src/, not on the page yet
+SND-CONTEXT-057 raised in src/, not on the page yet
+SND-CONTEXT-160 raised in src/, not on the page yet
+SND-DEC-001 raised in src/, not on the page yet
+SND-DEC-404 raised in src/, not on the page yet
+SND-ENGINE-002 raised in src/, not on the page yet
+SND-ENGINE-404 raised in src/, not on the page yet
+SND-EVOLVE-001 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-002 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-003 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-004 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-005 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-006 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-007 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-008 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-009 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-010 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-011 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-012 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-013 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-014 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-015 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-016 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-017 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-018 on the page, not in src/: probably from the removed TypeScript build
+SND-EVOLVE-019 on the page, not in src/: probably from the removed TypeScript build
+SND-HOME-008 raised in src/, not on the page yet
+SND-HOME-011 raised in src/, not on the page yet
+SND-INDEX-001 on the page, not in src/: probably from the removed TypeScript build
+SND-INDEX-002 on the page, not in src/: probably from the removed TypeScript build
+SND-INDEX-003 on the page, not in src/: probably from the removed TypeScript build
+SND-INDEX-005 on the page, not in src/: probably from the removed TypeScript build
+SND-INDEX-006 on the page, not in src/: probably from the removed TypeScript build
+SND-INDEX-008 on the page, not in src/: probably from the removed TypeScript build
+SND-INDEX-404 on the page, not in src/: probably from the removed TypeScript build
+SND-LAUNCH-019 raised in src/, not on the page yet
+SND-LOCK-001 on the page, not in src/: probably from the removed TypeScript build
+SND-LOCK-003 on the page, not in src/: probably from the removed TypeScript build
+SND-MISSION-013 raised in src/, not on the page yet
+SND-MISSION-015 raised in src/, not on the page yet
+SND-MISSION-020 raised in src/, not on the page yet
+SND-MODEL-001 raised in src/, not on the page yet
+SND-MODEL-003 raised in src/, not on the page yet
+SND-MODEL-004 raised in src/, not on the page yet
+SND-MSG-001 raised in src/, not on the page yet
+SND-MSG-002 raised in src/, not on the page yet
+SND-MSG-003 raised in src/, not on the page yet
+SND-MSG-005 raised in src/, not on the page yet
+SND-MSG-019 raised in src/, not on the page yet
+SND-MSG-024 raised in src/, not on the page yet
+SND-MSG-030 raised in src/, not on the page yet
+SND-MSG-033 raised in src/, not on the page yet
+SND-MSG-034 raised in src/, not on the page yet
+SND-OBS-004 raised in src/, not on the page yet
+SND-OBS-005 raised in src/, not on the page yet
+SND-PROFILE-006 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-007 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-008 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-009 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-010 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-011 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-012 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-013 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-014 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-015 on the page, not in src/: probably from the removed TypeScript build
+SND-PROFILE-016 on the page, not in src/: probably from the removed TypeScript build
+SND-PROP-002 raised in src/, not on the page yet
+SND-PROP-003 raised in src/, not on the page yet
+SND-PROXY-001 raised in src/, not on the page yet
+SND-PROXY-002 raised in src/, not on the page yet
+SND-PROXY-003 raised in src/, not on the page yet
+SND-QUOTA-003 raised in src/, not on the page yet
+SND-RECHECK-001 raised in src/, not on the page yet
+SND-RECHECK-002 raised in src/, not on the page yet
+SND-RECHECK-003 raised in src/, not on the page yet
+SND-RECHECK-004 raised in src/, not on the page yet
+SND-RECHECK-005 raised in src/, not on the page yet
+SND-RECHECK-006 raised in src/, not on the page yet
+SND-RECIPE-001 raised in src/, not on the page yet
+SND-RECIPE-002 raised in src/, not on the page yet
+SND-RECIPE-003 raised in src/, not on the page yet
+SND-RECIPE-004 retired: src/ only names it in WorkflowErrors.Retired
+SND-RECIPE-005 raised in src/, not on the page yet
+SND-RECIPE-006 raised in src/, not on the page yet
+SND-RECIPE-007 raised in src/, not on the page yet
+SND-RECIPE-008 raised in src/, not on the page yet
+SND-RECIPE-009 raised in src/, not on the page yet
+SND-RECIPE-010 raised in src/, not on the page yet
+SND-RECIPE-011 raised in src/, not on the page yet
+SND-REQ-001 raised in src/, not on the page yet
+SND-REQ-002 raised in src/, not on the page yet
+SND-SANDBOX-001 raised in src/, not on the page yet
+SND-SCOPE-001 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-002 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-004 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-005 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-010 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-011 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-020 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-021 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-022 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-023 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-024 on the page, not in src/: probably from the removed TypeScript build
+SND-SCOPE-025 on the page, not in src/: probably from the removed TypeScript build
+SND-SCRUB-001 on the page, not in src/: probably from the removed TypeScript build
+SND-SCRUB-006 on the page, not in src/: probably from the removed TypeScript build
+SND-SECRET-003 raised in src/, not on the page yet
+SND-TRACKER-001 on the page, not in src/: probably from the removed TypeScript build
+SND-TRACKER-002 on the page, not in src/: probably from the removed TypeScript build
+SND-TRACKER-003 on the page, not in src/: probably from the removed TypeScript build
+SND-TRACKER-404 on the page, not in src/: probably from the removed TypeScript build
+SND-TRACKER-405 on the page, not in src/: probably from the removed TypeScript build
+SND-TRIAGE-001 raised in src/, not on the page yet
+SND-TRIAGE-002 raised in src/, not on the page yet
+SND-TRIAGE-003 raised in src/, not on the page yet
+SND-TRIAGE-004 raised in src/, not on the page yet
+SND-UI-001 raised in src/, not on the page yet
+SND-UI-002 raised in src/, not on the page yet
+SND-UI-003 raised in src/, not on the page yet
+SND-UI-004 raised in src/, not on the page yet
+SND-WAKE-002 raised in src/, not on the page yet
+SND-WAKE-003 raised in src/, not on the page yet
+SND-WAKE-010 raised in src/, not on the page yet
+SND-WAKE-011 raised in src/, not on the page yet
+SND-WAKE-015 raised in src/, not on the page yet
+SND-WAKE-016 raised in src/, not on the page yet

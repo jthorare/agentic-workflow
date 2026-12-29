@@ -133,6 +133,10 @@ jobs:
       - name: C# using blocks are in dotnet format's order
         # Seconds, on every PR: the format job says the same only after the build (issue 6904).
         run: scripts/check-cs-imports.sh
+      - name: Every SND error code has a row in errors.md (warning only)
+        # On every PR, because the .NET job doesn't read the page. A warning, so it can't turn another person's PR red.
+        run: |
+          scripts/check-error-codes.sh || echo "::warning::errors.md and the SND codes in src/ differ; this step's log has the lines"
       - name: deps.yaml matches the code
         run: |
           if [ -f scripts/check-deps.mjs ]; then
