@@ -115,7 +115,7 @@ public sealed class PhoneSettingsFollowTests
             finally
             {
                 system.ChangeLook(contrast: false, stiller: false);
-                stop.Dispose();
+                stop();
             }
         },
         TestContext.Current.CancellationToken);

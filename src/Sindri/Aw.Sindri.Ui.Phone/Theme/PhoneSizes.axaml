@@ -4,6 +4,8 @@
        the phone's Settings. Colours, fonts and radii are the desktop's tokens (Aw.Sindri.Ui/Theme/Tokens.axaml). -->
   <!-- True while the phone reads the screen aloud (VoiceOver): a list then builds every row. PhoneApp.ReadAloud sets it. -->
   <x:Boolean x:Key="Phone.ReadsAloud">False</x:Boolean>
+  <!-- True while the phone's Reduce Motion is on. PhoneApp.Follow sets it, and PhoneView takes the reduce-motion class. -->
+  <x:Boolean x:Key="Phone.LessMotion">False</x:Boolean>
   <x:Double x:Key="Phone.Size.Large">28</x:Double>
   <x:Double x:Key="Phone.Size.Heading">22</x:Double>
   <x:Double x:Key="Phone.Size.Body">17</x:Double>
