@@ -63,6 +63,94 @@ public sealed class SavedComputerFlowTests
         });
     }
 
+    [Fact]
+    public void A_new_name_shows_and_the_connection_stays() => _rig.Run(async () =>
+    {
+        var form = await EditConnected();
+        form.Name = "den mac";
+        await form.Submit.Run();
+
+        Assert.Equal((LinkPhase.Connected, 0), (_rig.LinkPhaseOf(0), _rig.Transport.SessionsDisposed));
+        var list = _rig.On<ComputersViewModel>();
+        Assert.Equal("den mac", Assert.Single(list.Rows).Name);
+        if (list.IsEditing)
+        {
+            await list.ToggleEdit.Run();
+        }
+
+        await _rig.Tap();
+        var home = await _rig.Until<HomeViewModel>();
+        Assert.Equal(("den mac", true, 1), (home.Name, home.IsLive, _rig.Transport.Opens));
+    });
+
+    [Theory]
+    [InlineData("10.0.0.12", "22")]
+    [InlineData("studio-mac.local", "2222")]
+    public void A_new_host_or_port_ends_the_connection_and_checks_the_host_key_again(string host, string port) => _rig.Run(async () =>
+    {
+        var form = await EditConnected();
+        (form.Host, form.Port) = (host, port);
+        await SaveAndSeeItEnd(form);
+
+        await _rig.Tap();
+
+        Assert.Equal("studio-mac's fingerprint changed", (await _rig.Until<FailureViewModel>()).Title);
+        Assert.Equal((2, 1), (_rig.Transport.Opens, _rig.Transport.SessionsOpened));
+    });
+
+    [Fact]
+    public void A_new_user_ends_the_connection_and_the_password_waits_for_the_host_key() => _rig.Run(async () =>
+    {
+        var form = await EditConnected();
+        form.User = "ana";
+        await SaveAndSeeItEnd(form);
+
+        // The key is in the old account, so the form asks for the password.
+        await _rig.Tap();
+        var again = await _rig.Until<ComputerFormViewModel>();
+        _rig.TypePassword(again);
+        await again.Submit.Run();
+
+        Assert.Equal("studio-mac's fingerprint changed", (await _rig.Until<FailureViewModel>()).Title);
+        Assert.Equal((0, 1), (_rig.Transport.PasswordUses, _rig.Transport.SessionsOpened));
+    });
+
+    [Fact]
+    public void A_renamed_computer_that_shows_another_host_key_is_not_signed_in_to() => _rig.Run(async () =>
+    {
+        var form = await EditConnected();
+        form.Name = "den mac";
+        await form.Submit.Run();
+
+        _rig.Machine.HostKey = _rig.Machine.HostKey with { Sha256 = "anotherfingerprint" };
+        _rig.Transport.Drop();
+        await _rig.Until(() => _rig.LinkPhaseOf(0) == LinkPhase.Failed, clock: true);
+
+        Assert.Equal(1, _rig.Transport.SessionsOpened);
+    });
+
+    // Saves the form, waits for the old session to end, shows the computer another host key and leaves the list's edit mode.
+    private async Task SaveAndSeeItEnd(ComputerFormViewModel form)
+    {
+        await form.Submit.Run();
+        await _rig.Until(() => _rig.Transport.SessionsDisposed == 1);
+        Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
+        _rig.Machine.HostKey = _rig.Machine.HostKey with { Sha256 = "anotherfingerprint" };
+        var list = _rig.On<ComputersViewModel>();
+        if (list.IsEditing)
+        {
+            await list.ToggleEdit.Run();
+        }
+    }
+
+    private async Task<ComputerFormViewModel> EditConnected()
+    {
+        await _rig.Known(PhoneRig.Studio);
+        await _rig.Tap();
+        await (await _rig.Until<HomeViewModel>()).OpenComputers.Run();
+        return await Edit();
+    }
+
     private async Task<ComputerFormViewModel> Edit()
     {
         await _rig.On<ComputersViewModel>().ToggleEdit.Run();
