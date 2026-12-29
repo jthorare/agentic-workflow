@@ -44,7 +44,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     {
         (_open, _clock) = (open, clock);
         _keepsTalk = target.KeepsTalk;
-        Chat = new ChatTalk((after, conversation, cancellationToken) => Read(source, after, conversation, cancellationToken), source.Send, clock, SessionWords.Subject)
+        Chat = new ChatTalk((after, conversation, cancellationToken) => Read(source, after, conversation, cancellationToken), source.Send, clock, SessionWords.Subject with { Name = SessionWords.Agent(target.Provider) })
         {
             ReadOlder = source.ReadOlder,
         };
@@ -182,6 +182,12 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     }
 
     /// <inheritdoc />
+    public void Keep(bool picture) => Chat.KeepsNews = picture;
+
+    /// <inheritdoc />
+    public void LookedAway() => Chat.ForgetNews();
+
+    /// <inheritdoc />
     public void LinkGaveUp()
     {
         // why: a page that never came on would go on saying that its chat loads
@@ -234,6 +240,12 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     private void Follow()
     {
         Chat.CanType = Takes;
+        // why: the terminal covers the chat, also while no link is there to read
+        if (!ShowsChat)
+        {
+            Chat.ForgetNews();
+        }
+
         // why: a chat that isn't there yet is still asked for, behind the terminal
         Chat.Shown(_on && _keepsTalk && (ShowsChat || !HasTalk));
         Stream();
@@ -265,7 +277,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     private void Retell()
     {
         foreach (var name in (string[])[nameof(ShowsChat), nameof(ShowsTerminal), nameof(Tools), nameof(OffersTerminal), nameof(OffersChat), nameof(ShowsSwitch), nameof(Line),
-            nameof(ShowsBox), nameof(ShowsFoot), nameof(BoxLine), nameof(ChatMayScroll), nameof(ChatLeads)])
+            nameof(ShowsBox), nameof(ShowsFoot), nameof(BoxLine), nameof(BoxLineWarns), nameof(ChatMayScroll), nameof(ChatLeads)])
         {
             OnChanged(name);
         }

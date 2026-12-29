@@ -207,6 +207,12 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
     }
 
     /// <inheritdoc />
+    public void Keep(bool picture) => Chat.KeepsNews = picture;
+
+    /// <inheritdoc />
+    public void LookedAway() => Chat.ForgetNews();
+
+    /// <inheritdoc />
     public void Shown(bool on)
     {
         _on = on;
@@ -272,6 +278,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
     {
         Mate.WantsTerminal = _opened && !_behind;
         Chat.IsOff = !Mate.IsRunning;
+        if (!ShowsChat) { Chat.ForgetNews(); }   // why: the terminal covers it, also while no link is there to read
         Chat.Shown(_on && Mate.IsRunning && ShowsChat);
         Retell();
     }

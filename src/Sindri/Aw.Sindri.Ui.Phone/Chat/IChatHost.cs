@@ -21,6 +21,9 @@ internal interface IChatHost : INotifyPropertyChanged
     /// <summary>Gets the one line above the box, or null.</summary>
     public string? BoxLine => null;
 
+    /// <summary>Gets a value indicating whether <see cref="BoxLine"/> warns of a lost link or a message, and so is not to give way to another line.</summary>
+    public bool BoxLineWarns => false;
+
     /// <summary>Gets a value indicating whether the chat may offer to open the terminal.</summary>
     public bool OffersTerminal { get; }
 

@@ -58,10 +58,13 @@
           <Button Classes="phone nav" Margin="-8,0,0,0" Content="Show all" Command="{Binding Talk.ShowAll}" IsVisible="{Binding Talk.HasMore, FallbackValue=False}" />
         </StackPanel>
         <!-- Send stands beside the box, or under it at large text, and the keyboard never covers it while the box shows. -->
-        <v:BoxRow Classes="keep" IsVisible="{Binding Talk.ShowsBox, FallbackValue=False}">
-          <TextBox x:Name="Reply" Classes="phone" Padding="12,10" MaxHeight="160" MaxLength="4000" Text="{Binding Talk.Draft}" PlaceholderText="Reply to the agent" TextWrapping="Wrap" AutomationProperties.Name="Reply to the agent" />
-          <Button Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Talk.Send}" IsEnabled="{Binding Talk.CanSend, FallbackValue=False}" />
-        </v:BoxRow>
+        <StackPanel Classes="keep" Spacing="4" IsVisible="{Binding Talk.ShowsBox, FallbackValue=False}">
+          <v:BoxRow>
+            <v:LimitedBox x:Name="Reply" Classes="phone" Padding="12,10" MaxHeight="160" MaxLength="4000" Text="{Binding Talk.Draft}" PlaceholderText="Reply to the agent" TextWrapping="Wrap" AutomationProperties.Name="Reply to the agent" />
+            <Button Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Talk.Send}" IsEnabled="{Binding Talk.CanSend, FallbackValue=False}" />
+          </v:BoxRow>
+          <v:CutLine FontSize="{DynamicResource Phone.Size.Notice}" Text="{Binding #Reply.CutNote}" />
+        </StackPanel>
         <TextBlock x:Name="TalkNote" Classes="phone-text" Text="{Binding Talk.Note}" IsVisible="{Binding Talk.Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
         <ItemsControl ItemsSource="{Binding Talk.Waiting}" IsVisible="{Binding !!Talk.Waiting.Count, FallbackValue=False}">
           <ItemsControl.ItemTemplate>

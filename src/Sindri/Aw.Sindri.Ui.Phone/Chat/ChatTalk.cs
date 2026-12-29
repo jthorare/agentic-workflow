@@ -143,10 +143,28 @@ internal sealed partial class ChatTalk : ObservableObject
     {
         if (on && _running is null)
         {
-            _running = new CancellationTokenSource();
-            _ = Watch(_running.Token);
+            BeginReads();
         }
-        else if (!on && _running is { } stopped)
+        else if (!on && _running is not null)
+        {
+            if (!KeepsNews)
+            {
+                ForgetNews();
+            }
+
+            EndReads();
+        }
+    }
+
+    private void BeginReads()
+    {
+        _running = new CancellationTokenSource();
+        _ = Watch(_running.Token);
+    }
+
+    private void EndReads()
+    {
+        if (_running is { } stopped)
         {
             // why: only here, where reading stops: a page whose link is down says "not on the screen" after every key
             _memory?.Flush();

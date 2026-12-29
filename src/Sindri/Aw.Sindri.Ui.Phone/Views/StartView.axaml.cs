@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Phone.Views;
@@ -38,7 +39,7 @@ internal sealed partial class StartView : UserControl
     private bool IsAtTop(Control control)
     {
         var at = PageStack.Children.IndexOf(control);
-        return at >= 0 && at < PageStack.Children.IndexOf(PromptBox);
+        return at >= 0 && at < PageStack.Children.IndexOf(PromptBlock);
     }
 
     private void Place()
@@ -73,7 +74,7 @@ internal sealed partial class StartView : UserControl
 
         if (tall)
         {
-            PageStack.Children.InsertRange(PageStack.Children.IndexOf(PromptBox), [.. notes, WhereLine]);
+            PageStack.Children.InsertRange(PageStack.Children.IndexOf(PromptBlock), [.. notes, WhereLine]);
         }
         else
         {
@@ -88,7 +89,9 @@ internal sealed partial class StartView : UserControl
     {
         var line = tall ? 0 : WhereLine.DesiredSize.Height + Foot.Spacing;
         var foot = StartButton.DesiredSize.Height + line + Foot.Margin.Top + Foot.Margin.Bottom;
-        Panel target = Root.Bounds.Height - foot >= PromptBox.MaxHeight ? Foot : PageStack;
+        // why: the box's own height, not the lower one it has while the keyboard is up
+        var highest = PromptBox.GetBaseValue(Layoutable.MaxHeightProperty).GetValueOrDefault(PromptBox.MaxHeight);
+        Panel target = Root.Bounds.Height - foot >= highest ? Foot : PageStack;
         if (ReferenceEquals(StartButton.Parent, target))
         {
             return;

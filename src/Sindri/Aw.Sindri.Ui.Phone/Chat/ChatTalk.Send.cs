@@ -68,8 +68,9 @@ internal sealed partial class ChatTalk
 
         if (_running is not null)
         {
-            Shown(on: false);
-            Shown(on: true); // reads now, not in five seconds
+            // reads now, not in five seconds; unlike Shown, it keeps what counts as new
+            EndReads();
+            BeginReads();
         }
     }
 

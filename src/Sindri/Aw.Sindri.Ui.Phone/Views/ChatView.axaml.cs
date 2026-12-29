@@ -83,10 +83,21 @@ internal sealed partial class ChatView : UserControl, ChatRows.IReader
     {
         _chat?.Lines.CollectionChanged -= OnLines;
         _chat?.OlderFound -= OnOlderFound;
+        _chat?.Heard -= OnHeard;
         _chat = chat;
         Build(chat);
         _chat?.Lines.CollectionChanged += OnLines;
         _chat?.OlderFound += OnOlderFound;
+        _chat?.Heard += OnHeard;
+    }
+
+    // why: the new lines are not laid out yet, so "at the end" is about the place before them, as in OnLines
+    private void OnHeard(object? sender, EventArgs e)
+    {
+        if (sender is ChatTalk chat && IsEffectivelyVisible)
+        {
+            chat.Announce?.Invoke(ChatNews.Words(chat.Subject.Name, chat.News, _follows || IsAtEnd));
+        }
     }
 
     private void OnLines(object? sender, NotifyCollectionChangedEventArgs e)

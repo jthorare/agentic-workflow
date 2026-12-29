@@ -27,6 +27,9 @@ internal sealed partial class SessionTab
         }
     }
 
+    /// <inheritdoc />
+    public bool BoxLineWarns => (_wasOn && !_on) || Chat.Failed > 0 || Chat.Unsure > 0 || Chat.IsRefused;
+
     private string? WhyNoBox()
     {
         if (Ended)
