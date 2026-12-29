@@ -16,6 +16,7 @@ public sealed class ClaudeLimitsTests : IDisposable
     private const string Answer = """{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"done"}]},"timestamp":"2026-10-18T19:00:00.000Z"}""";
     private const string Aside = """{"type":"assistant","isSidechain":true,"message":{"role":"assistant","content":[]},"timestamp":"2026-10-18T20:00:00.000Z"}""";
     private const string Note = """{"type":"system","subtype":"turn_duration","timestamp":"2026-10-18T20:00:00.000Z"}""";
+    private const string Output = """{"type":"user","message":{"role":"user","content":"<local-command-stdout>made up output</local-command-stdout>"},"timestamp":"2026-10-18T20:00:01.000Z"}""";
     private static readonly DateTimeOffset _at = new(2026, 10, 18, 19, 58, 0, TimeSpan.Zero);
     private readonly UsageFixture _files = new();
 
@@ -23,6 +24,9 @@ public sealed class ClaudeLimitsTests : IDisposable
 
     private static string Error(string error) =>
         $$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"stopped"}]},"error":"{{error}}","isApiErrorMessage":true,"timestamp":"2026-10-18T19:58:00.000Z"}""";
+
+    private static string Command(string tag) =>
+        $$"""{"type":"user","message":{"role":"user","content":"<{{tag}}>made-up</{{tag}}>"},"timestamp":"2026-10-18T20:00:00.000Z"}""";
 
     private DateTimeOffset? Read() => new ClaudeLimits([_files.Root]).LimitedAt(SessionId.From(Session));
 
@@ -50,6 +54,24 @@ public sealed class ClaudeLimitsTests : IDisposable
     public void A_turn_after_the_limit_ends_it(string later)
     {
         _files.Write(Transcript, Error("rate_limit"), later);
+
+        Assert.Null(Read());
+    }
+
+    [Theory]
+    [InlineData("command-name")]
+    [InlineData("command-message")]
+    public void A_local_command_after_the_limit_leaves_it(string tag)
+    {
+        _files.Write(Transcript, Error("rate_limit"), Command(tag), Output);
+
+        Assert.Equal(_at, Read());
+    }
+
+    [Fact]
+    public void The_answer_to_a_custom_command_ends_the_limit()
+    {
+        _files.Write(Transcript, Error("rate_limit"), Command("command-message"), Answer);
 
         Assert.Null(Read());
     }
