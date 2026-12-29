@@ -9,7 +9,7 @@ internal sealed partial class StartView : UserControl
     public StartView()
     {
         InitializeComponent();
-        LayoutUpdated += (_, _) => PlaceStart();
+        LayoutUpdated += (_, _) => Place();
 
         // why: a tap far down the page must show what came of it. The line is first on the page, so the top shows it from its first word,
         // also where the page is lower than the line
@@ -17,27 +17,86 @@ internal sealed partial class StartView : UserControl
         {
             if (change.Property == TextBlock.TextProperty)
             {
-                Dispatcher.UIThread.Post(() => Page.Offset = default, DispatcherPriority.Loaded);
+                ShowTop();
+            }
+        };
+
+        // why: at large text the reason stands at the top, far from the row that was tapped; a person who types stays where they are
+        AgentNoteLine.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == TextBlock.TextProperty && change.NewValue is not null && IsAtTop(AgentNoteLine) && !PromptBox.IsFocused)
+            {
+                ShowTop();
             }
         };
     }
 
-    // why: Start stays under the page while that leaves the page room for the prompt box at its highest, so that no part of the box and of the
-    // cursor's line is hidden; else Start and its line scroll with the page, which never has no height
-    private void PlaceStart()
+    private void ShowTop() => Dispatcher.UIThread.Post(() => Page.Offset = default, DispatcherPriority.Loaded);
+
+    private bool IsAtTop(Control control)
     {
-        var foot = StartButton.DesiredSize.Height + WhereLine.DesiredSize.Height + Foot.Margin.Top + Foot.Margin.Bottom + Foot.Spacing;
-        Panel target = Root.Bounds.Height - foot >= PromptBox.MaxHeight ? Foot : PageStack;
-        if (Root.Bounds.Height <= 0 || ReferenceEquals(StartButton.Parent, target))
+        var at = PageStack.Children.IndexOf(control);
+        return at >= 0 && at < PageStack.Children.IndexOf(PromptBox);
+    }
+
+    private void Place()
+    {
+        if (Root.Bounds.Height <= 0)
         {
             return;
         }
 
-        var from = (Panel)StartButton.Parent!;   // why: it stands in one of the two panels
-        _ = from.Children.Remove(StartButton);
-        _ = from.Children.Remove(WhereLine);
+        // why: at large text the line is higher than Start itself, and under the page the two took half the screen
+        var tall = WhereLine.DesiredSize.Height > StartButton.DesiredSize.Height;
+        PlaceWords(tall);
+        PlaceStart(tall);
+    }
+
+    // why: what turns Start off, and where it would start, are read before the form at large text
+    private void PlaceWords(bool tall)
+    {
+        if (tall == IsAtTop(WhereLine))
+        {
+            return;
+        }
+
+        Control[] notes = [RepoNoteLine, AgentNoteLine, CommandBlock];
+        foreach (var control in (Control[])[.. notes, WhereLine])
+        {
+            _ = ((Panel)control.Parent!).Children.Remove(control);   // why: each stands in a panel
+        }
+
+        if (tall)
+        {
+            PageStack.Children.InsertRange(PageStack.Children.IndexOf(PromptBox), [.. notes, WhereLine]);
+        }
+        else
+        {
+            Choices.Children.AddRange(notes);
+            ((Panel)StartButton.Parent!).Children.Add(WhereLine);
+        }
+    }
+
+    // why: Start stays under the page while that leaves the page room for the prompt box at its highest, so that no part of the box and of the
+    // cursor's line is hidden; else Start, with its line at normal text, scrolls with the page, which never has no height
+    private void PlaceStart(bool tall)
+    {
+        var line = tall ? 0 : WhereLine.DesiredSize.Height + Foot.Spacing;
+        var foot = StartButton.DesiredSize.Height + line + Foot.Margin.Top + Foot.Margin.Bottom;
+        Panel target = Root.Bounds.Height - foot >= PromptBox.MaxHeight ? Foot : PageStack;
+        if (ReferenceEquals(StartButton.Parent, target))
+        {
+            return;
+        }
+
+        _ = ((Panel)StartButton.Parent!).Children.Remove(StartButton);   // why: it stands in one of the two panels
         target.Children.Add(StartButton);
-        target.Children.Add(WhereLine);
+        if (!tall)
+        {
+            _ = ((Panel)WhereLine.Parent!).Children.Remove(WhereLine);
+            target.Children.Add(WhereLine);
+        }
+
         Foot.IsVisible = ReferenceEquals(target, Foot);
     }
 }
