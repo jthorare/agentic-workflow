@@ -1,8 +1,10 @@
 # Use your phone
 
-What you can do in the Sindri app on the iPhone after you pair it. Names on this page are samples.
+What you can do in the Sindri app on the iPhone after you [pair it](pair-your-phone.md). Names on this page are samples.
 
 The app has five tabs: **Boards**, **Needs You**, **Wall**, **Mate** and **Usage**. The computer's name is at the top. Tap the name to see **Computers**.
+
+The app is light or dark, as the iPhone is. It follows the iPhone's text size. VoiceOver names each button's card or session, and reads new errors. A finger that stops a rolling list presses nothing.
 
 ## Answer what needs you
 
@@ -13,7 +15,9 @@ The app has five tabs: **Boards**, **Needs You**, **Wall**, **Mate** and **Usage
 
 A yes to a risky item asks for Face ID or your passcode first. So does every answer to a workflow's question.
 
-When nothing waits, the page says **Nothing needs you**. Some cards say **Open Sindri on the computer to act on this.**
+When nothing waits, the page says **Nothing needs you**. While the link is down and no card shows, the page says **Last read** and the time.
+
+Some cards have no answer button. Such a card says why, and where to go: the agent's terminal or Sindri on the computer.
 
 ## Read a board and a card
 
@@ -21,7 +25,9 @@ When nothing waits, the page says **Nothing needs you**. Some cards say **Open S
 2. Tap a board, then tap a column.
 3. Tap a card.
 
-A card can show what the agent asks, what the agent said (**Show all** opens the rest) and earlier replies. Tap **Answer in Needs You** when the card has that button.
+A card can show what the agent asks, what the agent said (**Show all** opens the rest) and earlier replies. It can show its priority, due date, labels and subtask count, and **Hands-off**. You can't change these on the phone. Tap **Answer in Needs You** when the card has that button.
+
+**Open chat** opens the chat of the card's Claude or Codex agent. For another agent, the button says **Open terminal**. **Open issue** and **Open pull request** open the web page.
 
 To move a card, open **Move to** and tap a column.
 
@@ -33,13 +39,13 @@ To move a card, open **Move to** and tap a column.
 2. Tap **Reply to the agent** and type.
 3. Tap **Send**.
 
-A line under the box says where the text goes. To stop a reply that still waits, tap **Take back**.
+A line under the box says where the text goes. With no agent running, Sindri can wake the card's agent or start one with your text. A reply that waits says since when. To stop it, tap **Take back**.
 
 If the last reply's fate is not known, tap **Release**, then **Yes, release**. Look at the agent's terminal first.
 
 ## Watch and type in a terminal
 
-1. Tap **Wall**. It shows your running sessions.
+1. Tap **Wall**. It shows your running sessions. A line over a waiting session says what it waits for, such as **Approve Bash? · shop**.
 2. Tap a session's name at the top, or swipe left or right.
 3. Tap **Type** to bring up the keyboard.
 4. Use **Esc**, **Tab**, **Ctrl**, the arrows and **Paste** above the keyboard.
@@ -48,8 +54,6 @@ If the last reply's fate is not known, tap **Release**, then **Yes, release**. L
 A paste of more than one line asks you first. Tap **Paste** to send it.
 
 The terminal keeps its size on the computer until you tap **Fit to phone**. Swipe down to read older lines.
-
-On a card, **Open terminal** opens the terminal of its agent.
 
 ## Start an agent
 
@@ -66,7 +70,7 @@ On a card, **Open terminal** opens the terminal of its agent.
 From the wall:
 
 1. Tap **Wall**.
-2. Tap the speech bubble next to a session's name.
+2. Tap the speech bubble next to the name of a Claude or Codex session.
 3. Type in **Message the agent** and tap **Send**.
 
 With the Mate:
@@ -77,15 +81,34 @@ With the Mate:
 
 **Terminal** shows the terminal, and **Chat** goes back. Hold a message, then tap **Copy**, to copy it. A link to a pull request has its own button, such as **Open pull request 12**.
 
+If older messages can't be read, tap the note about it to try again.
+
 **Restart** replaces the Mate's session. What it is doing stops.
 
 ## See usage
 
-Tap **Usage**. It shows the limits of Claude and Codex, the time they reset and the agents that are out of usage.
+Tap **Usage**. It shows the limits of Claude and Codex, the time they reset and the agents that are out of usage. These are the team's agents and the sessions that Sindri started. A stopped session says since when. Times use your time zone and your 12 or 24 hour clock.
 
 ## Notifications
 
-The app sends no notifications. Open it to see what waits.
+The app can tell you when a question waits. It is off at first.
+
+1. Tap the computer's name, then **Computers** opens.
+2. Tap **Notifications**.
+3. Turn on the switch of a computer.
+4. Tap **Allow** if iOS asks.
+
+The notification says only how many questions wait. A question that you answer within 20 seconds sends nothing. Tap it to open **Needs You** on that computer.
+
+The builds so far don't have Apple's permission for notifications. A switch that you turn on then says **Apple gave this phone no address for notifications.** The computer also needs an Apple key: run `sindri doctor` there.
+
+| The row or the page says | Do this |
+|---|---|
+| **Tells this phone when a question waits** | Nothing. |
+| **Turned on at the next connect** or **Turned off at the next connect** | Connect to that computer. |
+| **Has no Apple key yet. See its Sindri settings.** | Run `sindri doctor` on the computer. |
+| **Its Sindri is too old for notifications. Update Sindri on it.** | Update Sindri on the computer. |
+| **iPhone blocks notifications for Sindri** | Tap **Open Settings** and allow them. |
 
 ## Lock with Face ID
 
@@ -112,8 +135,8 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 
 | It says | Do this |
 |---|---|
-| **Not connected.** | Tap **Retry**. |
-| `Lost the connection: asleep or off` | Do what the reason says. Then tap **Retry**. |
+| **Not connected.** | Tap **Try again**. |
+| `Lost the connection: asleep or off` | Do what the reason says. Then tap **Try again**. |
 | **No network on this phone** | Connect to Wi-Fi or mobile data. |
 | `Reconnecting to Studio Mac…` | Wait. |
 | `Reconnecting to Studio Mac: no answer yet`, or another reason | Tap **Try again**. |
@@ -130,9 +153,9 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 | **The computer didn't answer, so your reply may have arrived. Your text is still here. Sending the same text again never delivers it twice.** | Tap **Send** again. |
 | **Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.** | Tap **Send** again if the new agent may have the text. |
 | **View only. Type into this one on the computer.** | Type on the computer. |
-| **This session ended.** | Tap **Retry**. If it stays, start a new agent. |
-| **The computer has too many terminals open. Close one there.** | Close a terminal on the computer. Then tap **Retry**. |
-| **Remote access is off on the computer.** | Turn it on in Sindri on the computer. Then tap **Retry**. |
+| **This session ended.** | Tap **Try again**. If it stays, start a new agent. |
+| **The computer has too many terminals open. Close one there.** | Close a terminal on the computer. Then tap **Try again**. |
+| **Remote access is off on the computer.** | Turn it on in Sindri on the computer. Then tap **Try again**. |
 | **This phone's access ended. Pair it again on the computer.** | Pair the phone again. |
 | **The chat comes when the agent has started** | Wait. |
 | **This session has no chat. Use its terminal.** | Use the terminal below the sentence. |
@@ -142,6 +165,9 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 | **May not have arrived. Look in the terminal.** | Read the Mate's terminal before you send again. |
 | **Commands that start with / or ! only work in the terminal.** | Type the command in the terminal. |
 | **Couldn't load older messages. Scroll up to try again.** | Scroll up again. |
+| **Can't reach Studio Mac. Tap it to try again.** | Tap the computer in the list. |
+| **A question waits on Studio Mac. Opening it drops the text you haven't sent on** another computer. | Send your text first. Then tap the computer. |
+| **That notification is from Studio Mac. It wasn't opened because this page is open.** | Finish the page. Then tap **Needs You**. |
 | **Not sure it started.** | Look on the computer. Then tap **Check again**. |
 | **It may still be starting.** | Wait. Then tap **Check again**. |
 | **The computer couldn't start it. Check tmux and the repo there, then try again.** | Check both on the computer. |
@@ -150,9 +176,8 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 
 ## What the phone can't do
 
-- Send a notification.
 - Make a board or a card.
-- Change Sindri's settings. You can change only the lock and the list of computers.
+- Change Sindri's settings. You can change only the lock, notifications and the list of computers.
 - Type into a session that says **View only**.
 - Send a message that starts with `/`, `!` or `?` from a chat.
 - Scroll a program that fills the whole terminal screen.
