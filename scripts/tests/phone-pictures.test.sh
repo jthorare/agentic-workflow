@@ -17,6 +17,9 @@ cat > "$HOME/.agentic-workflow/bin-r1b/heavy" <<'STUB'
 printf '%s\n' "$*" "frames=$AW_UI_FRAMES only=$AW_PHONE_PICTURES_ONLY text=$AW_PHONE_PICTURES_TEXT" > "$CALLS"
 [ "${DRAW:-yes}" = fail ] && exit 8
 [ "${DRAW:-yes}" = none ] && exit 0
+[ "${DRAW:-yes}" = nomatch ] && { echo "  no screen's name holds '$AW_PHONE_PICTURES_ONLY'"; exit 2; }
+# one screen lacks its closed light picture, and the run fails
+[ "${DRAW:-yes}" = some ] && { echo png > "$AW_PHONE_PICTURES/6-home__open-dark.png"; exit 2; }
 for name in 6-home 5.1-wrong-password; do
   for kind in closed-light closed-dark open-light open-dark; do echo png > "$AW_PHONE_PICTURES/${name}__$kind.png"; done
 done
@@ -56,5 +59,13 @@ check "says count and size" grep -Eq "8 pictures, [0-9.]+ MB" "$tmp/log"
 
 DRAW=fail exits "a failed run" 1 "$tmp/b"
 DRAW=none exits "a run that drew nothing" 1 "$tmp/c"
+
+DRAW=some exits "a run that drew some" 1 "$tmp/d"
+check "writes the page from what there is" grep -q 'src="6-home__open-dark.png"' "$tmp/d/index.html"
+check "says the page holds the rest" grep -q "The page holds the rest" "$tmp/log"
+DRAW=nomatch exits "a name part no screen has" 1 "$tmp/e" --only nothing
+check "says so" grep -q "phone-pictures: no screen's name holds 'nothing'" "$tmp/log"
+check "does not say to build again" [ "$(grep -c 'build again' "$tmp/log")" = 0 ]
+check "says when the build was made" grep -Eq "drawing from the build of 2[0-9]{3}-[0-9]{2}-[0-9]{2}" "$tmp/log"
 
 exit "$failed"

@@ -31,7 +31,8 @@ if [ -e "$out" ] && { [ ! -d "$out" ] || [ -n "$(ls -A "$out")" ]; }; then
   echo "phone-pictures: $out is not an empty folder; name a new one" >&2
   exit 2
 fi
-if [ ! -f "$root/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/debug/Aw.Sindri.Ui.Phone.Tests.dll" ]; then
+dll="$root/artifacts/bin/Aw.Sindri.Ui.Phone.Tests/debug/Aw.Sindri.Ui.Phone.Tests.dll"
+if [ ! -f "$dll" ]; then
   echo "phone-pictures: the phone tests are not built: heavy --light dotnet build tests/Aw.Sindri.Ui.Phone.Tests" >&2
   exit 2
 fi
@@ -43,20 +44,31 @@ if [ "$free" -lt 2097152 ]; then
   exit 3
 fi
 
+# why: an old build draws old screens
+echo "phone-pictures: drawing from the build of $(date -r "$dll" '+%Y-%m-%d %H:%M')"
+
 heavy=("$HOME/.agentic-workflow/bin-r1b/heavy")
 [ -x "${heavy[0]}" ] || heavy=(bash "$root/scripts/heavy.sh")
 mkdir -p "$out"
-if ! (cd "$root" && AW_UI_FRAMES=1 AW_PHONE_PICTURES="$out" AW_PHONE_PICTURES_ONLY="$only" AW_PHONE_PICTURES_TEXT="$text" \
+log=$(mktemp "${TMPDIR:-/tmp}/phone-pictures.XXXXXX")
+trap 'rm -f "$log"' EXIT
+failed=""
+(cd "$root" && AW_UI_FRAMES=1 AW_PHONE_PICTURES="$out" AW_PHONE_PICTURES_ONLY="$only" AW_PHONE_PICTURES_TEXT="$text" \
     "${heavy[@]}" --light dotnet test --project tests/Aw.Sindri.Ui.Phone.Tests --no-build \
-    --filter-class Aw.Sindri.Ui.Phone.Tests.Views.PhonePicturesTests); then
-  echo "phone-pictures: the drawing failed (a test build older than this script has nothing to run: build again)" >&2
+    --filter-class Aw.Sindri.Ui.Phone.Tests.Views.PhonePicturesTests) 2>&1 | tee "$log" || failed=yes
+if [ -n "$failed" ] && grep -q "no screen's name holds" "$log"; then
+  echo "phone-pictures: no screen's name holds '$only'" >&2
   exit 1
 fi
 
 shopt -s nullglob
 pictures=("$out"/*.png)
 if [ ${#pictures[@]} -eq 0 ]; then
-  echo "phone-pictures: no picture was drawn" >&2
+  if [ -n "$failed" ]; then
+    echo "phone-pictures: the drawing failed (a test build older than this script has nothing to run: build again)" >&2
+  else
+    echo "phone-pictures: no picture was drawn" >&2
+  fi
   exit 1
 fi
 
@@ -74,8 +86,7 @@ img { display: block; max-width: 100%; height: auto; }
 figcaption { font-size: 12px; }
 </style>
 HTML
-  for first in "$out"/*__closed-light.png; do
-    name=$(basename "$first" __closed-light.png)
+  for name in $(printf '%s\n' "${pictures[@]##*/}" | sed 's/__[a-z-]*\.png$//' | LC_ALL=C sort -u); do
     printf '<section>\n<h2>%s</h2>\n' "$name"
     for kind in closed-light closed-dark open-light open-dark; do
       file="${name}__$kind.png"
@@ -87,3 +98,7 @@ HTML
 } > "$out/index.html"
 
 echo "phone-pictures: ${#pictures[@]} pictures, $(du -sk "$out" | awk '{ printf "%.1f", $1 / 1024 }') MB: $out/index.html"
+if [ -n "$failed" ]; then
+  echo "phone-pictures: some pictures were not drawn; the failure above names them. The page holds the rest." >&2
+  exit 1
+fi

@@ -33,15 +33,24 @@ public sealed class PhonePicturesTests
         var text = Environment.GetEnvironmentVariable("AW_PHONE_PICTURES_TEXT") is { Length: > 0 } size ? double.Parse(size, CultureInfo.InvariantCulture) : 1;
         var names = PhoneFixtures.Names.Where(n => n.Contains(only, StringComparison.OrdinalIgnoreCase)).ToList();
         Assert.True(names.Count > 0, $"no screen's name holds '{only}'");
+        // why: a name is put into a file name and into the script's page as it is
+        var odd = names.Where(static n => !n.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-')).ToList();
+        Assert.True(odd.Count == 0, $"a screen's name holds other than letters, digits, '.' and '-': {string.Join(", ", odd)}");
 
         _ = Directory.CreateDirectory(folder);
+        var failed = new List<string>();
         foreach (var name in names)
         {
-            await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhonePicturesTests).Assembly).Dispatch(() => Draw(name, folder, text), TestContext.Current.CancellationToken);
+            await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhonePicturesTests).Assembly).Dispatch(() => Draw(name, folder, text, failed), TestContext.Current.CancellationToken);
+        }
+
+        if (failed.Count > 0)
+        {
+            Assert.Fail($"{failed.Count} pictures were not drawn:\n{string.Join('\n', failed)}");
         }
     }
 
-    private static void Draw(string name, string folder, double text)
+    private static void Draw(string name, string folder, double text, List<string> failed)
     {
         // why: the session's app is PhoneApp, set by TestAppBuilder
         var resources = Application.Current!.Resources;
@@ -52,7 +61,15 @@ public sealed class PhonePicturesTests
             {
                 foreach (var (look, theme) in _looks)
                 {
-                    Save(name, size, theme, Path.Combine(folder, $"{name}__{pose}-{look}.png"));
+                    // why: one screen that throws must not stop the others, and it has to be named
+                    try
+                    {
+                        Save(name, size, theme, Path.Combine(folder, $"{name}__{pose}-{look}.png"));
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException)
+                    {
+                        failed.Add($"{name} {pose}-{look}: {e.Message}");
+                    }
                 }
             }
         }
@@ -67,16 +84,19 @@ public sealed class PhonePicturesTests
         var view = new PhoneView();
         view.Slot.Content = PhoneFixtures.Make(name);
         var window = new Window { Width = size.Width, Height = size.Height, Content = view, RequestedThemeVariant = theme };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        Settle();
-        using (var frame = window.CaptureRenderedFrame())
+        try
         {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Settle();
+            using var frame = window.CaptureRenderedFrame();
             Assert.NotNull(frame);
             frame.Save(file, new PngBitmapEncoderOptions());
         }
-
-        window.Close();
+        finally
+        {
+            window.Close();
+        }
     }
 
     // why: as in ScreenTests, a picture taken at once has a chevron mid-turn
