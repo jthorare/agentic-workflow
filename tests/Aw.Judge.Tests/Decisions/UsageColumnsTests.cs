@@ -100,7 +100,18 @@ public sealed class UsageColumnsTests : IDisposable
         Assert.True(found.IsSuccess);
         Assert.Null(found.Value.Usage);
         Assert.Null(found.Value.HookCall);
-        Assert.Equal(7, migrations.Count);
+        // why: the seventh migration, the one Take(6) left out, is the usage columns
+        string[] expected =
+        [
+            "judge",
+            "approved_at",
+            "prompt_sort",
+            "eval_labels",
+            "decision_reasons",
+            "decision_sent_images",
+            "decision_usage",
+        ];
+        Assert.Equal(expected, migrations.Select(static m => m.Name), StringComparer.Ordinal);
     }
 
     public void Dispose() => _state.Dispose();

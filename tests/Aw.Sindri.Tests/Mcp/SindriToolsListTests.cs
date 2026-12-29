@@ -72,7 +72,7 @@ public sealed class SindriToolsListTests(PlainMcpHost plain) : IClassFixture<Pla
 
         var tools = (await mcp.Client.ListToolsAsync(cancellationToken: ct)).Where(t => t.Name.StartsWith("sindri_", StringComparison.Ordinal)).ToList();
 
-        Assert.Equal(11, tools.Count);
+        Assert.Equal(_expected.Where(static n => n.StartsWith("sindri_", StringComparison.Ordinal)), tools.Select(static t => t.Name), StringComparer.Ordinal);
         Assert.All(tools.Where(t => t.Name is not ("sindri_request" or "sindri_handoff" or "sindri_todo")), t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint, t.Name));
         var request = tools.Single(t => t.Name == "sindri_request").ProtocolTool.Annotations!;
         Assert.False(request.ReadOnlyHint);

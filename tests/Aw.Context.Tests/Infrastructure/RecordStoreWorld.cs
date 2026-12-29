@@ -44,6 +44,22 @@ internal sealed class RecordStoreWorld : IDisposable
         return (long)command.ExecuteScalar()!;
     }
 
+    /// <summary>The first column of every row of a query.</summary>
+    public IReadOnlyList<string> Texts(string sql)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        using var reader = command.ExecuteReader();
+        var texts = new List<string>();
+        while (reader.Read())
+        {
+            texts.Add(reader.GetString(0));
+        }
+
+        return texts;
+    }
+
     public void Dispose() => _home.Dispose();
 
     private SqliteConnection Open()
