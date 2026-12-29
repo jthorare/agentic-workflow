@@ -43,6 +43,10 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CardFile { get; init; }
 
+    /// <summary>The brief of the card's column (issue 6858), which the prompt hook adds to the first message, or null. Redacted.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ColumnBrief { get; init; }
+
     /// <summary>The request ids of the card's messages <see cref="Say"/> holds: delivered once this launch has started. Null for any other open.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Carries { get; init; }

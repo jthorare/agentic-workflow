@@ -199,6 +199,24 @@ public sealed class BoardCardStartTests
         Assert.NotEqual(_server.Woken[0].RequestId, _server.Woken[1].RequestId, StringComparer.Ordinal);
     }
 
+    // the card had two agents before; its seat was not read yet at the press, so their number says nothing about this start
+    [Fact]
+    public async Task A_press_before_the_seat_was_read_keeps_its_request_when_older_agents_show()
+    {
+        _server.CardReplies = new CardReplyDetailView();   // no seat in it: not read
+        var (hub, card) = await Selected();
+        using var owned = hub;
+        Answer(SindriUiErrors.BadStatus.With("/sindri/agents/wake answered 502"));
+        await card.Start(Token);
+        _server.CardReplies = new CardReplyDetailView(Agent: new CardAgentSeatView(Generation: 2, Occupant: "none", State: "none", Route: "wake"));
+        await hub.LoadReplies(Token);
+        _server.Wake = null;
+
+        await card.Start(Token);
+
+        Assert.Equal(_server.Woken[0].RequestId, _server.Woken[1].RequestId);
+    }
+
     [Fact]
     public async Task A_press_after_a_release_asks_anew()
     {

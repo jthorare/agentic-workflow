@@ -32,6 +32,9 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
     /// <summary>The agent the person chose, or null.</summary>
     internal string? Agent { get; init; }
 
+    /// <summary>The seat's number the caller saw, or null.</summary>
+    internal long? Seat { get; init; }
+
     /// <summary>The repo the caller named for a card that has none, or null.</summary>
     internal string? Repo { get; init; }
 
@@ -50,12 +53,6 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return SindriErrors.WakeNotBuilt.With(later + " is not built yet; nothing was sent or started");
         }
 
-        // why: no seat row is written yet, so the seat's number is 0 for every card
-        if (request is { Provider: not null, ExpectSeat: not 0 })
-        {
-            return SindriErrors.WakeSeatChanged.With("The card's seat changed since you looked; nothing was sent (fix: read the card again)");
-        }
-
         var source = speaker.Source(request.Source);
         var line = Typed(source, speaker, request.Text ?? string.Empty);
         if (!BoardCardId.TryFrom(request.Card?.Trim() ?? string.Empty, out var card))
@@ -63,7 +60,7 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return SindriErrors.InvalidInput.With("that is not a card id (sindri board show <board> --json lists a board's cards)");
         }
 
-        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Agent = request.Provider, Repo = request.Repo, Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
+        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Agent = request.Provider, Seat = request.ExpectSeat, Repo = request.Repo, Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
     }
 
     /// <summary>True for 'now' and 'interrupt', which only a person may ask for.</summary>

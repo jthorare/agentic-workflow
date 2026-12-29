@@ -130,6 +130,8 @@ public sealed class AskMateRoutesTests
 
         public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public ValueTask<Result<long>> Number(BoardCardDetail card, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();

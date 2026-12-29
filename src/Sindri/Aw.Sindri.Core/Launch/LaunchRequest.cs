@@ -61,6 +61,10 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public string? Instructions { get; init; }
 
+    /// <summary>The brief of the card's column, which the prompt hook adds to the first message, or null. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ColumnBrief { get; init; }
+
     /// <summary>True when an attended launch on tmux opens no viewer window, because the card that asked for it shows the terminal. Another host still opens its viewer. Everything else an attended launch gets, it still gets. Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool NoViewer { get; init; }

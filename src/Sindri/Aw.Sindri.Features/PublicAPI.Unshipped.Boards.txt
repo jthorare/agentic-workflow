@@ -346,3 +346,7 @@ static Aw.Sindri.Features.Boards.FinishColumnSkillRequest.operator !=(Aw.Sindri.
 static Aw.Sindri.Features.Boards.FinishColumnSkillRequest.operator ==(Aw.Sindri.Features.Boards.FinishColumnSkillRequest? left, Aw.Sindri.Features.Boards.FinishColumnSkillRequest? right) -> bool
 static Aw.Sindri.Features.Boards.FinishColumnSkillResponse.operator !=(Aw.Sindri.Features.Boards.FinishColumnSkillResponse? left, Aw.Sindri.Features.Boards.FinishColumnSkillResponse? right) -> bool
 static Aw.Sindri.Features.Boards.FinishColumnSkillResponse.operator ==(Aw.Sindri.Features.Boards.FinishColumnSkillResponse? left, Aw.Sindri.Features.Boards.FinishColumnSkillResponse? right) -> bool
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Guidance.get -> string?
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Guidance.init -> void
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Workflows.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.ColumnWorkflow!>?
+Aw.Sindri.Features.Boards.GetBoardCardResponse.Workflows.init -> void

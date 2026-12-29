@@ -94,7 +94,7 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         var resume = ResumeFor(request, ended, path);
         return resume.IsError
             ? resume.Error
-            : new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { Opening = Opening(request), CardFile = request.CardFile, Instructions = Instructions(request), NoViewer = request.NoViewer };
+            : new LaunchRequest(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, resume.Value.Folder, Step: null, Run: null, resume.Value.Session) { Opening = Opening(request), CardFile = request.CardFile, ColumnBrief = request.ColumnBrief, Instructions = Instructions(request), NoViewer = request.NoViewer };
     }
 
     private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;

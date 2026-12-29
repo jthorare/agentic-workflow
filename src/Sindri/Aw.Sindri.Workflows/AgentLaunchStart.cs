@@ -14,7 +14,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="diff">Reads the start commit.</param>
 /// <param name="ended">Answers for a launch whose session already ended, so a retry starts no second agent.</param>
 /// <param name="files">Notes a node launch's agent and worktree for the watches.</param>
-/// <param name="picker">Picks the model for graph node launches when 'workflow.agent.pick' is on; null skips model picking.</param>
+/// <param name="picker">Picks the model for graph node launches when 'workflow.agent.pick' is on, and checks one the step names; null skips both.</param>
 /// <param name="standing">Adds the owner's standing instructions to a node launch's brief; null adds none.</param>
 internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchRecorder recorder, IRunDiff diff, AgentLaunchEnded ended, ModelPicker? picker = null, ILaunchFiles? files = null, IStandingInstructions? standing = null)
 {
@@ -116,7 +116,7 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
 
     private async Task<(LaunchRequest Request, AgentLaunched? Failure)> PickModel(LaunchRequest request, CancellationToken cancellationToken)
     {
-        if (picker is null || request.Node is null || request.Mode == LaunchMode.Resume || request.Step is not { Model: null } step)
+        if (picker is null || request.Node is null || request.Mode == LaunchMode.Resume || request.Step is not { } step)
         {
             return (request, null);
         }
