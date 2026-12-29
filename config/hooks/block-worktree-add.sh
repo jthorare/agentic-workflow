@@ -155,7 +155,11 @@ fi
 # emitting "<git|clove><TAB><effective target dir>" per match.
 # Every awk here runs in the C locale: it reads the command byte by byte, and the macOS awk stops on half a UTF-8
 # character. All the characters it looks for are ASCII, and every other byte passes through unchanged.
-FLAT=$(printf '%s\n' "$COMMAND" | LC_ALL=C awk '
+# read_command <0|1>: the command with heredoc bodies dropped and quotes taken off. With 1 it also drops comments, reads
+# a `<<` in `((` as a shift, takes a heredoc word up to the next space or operator, and joins a line that ends in a
+# backslash. Both readings are judged: this reader is no shell, so the second one only ever adds a deny.
+read_command() {
+  printf '%s\n' "$COMMAND" | LC_ALL=C awk -v bash="$1" '
 BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; open = 0; cont = 0; inword = 0; pend = "" }
 # One pass over an array of the line, printed as it is read: substr in a loop and out = out c each cost the length of
 # the line, so their total grew with its square.
@@ -178,7 +182,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
       i++; continue
     }
     if (st == "d") {
-      if (c == "\\") { if (i == n) cont = 1; else printf "%s", ch[i + 1]; i += 2; continue }
+      if (c == "\\") { if (bash && i == n) cont = 1; else printf "%s", ch[i + 1]; i += 2; continue }
       if (c == dquote) st = "n"
       else if (c ~ /[;&|()]/) printf " "
       else printf "%s", c
@@ -186,15 +190,15 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
     }
     # A `#` that starts a word starts a comment: the rest of the line is dropped, so a quote or a `<<` in it means
     # nothing. A `#` behind an escaped space, or behind a word that a backslash continues from the line above, is text.
-    if (c == "#" && !ar && (i == 1 ? !(joined && inword) : ch[i - 1] ~ /[ \t;&|()]/ && esc != i - 1)) break
+    if (bash && c == "#" && !ar && (i == 1 ? !(joined && inword) : ch[i - 1] ~ /[ \t;&|()]/ && esc != i - 1)) break
     if (c == "\\") {
       # At the end of a line, the backslash and the newline go away, as bash reads them.
-      if (i == n) { cont = 1; inword = (i == 1) ? joined && inword : ch[i - 1] !~ /[ \t;&|()]/ || esc == i - 1; break }
+      if (bash && i == n) { cont = 1; inword = (i == 1) ? joined && inword : ch[i - 1] !~ /[ \t;&|()]/ || esc == i - 1; break }
       esc = i + 1; printf "%s%s", c, ch[i + 1]; i += 2; continue
     }
     if (ar && c == "(") ar++
     else if (ar && c == ")") { if (--ar < 2) ar = 0 }
-    else if (!ar && c == "(" && ch[i + 1] == "(") { ar = 2; printf "(("; i += 2; continue }
+    else if (bash && !ar && c == "(" && ch[i + 1] == "(") { ar = 2; printf "(("; i += 2; continue }
     if (c == sq) { st = "s"; i++; continue }
     if (c == dquote) { st = "d"; i++; continue }
     if (c == "<" && ch[i + 1] == "<") {
@@ -208,7 +212,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
       if (!ar && ch[j] ~ /^[A-Za-z_]$/) {
         # The end word runs to the next space, quote or operator: `END-X` is one word.
         pend = ""
-        while (j <= n && ch[j] !~ /[ \t;&|()<>\047"\\`]/) pend = pend ch[j++]
+        while (j <= n && (bash ? ch[j] !~ /[ \t;&|()<>\047"\\`]/ : ch[j] ~ /^[A-Za-z0-9_]$/)) pend = pend ch[j++]
         hdtab = tab
       }
       printf "<<"; i += 2; continue
@@ -221,9 +225,12 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
   printf "\n"; open = 0
   if (pend != "") { hd = pend; pend = ""; st = "h" }
 }
-END { if (open) printf "\n" }')
+END { if (open) printf "\n" }'
+}
 
-TARGETS=$(printf '%s\n' "$FLAT" | LC_ALL=C awk '
+# targets <a reading>: one line per worktree add or clove new in it.
+targets() {
+  printf '%s\n' "$1" | LC_ALL=C awk '
 BEGIN { cur_dir = "." }
 # Each folder is printed once: the loop below starts a process per line, however many adds the command holds.
 function target(kind, d,   key) { key = kind "\t" d; if (key in printed) return; printed[key] = 1; print key }
@@ -298,7 +305,15 @@ function join_path(base, next_p) {
       target("git", dir)
     }
   }
-}')
+}'
+}
+
+# Each reading has its own `cd` chain, so each is judged apart; a line found by both is judged once.
+PLAIN=$(read_command 0)
+FLAT=$(read_command 1)
+PLAIN_TARGETS=$(targets "$PLAIN")
+FLAT_TARGETS=$(targets "$FLAT")
+TARGETS=$(printf '%s\n%s\n' "$PLAIN_TARGETS" "$FLAT_TARGETS" | awk '$0 != "" && !seen[$0]++')
 
 [ -n "$TARGETS" ] || exit 0
 
