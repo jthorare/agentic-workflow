@@ -30,9 +30,9 @@ internal sealed partial class ChatTalk
     {
         foreach (var message in messages)
         {
-            if ((after is not { } last || message.Seq > last) && !Is(message.From, "you"))
+            if ((after is not { } last || message.Seq > last) && !Is(message.From, "you") && UntrustedText.Block(message.Text) is var text && !string.IsNullOrWhiteSpace(text))
             {
-                _news.Add(UntrustedText.Block(message.Text));
+                _news.Add(text);
             }
         }
     }

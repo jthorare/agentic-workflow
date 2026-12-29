@@ -90,6 +90,27 @@ public sealed partial class ChatAnnounceTests
         home.Drop();
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_terminal_opened_while_the_link_is_down_forgets_what_came(bool sheet) => OnUi(async () =>
+    {
+        var (home, window, session) = await Framed(sheet);
+        var model = sheet ? home.Sheet!.Model : home.Pages[0].Model;
+        var (terminal, back) = model is MateTab mate ? (mate.OpenTerminal, mate.Back) : (((SessionTab)model).OpenTerminal, ((SessionTab)model).Back);
+        home.Follow(LinkState.Reconnecting(1));
+        Arrive(session, "Done.", "Pushed.");
+
+        await terminal.Run();
+        await back.Run();
+        home.Follow(LinkState.Connected(7415));
+        Read(3);
+
+        Assert.Empty(_said);
+        window.Close();
+        home.Drop();
+    });
+
     // The Mate tab of a connected computer, or a session page over its tabs, with its view on the screen and its first read done.
     private async Task<(HomeViewModel Home, Window Window, FakeSession? Session)> Framed(bool sheet)
     {

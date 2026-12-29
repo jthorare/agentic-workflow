@@ -278,6 +278,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
     {
         Mate.WantsTerminal = _opened && !_behind;
         Chat.IsOff = !Mate.IsRunning;
+        if (!ShowsChat) { Chat.ForgetNews(); }   // why: the terminal covers it, also while no link is there to read
         Chat.Shown(_on && Mate.IsRunning && ShowsChat);
         Retell();
     }
