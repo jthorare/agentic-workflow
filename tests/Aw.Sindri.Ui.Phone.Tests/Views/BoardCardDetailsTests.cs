@@ -15,7 +15,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
-/// <summary>A card's priority, due date and labels on the phone, to read (issue 6105). An overdue date says so in words, and many labels stay few on the screen.</summary>
+/// <summary>A card's priority, due date, labels and notes on the phone, to read (issue 6105). An overdue date says so in words, and many labels stay few on the screen.</summary>
 [Trait("Lane", "integration")]
 public sealed class BoardCardDetailsTests : IDisposable
 {
@@ -203,6 +203,51 @@ public sealed class BoardCardDetailsTests : IDisposable
         Assert.Equal(orange, chip.Classes.Contains("warning"));
         window.Close();
     });
+
+    [Fact]
+    public Task The_saved_notes_are_there_to_read_line_by_line() => OnUi(async () =>
+    {
+        Card("To Do", ""","notes":"Keep the old column.\nAsk the report team first." """);
+
+        var window = await Open();
+
+        var texts = Texts(window);
+        Assert.Contains("Notes", texts, StringComparer.Ordinal);
+        Assert.Contains("Keep the old column.\nAsk the report team first.", texts, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(""","notes":"" """)]
+    [InlineData(""","notes":" \n\u200b " """)]
+    public Task No_saved_notes_add_nothing(string fields) => OnUi(async () =>
+    {
+        Card("To Do", fields);
+
+        var window = await Open();
+
+        Assert.DoesNotContain("Notes", Texts(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Notes_changed_on_the_computer_show_at_the_next_read() => OnUi(async () =>
+    {
+        Card("To Do", ""","notes":"Before" """);
+        var window = await Open();
+
+        Card("To Do", ""","notes":"After" """);
+        await _tab.Load();
+        Dispatcher.UIThread.RunJobs();
+
+        var texts = Texts(window);
+        Assert.Contains("After", texts, StringComparer.Ordinal);
+        Assert.DoesNotContain("Before", texts, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    private static List<string> Texts(Window window) => [.. window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text ?? string.Empty)];
 
     private static IEnumerable<string> Chips(Window window) => window.GetVisualDescendants().OfType<Border>()
         .Where(static b => b.IsEffectivelyVisible && b.Classes.Contains("chip"))
