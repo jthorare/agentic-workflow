@@ -100,6 +100,22 @@ internal sealed partial class PhoneWallViewModel
         return [.. _sessions.Skip(first).Take(_columns)];
     }
 
+    // why: a session that ends on screen stays where it was, so another one's terminal doesn't slide under the owner's finger
+    private List<SessionRowView> KeepingEnded(IReadOnlyList<SessionRowView> read)
+    {
+        var rows = read.ToList();
+        for (var i = 0; i < _sessions.Count; i++)
+        {
+            var old = _sessions[i];
+            if (_terminals.Exists(t => string.Equals(t.Ref, old.Ref, StringComparison.Ordinal)) && !rows.Exists(r => string.Equals(r.Ref, old.Ref, StringComparison.Ordinal)))
+            {
+                rows.Insert(Math.Min(i, rows.Count), old with { State = Ended });
+            }
+        }
+
+        return rows;
+    }
+
     // the pictures that have room, the picked one among them; a closed pane is never opened again here
     private List<SessionRowView> KeptShown()
     {

@@ -45,6 +45,18 @@ internal sealed partial class HomeRowsViewModel
         }
     }
 
+    // The rows first, so a group that comes in is filled. On a tab that holds rows, a group with no row is not listed.
+    // An empty tab keeps the Needs you head with its 0 (#3733 frame tab-messages-empty): the tab's one line sits under it.
+    private void ShowGroups(List<HomeRowItem> shown)
+    {
+        List<HomeRowItem> first = [.. shown.Where(static r => string.Equals(r.Row.Group, "needs-you", StringComparison.Ordinal))];
+        Patch.To(_needsYou.Rows, Split == HomeSplit.Minion ? [] : first, Held);
+        Patch.To(_minion.Rows, Split == HomeSplit.Minion ? first : [], Held);
+        Patch.To(_moving.Rows, MovingLines([.. shown.Where(static r => string.Equals(r.Row.Group, "moving", StringComparison.Ordinal))]), Held);
+        HomeRowGroup[] all = [_needsYou, _minion, _moving];
+        Patch.To(Groups, shown.Count == 0 ? [_needsYou] : [.. all.Where(static g => g.Rows.Count > 0)]);
+    }
+
     // Unfolding Moving for the person's sake is not their choice, so it is not remembered.
     private void UnfoldFirstMoving()
     {
