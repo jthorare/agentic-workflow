@@ -105,8 +105,11 @@ public sealed class BoardsMoveSaysTests : IDisposable
     [InlineData("other card")]
     [InlineData("other column")]
     [InlineData("other tab")]
+    [InlineData("left behind")]
     public async Task It_goes_and_no_read_brings_it_back(string how)
     {
+        // why: the pill shows only when the board counts a PR left behind
+        _sindri.On(Read, Board.Replace("\"leftBehind\":0", "\"leftBehind\":1", StringComparison.Ordinal));
         await OpenCard();
         var answer = _sindri.Hold(Post);
         var move = _tab.Cards[0].Moves[0].Open.Run();
@@ -145,6 +148,8 @@ public sealed class BoardsMoveSaysTests : IDisposable
                 break;
             case "other column":
                 return _tab.Columns[0].Open.Run();
+            case "left behind":
+                return _tab.LeftBehind!.Open.Run();
             default:
                 ((IPhoneTab)_tab).Shown(on: false);
                 break;
