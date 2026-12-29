@@ -154,6 +154,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
             (_readAt, _stale) = (_clock.GetUtcNow(), false);
             (_board, _picked, IsLoading, Problem) = (null, null, false, null);
             Show();
+            Drawn(generation);
             return;
         }
 
@@ -192,6 +193,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         (_board, Problem) = (read.Value.Board, null);
         var before = Shown;
         Show();
+        Drawn(generation);
         if (before is not null && ReferenceEquals(before, Shown))
         {
             ReadShown();

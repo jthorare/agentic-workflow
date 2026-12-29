@@ -47,6 +47,15 @@ internal static class CardLabels
     internal const string CopyLink = "Copy link";
     internal const string OnlyOnComputer = "This only opens on the computer, not on this phone.";
 
+    // why: the note stays over other cards and boards, so it names its own. The name is short: at the largest text a whole title would take the screen
+    internal static string NotMoved(string title, string why)
+    {
+        const int Longest = 24;
+        var seen = new StringInfo(title);
+        var name = seen.LengthInTextElements <= Longest ? title : seen.SubstringByTextElements(0, Longest - 1).TrimEnd() + "\u2026";
+        return $"\u201c{name}\u201d: {why}";
+    }
+
     internal const string StillMoving = "A card is still moving. Tap again in a moment.";
 
     internal const string Moving = "Moving…";
