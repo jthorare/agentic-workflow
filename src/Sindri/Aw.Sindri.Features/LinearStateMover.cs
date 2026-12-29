@@ -13,6 +13,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Features;
@@ -125,6 +126,17 @@ internal sealed class LinearStateMover(
         }
 
         var issue = stored.Value;
+        var autoMoveOff = await AutoMoveIsOff(run.Trigger, card, cancellationToken).ConfigureAwait(false);
+        if (autoMoveOff.IsError)
+        {
+            return autoMoveOff.Error;
+        }
+
+        if (autoMoveOff.Value)
+        {
+            return new LinearStateMoved(issue.Key, issue.State.Name, Moved: false, issue.State.Id);
+        }
+
         var states = await States(issue.Team.Key, cancellationToken).ConfigureAwait(false);
         if (states.IsError)
         {
@@ -138,6 +150,17 @@ internal sealed class LinearStateMover(
 
         var before = await LinearSeenStates.Before(runs, run, move, issue.Key, cancellationToken).ConfigureAwait(false);
         return before.IsError ? before.Error : await Send(issue.Key, before.Value ?? issue.State.Id, target, states.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<bool>> AutoMoveIsOff(string trigger, BoardCardRow card, CancellationToken cancellationToken)
+    {
+        if (views is null || !BoardSettleTrigger.SaysMerged(trigger, card, out _) || BoardSettleTrigger.StartedByOwner(trigger))
+        {
+            return false;
+        }
+
+        var board = await views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
+        return board.IsError ? board.Error : board.Value is { AutoMove: false };
     }
 
     private async ValueTask<Result<LinearStateMoved>> Send(string key, string opened, LinearStateOption target, IReadOnlyList<LinearStateOption> states, CancellationToken cancellationToken)
