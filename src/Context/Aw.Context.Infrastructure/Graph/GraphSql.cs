@@ -26,7 +26,7 @@ internal static class GraphSql
     public const string InsertOverride =
         "INSERT INTO map_override (id, action, target, label, other, who, at, rejection, link, undoes, payload) VALUES ($id, $action, $target, $label, $other, $who, $at, $rejection, $link, $undoes, $payload) ON CONFLICT (id) DO NOTHING";
 
-    public const string DeleteBuilding = "DELETE FROM map_version WHERE status = 'building'";
+    public const string DeleteBuilding = "DELETE FROM map_version WHERE status = 'building' AND key_version <> -1";
 
     public const string CountGraphTables = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'map_version'";
 
@@ -36,7 +36,21 @@ internal static class GraphSql
 
     public const string MakeCurrent = "UPDATE map_version SET status = 'current' WHERE id = $v AND status = 'building'";
 
-    public const string DeleteRetained = "DELETE FROM map_version WHERE id = $v AND status = 'retained'";
+    /// <summary>
+    /// The first write of a version's deletion: no read lists a 'building' version, so it is gone for every reader before its
+    /// rows go in batches. key_version -1 tells it from a build still being written, which a purge must leave alone (#7277).
+    /// </summary>
+    public const string Doom = "UPDATE map_version SET status = 'building', key_version = -1 WHERE id = $v AND status = 'retained'";
+
+    public const string SelectDoomed = "SELECT id FROM map_version WHERE status = 'building' AND key_version = -1 ORDER BY id";
+
+    /// <summary>A batch of a doomed version's edges; their evidence goes with them.</summary>
+    public const string DeleteDoomedEdges = "DELETE FROM edge WHERE id IN (SELECT id FROM edge WHERE map_version = $v LIMIT $n)";
+
+    /// <summary>A batch of a doomed version's nodes, once its edges are gone; their evidence, aliases and decisions go with them.</summary>
+    public const string DeleteDoomedNodes = "DELETE FROM node WHERE rowid IN (SELECT rowid FROM node WHERE map_version = $v LIMIT $n)";
+
+    public const string DeleteDoomed = "DELETE FROM map_version WHERE id = $v AND status = 'building' AND key_version = -1";
 
     public const string DeleteBuildingVersion = "DELETE FROM map_version WHERE id = $v AND status = 'building'";
 

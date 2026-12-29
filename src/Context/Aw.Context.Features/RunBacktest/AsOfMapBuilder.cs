@@ -153,22 +153,40 @@ internal sealed class AsOfMapBuilder(IRepoReader repos, IClusterSource clusters,
     /// <summary>What one as-of build reads from the profile: the extra recognizers and the cluster pass's limits.</summary>
     private sealed record Rules(RecognizerSet Recognizers, ClusterLimits Limits);
 
+    // Only a version the purge keeps counts, so a sample reads the same map before and after a purge. A purge can still take the
+    // chosen one between the two reads; it deletes a version whole, so one that is still listed afterwards was read whole.
     private async ValueTask<Result<GraphSnapshot>> Authored(CorpusSample sample, HashSet<string> tree, CancellationToken cancellationToken)
     {
         var versions = await store.Versions(cancellationToken).ConfigureAwait(false);
-        if (versions.IsError)
+        while (versions.IsSuccess)
         {
-            return versions.Error;
+            var newest = Readable(versions.Value, sample.CreatedAt);
+            if (newest is null)
+            {
+                return GraphSnapshot.Empty;
+            }
+
+            var graph = await store.Read(newest.Number, cancellationToken).ConfigureAwait(false);
+            if (graph.IsError)
+            {
+                return graph.Error;
+            }
+
+            versions = await store.Versions(cancellationToken).ConfigureAwait(false);
+            if (versions.IsSuccess && versions.Value.Any(v => v.Number == newest.Number))
+            {
+                return AsOfPruning.Existing(graph.Value, tree);
+            }
         }
 
-        var newest = versions.Value.Where(v => v.Status is MapVersionStatus.Current or MapVersionStatus.Retained && v.Created <= sample.CreatedAt).OrderByDescending(v => v.Number).FirstOrDefault();
-        if (newest is null)
-        {
-            return GraphSnapshot.Empty;
-        }
+        return versions.Error;
+    }
 
-        var graph = await store.Read(newest.Number, cancellationToken).ConfigureAwait(false);
-        return graph.IsError ? graph.Error : AsOfPruning.Existing(graph.Value, tree);
+    private MapVersion? Readable(IReadOnlyList<MapVersion> versions, DateTimeOffset asOf)
+    {
+        var excess = MapRetention.ExcessVersions(versions, clock.GetUtcNow()).ToHashSet();
+        return versions.Where(v => v.Status is MapVersionStatus.Current or MapVersionStatus.Retained && v.Created <= asOf && !excess.Contains(v.Number))
+            .OrderByDescending(v => v.Number).FirstOrDefault();
     }
 
     // The authored layer first: what a person put there wins over what the extractor found (BuildMapService.Join).

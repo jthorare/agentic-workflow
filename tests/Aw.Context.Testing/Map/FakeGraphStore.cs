@@ -21,6 +21,9 @@ public sealed class FakeGraphStore : IGraphStore, IProposalRuns
     /// <summary>Called after every snapshot read, with whether it was of the draft: a test's way to make another caller write between a service's read and its write.</summary>
     public Action<bool>? AfterSnapshot { get; set; }
 
+    /// <summary>Run once, before the next <see cref="Read"/>: a test's way to delete the version a reader just chose.</summary>
+    public Action? BeforeNextRead { get; set; }
+
     /// <summary>When set, every call fails with it (a store that can't open).</summary>
     public Error? Failure { get; set; }
 
@@ -60,7 +63,13 @@ public sealed class FakeGraphStore : IGraphStore, IProposalRuns
 
     /// <inheritdoc/>
     public ValueTask<Result<GraphSnapshot>> Read(int version, CancellationToken cancellationToken) =>
-        Done(() => Results.Success(_versions.Find(v => v.Version.Number == version).Graph ?? GraphSnapshot.Empty));
+        Done(() =>
+        {
+            var before = BeforeNextRead;
+            BeforeNextRead = null;
+            before?.Invoke();
+            return Results.Success(_versions.Find(v => v.Version.Number == version).Graph ?? GraphSnapshot.Empty);
+        });
 
     /// <inheritdoc/>
     public ValueTask<Result<MapSnapshot?>> Snapshot(bool draft, CancellationToken cancellationToken) => Done(() =>

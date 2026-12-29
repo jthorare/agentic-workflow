@@ -19,6 +19,15 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
 
     private readonly StampedCache<MapSnapshot> _snapshots = new();
 
+    /// <summary>The wait between two batches of a deletion, when other writers of the store get their turn.</summary>
+    internal TimeSpan DeletePause { get; init; } = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>How many edges or nodes one deletion transaction takes.</summary>
+    internal int DeleteBatch { get; init; } = 5000;
+
+    /// <summary>The log size at which a deletion stops for this run: the log only gets this large while a reader holds an old snapshot.</summary>
+    internal long DeleteLogLimit { get; init; } = 1L << 30;
+
     // The current, draft and retained snapshots of one stamp have the same override rows: a large log is loaded and held once (#5852).
     private readonly StampedCache<IReadOnlyList<MapOverride>> _overrides = new();
 
@@ -93,13 +102,13 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
     public async ValueTask<Result<int>> Delete(IReadOnlyList<int> versions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(versions);
-        if (versions.Count == 0 || !await HasGraph(cancellationToken).ConfigureAwait(false))
+        if (!await HasGraph(cancellationToken).ConfigureAwait(false))
         {
             return 0;
         }
 
         var open = await database.Writable(cancellationToken).ConfigureAwait(false);
-        return open.IsError ? open.Error : await new GraphWrites(open.Value, BatchSize).Delete(versions, cancellationToken).ConfigureAwait(false);
+        return open.IsError ? open.Error : await new GraphWrites(open.Value, BatchSize).Delete(versions, new DeletionPace(DeleteBatch, DeletePause, () => DeletionPace.Full(database, settings.DatabasePath + "-wal", DeleteLogLimit)), cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<bool> HasGraph(CancellationToken cancellationToken)
