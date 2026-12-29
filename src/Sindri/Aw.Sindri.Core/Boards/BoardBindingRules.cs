@@ -47,7 +47,7 @@ public static class BoardBindingRules
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(draft);
         var normalizedEvent = draft.Event?.Trim().ToLowerInvariant() ?? string.Empty;
-        if ((draft.HasSkills ? ValidateSkillsDraft(normalizedEvent, draft) : ValidateEvent(normalizedEvent, draft)) is { } badEvent)
+        if (((draft.HasSkills ? ValidateSkillsDraft(normalizedEvent, draft) : ValidateEvent(normalizedEvent, draft)) ?? ValidateLimit(normalizedEvent, draft)) is { } badEvent)
         {
             return badEvent;
         }
@@ -69,12 +69,7 @@ public static class BoardBindingRules
     /// <param name="transition">The card transition or explicit action.</param>
     /// <param name="workflowState">The live workflow record and active spec hash.</param>
     /// <returns>The dispatch decision.</returns>
-    public static BoardBindingDecision Evaluate(
-        BoardBindingRow binding,
-        BoardCardRow card,
-        BoardRow board,
-        BoardBindingTransition transition,
-        BoardBindingWorkflowState workflowState)
+    public static BoardBindingDecision Evaluate(BoardBindingRow binding, BoardCardRow card, BoardRow board, BoardBindingTransition transition, BoardBindingWorkflowState workflowState)
     {
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(card);
@@ -177,6 +172,11 @@ public static class BoardBindingRules
             ? SindriErrors.InvalidInput.With("a board binding must pin an approved workflow spec hash ('sha256:...')")
             : null;
     }
+
+    private static Error? ValidateLimit(string normalizedEvent, BoardBindingDraft draft) =>
+        draft.MaxAutoEntries is null || (draft.MaxAutoEntries is >= 1 and <= BoardAutoChain.MostEntries && string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal))
+            ? null
+            : SindriErrors.InvalidInput.With("maxAutoEntries is 1 to 5 and goes with the event 'enter': how many times a card may enter the column on its own before a person has to move it");
 
     private static Result<string?> ValidateDestination(BoardRow board, string matchedColumn, string normalizedEvent, string? outcomeDestination)
     {

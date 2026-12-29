@@ -81,7 +81,7 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
         }
 
         var finished = (run with { Launch = launch, Reported = Unrouted(detail.Card, request.Outcome) ? null : run.Reported })
-            .Finish(request.Skill.TrimStart('/'), request.Outcome, launch, entry.Value.Entry);
+            .Finish(request.Skill.TrimStart('/', '$'), request.Outcome, launch, entry.Value.Entry);
         return finished.IsError
             ? finished.Error
             : await AppendReport(detail, finished.Value, request.Note, cancellationToken).ConfigureAwait(false);
@@ -117,7 +117,7 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
         }
 
         var rule = rules.Value.FirstOrDefault(r => r is { Skills.Count: > 0, Paused: false, Disabled: false } && string.Equals(r.Column, card.Column, StringComparison.OrdinalIgnoreCase));
-        return rule is not null ? await Follow(outcome, rule, card, cancellationToken).ConfigureAwait(false)
+        return rule is not null ? await Follow(outcome, rule, rules.Value, card, cancellationToken).ConfigureAwait(false)
             : Kept(await Stay(outcome, Why(outcome.Report, rule), cancellationToken).ConfigureAwait(false));
     }
 
@@ -146,7 +146,7 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
             : await Stay(outcome, "The card is hands-off, so nothing follows.", cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<Step>> Follow(ColumnOutcome outcome, BoardBindingRow rule, BoardCardRow card, CancellationToken cancellationToken)
+    private async ValueTask<Result<Step>> Follow(ColumnOutcome outcome, BoardBindingRow rule, IReadOnlyList<BoardBindingRow> rules, BoardCardRow card, CancellationToken cancellationToken)
     {
         if (outcome is { Report: ColumnReport.Done, Run: var run } && run.Position < run.Skills.Count)
         {
@@ -154,7 +154,7 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
         }
 
         return ColumnOutcomes.Destination(rule, outcome.Report) is { } column
-            ? await Move(outcome, rule, (card, column), cancellationToken).ConfigureAwait(false)
+            ? await Move(outcome, rule, (card, column, BoardAutoChain.MaxEntries(rules, column)), cancellationToken).ConfigureAwait(false)
             : Kept(await Stay(outcome, Why(outcome.Report, rule), cancellationToken).ConfigureAwait(false));
     }
 
@@ -181,7 +181,7 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
         return entry.IsError ? entry.Error : entry.Value.Entry == outcome.Run.Entry;
     }
 
-    private async ValueTask<Result<Step>> Move(ColumnOutcome outcome, BoardBindingRow rule, (BoardCardRow Card, string Column) to, CancellationToken cancellationToken)
+    private async ValueTask<Result<Step>> Move(ColumnOutcome outcome, BoardBindingRow rule, (BoardCardRow Card, string Column, int MaxEntries) to, CancellationToken cancellationToken)
     {
         var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, to.Card.Id.Value, cancellationToken).ConfigureAwait(false);
         if (history.IsError)
@@ -189,9 +189,9 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
             return history.Error;
         }
 
-        if (BoardAutoChain.Stops(history.Value, to.Column, entered: false))
+        if (BoardAutoChain.Stops(history.Value, to.Column, entered: false, to.MaxEntries))
         {
-            return Kept(await Settle(outcome, new BoardBindingSettled(outcome.Card, Moved: false, BoardAutoMoveReasons.ChainStopped, to.Column), cancellationToken).ConfigureAwait(false));
+            return Kept(await Settle(outcome, new BoardBindingSettled(outcome.Card, Moved: false, BoardAutoMoveReasons.ChainStopped, to.Column) { Detail = BoardRunOutcomeRules.Times(to.MaxEntries) }, cancellationToken).ConfigureAwait(false));
         }
 
         var moved = await cards.Move(new BoardCardMoving(to.Card.Id, to.Column, to.Card.Version, Automated: true), cancellationToken).ConfigureAwait(false);

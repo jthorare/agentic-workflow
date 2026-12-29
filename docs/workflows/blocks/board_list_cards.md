@@ -23,7 +23,7 @@ Without `column` and `columns` the step reads every column. Upper and lower case
 - A card in a busy column counts as busy, also when its agent could not start. Look at the board when a schedule stops moving cards.
 - Removed and archived cards are not listed.
 
-This schedule keeps ten cards busy. Every five minutes it moves one card from `Backlog` to `Build` while fewer than ten are in `Build` or `Review`. Use the names of your board's columns.
+This schedule keeps ten cards busy. Every five minutes it moves one card from `Backlog` to `Build` while fewer than ten are in `Build` or `Review`. Use the names of your board's columns. You can also start from the built-in `board-auto-fill` starter template (`sindri wf create <slug> --template board-auto-fill`; see [Auto-fill a board](../board-auto-fill.md)).
 
 ```json
 {

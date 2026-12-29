@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Context.Core;
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 using ModelContextProtocol.Protocol;
@@ -65,7 +66,7 @@ internal static partial class BoardTools
 
     private static Result<SaveBoardBindingRequest> ReadSaveBinding(IDictionary<string, JsonElement>? arguments)
     {
-        var refused = McpArguments.Only(BindingSave, arguments, "board", "column", "event", "workflow", "actionName", "outcomeDestination", "id", "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains", "skills", "workflows", "outcomeRoutes");
+        var refused = McpArguments.Only(BindingSave, arguments, "board", "column", "event", "workflow", "actionName", "outcomeDestination", "id", "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains", "skills", "workflows", "outcomeRoutes", "maxAutoEntries");
         var board = McpArguments.RequiredString(BindingSave, arguments, "board", "brd_0123456789abcdef");
         var column = McpArguments.RequiredString(BindingSave, arguments, "column", "In Progress");
         var ev = McpArguments.RequiredString(BindingSave, arguments, "event", "enter");
@@ -79,13 +80,14 @@ internal static partial class BoardTools
         var outcome = McpArguments.OptionalString(BindingSave, arguments, "outcomeDestination");
         var id = McpArguments.OptionalString(BindingSave, arguments, "id");
         var routes = ReadOutcomeRoutes(arguments);
+        var limit = McpArguments.OptionalLong(BindingSave, arguments, "maxAutoEntries", min: 1, max: BoardAutoChain.MostEntries);
         var filter = ReadBindingFilter(arguments);
-        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow), McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter), McpArguments.Failed(skills), McpArguments.Failed(offered), McpArguments.Failed(routes)) is { } error)
+        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow), McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter), McpArguments.Failed(skills), McpArguments.Failed(offered), McpArguments.Failed(routes), McpArguments.Failed(limit)) is { } error)
         {
             return error;
         }
 
-        return new SaveBoardBindingRequest(board.Value, column.Value, ev.Value, workflow.Value, actionName.Value, filter.Value, InputMap: null, outcome.Value, id.Value, skills.Value, routes.Value) { Workflows = offered.Value };
+        return new SaveBoardBindingRequest(board.Value, column.Value, ev.Value, workflow.Value, actionName.Value, filter.Value, InputMap: null, outcome.Value, id.Value, skills.Value, (int?)limit.Value, routes.Value) { Workflows = offered.Value };
     }
 
     private static Result<BoardBindingFilter?> ReadBindingFilter(IDictionary<string, JsonElement>? arguments)

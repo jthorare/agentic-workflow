@@ -5,6 +5,7 @@ using Aw.Sindri.Core.CardTies;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
@@ -39,6 +40,14 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
         return busy.IsError ? busy.Error : new FirstPlace(item, repo.Value, existing is not null);
     }
 
+    /// <summary>The work item of an agent that is switched (issue 5696): the new one goes on with it, and nobody else may work there.</summary>
+    internal async ValueTask<Result<FirstPlace>> After(BoardCardDetail card, LaunchRow old, CancellationToken cancellationToken)
+    {
+        var repo = old.Repo is { } known ? known : await RepoOf(card, cancellationToken).ConfigureAwait(false);
+        var busy = repo.IsError ? repo.Error : await Busy(old.Item, cancellationToken, old.Id).ConfigureAwait(false);
+        return busy.IsError ? busy.Error : new FirstPlace(old.Item, repo.Value, Exists: true);
+    }
+
     /// <summary>The repo alone, with no look at who works there.</summary>
     /// <param name="card">The card.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
@@ -64,7 +73,7 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
     }
 
     // why: a session on the card's work item that the card does not link is an agent of the card all the same
-    private async ValueTask<Result<Unit>> Busy(ItemId item, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Busy(ItemId item, CancellationToken cancellationToken, LaunchId? past = null)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -73,7 +82,7 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
         }
 
         var ofItem = listed.Value.Where(l => l.Item == item).ToList();
-        return ofItem.Exists(l => l.Live || LaunchRules.InFlight(l, clock.GetUtcNow())) || opening.Unseen(item, ofItem) is not null
+        return ofItem.Exists(l => l.Id != past && (l.Live || LaunchRules.InFlight(l, clock.GetUtcNow()))) || opening.Unseen(item, ofItem) is not null
             ? SindriErrors.LaunchInProgress.With($"A session starts or works on {item.Value}, the card's work item, so no second agent starts beside it; nothing was sent (fix: write in that session)")
             : Unit.Value;
     }

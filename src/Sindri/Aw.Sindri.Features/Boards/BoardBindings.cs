@@ -152,7 +152,7 @@ internal sealed partial class BoardBindings(
         }
 
         r = r.Over(existing.Value);
-        if (await ClosedCircle(previewId, r.Board.Id, (r.Column, r.Event, r.Destinations), cancellationToken).ConfigureAwait(false) is { } circle)
+        if (await ClosedCircle(previewId, r.Board.Id, r.Draft, r.Destinations, cancellationToken).ConfigureAwait(false) is { } circle)
         {
             return new PreviewBoardBindingResponse(WouldDispatch: false, circle.Code, circle.Message, PinnedRevision: null, PinnedSpecHash: null, PinnedRepo: null, MappedInputs: null);
         }
@@ -164,6 +164,7 @@ internal sealed partial class BoardBindings(
         {
             Skills = r.Skills,
             OutcomeRoutes = r.OutcomeRoutes,
+            MaxAutoEntries = r.MaxAutoEntries,
             Guidance = r.Guidance,
             Workflows = r.Workflows,
         };
@@ -214,6 +215,7 @@ internal sealed partial class BoardBindings(
     {
         Skills = r.Skills,
         OutcomeRoutes = r.OutcomeRoutes,
+        MaxAutoEntries = r.MaxAutoEntries,
         Guidance = r.Guidance,
         Workflows = r.Workflows,
     };
@@ -237,6 +239,7 @@ internal sealed partial class BoardBindings(
     {
         Skills = saved.Skills,
         OutcomeRoutes = saved.OutcomeRoutes,
+        MaxAutoEntries = saved.MaxAutoEntries,
         Guidance = saved.Guidance,
         Workflows = saved.Workflows,
     };
@@ -251,13 +254,15 @@ internal sealed partial class BoardBindings(
         !string.IsNullOrWhiteSpace(request.Id) && BoardBindingId.TryFrom(request.Id.Trim(), out var parsed)
             ? parsed : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug?.Value ?? string.Empty, request.ActionName);
     private static string? NormalizedAction(string eventKind, string? actionName) => string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
-    private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills)
+    private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills, int? MaxAutoEntries)
     {
         internal IReadOnlyDictionary<string, string>? OutcomeRoutes { get; init; }
         public string? Guidance { get; init; }
         public IReadOnlyList<WorkflowSlug>? Workflows { get; init; }
         public BoardBindingFilter? Filter { get; init; }
         public long? Read { get; init; }
+
+        internal BoardBindingDraft Draft => new(Column, Event, ActionName: null, OutcomeDestination, SpecHash) { MaxAutoEntries = MaxAutoEntries };
 
         // why: a caller that doesn't know the routes, such as an older one, must not take them away; an empty map or dropping skills does
         internal ResolvedBinding Over(BoardBindingRow? before) =>

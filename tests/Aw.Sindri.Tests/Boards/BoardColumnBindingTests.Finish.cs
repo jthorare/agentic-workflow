@@ -18,14 +18,16 @@ public sealed partial class BoardColumnBindingTests
 
     private static readonly BoardColumnSkill[] _two = [new("rootCause"), new("review")];
 
-    [Fact, Trait("Lane", "unit")]
-    public async Task The_cards_agent_reports_once_and_the_card_says_so()
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/rootCause")]
+    [InlineData("$rootCause")]
+    public async Task The_cards_agent_reports_once_and_the_card_says_so(string typed)
     {
         var (rig, card) = await Sent(_two[0]);
         Assert.Equal("1 of 1: rootCause", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
         var agent = Finisher(rig, card, _agent);
 
-        var done = await agent(new FinishColumnSkillRequest("/rootCause", ColumnReport.Done));
+        var done = await agent(new FinishColumnSkillRequest(typed, ColumnReport.Done));
         await rig.CatchUp();
         var again = await agent(new FinishColumnSkillRequest("rootCause", ColumnReport.Blocked));
         var same = await agent(new FinishColumnSkillRequest("rootCause", ColumnReport.Done));

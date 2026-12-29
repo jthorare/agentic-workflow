@@ -98,10 +98,22 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
     // a line that was kept and not typed: dropped when the card or the rule moved on, else the line as the rule reads now
     private async ValueTask<Result<NewCardWake?>> Waiting(BoardCardDetail card, ColumnSkill skill, CardWake known, CancellationToken cancellationToken)
     {
-        var dropped = await lines.Dropped(card, known, cancellationToken).ConfigureAwait(false);
+        var carried = await live.Carried(known, cancellationToken).ConfigureAwait(false);
+        if (carried.IsError)
+        {
+            return carried.Error;
+        }
+
+        var dropped = await lines.Dropped(card, known, cancellationToken, carried.Value).ConfigureAwait(false);
         if (dropped.IsError || dropped.Value)
         {
             return dropped.IsError ? dropped.Error : Results.Success<NewCardWake?>(value: null);
+        }
+
+        // why: a carried line is already in the starting agent's opening message, so it is neither reworded nor dropped for the in-flight launch
+        if (carried.Value)
+        {
+            return New(card, skill, known.Request, (known.Hash, known.Payload));
         }
 
         var current = await lines.Current(card, known, cancellationToken).ConfigureAwait(false);

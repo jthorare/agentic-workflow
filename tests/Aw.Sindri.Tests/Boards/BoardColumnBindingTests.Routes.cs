@@ -100,6 +100,31 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Two_skill_columns_with_a_limit_of_three_go_round_three_times_and_then_stop()
+    {
+        var rig = await Rig.Start();
+        Saved(await rig.Bindings.Save(RouteRule(Review, "review", new Dictionary<string, string>(StringComparer.Ordinal) { ["findings"] = Addressing, ["clean"] = "Done" }, done: null) with { MaxAutoEntries = 3 }, Token));
+        Saved(await rig.Bindings.Save(RouteRule(Addressing, "addressReview", routes: null, done: Review) with { MaxAutoEntries = 3 }, Token));
+        await rig.CatchUp();
+        var card = (await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12")).Id;
+        await HumanMove(rig, card, Review);
+
+        for (var round = 0; round < 3; round++)
+        {
+            await Says(rig, card, ColumnReport.Findings);
+            await Says(rig, card, ColumnReport.Done);
+        }
+
+        await Says(rig, card, ColumnReport.Findings);
+
+        var shown = (await rig.Harness.Detail(card)).Card;
+        Assert.Equal((Review, BoardAutoMoveReasons.ChainStopped), (shown.Column, shown.AutoMove?.Reason));
+        Assert.Contains("3 times", shown.AutoMove?.Text, StringComparison.Ordinal);
+        Assert.Equal(7, rig.Columns.Sent.Count);
+        _ = Assert.Single(await NeedsYou(rig));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_hands_off_card_stays_and_a_paused_rule_moves_nothing()
     {
         var (rig, card) = await Routed(done: null, ("clean", Review));

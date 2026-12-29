@@ -63,7 +63,6 @@ public sealed class AgentAsksRowsTests
 
     [Theory]
     [InlineData(BoardAutoMoveReasons.OutcomeStays, true)]
-    [InlineData(BoardAutoMoveReasons.ChainStopped, true)]
     [InlineData(BoardAutoMoveReasons.MovedByPerson, false)]
     public async Task A_card_that_no_outcome_moves_on_asks_the_person_and_no_session(string reason, bool asks)
     {
@@ -75,6 +74,17 @@ public sealed class AgentAsksRowsTests
         Assert.Equal(asks ? ["agent-asks:crd-1"] : [], rows.Select(static r => r.Id.Value), StringComparer.Ordinal);
         Assert.Equal(asks ? "card/brd-1/crd-1" : null, rows.SingleOrDefault()?.Open.Route);
         Assert.Empty((await Query(caller: A.Caller().Session().InRepo("demo").Build())).Rows);
+    }
+
+    [Fact]
+    public async Task A_chain_stopped_card_keeps_its_one_folded_row_and_gains_no_second_live_row()
+    {
+        await Card("crd-1", "Print the delivery list");
+        await _views.Fold(EventTypes.BoardBindingSettled, new BoardBindingSettled(BoardCardId.From("crd-1"), Moved: false, BoardAutoMoveReasons.ChainStopped, "In Review"));
+
+        var row = Assert.Single((await Query()).Rows);
+
+        Assert.Equal(("card-stopped:crd-1", NeedsYouKind.CardStopped), (row.Id.Value, row.Kind));
     }
 
     [Fact]

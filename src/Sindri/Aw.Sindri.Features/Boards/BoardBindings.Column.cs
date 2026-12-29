@@ -25,7 +25,7 @@ internal sealed partial class BoardBindings
             return board.Error;
         }
 
-        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, SpecHash: null) { HasSkills = true });
+        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, SpecHash: null) { HasSkills = true, MaxAutoEntries = request.MaxAutoEntries });
         if (validated.IsError)
         {
             return validated.Error;
@@ -61,7 +61,7 @@ internal sealed partial class BoardBindings
             return SindriErrors.InvalidInput.With("outcomeDestination and outcomeRoutes need at least one skill on the column; nothing was saved");
         }
 
-        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, KeptDestination(request, at.Destination, before, skills), skills)
+        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, KeptDestination(request, at.Destination, before, skills), skills, request.MaxAutoEntries ?? KeptLimit(request, before))
         {
             OutcomeRoutes = skills.Count == 0 ? null : extras.Routes,
             Guidance = Guided(request.Guidance, stored),   // why: also of a removed rule, or an agent that may not write it could clear it by removing the rule
@@ -90,6 +90,9 @@ internal sealed partial class BoardBindings
 
     // why: a save of the skills replaces the rule's filter, as before; a save of the words or the list alone leaves it
     private static BoardBindingFilter? KeptFilter(SaveBoardBindingRequest request, BoardBindingRow? before) => request.Skills is null ? before?.Filter : null;
+
+    // why: same for maxAutoEntries — editing guidance or offered workflows alone leaves the column's limit
+    private static int? KeptLimit(SaveBoardBindingRequest request, BoardBindingRow? before) => request.Skills is null ? before?.MaxAutoEntries : null;
 
     private static Error? Unusable(SaveBoardBindingRequest request)
     {

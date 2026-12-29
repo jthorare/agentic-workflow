@@ -14,18 +14,18 @@ internal sealed partial class BoardBindings
     // a binding saved while it is paused or disabled is checked when it is switched back on
     private async ValueTask<Error?> ClosedBySaving(BoardBindingRow? existing, BoardBindingId id, ResolvedBinding r, CancellationToken cancellationToken) =>
         existing is null or { Paused: false, Disabled: false }
-            ? await ClosedCircle(id, r.Board.Id, (r.Column, r.Event, r.Destinations), cancellationToken).ConfigureAwait(false)
+            ? await ClosedCircle(id, r.Board.Id, r.Draft, r.Destinations, cancellationToken).ConfigureAwait(false)
             : null;
 
     private async ValueTask<Error?> ClosedBySwitchingOn(SetBoardBindingStateRequest request, BoardBindingRow current, CancellationToken cancellationToken) =>
         request is { Paused: false, Disabled: false } && (current.Paused || current.Disabled)
-            ? await ClosedCircle(current.Id, current.Board, (current.Column, current.Event, ColumnOutcomes.Destinations(current.OutcomeDestination, current.OutcomeRoutes)), cancellationToken).ConfigureAwait(false)
+            ? await ClosedCircle(current.Id, current.Board, new BoardBindingDraft(current.Column, current.Event, current.ActionName, current.OutcomeDestination, current.SpecHash) { MaxAutoEntries = current.MaxAutoEntries }, ColumnOutcomes.Destinations(current.OutcomeDestination, current.OutcomeRoutes), cancellationToken).ConfigureAwait(false)
             : null;
 
     // the refusal when the binding would close a circle of columns (issue 5567), or the read's own error; null when it may be saved or switched on
-    private async ValueTask<Error?> ClosedCircle(BoardBindingId id, BoardId board, (string Column, string Event, IReadOnlyList<string> Destinations) binding, CancellationToken cancellationToken)
+    private async ValueTask<Error?> ClosedCircle(BoardBindingId id, BoardId board, BoardBindingDraft binding, IReadOnlyList<string> destinations, CancellationToken cancellationToken)
     {
-        if (binding.Destinations.Count == 0)
+        if (destinations.Count == 0)
         {
             return null;
         }
@@ -36,8 +36,8 @@ internal sealed partial class BoardBindings
             return rows.Error;
         }
 
-        return binding.Destinations.Select(to => BoardBindingCircles.Find(rows.Value, id, binding.Column, binding.Event, to)).FirstOrDefault(static c => c is not null) is { } circle
-            ? SindriErrors.BoardBindingLoop.With($"with Auto-move a card would go round for ever: {string.Join(" -> ", circle)}. Pick another outcome column, or pause one of the other bindings of the circle")
+        return destinations.Select(to => BoardBindingCircles.Find(rows.Value, id, binding with { OutcomeDestination = to })).FirstOrDefault(static c => c is not null) is { } circle
+            ? SindriErrors.BoardBindingLoop.With($"with Auto-move a card would go round for ever: {string.Join(" -> ", circle)}. Pick another outcome column, pause one of the other bindings of the circle, or give each of its columns a maxAutoEntries of 2 to 5")
             : null;
     }
 
@@ -70,10 +70,10 @@ internal sealed partial class BoardBindings
             return pinned.Error;
         }
 
-        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, pinned.Value.SpecHash));
+        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, pinned.Value.SpecHash) { MaxAutoEntries = request.MaxAutoEntries });
         return validated.IsError
             ? validated.Error
-            : new ResolvedBinding(board.Value, slug, pinned.Value.Revision, pinned.Value.SpecHash, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination, Skills: null);
+            : new ResolvedBinding(board.Value, slug, pinned.Value.Revision, pinned.Value.SpecHash, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination, Skills: null, request.MaxAutoEntries);
     }
 
     private async ValueTask<Result<(int Revision, string SpecHash)>> ResolveActiveWorkflow(WorkflowSlug slug, CancellationToken cancellationToken)

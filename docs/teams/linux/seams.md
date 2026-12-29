@@ -37,7 +37,7 @@ Request:
 | `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. An agent session that writes `owner` or `phone` gets `SND-WAKE-012`. So does the home Mate: it arrives as `human:mate`, so the server also looks at `IsMate`. The home Mate can still write to a card's agent: with `source: mate` and `when` as `turnEnd`, its text goes in at the end of the turn or waits in the queue. |
 | `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `checks:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
 | `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. Built so far: only together with `provider`; alone it is `SND-WAKE-099`. |
-| `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. Built before L24: `provider` chooses the agent of a card that has no conversation, or whose conversation cannot be resumed (issue 6916). New values switch the agent on the seat; the same values are a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
+| `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. Built before L24: `provider` chooses the agent of a card that has no conversation, or whose conversation cannot be resumed (issue 6916). Another `provider` switches the card's own agent (issue 5696); the same one is a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
 | `when` | `turnEnd`, `now`, `interrupt` | Optional; `turnEnd` when left out. `now` types into the running turn. `interrupt` stops the turn, waits for the proof that it ended, then sends. The step stays the same running step: the stopped turn is not its end and not its failure. Only the owner and the paired phone may send the last two; the server looks at the caller, not at `source`. |
 | `repo` | a repo's name or `owner/name` | Optional. Used when neither the card (pull request, issue, branch) nor its board nor its work item names a repo, or when the one named there is not a repo added to Sindri. It must be a repo added to Sindri, else `SND-WAKE-017`. |
 | `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`, which takes the card. Without a card the file is for the home Mate. The agent gets their paths. An unknown id, or one of another card, is refused and nothing is sent. |
@@ -81,7 +81,7 @@ What the server does, in this order, under the card's lock (`CardAutomationGate`
 6. The run waits with no agent (an `ask_owner` question, a PR wait): the card's Mate gets it. The question stays open. For `pr-event`, a PR wait that waits on this same event keeps it, and the answer is `queued` with the run's id.
 7. Nothing runs: the card's Mate takes it. It resumes the Mate's own conversation (`resumed`); without one, the last step agent's conversation on the card's saved branch (`resumed`); without that, it starts new with the branch, the PR and the last step's end (`started`).
 
-**A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds three refusals, `SND-WAKE-009`, `SND-WAKE-010` and `SND-WAKE-015`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. linux, work and mac agreed on 23 December.
+**A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds three refusals, `SND-WAKE-009`, `SND-WAKE-010` and `SND-WAKE-015`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. Built so far: `provider` for the card's own agent, alive or ended (issue 5696). Sindri checks everything first, then stops the old agent, then starts the new one in the same worktree and branch, and cleans nothing. A stop that is not confirmed starts nothing. A working agent, one that asks, one with unsent text or a waiting message refuses with `SND-WAKE-020`. A background command refuses once: the same switch with a new `requestId` ends it. The new agent gets the card's brief with the cause `switched`, then the handoff and the old agent's last message as data. While it starts, the seat reads `starting` and each other message waits for it. When it doesn't start, the next wake resumes the old conversation. linux, work and mac agreed on 23 December.
 
 Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refusal that comes after the lookup of the request id also has `kept`: `true` when the card's queue holds a message with this id, `false` when none was taken. `SND-WAKE-001` always says `true`: the message is kept and goes in when the agent takes a line again. A refusal from before the lookup (a bad request, `SND-WAKE-007`, `SND-WAKE-012`, a 503) has no `kept`.
 
@@ -104,6 +104,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `SND-WAKE-015` | 409 | From L24 on: the model doesn't offer this `effort`. Holds the values it offers. |
 | `SND-WAKE-016` | 404 | From L46 on: an attachment is unknown or belongs to another card. |
 | `SND-WAKE-017` | 409 | No first agent can start: neither the card, its board, its work item nor the request names a repo of this computer. `kept` is `false`. Send the call again with `repo`. |
+| `SND-WAKE-020` | 409 | The card's agent can't be switched now: a turn runs, it asks, text is unsent, a message waits, a person took over, or it did not stop. Also once while a command of it runs in the background. `kept` is `false`. |
 | `SND-BOARD-003` | 403 | Hands-off or removed (exists today). |
 | `SND-LAUNCH-020` | 503 | Not enough memory, or the disk is nearly full (L31). The message is kept and the agent starts by itself when there is enough again. The answer has `Retry-After`. |
 | `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |
@@ -122,13 +123,13 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `EventKey` | `column:<column id>:<entry>:<try>:<position>`. One key sends once, across repeats and a restart. The try is 1. The position is the place of the skill in the column's list, from 1 |
 | `Outcomes` | the words the agent may end the skill with, from the rule's `outcomeRoutes` and `outcomeDestination` (plus `blocked` and `needs-answer`); when null or empty, defaults to `done`, `blocked` and `needs-answer` |
 
-It types `/skill value args` and the sentence that asks for `board_card_finish`, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting, and the column does not try again by itself. The card says why the start failed. Start, or a move out of the column and back, sends the line. A later agent of the card gets it typed, never inside its first message.
+It types `/skill value args` (Claude Code, Antigravity) or `$skill value args` (Codex) and the sentence that asks for `board_card_finish`, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose first message starts with the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and Claude Code's system prompt (or, for Codex and Antigravity, the rest of the first message after the line) names it. An ended agent is resumed first. A Codex or Antigravity agent of a card reports no turn end, so Sindri types nothing into it: the line starts the card's first agent, and `SND-WAKE-018` refuses it for one that runs, starts or can be resumed. A waiting line whose card gets an agent that can't take it (another form, an unsupported agent, or one that gets messages only in its terminal) is dropped, `cancelled`. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting, and the column does not try again by itself. The card says why the start failed. Start, or a move out of the column and back, sends the line. A later agent of the card gets it typed, never inside its first message.
 
 The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cancelled`. Before Sindri types a waiting line it looks at the card again under the card's lock. The card left the column, entered it again, or is hands-off: the line is dropped, `cancelled`, its key stays used, and the card's history says "Not sent" with the line.
 
 | Code | When |
 |---|---|
-| `SND-WAKE-018` | the skill isn't installed for the card's agent, or that agent isn't Claude Code |
+| `SND-WAKE-018` | the skill isn't installed for the card's agent, or that agent isn't Claude Code, Codex or Antigravity, or it gets messages only in its terminal |
 | `SND-WAKE-019` | the card has no such value, or the value has a space, line break, control character, quote, backslash or leading dash, or the redaction would change it; also when the rule's `Args` can't be typed |
 
 A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011` doesn't count here.
@@ -139,13 +140,22 @@ A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011`
 
 **What work supplies.** `ICardColumnEntry.Current(card)` answers the column and a number that differs for every entry. F9 counts entries and registers its own. Until then the number is the ledger sequence of the card's last "added", "moved", "reopened" or "restored" line. `ICardSkillOutputs.Find(card, name)` answers a reported output; until F10 it answers nothing.
 
-**When a skill is installed.** By exact name, a folder `skills/<name>/SKILL.md` (the folder's name, or `name` in its front matter) or a file `commands/<name>.md`, in one of these places:
+**When a skill is installed.** The agent that gets the line must have it. A save asks only that one of the three agents has it, because a column holds cards of every agent.
+
+For Claude Code, by exact name, a folder `skills/<name>/SKILL.md` (the folder's name, or `name` in its front matter) or a file `commands/<name>.md`, in one of these places:
 
 1. Claude Code's config folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`; a sandboxed agent: Sindri's agent home).
 2. `.claude` of the agent's worktree, or of the repo's checkout for a card with no agent.
 3. A plugin that `plugins/installed_plugins.json` lists and `enabledPlugins` of the settings turns on. Its skill runs as `plugin:name` and as `name`.
 
 A skill that says `user-invocable: false` does not count. Claude Code's own bundled skills and an organisation's skills do not count.
+
+Codex and Antigravity know a skill `skills/<folder>/SKILL.md` by the `name` in its front matter, else by its folder. A file with no front matter does not count, and neither does a plugin's skill. They look in these places:
+
+| Agent | Folders that hold `skills/` |
+|---|---|
+| Codex | `CODEX_HOME` (else `~/.codex`), `~/.agents`, and `.agents` and `.codex` of the worktree or checkout. A sandboxed agent: Sindri's agent home instead of the first two |
+| Antigravity | `~/.gemini/config`, `~/.gemini`, `~/.agents`, and `.agents` of the worktree or checkout. A sandboxed agent: only the last |
 
 ### The brief of a column
 

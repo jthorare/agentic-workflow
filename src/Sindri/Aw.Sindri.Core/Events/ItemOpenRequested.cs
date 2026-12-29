@@ -24,6 +24,10 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }
 
+    /// <summary>The stopped launch whose worktree and branch this new session goes on in, when a card's agent is switched (issue 5696), or null. Never its conversation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LaunchId? TakesOverFrom { get; init; }
+
     /// <summary>True when the launch is not a person's own press of Resume: an ended agent takes a waiting message, or an agent session asks. A step's time limit then holds.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ForMessage { get; init; }
@@ -50,6 +54,10 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     /// <summary>The request ids of the card's messages <see cref="Say"/> holds: delivered once this launch has started. Null for any other open.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Carries { get; init; }
+
+    /// <summary>The model the session starts with (issue 5696), or null when none was chosen.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Model { get; init; }
 
     /// <summary>True when no window opens for a tmux session: a card asked for it and shows its terminal itself.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

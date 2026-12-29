@@ -874,7 +874,7 @@ public sealed partial class CardReplyServiceTests
     private static async Task Reports(World w, Never card, LaunchId launch)
     {
         card.Views.CardRows.Add(card.Cards.Card);
-        var bindings = new BoardBindings(card.Views, w.Ledger, w.Slice.Held, w.Slice.Events, new CaughtUp(), null!, w.Slice.Clock);
+        var bindings = new BoardBindings(card.Views, w.Ledger, w.Slice.Held, w.Slice.Events, new ReadyProjector(), null!, w.Slice.Clock);
         var session = A.Caller().Human().Build() with { Class = CallerClass.Session, Actor = "session:cli", Launch = launch };
         var router = new ColumnOutcomeRouter(bindings, card.Cards, card.Gate, new CardHistoryEntries(), null!, w.Slice.Callers, new PassThroughScrubber());
         var service = new FinishColumnSkillService(bindings, w.Wakes, new CardCallerAgent(new FixedCallerContextAccessor(session), card.Views), router, new OpenCommandGate());
@@ -887,7 +887,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Contains("prChampion - done", done.Value.ToString(), StringComparison.Ordinal);
     }
 
-    private sealed class CaughtUp : IProjectorStatus
+    private sealed class ReadyProjector : IProjectorStatus
     {
         public ViewsStatus Current { get; } = new(Cursor: 0, LedgerHead: 0, ProjectedAt: KnownInstants.Epoch, Rebuilding: false, Stalled: false, StalledAt: null, StalledType: null);
 
@@ -942,7 +942,9 @@ public sealed partial class CardReplyServiceTests
     {
         private static readonly HashSet<string> _names = new(["prChampion", "bugFixOrchestrator", "shipRelease", "review", "specToProvenPR"], StringComparer.Ordinal);
 
-        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) => _names.Contains(skill);
+        public HashSet<string> Agents { get; } = new(["claude-code", "codex", "antigravity", "cursor"], StringComparer.Ordinal);
+
+        public bool Installed(string agent, string skill, IReadOnlyList<string> projects, bool sandboxed) => Agents.Contains(agent) && _names.Contains(skill);
 
         public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("prChampion", "Gets a pull request ready")];
     }

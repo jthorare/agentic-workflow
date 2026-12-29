@@ -56,11 +56,14 @@ public static partial class SindriErrors
     /// <summary>SND-WAKE-017: neither the card, its board nor the request names a repo of this computer, so no first agent can start.</summary>
     public static readonly ErrorDefinition WakeNoRepo = new("SND-WAKE-017", ErrorKind.Conflict, "No repo of this computer is named for the card's agent");
 
-    /// <summary>SND-WAKE-018: the skill a column sends is not installed for the card's agent, or that agent is not Claude Code.</summary>
+    /// <summary>SND-WAKE-018: the skill a column sends is not installed for the card's agent, or that agent runs no skills.</summary>
     public static readonly ErrorDefinition WakeSkillMissing = new("SND-WAKE-018", ErrorKind.Conflict, "That skill is not installed for the card's agent");
 
     /// <summary>SND-WAKE-019: the card has no such value for the column's skill, or its form is wrong.</summary>
     public static readonly ErrorDefinition WakeSkillValue = new("SND-WAKE-019", ErrorKind.Conflict, "The card has no usable value for the skill");
+
+    /// <summary>SND-WAKE-020: the card's agent can't be switched now: it works, asks, or something of it still runs (issue 5696).</summary>
+    public static readonly ErrorDefinition WakeAgentBusy = new("SND-WAKE-020", ErrorKind.Conflict, "The card's agent is busy");
 
     /// <summary>SND-WAKE-099: the contract is on main and the engine is not; the last part of issue 6030 removes this code.</summary>
     public static readonly ErrorDefinition WakeNotBuilt = new("SND-WAKE-099", ErrorKind.Unavailable, "Waking a card's agent is not built yet; nothing was sent or started");
@@ -68,6 +71,6 @@ public static partial class SindriErrors
     private static ErrorDefinition[] EveryWake() =>
     [
         WakeAgentUnreachable, WakeNoCardForPull, WakeManyCardsForPull, WakeSeatChanged, WakeRequestIdReused, WakeQueueFull, WakeNotYourCard, WakeUncertainEarlier,
-        WakeAgentUnavailable, WakeOutOfUsage, WakeTriesUsed, WakeOwnerOnly, WakeAlreadySent, WakeUnknownMessage, WakeEffortUnknown, WakeAttachmentUnknown, WakeNoRepo, WakeSkillMissing, WakeSkillValue, WakeNotBuilt,
+        WakeAgentUnavailable, WakeOutOfUsage, WakeTriesUsed, WakeOwnerOnly, WakeAlreadySent, WakeUnknownMessage, WakeEffortUnknown, WakeAttachmentUnknown, WakeNoRepo, WakeSkillMissing, WakeSkillValue, WakeAgentBusy, WakeNotBuilt,
     ];
 }

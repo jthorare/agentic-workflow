@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.GetNeedsYou;
 
-/// <summary>The rows of the cards that stay in their column until a person acts: the agent's word leads to no column, or the card went round as often as it may.</summary>
+/// <summary>The rows of the cards that stay in their column until a person acts because the agent's word leads to no column.</summary>
 internal static class StoppedCardRows
 {
     private const int TitleMax = 120;
@@ -36,7 +36,7 @@ internal static class StoppedCardRows
 
     private static NeedsYouRow? Of(BoardCardRow card, BoardRow board, ITextScrubber scrubber)
     {
-        if (card.AutoMove is not { Reason: BoardAutoMoveReasons.OutcomeStays or BoardAutoMoveReasons.ChainStopped } stopped
+        if (card.AutoMove is not { Reason: BoardAutoMoveReasons.OutcomeStays } stopped
             || CliForm.Parse("sindri board card agent <card>").Bind(form => form.Fill("card", card.Id)) is not { IsSuccess: true } cli)
         {
             return null;

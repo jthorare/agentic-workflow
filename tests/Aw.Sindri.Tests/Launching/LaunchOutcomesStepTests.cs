@@ -51,6 +51,22 @@ public sealed class LaunchOutcomesStepTests
 
         var recorded = _rig.Payload<LaunchStarted>(Assert.Single(_rig.Recorded(EventTypes.LaunchStarted)));
         Expect.Equal((null, null, null), (recorded.Instance?.Value, recorded.State, recorded.Attempt));
+        Assert.Null(recorded.Model);
+    }
+
+    [Fact]
+    public async Task Attended_and_step_launches_record_their_model_on_launch_started()
+    {
+        await _rig.Boot();
+        await _rig.Item();
+
+        var attended = await Outcomes.Started(_rig.Grant, A.LaunchRequest().Build() with { Model = "opus" }, Started(), Token);
+        var step = await Outcomes.Started(_rig.Grant, Engine() with { Launch = Second, Step = new StepArgs("sonnet", Policy: null, new StepRef("build", "agent")) }, Started(), Token);
+
+        Assert.True(attended.IsSuccess && step.IsSuccess);
+        var starts = _rig.Recorded(EventTypes.LaunchStarted).Select(_rig.Payload<LaunchStarted>).ToList();
+        Assert.Equal("opus", starts.Single(s => s.Launch != Second).Model);
+        Assert.Equal("sonnet", starts.Single(s => s.Launch == Second).Model);
     }
 
     private static LaunchId Second => LaunchId.From("LCH-" + new string('0', 31) + "2");

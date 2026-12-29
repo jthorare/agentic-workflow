@@ -77,6 +77,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
         {
             Skills = p.Skills,
             OutcomeRoutes = p.OutcomeRoutes,
+            MaxAutoEntries = p.MaxAutoEntries,
             Guidance = p.Guidance,
             Workflows = p.Workflows,
         };

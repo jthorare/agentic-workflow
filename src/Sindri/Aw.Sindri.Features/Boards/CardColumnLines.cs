@@ -1,16 +1,22 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A column's waiting line belongs to one stay of its card in one column (issue 6782): it is dropped when that stay is over or the card is hands-off.</summary>
-internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, ICardWakes wakes, IBoardCards cards, ICardWakeHistory history, CardColumnRule rule, CardColumnStarts? starts = null)
+internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, CardWakePorts ports, IViewReader views, CardColumnRule rule, CardColumnStarts? starts = null)
 {
     /// <summary>The source of a column's message in the card's queue.</summary>
     internal const string Source = "column";
 
     private const string MovedOn = "The card left the column or is hands-off while it waited.";
+
+    private const string OtherAgent = "The card has another kind of agent now. Move the card out of the column and back to send the skill to it.";
+
+    private const string TerminalOnly = "This card's agent gets messages only in its terminal. Type the skill there.";
 
     internal static bool Is(CardWake wake) => string.Equals(wake.Source, Source, StringComparison.Ordinal);
 
@@ -48,8 +54,8 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) =>
         starts is null ? ValueTask.FromResult(Results.Success(value: false)) : starts.Coming(launch, cancellationToken);
 
-    /// <summary>Takes a waiting line back when the card moved on; true when it did.</summary>
-    internal async ValueTask<Result<bool>> Dropped(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    /// <summary>Takes a waiting line back when the card moved on, or has an agent that can't take it; true when it did.</summary>
+    internal async ValueTask<Result<bool>> Dropped(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken, bool carried = false)
     {
         var stamp = await Stamp(card, cancellationToken).ConfigureAwait(false);
         if (stamp.IsError)
@@ -57,9 +63,39 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
             return stamp.Error;
         }
 
-        return !card.Card.HandsOff && !card.Card.Archived && string.Equals(stamp.Value, wake.Hash, StringComparison.Ordinal)
-            ? false
-            : await Drop(wake, MovedOn, cancellationToken).ConfigureAwait(false);
+        if (card.Card.HandsOff || card.Card.Archived || !string.Equals(stamp.Value, wake.Hash, StringComparison.Ordinal))
+        {
+            return await Drop(wake, MovedOn, cancellationToken).ConfigureAwait(false);
+        }
+
+        var why = await Unusable(card, wake, carried, cancellationToken).ConfigureAwait(false);
+        return why.IsError ? why.Error
+            : why.Value is null ? false
+            : await Drop(wake, why.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<string?>> Unusable(BoardCardDetail card, CardWake wake, bool carried, CancellationToken cancellationToken)
+    {
+        var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (launches.IsError)
+        {
+            return launches.Error;
+        }
+
+        var last = CardAgents.Last(launches.Value, card);
+        var agent = last?.Target.Value ?? CardAgents.Of(card.Card);
+        if (!CardAgents.Runs(agent, wake.Payload))
+        {
+            return OtherAgent;
+        }
+
+        if (carried || last is null)
+        {
+            return Results.Success<string?>(value: null);
+        }
+
+        // why: a line that was not carried into the agent's opening message would wait for ever behind an agent that gets messages only in its terminal
+        return CardAgents.WaitsInTerminal(last, agent, ports.Files.ReportsTurnEnds(last.Id)) ? TerminalOnly : Results.Success<string?>(value: null);
     }
 
     /// <summary>The waiting line as it is to be typed now; null when the card moved on or the column sends nothing any more, and the line was taken back.</summary>
@@ -95,7 +131,7 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
             return wake;
         }
 
-        var reworded = await wakes.Reword(wake.Request, line, cancellationToken).ConfigureAwait(false);
+        var reworded = await ports.Wakes.Reword(wake.Request, line, cancellationToken).ConfigureAwait(false);
         return reworded.IsError ? reworded.Error : wake with { Payload = line };
     }
 
@@ -118,7 +154,7 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     private ValueTask<Result<bool>> Under(CardWake wake, Func<BoardCardDetail, ValueTask<Result<bool>>> act, CancellationToken cancellationToken) =>
         gate.Automated(wake.Card, async (_, ct) =>
         {
-            var read = await cards.Get(wake.Card, ct).ConfigureAwait(false);
+            var read = await ports.Cards.Get(wake.Card, ct).ConfigureAwait(false);
             return read.IsError || read.Value is not { } now ? (read.IsError ? read.Error : Results.Success(value: false)) : await act(now).ConfigureAwait(false);
         }, cancellationToken);
 
@@ -138,14 +174,14 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
 
     private async ValueTask<Result<bool>> Drop(CardWake wake, string why, CancellationToken cancellationToken)
     {
-        var cancelled = await wakes.Cancel(wake.Request, cancellationToken).ConfigureAwait(false);
+        var cancelled = await ports.Wakes.Cancel(wake.Request, cancellationToken).ConfigureAwait(false);
         if (cancelled.IsError)
         {
             return cancelled.Error;
         }
 
         // why: nothing calls back, so the card's history is where a dropped line shows
-        var said = await history.Record(wake with { Payload = $"Not sent: {wake.Payload}. {why}" }, cancellationToken).ConfigureAwait(false);
+        var said = await ports.History.Record(wake with { Payload = $"Not sent: {wake.Payload}. {why}" }, cancellationToken).ConfigureAwait(false);
         return said.IsError ? said.Error : true;
     }
 }

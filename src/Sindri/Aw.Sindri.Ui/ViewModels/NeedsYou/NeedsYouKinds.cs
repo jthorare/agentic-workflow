@@ -31,6 +31,9 @@ internal static class NeedsYouKinds
     /// <summary>A card's agent that waits for an answer: a row's kind. Its chip says ASKS.</summary>
     internal const string AgentAsks = "agent-asks";
 
+    /// <summary>A card that Auto-move stopped after its last allowed round: a row's kind. Its chip says STOPPED.</summary>
+    internal const string CardStopped = "card-stopped";
+
     /// <summary>The kinds of row a server from before the recipe engine went still sends (a desk task, a parked run, a skill wait, a changed recipe): the app does not show them.</summary>
     internal static readonly string[] Retired = ["desk", "park", "skillWaiting", "recipe"];
 
