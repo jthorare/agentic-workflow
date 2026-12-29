@@ -13,7 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
 /// <summary>What an event announces reaches the screen, whatever reads are under way or fail.</summary>
 [Trait("Lane", "unit")]
-public sealed class ReadOnEventTests : IDisposable
+public sealed partial class ReadOnEventTests : IDisposable
 {
     private const string Rows = "GET /sindri/needs-you";
     private const string Events = "GET /sindri/events";
@@ -243,56 +243,6 @@ public sealed class ReadOnEventTests : IDisposable
 
     private static string Cards(string title) =>
         $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"{{{title}}}","version":1}}],"prOnly":[],"leftBehind":0}}""";
-
-    // why: a chat or a terminal over the tabs hides the board, and an agent at work writes events all the time
-    [Fact]
-    public void A_tab_under_a_sheet_is_not_read_until_the_sheet_closes() => UiPump.Run(async () =>
-    {
-        var (home, _, boards) = Home();
-        var stream = Stream(8);
-        _ = _sindri.Open.Add(Events);
-        home.Tab = "Boards";
-        await Start(home);
-        _show!(new PhonePage("Terminal", new Covering(), static () => new object()));
-        var (boardReads, rowReads) = (Count(Board), Count(Rows));
-        _sindri.On(Rows, Waiting(8, question: false));
-        _sindri.On(Board, Cards("New card"));
-        stream.SetResult();
-        await Until(() => Count(Rows) > rowReads);
-        await Settle();
-        Assert.Equal(boardReads, Count(Board));
-
-        home.CloseSheet.Execute(parameter: null);
-        await Until(() => boards.Cards is [{ Title: "New card" }]);
-        Assert.Equal(boardReads + 1, Count(Board));
-    });
-
-    [Fact]
-    public void A_sheet_that_covered_no_change_reads_nothing_when_it_closes() => UiPump.Run(async () =>
-    {
-        var (home, _, _) = Home();
-        _ = Stream();
-        _ = _sindri.Open.Add(Events);
-        home.Tab = "Boards";
-        await Start(home);
-        _show!(new PhonePage("Terminal", new Covering(), static () => new object()));
-        var reads = Count(Board);
-
-        home.CloseSheet.Execute(parameter: null);
-        await Settle();
-
-        Assert.Equal(reads, Count(Board));
-    });
-
-    private sealed class Covering : IPhoneTab
-    {
-        public PhoneCommand Reload { get; } = new(static () => Task.CompletedTask);
-
-        public void Shown(bool on)
-        {
-            // nothing to start or stop
-        }
-    }
 
     private TaskCompletionSource Stream(params long[] events)
     {
