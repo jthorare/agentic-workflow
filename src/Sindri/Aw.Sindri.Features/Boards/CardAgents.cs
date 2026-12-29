@@ -1,5 +1,6 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -16,6 +17,11 @@ internal static class CardAgents
     internal static IReadOnlyList<string> WithSkills { get; } = [Claude, Codex, Antigravity];
 
     internal static string Of(BoardCardRow card) => card.Agent ?? Claude;
+
+    /// <summary>The card's running agent, else its last one; never a workflow step's. A start that failed is none: it had no conversation, so the next start is another's.</summary>
+    internal static LaunchRow? Last(IReadOnlyList<LaunchRow> launches, BoardCardDetail card) =>
+        CardSessionLinks.Follow(launches, CardSessionLinks.Of(card)).Where(static l => string.IsNullOrEmpty(l.Step.Run) && l.State != LaunchState.Failed)
+            .OrderByDescending(static l => l.Live).ThenByDescending(static l => l.Sequence).FirstOrDefault();
 
     /// <summary>
     /// Whether the agent gets messages only in its terminal (issue 6916): another agent than Claude Code that reports no turn end may sit at a question, and the
@@ -41,6 +47,9 @@ internal static class CardAgents
     /// <summary>A skill's name in the form that runs it as the start of a message.</summary>
     /// <remarks>Codex names a skill with '$', and '/' is for its own commands. Claude Code and Antigravity run '/name'. A run_skill step uses the same forms.</remarks>
     internal static string Typed(string agent, string skill) => (string.Equals(agent, Codex, StringComparison.Ordinal) ? "$" : "/") + skill;
+
+    /// <summary>Whether a kept line of a column has the form of <paramref name="agent"/>.</summary>
+    internal static bool Runs(string agent, string line) => line.StartsWith(Typed(agent, string.Empty), StringComparison.Ordinal);
 
     internal static string Name(string agent) => agent switch
     {

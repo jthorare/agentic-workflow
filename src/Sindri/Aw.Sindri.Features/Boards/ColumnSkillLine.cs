@@ -15,7 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Builds '/skill value' ('$skill value' for Codex) from the card (issue 6782). No caller passes text: the skill's name and the value are checked for form, the skill must be
 /// installed where the card's agent works, and the value comes from the card.
 /// </summary>
-internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber)
+internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber, ILaunchFiles files)
 {
     internal async ValueTask<Result<string>> Of(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
     {
@@ -90,12 +90,11 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
             return listed.Error;
         }
 
-        var last = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).Where(static l => string.IsNullOrEmpty(l.Step.Run)).OrderByDescending(static l => l.Live).ThenByDescending(static l => l.Sequence).FirstOrDefault();
-        // why: a start that failed had no conversation, so the next one takes the agent the card names now
-        var agent = last is { State: not LaunchState.Failed } ? last.Target.Value : CardAgents.Of(card.Card);
-        if (!CardAgents.WithSkills.Contains(agent, StringComparer.Ordinal))
+        var last = CardAgents.Last(listed.Value, card);
+        var agent = last?.Target.Value ?? CardAgents.Of(card.Card);
+        if (Refused(last, agent, skill) is { } refused)
         {
-            return SindriErrors.WakeSkillMissing.With($"This column runs /{skill}, and {CardAgents.Name(agent)} can't run it here; nothing was sent");
+            return refused;
         }
 
         var folders = await Folders(card, last, cancellationToken).ConfigureAwait(false);
@@ -107,6 +106,21 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         return Name.IsMatch(skill) && skills.Installed(agent, skill, folders.Value, last?.Sandbox is not null)
             ? agent
             : SindriErrors.WakeSkillMissing.With($"{CardAgents.Name(agent)} loads no skill '{(Name.IsMatch(skill) ? skill : "of that form")}' for the card's agent (names match case); nothing was sent");
+    }
+
+    // why the card's agent can take no skill at all, or null
+    private Error? Refused(LaunchRow? last, string agent, string skill)
+    {
+        var typed = Name.IsMatch(skill) ? CardAgents.Typed(agent, skill) : "a skill";
+        if (!CardAgents.WithSkills.Contains(agent, StringComparer.Ordinal))
+        {
+            return SindriErrors.WakeSkillMissing.With($"This column runs {typed}, and {CardAgents.Name(agent)} can't run it here; nothing was sent");
+        }
+
+        // why: Sindri never types to such an agent, and an ended one comes back only by a press, so the line would wait for ever
+        return last is not null && (last.Live || last.ResumableId is not null) && CardAgents.OnlyInTerminal(files.ReportsTurnEnds(last.Id), agent)
+            ? SindriErrors.WakeSkillMissing.With($"This column runs {typed}, and the {CardAgents.Name(agent)} agent of this card gets messages only in its terminal. Type it there; nothing was sent")
+            : null;
     }
 
     // the agent's own folder first; the repo's checkout for an agent that has none yet, whose worktree comes from it

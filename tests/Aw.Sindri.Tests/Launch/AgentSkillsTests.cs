@@ -79,6 +79,16 @@ public sealed class AgentSkillsTests : IDisposable
         Assert.Equal(installed, Skills().Installed("codex", skill, [Project], sandboxed: true));
     }
 
+    [Fact]
+    public void A_sandboxed_antigravity_has_only_the_projects_skills()
+    {
+        Write("home/.gemini/config/skills/mine", "---\nname: mine\n---\n");
+        Write("repo/.agents/skills/ours", "---\nname: ours\n---\n");
+
+        Assert.False(Skills().Installed("antigravity", "mine", [Project], sandboxed: true));
+        Assert.True(Skills().Installed("antigravity", "ours", [Project], sandboxed: true));
+    }
+
     private AgentSkills Skills(Func<string, string?>? environment = null) => AgentSkills.For(Path.Combine(_root, "sindri"), environment ?? (static _ => null), Home);
 
     private void Write(string folder, string text)

@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -89,5 +90,60 @@ public sealed partial class CardReplyServiceTests
         Assert.True(sent.IsSuccess, sent.IsError ? sent.Error.Message : null);
         var asked = (await Requests(w))[1];
         Assert.Equal(("codex", "$" + Line42[1..]), (asked.Target.Value, asked.Say));
+    }
+
+    // why: no card agent of these two reports its turns today, and Sindri types only to one that does, so a kept line would wait for ever
+    [Theory]
+    [InlineData("codex", true, "$prChampion")]
+    [InlineData("codex", false, "$prChampion")]
+    [InlineData("antigravity", true, "/prChampion")]
+    public async Task An_agent_that_gets_messages_only_in_its_terminal_is_refused_and_nothing_waits(string agent, bool live, string typed)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var asked = await AskedFor(w, card, columns, agent);
+        var row = Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From(agent) };
+        card.Views.Launches.Add(live ? row with { Ended = null } : row);
+        var newer = "LCH-" + new string('8', 32);
+        card.Views.Launches.Add(row with { Id = LaunchId.From(newer), State = LaunchState.Failed, Sequence = 9 });   // a resume that failed changes nothing
+        card.Cards.Card = card.Cards.Card with { Agent = null };
+
+        var refused = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+
+        Assert.Equal("SND-WAKE-018", refused.Error.Code);
+        Assert.Contains($"runs {typed}, and the {(agent == "codex" ? "Codex" : "Antigravity")} agent of this card gets messages only in its terminal", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    [Theory]
+    [InlineData("codex", null)]
+    [InlineData(null, "codex")]
+    public async Task A_kept_line_is_dropped_when_the_card_gets_an_agent_that_runs_another_form(string? before, string? after)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var failed = await AskedFor(w, card, columns, before, settle: false);
+        card.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = failed.Launch, Item = failed.Item, State = LaunchState.Failed });
+        card.Cards.Card = card.Cards.Card with { Agent = after };
+
+        var again = await columns.Send(Champion(Entry), Token);
+
+        Assert.Equal("cancelled", again.Value.Outcome);
+        _ = Assert.Single(await Requests(w));
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+    }
+
+    // the card's first agent, asked for by a column's line; settled: the line has gone in
+    private static async Task<ItemOpenRequested> AskedFor(World w, Never card, IColumnSkills columns, string? agent, bool settle = true)
+    {
+        card.Cards.Card = card.Cards.Card with { Agent = agent };
+        _ = await columns.Send(Champion(Entry), Token);
+        foreach (var kept in settle ? (await w.Wakes.Open(_card, Token)).Value : [])
+        {
+            _ = await w.Wakes.Cancel(kept.Request, Token);
+        }
+
+        return Assert.Single(await Requests(w));
     }
 }

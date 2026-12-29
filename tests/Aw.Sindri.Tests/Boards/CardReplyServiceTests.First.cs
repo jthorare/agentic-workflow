@@ -820,7 +820,7 @@ public sealed partial class CardReplyServiceTests
         {
             var waker = Parts();
             var repos = new BoardRepos(World.Slice.Profiles, Tree(), World.Slice.Clock, new DefaultBoardsSeen());
-            var line = new ColumnSkillLine(new Reported(Outputs), Skilled, Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), new PassThroughScrubber());
+            var line = new ColumnSkillLine(new Reported(Outputs), Skilled, Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), new PassThroughScrubber(), World.Files);
             return new ColumnSkills(Cards, Gate, World.Wakes, live ?? waker.Live, waker.Lines, line);
         }
 
@@ -864,7 +864,7 @@ public sealed partial class CardReplyServiceTests
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
             var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
-            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
+            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Views, new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(
                 new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets)), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;

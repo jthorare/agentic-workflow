@@ -38,12 +38,8 @@ internal sealed class AgentSkills(ClaudeSkills claude, string home, string codex
     // why: a sandboxed session has the agent home Sindri made for it, and not the person's other folders
     private string[] Codex(bool sandboxed) => sandboxed && sandboxCodex is not null ? [sandboxCodex] : [codex, Path.Combine(home, ".agents")];
 
-    // why: Antigravity has no home of Sindri's own; a sandboxed session gets the person's '.gemini/config'
-    private string[] Antigravity(bool sandboxed)
-    {
-        var config = Path.Combine(home, ".gemini", "config");
-        return sandboxed ? [config] : [config, Path.Combine(home, ".gemini"), Path.Combine(home, ".agents")];
-    }
+    // why: a sandboxed session gets a fresh '.gemini' that holds the login and no skill
+    private string[] Antigravity(bool sandboxed) => sandboxed ? [] : [Path.Combine(home, ".gemini", "config"), Path.Combine(home, ".gemini"), Path.Combine(home, ".agents")];
 
     private static IEnumerable<string> In(string? project, params string[] folders) => project is null ? [] : folders.Select(f => Path.Combine(project, f));
 

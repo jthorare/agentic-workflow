@@ -1,16 +1,20 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A column's waiting line belongs to one stay of its card in one column (issue 6782): it is dropped when that stay is over or the card is hands-off.</summary>
-internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, ICardWakes wakes, IBoardCards cards, ICardWakeHistory history, CardColumnStarts? starts = null)
+internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, ICardWakes wakes, IBoardCards cards, ICardWakeHistory history, IViewReader views, CardColumnStarts? starts = null)
 {
     /// <summary>The source of a column's message in the card's queue.</summary>
     internal const string Source = "column";
 
     private const string MovedOn = "The card left the column or is hands-off while it waited.";
+
+    private const string OtherAgent = "The card has another kind of agent now. Move the card out of the column and back to send the skill to it.";
 
     internal static bool Is(CardWake wake) => string.Equals(wake.Source, Source, StringComparison.Ordinal);
 
@@ -45,7 +49,7 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     internal ValueTask<Result<bool>> Coming(string launch, CancellationToken cancellationToken) =>
         starts is null ? ValueTask.FromResult(Results.Success(value: false)) : starts.Coming(launch, cancellationToken);
 
-    /// <summary>Takes a waiting line back when the card moved on; true when it did.</summary>
+    /// <summary>Takes a waiting line back when the card moved on, or has an agent that runs a skill in another form; true when it did.</summary>
     internal async ValueTask<Result<bool>> Dropped(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {
         var stamp = await Stamp(card, cancellationToken).ConfigureAwait(false);
@@ -54,9 +58,20 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
             return stamp.Error;
         }
 
-        return !card.Card.HandsOff && !card.Card.Archived && string.Equals(stamp.Value, wake.Hash, StringComparison.Ordinal)
+        if (card.Card.HandsOff || card.Card.Archived || !string.Equals(stamp.Value, wake.Hash, StringComparison.Ordinal))
+        {
+            return await Drop(wake, MovedOn, cancellationToken).ConfigureAwait(false);
+        }
+
+        var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (launches.IsError)
+        {
+            return launches.Error;
+        }
+
+        return CardAgents.Runs(CardAgents.Last(launches.Value, card)?.Target.Value ?? CardAgents.Of(card.Card), wake.Payload)
             ? false
-            : await Drop(wake, MovedOn, cancellationToken).ConfigureAwait(false);
+            : await Drop(wake, OtherAgent, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Runs <paramref name="type"/> under the card's lock, with the card as it is now, unless the line is dropped first. True when it typed.</summary>
