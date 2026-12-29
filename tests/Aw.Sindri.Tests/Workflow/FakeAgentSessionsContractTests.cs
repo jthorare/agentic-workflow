@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Testing.Workflow;
-using Xunit;
 
 namespace Aw.Sindri.Tests.Workflow;
 
