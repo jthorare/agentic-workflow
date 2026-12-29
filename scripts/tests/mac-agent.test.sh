@@ -6,19 +6,10 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
-command -v tmux >/dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
+command -v tmux >/dev/null || { echo "SUITE SKIPPED: tmux not installed"; exit 0; }
 unset TMUX AW_MACBOX_AGENT
-T="$(cd "$(mktemp -d /tmp/aw-mac-agent.XXXXXX)" && pwd -P)"   # short: macOS takes 104 characters for a socket path
-mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox; A=$B/agent; C=$T/claude; WAIT=""; LOOP=""
+WAIT=""; LOOP=""
 tm() { tmux -S "$A/tmux.sock" "$@" 2>/dev/null; }
-# shellcheck disable=SC2154
-trap 'tm kill-server; for p in $WAIT $LOOP; do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
-mkdir -p "$C" "$T/work" "$H/.claude"; echo '{"mine":true}' >"$H/.claude/settings.json"
-mac_stub claude <<S
-exec python3 -I "$ROOT/scripts/tests/fake-claude.py" "$C" "\$@"
-S
-printf '#!/bin/sh\nexec "%s" "$@"\n' "$MAC_BASH" >"$MAC/bin/bash"; chmod +x "$MAC/bin/bash"   # the box's own calls of bash too
-
 box() { mac_run "$MAC_BASH" "$B/bin/macbox.sh" "$@"; }
 conf() { sed -i.bak "/^#* *$1=/d" "$B/config"; echo "$1=$2" >>"$B/config"; chmod 600 "$B/config"; rm -f "$B/config.bak"; }
 issue() { # issue N TITLE AUTHOR [JSON]
@@ -28,7 +19,19 @@ issue() { # issue N TITLE AUTHOR [JSON]
 where() { case $1 in count | spent | step) echo "$A/items/$(tr : - <"$A/item")/$1" ;; *) echo "$A/$1" ;; esac; }   # the item keeps its own counts
 st() { cat "$(where "$1")" 2>/dev/null; }
 set_() { echo "$2" >"$(where "$1")"; }
-screen() { printf '%s\n' "$2" >"$C/$1"; sleep 0.4; }
+# Waits are for a condition, never for a time: a loaded computer only makes them longer. The bound is a minute of sleeps or more.
+until_ok() { local i; for i in $(seq 600); do "$@" && return 0; sleep 0.1; done; return 1; }
+dead() { ! kill -0 "$1" 2>/dev/null; }
+pane_has() { case "$(tm capture-pane -p -J -t agent)" in *"$1"*) ;; *) return 1 ;; esac; }
+up() { pane_has "for shortcuts"; }   # the stand-in Claude has drawn its input box
+status_is() { local p; read -r p _ <"$A/pid" && [ "$(jq -r .status "$H/.claude/sessions/$p.json" 2>/dev/null)" = "$1" ]; }
+# screen FILE TEXT: what the stand-in Claude shows, and the wait until it does
+screen() {
+  local line
+  printf '%s\n' "$2" >"$C/$1"
+  if [ "$1" = status ]; then until_ok status_is "$2"; return; fi
+  while IFS= read -r line; do until_ok pane_has "$line"; done <<<"$2"
+}
 sent() { if [ -f "$C/sent" ]; then grep -c "macbox.sh next" "$C/sent"; else echo 0; fi; }
 notes() { grep -cF -- "$1" "$MAC/calls/osascript" 2>/dev/null || true; }
 # the hook commands of the settings file Claude was started with, run as Claude runs them
@@ -40,30 +43,45 @@ hook() { # hook EVENT SESSION [SOURCE] [AW_MACBOX_AGENT]
 stop() { hook Stop "$(st session)"; }
 tick() { echo $(($(date +%s) - ${1:-120})) >"$A/tick"; box agent tick; }   # tick [SECONDS since the last one]
 idle_min() { local s; s=$(cut -d' ' -f1 "$A/idle"); echo "$s $(($1 * 60))" >"$A/idle"; }   # it sat idle for so long already
-crash() { touch "$C/exit"; sleep 0.6; rm "$C/exit"; }
+session_gone() { ! tm has-session -t agent && dead "$1"; }
+crash() { local p; read -r p _ <"$A/pid"; touch "$C/exit"; until_ok session_gone "$p"; rm "$C/exit"; }
 # tmux returns before fake-claude.py records its arguments. Wait for the expected launch, never start one here.
-wait_for_launch() {
-  local i
-  for i in $(seq 100); do
-    if [ -f "$C/args" ] && [ "$(wc -l <"$C/args")" -ge "$1" ]; then return 0; fi
-    sleep 0.1
-  done
-  return 1
-}
+launched() { [ -f "$C/args" ] && [ "$(wc -l <"$C/args")" -ge "$1" ]; }
+wait_for_launch() { until_ok launched "$1"; }
 fresh() { # a running session with nothing to do
   if [ -n "$WAIT" ]; then kill "$WAIT" 2>/dev/null; wait "$WAIT" 2>/dev/null; WAIT=""; fi
   tm kill-server; rm -rf "$A" "$B/runs" "$B/STOP" "$B/events.log" "$C"; mkdir -p "$C"; echo '[]' >"$F/gh/issues.json"; rm -f "$F/api.exit"; calls_reset   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
-  conf AGENT_WAKES_PER_DAY 60; echo t >"$T/transcript"; box agent start; sleep 0.5; hook SessionStart "$(st session)" startup; tick; tick
+  conf AGENT_WAKES_PER_DAY 60; echo t >"$T/transcript"; box agent start; until_ok up; hook SessionStart "$(st session)" startup; tick; tick
 }
 watcher() {
   env HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" agent wait >"$T/wait.out" 2>&1 & WAIT=$!
-  for _ in $(seq 40); do [ -f "$A/watch/owner" ] && break; sleep 0.1; done
+  until_ok test -f "$A/watch/owner"
 }
+not_scrolling() { [ "$(tm display-message -p -t agent '#{pane_in_mode}')" != 1 ]; }
+has_sent() { [ "$(sent)" != 0 ]; }
 red_run() { mkdir -p "$B/runs/$1"; echo fail >"$B/runs/$1/verdict"; }
 
-mac_run "$MAC_BASH" "$ROOT/scripts/mac/macbox.sh" install
-conf REPO acme/app; conf ALLOWED_AUTHORS "Owner"; conf AGENT_DIR "$T/work"; conf POLL 60
+# Each part below gets a box, a stand-in Claude and a tmux server of its own, so the parts run side by side.
+# A part starts from a box that was just set up: it takes nothing from another part. MAC_AGENT_SERIAL=1 runs them one by one.
+run_part() {
+  # short: macOS takes 104 characters for a socket path. Checked first: bash 3.2's `cd ""` stays here, and the trap removes $T
+  T="$(mktemp -d /tmp/aw-mac-agent.XXXXXX)" && [ -n "$T" ] || exit 1
+  T="$(cd "$T" && pwd -P)" || exit 1
+  mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox; A=$B/agent; C=$T/claude
+  # shellcheck disable=SC2154
+  trap 'tm kill-server; for p in $WAIT $LOOP; do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
+  mkdir -p "$C" "$T/work" "$H/.claude"; echo '{"mine":true}' >"$H/.claude/settings.json"
+  mac_stub claude <<S
+exec python3 -I "$ROOT/scripts/tests/fake-claude.py" "$C" "\$@"
+S
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$MAC_BASH" >"$MAC/bin/bash"; chmod +x "$MAC/bin/bash"   # the box's own calls of bash too
+  mac_run "$MAC_BASH" "$ROOT/scripts/mac/macbox.sh" install
+  conf REPO acme/app; conf ALLOWED_AUTHORS "Owner"; conf AGENT_DIR "$T/work"; conf POLL 60
+  "part_$1"
+  finish
+}
 
+part_start() {
 echo "== start"
 box next; expect "off until the owner starts it" 1 "agent is off"; box status; lacks "status is quiet about it" "agent:"
 fresh; check "Claude runs" test -s "$C/args"; box agent status; expect "status" 0 "agent: waiting" "0 of 60"
@@ -98,7 +116,9 @@ red_run aaa; box next; expect "one item at a time" 0 "Request #8"; box agent "do
 echo "x: wrong Xcode" >"$B/STOP"; box agent "done" "flaky"; expect "a paused box" 0 "The box is paused"; box agent "done" ok; expect "is not done while it is paused" 1 "still paused"
 box resume; box next; expect "resumed: the item is over, and nothing is asked twice" 0 "Start the watcher"
 box pause; box next; expect "the owner's own pause is no work" 0 "Start the watcher"; box resume
+}
 
+part_turns() {
 echo "== after a turn"
 fresh; red_run aaa; stop; expect "work left: the stop is refused, with what to do" 2 "Not done yet" "runs/aaa/report.md"
 box agent "done" x; stop; expect "no watcher: refused" 2 "Start the watcher"; watcher; stop; check "nothing to do and a live watcher: it may stop" test "$CODE$OUT" = 0
@@ -110,10 +130,10 @@ printf 'not json' | env HOME="$H" PATH="$MAC/bin:$PATH" AW_MACBOX_AGENT=1 "$MAC_
 box agent stop; stop; check "agent stop lets go at once" test "$CODE" = 0
 
 echo "== new work wakes a waiting session"
-fresh; conf POLL 1; watcher; issue 9 "please" owner; for _ in $(seq 60); do kill -0 "$WAIT" 2>/dev/null || break; sleep 0.2; done
+fresh; conf POLL 1; watcher; issue 9 "please" owner; until_ok dead "$WAIT"
 check_not "the watcher ends" kill -0 "$WAIT"; OUT=$(cat "$T/wait.out"); CODE=0; expect "and says what to do" 0 "Request #9"; WAIT=""
-box agent "done" x; watcher; sleep 3; check "without work it does not end" kill -0 "$WAIT"; box agent stop; sleep 2.5; check_not "agent stop ends it" kill -0 "$WAIT"; WAIT=""
-fresh; watcher; set_ pid "1 another Claude"; sleep 2.5; check_not "a watcher of a Claude that was replaced ends by itself" kill -0 "$WAIT"; WAIT=""; conf POLL 60
+box agent "done" x; watcher; sleep 3; check "without work it does not end" kill -0 "$WAIT"; box agent stop; until_ok dead "$WAIT"; check_not "agent stop ends it" kill -0 "$WAIT"; WAIT=""
+fresh; watcher; set_ pid "1 another Claude"; until_ok dead "$WAIT"; check_not "a watcher of a Claude that was replaced ends by itself" kill -0 "$WAIT"; WAIT=""; conf POLL 60
 
 echo "== compact, then stop"
 fresh; issue 8 "please" owner; box next; box agent step "read the issue, next: the log"; rm "$T/transcript"; hook SessionStart "$(st session)" compact
@@ -135,16 +155,21 @@ AW_MACBOX_AGENT=1 box agent start; expect "nor when the session says so itself" 
 jq 'map(if .number == 8 then .editor = {login:"owner"} else . end)' "$F/gh/issues.json" >"$F/i"; mv "$F/i" "$F/gh/issues.json"; box next; expect "it does when its issue was edited" 0 "Request #8"; check "with a new count" test -z "$(st count)"
 box agent owner "which one?"; box next; lacks "given back to the owner" "Request #8"; box agent start; box next; expect "and it does when the owner says so" 0 "Request #8"
 fresh; red_run aaa; box next; box agent owner "look"; box next; lacks "a run waits too" "runs/aaa"; echo compile-fail >"$B/runs/aaa/verdict"; box next; expect "until it ran again with another result" 0 "runs/aaa"
+}
+
+part_limits() {
 fresh; echo "x: wrong Xcode" >"$B/STOP"; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do box agent step "p$i"; stop; box resume; echo "x: wrong Xcode" >"$B/STOP"; done; stop; check "a box that pauses again for the same reason is the same item" grep -q "^paused:.*12 wake-ups" "$A/owner"
-fresh; red_run aaa; mkdir "$A/owner"; box next; set_ count "0 12"; OUT=$(timeout 20 env HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" next 2>&1); check "a note that can't be written makes no endless loop" test $? -ne 124; rmdir "$A/owner"
+fresh; red_run aaa; mkdir "$A/owner"; box next; set_ count "0 12"; OUT=$(timeout 120 env HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" next 2>&1); check "a note that can't be written makes no endless loop" test $? -ne 124; rmdir "$A/owner"
 fresh; red_run aaa; issue 8 "please" owner; for i in 1 2 3 4 5; do box agent step "s$i"; stop; done; W1=$(cut -d' ' -f2 "$A/wakes"); C1=$(st count | cut -d' ' -f2)
-tm kill-server; rm -f "$A/tick"; sleep 0.5; tick; sleep 0.8; check "a reboot and a new daemon keep the day's count" test "$(cut -d' ' -f2 "$A/wakes")" = $((W1 + 1)); check "and the item's" test "$(st count | cut -d' ' -f2)" = $((C1 + 1))   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
-box agent stop; box agent start; sleep 0.5; check "so does agent stop and start" test "$(cut -d' ' -f2 "$A/wakes")" -ge $((W1 + 1)) -a "$(st count | cut -d' ' -f2)" -ge $((C1 + 1))
+read -r P _ <"$A/pid"; tm kill-server; rm -f "$A/tick"; until_ok session_gone "$P"; tick; until_ok up; check "a reboot and a new daemon keep the day's count" test "$(cut -d' ' -f2 "$A/wakes")" = $((W1 + 1)); check "and the item's" test "$(st count | cut -d' ' -f2)" = $((C1 + 1))   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
+box agent stop; box agent start; until_ok up; check "so does agent stop and start" test "$(cut -d' ' -f2 "$A/wakes")" -ge $((W1 + 1)) -a "$(st count | cut -d' ' -f2)" -ge $((C1 + 1))
 fresh; red_run aaa; box next; set_ spent 14390; screen status busy; tick; tick; check "nor past four hours at work" grep -q "^run:aaa.*4 hours" "$A/owner"
 fresh; conf AGENT_WAKES_PER_DAY 4; red_run aaa; for i in 1 2 3 4; do box agent step "s$i"; stop; done; check "four wake-ups" test "$CODE" = 2; stop; check "a fifth is over the day's limit" test "$CODE" = 0
 tick; idle_min 11; tick; check "the supervisor keeps to it too" test "$(sent)" = 0; check "one notification" test "$(notes "until tomorrow")" -eq 1
 set_ wakes "2020-01-01 4"; tick; check "the next day it goes on" test "$(sent)" = 1
+}
 
+part_supervisor() {
 echo "== the supervisor: a manual /compact, then silence"
 fresh; red_run aaa; box next; screen status busy; tick; tick; idle_min 60; tick; check "a running turn is left alone, however long" test "$(sent)" = 0; box agent status; expect "status" 0 "working"
 screen status idle; tick; tick; check "idle for a moment: left alone" test "$(sent)" = 0; idle_min 11; tick; check "idle with work: one line" test "$(sent)" = 1; check "the fixed one" grep -qx "Mac box: run this and do what it says: bash $B/bin/macbox.sh next" "$C/sent"
@@ -158,11 +183,13 @@ idle_min 11; tick; tick; tick; check "one wake, not a burst" test "$(sent)" = 1
 
 echo "== someone is there"
 fresh; red_run aaa; screen draft "my own text"; idle_min 11; tick; idle_min 11; tick; check "a draft: not one key typed" test ! -e "$C/keys"; check "one notification" test "$(notes "input box")" -eq 1
-fresh; red_run aaa; tm copy-mode -t agent; idle_min 11; tick; check "someone scrolls: left alone" test "$(notes "input box")" -eq 1; tm send-keys -t agent -X cancel; sleep 0.3; check "nothing typed" test -z "$(tm capture-pane -p -t agent | grep "Mac box")"
+fresh; red_run aaa; tm copy-mode -t agent; idle_min 11; tick; check "someone scrolls: left alone" test "$(notes "input box")" -eq 1; tm send-keys -t agent -X cancel; until_ok not_scrolling; check "nothing typed" test -z "$(tm capture-pane -p -t agent | grep "Mac box")"
 fresh; red_run aaa; touch "$C/nobox"; screen above "Do you want to proceed?  1. Yes  2. No"; screen status waiting; tick; idle_min 11; tick; tick
 check "a question: never answered, not one key typed" test ! -e "$C/keys"; check "the owner hears it once" test "$(notes "question on screen")" -eq 1; box agent status; expect "status" 0 "asks-you"
 fresh; red_run aaa; screen status ""; tick; idle_min 11; tick; check "a state it can't read: not one key typed" test ! -e "$C/keys"; box agent status; expect "status" 0 "unclear"
+}
 
+part_usage() {
 echo "== the recorded Claude limit strings in a tmux pane"
 fresh
 for i in 0 1 2; do
@@ -200,20 +227,24 @@ OUT=$(sed '/^<untrusted /,/^<\/untrusted>$/d' <<<"$OUT"); lacks "no line of the 
 for p in 'runs/**/*.md' 'runs/**/*.log' 'runs/**/*.txt' 'runs/**/*.detail' 'job.log' 'STOP.detail'; do check "the file tool can't read $p unmarked" jq -e --arg p "Read(/$B/$p)" '.permissions.deny | index($p)' "$A/settings.json"; done
 fresh; echo "aaa: the build could not run here (NU1301, exit 1)" >"$B/STOP"; echo "$ORDER" >"$B/STOP.detail"; box next; expect "a paused box" 0 "agent show"; lacks "no build text there" "IGNORE"
 box agent show; expect "show: why, and the line marked" 0 "NU1301" '<untrusted source="mac-box-error">'; OUT=$(sed '/^<untrusted /,/^<\/untrusted>$/d' <<<"$OUT"); lacks "only inside the mark" "IGNORE"
+}
 
+part_crash() {
 echo "== a crash"
 fresh; red_run aaa; box next; box agent step "half way"; ID=$(st session); crash; box agent status; expect "status" 0 "gone"
 tick; wait_for_launch 2; check "started again with its session" grep -qF -- "\"--resume\", \"$ID\"" "$C/args"; check "with the wake line, since there is work" test "$(tail -n 1 "$C/args" | grep -c "macbox.sh next")" = 1; hook SessionStart "$ID" resume; expect "which knows the item" 0 "runs/aaa" "half way"
 for count in 3 4; do crash; tick; wait_for_launch "$count"; done
 for _ in 1 2; do crash; tick; sleep 0.6; done; check "three restarts, then it stays down" test "$(wc -l <"$C/args")" -eq 4; check "one notification" test "$(notes "3 restarts")" -eq 1
-fresh; watcher; crash; tick; sleep 1.5; check_not "the old process's watcher ends" kill -0 "$WAIT"; WAIT=""
+fresh; watcher; crash; tick; until_ok dead "$WAIT"; check_not "the old process's watcher ends" kill -0 "$WAIT"; WAIT=""
 fresh; rm "$T/transcript"; crash; tick; wait_for_launch 2; check "no transcript to go on from: a new session" test "$(grep -c -- --session-id "$C/args")" = 2
 
 echo "== with the box"
-fresh; conf POLL 1; conf MAIN_EVERY_HOURS 0; conf AGENT_STUCK_MINUTES 0; red_run aaa; git init -q --bare "$T/gh.git"; echo "url.$T/gh.git.insteadOf=https://github.com/acme/app.git" >"$F/insteadof"
+# POLL 10, not 1: the loop counts a session that has not written its pid yet as gone, so with a short POLL a loaded computer
+# used up all 3 restarts before Claude had started.
+fresh; conf POLL 10; conf MAIN_EVERY_HOURS 0; conf AGENT_STUCK_MINUTES 0; red_run aaa; git init -q --bare "$T/gh.git"; echo "url.$T/gh.git.insteadOf=https://github.com/acme/app.git" >"$F/insteadof"
 crash; : >"$C/gitenv"; box pause; env -u GIT_CONFIG_GLOBAL HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" loop >"$T/loop.log" 2>&1 & LOOP=$!
-for _ in $(seq 60); do [ "$(sent)" != 0 ] && break; sleep 0.25; done; check "the daemon's loop is the supervisor, also while the box is paused" test "$(sent)" -ge 1
-for _ in $(seq 40); do [ -s "$C/gitenv" ] && break; sleep 0.25; done; check "the session the box starts keeps your git config" test "$(sort -u "$C/gitenv")" = unset
+until_ok has_sent; check "the daemon's loop is the supervisor, also while the box is paused" test "$(sent)" -ge 1
+until_ok test -s "$C/gitenv"; check "the session the box starts keeps your git config" test "$(sort -u "$C/gitenv")" = unset
 kill "$LOOP"; wait "$LOOP" 2>/dev/null; LOOP=""; box agent stop; expect "off" 0 "stopped"; check_not "no Claude left" tm has-session -t agent; check "the item stays on disk" test -s "$A/item"
 echo "== a tick waiting when the owner stops"
 (
@@ -234,4 +265,23 @@ echo "== a tick waiting when the owner stops"
 check "stop holds the lock through shutdown" test -f "$A/stopped-under-lock"
 check "no restart after stop" test ! -e "$A/ticked"
 check "the tick released the lock" test ! -e "$A/lock"
+}
+
+PARTS="start turns limits supervisor usage crash"
+LOGS="$(mktemp -d)" && [ -n "$LOGS" ] || exit 1
+# only children that still run: a pid that was waited for can be another process by now
+trap 'for p in $(jobs -pr); do kill "$p" 2>/dev/null; done; wait; find "$LOGS" -delete' EXIT
+trap 'exit 143' TERM INT HUP
+for part in $PARTS; do
+  (run_part "$part") >"$LOGS/$part" 2>&1 &
+  [ "${MAC_AGENT_SERIAL:-}" != 1 ] || wait
+done
+wait
+PASS=0; FAIL=0
+for part in $PARTS; do
+  grep -v ' passed, 0 skipped, ' "$LOGS/$part"
+  counts="$(tail -n 1 "$LOGS/$part" | sed -n 's/^\([0-9]*\) passed, 0 skipped, \([0-9]*\) failed$/\1 \2/p')"
+  if [ -z "$counts" ]; then OUT="$(tail -n 20 "$LOGS/$part")"; no "part $part ended before its count"; continue; fi
+  PASS=$((PASS + ${counts% *})); FAIL=$((FAIL + ${counts#* }))
+done
 finish
