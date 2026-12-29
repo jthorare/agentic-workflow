@@ -198,9 +198,49 @@ internal sealed partial class CardAgentResume
             return Results.Success<(string, string)?>(value: null);
         }
 
-        // why: every agent of the catalog has a resume command, so only a conversation without an id has no way back (issue 5696)
-        return newest.ResumableId is null
-            ? Results.Success<(string, string)?>((newest.Id.Value, "Sindri has no record of this step's conversation, so it can't come back. Your message is kept. Press Start to give it to a new agent."))
-            : Results.Success<(string, string)?>(value: null);
+        // why: an agent without a resume command in the catalog, or a step without a recorded conversation id, has no way back (issue 5696)
+        var why = !old.Proof.CanResume(newest) ? $"This step ran in {newest.Target.Value}, which has no resume command."
+            : newest.ResumableId is null ? "Sindri has no record of this step's conversation, so it can't come back."
+            : null;
+        return why is null
+            ? Results.Success<(string, string)?>(value: null)
+            : Results.Success<(string, string)?>((newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent."));
+    }
+
+    /// <summary>Whether the card's ended step has no way back, so a person's press of Start may hand it to a new agent of their choice (issue 5696).</summary>
+    internal async ValueTask<Result<bool>> StepHandoff(BoardCardDetail card, CardResumeGate? gate, CancellationToken cancellationToken)
+    {
+        var found = await Find(card, besideForeign: false, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        if (found.Value is not { } conversation)
+        {
+            var stuck = await NoWayBack(card, cancellationToken).ConfigureAwait(false);
+            return stuck.IsError ? stuck.Error : stuck.Value is not null;
+        }
+
+        return conversation.Closing || conversation.Gone is not { } last
+            ? false
+            : await GoneStepHandoff(last, gate, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<bool>> GoneStepHandoff(LaunchRow last, CardResumeGate? gate, CancellationToken cancellationToken)
+    {
+        var next = await Next(last, cancellationToken).ConfigureAwait(false);
+        if (next.IsError)
+        {
+            return CardAgentStarts.Lost(next.Error) ? true : next.Error;
+        }
+
+        if (next.Value.Asked || gate is null)
+        {
+            return false;
+        }
+
+        var permanent = await gate.Permanent(last, cancellationToken).ConfigureAwait(false);
+        return permanent.IsError ? permanent.Error : permanent.Value is { ForGood: true };
     }
 }

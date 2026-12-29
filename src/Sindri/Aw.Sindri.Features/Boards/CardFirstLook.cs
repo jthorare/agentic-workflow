@@ -82,9 +82,9 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
         chosen is null && previous is { State: not LaunchState.Failed } && !string.Equals(previous.Target.Value, CardAgents.Of(card.Card), StringComparison.Ordinal);
 
     /// <summary>Refuses a chosen agent where an agent or conversation of another kind holds the card.</summary>
-    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken, bool pressed = false)
     {
-        var found = await Look(card, lost: false, cancellationToken, chosen: agent).ConfigureAwait(false);
+        var found = await Look(card, lost: pressed, cancellationToken, pressed, chosen: agent).ConfigureAwait(false);
         if (found.IsError || found.Value is { Asked: false })
         {
             return found.IsError ? found.Error : Unit.Value;

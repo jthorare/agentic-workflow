@@ -74,6 +74,6 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
             return new CardConversation(last.Id.Value, Gone: null);
         }
 
-        return last.ResumableId is null ? null : new CardConversation(last.Id.Value, last);
+        return last.ResumableId is null || !proof.CanResume(last) ? null : new CardConversation(last.Id.Value, last);
     }
 }

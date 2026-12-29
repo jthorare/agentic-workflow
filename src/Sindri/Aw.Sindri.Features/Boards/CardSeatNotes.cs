@@ -40,8 +40,16 @@ internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubb
     private static Result<string?> Unheld(Error? error) => error is { } failed ? failed : Results.Success<string?>(value: null);
 
     /// <summary>Whether the ended agent never comes back, so the card offers Start and no Resume.</summary>
-    internal async ValueTask<bool> NeverBack(LaunchRow gone, CancellationToken cancellationToken) =>
-        await CardResumeGate.Holds(gate, gone, pressed: false, cancellationToken).ConfigureAwait(false) is { IsSuccess: true, Value.ForGood: true };
+    internal async ValueTask<Result<bool>> NeverBack(LaunchRow gone, CancellationToken cancellationToken)
+    {
+        if (gate is null)
+        {
+            return false;
+        }
+
+        var permanent = await gate.Permanent(gone, cancellationToken).ConfigureAwait(false);
+        return permanent.IsError ? permanent.Error : permanent.Value is { ForGood: true };
+    }
 
     // a resume that is asked for already is held by nothing
     private async ValueTask<Result<string?>> Holding(LaunchRow gone, CancellationToken cancellationToken)

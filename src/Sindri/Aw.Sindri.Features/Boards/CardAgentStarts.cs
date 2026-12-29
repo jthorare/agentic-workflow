@@ -21,7 +21,7 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
     internal async ValueTask<Result<CardAgentTold?>> Coming(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
         // why: a chosen agent that the card can't take is refused before anything is kept
-        if (message.Agent is { } agent && await Choosable(card, agent, cancellationToken).ConfigureAwait(false) is { IsError: true } refused)
+        if (message.Agent is { } agent && await Choosable(card, message, agent, cancellationToken).ConfigureAwait(false) is { IsError: true } refused)
         {
             return refused.Error;
         }
@@ -42,9 +42,23 @@ internal sealed class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, 
         return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, launch.Value, Run: null, Node: null, CardWakeSentences.Waiting);
     }
 
-    /// <summary>Whether <paramref name="agent"/> can be chosen for the card now.</summary>
-    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken) =>
-        first is null ? Unit.Value : await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false);
+    // whether agent can be chosen for the card now
+    private async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, NewCardWake message, string agent, CancellationToken cancellationToken)
+    {
+        if (first is null)
+        {
+            return Unit.Value;
+        }
+
+        var allow = await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false);
+        if (allow.IsSuccess || !CardWakeSentences.IsPress(message))
+        {
+            return allow;
+        }
+
+        var handoff = await resume.StepHandoff(card, gate, cancellationToken).ConfigureAwait(false);
+        return handoff.IsError ? handoff.Error : handoff.Value ? await first.Choosable(card, agent, cancellationToken, pressed: true).ConfigureAwait(false) : allow;
+    }
 
     /// <summary>Resumes, starts, or keeps the message for an agent that is not proven gone.</summary>
     internal async ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)

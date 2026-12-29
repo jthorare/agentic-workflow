@@ -35,7 +35,8 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     }
 
     /// <summary>Refuses a chosen agent where another one holds the card (issue 6916), so no choice is dropped without a word.</summary>
-    internal ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken) => look.Choosable(card, agent, cancellationToken);
+    internal ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string agent, CancellationToken cancellationToken, bool pressed = false) =>
+        look.Choosable(card, agent, cancellationToken, pressed);
 
     /// <summary>Whether the card never had an agent and none starts: an agent session may start one then, on a card that is not its own.</summary>
     internal async ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken)

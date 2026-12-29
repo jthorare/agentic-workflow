@@ -1,11 +1,15 @@
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.CreateItem;
 
@@ -120,12 +124,119 @@ public sealed partial class CardReplyServiceTests
     {
         var w = await World.Start(_home.Path);
         await Repos(w, "app");
+        var workflows = new InMemoryWorkflowStore(w.Slice.Clock);
+        var runs = new InMemoryWorkflowRunStore(w.Slice.Clock);
+        await Recorded(workflows, runs, new JsonObject { ["repo"] = "app", ["prompt"] = "go" });
         var row = Step(_runLaunch, sequence: 1) with { Target = AgentId.From(agent), Repo = RepoName.From("app") };
         var folders = new FakeRepoCheckouts().Reaching("/src/app", FolderReach.Gone);
 
-        var held = await CardResumeGate.Holds(new CardResumeGate(new Launches(row), w.Slice.Profiles, new InMemoryWorkflowRunStore(w.Slice.Clock), new InMemoryWorkflowStore(w.Slice.Clock), folders), row, pressed: true, Token);
+        var held = await CardResumeGate.Holds(new CardResumeGate(new Launches(row), w.Slice.Profiles, runs, workflows, folders), row, pressed: true, Token);
 
         Assert.Contains(says, held.Value?.Note, StringComparison.Ordinal);
+    }
+
+    // why: a missing folder must not mask that a run_skill step can never come back
+    [Theory]
+    [InlineData("claude-code")]
+    [InlineData("codex")]
+    public async Task A_missing_folder_does_not_hide_that_an_ended_skill_step_never_comes_back(string agent)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, _) = await EndedStep(w, agent, "run_skill");
+        _ = w.Folders.Reaching("/src/app", FolderReach.Gone);
+        _ = first.Waker();
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.False(seat.Resumable);
+    }
+
+    // why: a transient store error must keep Resumable = true and refuse Start rather than replacing the step's conversation
+    [Fact]
+    public async Task An_unreadable_run_store_never_hands_a_step_to_a_new_agent()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, _) = await EndedStep(w, "codex", "run_agent");
+        first.StepRunStore = new SetItemFailingRunStore(new InMemoryWorkflowRunStore(w.Slice.Clock)) { Unreadable = true };
+        var waker = first.Waker();
+
+        var seat = await first.Seat();
+        Assert.True(seat.IsSuccess, seat.IsError ? seat.Error.Message : null);
+        Assert.True(seat.Value.Resumable);
+
+        var pressed = await waker.Handle(Wake(First, text: string.Empty), Token);
+        Assert.True(pressed.IsError);
+        Assert.Empty(await Requests(w));
+    }
+
+    // why: a failed views read must propagate from Holds and NeverBack rather than turning into OnlyByPress or false
+    [Fact]
+    public async Task A_view_read_error_is_propagated_by_holds_and_never_back()
+    {
+        var w = await World.Start(_home.Path);
+        var resumed = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), Mode = LaunchMode.Resume, Resumes = _runLaunch };
+        var views = new Launches(resumed) { ListError = SindriErrors.ViewsStalled.With("views rebuilding") };
+        var gate = new CardResumeGate(views, w.Slice.Profiles, new InMemoryWorkflowRunStore(w.Slice.Clock), new InMemoryWorkflowStore(w.Slice.Clock), new FakeRepoCheckouts());
+        using var opening = new OpenRequests(w.Slice.Clock);
+        var notes = new CardSeatNotes(new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, opening, (await Never.Start(w)).Cards, w.Old), new PassThroughScrubber(), gate);
+
+        var held = await CardResumeGate.Holds(gate, resumed, pressed: false, Token);
+        var never = await notes.NeverBack(resumed, Token);
+
+        Assert.Equal(SindriErrors.ViewsStalled.Code, held.Error.Code);
+        Assert.Equal(SindriErrors.ViewsStalled.Code, never.Error.Code);
+    }
+
+    // why: pressing Start on an ended run_skill step offers the agent picker and must honor a chosen agent, while a resumable run_agent step still refuses switching
+    [Fact]
+    public async Task A_person_can_pick_another_agent_when_starting_after_an_ended_skill_step()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, _) = await EndedStep(w, "codex", "run_skill");
+        _ = await first.Waker().Handle(Wake(First, text: Typed), Token);
+        var seat = (await first.Seat()).Value;
+
+        var pressed = await first.Waker().Handle(Choose(Second, "antigravity", seat.Generation), Token);
+
+        Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        var asked = Assert.Single(await Requests(w));
+        Assert.Equal((LaunchMode.Open, "antigravity", null), (asked.Mode, asked.Target.Value, asked.Resumes));
+        Assert.Contains(Typed, asked.Say, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Picking_another_agent_on_a_resumable_step_is_still_refused()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (resumable, _) = await EndedStep(w, "codex", "run_agent");
+        var waker = resumable.Waker();
+        var seat = (await resumable.Seat()).Value;
+
+        var refused = await waker.Handle(Choose(First, "antigravity", seat.Generation), Token);
+
+        Assert.Equal(SindriErrors.WakeNotBuilt.Code, refused.Error.Code);
+        Assert.Empty(await Requests(w));
+    }
+
+    // why: a custom or overridden catalog entry with resume: null has no way back even when it reported a session id
+    [Fact]
+    public async Task An_agent_without_a_resume_command_has_no_way_back()
+    {
+        var w = await World.Start(_home.Path);
+        var (first, _) = await EndedStep(w, AgentEntries.Aider.Id.Value, "run_agent");
+        var proof = new CardAgentProof(w.Slice.Clock, catalog: new AgentCatalog([AgentEntries.Aider]));
+        var card = (await first.Cards.Get(_card, Token)).Value!;
+
+        using var opening = new OpenRequests(w.Slice.Clock);
+        var step = await new CardStepResume(first.Views, proof).Find(card, Token);
+        var stuck = await new CardAgentResume(first.Views, w.Ledger, w.Slice.Events, w.Slice.Held, opening, first.Cards, w.OldWith(proof)).NoWayBack(card, Token);
+
+        Assert.Null(step.Value);
+        Assert.Contains("no resume command", stuck.Value?.Why, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -142,7 +253,8 @@ public sealed partial class CardReplyServiceTests
             first.Views.Launches[0] = first.Views.Launches[0] with { ReportedSessionId = null };
         }
 
-        var resume = new CardAgentResume(first.Views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), first.Cards, w.Old);
+        using var opening = new OpenRequests(w.Slice.Clock);
+        var resume = new CardAgentResume(first.Views, w.Ledger, w.Slice.Events, w.Slice.Held, opening, first.Cards, w.Old);
         var stuck = await resume.NoWayBack((await first.Cards.Get(_card, Token)).Value!, Token);
 
         Assert.Equal(id, stuck.Value is null);
@@ -153,7 +265,11 @@ public sealed partial class CardReplyServiceTests
     {
         var first = await Never.Start(w);
         await Repos(w, "app", "web");
-        await Recorded(first.StepWorkflows = new InMemoryWorkflowStore(w.Slice.Clock), first.StepRuns = new InMemoryWorkflowRunStore(w.Slice.Clock), new JsonObject { ["repo"] = "app", ["prompt"] = "go" }, type);
+        var workflows = new InMemoryWorkflowStore(w.Slice.Clock);
+        var runs = new InMemoryWorkflowRunStore(w.Slice.Clock);
+        first.StepWorkflows = workflows;
+        first.StepRuns = runs;
+        await Recorded(workflows, runs, new JsonObject { ["repo"] = "app", ["prompt"] = "go" }, type);
         var step = Step(_runLaunch, sequence: 1) with { Target = AgentId.From(agent), SessionId = null, ReportedSessionId = SessionId.From(EndedConversation) };
         first.Views.Launches.Add(step);
         first.Views.Runs.Add(Run(StepRun, "succeeded"));

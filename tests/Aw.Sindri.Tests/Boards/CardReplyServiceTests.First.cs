@@ -5,6 +5,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Launch;
@@ -747,6 +748,9 @@ public sealed partial class CardReplyServiceTests
         /// <summary>The runs a resume reads a step's settings from.</summary>
         public InMemoryWorkflowRunStore? StepRuns { get; set; }
 
+        /// <summary>An override run store for failure tests.</summary>
+        public IWorkflowRunStore? StepRunStore { get; set; }
+
         /// <summary>The revisions of those runs.</summary>
         public InMemoryWorkflowStore? StepWorkflows { get; set; }
 
@@ -850,7 +854,7 @@ public sealed partial class CardReplyServiceTests
             WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
             var targets = new CardReplyTargets(Views, WorkflowRuns, World.LedgerReader, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
-            var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
+            var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity with { Resume = ["{bin}", "--conversation", "{sessionId}"] }]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
@@ -860,7 +864,7 @@ public sealed partial class CardReplyServiceTests
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
             Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
-            var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
+            var held = new CardResumeGate(Views, slice.Profiles, StepRunStore ?? (StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock)), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(

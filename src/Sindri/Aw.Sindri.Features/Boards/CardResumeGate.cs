@@ -32,16 +32,34 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
     /// <param name="cancellationToken">Cancels the reads.</param>
     internal static async ValueTask<Result<CardResumeHold?>> Holds(CardResumeGate? gate, LaunchRow last, bool pressed, CancellationToken cancellationToken)
     {
-        var hold = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
-        return hold is { IsSuccess: true, Value.ForGood: true } || pressed || CardAgents.ComesBackUnasked(last.Target.Value)
-            ? hold
-            : CardAgents.OnlyByPress(last.Target.Value);
+        if (pressed || CardAgents.ComesBackUnasked(last.Target.Value))
+        {
+            return gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+        }
+
+        var permanent = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Permanent(last, cancellationToken).ConfigureAwait(false);
+        return permanent.IsError || permanent.Value is not null ? permanent : CardAgents.OnlyByPress(last.Target.Value);
+    }
+
+    /// <summary>A hold that nothing can lift (such as a 'run_skill' step or a gone run), without touching folder or repo checks.</summary>
+    internal async ValueTask<Result<CardResumeHold?>> Permanent(LaunchRow last, CancellationToken cancellationToken)
+    {
+        var origin = await Origin(last, cancellationToken).ConfigureAwait(false);
+        if (origin.IsError || origin.Value.Step is not { } step)
+        {
+            return origin.IsError ? origin.Error : Results.Success<CardResumeHold?>(value: null);
+        }
+
+        var written = await Written(step.Step, cancellationToken).ConfigureAwait(false);
+        return written is { IsSuccess: true, Value: null }
+            ? Hold(NoSettings) with { ForGood = true }
+            : Results.Success<CardResumeHold?>(value: null);
     }
 
     internal async ValueTask<Result<CardResumeHold?>> Blocks(LaunchRow last, CancellationToken cancellationToken)
     {
-        var folder = await NoFolder(last, cancellationToken).ConfigureAwait(false);
-        return folder.IsError || folder.Value is not null ? folder : await Settings(last, cancellationToken).ConfigureAwait(false);
+        var settings = await Settings(last, cancellationToken).ConfigureAwait(false);
+        return settings.IsError || settings.Value is not null ? settings : await NoFolder(last, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<CardResumeHold?>> NoFolder(LaunchRow last, CancellationToken cancellationToken)
@@ -113,15 +131,13 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
 
     private async ValueTask<Result<CardResumeHold?>> Settings(LaunchRow last, CancellationToken cancellationToken)
     {
-        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
+        var origin = await Origin(last, cancellationToken).ConfigureAwait(false);
+        if (origin.IsError)
         {
-            return listed.Error;
+            return origin.Error;
         }
 
-        // why: the launch plan refuses a conversation it can't trace to its opening, so it is asked nothing and the card says why
-        var whole = ResumeChain.StepRow(last, listed.Value).Whole;
-        var (step, known) = ResumeChain.Origin(last, [.. listed.Value.Where(l => l.Item == last.Item)]);
+        var (step, known, whole) = origin.Value;
         if (step is null)
         {
             return known && whole ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
@@ -137,6 +153,33 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             ? await Lacking(last, await Filled(settings, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
             : Hold(NoSettings) with { ForGood = true };
     }
+
+    private async ValueTask<Result<(LaunchRow? Step, bool Known, bool Whole)>> Origin(LaunchRow last, CancellationToken cancellationToken)
+    {
+        // why: an open launch that isn't a step can never trace back to one, and a direct step row needs no launch-table scan
+        if (IsStep(last) && last.ResumableId is not null)
+        {
+            return (last, true, true);
+        }
+
+        if (!IsStep(last) && last.Mode == LaunchMode.Open && last.Resumes is null)
+        {
+            return (null, true, true);
+        }
+
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        // why: the launch plan refuses a conversation it can't trace to its opening, so it is asked nothing and the card says why
+        var whole = ResumeChain.StepRow(last, listed.Value).Whole;
+        var (step, known) = ResumeChain.Origin(last, [.. listed.Value.Where(l => l.Item == last.Item)]);
+        return (step, known, whole);
+    }
+
+    private static bool IsStep(LaunchRow row) => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null;
 
     // why: a repo the step needs can be put back, so nothing is asked until then and the card says which
     private async ValueTask<Result<CardResumeHold?>> Lacking(LaunchRow last, JsonObject settings, CancellationToken cancellationToken)

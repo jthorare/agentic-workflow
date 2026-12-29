@@ -42,6 +42,9 @@ internal sealed class CardAgentProof(
     /// </summary>
     internal bool Revivable(LaunchRow row) => Over(row) || row is { Live: false, Ended.Reason: SessionEndReason.Idle };
 
+    /// <summary>Whether the catalog gives <paramref name="row"/>'s agent a resume command (true when no catalog is wired).</summary>
+    internal bool CanResume(LaunchRow row) => catalog is null || catalog.Resolve(row.Target)?.Resume is { Count: > 0 };
+
     /// <summary>Whether a running agent has not reported itself for so long that the card says so.</summary>
     /// <param name="row">The agent's launch.</param>
     internal bool Unheard(LaunchRow row) => row.Live && Now - row.RequestedAt >= LaunchRules.IdleAfter && files?.Started(row.Id) == false;
