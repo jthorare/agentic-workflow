@@ -28,7 +28,7 @@ internal sealed partial class TerminalViewViewModel
         TerminalState.CantTell => [TerminalCardButton.RetryNow, .. If(CanJump, TerminalCardButton.Jump), .. If(CanCopyResume, TerminalCardButton.CopyResume)],
         TerminalState.TakenOver => [TerminalCardButton.TakeItBack],
         TerminalState.CantAttach => [TerminalCardButton.Jump, .. If(CanCopyResume, TerminalCardButton.CopyResume)],
-        TerminalState.Gone => [.. If(CanCopyResume, TerminalCardButton.CopyResume)],
+        TerminalState.Gone => [.. If(CanCopyResume, TerminalCardButton.CopyResume), .. If(CanRemoveWorktree, TerminalCardButton.RemoveWorktree)],
         TerminalState.Ended => [.. If(CanCopyResume, TerminalCardButton.CopyResume), .. If(CanRemoveWorktree, TerminalCardButton.RemoveWorktree), .. If(CanDiscardSession, TerminalCardButton.DiscardSession)],
         TerminalState.Connecting or TerminalState.Reconnecting or TerminalState.Starting or TerminalState.Attached => [],
         _ => [],
@@ -85,7 +85,7 @@ internal sealed partial class TerminalViewViewModel
                 _ = CopyResume(CancellationToken.None);
                 break;
             case TerminalCardButton.RemoveWorktree:
-                RemoveWorktree();
+                _ = RemoveWorktree(CancellationToken.None);
                 break;
             case TerminalCardButton.DiscardSession:
                 DiscardSession();
@@ -124,7 +124,7 @@ internal sealed partial class TerminalViewViewModel
     }
 
     /// <summary>The page learned more about the shown session (how to resume it): the buttons are drawn again.</summary>
-    internal void ActsChanged() => Refresh();
+    internal void ActsChanged() => ButtonsChanged();
 
     private static TerminalCardButton[] If(bool can, TerminalCardButton button) => can ? [button] : [];
 }

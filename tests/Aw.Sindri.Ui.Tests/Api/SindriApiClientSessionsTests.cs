@@ -34,6 +34,17 @@ public sealed class SindriApiClientSessionsTests
     }
 
     [Fact]
+    public async Task Remove_worktree_deletes_the_worktree_of_the_act_id()
+    {
+        var canned = new Canned(HttpStatusCode.OK, """{"actId":"abcd1234","path":"/wt/oneoff-fix"}""");
+
+        var removed = await Client(canned).RemoveSessionWorktree(_api, "abcd1234", Token);
+
+        Assert.Equal(new RemovedSessionWorktree("abcd1234", "/wt/oneoff-fix"), removed.Value);
+        Assert.Equal("/sindri/sessions/abcd1234/worktree", Assert.Single(canned.Seen).AbsolutePath);
+    }
+
+    [Fact]
     public async Task Sessions_sends_each_filter_as_an_escaped_query_parameter_and_none_by_default()
     {
         var canned = new Canned(HttpStatusCode.OK, GoldenFiles.Api("sessions", "empty"));

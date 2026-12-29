@@ -13,6 +13,8 @@ internal sealed class EndedSessionViewModel : ObservableObject
     // The characters every POSIX shell reads as themselves; a word with any other one is single-quoted.
     private static readonly SearchValues<char> _plain = SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@%+=:,./-");
 
+    private const string ActPrefix = "sindri-";
+
     private readonly IClipboard _clipboard;
     private readonly TimeProvider _clock;
     private readonly Func<CancellationToken, Task<Result<StepMessageView>>> _readMessage;
@@ -58,6 +60,9 @@ internal sealed class EndedSessionViewModel : ObservableObject
     /// </summary>
     public string ResumeCommand { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>The act id that removes the session's own worktree (issue 7073); empty for a session that New agent did not start, or that ran in the repo's folder.</summary>
+    internal string WorktreeAct { get; private set; } = string.Empty;
+
     /// <summary>True when there is a command to copy.</summary>
     public bool CanCopy => ResumeCommand.Length > 0;
 
@@ -101,6 +106,7 @@ internal sealed class EndedSessionViewModel : ObservableObject
             (_endedAt, LastMessage) = (ended.EndedAt, new StepMessageViewModel(_readMessage));   // a session that was resumed and ended again has said more
         }
 
+        WorktreeAct = ActOf(ended.Session);
         var command = Command(ended.Resume, ended.Cwd);
         ResumeCommand = command.Length > 0 && ended.Cwd is { Length: > 0 } cwd ? "cd " + Quote(cwd) + " && " + command : command;
         ResumeText = command.Length > 0 ? command : Labels.NoResumeCommand;
@@ -141,6 +147,12 @@ internal sealed class EndedSessionViewModel : ObservableObject
             CopyLabel = Labels.Copy;
         }
     }
+
+    // New agent names its tmux session "sindri-<act id>" on Sindri's own server; the same name on another server is somebody else's.
+    private static string ActOf(SessionRowView row) =>
+        row is { Worktree.Length: > 0, Host.Session: { } name } && string.Equals(row.Host.SocketKind, "sindri", StringComparison.Ordinal) && name.StartsWith(ActPrefix, StringComparison.Ordinal)
+            ? name[ActPrefix.Length..]
+            : string.Empty;
 
     // The argv as one shell line; empty when there is none, or when an argument or the folder holds a control character (a line break in a pasted line would run its rest).
     private static string Command(IReadOnlyList<string>? argv, string? cwd) =>
