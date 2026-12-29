@@ -8,4 +8,9 @@ namespace Aw.Sindri.Ui.Phone.Start;
 /// <param name="IsOpen">Whether the list shows.</param>
 /// <param name="Toggle">Opens or closes the list.</param>
 /// <param name="Choices">The list.</param>
-internal sealed record StartRow(string Name, string Value, bool IsOpen, PhoneCommand Toggle, IReadOnlyList<StartChoice> Choices);
+internal sealed record StartRow(string Name, string Value, bool IsOpen, PhoneCommand Toggle, IReadOnlyList<StartChoice> Choices)
+{
+    /// <summary>Gets what a screen reader says.</summary>
+    // why: not as a hint, which comes late and can be turned off
+    public string Spoken => Value.Length == 0 ? Name : Name + ", " + Value;
+}
