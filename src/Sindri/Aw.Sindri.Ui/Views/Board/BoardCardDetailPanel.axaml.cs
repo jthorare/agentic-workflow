@@ -273,6 +273,14 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         }
     }
 
+    private async void OnOpenIssue(object? sender, RoutedEventArgs e)
+    {
+        if (CurrentCard is { } card)
+        {
+            _ = await card.OpenIssue(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async void OnRunAgain(object? sender, RoutedEventArgs e)
     {
         if (CurrentCard is { } card)

@@ -69,6 +69,13 @@ internal static partial class Labels
     /// <summary>The popover's link button.</summary>
     internal const string BoardOpenOnGithub = "Open on GitHub";
 
+    /// <summary>The menu entry that opens the card's GitHub issue.</summary>
+    internal const string BoardOpenIssue = "Open issue";
+
+    /// <summary>What a link to the card's GitHub issue opens.</summary>
+    /// <param name="tag">The issue's number, such as '#34'.</param>
+    internal static string BoardOpenIssueOnGithub(string tag) => $"Open issue {tag} on GitHub";
+
     /// <summary>The note of a linked PR that Sindri has no state for.</summary>
     internal const string BoardPrStateUnknown = "PR state unknown";
 
