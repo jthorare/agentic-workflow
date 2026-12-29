@@ -1189,3 +1189,11 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.Effect.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardListCardsBlock.Effect.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Columns.init -> void
+Aw.Sindri.Core.Boards.NewCardWake.Model.get -> string?
+Aw.Sindri.Core.Boards.NewCardWake.Model.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequested.Model.get -> string?
+Aw.Sindri.Core.Events.ItemOpenRequested.Model.init -> void
+Aw.Sindri.Core.Launch.Argv.ArgvInputs.Model.get -> string?
+Aw.Sindri.Core.Launch.Argv.ArgvInputs.Model.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.Model.get -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.Model.init -> void

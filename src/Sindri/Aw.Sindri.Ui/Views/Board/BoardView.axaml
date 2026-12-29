@@ -153,9 +153,14 @@
             </Border>
 
             <!-- Live Filter Search Box -->
-            <TextBox x:Name="BoardFilterBox" Grid.Column="3" Classes="board-filter" Text="{Binding FilterQuery, Mode=TwoWay}"
-                     PlaceholderText="{Binding FilterPrompt}" VerticalAlignment="Center"
-                     AutomationProperties.Name="{Binding FilterName}" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBox x:Name="BoardFilterBox" Classes="board-filter" Text="{Binding FilterQuery, Mode=TwoWay}"
+                       PlaceholderText="{Binding FilterPrompt}" VerticalAlignment="Center" KeyDown="OnFilterKeyDown"
+                       AutomationProperties.Name="{Binding FilterName}" />
+              <Button x:Name="BoardFilterClear" Content="{x:Static vm:Labels.BoardFilterClear}" Margin="0" VerticalAlignment="Center"
+                      IsVisible="{Binding HasFilterQuery}" Click="OnClearFilter"
+                      AutomationProperties.Name="{x:Static vm:Labels.BoardFilterClearName}" />
+            </StackPanel>
 
             <Button x:Name="BoardSettingsButton" Grid.Column="4" Content="{x:Static vm:Labels.BoardTopSettings}" Margin="0" VerticalAlignment="Center"
                     Click="OnToggleSettings" AutomationProperties.Name="{Binding WorkflowsButtonName}" />

@@ -72,7 +72,7 @@ internal sealed class FinishColumnSkillService(BoardBindings store, IBoardCards 
             return entry.Error;
         }
 
-        var finished = (run with { Launch = launch }).Finish(request.Skill.TrimStart('/'), request.Outcome, launch, entry.Value.Entry);
+        var finished = (run with { Launch = launch }).Finish(request.Skill.TrimStart('/', '$'), request.Outcome, launch, entry.Value.Entry);
         return finished.IsError ? finished.Error : await Append(id, finished.Value, card.Card.AutoMove?.At, request.Note, cancellationToken).ConfigureAwait(false);
     }
 
