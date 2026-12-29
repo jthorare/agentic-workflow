@@ -2,7 +2,7 @@
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
   "title": "SND-LIB-001",
   "status": 400,
-  "detail": "context.sources.library.vaults[0].name: 'Work Notes' isn't a vault name: 1 to 32 lowercase letters, digits or '-'",
+  "detail": "'Work Notes' isn't a vault name: 1 to 32 lowercase letters, digits or '-'",
   "field": "name",
   "traceId": "<trace>"
 }

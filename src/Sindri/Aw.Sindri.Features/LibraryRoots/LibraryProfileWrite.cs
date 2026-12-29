@@ -36,7 +36,7 @@ internal sealed class LibraryProfileWrite(IProfileKeyWriter writer, IProfileText
         var loaded = parser.Parse(edit.Text, edit.Path);
         if (loaded.IsError)
         {
-            return loaded.Error;
+            return Named(loaded.Error);
         }
 
         var profile = loaded.Value.Profile;

@@ -2,7 +2,7 @@
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
   "title": "SND-LIB-001",
   "status": 400,
-  "detail": "context.sources.library.vaults[0].deny[0]: must be a folder-relative glob of 1 to 200 characters (no leading '/', no '..', no control characters)",
+  "detail": "must be a folder-relative glob of 1 to 200 characters (no leading '/', no '..', no control characters)",
   "field": "deny",
   "traceId": "<trace>"
 }

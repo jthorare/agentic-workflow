@@ -2,7 +2,7 @@
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
   "title": "SND-LIB-001",
   "status": 400,
-  "detail": "context.sources.library.vaults[1].name: 'work' is used twice",
+  "detail": "'work' is used twice",
   "field": "name",
   "traceId": "<trace>"
 }
