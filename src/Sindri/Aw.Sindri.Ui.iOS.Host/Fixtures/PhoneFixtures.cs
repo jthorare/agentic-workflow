@@ -48,6 +48,7 @@ internal static partial class PhoneFixtures
         ["7d-needs-you-refused"] = () => PhoneQuestionFixtures.Refused(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)), "That question has changed. Read it again, then answer."),
         ["7h-needs-you-not-read-again"] = () => NotReadAgain(Home(LinkState.Connected(7415), "Needs You")),
         ["7e-needs-you-changed"] = () => PhoneQuestionFixtures.Changed(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true))),
+        ["7i-needs-you-chat"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Asking: true)),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
         ["8-live-wall"] = () => Home(LinkState.Connected(7415), "Wall"),
@@ -153,7 +154,7 @@ internal static partial class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed partial record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool Icons = false, bool Family = false, bool Details = false, string? Broken = null, bool Slow = false, bool Many = false, bool Unread = false, bool WallUnread = false);
+    private sealed partial record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool Icons = false, bool Family = false, bool Details = false, string? Broken = null, bool Slow = false, bool Many = false, bool Unread = false, bool WallUnread = false, bool Asking = false);
 
     // A page over the Wall.
     private static HomeViewModel Over(PhonePage page)

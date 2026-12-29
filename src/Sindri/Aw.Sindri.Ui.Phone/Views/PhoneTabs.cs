@@ -15,7 +15,7 @@ internal static class PhoneTabs
     internal static IReadOnlyList<PhoneTabKind> All { get; } =
     [
         new("Boards", Boards, static () => new BoardsView(), PhoneIcons.Boards),
-        new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
+        new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock) { ShowChat = (title, target) => Talk(c, title, target) }, static () => new NeedsYouView(), PhoneIcons.NeedsYou),
         new("Wall", static c => Offer(Wall(c), c), static () => new PhoneWallView(), PhoneIcons.LiveWall),
         new("Mate", MateTab.For, static () => new PhoneMateView(), PhoneIcons.Mate) { Beside = static () => new MateRowView() },
         new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock, c.Uses24HourClock), static () => new UsageView(), PhoneIcons.Usage),
@@ -39,8 +39,11 @@ internal static class PhoneTabs
         return wall;
     }
 
-    private static PhoneWallViewModel Wall(PhoneTabContext context) => PhoneWallViewModel.For(context, (title, target) =>
-        context.Show(new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())));
+    private static PhoneWallViewModel Wall(PhoneTabContext context) => PhoneWallViewModel.For(context, (title, target) => Talk(context, title, target));
+
+    // the page of one session, over the tabs
+    private static void Talk(PhoneTabContext context, string title, WallTarget target) =>
+        context.Show(new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView()));
 
     // why: the chat's own store, so removing the computer removes these files too. A phone without a folder keeps nothing
     private static CardChatMemory? CardMemory(PhoneTabContext context, string card) => context.ChatFolder is { } root

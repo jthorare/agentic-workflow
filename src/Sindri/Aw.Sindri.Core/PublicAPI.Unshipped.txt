@@ -34009,6 +34009,8 @@ Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.get -> Aw.Sindri.Core.Launch.Lau
 Aw.Sindri.Core.WaitingNotices.AskingCard.Launch.init -> void
 Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.get -> Aw.Sindri.Core.Ids.RepoName?
 Aw.Sindri.Core.WaitingNotices.AskingCard.Repo.init -> void
+Aw.Sindri.Core.WaitingNotices.AskingCard.Session.get -> string?
+Aw.Sindri.Core.WaitingNotices.AskingCard.Session.init -> void
 Aw.Sindri.Core.WaitingNotices.IAskingCards.All(System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.WaitingNotices.AskingCard!>!>!>
 Aw.Sindri.Core.Boards.CardAgentSeat.Choices.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardSeatChoice!>?
 Aw.Sindri.Core.Boards.CardAgentSeat.Choices.init -> void

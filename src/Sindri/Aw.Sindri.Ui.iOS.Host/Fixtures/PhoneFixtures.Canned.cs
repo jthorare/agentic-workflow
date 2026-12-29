@@ -38,6 +38,7 @@ internal static partial class PhoneFixtures
             _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
             // a wide emoji, two letters, a board without an icon, and two boards of one long name that their repos tell apart
             (_, "/sindri/boards") when icons => """{"boards":[{"id":"brd_1","name":"Sprint","icon":"\ud83d\ude80"},{"id":"brd_2","name":"Payments and billing follow-ups","repo":"acme-platform-engineering/payments-and-billing-service","icon":"QA"},{"id":"brd_3","name":"Payments and billing follow-ups","repo":"acme/shop"}]}""",
+            (_, "/sindri/needs-you") when Case.Asking => PhoneQuestionFixtures.Asking(AsOf),
             (_, "/sindri/needs-you") when offers => PhoneQuestionFixtures.Offers(AsOf),
             _ => Shown(path),
         };

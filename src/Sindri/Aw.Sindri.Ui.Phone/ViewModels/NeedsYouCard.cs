@@ -23,6 +23,9 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
     /// <summary>Gets what waits for the computer: why it can't be done here, and where to go. Shown when <see cref="OnComputerOnly"/>.</summary>
     public string Elsewhere { get; init; } = string.Empty;
 
+    /// <summary>Gets what opens the chat with the agent's session that waits, or null when the row names none with a chat.</summary>
+    public PhoneCommand? Chat { get; init; }
+
     /// <summary>Gets what sends the typed answer to a workflow's question, or null when this isn't one.</summary>
     public PhoneCommand? SendReply { get; init; }
 
