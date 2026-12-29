@@ -21,10 +21,17 @@ failopen() {
 # Claude Code (see "Fail-open logging" in .agents/rules/hooks.md); under
 # Codex/Cursor the adapter counts it.
 
+# A tool this hook needs that fails (stopped, killed or missing) blocks the command: only exit 2 blocks, and any other
+# code would let it run unchecked.
+unreadable() {
+  echo "BLOCKED: could not read the command (a tool this hook needs failed)." >&2
+  exit 2
+}
+
 # PreToolUse hook: Aggressive secret detection in bash commands
 # Exit 2 = deny, Exit 0 = allow. A deny prints its reason on stderr: Claude Code shows only stderr on exit 2 (the adapters join stdout and stderr).
 
-INPUT=$(cat)
+INPUT=$(cat) || unreadable
 COMMAND=$(printf '%s\n' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || true
 # No command to check: log why when the payload itself was unreadable.
 if [ -z "$COMMAND" ]; then
@@ -34,31 +41,39 @@ fi
 
 # In the C locale \s is ASCII only. Make every other space a UTF-8 locale counted (no-break space, U+2000 and so on) a plain one.
 WIDE_SPACE=$'\xc2\xa0|\xe1\x9a\x80|\xe2\x80[\x80-\x8a\xa8\xa9\xaf]|\xe2\x81\x9f|\xe3\x80\x80'
-COMMAND=$(printf '%s\n' "$COMMAND" | sed -E "s/$WIDE_SPACE/ /g")
+COMMAND=$(printf '%s\n' "$COMMAND" | sed -E "s/$WIDE_SPACE/ /g") || unreadable
+
+# found <grep options> <pattern>: true when the command matches. A grep that fails blocks the command.
+found() {
+  local rc=0
+  printf '%s\n' "$COMMAND" | grep "$@" > /dev/null || rc=$?
+  [ "$rc" -le 1 ] || unreadable
+  return "$rc"
+}
 
 # AWS access keys (AKIA for permanent, ASIA for STS temporary credentials)
-if grep -qE 'A(KIA|SIA)[0-9A-Z]{16}' <<<"$COMMAND"; then
+if found -E 'A(KIA|SIA)[0-9A-Z]{16}'; then
   echo "BLOCKED: Detected what appears to be an AWS access key." >&2
   echo "Suggestion: Store AWS credentials in ~/.aws/credentials or use environment variables from .env files." >&2
   exit 2
 fi
 
 # GitHub tokens (ghp_, gho_, ghs_, ghu_, ghr_ prefixes and fine-grained PATs)
-if grep -qE '(gh[posur]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{22,})' <<<"$COMMAND"; then
+if found -E '(gh[posur]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{22,})'; then
   echo "BLOCKED: Detected what appears to be a GitHub token." >&2
   echo "Suggestion: Use 'gh auth login' or store tokens in .env files, not in commands." >&2
   exit 2
 fi
 
 # Bearer tokens in curl headers
-if grep -qE 'curl\s+.*(-H|--header)\s+.*[Bb]earer\s+[A-Za-z0-9._/+=-]{20,}' <<<"$COMMAND"; then
+if found -E 'curl\s+.*(-H|--header)\s+.*[Bb]earer\s+[A-Za-z0-9._/+=-]{20,}'; then
   echo "BLOCKED: Detected a Bearer token in a curl command." >&2
   echo "Suggestion: Store tokens in environment variables and reference them as \$TOKEN." >&2
   exit 2
 fi
 
 # Secret assignments with high-entropy values (>20 chars) — case-insensitive
-if grep -iqE "(export\s+)?(API_KEY|SECRET|TOKEN|PASSWORD|PRIVATE_KEY|ACCESS_KEY|SECRET_KEY)\s*=\s*['\"]?[A-Za-z0-9+/=_.,-]{20,}" <<<"$COMMAND"; then
+if found -iE "(export\s+)?(API_KEY|SECRET|TOKEN|PASSWORD|PRIVATE_KEY|ACCESS_KEY|SECRET_KEY)\s*=\s*['\"]?[A-Za-z0-9+/=_.,-]{20,}"; then
   echo "BLOCKED: Detected a secret being assigned in a command." >&2
   echo "Suggestion: Store secrets in .env files or a secrets manager, not inline in commands." >&2
   exit 2

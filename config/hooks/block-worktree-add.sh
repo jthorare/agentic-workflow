@@ -18,6 +18,13 @@ failopen() {
 # Claude Code (see "Fail-open logging" in .agents/rules/hooks.md); under
 # Codex/Cursor/Antigravity the adapter counts it.
 
+# A tool this hook needs that fails (stopped, killed or missing) blocks the command: only exit 2 blocks, and any other
+# code would let it run unchecked.
+unreadable() {
+  echo "BLOCKED: could not read the command (a tool this hook needs failed)." >&2
+  exit 2
+}
+
 # PreToolUse hook: keep worktrees in the one place each repo allows (D13). Exit 2 = deny, Exit 0 = allow.
 # - A Sindri-profiled repo (its root, or a folder inside it, is a top-level `repos[].path` of the live Sindri profile):
 #   deny `git worktree add`, a direct `clove new`, and (Claude Code only) the EnterWorktree tool and Agent calls with
@@ -34,7 +41,7 @@ failopen() {
 # Codex, Cursor and Antigravity have no EnterWorktree tool and no Agent isolation: they reach this hook through their
 # shell-command adapters only (config/hooks/adapters/), so only the Bash path applies to them.
 
-INPUT=$(cat)
+INPUT=$(cat) || unreadable
 META=$(printf '%s\n' "$INPUT" | jq -r '[.tool_name // "", .cwd // "", .tool_input.isolation // "", .tool_input.path // ""] | map(tostring) | join("\u001f")' 2>/dev/null) || META=""
 # Fields split on the unit separator (0x1f): a tab is IFS whitespace, and read would merge two empty fields.
 IFS=$'\037' read -r TOOL PAYLOAD_CWD ISOLATION ENTER_PATH <<<"$META" || true
@@ -52,13 +59,13 @@ SINDRI_ROOTS=""
 SINDRI_ROOTS_READ=0
 # Prints the profiled repo roots, one per line, each as written and (when it exists) with symlinks resolved.
 sindri_roots() {
-  local profile home root real
+  local profile home root real raw
   home="${AW_SINDRI_HOME:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/sindri-app}"
   profile="${AW_SINDRI_PROFILE:-$home/profile/profile.yaml}"
   [ -f "$profile" ] || return 0
   # Top-level `repos:` only (sandbox.repos, launch.repos and projects[].repos are other keys): block list items, as
   # `sindri repo add` writes them, or flow-mapping items (`- { name: x, path: /p }`).
-  LC_ALL=C awk '
+  raw=$(LC_ALL=C awk '
     function emit(v) {
       sub(/[ \t]+#.*$/, "", v); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
       if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
@@ -87,19 +94,21 @@ sindri_roots() {
         next
       }
       if (keycol != "" && match(line, /^ *path:/) && RLENGTH - 5 == keycol) { v = substr(line, RLENGTH + 1); emit(v) }
-    }' "$profile" 2>/dev/null | while IFS= read -r root; do
-      case "$root" in "~") root="$HOME" ;; "~/"*) root="$HOME/${root#\~/}" ;; esac
-      root="${root%/}"; [ -n "$root" ] || root="/"
-      printf '%s\n' "$root"
-      if real="$(cd -- "$root" 2>/dev/null && pwd -P)" && [ "$real" != "$root" ]; then printf '%s\n' "$real"; fi
-    done || true
+    }' "$profile" 2>/dev/null) || return 1
+  while IFS= read -r root; do
+    [ -n "$root" ] || continue
+    case "$root" in "~") root="$HOME" ;; "~/"*) root="$HOME/${root#\~/}" ;; esac
+    root="${root%/}"; [ -n "$root" ] || root="/"
+    printf '%s\n' "$root"
+    if real="$(cd -- "$root" 2>/dev/null && pwd -P)" && [ "$real" != "$root" ]; then printf '%s\n' "$real"; fi
+  done <<<"$raw"
 }
 
 # Exit 0 when the folder (absolute, symlinks resolved) is a profiled repo root or inside one.
 profiled() {
   local dir="$1" root
   [ "${AW_SINDRI_DISABLE:-0}" = "1" ] && return 1
-  if [ "$SINDRI_ROOTS_READ" = 0 ]; then SINDRI_ROOTS="$(sindri_roots)"; SINDRI_ROOTS_READ=1; fi
+  if [ "$SINDRI_ROOTS_READ" = 0 ]; then SINDRI_ROOTS="$(sindri_roots)" || unreadable; SINDRI_ROOTS_READ=1; fi
   [ -n "$SINDRI_ROOTS" ] || return 1
   while IFS= read -r root; do
     [ -n "$root" ] || continue
@@ -201,7 +210,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
   print out
   if (pend != "") { hd = pend; st = "h" }
 }
-END { if (acc != "") print acc }')
+END { if (acc != "") print acc }') || unreadable
 
 TARGETS=$(printf '%s\n' "$FLAT" | LC_ALL=C awk '
 BEGIN { cur_dir = "." }
@@ -276,7 +285,7 @@ function join_path(base, next_p) {
       print "git\t" dir
     }
   }
-}')
+}') || unreadable
 
 [ -n "$TARGETS" ] || exit 0
 
