@@ -185,8 +185,7 @@ public sealed class RemoveKeyFlowTests
         var form = _rig.On<ComputerFormViewModel>();
         form.Host = "10.0.0.12";
         await form.Submit.Run();
-        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
-        await _rig.Tap();
+        await _rig.Tap();   // the list is still in edit mode, so this opens the form
         await _rig.On<ComputerFormViewModel>().Remove.Run();
 
         await _rig.On<RemoveComputerViewModel>().Remove.Run();
