@@ -92,7 +92,7 @@ internal static class PhoneStorage
         }
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
         {
-            // why: it stays; the next write of the file takes its place
+            // why: it stays; the next repair of a damaged file at a start writes over it
         }
     }
 

@@ -176,6 +176,26 @@ public sealed class RemoveKeyFlowTests
     });
 
     [Fact]
+    public void A_full_disk_after_a_host_edit_that_was_not_saved_does_not_stop_the_removal() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        _rig.Store.Full = true;
+        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await _rig.Tap();
+        var form = _rig.On<ComputerFormViewModel>();
+        form.Host = "10.0.0.12";
+        await form.Submit.Run();
+        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await _rig.Tap();
+        await _rig.On<ComputerFormViewModel>().Remove.Run();
+
+        await _rig.On<RemoveComputerViewModel>().Remove.Run();
+
+        Assert.DoesNotContain("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+        Assert.True(_rig.On<ComputersViewModel>().IsEmpty);
+    });
+
+    [Fact]
     public void A_full_disk_does_not_stop_the_removal_of_a_key_that_is_marked()
     {
         var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true) { KeyMayBeThere = true });

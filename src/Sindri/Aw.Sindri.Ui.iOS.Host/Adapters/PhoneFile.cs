@@ -38,7 +38,8 @@ internal sealed class PhoneFile : IPhoneStore
     public PhoneData Load()
     {
         var data = PhoneStorage.Load(_path, TimeProvider.System);
-        LeaveOutOfBackups();   // why: a file that was read in part is written again, and that write carries no such mark
+        LeaveOutOfBackups(_path);   // why: a file that was read in part is written again, and that write carries no such mark
+        LeaveOutOfBackups(_path + ".next");   // why: half a copy that couldn't be deleted can hold host names
         return data;
     }
 
@@ -54,13 +55,13 @@ internal sealed class PhoneFile : IPhoneStore
             throw new IOException($"the computers weren't saved: {error?.LocalizedDescription}");
         }
 
-        LeaveOutOfBackups();
+        LeaveOutOfBackups(_path);
     }
 
     // Without a file there is nothing to mark, and iOS says so by returning false.
-    private static void LeaveOutOfBackups()
+    private static void LeaveOutOfBackups(string path)
     {
-        using var file = NSUrl.FromFilename(_path);
+        using var file = NSUrl.FromFilename(path);
         _ = file.SetResource(NSUrl.IsExcludedFromBackupKey, NSNumber.FromBoolean(value: true));
     }
 }

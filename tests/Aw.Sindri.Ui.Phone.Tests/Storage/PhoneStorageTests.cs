@@ -224,11 +224,9 @@ public sealed class PhoneStorageTests
         File.WriteAllBytes(path, PhoneStorage.Write(PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio with { Host = "-oProxyCommand=x" }), new SavedComputer(PhoneRig.Work)] }));
 
         // why: a folder where the copy stands can't be deleted as a file
-        var read = PhoneStorage.Load(path, new FakeTimeProvider(KnownInstants.Epoch), static (file, _) =>
-        {
-            _ = Directory.CreateDirectory(file);
-            throw new IOException("the disk is full");
-        });
+        _ = Directory.CreateDirectory(path + ".next");
+
+        var read = PhoneStorage.Load(path, new FakeTimeProvider(KnownInstants.Epoch), static (_, _) => throw new IOException("the disk is full"));
 
         Assert.Equal(PhoneRig.Work, Assert.Single(read.Computers).Computer);
     }
