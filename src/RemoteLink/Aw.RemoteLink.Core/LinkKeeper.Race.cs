@@ -33,7 +33,7 @@ internal sealed partial class LinkKeeper
         }
         finally
         {
-            _ = GiveUp(asked, asking);
+            SetAside(asked, asking);
             if (racers.Dial is { } dial)
             {
                 await dial.Close().ConfigureAwait(false);
@@ -65,7 +65,7 @@ internal sealed partial class LinkKeeper
         }
         finally
         {
-            _ = GiveUp(asked, asking);
+            SetAside(asked, asking);
         }
     }
 
@@ -81,6 +81,9 @@ internal sealed partial class LinkKeeper
 
         return Volatile.Read(ref _kick).Task;
     }
+
+    // Only the keeper's own flow gives a check up, so the two steps don't race.
+    private void SetAside(Task check, CancellationTokenSource asking) => Volatile.Write(ref _givenUp, Task.WhenAll(_givenUp, GiveUp(check, asking)));
 
     // Cancels a check and doesn't wait for it: one that ignores that must hold up nothing. Whatever it ends with is dropped.
     private static async Task GiveUp(Task check, CancellationTokenSource asking)

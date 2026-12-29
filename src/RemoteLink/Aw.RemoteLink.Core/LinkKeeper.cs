@@ -21,6 +21,13 @@ internal sealed partial class LinkKeeper(Computer computer, LinkPorts ports, Lin
     private LinkFailure? _lastTry;   // why the reconnect's last try failed
     private TaskCompletionSource? _asked;   // a person's "try now": ends the pause before the next try; null while a dial runs
     private TaskCompletionSource? _try;     // ends with the try under way, or the next one; null while the link isn't being made again
+    private Task _givenUp = Task.CompletedTask;   // ends when every check that was given up has ended
+
+    // For a test: whether a "check now" is asked and the keeper hasn't taken it yet.
+    internal bool IsCheckAsked => Volatile.Read(ref _kick).Task.IsCompleted;
+
+    // For a test: ends when every check given up so far has ended, so that its late answer has had whatever effect it has.
+    internal Task ChecksGivenUp => Volatile.Read(ref _givenUp);
 
     /// <summary>Asks for a probe now (the app came back from the background).</summary>
     internal void Wake() => _ = Volatile.Read(ref _kick).TrySetResult();

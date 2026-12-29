@@ -128,6 +128,42 @@ public sealed partial class ComputerLink
         }
     }
 
+    // For a test: whether a "check now" is asked and the keeper hasn't taken it yet. With no keeper there is none.
+    internal bool IsCheckAsked
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _keeper?.IsCheckAsked == true;
+            }
+        }
+    }
+
+    // For a test: ends when every check the keeper gave up has ended.
+    internal Task ChecksGivenUp
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _keeper?.ChecksGivenUp ?? Task.CompletedTask;
+            }
+        }
+    }
+
+    // For a test: ends when the keeper has; ended already with none.
+    internal Task KeeperRun
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _keeperTask;
+            }
+        }
+    }
+
     private bool Calling()
     {
         lock (_lock)
