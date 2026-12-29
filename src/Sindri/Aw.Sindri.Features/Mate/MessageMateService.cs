@@ -1,10 +1,10 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.Mate;
 
@@ -14,7 +14,6 @@ namespace Aw.Sindri.Features.Mate;
 /// </summary>
 internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal, IMateReceiptStore receipts, ICallerContextAccessor callers) : IService<MessageMateRequest, MessageMateResponse>
 {
-    private const int TextMax = 4000;
     private static readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
     public async ValueTask<Result<MessageMateResponse>> Handle(MessageMateRequest request, CancellationToken cancellationToken)
@@ -25,14 +24,19 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return refused;
         }
 
-        if (IsCommand(request.Text))
+        if (ChatText.IsCommand(request.Text))
         {
             return SindriErrors.InvalidInput.With("commands that start with / or ! only work in the terminal; nothing was typed");
         }
 
-        if (!MateMessageId.TryFrom(request.Message, out var message) || !IsOneLine(request.Text) || string.IsNullOrEmpty(request.Conversation))
+        if (ChatText.EndsAgent(request.Text))
         {
-            return SindriErrors.InvalidInput.With($"a message to the Mate needs a lower-case UUID version 7, the conversation, and one line of 1 to {TextMax} characters without control characters");
+            return SindriErrors.InvalidInput.With(ChatText.Ending);
+        }
+
+        if (!MateMessageId.TryFrom(request.Message, out var message) || !ChatText.IsOneLine(request.Text) || string.IsNullOrEmpty(request.Conversation))
+        {
+            return SindriErrors.InvalidInput.With($"a message to the Mate needs a lower-case UUID version 7, the conversation, and one line of 1 to {ChatText.Max} characters without control characters");
         }
 
         await _oneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -46,36 +50,26 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
         }
     }
 
-    // why: "/clear" would end the conversation, and "!" runs a shell command. An invisible character before it may get lost on the way
-    private static bool IsCommand(string? text)
-    {
-        var first = (text ?? string.Empty).FirstOrDefault(static c => !char.IsWhiteSpace(c) && !char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format);
-        return first is '/' or '!';
-    }
-
-    // why: only as the first key in an empty box, so a space before it makes it text
-    private static bool OpensHelp(MateAgent seat, string text) => text.StartsWith('?') && string.Equals(seat.Session.Ref.Provider.Value, "claude-code", StringComparison.Ordinal);
-
-    private static bool IsOneLine(string? text) =>
-        !string.IsNullOrWhiteSpace(text) && text.Length <= TextMax && !text.Any(static c => char.IsControl(c) || c is '\u2028' or '\u2029');
-
     private async ValueTask<Result<MessageMateResponse>> Once(MateMessageId message, MessageMateRequest request, CancellationToken cancellationToken)
     {
-        var loaded = receipts.Load();
-        if (loaded.IsError)
+        var looked = ChatOnce.Look(receipts, message, request.Text);
+        if (looked.IsError)
         {
-            return loaded.Error;
+            return looked.Error;
         }
 
-        var fresh = new MateReceipt(message, MateReceipt.FingerprintOf(message, request.Text), Outcome: null);
-        if (loaded.Value.Find(message) is { } earlier)
+        var known = looked.Value;
+        if (known.Reused)
         {
-            return string.Equals(earlier.Fingerprint, fresh.Fingerprint, StringComparison.Ordinal)
-                ? new MessageMateResponse(message, Word(earlier.Outcome))
-                : SindriErrors.MateMessageRefused.With("this id was used for another text; nothing was typed");
+            return SindriErrors.MateMessageRefused.With("this id was used for another text; nothing was typed");
         }
 
-        if (loaded.Value.IsTooOld(message))
+        if (known.Answer is { } answer)
+        {
+            return new MessageMateResponse(message, answer);
+        }
+
+        if (known.TooOld)
         {
             return SindriErrors.MateMessageRefused.With("this id is older than every message Sindri remembers; nothing was typed now, but Sindri can't tell about earlier (fix: look at the conversation, then send it as a new message; when that is refused too, set the sender's clock)");
         }
@@ -90,30 +84,21 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
             return SindriErrors.MateConversationChanged.With("this message was written for the conversation before; nothing was typed");
         }
 
-        return OpensHelp(seat, request.Text)
+        return ChatAgents.OpensHelp(seat.Session.Ref, request.Text)
             ? SindriErrors.InvalidInput.With("a ? at the start opens Claude Code's help; nothing was typed (fix: start with a word)")
-            : await Type(seat, request.Text, loaded.Value, fresh).ConfigureAwait(false);
+            : await Type(seat, request.Text, known).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<MessageMateResponse>> Type(MateAgent seat, string text, MateReceipts before, MateReceipt fresh)
+    private async ValueTask<Result<MessageMateResponse>> Type(MateAgent seat, string text, ChatKnown known)
     {
-        var open = before.With(fresh);
-        var saved = receipts.Save(open);
-        if (saved.IsError)
-        {
-            return saved.Error;
-        }
-
         // why: a caller that goes away must not stop the typing between the text and Enter
-        var send = await terminal.Send(seat.Target, text, CancellationToken.None).ConfigureAwait(false);
-        if (send is MateSend.Refused or MateSend.Asking or MateSend.Starting or MateSend.Draft or MateSend.NoLetters)
+        var typed = await ChatOnce.Type(receipts, known, () => terminal.Send(seat.Target, text, CancellationToken.None)).ConfigureAwait(false);
+        if (typed.IsError)
         {
-            _ = receipts.Save(before);   // nothing was typed, so the id stays free; when this fails, a repeat is "uncertain", never a second time typed
-            return NothingTyped(send);
+            return typed.Error;
         }
 
-        _ = receipts.Save(open.With(fresh with { Outcome = send }));   // when this fails, a repeat is "uncertain"
-        return new MessageMateResponse(fresh.Message, Word(send));
+        return ChatOnce.TypedNothing(typed.Value) ? NothingTyped(typed.Value) : new MessageMateResponse(known.Fresh.Message, ChatOnce.Word(typed.Value));
     }
 
     private static Error NothingTyped(MateSend send)
@@ -134,11 +119,5 @@ internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal
         }
 
         return SindriErrors.MateChatUnavailable.With("its terminal takes no input, or the Mate was just replaced; nothing was typed (fix: try again)");
-    }
-
-    private static string Word(MateSend? outcome)
-    {
-        var typed = outcome == MateSend.Sent ? "sent" : "uncertain";
-        return outcome == MateSend.Delivered ? "delivered" : typed;
     }
 }

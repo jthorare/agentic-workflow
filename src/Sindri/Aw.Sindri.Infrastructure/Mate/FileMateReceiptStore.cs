@@ -1,14 +1,14 @@
 using System.Text.Json;
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Infrastructure.Mate;
 
-/// <summary>The receipts of the messages to the Mate in one owner-only JSON file: ids, fingerprints and outcomes, never a text.</summary>
+/// <summary>The receipts of typed messages in one owner-only JSON file: ids, fingerprints and outcomes, never a text. The Mate's and the other sessions' are two files.</summary>
 /// <param name="path">The file.</param>
-internal sealed class FileMateReceiptStore(string path) : IMateReceiptStore
+/// <param name="refusals">What it says when the file can't be used; null for the Mate's words.</param>
+internal sealed class FileMateReceiptStore(string path, ReceiptRefusals? refusals = null) : ISessionReceiptStore
 {
     private const string Floor = "floor";
     private const string Receipts = "receipts";
@@ -16,11 +16,9 @@ internal sealed class FileMateReceiptStore(string path) : IMateReceiptStore
     private const string Fingerprint = "fingerprint";
     private const string Outcome = "outcome";
 
-    // No path and no system text: a phone shows this. The restart comes first: it ends the old conversation, so none of its messages can be typed again without a receipt.
-    private const string Damaged = "mate/messages.json in Sindri's home is damaged, so Sindri can't tell what it typed before; nothing was typed (fix, on the computer: run 'sindri mate restart', then move that file away)";
-    private const string Closed = "mate/messages.json in Sindri's home can't be read or written; nothing was typed (fix, on the computer: check the file's rights and the free disk space)";
-
     private static readonly Dictionary<string, MateSend> _outcomes = Enum.GetValues<MateSend>().ToDictionary(static s => s.ToString(), StringComparer.Ordinal);
+
+    private readonly ReceiptRefusals _says = refusals ?? ReceiptRefusals.Mate;
 
     public Result<MateReceipts> Load()
     {
@@ -38,11 +36,11 @@ internal sealed class FileMateReceiptStore(string path) : IMateReceiptStore
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
         {
-            return SindriErrors.MateReceiptsInvalid.With(Damaged);
+            return _says.Invalid.With(_says.Damaged);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return SindriErrors.MateReceiptsInvalid.With(Closed);
+            return _says.Invalid.With(_says.Closed);
         }
     }
 
@@ -63,7 +61,7 @@ internal sealed class FileMateReceiptStore(string path) : IMateReceiptStore
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return SindriErrors.MateReceiptsInvalid.With(Closed);
+            return _says.Invalid.With(_says.Closed);
         }
     }
 
