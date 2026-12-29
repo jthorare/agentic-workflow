@@ -114,7 +114,18 @@
     <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding Notes, Converter={x:Static ObjectConverters.IsNotNull}}">
       <StackPanel Spacing="8">
         <TextBlock Classes="phone-caption" Text="Notes" />
-        <TextBlock Classes="phone-text" Text="{Binding Notes}" TextWrapping="Wrap" />
+        <TextBlock Classes="phone-text" Text="{Binding NotesShown}" TextWrapping="Wrap" />
+        <Button Classes="phone small" HorizontalAlignment="Left" Content="Show all" Command="{Binding ShowNotes}" IsVisible="{Binding HasMoreNotes}" AutomationProperties.Name="Show all, notes" />
+        <ItemsControl ItemsSource="{Binding NoteLinks}" IsVisible="{Binding !!NoteLinks.Count}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CardLink">
+              <Button Classes="phone small" Margin="0,4,0,0" HorizontalAlignment="Left" Click="OnNoteLink" AutomationProperties.Name="{Binding Spoken}">
+                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="NoteLinkFailed" Classes="phone-problem" IsVisible="False" AutomationProperties.LiveSetting="Assertive" />
       </StackPanel>
     </Border>
 
