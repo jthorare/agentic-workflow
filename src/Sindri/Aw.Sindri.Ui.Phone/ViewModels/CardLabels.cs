@@ -70,7 +70,7 @@ internal static class CardLabels
 
     internal const string CanWait = "No agent is running. Your message waits until the agent takes it.";
 
-    internal const string TapAgainUnseen = "You wrote this before the card showed its agent. Press Send again to send it to this agent.";
+    internal const string TapAgainUnseen = "You wrote this before the card showed its agent. Tap Send again to send it to this agent.";
 
     internal const string NotKnown = "Sindri doesn't say whether this message arrived. Look at the terminal before you send it again.";
 
