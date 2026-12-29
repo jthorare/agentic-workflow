@@ -88,8 +88,6 @@ internal sealed partial class PhoneScreens
         }
         else if (pending)
         {
-            _session.Pick(computer);
-            _link.Restart();
             FollowDial(computer);
         }
         else
@@ -100,6 +98,13 @@ internal sealed partial class PhoneScreens
 
     private void FollowDial(Computer computer)
     {
+        // why: after a new name the link stays and the session holds the old record, which a failure's buttons would save again
+        if (_session.Current != computer)
+        {
+            _session.Pick(computer);
+            _link.Restart();   // the same state is drawn again, for this record
+        }
+
         (_toNeedsYou, _opened) = (computer.Id, null);
         Follow();
     }
