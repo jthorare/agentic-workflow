@@ -1,11 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
@@ -18,6 +20,7 @@ public sealed class CutTextTests
 {
     private const string Cut4000 = "The text was cut at 4,000 characters.";
     private const string Cut8000 = "The text was cut at 8,000 characters.";
+    private const double Keyboard = 304;
 
     [Theory]
     [InlineData("12-session-chat", "Message", 4000, Cut4000)]
@@ -129,6 +132,108 @@ public sealed class CutTextTests
         Assert.Equal(Cut8000, Assert.Single(said, static s => s.Contains("cut at", StringComparison.Ordinal)));
         window.Close();
     });
+
+    [Theory]
+    [InlineData("6c-card", "Reply", 4000, Cut4000)]
+    [InlineData("9-start", "PromptBox", 8000, Cut8000)]
+    public Task A_pasted_cut_shows_over_the_keyboard(string fixture, string name, int most, string words) => OnUi(async () =>
+    {
+        var (window, view, box) = Open(fixture, name);
+        TypeIn(view, box);
+
+        await Paste(window, box, new string('x', most + 1));
+        Dispatcher.UIThread.RunJobs();
+
+        AssertOverKeyboard(window, words);
+        window.Close();
+    });
+
+    // why: a letter that does not fit changes no text, so only the line itself can bring the page to it
+    [Theory]
+    [InlineData("6c-card", "Reply", 4000, Cut4000)]
+    [InlineData("9-start", "PromptBox", 8000, Cut8000)]
+    public Task A_typed_cut_shows_over_the_keyboard(string fixture, string name, int most, string words) => OnUi(() =>
+    {
+        var (window, view, box) = Open(fixture, name);
+        box.Text = new string('x', most);
+        box.CaretIndex = most;
+        TypeIn(view, box);
+
+        window.KeyTextInput("y");
+        Dispatcher.UIThread.RunJobs();
+        Dispatcher.UIThread.RunJobs();
+
+        AssertOverKeyboard(window, words);
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    // why: iOS's largest text is 53 points where 17 is the default
+    [Fact]
+    public Task The_line_leaves_the_chat_box_a_whole_line_at_the_largest_text() => OnUi(async () =>
+    {
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, 53d / 17);
+        try
+        {
+            var (window, view, box) = Open("12-session-chat", "Message");
+            TypeIn(view, box);
+
+            await Paste(window, box, new string('x', 4001));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Single(Lines(window, Cut4000));
+            var words = box.GetVisualDescendants().OfType<TextPresenter>().Single();
+            var port = words.GetVisualAncestors().OfType<ScrollViewer>().First();
+            var seen = Area(port, window).Intersect(new Rect(0, 0, window.Width, window.Height - Keyboard));
+            foreach (var above in port.GetVisualAncestors().OfType<Control>().Where(static a => a.ClipToBounds))
+            {
+                seen = seen.Intersect(Area(above, window));
+            }
+
+            Assert.True(seen.Height >= words.TextLayout.TextLines[0].Height - 0.5, $"the box shows {seen}");
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
+    [Fact]
+    public Task The_line_goes_when_a_whole_text_takes_the_place_of_the_cut_one() => OnUi(async () =>
+    {
+        var (window, _, box) = Open("12-session-chat", "Message");
+        await Paste(window, box, new string('x', 4001));
+        Assert.Single(Lines(window, Cut4000));
+
+        await window.Clipboard!.SetTextAsync(new string('y', 4000));
+        box.SelectAll();
+        box.Paste();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new string('y', 4000), box.Text);
+        Assert.Empty(Lines(window, Cut4000));
+        window.Close();
+    });
+
+    private static void TypeIn(PhoneView view, TextBox box)
+    {
+        Assert.True(box.Focus());
+        view.Fit(default, Keyboard);
+        Dispatcher.UIThread.RunJobs();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // the whole line, inside the page that scrolls it and over the keyboard
+    private static void AssertOverKeyboard(Window window, string words)
+    {
+        var line = Assert.Single(Lines(window, words));
+        var (at, page) = (Area(line, window), Area(line.GetVisualAncestors().OfType<ScrollViewer>().First(), window));
+        Assert.True(at.Top >= page.Top - 0.5 && at.Bottom <= Math.Min(page.Bottom, window.Height - Keyboard) + 0.5, $"the line stands at {at}, the page at {page}");
+    }
+
+    private static Rect Area(Control control, Window window) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
 
     private static TextBlock[] Lines(Window window, string words) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.Ordinal))];
