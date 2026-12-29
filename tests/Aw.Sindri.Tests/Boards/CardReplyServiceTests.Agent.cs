@@ -179,20 +179,6 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_column_sends_no_skill_to_a_card_that_would_start_another_agent()
-    {
-        var (w, card, columns) = await Columns();
-        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        card.Cards.Card = card.Cards.Card with { Agent = "codex" };
-
-        var refused = await columns.Send(Champion(Entry), Token);
-
-        Assert.Equal("SND-WAKE-018", refused.Error.Code);
-        Assert.Contains("This column runs /prChampion, and Codex can't run it here", refused.Error.Message, StringComparison.Ordinal);
-        Assert.Empty(await Requests(w));
-    }
-
-    [Fact]
     public async Task Only_a_person_chooses_the_agent()
     {
         var w = await World.Start(_home.Path);

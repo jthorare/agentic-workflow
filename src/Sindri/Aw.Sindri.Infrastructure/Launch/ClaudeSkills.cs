@@ -57,7 +57,7 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig)
     private static bool Typable(string file) => !string.Equals(Front(file, "user-invocable"), "false", StringComparison.OrdinalIgnoreCase);
 
     // a value of the front matter, or null
-    private static string? Front(string file, string key)
+    internal static string? Front(string file, string key)
     {
         var line = File.ReadLines(file).Skip(1).TakeWhile(static l => !string.Equals(l.TrimEnd(), "---", StringComparison.Ordinal))
             .FirstOrDefault(l => l.StartsWith(key + ":", StringComparison.Ordinal));

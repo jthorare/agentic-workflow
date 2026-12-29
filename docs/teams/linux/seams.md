@@ -120,13 +120,13 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs` |
 | `EventKey` | `column:<column id>:<entry>:<try>:<position>`. One key sends once, across repeats and a restart. Try and position are 1 until F10 |
 
-It types `/skill value` and nothing else, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting, and the column does not try again by itself. The card says why the start failed. Start, or a move out of the column and back, sends the line. A later agent of the card gets it typed, never inside its first message.
+It types `/skill value` (Claude Code, Antigravity) or `$skill value` (Codex) and nothing else, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting, and the column does not try again by itself. The card says why the start failed. Start, or a move out of the column and back, sends the line. A later agent of the card gets it typed, never inside its first message.
 
 The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cancelled`. Before Sindri types a waiting line it looks at the card again under the card's lock. The card left the column, entered it again, or is hands-off: the line is dropped, `cancelled`, its key stays used, and the card's history says "Not sent" with the line.
 
 | Code | When |
 |---|---|
-| `SND-WAKE-018` | the skill isn't installed for the card's agent, or that agent isn't Claude Code |
+| `SND-WAKE-018` | the skill isn't installed for the card's agent, or that agent isn't Claude Code, Codex or Antigravity |
 | `SND-WAKE-019` | the card has no such value, or the value has a space, line break, control character, quote, backslash or leading dash, or the redaction would change it |
 
 A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011` doesn't count here.
@@ -137,13 +137,22 @@ A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011`
 
 **What work supplies.** `ICardColumnEntry.Current(card)` answers the column and a number that differs for every entry. F9 counts entries and registers its own. Until then the number is the ledger sequence of the card's last "added", "moved", "reopened" or "restored" line. `ICardSkillOutputs.Find(card, name)` answers a reported output; until F10 it answers nothing.
 
-**When a skill is installed.** By exact name, a folder `skills/<name>/SKILL.md` (the folder's name, or `name` in its front matter) or a file `commands/<name>.md`, in one of these places:
+**When a skill is installed.** The agent that gets the line must have it. A save asks only that one of the three agents has it, because a column holds cards of every agent.
+
+For Claude Code, by exact name, a folder `skills/<name>/SKILL.md` (the folder's name, or `name` in its front matter) or a file `commands/<name>.md`, in one of these places:
 
 1. Claude Code's config folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`; a sandboxed agent: Sindri's agent home).
 2. `.claude` of the agent's worktree, or of the repo's checkout for a card with no agent.
 3. A plugin that `plugins/installed_plugins.json` lists and `enabledPlugins` of the settings turns on. Its skill runs as `plugin:name` and as `name`.
 
 A skill that says `user-invocable: false` does not count. Claude Code's own bundled skills and an organisation's skills do not count.
+
+Codex and Antigravity know a skill `skills/<folder>/SKILL.md` by the `name` in its front matter, else by its folder. A file with no front matter does not count, and neither does a plugin's skill. They look in these places:
+
+| Agent | Folders that hold `skills/` |
+|---|---|
+| Codex | `CODEX_HOME` (else `~/.codex`), `~/.agents`, and `.agents` and `.codex` of the worktree or checkout. A sandboxed agent: Sindri's agent home instead of the first two |
+| Antigravity | `~/.gemini/config`, `~/.gemini`, `~/.agents`, and `.agents` of the worktree or checkout. A sandboxed agent: only the first and the last |
 
 ### The brief of a column
 

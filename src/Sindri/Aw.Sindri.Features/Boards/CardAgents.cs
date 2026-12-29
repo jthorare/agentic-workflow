@@ -8,6 +8,13 @@ internal static class CardAgents
 {
     internal const string Claude = "claude-code";
 
+    private const string Codex = "codex";
+
+    private const string Antigravity = "antigravity";
+
+    /// <summary>The agents that can run a column's skill (issue 6782).</summary>
+    internal static IReadOnlyList<string> WithSkills { get; } = [Claude, Codex, Antigravity];
+
     internal static string Of(BoardCardRow card) => card.Agent ?? Claude;
 
     /// <summary>
@@ -31,12 +38,16 @@ internal static class CardAgents
         return new CardResumeHold(SindriErrors.WakeAgentUnreachable.With(note), note);
     }
 
+    /// <summary>A skill's name in the form that runs it as the start of a message.</summary>
+    /// <remarks>Codex names a skill with '$', and '/' is for its own commands. Claude Code and Antigravity run '/name'. A run_skill step uses the same forms.</remarks>
+    internal static string Typed(string agent, string skill) => (string.Equals(agent, Codex, StringComparison.Ordinal) ? "$" : "/") + skill;
+
     internal static string Name(string agent) => agent switch
     {
         Claude => "Claude Code",
-        "codex" => "Codex",
+        Codex => "Codex",
         "cursor" => "Cursor",
-        "antigravity" => "Antigravity",
+        Antigravity => "Antigravity",
         _ => agent,
     };
 }
