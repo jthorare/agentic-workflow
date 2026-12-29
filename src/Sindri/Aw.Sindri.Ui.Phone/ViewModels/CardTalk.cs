@@ -44,6 +44,7 @@ internal sealed partial class CardTalk : ObservableObject
     {
         (_api, _address, _card, _clock) = (api, address, card, clock);
         Send = new PhoneCommand(Press);
+        Reload = new PhoneCommand(Read);
         AskRelease = new PhoneCommand(() => Ask(Place.Pending));
         KeepWaiting = new PhoneCommand(() => Ask(reply: null));
         Release = new PhoneCommand(Free);
@@ -84,6 +85,12 @@ internal sealed partial class CardTalk : ObservableObject
 
     /// <summary>Gets where a reply goes, or why none can be sent.</summary>
     public string Status { get; private set => Set(ref field, value); } = CardLabels.Checking;
+
+    /// <summary>Gets a value indicating whether the last read failed.</summary>
+    public bool ReadFailed { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets what reads the replies again.</summary>
+    public PhoneCommand Reload { get; }
 
     /// <summary>Gets what became of the last send or release, or null.</summary>
     public string? Note { get; private set => Set(ref field, value); }
@@ -153,6 +160,7 @@ internal sealed partial class CardTalk : ObservableObject
             return;
         }
 
+        ReadFailed = read.IsError;
         if (read.IsError)
         {
             Status = CardLabels.NotRead(BoardText.Clean(read.Error.Message));

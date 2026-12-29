@@ -66,7 +66,7 @@
       <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
       <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
+          <TextBlock Classes="phone-text once" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
           <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
         </StackPanel>
       </Border>

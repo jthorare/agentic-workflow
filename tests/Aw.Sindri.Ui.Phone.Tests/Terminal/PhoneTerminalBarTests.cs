@@ -96,8 +96,8 @@ public sealed class PhoneTerminalBarTests
     [Theory]
     [InlineData(1, 14, 4017, "didn't answer", "Try again")]
     [InlineData(53d / 17, 28, 4017, "didn't answer", "Try again")]
-    [InlineData(1, 14, 4999, "The live view stopped.", "Retry")]
-    [InlineData(53d / 17, 28, 4999, "The live view stopped.", "Retry")]
+    [InlineData(1, 14, 4999, "The live view stopped.", "Try again")]
+    [InlineData(53d / 17, 28, 4999, "The live view stopped.", "Try again")]
     public Task The_row_s_sentence_and_button_grow_to_twice_their_size_and_no_word_is_cut(double text, double size, int close, string sentence, string label) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalBarTests).Assembly).Dispatch(
         async () =>
         {
@@ -184,7 +184,7 @@ public sealed class PhoneTerminalBarTests
         }
     }
 
-    // the words and "Retry" lie inside their strip, and the strip covers no button of the row
+    // the words and "Try again" lie inside their strip, and the strip covers no button of the row
     private static void AssertInStrip(Control view, Control strip, TextBlock sentence, Control retry, Control buttons)
     {
         Rect Area(Control c) => new(c.TranslatePoint(default, view)!.Value, c.Bounds.Size);

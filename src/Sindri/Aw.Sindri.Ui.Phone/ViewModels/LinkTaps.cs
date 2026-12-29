@@ -5,7 +5,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>What the buttons of the link's screens do.</summary>
 /// <param name="Stop">Cancel, and 'Doesn't match'.</param>
 /// <param name="Trust">'It matches'.</param>
-/// <param name="Retry">Retry over the dimmed tabs.</param>
+/// <param name="Retry">"Try again" over the dimmed tabs.</param>
 /// <param name="Act">A failure's button.</param>
 /// <param name="Computers">Back to the list; the link stays as it is.</param>
 /// <param name="AsksForLocalNetwork">Whether the phone lets an app on the local network only after the person said yes.</param>
