@@ -177,6 +177,7 @@ public sealed class SurpriseLinesTests
         var sindri = new CannedSindri();
         sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}}]}""");
         sindri.On("GET /sindri/boards/brd_1", BoardAnswer(github));
+        sindri.On("GET /sindri/board-cards/card_1", """{"card":{"version":1},"replies":[],"reply":{"availability":"ready","route":"terminal","target":"t1"}}""");
         return sindri;
     }
 
