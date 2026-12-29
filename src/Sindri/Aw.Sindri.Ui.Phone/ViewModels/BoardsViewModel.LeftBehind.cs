@@ -36,6 +36,12 @@ internal sealed partial class BoardsViewModel
     // why: a source that synced once stays usable after a later sync fails (#5972); the time cap is not a failure, as on the desktop
     private static bool Failed(string? code) => code is not null && !string.Equals(code, Labels.ContextCapCode, StringComparison.Ordinal);
 
+    // why: the pill, its list and a card's chip go by the one line above, so a reason that can't be trusted now is said nowhere.
+    // The list needs no rule of its own: it closes when that line comes.
+    private BoardCardView Trusted(BoardCardView card) => SourceText is null || card.Pr is not { } pr ? card : card with { Pr = pr with { Radar = null } };
+
+    private BoardPrOnlyCardView Trusted(BoardPrOnlyCardView card) => SourceText is null ? card : card with { Pr = card.Pr with { Radar = null } };
+
     private static string? ColumnOf(ComposedBoardView board, string? id) =>
         board.Cards?.FirstOrDefault(c => string.Equals(c.Card.Id, id, StringComparison.Ordinal))?.Card.Column
         ?? board.PrOnly?.FirstOrDefault(c => string.Equals("pr:" + c.Pr.Pr, id, StringComparison.Ordinal))?.Column;

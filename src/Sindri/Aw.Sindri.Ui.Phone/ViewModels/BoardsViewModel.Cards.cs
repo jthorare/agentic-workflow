@@ -12,13 +12,13 @@ internal sealed partial class BoardsViewModel
     [
         .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Stored),
         .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(PullRequestOnly),
+            .Select(c => PullRequestOnly(Trusted(c))),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
             .Select(static c => new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [] }),
     ];
 
     private CardFacts Stored(BoardCardView card) => WithRun(
-        new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), BoardColumnViewModel.IsDoneName(card.Card.Column) ? Done(StoredChips(card)) : StoredChips(card))
+        new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), BoardColumnViewModel.IsDoneName(card.Card.Column) ? Done(StoredChips(Trusted(card))) : StoredChips(Trusted(card)))
         {
             Stored = card.Card,
             MoveTo = MoveTo(card.Card.Column),
