@@ -213,7 +213,7 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
         return new Outcome(BoardAutoMoveReasons.Moved, own.Move.Column, Transition(trigger, (own.Move.Card, own.Move.Version), left, own.Move.Column));
     }
 
-    private static BoardBindingTransition Transition(BoardRunTrigger trigger, (Core.Ids.BoardCardId Id, long Version) card, string? from, string to) =>
+    private static BoardBindingTransition Transition(BoardRunTrigger trigger, (BoardCardId Id, long Version) card, string? from, string to) =>
         new(card.Id, card.Version, BoardBindingRules.EventEnter, from, to, OriginBinding: trigger.Binding);
 
     private async ValueTask<Result<Outcome>> MoveUnderLock(WorkflowRunId run, BoardRunTrigger trigger, bool undone, BoardCardRow card, CancellationToken cancellationToken)
