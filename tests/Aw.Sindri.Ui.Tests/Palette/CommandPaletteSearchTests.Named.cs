@@ -1,6 +1,6 @@
 using Aw.Sindri.Ui.Navigation;
-using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.ViewModels.Palette;
 using Aw.Sindri.Ui.ViewModels.Shell;
 
