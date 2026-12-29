@@ -16,7 +16,8 @@ internal static class PrivateHost
     {
         if (!IPAddress.TryParse(host, out var address))
         {
-            return host.EndsWith(".local", StringComparison.OrdinalIgnoreCase);
+            // why: "studio.local." is the same name written in full. A one-word name stays out: it may answer away from home
+            return host.TrimEnd('.').EndsWith(".local", StringComparison.OrdinalIgnoreCase);
         }
 
         var plain = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
