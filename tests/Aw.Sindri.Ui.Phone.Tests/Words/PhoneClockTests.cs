@@ -4,6 +4,8 @@ using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Words;
@@ -32,6 +34,8 @@ public sealed class PhoneClockTests
     [InlineData(true, true, -1, "yesterday 21:41")]
     [InlineData(false, false, -5, "Dec 23 9:41\u00a0PM")]
     [InlineData(true, true, -5, "23 Dec 21:41")]
+    [InlineData(false, false, -370, "Dec 23, 2025 9:41\u00a0PM")]
+    [InlineData(true, true, -370, "23 Dec 2025 21:41")]
     public void A_time_that_has_been(bool twentyFour, bool dayFirst, int days, string said)
     {
         (_system.Uses24HourClock, _system.DayBeforeMonth) = (twentyFour, dayFirst);
@@ -71,12 +75,46 @@ public sealed class PhoneClockTests
     }
 
     [Theory]
-    [InlineData(false, "last connected Dec 23")]
-    [InlineData(true, "last connected 23 Dec")]
-    public void A_computers_last_day_takes_the_regions_order(bool dayFirst, string said)
+    [InlineData(false, -5, "last connected Dec 23")]
+    [InlineData(true, -5, "last connected 23 Dec")]
+    [InlineData(false, -370, "last connected Dec 23, 2025")]
+    [InlineData(true, -370, "last connected 23 Dec 2025")]
+    public void A_computers_last_day_takes_the_regions_order(bool dayFirst, int days, string said)
     {
-        var saved = new SavedComputer(PhoneRig.Studio, LastConnected: _now.AddDays(-5));
+        var saved = new SavedComputer(PhoneRig.Studio, LastConnected: _now.AddDays(days));
 
         Assert.EndsWith(said, ComputerLine.For(saved, LinkState.Idle, _now, dayFirst).Line, StringComparison.Ordinal);
+    }
+
+    // the app wraps its head's clock once; without that, every screen would write 24 hours on every phone
+    [Fact]
+    public void The_app_s_tabs_write_a_chat_time_and_a_board_s_last_read_as_the_phone_does()
+    {
+        const string Row = """{"id":"brd_1","name":"Sprint","columns":["In Progress"],"autoMove":false}""";
+        var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true));
+        PhoneTabContext? given = null;
+        rig.Tabs = [new PhoneTabKind("Probe", context => { given = context; return new Probe(); }, static () => new object())];
+        rig.Sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}}]}""");
+        rig.Sindri.On("GET /sindri/boards/brd_1", $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[],"prOnly":[],"leftBehind":0}}""");
+        (string? Chat, string? Board) said = default;
+
+        rig.Run(async () =>
+        {
+            await rig.Paired(PhoneRig.Studio);
+            await rig.Tap();
+            _ = await rig.Until<HomeViewModel>();
+            var context = Assert.IsType<PhoneTabContext>(given);
+            var boards = Assert.IsType<BoardsViewModel>(PhoneTabs.All.Single(static t => string.Equals(t.Label, "Boards", StringComparison.Ordinal)).Make(context));
+            await boards.Load();
+            ((IPhoneTab)boards).LinkLost();
+            said = (new ChatBubble(new MateMessageView(1, "mate", rig.Clock.GetUtcNow(), "Done."), context.Clock).Caption, boards.Old);
+        });
+
+        Assert.Equal(("12:00\u00a0AM", "Last read 12:00\u00a0AM"), said);
+    }
+
+    private sealed class Probe : ObservableObject, IPhoneTab
+    {
+        public PhoneCommand Reload { get; } = new(static () => Task.CompletedTask);
     }
 }

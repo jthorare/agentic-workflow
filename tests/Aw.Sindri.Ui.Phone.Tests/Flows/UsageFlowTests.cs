@@ -129,9 +129,9 @@ public sealed class UsageFlowTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2026-01-01T09:30:00Z", "Lanes not read lately. This is from 11:30 AM.")]
-    [InlineData("2025-12-31T09:30:00Z", "Lanes not read lately. This is from yesterday 11:30 AM.")]
-    [InlineData("2025-12-29T09:30:00Z", "Lanes not read lately. This is from Dec 29 11:30 AM.")]
+    [InlineData("2026-01-01T09:30:00Z", "Lanes not read lately. This is from 11:30\u00a0AM.")]
+    [InlineData("2025-12-31T09:30:00Z", "Lanes not read lately. This is from yesterday 11:30\u00a0AM.")]
+    [InlineData("2025-12-29T09:30:00Z", "Lanes not read lately. This is from Dec 29, 2025 11:30\u00a0AM.")]
     public async Task A_stale_read_is_dated_in_the_phones_zone_as_the_bars_are(string read, string said)
     {
         _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(2), "phone", "phone"));
@@ -168,12 +168,12 @@ public sealed class UsageFlowTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2026-01-01T18:00:00Z", false, "Resets today at 8:00 PM")]
+    [InlineData("2026-01-01T18:00:00Z", false, "Resets today at 8:00\u00a0PM")]
     [InlineData("2026-01-01T18:00:00Z", true, "Resets today at 20:00")]
     [InlineData("2026-01-02T18:00:00Z", true, "Resets tomorrow at 20:00")]
     [InlineData("2026-01-12T18:00:00Z", true, "Resets Jan 12 at 20:00")]
-    [InlineData("2025-12-31T18:00:00Z", true, "Reset Dec 31 at 20:00. Not resumed yet.")]
-    [InlineData("2026-01-01T09:50:00Z", false, "Reset at 11:50 AM. Not resumed yet.")]
+    [InlineData("2025-12-31T18:00:00Z", true, "Reset Dec 31, 2025 at 20:00. Not resumed yet.")]
+    [InlineData("2026-01-01T09:50:00Z", false, "Reset at 11:50\u00a0AM. Not resumed yet.")]
     public async Task A_lanes_reset_is_said_in_the_phones_zone_and_clock(string resetsAt, bool twentyFour, string said)
     {
         _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(2), "phone", "phone"));
