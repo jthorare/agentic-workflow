@@ -10,8 +10,21 @@ namespace Aw.Sindri.Features.Boards;
 /// Puts the agent a person chose in the place of the card's own one, in the same worktree (issue 5696), under the card's lock. What can refuse is asked
 /// first, then the old agent is stopped, then the new one is asked for: one worktree never has two agents.
 /// </summary>
-internal sealed class CardAgentSwitch(CardSwitchSeat seat, CardSwitchStop stop, ILaunchTakeovers takeovers, CardFirstAgent first, CardHandoff handoff)
+internal sealed partial class CardAgentSwitch(CardSwitchSeat seat, CardSwitchStop stop, ILaunchTakeovers takeovers, CardFirstAgent first, CardHandoff handoff, CardSwitchAuto? auto = null)
 {
+    /// <summary>Recovers failed switches and hands over card agents that hit a usage limit (issue 5696).</summary>
+    internal async ValueTask<Result<Unit>> Pass(CancellationToken cancellationToken)
+    {
+        if (auto is null)
+        {
+            return Unit.Value;
+        }
+
+        var fallback = await FallbackPass(auto, cancellationToken).ConfigureAwait(false);
+        var limited = await LimitPass(auto, cancellationToken).ConfigureAwait(false);
+        return fallback.IsError ? fallback : limited;
+    }
+
     /// <summary>What became of a message that chooses an agent: the switch or a refusal; null when the choice changes no agent of the card.</summary>
     internal async ValueTask<Result<CardAgentTold?>?> Take(BoardCardDetail card, NewCardWake message, string agent, Func<string, string> scrub, CancellationToken cancellationToken)
     {

@@ -38,6 +38,20 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task Card_chat_at_proxy_400_unknown_provider_continues_on_the_same_branch()
+    {
+        var (w, first, _, old) = await Owned("claude-code");
+        first.PaneTails[old.Launch] = "⏺ Checking tests.\n  ⎿ API Error: 400 unknown provider for model claude-opus-4-6\n────────────────\n❯ \n";
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal([old.Launch], w.Launcher.Stops);
+        var next = (await Requests(w))[^1];
+        Assert.Equal(("antigravity", old.Launch), (next.Target.Value, next.TakesOverFrom));
+    }
+
+    [Fact]
     public async Task Card_chat_at_ended_limit_skips_unavailable_and_out_of_usage_agents()
     {
         var (w, first, _, old) = await Owned("claude-code");

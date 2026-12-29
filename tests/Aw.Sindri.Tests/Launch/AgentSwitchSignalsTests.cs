@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Launch.Usage;
@@ -45,6 +46,18 @@ public sealed class AgentSwitchSignalsTests
     }
 
     [Theory]
+    [InlineData("  ⎿ API Error: 400 unknown provider for model claude-opus-4-6\n❯ \n", AgentSessionEnd.UsageLimit)]
+    [InlineData("API Error: 400 {\"error\":{\"message\":\"unknown provider for model claude-sonnet-4-6\"}}", AgentSessionEnd.UsageLimit)]
+    [InlineData("  ⎿ API Error: 400 unknown provider for model claude-opus-4-6\n❯ try again\n", null)]
+    [InlineData("The test checks for API Error: 400 unknown provider for model foo.", null)]
+    public async Task A_proxy_400_unknown_provider_error_in_the_pane_trips_usage_limit(string tail, AgentSessionEnd? expected)
+    {
+        var files = new FakeLaunchFiles();
+
+        Assert.Equal(expected, await Signals(files, terminal: new FixedTail(tail)).Check(_launch, Token));
+    }
+
+    [Theory]
     [InlineData("""{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"usage_limit_exceeded"}}}""", true)]
     [InlineData("""{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"other"}}}""", false)]
     [InlineData("""{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"usage_limit_exceeded"}}}""" + "\n" + """{"type":"event_msg","payload":{"type":"task_started"}}""", false)]
@@ -59,8 +72,13 @@ public sealed class AgentSwitchSignalsTests
         Assert.False(limits.Stopped("/work/other", DateTimeOffset.UnixEpoch));
     }
 
-    private static AgentSwitchSignals Signals(FakeLaunchFiles files, string? setting = null) =>
-        new(files, new Approved(new SindriProfile(1, "thor", Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(SwitchOnLimit: setting)))));
+    private static AgentSwitchSignals Signals(FakeLaunchFiles files, string? setting = null, ILaunchTerminal? terminal = null) =>
+        new(files, new Approved(new SindriProfile(1, "thor", Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(SwitchOnLimit: setting)))), terminal: terminal);
+
+    private sealed class FixedTail(string tail) : ILaunchTerminal
+    {
+        public ValueTask<string?> Tail(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(tail);
+    }
 
     private sealed class Approved(SindriProfile profile) : IApprovedProfile
     {

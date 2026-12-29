@@ -41,7 +41,7 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
     }
 
     // why: a window with no reset time, or one that has started over, says nothing about now, and an agent without a figure is not refused
-    private DateTimeOffset? UsedUpUntil(string agent) =>
+    internal DateTimeOffset? UsedUpUntil(string agent) =>
         left.Select(static r => r.Read())
             .Where(l => l.State == UsageLimitState.Ok && string.Equals(l.Provider, agent, StringComparison.Ordinal))
             .SelectMany(static l => l.Windows)
