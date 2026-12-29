@@ -39,6 +39,25 @@ public sealed class UsageLimitFlowTests : IDisposable
 
     private static string Window(string name, int used, string resets) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $$"""{"name":"{{name}}","usedPct":{{used}},"resetsAt":"{{resets}}"}""");
 
+    // why: over ssh each read is a round trip, and none of the three needs another's answer
+    [Fact]
+    public async Task The_tab_asks_for_all_three_at_once()
+    {
+        Codex("2026-10-19T21:05:00Z", Window("5h", 41, "2026-10-19T23:00:00Z"));
+        var held = _sindri.Hold(Route);
+
+        var load = _tab.Load();
+        for (var i = 0; i < 1000 && _sindri.Calls.Count < 3; i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(["GET /sindri/home", "GET /sindri/sessions", Route], _sindri.Calls.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        held.SetResult();
+        await load;
+        Assert.Equal("5 hours", Assert.Single(_tab.Providers[0].Bars).Label);
+    }
+
     [Fact]
     public async Task A_window_the_phone_does_not_know_keeps_its_name()
     {

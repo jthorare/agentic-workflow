@@ -42,7 +42,7 @@ internal sealed partial class HomeViewModel : ObservableObject
         }
 
         Tab = Pages.Count > 0 ? Pages[0].Label : string.Empty;
-        (Computer, OpenComputers, CloseSheet) = (computer, new PhoneCommand(computers), new PhoneCommand(() => Sheet = null));
+        (Computer, OpenComputers, CloseSheet) = (computer, new PhoneCommand(computers), new PhoneCommand(Uncover));
         Retry = new PhoneCommand(() =>
         {
             // why: a link that is being made again has its own loop; a second call beside it would be refused, so it is told to try now
@@ -239,52 +239,6 @@ internal sealed partial class HomeViewModel : ObservableObject
         else
         {
             _live?.Stop();
-        }
-    }
-
-    // How far the page the live reads follow holds. It is read whichever tab shows: its badge counts it. The tab that shows is read with it; when only that read
-    // fails, it is made again alone, so a board that can't be read holds up no question.
-    private async Task<long> ReadAll()
-    {
-        if (Pages.FirstOrDefault(static p => p.Model.Head is not null) is not { } followed)
-        {
-            return 0;
-        }
-
-        await followed.Model.Reload.Fresh().ConfigureAwait(true);
-        if (Shown != followed)
-        {
-            await ReadShown().ConfigureAwait(true);
-            if (followed.Model.Problem is null && Shown?.Model.Problem is not null)
-            {
-                _live?.Retry(RetryShown);
-            }
-        }
-
-        return followed.Model.Head ?? 0;
-    }
-
-    private PhonePage? Shown => Pages.FirstOrDefault(static p => p.IsShown);
-
-    private Task ReadShown() => Shown?.Model.Reload.Fresh() ?? Task.CompletedTask;
-
-    // Someone may have read it meanwhile, or gone to another tab.
-    private async Task<bool> RetryShown()
-    {
-        if (Shown?.Model.Problem is not null)
-        {
-            await ReadShown().ConfigureAwait(true);
-        }
-
-        return Shown?.Model.Problem is null;
-    }
-
-    // A tab also reads when it comes up.
-    private void Refresh()
-    {
-        if (IsLive)
-        {
-            Shown?.Model.Reload.Execute(parameter: null);
         }
     }
 }
