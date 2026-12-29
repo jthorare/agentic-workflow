@@ -4,6 +4,7 @@ using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 #pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
@@ -202,11 +203,30 @@ public sealed class UsageFlowTests : IDisposable
         Home();
         await _tab.Load();
 
-        ((IPhoneTab)_tab).Keep(picture: true);
+        ((IPhoneTab)_tab).LinkLost();
         Assert.False(_tab.IsEmpty);
 
         await _tab.Load();
         Assert.True(_tab.IsEmpty);
+    }
+
+    [Fact]
+    public async Task A_drop_behind_another_tab_takes_back_that_nobody_is_out()
+    {
+        Home();
+        await _tab.Load();
+        var home = new HomeViewModel(
+            new Computer(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev"),
+            static () => Task.CompletedTask,
+            static () => { },
+            _ => [new PhonePage("Needs You", new Idle(), static () => new object()), new PhonePage("Usage", _tab, static () => new object())]);
+        home.Follow(LinkState.Connected(7415));
+        Assert.True(_tab.IsEmpty);
+
+        home.Follow(LinkState.Idle);
+        home.Follow(LinkState.Connected(7415));
+
+        Assert.False(_tab.IsEmpty);
     }
 
     [Fact]
@@ -274,5 +294,10 @@ public sealed class UsageFlowTests : IDisposable
         await _tab.Load();
 
         Assert.All(_sindri.Calls, static c => Assert.StartsWith("GET ", c, StringComparison.Ordinal));
+    }
+
+    private sealed class Idle : ObservableObject, IPhoneTab
+    {
+        public PhoneCommand Reload { get; } = new(static () => Task.CompletedTask);
     }
 }

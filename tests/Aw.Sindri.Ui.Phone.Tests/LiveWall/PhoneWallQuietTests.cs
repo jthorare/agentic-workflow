@@ -57,6 +57,7 @@ public sealed class PhoneWallQuietTests
         await wall.Refresh(Cancel);
 
         // what the frame does when the link drops while the wall is seen
+        wall.LinkLost();
         wall.Keep(picture: true);
         wall.Hide();
         Assert.Equal(PhoneWallViewModel.Loading, wall.Message);
@@ -65,6 +66,20 @@ public sealed class PhoneWallQuietTests
 
         await wall.Refresh(Cancel);
         Assert.Equal(PhoneWallViewModel.NoSessions, wall.Message);
+    }
+
+    [Fact]
+    public async Task An_empty_wall_stops_saying_that_it_loads_once_the_link_gave_up()
+    {
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        wall.LinkLost();
+        Assert.Equal(PhoneWallViewModel.Loading, wall.Message);
+        wall.LinkGaveUp();
+
+        Assert.Equal(string.Empty, wall.Message);
     }
 
     [Fact]
