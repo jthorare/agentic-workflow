@@ -110,7 +110,7 @@ internal sealed partial class CommandPaletteViewModel
     private void Arrived(bool answered)
     {
         var (held, follows) = (Selected, FollowsSelection);
-        Filter();
+        Refilter();
 
         // why: an offer the arrows chose must not turn into another row under Enter: the offer that replaces it, else nothing
         var offered = follows && held?.NewCardTitle is not null;
@@ -118,8 +118,10 @@ internal sealed partial class CommandPaletteViewModel
         if (offered || (same is not null && (!answered || follows || held?.IsFound != true)))
         {
             (FollowsSelection, Selected) = (follows, same);
-            Announce();
         }
+
+        // why: said once, with the row Enter runs: the default selection in between is never heard
+        Announce();
     }
 
     // the row that stands where the held one did: for an offer the offer that replaces it, else the row of the same id
@@ -127,6 +129,13 @@ internal sealed partial class CommandPaletteViewModel
         Entries.FirstOrDefault(e => offered ? e.NewCardTitle is not null : string.Equals(e.Id, held?.Id, StringComparison.Ordinal));
 
     private void Filter()
+    {
+        Refilter();
+        Announce();
+    }
+
+    // the rows and the default selection, not yet said
+    private void Refilter()
     {
         _all ??= Build();
         _held = null;
@@ -145,7 +154,6 @@ internal sealed partial class CommandPaletteViewModel
         OnChanged(nameof(NoMatches));
         FollowsSelection = false;
         Selected = Entries.FirstOrDefault(e => e is { IsEnabled: true, IsAfterthought: false });
-        Announce();
     }
 
     // the card offered when nothing is found, else another card under the found rows

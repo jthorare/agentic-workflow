@@ -58,6 +58,29 @@ public sealed partial class CommandPaletteSearchTests
     }, Token);
 
     [Fact]
+    public Task An_arrival_is_said_once_with_the_chosen_row() => UiThread.Run(async () =>
+    {
+        _server.SearchFails = true;
+        var shell = await Shell();
+        HoldTheAgents(shell);
+        await Typed(shell, "#1234");
+        shell.Palette.Move(1);
+        var said = new List<string>();
+        shell.Palette.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(CommandPaletteViewModel.Announcement))
+            {
+                said.Add(shell.Palette.Announcement);
+            }
+        };
+
+        _server.SessionsGate!.SetResult();
+        await Until(() => said.Count > 0);
+
+        Assert.StartsWith(shell.Palette.Selected!.Name + ", 1 of 1", Assert.Single(said), StringComparison.Ordinal);
+    }, Token);
+
+    [Fact]
     public Task Under_found_rows_the_offer_is_said_as_not_selected() => UiThread.Run(async () =>
     {
         _server.Found["export"] = _retry;
