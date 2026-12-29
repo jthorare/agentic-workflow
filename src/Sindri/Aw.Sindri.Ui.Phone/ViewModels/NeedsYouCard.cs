@@ -35,6 +35,9 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
     /// <summary>Gets why the last answer to this row didn't count, said on its own card. The cards of one row share it.</summary>
     public TapNote Why { get; init; } = new();
 
+    /// <summary>Gets what is being done with a tap on this row, said on its own card until that is over. The cards of one row share it.</summary>
+    public TapNote Going { get; init; } = new();
+
     /// <summary>Gets which question it asks: another one under the same row is another value. Empty for a decision.</summary>
     internal string Asks { get; init; } = string.Empty;
 

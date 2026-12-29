@@ -7,12 +7,12 @@ using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
-/// <summary>A card that is picked shows the refusal it already had, so that mark speaks changes only. The note of a changed question comes on a new card.</summary>
+/// <summary>A card that is picked shows the refusal and the sending line it already had, so those marks speak changes only. The note of a changed question comes on a new card.</summary>
 [Trait("Lane", "integration")]
 public sealed class NeedsYouMarksTests
 {
     [Fact]
-    public Task Only_the_refusal_of_a_card_speaks_changes_only() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(NeedsYouMarksTests).Assembly).Dispatch(
+    public Task The_lines_that_answer_a_tap_speak_changes_only() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(NeedsYouMarksTests).Assembly).Dispatch(
         () =>
         {
             var card = Assert.IsAssignableFrom<IDataTemplate>(new NeedsYouView().Resources["Card"]).Build(null);
@@ -20,7 +20,7 @@ public sealed class NeedsYouMarksTests
             var marked = card!.GetLogicalDescendants().OfType<TextBlock>()
                 .Where(static text => AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off).ToList();
 
-            Assert.Equal([true, false], marked.Select(static text => text.Classes.Contains("on-change")));
+            Assert.Equal([true, false, true], marked.Select(static text => text.Classes.Contains("on-change")));
         },
         TestContext.Current.CancellationToken);
 }
