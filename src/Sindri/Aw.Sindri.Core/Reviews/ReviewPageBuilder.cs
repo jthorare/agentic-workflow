@@ -242,7 +242,17 @@ public static partial class ReviewPageBuilder
             return (Error(id, "Couldn't read threads: " + f.Threads.Error, new ConversationData([])), null);
         }
 
-        var threads = f.Threads.Value.Select(static t => new ReviewPageThread(t.Key, t.Path, t.Line, t.Resolved, t.Outdated, [new ReviewPageComment(t.Author, t.Body, t.CreatedAt)])).ToList();
+        var threads = f.Threads.Value.Select(static t => new ReviewPageThread(t.Key, t.Path, t.Line, t.Resolved, t.Outdated, Comments(t))).ToList();
         return (threads.Count == 0 ? Empty(id, "No threads yet", new ConversationData([])) : Ready(id, new ConversationData(threads)), null);
     }
+
+    // why: GitHub draws no HTML comment, and Sindri's own delivery marker is one
+    private static List<ReviewPageComment> Comments(PullThread thread) =>
+        [new(thread.Author, Shown(thread.Body), thread.CreatedAt), .. thread.Replies.Select(static r => new ReviewPageComment(r.Author, Shown(r.Body), r.CreatedAt))];
+
+    // why: code is shown as written, a comment inside it too
+    private static string Shown(string body) => HtmlComment.Replace(body, static m => m.Groups["code"].Value).Trim();
+
+    [GeneratedRegex("(?<code>```.*?```|`[^`\n]*`)|<!--.*?-->", RegexOptions.Singleline | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HtmlComment { get; }
 }

@@ -1046,3 +1046,21 @@ static Aw.Forge.Core.Pulls.CommitChecks.operator !=(Aw.Forge.Core.Pulls.CommitCh
 static Aw.Forge.Core.Pulls.CommitChecks.operator ==(Aw.Forge.Core.Pulls.CommitChecks? left, Aw.Forge.Core.Pulls.CommitChecks? right) -> bool
 static Aw.Forge.Core.Pulls.SeedHistoryRequest.operator !=(Aw.Forge.Core.Pulls.SeedHistoryRequest? left, Aw.Forge.Core.Pulls.SeedHistoryRequest? right) -> bool
 static Aw.Forge.Core.Pulls.SeedHistoryRequest.operator ==(Aw.Forge.Core.Pulls.SeedHistoryRequest? left, Aw.Forge.Core.Pulls.SeedHistoryRequest? right) -> bool
+Aw.Forge.Core.Pulls.ForgeReply
+Aw.Forge.Core.Pulls.ForgeReply.<Clone>$() -> Aw.Forge.Core.Pulls.ForgeReply!
+Aw.Forge.Core.Pulls.ForgeReply.Author.get -> string!
+Aw.Forge.Core.Pulls.ForgeReply.Author.init -> void
+Aw.Forge.Core.Pulls.ForgeReply.Body.get -> string!
+Aw.Forge.Core.Pulls.ForgeReply.Body.init -> void
+Aw.Forge.Core.Pulls.ForgeReply.CreatedAt.get -> System.DateTimeOffset
+Aw.Forge.Core.Pulls.ForgeReply.CreatedAt.init -> void
+Aw.Forge.Core.Pulls.ForgeReply.Deconstruct(out string! Author, out string! Body, out System.DateTimeOffset CreatedAt) -> void
+Aw.Forge.Core.Pulls.ForgeReply.Equals(Aw.Forge.Core.Pulls.ForgeReply? other) -> bool
+Aw.Forge.Core.Pulls.ForgeReply.ForgeReply(string! Author, string! Body, System.DateTimeOffset CreatedAt) -> void
+override Aw.Forge.Core.Pulls.ForgeReply.Equals(object? obj) -> bool
+override Aw.Forge.Core.Pulls.ForgeReply.GetHashCode() -> int
+override Aw.Forge.Core.Pulls.ForgeReply.ToString() -> string!
+static Aw.Forge.Core.Pulls.ForgeReply.operator !=(Aw.Forge.Core.Pulls.ForgeReply? left, Aw.Forge.Core.Pulls.ForgeReply? right) -> bool
+static Aw.Forge.Core.Pulls.ForgeReply.operator ==(Aw.Forge.Core.Pulls.ForgeReply? left, Aw.Forge.Core.Pulls.ForgeReply? right) -> bool
+Aw.Forge.Core.Pulls.ForgeThread.Replies.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ForgeReply!>!
+Aw.Forge.Core.Pulls.ForgeThread.Replies.init -> void

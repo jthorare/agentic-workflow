@@ -395,6 +395,24 @@ public sealed partial class GitHubForgeTests
     }
 
     [Fact]
+    public async Task A_thread_carries_its_replies_with_their_authors_oldest_first()
+    {
+        var http = new StubHandler()
+            .On(HttpMethod.Get, "/repos/acme/widgets/pulls/7/comments", HttpStatusCode.OK,
+                "[{\"id\":1,\"body\":\"why?\",\"path\":\"a.cs\",\"position\":3,\"line\":4,\"created_at\":\"2026-10-01T10:00:00Z\",\"user\":{\"login\":\"rev\"}},"
+                + "{\"id\":3,\"in_reply_to_id\":1,\"body\":\"second\",\"created_at\":\"2026-10-01T12:00:00Z\",\"user\":{\"login\":\"rev\"}},"
+                + "{\"id\":2,\"in_reply_to_id\":1,\"body\":\"first\",\"created_at\":\"2026-10-01T11:00:00Z\",\"user\":{\"login\":\"me\"}}]")
+            .On(HttpMethod.Get, "/repos/acme/widgets/pulls/7/reviews", HttpStatusCode.OK, "[]")
+            .On(HttpMethod.Get, "/repos/acme/widgets/issues/7/comments", HttpStatusCode.OK, "[]")
+            .On(HttpMethod.Post, "/graphql", HttpStatusCode.OK, "{\"data\":{\"repository\":{\"pullRequest\":{\"reviewThreads\":{\"nodes\":[]}}}}}");
+        var (forge, _, _) = Build(http);
+
+        var thread = Assert.Single((await forge.ListThreads(Pull(), TestContext.Current.CancellationToken)).Value);
+
+        Assert.Equal([("me", "first"), ("rev", "second")], thread.Replies.Select(static r => (r.Author, r.Body)));
+    }
+
+    [Fact]
     public async Task Threads_are_ordered_by_creation_across_kinds_and_carry_line_edit_time_and_link()
     {
         var http = new StubHandler()

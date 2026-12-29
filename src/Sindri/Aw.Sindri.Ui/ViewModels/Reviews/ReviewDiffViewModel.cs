@@ -66,6 +66,7 @@ internal sealed partial class ReviewDiffViewModel : ObservableObject
         OnChanged(nameof(HasAutoFolded));
         Tree.Clear();
         _findings = ReviewFindingPlaces.None;
+        _threads = ReviewThreadPlaces.None;
         _rows.ResetTo([]);
         (FocusedFile, FocusedHunk, FocusedLine) = (null, null, null);
     }
@@ -97,9 +98,10 @@ internal sealed partial class ReviewDiffViewModel : ObservableObject
         OnChanged(nameof(HasAutoFolded));
         Tree.FolderViewed -= OnFolderViewed;
         Tree.FolderViewed += OnFolderViewed;
-        Tree.Show(groups.SelectMany(static g => g.Files).GroupBy(static f => f.Path, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal));
+        Tree.Show(FilesByPath(groups));
         _findings = ReviewFindingPlaces.None;
-        _rows.ResetTo(ReviewDiffRows.Of(groups, _findings));
+        _threads = ReviewThreadPlaces.None;
+        _rows.ResetTo(ReviewDiffRows.Of(groups, _findings, _threads));
         (FocusedFile, FocusedHunk, FocusedLine) = (null, null, null);
         (CountText, CappedText) = (state == ReviewPanelState.Ready ? Labels.ReviewFiles(diff.FileCount) : string.Empty, diff.CappedText ?? string.Empty);
     }
@@ -241,7 +243,7 @@ internal sealed partial class ReviewDiffViewModel : ObservableObject
         var at = IndexOf(r => r is ReviewDiffFileRow row && ReferenceEquals(row.File, file), 0);
         if (at >= 0)
         {
-            _rows.Replace(at, End(at + 1, static r => r is ReviewDiffFileRow or ReviewDiffGroupRow) - at, ReviewDiffRows.File(file, _findings));
+            _rows.Replace(at, End(at + 1, static r => r is ReviewDiffFileRow or ReviewDiffGroupRow) - at, ReviewDiffRows.File(file, _findings, _threads));
         }
     }
 
@@ -251,7 +253,7 @@ internal sealed partial class ReviewDiffViewModel : ObservableObject
         var at = IndexOf(r => r is ReviewDiffGroupRow row && ReferenceEquals(row.Group, group), 0);
         if (at >= 0)
         {
-            _rows.Replace(at + 1, End(at + 1, static r => r is ReviewDiffGroupRow) - at - 1, ReviewDiffRows.Body(group, _findings));
+            _rows.Replace(at + 1, End(at + 1, static r => r is ReviewDiffGroupRow) - at - 1, ReviewDiffRows.Body(group, _findings, _threads));
         }
     }
 

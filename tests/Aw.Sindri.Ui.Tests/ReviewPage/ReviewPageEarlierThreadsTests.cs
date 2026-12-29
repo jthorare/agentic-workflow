@@ -24,7 +24,7 @@ public sealed class ReviewPageEarlierThreadsTests
 
         var threads = page.Panels.Single(p => string.Equals(p.Id, "conversation", StringComparison.Ordinal));
         Assert.Equal((ReviewPanelState.Error, Reason, Note), (threads.State, threads.Text, threads.Summary));
-        Assert.NotEmpty(threads.Lines);
+        Assert.NotEmpty(threads.Threads);
         var part = page.Strip.Single(s => string.Equals(s.Panel, "conversation", StringComparison.Ordinal));
         Assert.Equal((Note, StateGlyph.Down, true), (part.Text, part.Glyph, part.ShowsGlyph));
     }

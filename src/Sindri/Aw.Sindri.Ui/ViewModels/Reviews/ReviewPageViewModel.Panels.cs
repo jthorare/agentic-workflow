@@ -40,6 +40,7 @@ internal sealed partial class ReviewPageViewModel
             DocItems = [.. (data.Doc?.Items ?? []).Select(i => new ReviewDocItemViewModel(i))],
             ClaimsText = ClaimsOf(data.Claims),
             Lines = Lines(served.Id, data),
+            Threads = string.Equals(served.Id, "conversation", StringComparison.Ordinal) ? ThreadsOf(data) : [],
         };
     }
 
@@ -66,23 +67,13 @@ internal sealed partial class ReviewPageViewModel
         "ci" => [.. (data.Runs ?? []).Select(r => new ReviewPanelLine(r.Name, $"{r.Conclusion ?? r.Status} on {r.Sha7}", r.Url, RunGlyph(r)))],
         "evidence" => [.. (data.Items ?? []).Select(i => new ReviewPanelLine(i.Label, i.Kind, i.Url, StateGlyph.Ok))],
         "risk" => [.. (data.Hits ?? []).Select(h => new ReviewPanelLine(h.Path, h.Why, Url: null, StateGlyph.Warning))],
-        "conversation" => [.. (data.Threads ?? []).Select(ThreadLine)],
         _ => [],
     };
 
-    private static ReviewPanelLine ThreadLine(ReviewThreadView thread)
-    {
-        if (thread.Path is { Length: > 0 } path)
-        {
-            var where = thread.Line is { } line ? $"{path}:{line.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : path;
-            var first = thread.Comments.Count > 0 ? $"{thread.Comments[0].Author}: {thread.Comments[0].Body}" : string.Empty;
-            return new ReviewPanelLine(where, first, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
-        }
+    private ReviewThreadsViewModel? _threads;
 
-        var author = thread.Comments.Count > 0 ? thread.Comments[0].Author : thread.Id;
-        var body = thread.Comments.Count > 0 ? thread.Comments[0].Body : string.Empty;
-        return new ReviewPanelLine(author, body, Url: null, thread.Resolved ? StateGlyph.Ok : StateGlyph.None);
-    }
+    private IReadOnlyList<ReviewThreadViewModel> ThreadsOf(ReviewPanelData data) =>
+        (_threads ??= new(Clock.LocalTimeZone)).Show(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{_repo}#{_number}"), data.Threads ?? []);
 
     // One classifier for a run, in the strip and in the CI panel: skipped and neutral are fine, failed and timed-out runs are down, a cancelled one is a warning (it didn't run, #6883), a run still going is stale.
     private static StateGlyph RunGlyph(ReviewRunView run) =>

@@ -40,7 +40,7 @@ public sealed class ReviewFindingsTests
 
     private static string[] Drawn(ReviewPageViewModel page) =>
         [.. page.Diff.Rows.Select(static (r, i) => (Row: r, At: i)).Where(static p => p.Row is ReviewDiffFindingRow)
-            .Select(p => ((ReviewDiffLineRow)page.Diff.Rows[p.At - 1]).Line.Key + " " + ((ReviewDiffFindingRow)p.Row).Finding.Reason)];
+            .Select(p => page.Diff.Rows.Take(p.At).OfType<ReviewDiffLineRow>().Last().Line.Key + " " + ((ReviewDiffFindingRow)p.Row).Finding.Reason)];
 
     [Fact]
     public async Task A_finding_on_a_changed_line_is_the_row_after_that_line()

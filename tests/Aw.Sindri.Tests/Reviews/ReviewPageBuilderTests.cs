@@ -248,6 +248,20 @@ public sealed class ReviewPageBuilderTests
     }
 
     [Fact]
+    public void A_thread_holds_its_replies_and_no_hidden_comment_but_shows_one_inside_code()
+    {
+        var thread = new PullThread("thr_1", PullCommentKind.Thread, "kim-dev", "MEMBER", IsBot: false, Resolved: true, Outdated: true, "src/A.cs", "<!-- bot -->\nCap at 5? `<!-- kept -->`", Markers: [], _at, Line: 12, EditedAt: null, Url: null)
+        {
+            Replies = [new PullThreadReply("me", "Done.\n\n<!-- sindri:abc -->", _at.AddMinutes(1))],
+        };
+
+        var first = Assert.Single(Assert.IsType<ConversationData>(Panel(ReviewPageBuilder.Build(Facts(threads: [thread])), "conversation").Data).Threads);
+
+        Assert.Equal((true, true), (first.Resolved, first.Outdated));
+        Assert.Equal([("kim-dev", "Cap at 5? `<!-- kept -->`"), ("me", "Done.")], first.Comments.Select(static c => (c.Author, c.Body)));
+    }
+
+    [Fact]
     public void An_evidence_heading_in_the_body_adds_the_body_row_and_a_risks_section_adds_its_first_line()
     {
         var page = ReviewPageBuilder.Build(Facts(body: "proof: ran it\n\n## Evidence\nSee below.\n\n### Risks\n\nThe migration rewrites retry rows.\nMore."));

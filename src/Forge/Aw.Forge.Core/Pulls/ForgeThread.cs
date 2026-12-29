@@ -29,4 +29,8 @@ public sealed record ForgeThread(
     DateTimeOffset CreatedAt,
     int? Line,
     DateTimeOffset? EditedAt,
-    string? Url);
+    string? Url)
+{
+    /// <summary>The replies under the opening text, oldest first; only an inline thread has any.</summary>
+    public IReadOnlyList<ForgeReply> Replies { get; init; } = [];
+}

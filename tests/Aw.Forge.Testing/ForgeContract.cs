@@ -123,6 +123,8 @@ public abstract partial class ForgeContract : ForgeObserveContract
         Expect.That(first == Delivery.Delivered && again == Delivery.AlreadyDelivered, "the second reply with the same marker is not posted");
         Expect.That(onPull == Delivery.Delivered && onPullAgain == Delivery.AlreadyDelivered, "the same holds on the pull request");
         Expect.That(threads.Any(t => t.Key == key && t.Markers.Contains("r1", StringComparer.Ordinal)), "the thread carries the marker");
+        var replies = threads.Single(t => t.Key == key).Replies;
+        Expect.That(replies.Count == 1 && replies[0].Body.StartsWith("Fixed", StringComparison.Ordinal) && replies[0].Author.Length > 0, "the thread holds the one reply and who wrote it");
         Expect.That(threads.Any(t => t.Kind == CommentKind.Comment && t.Markers.Contains("s1", StringComparer.Ordinal)), "the pull comment carries its marker");
     }
 

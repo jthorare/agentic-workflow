@@ -117,7 +117,7 @@ A tool's name is written without the `clawban_` in front.
 | 92 | Review queue with my own search and links | The list has fixed groups. Clawban: `rust/apps/mac/src/screens/pr_review/queue.rs` at `aba9edb` | partial, missing #2980 | `src/Sindri/Aw.Sindri.Features/ListReviews/ListReviewsService.cs:21` |
 | 93 | Read a diff, and tick files as viewed | Clawban: `rust/apps/mac/src/screens/pr_review/files.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui/ViewModels/Reviews/ReviewDiffFileViewModel.cs:60` |
 | 94 | Comment on lines, approve, ask for changes | Opens GitHub today. Clawban: `rust/apps/mac/src/screens/pr_review/act.rs` at `aba9edb` | planned W17 |  |
-| 95 | Reply to a review thread and resolve it | Clawban: `rust/apps/mac/src/screens/pr_review/threads.rs` at `aba9edb` | missing #2980 |  |
+| 95 | Reply to a review thread and resolve it | Clawban: `rust/apps/mac/src/screens/pr_review/threads.rs` at `aba9edb` | partial: threads with their replies stand at their lines and in a list; reply and resolve come next, #2980 | `src/Sindri/Aw.Sindri.Ui/ViewModels/Reviews/ReviewThreadViewModel.cs:7` |
 | 96 | Run failed checks again | The server call exists and has no button. Clawban: `rust/crates/clawban-integrations/src/github/review/writing.rs` at `aba9edb` | planned W17 |  |
 | 97 | Merge from the page, by method | Clawban: `rust/apps/mac/src/screens/pr_review/bar.rs` at `aba9edb` | planned W11 |  |
 | 98 | Merge past the rules as an admin | Clawban: `rust/apps/mac/src/screens/pr_review/bar.rs` at `aba9edb` | missing #2980 |  |

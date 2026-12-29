@@ -180,7 +180,8 @@ internal sealed partial class GitHubForge
             var id = root.Long("id");
             var (resolved, outdated) = flags.GetValueOrDefault(id);
             var markers = ForgeMarker.Of(root.Str("body")).Concat(replies[id].SelectMany(r => ForgeMarker.Of(r.Str("body")))).ToList();
-            items.Add(Thread(new ThreadParts(Inv.S($"thread:{id}"), CommentKind.Thread, root, resolved, outdated || root.At("position") is null, root.Str("path"), markers)));
+            var thread = Thread(new ThreadParts(Inv.S($"thread:{id}"), CommentKind.Thread, root, resolved, outdated || root.At("position") is null, root.Str("path"), markers));
+            items.Add(thread with { Replies = [.. replies[id].Select(static r => Answer(r)).OrderBy(static r => r.CreatedAt)] });
         }
 
         foreach (var review in reviews.Where(r => r.Str("body").Length > 0))
@@ -195,6 +196,8 @@ internal sealed partial class GitHubForge
 
         return [.. items.OrderBy(t => t.CreatedAt).ThenBy(t => t.Key, StringComparer.Ordinal)];
     }
+
+    private static ForgeReply Answer(JsonElement json) => new((json.At("user") ?? default).Str("login"), json.Str("body"), Times(json).Created);
 
     private sealed record ThreadParts(string Key, CommentKind Kind, JsonElement Json, bool Resolved, bool Outdated, string? Path, List<string> Markers);
 

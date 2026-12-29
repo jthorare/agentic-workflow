@@ -173,7 +173,7 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         var threads = await forge.ListThreads(pull.Value, cancellationToken).ConfigureAwait(false);
         return threads.IsError
             ? PullErrors.From(threads.Error)
-            : Results.Success<IReadOnlyList<PullThread>>([.. threads.Value.Select(static t => new PullThread(t.Key, Kind(t.Kind), t.Author, t.Association, t.IsBot, t.Resolved, t.Outdated, t.Path, t.Body, t.Markers, t.CreatedAt, t.Line, t.EditedAt, t.Url))]);
+            : Results.Success<IReadOnlyList<PullThread>>([.. threads.Value.Select(static t => new PullThread(t.Key, Kind(t.Kind), t.Author, t.Association, t.IsBot, t.Resolved, t.Outdated, t.Path, t.Body, t.Markers, t.CreatedAt, t.Line, t.EditedAt, t.Url) { Replies = [.. t.Replies.Select(static r => new PullThreadReply(r.Author, r.Body, r.CreatedAt))] })]);
     }
 
     public async ValueTask<Result<IReadOnlyList<OpenHead>>> OpenHeads(PullRepo repo, CancellationToken cancellationToken)

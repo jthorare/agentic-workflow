@@ -142,9 +142,8 @@ public sealed class ReviewPagePanelsTests
         Assert.Equal(["Reviews list, 1,440 px", "Proof in the PR body"], Panel(page, "evidence").Lines.Select(l => l.Primary), StringComparer.Ordinal);
         Assert.Equal("https://github.com/acme/api/pull/2071#issuecomment-1", Panel(page, "evidence").Lines[0].Url);
         Assert.Equal([("src/Api/Migrations/0042_retry.sql", "Migrations change stored data")], Panel(page, "risk").Lines.Select(l => (l.Primary, l.Secondary)));
-        var thread = Assert.Single(Panel(page, "conversation").Lines);
-        Assert.Equal("src/Api/A/A.Core/X.cs:12", thread.Primary);
-        Assert.StartsWith("kim-dev", thread.Secondary, StringComparison.Ordinal);
+        var thread = Assert.Single(Panel(page, "conversation").Threads);
+        Assert.Equal(("src/Api/A/A.Core/X.cs:12", "kim-dev"), (thread.Where, thread.Comments[0].Author));
     }
 
     [Fact]
@@ -173,9 +172,9 @@ public sealed class ReviewPagePanelsTests
         }, Token);
 
         Assert.Equal(ReviewPageState.Ready, page.State);
-        var lines = Panel(page, "conversation").Lines;
-        Assert.Equal(2, lines.Count);
-        Assert.Equal(("tanner-dev", "Looks good overall.", StateGlyph.None), (lines[1].Primary, lines[1].Secondary, lines[1].Glyph));
+        var threads = Panel(page, "conversation").Threads;
+        Assert.Equal(2, threads.Count);
+        Assert.Equal(("Pull request", "tanner-dev", "Looks good overall."), (threads[1].Where, threads[1].Comments[0].Author, threads[1].Comments[0].Body));
     }
 
     [Fact]

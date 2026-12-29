@@ -10,7 +10,7 @@ internal sealed partial class ReviewDiffViewModel
     /// <returns>Those whose line the diff does not show.</returns>
     internal IReadOnlyList<ReviewFindingViewModel> ShowFindings(IReadOnlyList<ReviewFindingViewModel> findings)
     {
-        var files = Groups.SelectMany(static g => g.Files).GroupBy(static f => f.Path, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.First(), StringComparer.Ordinal);
+        var files = FilesByPath(Groups);
         List<ReviewFindingViewModel> placed = [.. findings.Where(f => IsInDiff(f, files))];
         HashSet<string> changed = new(_findings.Paths, StringComparer.Ordinal);
         _findings = new ReviewFindingPlaces(placed);
@@ -36,7 +36,7 @@ internal sealed partial class ReviewDiffViewModel
         var at = IndexOf(r => r is ReviewDiffFileRow row && ReferenceEquals(row.File, file), 0);
         if (at >= 0)
         {
-            _rows.Patch(at, End(at + 1, static r => r is ReviewDiffFileRow or ReviewDiffGroupRow) - at, ReviewDiffRows.File(file, _findings));
+            _rows.Patch(at, End(at + 1, static r => r is ReviewDiffFileRow or ReviewDiffGroupRow) - at, ReviewDiffRows.File(file, _findings, _threads));
         }
     }
 

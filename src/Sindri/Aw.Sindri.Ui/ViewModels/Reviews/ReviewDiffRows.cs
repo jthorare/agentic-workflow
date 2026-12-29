@@ -6,14 +6,15 @@ internal static class ReviewDiffRows
     /// <summary>The rows in reading order: each group's header, then, when the group is open, each file's header, its hunk headers, their lines and the findings of a line under it.</summary>
     /// <param name="groups">The groups, in order.</param>
     /// <param name="findings">The findings to draw under their lines.</param>
+    /// <param name="threads">The review threads to draw under their lines.</param>
     /// <returns>The rows.</returns>
-    internal static List<ReviewDiffRow> Of(IReadOnlyList<ReviewDiffGroupViewModel> groups, ReviewFindingPlaces findings)
+    internal static List<ReviewDiffRow> Of(IReadOnlyList<ReviewDiffGroupViewModel> groups, ReviewFindingPlaces findings, ReviewThreadPlaces threads)
     {
         var rows = new List<ReviewDiffRow>();
         foreach (var group in groups)
         {
             rows.Add(new ReviewDiffGroupRow(group));
-            rows.AddRange(Body(group, findings));
+            rows.AddRange(Body(group, findings, threads));
         }
 
         return rows;
@@ -22,15 +23,16 @@ internal static class ReviewDiffRows
     /// <summary>The rows under a group's header: none while it is folded, else each file's rows.</summary>
     /// <param name="group">The group.</param>
     /// <param name="findings">The findings to draw.</param>
+    /// <param name="threads">The threads to draw.</param>
     /// <returns>The rows.</returns>
-    internal static List<ReviewDiffRow> Body(ReviewDiffGroupViewModel group, ReviewFindingPlaces findings)
+    internal static List<ReviewDiffRow> Body(ReviewDiffGroupViewModel group, ReviewFindingPlaces findings, ReviewThreadPlaces threads)
     {
         var rows = new List<ReviewDiffRow>();
         if (!group.IsFolded)
         {
             foreach (var file in group.Files)
             {
-                AddFile(rows, file, findings);
+                AddFile(rows, file, findings, threads);
             }
         }
 
@@ -40,11 +42,12 @@ internal static class ReviewDiffRows
     /// <summary>One file's rows: its header, then each hunk's header and lines.</summary>
     /// <param name="file">The file.</param>
     /// <param name="findings">The findings to draw.</param>
+    /// <param name="threads">The threads to draw.</param>
     /// <returns>The rows.</returns>
-    internal static List<ReviewDiffRow> File(ReviewDiffFileViewModel file, ReviewFindingPlaces findings)
+    internal static List<ReviewDiffRow> File(ReviewDiffFileViewModel file, ReviewFindingPlaces findings, ReviewThreadPlaces threads)
     {
         var rows = new List<ReviewDiffRow>();
-        AddFile(rows, file, findings);
+        AddFile(rows, file, findings, threads);
         return rows;
     }
 
@@ -74,7 +77,7 @@ internal static class ReviewDiffRows
         _ => false,
     };
 
-    private static void AddFile(List<ReviewDiffRow> rows, ReviewDiffFileViewModel file, ReviewFindingPlaces findings)
+    private static void AddFile(List<ReviewDiffRow> rows, ReviewDiffFileViewModel file, ReviewFindingPlaces findings, ReviewThreadPlaces threads)
     {
         // a folded file draws its header only: its card closes on that row
         var hunks = file.IsFolded ? [] : file.Hunks;
@@ -86,15 +89,17 @@ internal static class ReviewDiffRows
             rows.Add(new ReviewDiffHunkRow(hunks[h], isLast: lastHunk && lines.Count == 0));
             for (var l = 0; l < lines.Count; l++)
             {
-                AddLine(rows, lines[l], [.. findings.At(file.Path, lines[l].NewNumber)], isLast: lastHunk && l == lines.Count - 1);
+                var number = lines[l].NewNumber;
+                AddLine(rows, lines[l], [.. threads.At(file.Path, number)], [.. findings.At(file.Path, number)], isLast: lastHunk && l == lines.Count - 1);
             }
         }
     }
 
-    // why: the card's last row closes it, so a finding under the last line takes that over from the line
-    private static void AddLine(List<ReviewDiffRow> rows, ReviewDiffLineViewModel line, List<ReviewFindingViewModel> found, bool isLast)
+    // why: the card's last row closes it, so a thread or a finding under the last line takes that over from the line
+    private static void AddLine(List<ReviewDiffRow> rows, ReviewDiffLineViewModel line, List<ReviewThreadViewModel> threads, List<ReviewFindingViewModel> found, bool isLast)
     {
-        rows.Add(new ReviewDiffLineRow(line, isLast && found.Count == 0));
+        rows.Add(new ReviewDiffLineRow(line, isLast && threads.Count == 0 && found.Count == 0));
+        rows.AddRange(threads.Select((t, i) => new ReviewDiffThreadRow(t, isLast && found.Count == 0 && i == threads.Count - 1)));
         rows.AddRange(found.Select((f, i) => new ReviewDiffFindingRow(f, isLast && i == found.Count - 1)));
     }
 }

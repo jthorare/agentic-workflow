@@ -34107,3 +34107,21 @@ Aw.Sindri.Core.Sessions.ChatAgents
 static Aw.Sindri.Core.Sessions.ChatAgents.HasChat(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Sessions.IProcessTable! processes) -> bool
 static Aw.Sindri.Core.Sessions.ChatAgents.Doing(Aw.Sindri.Core.Sessions.SessionState state) -> string!
 static Aw.Sindri.Core.Sessions.ChatAgents.OpensHelp(Aw.Sindri.Core.Sessions.SessionRef session, string! text) -> bool
+Aw.Sindri.Core.Forge.PullThreadReply
+Aw.Sindri.Core.Forge.PullThreadReply.<Clone>$() -> Aw.Sindri.Core.Forge.PullThreadReply!
+Aw.Sindri.Core.Forge.PullThreadReply.Author.get -> string!
+Aw.Sindri.Core.Forge.PullThreadReply.Author.init -> void
+Aw.Sindri.Core.Forge.PullThreadReply.Body.get -> string!
+Aw.Sindri.Core.Forge.PullThreadReply.Body.init -> void
+Aw.Sindri.Core.Forge.PullThreadReply.CreatedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Forge.PullThreadReply.CreatedAt.init -> void
+Aw.Sindri.Core.Forge.PullThreadReply.Deconstruct(out string! Author, out string! Body, out System.DateTimeOffset CreatedAt) -> void
+Aw.Sindri.Core.Forge.PullThreadReply.Equals(Aw.Sindri.Core.Forge.PullThreadReply? other) -> bool
+Aw.Sindri.Core.Forge.PullThreadReply.PullThreadReply(string! Author, string! Body, System.DateTimeOffset CreatedAt) -> void
+override Aw.Sindri.Core.Forge.PullThreadReply.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.PullThreadReply.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.PullThreadReply.ToString() -> string!
+static Aw.Sindri.Core.Forge.PullThreadReply.operator !=(Aw.Sindri.Core.Forge.PullThreadReply? left, Aw.Sindri.Core.Forge.PullThreadReply? right) -> bool
+static Aw.Sindri.Core.Forge.PullThreadReply.operator ==(Aw.Sindri.Core.Forge.PullThreadReply? left, Aw.Sindri.Core.Forge.PullThreadReply? right) -> bool
+Aw.Sindri.Core.Forge.PullThread.Replies.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullThreadReply!>!
+Aw.Sindri.Core.Forge.PullThread.Replies.init -> void
