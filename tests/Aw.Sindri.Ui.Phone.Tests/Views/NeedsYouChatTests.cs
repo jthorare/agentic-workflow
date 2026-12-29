@@ -7,6 +7,8 @@ using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Phone.SessionPage;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
@@ -78,22 +80,84 @@ public sealed class NeedsYouChatTests
         Assert.Null(Assert.Single(tab.Cards).Chat);
     });
 
-    private static async Task<NeedsYouViewModel> Read(string kind, string? session, List<(string Title, string Provider, string Id)> opened)
+    [Fact]
+    public Task With_the_button_the_row_points_to_the_chat_above() => OnUi(async () =>
     {
+        var with = await Read("agent-asks", "claude-code/ses_1", []);
+        var without = await Read("agent-asks", session: null, []);
+
+        Assert.Equal(
+            "Only the agent's terminal takes this answer. Open the chat above, its terminal is there too, or answer on the computer.",
+            Assert.Single(with.Cards).Elsewhere);
+        Assert.Equal(
+            "Only the agent's terminal takes this answer. Open this card on Boards and tap Open terminal, or answer on the computer.",
+            Assert.Single(without.Cards).Elsewhere);
+    });
+
+    // why: the words of the row stay the same when another agent has now waited longest
+    [Fact]
+    public Task A_row_that_names_another_session_opens_that_one() => OnUi(async () =>
+    {
+        var opened = new List<(string Title, string Provider, string Id)>();
         var sindri = new CannedSindri();
-        var http = new HttpClient(sindri);
-        var clock = new FakeTimeProvider(KnownInstants.Epoch);
-        var api = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
-        var tab = new NeedsYouViewModel(api, static () => RemoteSindri.Address(5000), new FakeAppLock(), clock)
+        using var http = new HttpClient(sindri);
+        var tab = new NeedsYouViewModel(Client(http), static () => RemoteSindri.Address(5000), new FakeAppLock(), new FakeTimeProvider(KnownInstants.Epoch))
         {
             ShowChat = (title, target) => opened.Add((title, target.Provider, target.Id)),
         };
+        Waiting(sindri, "agent-asks", "claude-code/ses_1");
+        await tab.Load();
+        Waiting(sindri, "agent-asks", "codex/ses_2");
+        await tab.Load();
+
+        Assert.Single(tab.Cards).Chat!.Execute(parameter: null);
+
+        Assert.Equal([("Print the list", "codex", "ses_2")], opened);
+    });
+
+    // why: the tab as the app makes it, so a tab made without the way to the chat is seen
+    [Fact]
+    public Task The_apps_own_tab_opens_the_session_page_over_the_tabs() => OnUi(async () =>
+    {
+        var sindri = new CannedSindri();
+        using var http = new HttpClient(sindri);
+        var shown = new List<PhonePage>();
+        var secrets = new InMemoryLinkSecrets(new FakeStepGate());
+        var computer = new Computer(ComputerId.Create("studio").Value, "studio", "studio.local", "dev");
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var context = new PhoneTabContext(computer, RemoteSindri.Client(http, secrets, computer.Id, clock), static () => RemoteSindri.Address(5000), new FakeAppLock(), secrets, clock, shown.Add);
+        var tab = Assert.IsType<NeedsYouViewModel>(PhoneTabs.All.Single(static k => string.Equals(k.Label, "Needs You", StringComparison.Ordinal)).Make(context));
+        Waiting(sindri, "agent-asks", "claude-code/ses_1");
+        await tab.Load();
+
+        Assert.Single(tab.Cards).Chat!.Execute(parameter: null);
+
+        var page = Assert.Single(shown);
+        Assert.Equal("Print the list", page.Label);
+        _ = Assert.IsType<SessionTab>(page.Model);
+    });
+
+    private static async Task<NeedsYouViewModel> Read(string kind, string? session, List<(string Title, string Provider, string Id)> opened)
+    {
+        var sindri = new CannedSindri();
+        var tab = new NeedsYouViewModel(Client(new HttpClient(sindri)), static () => RemoteSindri.Address(5000), new FakeAppLock(), new FakeTimeProvider(KnownInstants.Epoch))
+        {
+            ShowChat = (title, target) => opened.Add((title, target.Provider, target.Id)),
+        };
+        Waiting(sindri, kind, session);
+        await tab.Load();
+        return tab;
+    }
+
+    private static SindriApiClient Client(HttpClient http) => RemoteSindri.Client(
+        http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, new FakeTimeProvider(KnownInstants.Epoch));
+
+    private static void Waiting(CannedSindri sindri, string kind, string? session)
+    {
         var named = session is null ? string.Empty : $",\"session\":\"{session}\"";
         sindri.On(
             "GET /sindri/needs-you",
             $$"""{"rows":[{"id":"agent-asks:crd-1","kind":"{{kind}}","label":"agent","subject":null,"item":null,"title":"Print the list","reason":"The agent asked you a question.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":null,"actions":[],"cli":"x","open":{"route":"card/brd-1/crd-1","label":"Answer in its terminal"{{named}}}}],"empty":null,"asOf":{{AsOf}}}""");
-        await tab.Load();
-        return tab;
     }
 
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(NeedsYouChatTests).Assembly).Dispatch(
