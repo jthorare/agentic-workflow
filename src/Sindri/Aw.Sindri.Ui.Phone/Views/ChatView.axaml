@@ -165,10 +165,11 @@
       <DockPanel IsVisible="{Binding $parent[v:ChatView].Host.ShowsFoot, FallbackValue=True}">
         <TextBlock DockPanel.Dock="Top" Classes="phone-caption" Margin="16,8,16,0" TextWrapping="Wrap" Text="{Binding $parent[v:ChatView].Host.BoxLine, FallbackValue={x:Null}}"
                    IsVisible="{Binding $parent[v:ChatView].Host.BoxLine, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" />
+        <v:CutLine DockPanel.Dock="Bottom" Margin="16,4,16,0" Text="{Binding #Message.CutNote}" />
         <v:BoxRow Margin="16,8,16,0" IsVisible="{Binding $parent[v:ChatView].Host.ShowsBox, FallbackValue=True}">
           <!-- ReturnKeyType: Avalonia closes the keyboard after Done, Go, Send and Search. The box then keeps its focus, and no tap opens it again. -->
-          <TextBox x:Name="Message" Classes="phone compose" Padding="12,10" MaxHeight="160" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return"
-                   Text="{Binding Draft}" PlaceholderText="{Binding Subject.Box}" AutomationProperties.Name="{Binding Subject.Box}" />
+          <v:LimitedBox x:Name="Message" Classes="phone compose" Padding="12,10" MaxHeight="160" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return"
+                        Text="{Binding Draft}" PlaceholderText="{Binding Subject.Box}" AutomationProperties.Name="{Binding Subject.Box}" />
           <Button Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Send}" IsEnabled="{Binding CanSend}" Click="OnSend" />
         </v:BoxRow>
       </DockPanel>
