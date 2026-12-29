@@ -46,7 +46,7 @@ public sealed class TerminalCardTests
     [Fact]
     public void Tab_and_Shift_Tab_move_between_the_ended_banner_buttons_and_wrap()
     {
-        var f = new TerminalFixture().Attached(TerminalFixture.OneOff("abcd1234", "/wt/x"));
+        var f = new TerminalFixture(worktreeAct: "abcd1234").Attached(TerminalFixture.OneOff());
         f.View.SessionEnded();
         _ = f.View.Route("F6");
 
@@ -64,7 +64,7 @@ public sealed class TerminalCardTests
     [Fact]
     public void Enter_presses_the_focused_button()
     {
-        var f = new TerminalFixture().Attached(TerminalFixture.OneOff("abcd1234", "/wt/x"));
+        var f = new TerminalFixture(worktreeAct: "abcd1234").Attached(TerminalFixture.OneOff());
         f.View.SessionEnded();
         _ = f.View.Route("F6");
         _ = f.View.Route("Tab");

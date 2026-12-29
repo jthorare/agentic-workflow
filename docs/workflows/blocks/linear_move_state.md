@@ -37,6 +37,8 @@ An agent session can start a workflow with this step only on the active revision
 
 A test run (`sindri wf test`) reads no card and sends nothing. It records the move it would have made.
 
+A merge event moves no issue when the card's board has Auto-move off and no person started the run.
+
 ```json
 {
   "version": 1, "name": "Move the ticket to review",

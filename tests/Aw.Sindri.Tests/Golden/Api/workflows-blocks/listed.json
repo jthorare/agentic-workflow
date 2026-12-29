@@ -3966,7 +3966,8 @@
             "column": "string",
             "removedWorktrees": "array",
             "keptWorktrees": "array",
-            "changed": "boolean"
+            "changed": "boolean",
+            "note": "string"
           },
           "branches": [
             "out"

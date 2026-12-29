@@ -23,6 +23,7 @@ public sealed class BoardSettleBlock(IBoardSettlePort boards) : IGraphBlock
         [BoardSettled.RemovedField] = "array",
         ["keptWorktrees"] = "array",
         ["changed"] = "boolean",
+        ["note"] = "string",
     });
 
     /// <inheritdoc />
@@ -110,14 +111,16 @@ public sealed class BoardSettleBlock(IBoardSettlePort boards) : IGraphBlock
             [BoardSettled.RemovedField] = Texts(earlier),
             ["keptWorktrees"] = new JsonArray(),
             ["changed"] = false,
+            ["note"] = string.Empty,
         })
         : new BlockResult(new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
         {
-            ["cardId"] = settled.Card.Value,
+            ["cardId"] = string.IsNullOrEmpty(settled.Note) ? settled.Card.Value : string.Empty,
             ["column"] = settled.Column,
             [BoardSettled.RemovedField] = Texts([.. earlier, .. settled.Removed]),
             ["keptWorktrees"] = Texts(settled.Kept),
             ["changed"] = settled.Changed,
+            ["note"] = settled.Note,
         });
 
     private static JsonArray Texts(IReadOnlyList<string> texts) => new([.. texts.Select(static text => (JsonNode?)JsonValue.Create(text))]);
