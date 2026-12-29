@@ -2,7 +2,7 @@
 
 > **Warning.** The Mac box builds code from pull requests and opens the app in a simulator. The sandbox holds back the build and the tests. It does **not** hold back the app: the app reads what its macOS user reads. So run the box as its own macOS user, never as the one with your signing key.
 
-Use this page once the Mac work is in main. Nothing here runs until you run it, and nothing here has run on a real Mac yet.
+Nothing here runs until you run it, and nothing here has run on a real Mac yet.
 
 ## The recommended setup
 
@@ -24,7 +24,7 @@ The box reads requests from GitHub and keeps its reports on the Mac. The Claude 
   - The app's bundle id, registered, and the app made in App Store Connect.
   - An App Store Connect API team key with the Admin role. The `.p8` file downloads only once.
   - No certificate on the Mac: Apple signs at the upload ("cloud signing"). Not proven yet.
-  - Your answer to Apple's export compliance question, `true` or `false`. The app uses ssh. The answer is your legal statement, so read Apple's page "Complying with Encryption Export Regulations".
+  - Your answer to Apple's export compliance question: `true`, `false` or `ask`. The app uses ssh. The answer is your legal statement, so read Apple's page "Complying with Encryption Export Regulations".
 
 ## A. Try the app (your user)
 

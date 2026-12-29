@@ -16,7 +16,7 @@ public sealed class ReturnKeyTests
             .Where(static found => string.Equals((string?)found.Box.Attribute("AcceptsReturn"), "True", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        Assert.Contains(boxes, static found => string.Equals(found.File, "MateChatView.axaml", StringComparison.Ordinal));
+        Assert.Contains(boxes, static found => string.Equals(found.File, "ChatView.axaml", StringComparison.Ordinal));
         var wrong = boxes.Where(static found => !string.Equals((string?)found.Box.Attribute("TextInputOptions.ReturnKeyType"), "Return", StringComparison.Ordinal)).Select(static found => found.File);
         Assert.False(wrong.Any(), $"Add TextInputOptions.ReturnKeyType=\"Return\" to the box with AcceptsReturn in: {string.Join(", ", wrong)}");
     }
