@@ -34,6 +34,13 @@ internal sealed class NoticeRow : ObservableObject
         private set => Set(ref field, value);
     }
 
+    /// <summary>Gets a value indicating whether the line says that something went wrong.</summary>
+    public bool IsFault
+    {
+        get;
+        internal set => Set(ref field, value);
+    }
+
     /// <summary>Gets a value indicating whether its switch is on.</summary>
     public bool IsOn { get; private set; }
 
@@ -45,6 +52,7 @@ internal sealed class NoticeRow : ObservableObject
     /// <returns>This row.</returns>
     internal NoticeRow Take(NoticeRow now)
     {
+        IsFault = now.IsFault;   // before the line, so that a new fault is said
         (Name, Line, IsOn) = (now.Name, now.Line, now.IsOn);
         OnChanged(nameof(IsOn));   // told each time: a tap has moved the knob by itself
         return this;

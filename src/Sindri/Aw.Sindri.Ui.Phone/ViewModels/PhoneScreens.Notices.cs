@@ -40,5 +40,6 @@ internal sealed partial class PhoneScreens
             saved.Computer.Name,
             PhoneLabels.NoticeLine(saved, Notices.FaultOf(saved.Computer.Id)),
             saved.WantsNotices,
-            new PhoneCommand(() => Notices.Toggle(saved.Computer.Id))))];
+            new PhoneCommand(() => Notices.Toggle(saved.Computer.Id)))
+        { IsFault = Notices.FaultOf(saved.Computer.Id) is not null || saved is { WantsNotices: true, AddressConfirmed: true, LacksAppleKey: true } })];
 }

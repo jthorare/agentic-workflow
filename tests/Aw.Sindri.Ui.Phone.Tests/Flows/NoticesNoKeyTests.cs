@@ -24,6 +24,7 @@ public sealed class NoticesNoKeyTests
         var page = await _rig.TurnOnWhileConnected();
 
         Assert.Equal((true, NoKey, false), (Assert.Single(page.Rows).IsOn, page.Rows[0].Line, page.CanTryAgain));
+        Assert.True(page.Rows[0].IsFault);
         Assert.Equal((true, true), (_rig.Saved.MayHoldAddress, _rig.Saved.LacksAppleKey));
         var restarted = PhoneStorage.ReadPhone(PhoneStorage.Write(Phone.Store.Data)).Data!.Computers[0];
         Assert.Equal(NoKey, PhoneLabels.NoticeLine(restarted, fault: null));
@@ -56,6 +57,7 @@ public sealed class NoticesNoKeyTests
 
         page = await _rig.Open();
         Assert.Equal((Tells, false), (Assert.Single(page.Rows).Line, _rig.Saved.LacksAppleKey));
+        Assert.False(page.Rows[0].IsFault);
     });
 
     [Fact]

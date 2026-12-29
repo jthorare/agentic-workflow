@@ -3,21 +3,28 @@ using System.Text;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
-/// <summary>The states a person meets when a read fails or takes long, and pages with long names and many items.</summary>
+/// <summary>The states a person meets when something goes wrong or takes long, and pages with long names and many items.</summary>
 internal static partial class PhoneFixtures
 {
     private static Dictionary<string, Func<object>> States() => new(StringComparer.Ordinal)
     {
         ["1d-computers-set-aside"] = SetAside,
+        ["2e-use-a-key-copy-refused"] = CopyRefused,
+        ["6q-boards-card-gone"] = CardGone,
+        ["6r-card-link-failed"] = LinkFailed,
+        ["L3b-lock-settings-refused"] = LockRefused,
+        ["L4c-notifications-failed"] = NoticesFailed,
+        ["L4d-notifications-empty"] = NoticesEmpty,
         ["2d-add-computer-refused"] = NoPassword,
         ["7g-needs-you-long"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Many: true)),
         ["8k-live-wall-unread"] = () => ReadAgain(Home(LinkState.Connected(7415), "Wall", sample: new Sample(WallUnread: true))),
         ["10d-usage-failed"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Broken: "/sindri/home")),
-        ["E3-boards-unread"] = () => Home(LinkState.Connected(7415), sample: new Sample(Broken: "/sindri/boards")),
-        ["E4-boards-loading"] = () => Home(LinkState.Connected(7415), sample: new Sample(Slow: true)),
+        ["6f-boards-unread"] = () => Home(LinkState.Connected(7415), sample: new Sample(Broken: "/sindri/boards")),
+        ["6g-boards-loading"] = () => Home(LinkState.Connected(7415), sample: new Sample(Slow: true)),
     };
 
     // saved computers with long names, under the line about a file that couldn't be read
@@ -44,6 +51,64 @@ internal static partial class PhoneFixtures
         return form;
     }
 
+    private static KeyLineViewModel CopyRefused()
+    {
+        var page = new KeyLineViewModel(_studio, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTY= sindri-phone:studio", new RefusingClipboard(), Wait, Skip);
+        page.Copy.Execute(parameter: null);
+        return page;
+    }
+
+    // the card a person has open is not on the board at the next read
+    private static HomeViewModel CardGone()
+    {
+        var sample = new Sample();
+        var home = Home(LinkState.Connected(7415), sample: sample);
+        var boards = (BoardsViewModel)home.Pages[0].Model;
+        boards.Panes.Pick("card_1");
+        sample.CardLeft = true;
+        boards.Reload.Execute(parameter: null);
+        return home;
+    }
+
+    // a tap on a link that the phone couldn't open
+    private static HomeViewModel LinkFailed()
+    {
+        var home = Opened(PhoneCardFixtures.Terminal);
+        if (((BoardsViewModel)home.Pages[0].Model).Panes.Beside is [PhoneBoardCard card])
+        {
+            card.LinkTried(new Uri("https://github.com/acme/shop/pull/88"), opened: false);
+        }
+
+        return home;
+    }
+
+    private static LockSettingsViewModel LockRefused()
+    {
+        var page = new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(PhoneLabels.LockUnchanged), Skip);
+        page.Toggle.Execute(parameter: null);
+        return page;
+    }
+
+    private static NoticesViewModel NoticesFailed()
+    {
+        var page = new NoticesViewModel(Wait, Skip, Skip);
+        page.Show(
+            refused: false,
+            [
+                new(ComputerId.Create("studio-mac").Value, "studio-mac", "Apple gave this phone no address for notifications.", isOn: true, Nothing()) { IsFault = true },
+                new(ComputerId.Create("devbox").Value, "devbox", "It didn't get the address. Tried again at the next connect.", isOn: true, Nothing()) { IsFault = true },
+            ],
+            canTryAgain: true);
+        return page;
+    }
+
+    private static NoticesViewModel NoticesEmpty()
+    {
+        var page = new NoticesViewModel(Wait, Skip, Skip);
+        page.Show(refused: false, []);
+        return page;
+    }
+
     // the wall says why only while it shows, so it reads once more now that it does
     private static HomeViewModel ReadAgain(HomeViewModel home)
     {
@@ -53,6 +118,17 @@ internal static partial class PhoneFixtures
         }
 
         return home;
+    }
+
+    private sealed partial record Sample
+    {
+        // set once the card is open, so that the next read no longer has it
+        public bool CardLeft { get; set; }
+    }
+
+    private sealed class RefusingClipboard : IClipboard
+    {
+        public Task<bool> SetText(string text, CancellationToken cancellationToken) => Task.FromResult(false);
     }
 
     private sealed partial class Canned
@@ -81,13 +157,18 @@ internal static partial class PhoneFixtures
                 return Say(HttpStatusCode.OK, PhoneQuestionFixtures.Many(AsOf));
             }
 
-            return Say(path.EndsWith("/reply", StringComparison.Ordinal) ? HttpStatusCode.BadRequest : HttpStatusCode.OK, Answer(path));
+            return Say(path.EndsWith("/reply", StringComparison.Ordinal) ? HttpStatusCode.BadRequest : HttpStatusCode.OK, Now(path));
         }
 
         private (HttpStatusCode Status, string Body)? Refused(string path) =>
             string.Equals(path, Case.Broken, StringComparison.Ordinal) ? (HttpStatusCode.ServiceUnavailable, Down)
             : Case.Unread && string.Equals(path, "/sindri/needs-you", StringComparison.Ordinal) ? (HttpStatusCode.BadRequest, Unread)
             : null;
+
+        // a card that has left is no longer on the board
+        private string Now(string path) => Case.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal)
+            ? Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal)
+            : Answer(path);
 
         private static Task<HttpResponseMessage> Say(HttpStatusCode status, string body) =>
             Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });

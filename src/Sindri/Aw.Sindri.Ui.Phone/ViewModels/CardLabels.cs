@@ -44,6 +44,7 @@ internal static class CardLabels
     internal const string Copied = "Copied";
 
     internal const string LinkFailed = "This phone couldn't open the page.";
+    internal const string CopyLink = "Copy link";
 
     internal const string Gone = "This card left the column. Pick another from the list.";
 

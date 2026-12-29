@@ -170,6 +170,8 @@ public sealed class OpenDuoTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         Assert.Empty(Shown<TextBox>(window));
         Assert.Contains("This one no longer waits. Pick another from the list.", Texts(window), StringComparer.Ordinal);
+        var said = Assert.Single(Shown<TextBlock>(window), static t => t.Text?.StartsWith("This one no longer waits", StringComparison.Ordinal) == true);
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(said));
         window.Close();
     });
 

@@ -101,7 +101,9 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         return say && first ? (words!, urgent) : null;
     }
 
-    private static string? Shows(TextBlock text) => text.IsEffectivelyVisible && text.Text is { Length: > 0 } shown ? shown : null;
+    // why: a text stays noted after its mark is taken off, as a line that said a fault and no longer does
+    private static string? Shows(TextBlock text) =>
+        text.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off && text.Text is { Length: > 0 } shown ? shown : null;
 
     // why: a failed read over a list is hidden while a card is open; the same words are no new failure when they show again
     private static string? Remembered(TextBlock text, Mark mark, string? words) =>

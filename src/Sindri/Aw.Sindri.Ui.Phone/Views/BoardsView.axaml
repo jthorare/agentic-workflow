@@ -94,7 +94,7 @@
             </StackPanel>
           </Border>
         </StackPanel>
-        <TextBlock Classes="phone-text" Margin="12" Text="{Binding Gone}" TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
+        <TextBlock Classes="phone-text" Margin="12" Text="{Binding Gone}" TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" AutomationProperties.LiveSetting="Polite" />
         <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" />
       </StackPanel>
     </ScrollViewer>
