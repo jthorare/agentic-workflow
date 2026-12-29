@@ -1002,6 +1002,10 @@ override Aw.Sindri.Core.Reviews.ReviewPullFound.GetHashCode() -> int
 override Aw.Sindri.Core.Reviews.ReviewPullFound.ToString() -> string!
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator !=(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator ==(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
+Aw.Sindri.Core.Boards.ColumnSkill.Args.get -> string?
+Aw.Sindri.Core.Boards.ColumnSkill.Args.init -> void
+Aw.Sindri.Core.Events.BoardColumnSkill.Args.get -> string?
+Aw.Sindri.Core.Events.BoardColumnSkill.Args.init -> void
 Aw.Sindri.Core.Boards.CardColumnBrief
 Aw.Sindri.Core.Boards.CardColumnBrief.<Clone>$() -> Aw.Sindri.Core.Boards.CardColumnBrief!
 Aw.Sindri.Core.Boards.CardColumnBrief.CardColumnBrief(string! Column, long Entry, bool HasSkill, string? Guidance, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.ColumnWorkflow!>! Workflows) -> void
@@ -1113,6 +1117,7 @@ static Aw.Sindri.Core.Boards.ColumnOutcomes.Read(string? word) -> Aw.Sindri.Core
 static Aw.Sindri.Core.Boards.ColumnOutcomes.Routes(Aw.Sindri.Core.Boards.BoardRow! board, string! column, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? routes) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, string!>?>!
 static Aw.Sindri.Core.Boards.ColumnOutcomes.Word(Aw.Sindri.Core.Events.ColumnReport report) -> string!
 static Aw.Sindri.Core.Boards.ColumnOutcomes.Words.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Secrets.ISecretPointers.Forget() -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.BoardCardMoveBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!

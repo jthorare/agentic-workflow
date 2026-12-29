@@ -39,7 +39,7 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
     {
         var next = NextSkill(card, wake);
         var chosen = next?.Skill ?? first;
-        var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, chosen.Skill, chosen.Input, string.Empty) { Output = chosen.Output }, cancellationToken).ConfigureAwait(false);
+        var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, chosen.Skill, chosen.Input, string.Empty) { Output = chosen.Output, Args = chosen.Args }, cancellationToken).ConfigureAwait(false);
         if (line.IsError)
         {
             return Refused(line.Error);

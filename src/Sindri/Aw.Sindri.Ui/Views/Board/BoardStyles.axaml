@@ -1,4 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui"
+        xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Work's board (boards spec PR 4 + Ph4b Clawban UI parity): Tokens only (Theme/Tokens.axaml).
        Left sidebar, single-row stats strip + Filter box, 5 color-accented columns with colored header dots and collapse,
@@ -412,6 +413,19 @@
   </Style>
   <Style Selector="Border.board-detail-panel.chat-open">
     <Setter Property="Width" Value="520" />
+  </Style>
+  <!-- The card's agent (issue 5696): left of Open run where the panel is wide; a line of its own in the narrow one, which has no room beside the run's chip -->
+  <Style Selector="Border.board-detail-panel controls|ModelPickerButton">
+    <Setter Property="Grid.Row" Value="1" />
+    <Setter Property="Grid.ColumnSpan" Value="5" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="Border.board-detail-panel.chat-open controls|ModelPickerButton">
+    <Setter Property="Grid.Row" Value="0" />
+    <Setter Property="Grid.Column" Value="3" />
+    <Setter Property="Grid.ColumnSpan" Value="1" />
+    <Setter Property="Margin" Value="0" />
   </Style>
   <Style Selector="Border.board-detail-section">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />

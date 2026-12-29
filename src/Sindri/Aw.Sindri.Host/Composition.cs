@@ -17,6 +17,7 @@ using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Registration;
+using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Features;
 using Aw.Sindri.Host.Evolution;
 using Aw.Sindri.Host.Executor;
@@ -67,6 +68,10 @@ internal static partial class Composition
         TelemetryOptions.FromEnvironment("sindri", environment, clock) with { QuietCategories = ["Microsoft.AspNetCore", "Microsoft.Hosting"] };
 
     internal static IServiceCollection Compose(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
+        => ComposeWith(services, environment, clock, SindriInfrastructureServiceCollectionExtensions.CreateSecretPointers(environment, clock));
+
+    // One resolver for Sindri and for Context: it remembers keychain answers, so a second one would keep a token the first one was told to drop.
+    private static IServiceCollection ComposeWith(IServiceCollection services, Func<string, string?> environment, TimeProvider clock, ISecretPointers secrets)
         => services
             .AddSingleton(clock)
             .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
@@ -75,13 +80,13 @@ internal static partial class Composition
             .AddKernelTelemetry(Telemetry(environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSindriCore()
             .AddSindriFeatures()
-            .AddSindriInfrastructure(environment)
+            .AddSindriInfrastructure(environment, secrets)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'
             .AddContextCore()
             .AddContextFeatures()
-            .AddContextInfrastructure(ContextEnvironment(environment))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
+            .AddContextInfrastructure(ContextEnvironment(environment, secrets))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
             .AddCodeIndexFeatures().AddRemoteConnect(environment)
             .AddCodeIndexInfrastructure(environment)   // the code index: $AW_SINDRI_HOME/code-index (compose edge)
             .AddTranscriptsInfrastructure(environment)   // the local agent transcripts (compose edge): ~/.claude, ~/.codex, ~/.cursor and the agent homes, read-only
@@ -139,7 +144,8 @@ internal static partial class Composition
     /// reads the keychain; every other name reads <paramref name="environment"/>.
     /// </summary>
     /// <param name="environment">The process environment (Environment.GetEnvironmentVariable in Program.cs, a lambda in tests).</param>
+    /// <param name="secrets">The process's one resolver.</param>
     /// <returns>The wrapped environment function.</returns>
-    internal static Func<string, string?> ContextEnvironment(Func<string, string?> environment)
-        => SecretPointerEnvironment.Over(environment, SindriInfrastructureServiceCollectionExtensions.CreateSecretPointers(environment));
+    internal static Func<string, string?> ContextEnvironment(Func<string, string?> environment, ISecretPointers secrets)
+        => SecretPointerEnvironment.Over(environment, secrets);
 }

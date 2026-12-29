@@ -38,7 +38,7 @@ public sealed class GetSessionMessagesTests
     {
         foreach (var session in new[]
         {
-            SessionChatWorld.InTmux(provider: "antigravity"),
+            SessionChatWorld.InTmux(provider: "antigravity") with { IdKnown = false },
             SessionChatWorld.InTmux(provider: "cursor"),
             SessionChatWorld.InTmux() with { IdKnown = false },
         })
@@ -49,6 +49,17 @@ public sealed class GetSessionMessagesTests
 
             Assert.Equal((null, 0, false), (read.Conversation, read.Messages.Count, read.CanSend));
         }
+    }
+
+    [Fact]
+    public async Task An_antigravity_session_shows_its_own_transcript()
+    {
+        _world.Observe(SessionChatWorld.InTmux(provider: "antigravity"));
+        _world.Transcript.Provider = "antigravity";
+
+        var read = (await _world.Read(session: SessionChatWorld.Ref(provider: "antigravity"))).Value;
+
+        Assert.Equal((SessionChatWorld.Conversation(provider: "antigravity"), 2, true), (read.Conversation, read.Messages.Count, read.CanSend));
     }
 
     [Fact]

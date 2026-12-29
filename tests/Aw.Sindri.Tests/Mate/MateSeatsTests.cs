@@ -34,7 +34,7 @@ public sealed class MateSeatsTests
             mate with { Host = mate.Host with { Tmux = mate.Host.Tmux! with { SocketKind = "default" } } },   // why: InTmux sets it
             mate with { Host = mate.Host with { Tmux = mate.Host.Tmux! with { Session = "other" } } },   // why: InTmux sets it
             mate with { IdKnown = false },
-            MateChatWorld.InTmux(provider: "antigravity"));
+            MateChatWorld.InTmux(provider: "cursor"));
 
         Assert.Null(await _world.Seats().Now(Token));
         Assert.Null(await _world.Seats().Fresh(Token));
@@ -109,10 +109,18 @@ public sealed class MateSeatsTests
         Assert.Equal(expected, await _world.Seats().Now(Token) is not null);
     }
 
+    [Fact]
+    public async Task An_antigravity_mate_has_a_chat()
+    {
+        _world.Observe(MateChatWorld.InTmux(provider: "antigravity"));
+
+        Assert.Equal("antigravity", (await _world.Seats().Now(Token))?.Session.Ref.Provider.Value);
+    }
+
     // why: a helper that the Mate started would show its own conversation, while the text goes to the Mate
     [Theory]
-    [InlineData("antigravity", true, "codex", false)]
-    [InlineData("antigravity", true, "codex", true)]
+    [InlineData("cursor", true, "codex", false)]
+    [InlineData("cursor", true, "codex", true)]
     [InlineData("codex", false, "claude-code", false)]
     [InlineData("codex", false, "claude-code", true)]
     public async Task A_helper_is_never_shown_as_a_mate_that_has_no_chat(string mate, bool idKnown, string helper, bool inRex)
