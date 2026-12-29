@@ -8,7 +8,7 @@
 #
 # State, in $MACBOX/agent, written only here and under its lock: on, session, transcript, pid, item (the one in hand), items/<item>/
 # (step, count: short and hard, spent, ver), done, owner, wakes, watch/ (the live watcher), and the supervisor's tick, idle, limit,
-# typed, restarts, launched, state, told-*. An item keeps its own counts: leaving it for another one and coming back goes on from them.
+# typed, restarts, start_by, state, told-*. An item keeps its own counts: leaving it for another one and coming back goes on from them.
 A=$MACBOX/agent
 SOCK=$A/tmux.sock
 BOX=$MACBOX/bin/macbox.sh
@@ -17,6 +17,9 @@ WAKE_LINE="Mac box: run this and do what it says: bash $BOX next"
 SHORT_MAX=3 HARD_MAX=12 SPENT_MAX=14400
 # seconds a new session gets to become Claude: a loaded Mac takes more than a few
 start_wait=${AW_MAC_START_WAIT:-60}
+case $start_wait in *[!0-9]*) start_wait=0 ;; esac
+[ $((10#$start_wait)) -gt 0 ] || { echo "AW_MAC_START_WAIT is not a whole number above 0: using 60" >&2; start_wait=60; }
+start_wait=$((10#$start_wait))
 
 aput() { echo "$2" >"$A/$1.new" && mv -f "$A/$1.new" "$A/$1"; }
 aget() { cat "$A/$1" 2>/dev/null; }
@@ -254,7 +257,15 @@ agent_token_ok() {
 session_up() { local p s; read -r p s <<<"$(aget pid)"; [ -n "${p:-}" ] && kill -0 "$p" 2>/dev/null && [ "$(aw_started "$p")" = "$s" ]; }
 attach() { echo "tmux -S $SOCK attach"; }
 # a session that was launched and has not written its pid yet: nothing may launch next to it
-session_starting() { [ ! -f "$A/pid" ] && [ $(($(now_) - $(anum launched))) -lt "$start_wait" ] && tmux_ has-session -t =agent; }
+# start_by holds the deadline and the wait it was made with: the daemon's tick does not see the starter's AW_MAC_START_WAIT.
+session_starting() {
+  local by wait left
+  [ ! -f "$A/pid" ] || return 1
+  read -r by wait <<<"$(aget start_by)"
+  case "${by:-x}${wait:-x}" in *[!0-9]*) return 1 ;; esac
+  left=$((by - $(now_)))
+  [ "$left" -gt 0 ] && [ "$left" -le "$wait" ] && tmux_ has-session -t =agent   # further off than the wait: the clock jumped
+}
 wait_up() { # 0 up, 1 the session ended, 2 not up at the limit
   local t0=$SECONDS
   until session_up; do
@@ -281,10 +292,11 @@ launch() {
   if [ -z "$(aget session)" ] || [ ! -s "$(aget transcript)" ]; then
     aput session "$(python3 -I -c 'import uuid; print(uuid.uuid4())')"; rm -f "$A/transcript" "$A/resume"
   else aput resume 1; fi
-  rm -f "$A/say" "$A/pid"; aput launched "$(now_)"
+  rm -f "$A/say" "$A/pid"
   if take_item && wake_ok; then count_wake; count_item; aput say 1; fi
   end_watch   # the old process's watcher can't wake the new one
   tmux_ kill-session -t agent
+  aput start_by "$(($(now_) + start_wait)) $start_wait"   # here, after the calls to GitHub above
   tmux_ new-session -d -x 200 -y 50 -s agent -c "$agent_dir" "exec bash '${HERE//\'/\'\\\'\'}/macbox.sh' agent run"
 }
 agent_run() { # in the tmux pane: becomes Claude. No flag here or in the settings skips a permission prompt.
