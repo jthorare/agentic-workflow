@@ -160,6 +160,33 @@ public sealed class ServeStopTests : IDisposable
         Assert.Equal((code, false, false), fired);
     }
 
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task The_last_resort_keeps_an_unsuccessful_code_so_launchd_starts_serve_again()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var exit = new FakeExitCode();
+        exit.Set(1);   // what a lost lease records
+        var ended = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var log = new StringWriter();
+        var lastResort = new ShutdownDeadline(TimeSpan.Zero, code => ended.TrySetResult(code), log);
+        var serve = ServeCommand.Run(n => n switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_PORT" => "0", _ => null }, TimeProvider.System, TextWriter.Null,
+            services =>
+            {
+                NoTemporal.Use(services);
+                _ = services.AddSingleton<IExitCode>(exit);
+            }, lastResort);
+        var recorded = await Endpoint(ct);
+        using var http = new HttpClient { BaseAddress = recorded.Url, Timeout = TimeSpan.FromSeconds(10) };
+        var token = (await new FileHumanToken(Settings).Read(ct)).Value;
+        Assert.NotNull(token);
+
+        using var stopRequest = CallerRequests.Post("/sindri/stop", json: null, CallerRequests.Human(token.Value));
+        using var stop = await http.SendAsync(stopRequest, ct);
+        var code = await serve.WaitAsync(_prompt, ct);
+
+        Assert.Equal((1, 1), (code, await ended.Task.WaitAsync(_prompt, ct)));
+    }
+
     /// <summary>The endpoint serve recorded once it listens.</summary>
     private async Task<ControlEndpoint> Endpoint(CancellationToken ct)
     {
