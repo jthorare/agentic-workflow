@@ -149,15 +149,15 @@ A revoke stops new starts of an agent only. A start that is already under way st
 
 ## A lost or stolen laptop or phone
 
-Revoking ends the device's access. It does not end its ssh access. A device that can still log in to this account over ssh can pair again: it runs `sindri remote pair --json` over ssh and gets a new code. So do both:
+Revoking ends the device's access. It does not end its ssh access. A device that can still log in to this account over ssh can pair again: it runs `sindri remote pair --json` over ssh and gets a new code. So do all of these, in this order:
 
 1. Run `sindri remote status` to find the id of the device. Then run `sindri remote revoke <device>` with that id.
 2. Remove the device's key from `~/.ssh/authorized_keys` on this host. A phone's line ends in `sindri-phone:` and an id.
    This is not the id from step 1. If you can't tell which line is the lost phone's, remove every `sindri-phone:` line
    and add your other phones again.
-3. Run `sindri remote status` again and revoke any device you don't know.
-
-Removing a key does not end an ssh connection that is already open. To end it, restart the computer after step 2.
+3. Restart the computer. Removing a key does not end an ssh connection that is already open.
+4. Open Sindri. Run `sindri remote status` again and revoke any device you don't know. Remove any line in
+   `~/.ssh/authorized_keys` that you don't know.
 
 The app never saves the password, so changing it after a password sign-in is only a precaution. To remove a phone that you still have, remove the computer in the app too. Open **Computers**, tap **Edit**, tap the computer, then tap **Remove computer**. Leave **Also remove this phone's key from the computer** on, then tap **Remove computer** again. The computer must be reachable. That takes the phone's key off the computer but does not revoke the pairing.
 
