@@ -515,6 +515,10 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-002` | The workshop file breaks a rule, or a path leads out of the repo. The message names the step. | Correct that step. |
 | `SND-WORKSHOP-003` | The steps changed since the person read them. | `sindri workshop show`, then approve the new hash. |
 | `SND-WORKSHOP-004` | The file with the approvals can't be read or written. Nothing counts as approved. | Check `$AW_SINDRI_HOME/workshop/approvals.json`. |
+| `SND-WORKSHOP-005` | No person approved these steps, so nothing starts. | `sindri workshop show`, then approve the hash. |
+| `SND-WORKSHOP-006` | The app of this worktree already runs. | `sindri workshop stop <run>` first. |
+| `SND-WORKSHOP-007` | Sindri knows no run with this id since it started. | `sindri workshop status` |
+| `SND-WORKSHOP-008` | The run couldn't begin, so nothing started. | The message names the reason. |
 
 ## SND-WF (the old recipe workflow)
 
