@@ -19,6 +19,7 @@ internal static partial class PhoneLabels
     internal const string CopyLine = "Copy line";
     internal const string CopyRefused = "The line couldn't be copied. Select it and copy it by hand.";
     internal const string CheckingSindri = "Checking Sindri";
+    internal const string StepsNotCopied = "The install steps couldn't be copied. Try again.";
     internal const string PairingPhone = "Pairing this phone";
     internal const string OpeningConnection = "Opening the connection";
     internal const string NameMissing = "Give the computer a name.";

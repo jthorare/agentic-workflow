@@ -37,6 +37,13 @@ internal sealed class FailureViewModel : ObservableObject
     /// <summary>Gets the line to type on the computer, or null.</summary>
     public string? Code => Card.Code;
 
+    /// <summary>Gets what the last copy came to, or null before one.</summary>
+    public string? Note
+    {
+        get;
+        internal set => Set(ref field, value);
+    }
+
     /// <summary>Gets the buttons.</summary>
     public IReadOnlyList<FailureChoice> Buttons { get; }
 
