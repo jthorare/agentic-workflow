@@ -481,6 +481,50 @@ public sealed class StartFormTests
     }
 
     [Fact]
+    public void A_read_still_running_when_the_link_is_back_is_followed_by_one_more()
+    {
+        var form = Form();
+        var old = _reading = new();
+        form.Reload.Execute(parameter: null);
+        ((IPhoneTab)form).LinkLost();
+        _reading = null;
+        ((IPhoneTab)form).Shown(on: true);
+
+        old.SetResult(No("SND-UI-002"));
+
+        Assert.True(form.CanStart);
+        Assert.Null(form.NoForm);
+    }
+
+    [Fact]
+    public void A_form_whose_first_read_was_cut_reads_again_when_the_link_is_back()
+    {
+        var first = _reading = new();
+        var form = Form();
+        ((IPhoneTab)form).LinkLost();
+        _reading = null;
+        first.SetResult(No("SND-UI-002"));
+
+        ((IPhoneTab)form).Shown(on: true);
+
+        Assert.True(form.CanStart);
+        Assert.Null(form.NoForm);
+    }
+
+    [Fact]
+    public void After_a_lost_link_the_form_says_why_there_is_no_start()
+    {
+        var form = Form();
+        var told = new List<string?>();
+        form.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+
+        ((IPhoneTab)form).LinkLost();
+
+        Assert.Equal("Reading what the computer can start...", form.NoForm);
+        Assert.Contains(nameof(StartViewModel.NoForm), told);
+    }
+
+    [Fact]
     public void The_first_read_shows_its_line_and_Start_off()
     {
         var form = new StartViewModel(new StartPorts(
