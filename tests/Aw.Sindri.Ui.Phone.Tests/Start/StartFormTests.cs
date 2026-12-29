@@ -36,7 +36,7 @@ public sealed class StartFormTests
     private StartViewModel Form()
     {
         var form = new StartViewModel(new StartPorts(
-            "studio-mac",
+            static () => "studio-mac",
             _ => _reading?.Task ?? Task.FromResult(_read),
             request =>
             {
@@ -573,7 +573,7 @@ public sealed class StartFormTests
     public void The_first_read_shows_its_line_and_Start_off()
     {
         var form = new StartViewModel(new StartPorts(
-            "studio-mac",
+            static () => "studio-mac",
             static _ => new TaskCompletionSource<Result<AgentLastStartView>>().Task,
             _ => _answer.Task,
             static () => "actid0001",

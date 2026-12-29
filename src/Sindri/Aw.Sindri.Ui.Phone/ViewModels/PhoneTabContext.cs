@@ -16,6 +16,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed record PhoneTabContext(
     Computer Computer, SindriApiClient Api, Func<Uri> Address, IAppLock Owner, ILinkSecrets Secrets, TimeProvider Clock, Action<PhonePage> Show)
 {
+    /// <summary>Gets what reads the computer's name as it is now: the person may change it while the tabs stay.</summary>
+    public Func<string> Name { get; init; } = () => Computer.Name;
+
     /// <summary>Gets the folder that keeps what was typed into chats and not sent, or null on a phone that keeps none.</summary>
     public string? ChatFolder { get; init; }
 

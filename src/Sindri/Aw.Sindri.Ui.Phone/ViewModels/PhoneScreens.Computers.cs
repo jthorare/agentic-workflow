@@ -45,12 +45,18 @@ internal sealed partial class PhoneScreens
         if (held != computer)
         {
             // The link holds the old address: it is closed, and the next tap makes one for the new. A new name alone leaves it.
-            if (held is null || held with { Name = computer.Name } != computer)
+            var renamed = held is not null && held with { Name = computer.Name } == computer;
+            if (!renamed)
             {
                 await _session.Disconnect(computer.Id).ConfigureAwait(true);
             }
 
             _book.Put(computer);
+            if (renamed)
+            {
+                _session.Renamed(computer);
+                _link.Renamed(computer);
+            }
         }
 
         ShowComputers();

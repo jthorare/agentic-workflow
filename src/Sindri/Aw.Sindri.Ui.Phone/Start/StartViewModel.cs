@@ -47,7 +47,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     /// <param name="started">A start was answered.</param>
     /// <returns>The form.</returns>
     internal static StartViewModel For(PhoneTabContext context, Action<string, bool> started) => new(new StartPorts(
-        context.Computer.Name,
+        context.Name,
         token => context.Api.LastStart(context.Address(), token),
 
         // why: no token: leaving the form or the app must not cancel a start on the computer
@@ -59,7 +59,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         started));
 
     /// <summary>Gets the line that says where the agent starts.</summary>
-    public string Where => StartWords.On(_ports.Computer);
+    public string Where => StartWords.On(_ports.Computer());
 
     /// <inheritdoc />
     public PhoneCommand Reload { get; }

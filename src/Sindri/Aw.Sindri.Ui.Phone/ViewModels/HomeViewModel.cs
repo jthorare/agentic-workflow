@@ -70,7 +70,7 @@ internal sealed partial class HomeViewModel : ObservableObject
     }
 
     /// <summary>Gets the computer.</summary>
-    internal Computer Computer { get; }
+    internal Computer Computer { get; private set; }
 
     /// <summary>Gets or sets what measures the tabs' views now; the view sets it. A page learns the screen's width from its view, so this runs before one comes up.</summary>
     internal Action LayOut { get; set; } = static () => { };
@@ -170,6 +170,15 @@ internal sealed partial class HomeViewModel : ObservableObject
 
     /// <summary>Gets what the computer's pill does.</summary>
     public PhoneCommand OpenComputers { get; }
+
+    /// <summary>The computer got a new name: the tabs stay, with what was typed in them.</summary>
+    /// <param name="computer">The same computer.</param>
+    internal void Rename(Computer computer)
+    {
+        Computer = computer;
+        OnChanged(nameof(Name));
+        Redraw();
+    }
 
     /// <summary>Follows the link.</summary>
     /// <param name="state">Where it stands.</param>

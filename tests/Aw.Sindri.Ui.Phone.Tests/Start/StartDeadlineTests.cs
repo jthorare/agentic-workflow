@@ -21,10 +21,10 @@ public sealed class StartDeadlineTests
         using var silent = new Silent();
         using var http = new HttpClient(silent) { Timeout = Timeout.InfiniteTimeSpan };
         var clock = new FakeTimeProvider(KnownInstants.Epoch);
-        var api = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock, "studio-mac");
+        var api = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock, static () => "studio-mac");
         var choices = new AgentLastStartView("api", "codex", [new("api", Onboarded: true)], [new("codex", "Codex", Installed: true, SignedIn: true)]);
         var form = new StartViewModel(new StartPorts(
-            "studio-mac",
+            static () => "studio-mac",
             _ => Task.FromResult<Result<AgentLastStartView>>(choices),
             request => api.Start(RemoteSindri.Address(5000), request, CancellationToken.None),
             static () => "actid0001",

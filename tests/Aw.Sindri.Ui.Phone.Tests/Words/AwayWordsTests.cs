@@ -59,5 +59,5 @@ public sealed class AwayWordsTests : IDisposable
     }
 
     private SindriApiClient Client(string? name) =>
-        RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, _clock, name);
+        RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, _clock, name is null ? null : () => name);
 }

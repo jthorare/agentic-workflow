@@ -36,8 +36,8 @@ internal static class RemoteSindri
     internal static Uri Address(int localPort) => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort).Uri;
 
     /// <summary>The client of one computer. Every page calls through it, so this is where a call that reached nothing gets the phone's words.</summary>
-    internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock, string? name = null) =>
-        new(http, new Credential(secrets, computer, unreadIsIo: true), clock) { Reword = lost => Away(lost, name) };
+    internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock, Func<string>? name = null) =>
+        new(http, new Credential(secrets, computer, unreadIsIo: true), clock) { Reword = lost => Away(lost, name?.Invoke()) };
 
     // why: only a call that reached nothing or passed its deadline is worded here, told by its code, because its own text names an address and a port.
     // What Sindri itself refused stays as it said it.

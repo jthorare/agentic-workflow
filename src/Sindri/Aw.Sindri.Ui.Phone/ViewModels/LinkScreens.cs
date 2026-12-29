@@ -123,6 +123,18 @@ internal sealed class LinkScreens
         }
     }
 
+    /// <summary>Takes a computer's new name. What was drawn with the old one is made again; its tabs stay.</summary>
+    /// <param name="computer">The same computer.</param>
+    internal void Renamed(Computer computer)
+    {
+        if (_home?.Computer.Id == computer.Id)
+        {
+            _home.Rename(computer);
+        }
+
+        Restart();
+    }
+
     /// <summary>Makes the screen of where the link stands now.</summary>
     /// <param name="shown">Told when the tabs become the screen, before they hear of the link.</param>
     internal void Follow(Action? shown)
@@ -160,13 +172,17 @@ internal sealed class LinkScreens
 
     private HomeViewModel Home(Computer computer, LinkState state, Action? shown)
     {
-        if (_home?.Computer != computer)
+        if (_home is null || _home.Computer with { Name = computer.Name } != computer)
         {
             _home?.Drop();
             // The port is read at each call: a reconnect may forward another one.
             Uri Forward() => RemoteSindri.Address(_session.StateOf(computer.Id).LocalPort ?? 0);
             _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll), new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id), () => StartLost(computer.Id)));
             _off = false;
+        }
+        else if (_home.Computer != computer)
+        {
+            _home.Rename(computer);
         }
 
         // why: off is told before the state and on after it, so that no read starts for a page nobody sees

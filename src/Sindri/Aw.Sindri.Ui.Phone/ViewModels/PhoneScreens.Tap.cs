@@ -98,7 +98,7 @@ internal sealed partial class PhoneScreens
 
     private void FollowDial(Computer computer)
     {
-        // why: after a new name the link stays and the session holds the old record, which a failure's buttons would save again
+        // why: the tap may name another computer than the one the session is busy with, one that is still being dialled
         if (_session.Current != computer)
         {
             _session.Pick(computer);

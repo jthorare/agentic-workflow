@@ -29,6 +29,14 @@ internal sealed partial class LinkSession
 
     private Computer? ToDial => Reached ?? (_wanted is { } wanted && !IsForThePerson(StateOf(wanted.Id)) ? wanted : null);
 
+    /// <summary>A computer got a new name. Its link stays; what the session holds of it takes the name.</summary>
+    /// <param name="computer">The same computer.</param>
+    internal void Renamed(Computer computer)
+    {
+        Computer? Now(Computer? held) => held?.Id == computer.Id ? computer : held;
+        (Current, _up, _wanted) = (Now(Current), Now(_up), Now(_wanted));
+    }
+
     /// <summary>The app left the screen: no computer counts as live until <see cref="Resume"/> proved it again, and nothing dials.</summary>
     internal void Suspend()
     {

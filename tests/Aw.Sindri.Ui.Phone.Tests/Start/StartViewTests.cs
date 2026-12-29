@@ -276,7 +276,7 @@ public sealed class StartViewTests
         var never = new TaskCompletionSource<Result<AgentStartedView>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var choices = new AgentLastStartView("api", "codex", [new("api", Onboarded: true)], [new("codex", "Codex", Installed: true, SignedIn: true)]);
         var form = new StartViewModel(new StartPorts(
-            "studio-mac",
+            static () => "studio-mac",
             _ => Task.FromResult<Result<AgentLastStartView>>(choices),
             request =>
             {

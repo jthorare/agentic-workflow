@@ -44,8 +44,10 @@ internal sealed partial class PhoneScreens
 
 #pragma warning disable CA2000 // why: nothing under this client needs disposing, see RemoteSindri.Watched
     private SindriApiClient Sindri(Computer computer) => RemoteSindri.Client(
-        RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => _session.CheckNow(computer.Id)), _ports.Link.Secrets, computer.Id, _ports.Clock, computer.Name);
+        RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => _session.CheckNow(computer.Id)), _ports.Link.Secrets, computer.Id, _ports.Clock, () => NameOf(computer));
 #pragma warning restore CA2000
+
+    private string NameOf(Computer computer) => _book.Find(computer.Id)?.Computer.Name ?? computer.Name;
 
     /// <summary>The phone has another network: the words that depend on it are said again, also when the link stays as it is.</summary>
     internal void NetworkChanged() => _link.NetworkChanged();
@@ -63,6 +65,7 @@ internal sealed partial class PhoneScreens
         var context = new PhoneTabContext(
             computer, Sindri(computer), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show)
         {
+            Name = () => NameOf(computer),
             Prompt = new(
                 () => _book.Find(computer.Id)?.StartPrompt ?? string.Empty,
                 text => _book.NoteStartPrompt(computer.Id, text),
