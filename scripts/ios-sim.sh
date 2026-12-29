@@ -71,5 +71,10 @@ Open. Try this:
  7. Leave the app, come back: it says it is connecting and never shows old data as live.
  8. Quit Sindri on the computer: the phone gives the reason and a "Try again".
  9. Open and close the phone in Device Hub with the app running: the layout follows and nothing is lost.
+10. Boards: tap a board, a column and a card. "Move to" moves the card.
+11. Start an agent: Wall, then +. Choose a repo and an agent, type the task, tap Start.
+12. Chat: Wall, then the speech bubble of a Claude or Codex session. Type in "Message the agent", tap Send.
+13. Notifications: tap the computer's name, then Notifications. Turn a switch on. A build without
+    Apple's permission says that it got no address.
 Run it again after a change; the app keeps its data. Delete the app in the simulator to start over.
 LIST
