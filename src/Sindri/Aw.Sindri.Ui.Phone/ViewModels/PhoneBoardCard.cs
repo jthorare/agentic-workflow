@@ -235,7 +235,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
 
     // why: notes get buttons for https only; the files and local pages a chat opens another way stay text here
     private static IReadOnlyList<CardLink> NoteLinksOf(CardFacts facts) => facts.Notes is { } notes
-        ? [.. TextLinks.LinksIn(notes).Where(static l => string.Equals(l.Address.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))]
+        ? [.. TextLinks.LinksIn(notes).Where(static l => string.Equals(l.Address.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && !CardLink.IsOnComputer(l.Address))]
         : [];
 
     private List<CardLink> LinksOf() =>
