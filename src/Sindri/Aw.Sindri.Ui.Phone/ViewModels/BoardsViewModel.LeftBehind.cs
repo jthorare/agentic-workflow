@@ -22,7 +22,7 @@ internal sealed partial class BoardsViewModel
     // An open list stays when its last PR goes, so that no card of a column appears under the finger.
     private void ShowPill(ComposedBoardView board)
     {
-        SourceText = board.Github is { } github && (!github.Usable || Failed(github.LastCode)) ? Labels.BoardGithubStale(github.LastCode) : null;
+        SourceText = board.Github is { } github && !IsCap(github.LastCode) && (!github.Usable || github.LastCode is not null) ? Labels.BoardGithubStale(github.LastCode) : null;
         if (_radar && SourceText is not null)
         {
             // why: the card in front of a person stays there when the list closes by itself
@@ -34,7 +34,7 @@ internal sealed partial class BoardsViewModel
     }
 
     // why: a source that synced once stays usable after a later sync fails (#5972); the time cap is not a failure, as on the desktop
-    private static bool Failed(string? code) => code is not null && !string.Equals(code, Labels.ContextCapCode, StringComparison.Ordinal);
+    private static bool IsCap(string? code) => string.Equals(code, Labels.ContextCapCode, StringComparison.Ordinal);
 
     // why: the pill, its list and a card's chip go by the one line above, so a reason that can't be trusted now is said nowhere.
     // The list needs no rule of its own: it closes when that line comes.
