@@ -92,7 +92,8 @@
         <!-- The scroll bar stands in the page's edge, not on your messages. -->
         <ScrollViewer x:Name="Scroll" Margin="0,0,-12,0" Classes.off="{Binding IsOff}" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="0,0,12,0">
-            <TextBlock Classes="phone-caption" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+            <!-- "once": spoken also when a long chat has it out of sight. -->
+            <TextBlock Classes="phone-caption once" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,12" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
             <TextBlock Classes="phone-caption" Text="{Binding Start}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,16" IsVisible="{Binding Start, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <ItemsControl x:Name="Talk">
               <ItemsControl.ItemsPanel>

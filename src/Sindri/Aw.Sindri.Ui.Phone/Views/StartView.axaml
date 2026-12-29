@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:s="using:Aw.Sindri.Ui.Phone.Start"
              xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.StartView"
              x:DataType="s:StartViewModel"
              Classes="column">
@@ -10,7 +11,7 @@
     <!-- One row of the card, and the list it opens. -->
     <DataTemplate x:Key="Row" x:DataType="s:StartRow">
       <StackPanel>
-        <Button Classes="phone row" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Value}">
+        <Button Classes="phone row" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Spoken}">
           <!-- At large text the answer goes under its question, so that a short name stays whole. -->
           <l:BesideOrUnder Spacing="8">
             <TextBlock Classes="phone-body" VerticalAlignment="Center" FontWeight="Normal" Text="{Binding Name}" />
@@ -48,8 +49,8 @@
         <Button x:Name="ForgetButton" Classes="phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Forget}" IsVisible="{Binding CanForget}">
           <TextBlock Text="Forget this start" TextWrapping="Wrap" TextAlignment="Center" />
         </Button>
-        <TextBlock Classes="phone-body" TextWrapping="Wrap" Text="{Binding NoFormFirst}" IsVisible="{Binding NoFormFirst, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding UnreadFirst}" />
+        <TextBlock Classes="phone-body" TextWrapping="Wrap" Text="{Binding NoFormFirst}" IsVisible="{Binding NoFormFirst, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding UnreadFirst}" v:PressAnswer.Says="{Binding NoForm}" />
         <TextBox x:Name="PromptBox" Classes="phone" Text="{Binding Prompt}" AutomationProperties.Name="Prompt" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="8000"
                  MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" IsReadOnly="{Binding !CanEdit}" PlaceholderText="What should it do?" />
         <StackPanel x:Name="Choices" IsVisible="{Binding HasChoices}" IsEnabled="{Binding CanEdit}" Spacing="{DynamicResource Phone.Form.Gap}">
@@ -57,14 +58,15 @@
             <StackPanel>
               <ItemsControl x:Name="FormRows" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Row}" />
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}" MinHeight="{DynamicResource Phone.Tap}" Margin="{DynamicResource Phone.Form.Inset}">
-                <TextBlock Classes="phone-body" VerticalAlignment="Center" TextWrapping="Wrap" Text="Own worktree" />
-                <ToggleSwitch Grid.Column="1" Background="Transparent" Margin="{DynamicResource Phone.Switch.End}" IsChecked="{Binding Worktree}" OnContent="" OffContent="" AutomationProperties.Name="Own worktree" />
+                <!-- The switch says these words with its state, which only its look tells. -->
+                <TextBlock Classes="phone-body" VerticalAlignment="Center" TextWrapping="Wrap" Text="Own worktree" AutomationProperties.AccessibilityView="Raw" />
+                <v:NamedSwitch Grid.Column="1" Background="Transparent" Margin="{DynamicResource Phone.Switch.End}" IsChecked="{Binding Worktree}" OnContent="" OffContent="" AutomationProperties.Name="{Binding WorktreeSpoken}" />
               </Grid>
             </StackPanel>
           </Border>
           <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="The agent works in its own copy of the repo." IsVisible="{Binding Worktree}" />
-          <TextBlock x:Name="RepoNoteLine" Classes="phone-caption" TextWrapping="Wrap" Text="{Binding RepoNote}" IsVisible="{Binding RepoNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock x:Name="AgentNoteLine" Classes="phone-problem" TextWrapping="Wrap" Text="{Binding AgentNote}" IsVisible="{Binding AgentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock x:Name="RepoNoteLine" Classes="phone-caption once" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Text="{Binding RepoNote}" IsVisible="{Binding RepoNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock x:Name="AgentNoteLine" Classes="phone-problem once" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Text="{Binding AgentNote}" IsVisible="{Binding AgentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <StackPanel x:Name="CommandBlock" IsVisible="{Binding Command, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="Run this on the computer:" />
             <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" TextWrapping="Wrap" Text="{Binding Command}" /></Border>
@@ -72,7 +74,7 @@
         </StackPanel>
         <!-- With choices on the page, what a later read has to say stands under them: above, it would move the rows under a finger. -->
         <TextBlock Classes="phone-body" TextWrapping="Wrap" Text="{Binding NoFormLast}" IsVisible="{Binding NoFormLast, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
-        <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding UnreadLast}" />
+        <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding UnreadLast}" v:PressAnswer.Says="{Binding NoForm}" />
       </StackPanel>
     </ScrollViewer>
     <!-- Under the form, so that Start stays above the keyboard; with too little room the view moves both to the end of the page.

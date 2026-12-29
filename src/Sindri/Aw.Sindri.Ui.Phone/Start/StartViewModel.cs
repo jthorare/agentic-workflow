@@ -85,9 +85,6 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         }
     }
 
-    /// <summary>Gets or sets a value indicating whether the agent gets its own worktree.</summary>
-    public bool Worktree { get; set => Set(ref field, value); }
-
     /// <summary>Gets the repos.</summary>
     public IReadOnlyList<StartChoice> Repos => Rows.Count > 0 ? Rows[0].Choices : [];
 
