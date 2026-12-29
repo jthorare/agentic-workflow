@@ -129,7 +129,8 @@ internal sealed partial class BoardCardViewModel
     public string DetailAgentStatus => SaysEnded ? Labels.BoardSessionEnded : LiveAgentStatus;
 
     // a question or a failure says more than the end does
-    private bool SaysEnded => AgentEnded && !IsWaiting && !IsFailed && !IsStarting;
+    // why: a finished card keeps its word
+    private bool SaysEnded => AgentEnded && !IsWaiting && !IsFailed && !IsStarting && !IsDoneColumn;
 
     // what the pill says while nothing is known to have ended
     private string LiveAgentStatus =>

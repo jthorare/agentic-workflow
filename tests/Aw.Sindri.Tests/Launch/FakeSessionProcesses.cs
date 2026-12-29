@@ -33,6 +33,19 @@ internal sealed class FakeSessionProcesses(IReadOnlyList<SessionProcess> rows, T
 
     public string? CommandLine(int pid, CancellationToken cancellationToken) => Commands.TryGetValue(pid, out var line) ? line : "made-up";
 
+    /// <summary>The processes that were started with the launch id asked for.</summary>
+    public ISet<int> Started { get; } = new HashSet<int>();
+
+    public bool EnvironmentsReadable { get; set; } = true;
+
+    public Action? OnEnvironments { get; set; }
+
+    public IReadOnlySet<int>? StartedWith(string name, string value, CancellationToken cancellationToken)
+    {
+        OnEnvironments?.Invoke();
+        return EnvironmentsReadable ? Started.ToHashSet() : null;
+    }
+
     public void Signal(int pid, int signal)
     {
         Sent.Add((pid, signal, _clock.GetUtcNow()));

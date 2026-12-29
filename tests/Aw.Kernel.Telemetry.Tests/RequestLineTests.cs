@@ -1,3 +1,4 @@
+using Aw.Kernel.Telemetry.Testing;
 using Aw.Kernel.Testing;
 using Microsoft.Extensions.Logging;
 
@@ -19,6 +20,18 @@ public sealed class RequestLineTests
         Assert.DoesNotContain("zebra-quokka", everything, StringComparison.Ordinal);
         Assert.Contains("a request warning stays", everything, StringComparison.Ordinal);
         Assert.Contains("other categories keep their level", everything, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(LogLevel.Information, false, true)]
+    [InlineData(LogLevel.Debug, true, true)]
+    [InlineData(LogLevel.Error, false, false)]
+    public void A_quiet_category_logs_from_warning_at_the_default_level_only(LogLevel level, bool information, bool warning)
+    {
+        using var runtime = TelemetryRuntime.Start(new TelemetryOptions { ServiceName = "aw-test", Sink = new InMemoryLogSink(), MinimumLevel = level, QuietCategories = ["Loud.Framework"] });
+        var logger = runtime.LoggerFactory.CreateLogger("Loud.Framework.Routing");
+
+        Assert.Equal((information, warning), (logger.IsEnabled(LogLevel.Information), logger.IsEnabled(LogLevel.Warning)));
     }
 
     [Fact]

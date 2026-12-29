@@ -70,6 +70,7 @@ internal sealed partial class WorkflowsPageViewModel
         OnChanged(nameof(ShowsColumns));
         NotifyCreate();   // a short id the list now holds is taken
         NotifyStateButtons();
+        FollowDeleteForm();
     }
 
     /// <summary>True while a read of the list is on the way. The delete notice's close waits for it before it picks where focus goes (#4659, #4682).</summary>

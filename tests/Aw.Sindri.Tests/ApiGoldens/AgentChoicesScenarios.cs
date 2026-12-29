@@ -1,0 +1,26 @@
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.StartSession;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using static Aw.Sindri.Tests.Callers.CallerRequests;
+
+namespace Aw.Sindri.Tests.ApiGoldens;
+
+/// <summary>The golden of 'GET /sindri/agent-choices' (issue 5696): every agent a person can pick, with its models or why there are none, and why it can't start.</summary>
+internal static class AgentChoicesScenarios
+{
+    internal const string Slug = "agent-choices";
+    internal const string Listed = "listed";
+
+    /// <summary>A host where every agent is installed, Antigravity is not signed in and Codex's model list is empty, whatever this computer has.</summary>
+    public static Task<GoldenHost> Start(CancellationToken ct) => GoldenHost.Start(temporary: true, ct, extra: static services => services
+        .Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks { SignedOut = { "antigravity" } }))
+        .Replace(ServiceDescriptor.Singleton<IModelCatalog>(new FakeModelCatalog()
+            .With(AgentId.From("antigravity"), new ModelFacts("neon-low", "Neon Low", ModelSource.Discovered))
+            .With(AgentId.From("claude-code"), new ModelFacts("opus", "Opus", ModelSource.Catalog, 2), new ModelFacts("haiku", "Haiku", ModelSource.Catalog, 0))
+            .With(AgentId.From("cursor"), new ModelFacts("auto", "Auto", ModelSource.Discovered, 0)))));
+
+    public static async Task<string> Answer(GoldenHost host) =>
+        (await host.Http.Ask(Get("/sindri/agent-choices", ItemScenarios.Human(host)))).Body;
+}
