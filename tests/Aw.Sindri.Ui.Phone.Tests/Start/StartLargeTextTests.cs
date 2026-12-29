@@ -19,7 +19,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Start;
 /// The start form and the computer form at the largest text on the Duo, closed with its status column and open, with the keyboard up.
 /// </summary>
 [Trait("Lane", "integration")]
-public sealed class StartLargeTextTests
+public sealed partial class StartLargeTextTests
 {
     private const double Largest = 53d / 17;
     // why: the closed phone's keyboard as the simulator showed it, 304 of 678 points; the open one's is not measured yet
@@ -201,14 +201,14 @@ public sealed class StartLargeTextTests
         window.Close();
     });
 
-    private static StartViewModel Form(string computer)
+    private static StartViewModel Form(string computer, bool signedIn = true)
     {
         var never = new TaskCompletionSource<Result<AgentStartedView>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var choices = new AgentLastStartView(
             LongRepo,
             "codex",
             [new(LongRepo, Onboarded: true), new("api", Onboarded: true)],
-            [new("codex", "Codex", Installed: true, SignedIn: true), new("claude-code", "Claude Code", Installed: true, SignedIn: false)]);
+            [new("codex", "Codex", Installed: true, signedIn, "codex login"), new("claude-code", "Claude Code", Installed: true, SignedIn: false)]);
         var form = new StartViewModel(new StartPorts(
             computer,
             _ => Task.FromResult<Result<AgentLastStartView>>(choices),
