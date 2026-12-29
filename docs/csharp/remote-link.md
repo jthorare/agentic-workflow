@@ -74,7 +74,7 @@ The phone app tells `Suspend` to every link (`ComputerLinks.Suspend`), so nothin
 | `Unreachable` | The first connect could not reach the computer. | Yes |
 | `ConnectionLost` | The link was up, then went, and the tries ran out, or the device couldn't use its own key five times. The phone app has no limit of tries (rule 12). | Ended |
 | `SindriNotInstalled` | No `sindri` command on the computer. | No |
-| `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it. | For the first 5 tries (30 seconds), because `sindri restart` takes it away for a moment. No limit in the phone app |
+| `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it; on a lost link of the phone app, the banner does after 20 seconds. | For the first 5 tries (30 seconds), because `sindri restart` takes it away for a moment. No limit in the phone app |
 | `RemoteOff` | A person ran `sindri remote off`. | No |
 | `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | For the first 5 tries, like `SindriNotRunning`. No limit in the phone app |
 | `HostKeyChanged` | The computer shows another host key than the pin. | No |

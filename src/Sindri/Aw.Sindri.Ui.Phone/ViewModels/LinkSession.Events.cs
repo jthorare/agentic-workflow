@@ -13,6 +13,9 @@ internal sealed partial class LinkSession
     private Computer? _wanted;
     private bool _away;
 
+    /// <summary>Gets a value indicating whether the app is off the screen.</summary>
+    internal bool IsAway => _away;
+
     private Computer? Up => _up is { } up && IsUp(StateOf(up.Id)) ? up : null;
 
     // The current computer, unless its key is being removed.

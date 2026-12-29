@@ -6,8 +6,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="hasNetwork">Whether the phone has a network now. Null: it has.</param>
 /// <param name="clock">Times how long the link has been away. Null: the system's.</param>
 /// <param name="tryNow">What "Try again" does while the link is being made again. Null: nothing.</param>
+/// <param name="start">What "Start Sindri" does while the link is being made again. Null: nothing.</param>
 #pragma warning disable CA1001 // why: the count's source is disposed when the link is up, and when the app or the frame goes
-internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? clock = null, Func<Task>? tryNow = null)
+internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? clock = null, Func<Task>? tryNow = null, Func<Task>? start = null)
 #pragma warning restore CA1001
 {
     /// <summary>How long the link may be away before the banner says why and offers a try.</summary>
@@ -30,6 +31,20 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
     internal bool Late { get; private set; }
 
     internal Task TryNow() => tryNow?.Invoke() ?? Task.CompletedTask;
+
+    /// <summary>
+    /// Gets a value indicating whether the button starts Sindri: the banner has said for long that it isn't running, and the link tries on, so no screen with
+    /// that button comes by itself.
+    /// </summary>
+    internal bool OffersStart => Late && !NoNetwork && _state.Phase == LinkPhase.Reconnecting && _why == LinkFailure.SindriNotRunning;
+
+    internal Task Start() => start?.Invoke() ?? Task.CompletedTask;
+
+    /// <summary>Gives when the next try is, or null where the banner gives no reason.</summary>
+    /// <returns>The words.</returns>
+    internal string? NextTry() => Late && !NoNetwork && _state is { Phase: LinkPhase.Reconnecting, KeyUnusable: false, NextTry: not null }
+        ? PhoneLabels.NextTry((int)Math.Ceiling(UntilNextTry.TotalSeconds))
+        : null;
 
     /// <summary>Follows the link.</summary>
     /// <param name="state">Where it stands.</param>
@@ -130,8 +145,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         }
 
         // why: a reason is said only once a try has failed with it
-        var said = PhoneLabels.StillReconnecting(name, _why is { } why ? FailureText.Short(why) : PhoneLabels.NoAnswerYet);
-        return _state.NextTry is null ? said : PhoneLabels.NextTry(said, (int)Math.Ceiling(UntilNextTry.TotalSeconds));
+        return PhoneLabels.StillReconnecting(name, _why is { } why ? FailureText.Short(why) : PhoneLabels.NoAnswerYet);
     }
 
     private TimeSpan UntilNextTry => _state.NextTry is { } at && at > _clock.GetUtcNow() ? at - _clock.GetUtcNow() : TimeSpan.Zero;
