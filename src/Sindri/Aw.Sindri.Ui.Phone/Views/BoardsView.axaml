@@ -41,7 +41,7 @@
     </Style>
     <Style Selector="Button.phone.choice.on">
       <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
     </Style>
     <!-- While a reply is typed at large text, its Send button needs the room that the open phone's pills take. -->
     <Style Selector="v|PhoneView.cramped Panel#SplitPills">

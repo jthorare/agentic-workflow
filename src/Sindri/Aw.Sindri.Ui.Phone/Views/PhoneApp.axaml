@@ -6,10 +6,22 @@
   <!-- The desktop app's tokens, icons and Fluent mapping, and the phone's own sizes and controls over them. The look is the phone's own, light or dark (#6112). -->
   <Application.Resources>
     <ResourceDictionary>
+      <!-- Not in use until the phone's Increase Contrast is on: PhoneApp.Follow puts them over the two looks. -->
+      <ResourceDictionary x:Key="Contrast.Light">
+        <ResourceDictionary.MergedDictionaries>
+          <ResourceInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/Tokens.Light.Contrast.axaml" />
+        </ResourceDictionary.MergedDictionaries>
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Contrast.Dark">
+        <ResourceDictionary.MergedDictionaries>
+          <ResourceInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/Tokens.Contrast.axaml" />
+        </ResourceDictionary.MergedDictionaries>
+      </ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
           <ResourceDictionary.MergedDictionaries>
             <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Tokens.Light.axaml" />
+            <ResourceInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneEdges.Light.axaml" />
           </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
@@ -17,6 +29,7 @@
         <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Tokens.axaml" />
         <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Icons.axaml" />
         <ResourceInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneSizes.axaml" />
+        <ResourceInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneEdges.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>

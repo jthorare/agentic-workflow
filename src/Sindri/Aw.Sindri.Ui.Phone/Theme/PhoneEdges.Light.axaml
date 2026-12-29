@@ -1,0 +1,6 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The edge of what is selected, in the light look: the primary colour (PhoneEdges.axaml). -->
+  <Color x:Key="Color.SelectedEdge">#525ec7</Color>
+  <SolidColorBrush x:Key="Brush.SelectedEdge" Color="{StaticResource Color.SelectedEdge}" />
+</ResourceDictionary>
