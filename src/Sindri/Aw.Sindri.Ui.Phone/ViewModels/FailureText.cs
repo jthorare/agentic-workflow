@@ -145,7 +145,7 @@ internal static partial class FailureText
     /// <param name="host">The computer's own host.</param>
     /// <returns>True when the line holds the host as a whole word, an IP address, or a port: in words, or after a name or a bracket. A time of day is none of them.</returns>
     internal static bool NamesAddress(string line, string host) =>
-        HasWord(line, host)
+        HasWord(line, host.TrimEnd('.'))   // why: "studio.local." and "studio.local" are one name
         || Ipv4OrPort.IsMatch(line)
         || Colons.Matches(line).Any(static m => IsIpv6(m.Value.TrimEnd('.')) || IsIpv6(m.Value.TrimEnd('.', ':')));
 
