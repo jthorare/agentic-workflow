@@ -178,6 +178,43 @@ public sealed class AntigravityMessagesTests : IDisposable
         Assert.Null(await _roots.Messages().Read(Session, after: null, most: 50, Token));
     }
 
+    [Fact]
+    public async Task Antigravity_late_subagent_summary_hides_cached_conversation()
+    {
+        AntigravitySteps.Write(_roots, Child, folder: null, AntigravitySteps.User("a task from the parent", _t), AntigravitySteps.Said("done", _t));
+        var messages = _roots.Messages();
+        Assert.NotNull(await messages.Read(Child, after: null, most: 50, Token));
+
+        AntigravitySteps.Summarize(_roots, Child, "/repo", parent: Session);
+
+        Assert.Null(await messages.Read(Child, after: null, most: 50, Token));
+    }
+
+    [Fact]
+    public async Task Antigravity_overflow_step_index_does_not_crash_or_wrap_seq()
+    {
+        AntigravitySteps.Write(_roots, Session, folder: null, AntigravitySteps.User("first", _t));
+        await using var live = AntigravitySteps.Live(_roots, Session);
+        AntigravitySteps.Add(live, int.MaxValue, AntigravitySteps.Said("at max", _t.AddSeconds(1)));
+        AntigravitySteps.Add(live, (long)int.MaxValue + 10, AntigravitySteps.Said("past max", _t.AddSeconds(2)));
+        var messages = _roots.Messages();
+
+        Assert.Equal([(1L, "first")], (await Read(messages, after: null)).Messages.Select(static m => (m.Seq, m.Text)));
+        Assert.Equal([(1L, "first")], (await messages.ReadBefore(Session, before: 2, most: 50, Token))?.Messages.Select(static m => (m.Seq, m.Text)));
+        Assert.Null(await messages.ReadBefore(Session, before: (long)int.MaxValue + 100, most: 50, Token));
+    }
+
+    [Fact]
+    public async Task Antigravity_empty_steps_table_returns_no_messages()
+    {
+        AntigravitySteps.Write(_roots, Session, folder: null);
+
+        var read = await Read(_roots.Messages(), after: null);
+
+        Assert.Empty(read.Messages);
+        Assert.Equal((false, false), (read.Earlier, read.More));
+    }
+
     public void Dispose() => _roots.Dispose();
 
     private void Sixty() =>

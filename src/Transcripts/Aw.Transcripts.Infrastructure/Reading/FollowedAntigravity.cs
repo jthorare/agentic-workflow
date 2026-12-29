@@ -18,7 +18,7 @@ internal sealed class FollowedAntigravity(TranscriptFile file, Func<string, stri
     private const string Spoken =
         "SELECT idx, CASE WHEN length(step_payload) <= 1048576 AND step_format = 0 THEN step_payload END FROM steps " +
         "WHERE step_type IN (14, 15) AND idx > $after AND idx < $before " +
-        "AND idx <= (SELECT MAX(idx) FROM steps WHERE step_type IN (14, 15) AND status NOT IN (1, 2, 8, 11))";
+        "AND idx <= (SELECT MAX(idx) FROM steps WHERE step_type IN (14, 15) AND status NOT IN (1, 2, 8, 11) AND idx >= 0 AND idx < 2147483647)";
 
     private Stamp? _stamp;
     private (Asked Page, SessionMessages Answer)? _last;
@@ -26,16 +26,21 @@ internal sealed class FollowedAntigravity(TranscriptFile file, Func<string, stri
     public ValueTask<bool> Follow(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var (database, wal) = (new FileInfo(file.Path), new FileInfo(file.Path + "-wal"));
         try
         {
+            var database = new FileInfo(file.Path);
             if (!database.Exists)
             {
                 return ValueTask.FromResult(false);
             }
 
             // why: taken before the read, so a write during it is seen the next time
-            var now = new Stamp(database.LastWriteTimeUtc, database.Length, wal.Exists ? wal.LastWriteTimeUtc : default, wal.Exists ? wal.Length : 0);
+            var summary = AntigravityReader.SummaryPath(file.Path);
+            var now = new Stamp(
+                new(database.LastWriteTimeUtc, database.Length),
+                Stat(file.Path + "-wal"),
+                Stat(summary),
+                Stat(summary + "-wal"));
             if (now != _stamp)
             {
                 (_stamp, _last) = (now, null);
@@ -84,8 +89,14 @@ internal sealed class FollowedAntigravity(TranscriptFile file, Func<string, stri
 
     private SessionMessages Read(SqliteConnection db, Asked asked, CancellationToken cancellationToken)
     {
+        if (asked.Most <= 0)
+        {
+            return new SessionMessages([], Earlier: false, More: false);
+        }
+
         // one more than asked for tells whether others are left out
-        var said = Said(db, asked, asked.Most + 1, cancellationToken);
+        var limit = asked.Most == int.MaxValue ? int.MaxValue : asked.Most + 1;
+        var said = Said(db, asked, limit, cancellationToken);
         var others = said.Count > asked.Most;
         if (others)
         {
@@ -106,13 +117,13 @@ internal sealed class FollowedAntigravity(TranscriptFile file, Func<string, stri
         using var command = asked.After is null ? NewestFirst(db) : OldestFirst(db);
         // an index is one less than its position
         _ = command.Parameters.AddWithValue("$after", Math.Max(asked.After ?? 0, 0) - 1);
-        _ = command.Parameters.AddWithValue("$before", asked.Before is { } before ? before - 1 : int.MaxValue - 1);
+        _ = command.Parameters.AddWithValue("$before", asked.Before is { } before ? Math.Min(before - 1, int.MaxValue) : int.MaxValue);
         using var rows = command.ExecuteReader();
         List<SessionMessage> said = [];
         while (said.Count < most && rows.Read())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (rows[1] is byte[] payload && Message(rows.GetInt32(0) + 1, payload) is { } message)
+            if (rows[1] is byte[] payload && rows.GetInt64(0) is >= 0 and < int.MaxValue && Message(rows.GetInt32(0) + 1, payload) is { } message)
             {
                 said.Add(message);
             }
@@ -148,11 +159,19 @@ internal sealed class FollowedAntigravity(TranscriptFile file, Func<string, stri
     private static long End(SqliteConnection db)
     {
         using var command = db.CreateCommand();
-        command.CommandText = "SELECT COALESCE(MAX(idx), -1) + 2 FROM steps";
+        command.CommandText = "SELECT COALESCE(MAX(idx), -1) + 2 FROM steps WHERE idx >= 0 AND idx < 2147483647";
         return command.ExecuteScalar() is long end ? end : 0;
+    }
+
+    private static FileStamp Stat(string path)
+    {
+        var info = new FileInfo(path);
+        return info.Exists ? new(info.LastWriteTimeUtc, info.Length) : default;
     }
 
     private sealed record Asked(long? After, long? Before, int Most);
 
-    private sealed record Stamp(DateTime Written, long Length, DateTime WalWritten, long WalLength);
+    private readonly record struct FileStamp(DateTime Written, long Length);
+
+    private sealed record Stamp(FileStamp Database, FileStamp Wal, FileStamp Summary, FileStamp SummaryWal);
 }

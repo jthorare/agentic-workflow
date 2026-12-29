@@ -67,9 +67,11 @@ internal static class AntigravityReader
         }
     }
 
+    internal static string SummaryPath(string path) => Path.GetFullPath(Path.Combine(path, "..", "..", "conversation_summaries.db"));
+
     internal static void Summary(string path, ParsedFile file)
     {
-        var summary = Path.GetFullPath(Path.Combine(path, "..", "..", "conversation_summaries.db"));
+        var summary = SummaryPath(path);
         if (!File.Exists(summary))
         {
             return;

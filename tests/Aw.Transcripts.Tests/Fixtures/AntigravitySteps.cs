@@ -51,7 +51,7 @@ internal static class AntigravitySteps
     }
 
     /// <summary>Writes one step at its index, in place of one that stands there; the status is 3 (done), 8 (generating) or 11 (queued).</summary>
-    public static void Add(SqliteConnection db, int index, (int Type, byte[] Payload) step, int status = 3) =>
+    public static void Add(SqliteConnection db, long index, (int Type, byte[] Payload) step, int status = 3) =>
         Run(db, "INSERT OR REPLACE INTO steps VALUES($idx, $type, $status, 0, $payload)", ("$idx", index), ("$type", step.Type), ("$status", status), ("$payload", step.Payload));
 
     private static SqliteConnection Open(TempRoots roots, string id) => Open(Path.Combine(roots.Antigravity, id + ".db"));
