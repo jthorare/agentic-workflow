@@ -20,7 +20,7 @@ public static class LaunchLimitText
 
         var lines = tail.Split('\n');
         var seen = 0;
-        for (var i = lines.Length - 1; i >= 0 && seen < RecentLines; i--)
+        for (var i = ScanStart(lines); i >= 0 && seen < RecentLines; i--)
         {
             var line = lines[i].Trim();
             if (line.Length == 0)
@@ -43,6 +43,23 @@ public static class LaunchLimitText
 
         return false;
     }
+
+    // why: Claude Code's bottom input box sits under a horizontal rule and often shows dim placeholder text like '❯ Try "..."', which plain text can't tell from typed text
+    private static int ScanStart(string[] lines)
+    {
+        for (var i = lines.Length - 1; i >= 1; i--)
+        {
+            var line = lines[i].Trim();
+            if (line.Length > 0 && line[0] == '❯' && IsRule(lines[i - 1].Trim()))
+            {
+                return i - 2;
+            }
+        }
+
+        return lines.Length - 1;
+    }
+
+    private static bool IsRule(string line) => line.Length >= 4 && line.All(static c => c is '─' or '━' or '-');
 
     private static bool IsSubmittedPrompt(string line) =>
         line[0] == '❯' && line.Length > 1 && !string.IsNullOrWhiteSpace(line[1..]);

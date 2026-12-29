@@ -41,7 +41,9 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
         files.TurnLimitAt(launch) is not null || CodexStopped(launch) || await ProxyLimited(launch, cancellationToken).ConfigureAwait(false);
 
     private async ValueTask<bool> ProxyLimited(LaunchId launch, CancellationToken cancellationToken) =>
-        terminal is not null && !files.ToolRunning(launch) && LaunchLimitText.IsProxyLimit(await terminal.Tail(launch, cancellationToken).ConfigureAwait(false));
+        terminal is not null && !files.ToolRunning(launch)
+        && (files.TurnFailedAt(launch) is not null || files.SessionNote(launch) is not { } note || string.Equals(note.Agent, "claude-code", StringComparison.Ordinal))
+        && LaunchLimitText.IsProxyLimit(await terminal.Tail(launch, cancellationToken).ConfigureAwait(false));
 
     private bool CodexStopped(LaunchId launch) =>
         codex is not null && files.SessionNote(launch) is { } note && string.Equals(note.Agent, "codex", StringComparison.Ordinal) && codex.Stopped(note.Worktree, note.Since);

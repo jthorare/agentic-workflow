@@ -47,6 +47,7 @@ public sealed class AgentSwitchSignalsTests
 
     [Theory]
     [InlineData("  ⎿ API Error: 400 unknown provider for model claude-opus-4-6\n❯ \n", AgentSessionEnd.UsageLimit)]
+    [InlineData("  ⎿ API Error: 400 unknown provider for model claude-opus-4-6\n────────────────────\n❯ Try \"fix typecheck errors\"\n────────────────────\n  bypass permissions\n", AgentSessionEnd.UsageLimit)]
     [InlineData("API Error: 400 {\"error\":{\"message\":\"unknown provider for model claude-sonnet-4-6\"}}", AgentSessionEnd.UsageLimit)]
     [InlineData("  ⎿ API Error: 400 unknown provider for model claude-opus-4-6\n❯ try again\n", null)]
     [InlineData("The test checks for API Error: 400 unknown provider for model foo.", null)]

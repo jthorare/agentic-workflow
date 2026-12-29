@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -29,52 +30,21 @@ internal sealed partial class CardAgentSwitch
         var outcome = Results.Success(Unit.Value);
         foreach (var row in listed.Value.Where(r => r.StartedProcess && string.IsNullOrEmpty(r.Step.Run) && !ResumeChain.OfAStep(r, listed.Value)))
         {
-            if (!await IsLimited(ctx, row, cancellationToken).ConfigureAwait(false))
-            {
-                continue;
-            }
-
-            var one = await LimitOne(ctx, row, cancellationToken).ConfigureAwait(false);
+            var one = await LimitCandidate(ctx, row, cancellationToken).ConfigureAwait(false);
             outcome = outcome.IsError ? outcome : one;
         }
 
         return outcome;
     }
 
-    private static async ValueTask<bool> IsLimited(CardSwitchAuto ctx, LaunchRow row, CancellationToken cancellationToken)
+    // why: skip non-card sessions and already-handled launches before touching tmux or rollout files
+    private async ValueTask<Result<Unit>> LimitCandidate(CardSwitchAuto ctx, LaunchRow row, CancellationToken cancellationToken)
     {
-        if (!row.Live)
+        if (!row.Live && row.Ended is not { Reason: SessionEndReason.Limit, Kind: null })
         {
-            return row.Ended is { Reason: SessionEndReason.Limit, Kind: null };
+            return Unit.Value;
         }
 
-        if (ctx.Files.TakenOver(row.Id))
-        {
-            return false;
-        }
-
-        if (ctx.Files.TurnLimitAt(row.Id) is not null || CodexLimited(ctx, row))
-        {
-            return true;
-        }
-
-        return await ProxyLimited(ctx, row, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static bool CodexLimited(CardSwitchAuto ctx, LaunchRow row) =>
-        ctx.Codex is not null && string.Equals(row.Target.Value, "codex", StringComparison.Ordinal)
-        && FolderOf(ctx, row) is { } folder && ctx.Codex.Stopped(folder, row.OutcomeAt ?? row.RequestedAt);
-
-    private static string? FolderOf(CardSwitchAuto ctx, LaunchRow row) =>
-        row.Folder ?? ctx.Files.SessionNote(row.Id)?.Worktree;
-
-    private static async ValueTask<bool> ProxyLimited(CardSwitchAuto ctx, LaunchRow row, CancellationToken cancellationToken) =>
-        ctx.Terminal is not null && !ctx.Files.ToolRunning(row.Id)
-        && (ctx.Files.TurnFailedAt(row.Id) is not null || string.Equals(row.Target.Value, CardAgents.Claude, StringComparison.Ordinal))
-        && LaunchLimitText.IsProxyLimit(await ctx.Terminal.Tail(row.Id, cancellationToken).ConfigureAwait(false));
-
-    private async ValueTask<Result<Unit>> LimitOne(CardSwitchAuto ctx, LaunchRow row, CancellationToken cancellationToken)
-    {
         var read = await ReadRequest(ctx, row.Id, cancellationToken).ConfigureAwait(false);
         if (read.IsError || read.Value is not { Card: { } card } request)
         {
@@ -83,13 +53,27 @@ internal sealed partial class CardAgentSwitch
 
         var noteId = LimitNoteId(row.Id);
         var noted = await AlreadyNoted(ctx, card, noteId, cancellationToken).ConfigureAwait(false);
-        if (noted.IsError || noted.Value)
+        if (noted.IsError || noted.Value || !await IsLimited(ctx, row, cancellationToken).ConfigureAwait(false))
         {
             return noted.IsError ? noted.Error : Unit.Value;
         }
 
         return await UnderLock(ctx, card, detail => LimitLocked(ctx, detail, (row, request), noteId, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
+
+    private static async ValueTask<bool> IsLimited(CardSwitchAuto ctx, LaunchRow row, CancellationToken cancellationToken) =>
+        !row.Live
+            ? row.Ended is { Reason: SessionEndReason.Limit, Kind: null }
+            : !ctx.Files.TakenOver(row.Id) && (ctx.Files.TurnLimitAt(row.Id) is not null || CodexLimited(ctx, row) || await ProxyLimited(ctx, row, cancellationToken).ConfigureAwait(false));
+
+    private static bool CodexLimited(CardSwitchAuto ctx, LaunchRow row) =>
+        ctx.Codex is not null && string.Equals(row.Target.Value, "codex", StringComparison.Ordinal)
+        && (row.Folder ?? ctx.Files.SessionNote(row.Id)?.Worktree) is { } folder && ctx.Codex.Stopped(folder, row.OutcomeAt ?? row.RequestedAt);
+
+    private static async ValueTask<bool> ProxyLimited(CardSwitchAuto ctx, LaunchRow row, CancellationToken cancellationToken) =>
+        ctx.Terminal is not null && !ctx.Files.ToolRunning(row.Id)
+        && (ctx.Files.TurnFailedAt(row.Id) is not null || string.Equals(row.Target.Value, CardAgents.Claude, StringComparison.Ordinal))
+        && LaunchLimitText.IsProxyLimit(await ctx.Terminal.Tail(row.Id, cancellationToken).ConfigureAwait(false));
 
     private async ValueTask<Result<Unit>> LimitLocked(
         CardSwitchAuto ctx, BoardCardDetail card, (LaunchRow Row, ItemOpenRequested Request) at, string noteId, CancellationToken cancellationToken)
@@ -100,7 +84,7 @@ internal sealed partial class CardAgentSwitch
             return noted.IsError ? noted.Error : Unit.Value;
         }
 
-        var idle = await IdleForCard(ctx, card, at.Row, cancellationToken).ConfigureAwait(false);
+        var idle = await IdleForCard(ctx, card, at.Row, ignore: null, cancellationToken).ConfigureAwait(false);
         if (idle.IsError || !idle.Value)
         {
             return idle.IsError ? idle.Error : Unit.Value;
@@ -112,7 +96,17 @@ internal sealed partial class CardAgentSwitch
             return setting.IsError ? setting.Error : await LimitOff(ctx, card.Card.Id, at.Row, noteId, cancellationToken).ConfigureAwait(false);
         }
 
-        return await AutoSwitch(ctx, card, at, noteId, cancellationToken).ConfigureAwait(false);
+        return await AutoSwitch(ctx, card, (at.Row, at.Request, at.Row.Id, Failed: null), noteId, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: when an automatic limit handover fails to start, advance to the next untried agent in the same worktree instead of resuming the exhausted one
+    private async ValueTask<Result<Unit>> AdvanceFailedLimit(
+        CardSwitchAuto ctx, BoardCardDetail card, (LaunchRow Failed, LaunchRow Limited) at, string noteId, CancellationToken cancellationToken)
+    {
+        var req = await ReadRequest(ctx, at.Limited.Id, cancellationToken).ConfigureAwait(false);
+        return req.IsError || req.Value is null
+            ? (req.IsError ? req.Error : Unit.Value)
+            : await AutoSwitch(ctx, card, (at.Limited, req.Value, at.Failed.Id, at.Failed), noteId, cancellationToken).ConfigureAwait(false);
     }
 
     // why: a profile that can't be read may be the one that turned the switch off
@@ -132,82 +126,33 @@ internal sealed partial class CardAgentSwitch
     }
 
     private async ValueTask<Result<Unit>> AutoSwitch(
-        CardSwitchAuto ctx, BoardCardDetail card, (LaunchRow Row, ItemOpenRequested Request) at, string noteId, CancellationToken cancellationToken)
+        CardSwitchAuto ctx, BoardCardDetail card, (LaunchRow Row, ItemOpenRequested Request, LaunchId KeyLaunch, LaunchRow? Failed) at, string noteId, CancellationToken cancellationToken)
     {
         var place = await takeovers.Of(at.Row.Id, card.Card.Id, at.Row.Item, cancellationToken).ConfigureAwait(false);
         if (place.IsError)
         {
             var text = $"{CardAgents.Name(at.Row.Target.Value)} hit its usage limit, and no other agent could take over: {CleanReason(place.Error.Message, place.Error.Code)}.";
-            return await WriteNote(ctx, (card.Card.Id, noteId, at.Row.Id.Value, text), cancellationToken).ConfigureAwait(false);
+            return await WriteNote(ctx, (card.Card.Id, noteId, at.KeyLaunch.Value, text), cancellationToken).ConfigureAwait(false);
         }
 
-        var tried = await TriedChain(ctx, card.Card.Id, at.Row, at.Request, cancellationToken).ConfigureAwait(false);
-        var picked = tried.IsError ? tried.Error : await PickNext(card, at.Row, tried.Value, cancellationToken).ConfigureAwait(false);
+        var tried = await TriedChain(ctx, card, at.Row, at.Request, cancellationToken).ConfigureAwait(false);
+        var picked = tried.IsError ? tried.Error : await PickNext(card, at.Row, at.KeyLaunch, tried.Value, cancellationToken).ConfigureAwait(false);
         if (picked.IsError)
         {
             return picked.Error;
         }
 
-        if (picked.Value is not { } chosen)
-        {
-            var name = CardAgents.Name(at.Row.Target.Value);
-            var text = $"{name} hit its usage limit{ResetClause(ctx.Readiness.UsedUpUntil(at.Row.Target.Value))}, and no other agent is ready to take over.";
-            return await WriteNote(ctx, (card.Card.Id, noteId, at.Row.Id.Value, text), cancellationToken).ConfigureAwait(false);
-        }
-
-        return await AutoHandover(ctx, card, (at.Row, chosen.Plan, place.Value, chosen.Message), noteId, cancellationToken).ConfigureAwait(false);
+        return picked.Value is { } chosen
+            ? await AutoHandover(ctx, card, (at.Row, chosen.Plan, place.Value, chosen.Message), (noteId, at.Failed), cancellationToken).ConfigureAwait(false)
+            : await WriteNote(ctx, (card.Card.Id, noteId, at.KeyLaunch.Value, NoneReadyText(ctx, at.Row, at.Failed)), cancellationToken).ConfigureAwait(false);
     }
 
-    private static async ValueTask<Result<HashSet<string>>> TriedChain(
-        CardSwitchAuto ctx, BoardCardId card, LaunchRow current, ItemOpenRequested request, CancellationToken cancellationToken)
-    {
-        var tried = new HashSet<string>(StringComparer.Ordinal) { current.Target.Value };
-        var cur = request;
-        for (var hop = 0; hop < MaxChainHops; hop++)
-        {
-            var step = await PreviousInChain(ctx, card, cur, cancellationToken).ConfigureAwait(false);
-            if (step.IsError || step.Value.Previous is not { } prev)
-            {
-                return step.IsError ? step.Error : tried;
-            }
-
-            if (step.Value.Limited)
-            {
-                _ = tried.Add(prev.Target.Value);
-            }
-
-            cur = prev;
-        }
-
-        return tried;
-    }
-
-    private static async ValueTask<Result<(ItemOpenRequested? Previous, bool Limited)>> PreviousInChain(
-        CardSwitchAuto ctx, BoardCardId card, ItemOpenRequested cur, CancellationToken cancellationToken)
-    {
-        if (cur.Resumes is { } resumed)
-        {
-            var prev = await ReadRequest(ctx, resumed, cancellationToken).ConfigureAwait(false);
-            return prev.IsError ? prev.Error : (prev.Value, false);
-        }
-
-        if (cur.TakesOverFrom is not { } from)
-        {
-            return (null, false);
-        }
-
-        var limited = await AlreadyNoted(ctx, card, LimitNoteId(from), cancellationToken).ConfigureAwait(false);
-        if (limited.IsError || !limited.Value)
-        {
-            return limited.IsError ? limited.Error : (null, false);
-        }
-
-        var prevReq = await ReadRequest(ctx, from, cancellationToken).ConfigureAwait(false);
-        return prevReq.IsError ? prevReq.Error : (prevReq.Value, true);
-    }
+    private static string NoneReadyText(CardSwitchAuto ctx, LaunchRow row, LaunchRow? failed) => failed is not null
+        ? $"{CardAgents.Name(failed.Target.Value)} could not start: {CleanReason(failed.Message, failed.Code ?? "start failed")}. No other agent is ready to take over."
+        : $"{CardAgents.Name(row.Target.Value)} hit its usage limit{ResetClause(ctx.Readiness.UsedUpUntil(row.Target.Value))}, and no other agent is ready to take over.";
 
     private async ValueTask<Result<(CardSwitchPlan Plan, NewCardWake Message)?>> PickNext(
-        BoardCardDetail card, LaunchRow current, HashSet<string> tried, CancellationToken cancellationToken)
+        BoardCardDetail card, LaunchRow current, LaunchId keyLaunch, HashSet<string> tried, CancellationToken cancellationToken)
     {
         foreach (var agent in _order)
         {
@@ -216,23 +161,32 @@ internal sealed partial class CardAgentSwitch
                 continue;
             }
 
-            var message = AutoMessage(card.Card.Id, current.Id, agent);
+            var message = AutoMessage(card.Card.Id, keyLaunch, agent);
             var plan = await first.Plan(card, message, current, cancellationToken).ConfigureAwait(false);
             if (plan.IsSuccess)
             {
                 return (plan.Value, message);
+            }
+
+            if (!IsAgentUnready(plan.Error))
+            {
+                return plan.Error;
             }
         }
 
         return Results.Success<(CardSwitchPlan, NewCardWake)?>(value: null);
     }
 
+    private static bool IsAgentUnready(Error error) =>
+        string.Equals(error.Code, SindriErrors.WakeAgentUnavailable.Code, StringComparison.Ordinal)
+        || string.Equals(error.Code, SindriErrors.WakeOutOfUsage.Code, StringComparison.Ordinal)
+        || string.Equals(error.Code, SindriErrors.LaunchBudgetReached.Code, StringComparison.Ordinal);
+
     // why: an automatic switch never blocks on a background command, records what ended, and keeps going once the old agent is stopped
     private async ValueTask<Result<Unit>> AutoHandover(
-        CardSwitchAuto ctx, BoardCardDetail card, (LaunchRow Old, CardSwitchPlan Plan, LaunchTakeover Place, NewCardWake Message) at, string noteId, CancellationToken cancellationToken)
+        CardSwitchAuto ctx, BoardCardDetail card, (LaunchRow Old, CardSwitchPlan Plan, LaunchTakeover Place, NewCardWake Message) at, (string NoteId, LaunchRow? Failed) why, CancellationToken cancellationToken)
     {
-        var bgRunning = at.Old.Live && ctx.Files.BackgroundRunning(at.Old.Id);
-        var bgSince = bgRunning ? ctx.Files.BackgroundSince(at.Old.Id) : null;
+        var bg = BackgroundOf(ctx, at.Old);
         if (at.Old.Live && (await stop.End(card.Card.Id, at.Old, cancellationToken).ConfigureAwait(false)).IsError)
         {
             return Unit.Value;
@@ -246,27 +200,41 @@ internal sealed partial class CardAgentSwitch
         }
 
         var nextLaunch = told.Value.Launch ?? at.Plan.First.Launch.Value;
-        var waiting = await WaitingFor(ctx, card.Card.Id, at.Old.Id, carries: null, CancellationToken.None).ConfigureAwait(false);
-        var aimed = waiting.IsError ? waiting.Error : await AimWaiting(ctx, waiting.Value, nextLaunch).ConfigureAwait(false);
+        var aimed = await Reaim(ctx, card.Card.Id, why.Failed?.Id ?? at.Old.Id, nextLaunch).ConfigureAwait(false);
         if (aimed.IsError)
         {
             return aimed.Error;
         }
 
-        var oldName = CardAgents.Name(at.Old.Target.Value);
-        var newName = CardAgents.Name(at.Plan.Agent);
-        var text = $"{newName} takes over from {oldName} because {oldName} hit its usage limit.{BackgroundClause(bgRunning, bgSince)}";
-        var written = await WriteNote(ctx, (card.Card.Id, noteId, nextLaunch, text), CancellationToken.None).ConfigureAwait(false);
+        var text = HandoverNote(at.Old, at.Plan.Agent, why.Failed, bg);
+        var written = await WriteNote(ctx, (card.Card.Id, why.NoteId, nextLaunch, text), CancellationToken.None).ConfigureAwait(false);
         await seat.Shown(CancellationToken.None).ConfigureAwait(false);
         return written;
     }
 
-    private static NewCardWake AutoMessage(BoardCardId card, LaunchId from, string agent) =>
-        new(card, DeterministicId($"card-limit-switch:{from.Value}:{agent}"), Hash(string.Empty), string.Empty, "workflow")
+    private static (bool Ended, DateTimeOffset? Since) BackgroundOf(CardSwitchAuto ctx, LaunchRow old) =>
+        old.Live && ctx.Files.BackgroundRunning(old.Id) ? (true, ctx.Files.BackgroundSince(old.Id)) : (false, null);
+
+    private static async ValueTask<Result<Unit>> Reaim(CardSwitchAuto ctx, BoardCardId card, LaunchId from, string to)
+    {
+        var waiting = await WaitingFor(ctx, card, from, carries: null, CancellationToken.None).ConfigureAwait(false);
+        return waiting.IsError ? waiting.Error : await AimWaiting(ctx, waiting.Value, to).ConfigureAwait(false);
+    }
+
+    private static string HandoverNote(LaunchRow old, string nextAgent, LaunchRow? failed, (bool Ended, DateTimeOffset? Since) bg)
+    {
+        var newName = CardAgents.Name(nextAgent);
+        if (failed is not null)
         {
-            Actor = AutoActor,
-            Agent = agent,
-        };
+            return $"{CardAgents.Name(failed.Target.Value)} could not start: {CleanReason(failed.Message, failed.Code ?? "start failed")}. {newName} takes over.";
+        }
+
+        var oldName = CardAgents.Name(old.Target.Value);
+        return $"{newName} takes over from {oldName} because {oldName} hit its usage limit.{BackgroundClause(bg.Ended, bg.Since)}";
+    }
+
+    private static NewCardWake AutoMessage(BoardCardId card, LaunchId from, string agent) =>
+        new(card, DeterministicId($"card-limit-switch:{from.Value}:{agent}"), Hash(string.Empty), string.Empty, "workflow") { Actor = AutoActor, Agent = agent };
 
     private static string LimitNoteId(LaunchId launch) => DeterministicId($"card-limit:{launch.Value}");
 

@@ -54,6 +54,22 @@ public sealed partial class CardReplyServiceTests
     [Fact]
     public async Task Card_chat_at_ended_limit_skips_unavailable_and_out_of_usage_agents()
     {
+        var (w, first, _, _) = await Owned("codex");
+        first.Checks.Unavailable.Add("antigravity");
+        var now = w.Slice.Clock.GetUtcNow();
+        first.Left.Add(new ProviderUsageLimit("claude-code", UsageLimitState.Ok, now, [new UsageWindow("5h", 100, now.AddHours(1))]));
+        first.Views.Launches[0] = first.Views.Launches[0] with { Ended = new LaunchEnd(SessionEndReason.Limit, ExitCode: null, now) };
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Empty(w.Launcher.Stops);
+        _ = Assert.Single(await Requests(w));
+        Assert.Contains(await RepliedTexts(w), static t => t.Contains("no other agent", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Card_chat_at_ended_limit_skips_unavailable_antigravity_and_switches_to_codex()
+    {
         var (w, first, _, old) = await Owned("claude-code");
         first.Checks.Unavailable.Add("antigravity");
         first.Views.Launches[0] = first.Views.Launches[0] with { Ended = new LaunchEnd(SessionEndReason.Limit, ExitCode: null, w.Slice.Clock.GetUtcNow()) };
@@ -63,6 +79,44 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(w.Launcher.Stops);
         var next = (await Requests(w))[^1];
         Assert.Equal(("codex", old.Launch), (next.Target.Value, next.TakesOverFrom));
+    }
+
+    [Fact]
+    public async Task Failed_auto_limit_switch_advances_to_next_agent_instead_of_looping()
+    {
+        var (w, first, _, old) = await Owned("claude-code");
+        w.Files.HitLimit(old.Launch);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var second = (await Requests(w))[1];
+        Assert.Equal("antigravity", second.Target.Value);
+
+        first.Views.Launches[0] = first.Views.Launches[0] with { Ended = new LaunchEnd(SessionEndReason.Interrupted, ExitCode: null, w.Slice.Clock.GetUtcNow()) };
+        first.Views.Launches.Add(Failed(second) with { Target = AgentId.From("antigravity"), Message = "agy exited 1", Sequence = 5 });
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        var third = (await Requests(w))[2];
+        Assert.Equal((LaunchMode.Open, "codex", old.Launch), (third.Mode, third.Target.Value, third.TakesOverFrom));
+
+        first.Views.Launches.Add(Failed(third) with { Target = AgentId.From("codex"), Message = "codex exited 1", Sequence = 9 });
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal(3, (await Requests(w)).Count);
+        Assert.Contains(await RepliedTexts(w), static t => t.Contains("No other agent is ready", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Sandbox_limit_and_workflow_step_do_not_trigger_card_auto_switch()
+    {
+        var (w, first, _, _) = await Owned("claude-code");
+        first.Views.Launches[0] = first.Views.Launches[0] with { Ended = new LaunchEnd(SessionEndReason.Limit, ExitCode: null, w.Slice.Clock.GetUtcNow(), LimitKind.Memory, 100, 100) };
+        var step = Ended(SessionEndReason.Limit) with { Id = LaunchId.From("LCH-" + new string('9', 32)), Step = new LaunchStep { Run = "nightly@1:1" }, Sequence = 9 };
+        first.Views.Launches.Add(step);
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+
+        _ = Assert.Single(await Requests(w));
+        Assert.Empty(await RepliedTexts(w));
     }
 
     [Fact]

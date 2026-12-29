@@ -11,7 +11,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <content>Failed-switch fallback: when a switched-to agent fails to start, resumes the old conversation once and re-aims waiting messages (issue 5696).</content>
+/// <content>Failed-switch fallback: when a switched-to agent fails to start, resumes the old conversation once (or advances an automatic limit handover) and re-aims waiting messages (issue 5696).</content>
 internal sealed partial class CardAgentSwitch
 {
     private const string AutoActor = "service:sindri";
@@ -61,14 +61,26 @@ internal sealed partial class CardAgentSwitch
             return noted.IsError ? noted.Error : Unit.Value;
         }
 
-        var idle = await IdleForCard(ctx, card, at.Failed, cancellationToken).ConfigureAwait(false);
-        if (idle.IsError || !idle.Value)
+        var idle = await IdleForCard(ctx, card, at.Failed, at.From, cancellationToken).ConfigureAwait(false);
+        return idle.IsError || !idle.Value
+            ? (idle.IsError ? idle.Error : Unit.Value)
+            : await RouteFallback(ctx, card, at, noteId, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: if the previous launch was stopped for a usage limit, resuming it would loop back to an exhausted agent; advance to the next untried agent instead
+    private async ValueTask<Result<Unit>> RouteFallback(
+        CardSwitchAuto ctx, BoardCardDetail card, (LaunchRow Failed, ItemOpenRequested Request, LaunchId From) at, string noteId, CancellationToken cancellationToken)
+    {
+        var old = await ctx.Views.Get<LaunchRow>(ViewNames.Launches, at.From.Value, cancellationToken).ConfigureAwait(false);
+        var fromLimit = old.IsError ? old.Error : await AlreadyNoted(ctx, card.Card.Id, LimitNoteId(at.From), cancellationToken).ConfigureAwait(false);
+        if (fromLimit.IsError)
         {
-            return idle.IsError ? idle.Error : Unit.Value;
+            return fromLimit.Error;
         }
 
-        var old = await ctx.Views.Get<LaunchRow>(ViewNames.Launches, at.From.Value, cancellationToken).ConfigureAwait(false);
-        return old.IsError ? old.Error : await FallbackTo(ctx, card, (at.Failed, at.Request, old.Value), noteId, cancellationToken).ConfigureAwait(false);
+        return fromLimit.Value && old.Value is { } limited
+            ? await AdvanceFailedLimit(ctx, card, (at.Failed, limited), noteId, cancellationToken).ConfigureAwait(false)
+            : await FallbackTo(ctx, card, (at.Failed, at.Request, old.Value), noteId, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Unit>> FallbackTo(
@@ -82,12 +94,15 @@ internal sealed partial class CardAgentSwitch
         }
 
         var resumed = await ResumeOld(ctx, card, previous, (at.Failed.Id, at.Request.Carries), cancellationToken).ConfigureAwait(false);
+        if (resumed.IsError)
+        {
+            return resumed.Error;
+        }
+
         var oldName = CardAgents.Name(previous.Target.Value);
-        var text = resumed.IsSuccess
-            ? $"{failedName} could not start: {reason}. {oldName} goes on."
-            : $"{failedName} could not start: {reason}. {oldName} could not resume: {CleanReason(resumed.Error.Message, resumed.Error.Code)}.";
-        var written = await WriteNote(ctx, (card.Card.Id, noteId, resumed.IsSuccess ? resumed.Value.Value : at.Failed.Id.Value, text), CancellationToken.None).ConfigureAwait(false);
-        if (resumed.IsSuccess)
+        var text = FallbackText((failedName, reason, oldName), resumed.Value);
+        var written = await WriteNote(ctx, (card.Card.Id, noteId, resumed.Value.Launch?.Value ?? at.Failed.Id.Value, text), CancellationToken.None).ConfigureAwait(false);
+        if (resumed.Value.Launch is not null)
         {
             await seat.Shown(CancellationToken.None).ConfigureAwait(false);
         }
@@ -95,19 +110,24 @@ internal sealed partial class CardAgentSwitch
         return written;
     }
 
-    // why: finishes the owner's own switch press, so Codex and Antigravity resume without hitting ComesBackUnasked
-    private static async ValueTask<Result<LaunchId>> ResumeOld(
+    private static string FallbackText((string Failed, string Reason, string Old) names, (LaunchId? Launch, Error? Refusal) resumed) =>
+        resumed.Launch is not null
+            ? $"{names.Failed} could not start: {names.Reason}. {names.Old} goes on."
+            : $"{names.Failed} could not start: {names.Reason}. {names.Old} could not resume: {CleanReason(resumed.Refusal!.Message, resumed.Refusal.Code)}.";   // why: Launch or Refusal is always set
+
+    // why: finishes the owner's own switch press, so Codex and Antigravity resume without hitting ComesBackUnasked; transient and post-start errors return as Result errors so the next pass retries cleanly
+    private static async ValueTask<Result<(LaunchId? Launch, Error? Refusal)>> ResumeOld(
         CardSwitchAuto ctx, BoardCardDetail card, LaunchRow previous, (LaunchId Failed, IReadOnlyList<string>? Carries) from, CancellationToken cancellationToken)
     {
         if (previous.ResumableId is null)
         {
-            return SindriErrors.LaunchNoSession.With("its conversation id was not recorded");
+            return (null, SindriErrors.LaunchNoSession.With("its conversation id was not recorded"));
         }
 
         var next = await ctx.Resume.Next(previous, cancellationToken).ConfigureAwait(false);
         if (next.IsError)
         {
-            return next.Error;
+            return RefusalOrError(next.Error);
         }
 
         var waiting = await WaitingFor(ctx, card.Card.Id, from.Failed, from.Carries, cancellationToken).ConfigureAwait(false);
@@ -116,19 +136,32 @@ internal sealed partial class CardAgentSwitch
             return waiting.Error;
         }
 
-        if (!next.Value.Asked)
+        var started = next.Value.Asked
+            ? Results.Success(Unit.Value)
+            : await StartResume(ctx, (card.Card.Id, previous, next.Value.Launch), waiting.Value, cancellationToken).ConfigureAwait(false);
+        if (started.IsError)
         {
-            var hasText = waiting.Value.Any(static w => w.Payload.Length > 0);
-            var started = await ctx.Resume.Start(card.Card.Id, previous, (next.Value.Launch, hasText, ForMessage: hasText), cancellationToken).ConfigureAwait(false);
-            if (started.IsError)
-            {
-                return started.Error;
-            }
+            return RefusalOrError(started.Error);
         }
 
         var aimed = await AimWaiting(ctx, waiting.Value, next.Value.Launch.Value).ConfigureAwait(false);
-        return aimed.IsError ? aimed.Error : next.Value.Launch;
+        return aimed.IsError ? aimed.Error : (next.Value.Launch, null);
     }
+
+    private static ValueTask<Result<Unit>> StartResume(
+        CardSwitchAuto ctx, (BoardCardId Card, LaunchRow Previous, LaunchId Launch) to, IReadOnlyList<CardWake> waiting, CancellationToken cancellationToken)
+    {
+        var hasText = waiting.Any(static w => w.Payload.Length > 0);
+        return ctx.Resume.Start(to.Card, to.Previous, (to.Launch, hasText, ForMessage: hasText), cancellationToken);
+    }
+
+    private static Result<(LaunchId? Launch, Error? Refusal)> RefusalOrError(Error error) =>
+        IsResumeRefusal(error) ? (null, error) : error;
+
+    private static bool IsResumeRefusal(Error error) =>
+        string.Equals(error.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal)
+        || string.Equals(error.Code, SindriErrors.WakeAgentUnreachable.Code, StringComparison.Ordinal)
+        || string.Equals(error.Code, SindriErrors.LaunchRepoMissing.Code, StringComparison.Ordinal);
 
     private static async ValueTask<Result<IReadOnlyList<CardWake>>> WaitingFor(
         CardSwitchAuto ctx, BoardCardId card, LaunchId launch, IReadOnlyList<string>? carries, CancellationToken cancellationToken)
@@ -164,7 +197,7 @@ internal sealed partial class CardAgentSwitch
         return Unit.Value;
     }
 
-    private static async ValueTask<Result<bool>> IdleForCard(CardSwitchAuto ctx, BoardCardDetail card, LaunchRow anchor, CancellationToken cancellationToken)
+    private static async ValueTask<Result<bool>> IdleForCard(CardSwitchAuto ctx, BoardCardDetail card, LaunchRow anchor, LaunchId? ignore, CancellationToken cancellationToken)
     {
         var runs = await CardRunIndex.Fresh(ctx.Views, cancellationToken).ConfigureAwait(false);
         var owned = runs.IsError ? runs.Error : await ctx.Own.Of(card, cancellationToken).ConfigureAwait(false);
@@ -179,13 +212,14 @@ internal sealed partial class CardAgentSwitch
             return false;
         }
 
-        return !HasOtherLaunch(ctx, card, anchor, owned.Value, listed.Value);
+        return !HasOtherLaunch(ctx, card, (anchor, ignore), owned.Value, listed.Value);
     }
 
+    // why: compare immutable RequestedAt instead of mutable LaunchRow.Sequence, which late events on older launches overwrite
     private static bool HasOtherLaunch(
-        CardSwitchAuto ctx, BoardCardDetail card, LaunchRow anchor, IReadOnlyList<(LaunchId Launch, LaunchRow? Row)> owned, IReadOnlyList<LaunchRow> launches) =>
-        owned.Any(o => o.Launch != anchor.Id && (o.Row is null || o.Row.Live || LaunchRules.InFlight(o.Row, ctx.Proof.Now) || o.Row.Sequence > anchor.Sequence))
-        || CardSessionLinks.Follow(launches, CardSessionLinks.Of(card)).Any(l => l.Live && l.Id != anchor.Id);
+        CardSwitchAuto ctx, BoardCardDetail card, (LaunchRow Anchor, LaunchId? Ignore) at, IReadOnlyList<(LaunchId Launch, LaunchRow? Row)> owned, IReadOnlyList<LaunchRow> launches) =>
+        owned.Any(o => o.Launch != at.Anchor.Id && o.Launch != at.Ignore && (o.Row is null || o.Row.Live || LaunchRules.InFlight(o.Row, ctx.Proof.Now) || o.Row.RequestedAt > at.Anchor.RequestedAt))
+        || CardSessionLinks.Follow(launches, CardSessionLinks.Of(card)).Any(l => l.Live && l.Id != at.Anchor.Id);
 
     private static async ValueTask<Result<ItemOpenRequested?>> ReadRequest(CardSwitchAuto ctx, LaunchId launch, CancellationToken cancellationToken)
     {
