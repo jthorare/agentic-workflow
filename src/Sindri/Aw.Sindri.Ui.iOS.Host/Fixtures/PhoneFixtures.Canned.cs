@@ -1,13 +1,10 @@
-using System.Net;
-using System.Text;
-
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 /// <content>What the made-up computer of the sample screens answers.</content>
 internal static partial class PhoneFixtures
 {
     // Sindri's answers to the tabs, with made-up cards like the mockups'.
-    private sealed class Canned(bool empty, bool offers, string replies, string lanes, bool icons, bool unread) : HttpMessageHandler
+    private sealed partial class Canned(bool empty, bool offers, string replies, string lanes, bool icons) : HttpMessageHandler
     {
         private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
@@ -17,14 +14,6 @@ internal static partial class PhoneFixtures
         private static string SessionList(string rows) => $$$"""{"sessions":[{{{rows}}}],"recentlyEnded":[],"problems":[],"counts":{"live":1,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""";
 
         private const string LimitedRow = """{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit","resetsAt":"2099-12-23T17:00:00Z","facts":[],"waitsOn":"you","since":"2026-01-01T00:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-01-01T00:00:00Z","connection":null}}""";
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
-            var failed = unread && string.Equals(path, "/sindri/needs-you", StringComparison.Ordinal);
-            var status = failed || path.EndsWith("/reply", StringComparison.Ordinal) ? HttpStatusCode.BadRequest : HttpStatusCode.OK;
-            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(failed ? Unread : Answer(path), Encoding.UTF8, "application/json") });
-        }
 
         private const string Unread = """{"type":"about:blank","title":"SND-CLI-001","status":400,"detail":"the computer did not answer in time"}""";
 

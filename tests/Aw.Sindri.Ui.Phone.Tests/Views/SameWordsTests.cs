@@ -68,7 +68,7 @@ public sealed class SameWordsTests
     [Theory]
     [InlineData(1)]
     [InlineData(Largest)]
-    public Task A_read_that_failed_keeps_room_for_its_sentence(double text) => Shown("7g-needs-you-not-read-again", text, window =>
+    public Task A_read_that_failed_keeps_room_for_its_sentence(double text) => Shown("7h-needs-you-not-read-again", text, window =>
     {
         var sentence = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "Sindri didn't answer. Check that it runs on your computer.", StringComparison.Ordinal));
         var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Try again", StringComparison.Ordinal));

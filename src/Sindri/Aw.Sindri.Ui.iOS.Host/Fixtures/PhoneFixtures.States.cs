@@ -14,7 +14,7 @@ internal static partial class PhoneFixtures
         ["1d-computers-set-aside"] = SetAside,
         ["2d-add-computer-refused"] = NoPassword,
         ["7g-needs-you-long"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Many: true)),
-        ["8k-live-wall-unread"] = () => ReadAgain(Home(LinkState.Connected(7415), "Wall", sample: new Sample(Unread: true))),
+        ["8k-live-wall-unread"] = () => ReadAgain(Home(LinkState.Connected(7415), "Wall", sample: new Sample(WallUnread: true))),
         ["10d-usage-failed"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Broken: "/sindri/home")),
         ["E3-boards-unread"] = () => Home(LinkState.Connected(7415), sample: new Sample(Broken: "/sindri/boards")),
         ["E4-boards-loading"] = () => Home(LinkState.Connected(7415), sample: new Sample(Slow: true)),
@@ -71,9 +71,9 @@ internal static partial class PhoneFixtures
                 return new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously).Task;
             }
 
-            if (string.Equals(path, Case.Broken, StringComparison.Ordinal))
+            if (Refused(path) is { } refused)
             {
-                return Say(HttpStatusCode.ServiceUnavailable, Down);
+                return Say(refused.Status, refused.Body);
             }
 
             if (Case.Many && string.Equals(path, "/sindri/needs-you", StringComparison.Ordinal))
@@ -83,6 +83,11 @@ internal static partial class PhoneFixtures
 
             return Say(path.EndsWith("/reply", StringComparison.Ordinal) ? HttpStatusCode.BadRequest : HttpStatusCode.OK, Answer(path));
         }
+
+        private (HttpStatusCode Status, string Body)? Refused(string path) =>
+            string.Equals(path, Case.Broken, StringComparison.Ordinal) ? (HttpStatusCode.ServiceUnavailable, Down)
+            : Case.Unread && string.Equals(path, "/sindri/needs-you", StringComparison.Ordinal) ? (HttpStatusCode.BadRequest, Unread)
+            : null;
 
         private static Task<HttpResponseMessage> Say(HttpStatusCode status, string body) =>
             Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
