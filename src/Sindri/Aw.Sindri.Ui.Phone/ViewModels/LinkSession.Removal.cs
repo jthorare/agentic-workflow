@@ -17,8 +17,7 @@ internal sealed partial class LinkSession
     {
         // Disconnect stops earlier removals synchronously. Register this one before yielding to Cancel.
         var disconnecting = Disconnect(computer.Id);
-        var removal = new Removal(computer);
-        _removals.Add(removal);
+        var removal = BeginRemoval(computer);
         try
         {
             await disconnecting.ConfigureAwait(true);
