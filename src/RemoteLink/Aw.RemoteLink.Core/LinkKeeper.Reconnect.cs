@@ -111,7 +111,7 @@ internal sealed partial class LinkKeeper
         }
 
         return environment.KeepTrying
-            ? LinkRules.KeptPause(_attempt) * (RandomNumberGenerator.GetInt32(800, 1001) / 1000d)
+            ? LinkRules.KeptPause(_attempt) * ((environment.RandomInt?.Invoke(800, 1001) ?? 1000) / 1000d)
             : LinkRules.Backoff(_attempt);
     }
 

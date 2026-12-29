@@ -596,3 +596,5 @@ Aw.RemoteLink.Core.LinkEnvironment.KeepTrying.init -> void
 Aw.RemoteLink.Core.LinkState.NextTry.get -> System.DateTimeOffset?
 Aw.RemoteLink.Core.LinkState.NextTry.init -> void
 static Aw.RemoteLink.Core.LinkRules.KeptPause(int attempt) -> System.TimeSpan
+Aw.RemoteLink.Core.LinkEnvironment.RandomInt.get -> System.Func<int, int, int>?
+Aw.RemoteLink.Core.LinkEnvironment.RandomInt.init -> void

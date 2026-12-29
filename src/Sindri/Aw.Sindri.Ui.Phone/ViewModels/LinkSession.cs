@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Platform;
@@ -23,7 +24,7 @@ internal sealed partial class LinkSession
     /// <param name="ports">The head's ports.</param>
     internal LinkSession(PhonePorts ports)
     {
-        _links = new ComputerLinks(ports.Link, new LinkEnvironment(new LinkRelay { Listener = OnLink, Before = OnStep }, ports.Clock, ports.DeviceName) { KeepTrying = ports.KeepTrying });
+        _links = new ComputerLinks(ports.Link, new LinkEnvironment(new LinkRelay { Listener = OnLink, Before = OnStep }, ports.Clock, ports.DeviceName) { KeepTrying = ports.KeepTrying, RandomInt = RandomNumberGenerator.GetInt32 });
     }
 
     /// <summary>Gets or sets who is told that a computer's link moved.</summary>
@@ -213,7 +214,7 @@ internal sealed partial class LinkSession
         {
             // The person edited a computer whose old link still runs: close that one first.
             await Disconnect(computer.Id).ConfigureAwait(true);
-            if (_away)
+            if (IsAway)
             {
                 return;   // the app left while the old link closed: nothing new is dialled
             }

@@ -12,4 +12,7 @@ public sealed record LinkEnvironment(ILinkObserver Observer, TimeProvider Clock,
     /// 30 seconds (<see cref="LinkRules.KeptPause"/>) and each state says when the next try is. Only what a person has to change ends it.
     /// </summary>
     public bool KeepTrying { get; init; }
+
+    /// <summary>Gets a source of random integers in [min, max) used to shorten retry pauses. Null keeps the full pause.</summary>
+    public Func<int, int, int>? RandomInt { get; init; }
 }

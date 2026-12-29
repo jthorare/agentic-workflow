@@ -78,7 +78,7 @@ public sealed class StillAwayTests
         await Soon(tapped);
         await Soon(again);
 
-        Assert.Single(_rig.Transport.Commands, static c => string.Equals(c, SindriCommands.Start, StringComparison.Ordinal));
+        _ = Assert.Single(_rig.Transport.Commands, static c => string.Equals(c, SindriCommands.Start, StringComparison.Ordinal));
     });
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features.Answers;
 
@@ -22,7 +23,7 @@ public sealed class LinkRig
         Observer = new RecordingLinkObserver(clock);
         Typed = A.Computer().Build();
         Ports = new LinkPorts(Transport, Http, Secrets, Keys, new SindriAnswerParser());
-        Links = new ComputerLinks(Ports, new LinkEnvironment(Observer, clock, deviceName, reconnectTries) { KeepTrying = keepTrying });
+        Links = new ComputerLinks(Ports, new LinkEnvironment(Observer, clock, deviceName, reconnectTries) { KeepTrying = keepTrying, RandomInt = RandomNumberGenerator.GetInt32 });
     }
 
     /// <summary>Gets the fake computer.</summary>

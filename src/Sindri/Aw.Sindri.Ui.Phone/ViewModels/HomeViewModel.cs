@@ -26,35 +26,31 @@ internal sealed class HomeViewModel : ObservableObject
         _live = live?.Invoke(ReadAll);
         foreach (var page in Pages)
         {
-            // The badge counts what the tab holds; it asks Sindri nothing of its own.
-            page.Model.PropertyChanged += (_, e) =>
-            {
-                if (string.Equals(e.PropertyName, nameof(IPhoneTab.Badge), StringComparison.Ordinal))
-                {
-                    OnChanged(nameof(Tabs));
-                }
-
-                if (string.Equals(e.PropertyName, nameof(IPhoneTab.Tools), StringComparison.Ordinal))
-                {
-                    OnChanged(nameof(HasTools));
-                }
-            };
+            WatchPage(page);
         }
 
         Tab = Pages.Count > 0 ? Pages[0].Label : string.Empty;
         (Computer, OpenComputers, CloseSheet) = (computer, new PhoneCommand(computers), new PhoneCommand(() => Sheet = null));
-        Retry = new PhoneCommand(() =>
-        {
-            // why: a link that is being made again has its own loop; a second call beside it would be refused, so it is told to try now
-            if (CanRetry)
-            {
-                return retry();
-            }
-
-            return _banner.OffersStart ? _banner.Start() : _banner.TryNow();
-        });
+        Retry = new PhoneCommand(() => RunRetry(retry));
         Retry.CanExecuteChanged += (_, _) => Redraw();
     }
+
+    private void WatchPage(PhonePage page) => page.Model.PropertyChanged += (_, e) =>
+    {
+        // The badge counts what the tab holds; it asks Sindri nothing of its own.
+        if (string.Equals(e.PropertyName, nameof(IPhoneTab.Badge), StringComparison.Ordinal))
+        {
+            OnChanged(nameof(Tabs));
+        }
+
+        if (string.Equals(e.PropertyName, nameof(IPhoneTab.Tools), StringComparison.Ordinal))
+        {
+            OnChanged(nameof(HasTools));
+        }
+    };
+
+    // why: a link that is being made again has its own loop; a second call beside it would be refused, so it is told to try now
+    private Task RunRetry(Func<Task> retry) => CanRetry ? retry() : _banner.OffersStart ? _banner.Start() : _banner.TryNow();
 
     // One of the tabs comes up as the tab it is; any other page lies over them.
     private void Open(PhonePage page)

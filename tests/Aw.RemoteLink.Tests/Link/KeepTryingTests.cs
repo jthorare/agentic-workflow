@@ -129,29 +129,33 @@ public sealed class KeepTryingTests
 
     private static void Arrange(FakeComputer machine, LinkFailure met)
     {
-        switch (met)
+        if (met == LinkFailure.Unreachable)
         {
-            case LinkFailure.Unreachable:
-                machine.Reachable = false;
-                break;
-            case LinkFailure.SindriNotRunning:
-                machine.SindriRunning = false;
-                break;
-            case LinkFailure.ForwardingRefused:
-                machine.RefuseForward = true;
-                break;
-            case LinkFailure.KeyRejected:
-                machine.AuthorizedKeys = string.Empty;
-                break;
-            case LinkFailure.HostKeyChanged:
-                machine.HostKey = new HostKeyOffer("ssh-ed25519", "SHA256other", 256);
-                break;
-            case LinkFailure.RemoteOff:
-                machine.RemoteEnabled = false;
-                break;
-            default:
-                machine.SindriInstalled = false;
-                break;
+            machine.Reachable = false;
+        }
+        else if (met == LinkFailure.SindriNotRunning)
+        {
+            machine.SindriRunning = false;
+        }
+        else if (met == LinkFailure.ForwardingRefused)
+        {
+            machine.RefuseForward = true;
+        }
+        else if (met == LinkFailure.KeyRejected)
+        {
+            machine.AuthorizedKeys = string.Empty;
+        }
+        else if (met == LinkFailure.HostKeyChanged)
+        {
+            machine.HostKey = new HostKeyOffer("ssh-ed25519", "SHA256other", 256);
+        }
+        else if (met == LinkFailure.RemoteOff)
+        {
+            machine.RemoteEnabled = false;
+        }
+        else
+        {
+            machine.SindriInstalled = false;
         }
     }
 }

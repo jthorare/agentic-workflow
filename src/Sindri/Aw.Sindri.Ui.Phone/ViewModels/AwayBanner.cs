@@ -171,7 +171,13 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         {
             // why: the wait ends where the shown number changes
             var part = TimeSpan.FromTicks(left.Ticks % TimeSpan.TicksPerSecond);
-            await Task.Delay(part > TimeSpan.Zero ? part : TimeSpan.FromSeconds(1), _clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            var delay = part > TimeSpan.Zero ? part : TimeSpan.FromSeconds(1);
+            if (delay < TimeSpan.FromMilliseconds(1))
+            {
+                delay = TimeSpan.FromMilliseconds(1);
+            }
+
+            await Task.Delay(delay, _clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
             if (!ended.IsCancellationRequested)
             {
                 Long?.Invoke();
