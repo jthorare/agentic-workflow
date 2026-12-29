@@ -53,6 +53,9 @@ internal sealed class FirstThenRest : Panel
     /// <summary>Gets or sets a value indicating whether the first part stands under the second while both fit.</summary>
     public bool FirstBelow { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether a screen reader reads the first part where it stands, and not always first.</summary>
+    public bool ReadsAsSeen { get; set; }
+
     /// <summary>Gets or sets the height of the screen's part that shows the page; <see cref="PageScroll"/> sets it.</summary>
     internal double PageHeight
     {
