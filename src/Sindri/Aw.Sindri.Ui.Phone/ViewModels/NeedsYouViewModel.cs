@@ -21,10 +21,6 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
     private int _generation;
-    private bool _on;
-    private DateTimeOffset? _readWhen;
-    private int _losses;
-    private int _readAt = -1;
 
     internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock)
     {
@@ -55,12 +51,9 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         private set
         {
             Set(ref field, value);
-            OnChanged(nameof(IsEmpty));
+            Claim();
         }
     }
-
-    /// <summary>Gets a value indicating whether the tab is on, Sindri was read since the link was last lost, and nothing waits.</summary>
-    public bool IsEmpty => !IsLoading && _on && _readAt == _losses && Cards.Count == 0;
 
     /// <summary>Gets why the last read failed, or null.</summary>
     public string? Problem
@@ -69,12 +62,9 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         private set
         {
             Set(ref field, value);
-            Date();
+            Claim();
         }
     }
-
-    /// <summary>Gets the line that says from when the list is, after a lost link or a failed read; else null.</summary>
-    public string? Old { get; private set => Set(ref field, value); }
 
     /// <summary>Gets why the last answer didn't count.</summary>
     public TapNote Refused { get; } = new();
@@ -104,15 +94,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
             Hold(Hands.Any);
         }
 
-        OnChanged(nameof(IsEmpty));
-    }
-
-    /// <inheritdoc />
-    void IPhoneTab.LinkLost()
-    {
-        _losses++;
-        Date();
-        OnChanged(nameof(IsEmpty));
+        Claim();
     }
 
     /// <summary>A person touches a card or types in one, or is done.</summary>
@@ -121,7 +103,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     {
         _list.Hold(on);
         Panes.Update();
-        OnChanged(nameof(IsEmpty));
+        Claim();
     }
 
     /// <summary>Reads what waits.</summary>
@@ -148,20 +130,17 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
 
         var open = decisions.Value.Decisions.ToDictionary(static d => d.Id, StringComparer.Ordinal);
         WasRead = true;
-        (_readAt, _readWhen) = (losses, _clock.GetUtcNow());
+        (_readAfter, _lastRead) = (losses, _clock.GetUtcNow());
         Head = rows.Value.AsOf.Cursor;
-        Problem = null;
         var previous = _questions;
         _questions = new(StringComparer.Ordinal);
         _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))]);
         Unseat(rows.Value.Rows);
         Panes.Update();
-        OnChanged(nameof(IsEmpty));
+        Problem = null;   // why: after the cards are in, or an empty list would be claimed for a moment
+        Claim();
         OnChanged(nameof(Badge));
     }
-
-    // why: a read that a loss cut still shows what was there before it
-    private void Date() => Old = (_readAt != _losses || Problem is not null) && _readWhen is { } at ? CardLabels.LastRead(_clock, at) : null;
 
     // The one note of a row, for every card that row has had.
     private TapNote Why(string row)

@@ -44,14 +44,17 @@ internal sealed partial class PhoneScreens
         var line = saved is null ? NotHere(install) : PhoneLabels.TapOverPage(saved.Computer);
         if (_opened is ComputerFormViewModel form)
         {
+            // why: emptied first, so that the card comes anew and scrolls into view again
+            form.TapLine = string.Empty;
             form.TapLine = line;
         }
         else if (_opened is RemoveComputerViewModel removal)
         {
+            removal.TapLine = string.Empty;
             removal.TapLine = line;
         }
 
-        Voice.Say(line, urgent: false);
+        SayUnlocked(line);
         return true;
     }
 
@@ -159,6 +162,15 @@ internal sealed partial class PhoneScreens
     {
         ShowComputers();
         _computers.TapLine = line;
-        Voice.Say(line, urgent: false);
+        SayUnlocked(line);
+    }
+
+    // why: the line can end after the app left or locked, and it names a computer
+    private void SayUnlocked(string line)
+    {
+        if (InFront())
+        {
+            Voice.Say(line, urgent: false);
+        }
     }
 }
