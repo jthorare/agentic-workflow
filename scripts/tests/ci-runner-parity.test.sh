@@ -126,13 +126,18 @@ scan "BSD touch has no -d 'N seconds ago' (meta-hooks: out of range or illegal t
 # fixture is run by suites the list does not hold. It sees a block on one line in single quotes whose last command is one letter.
 SED_BLOCK="sed .*'(\\$|[^']*([]/0-9!]|[^\"']\\$))\\{ *[^}']*[dpqDPxhHgGn=]\\}"
 sed_label="BSD sed refuses a command right before } (sindri-ui-fixture 'projects': extra characters at the end of p command)"
-if grep -qE "$SED_BLOCK" <<< "sed -n '/^a:/,/^[^ ]/{/^ /p}' f" && grep -qE "$SED_BLOCK" <<< "sed '\${d}' f" &&
-  ! grep -qE "$SED_BLOCK" <<< "sed -n '/^a:/,/^[^ ]/{/^ /p;}' f" && ! grep -qE "$SED_BLOCK" <<< "sed 's/^/  /' \"\${TMPDIR:-/tmp}/x.diff}\""; then
+# A `{word}` that an s command looks for is text, not a block (`s/{branch}/x/`), so it is masked before the rule reads
+# the line. The `s` starts the script or follows a `;` or a space: in the address `/hosts/{p}` it does neither.
+sed_blocks() { sed "s#\\([';[:space:]]\\)s/{[A-Za-z0-9_]*}#\\1s/WORD#g" | grep -E "$SED_BLOCK"; }
+if sed_blocks > /dev/null <<< "sed -n '/^a:/,/^[^ ]/{/^ /p}' f" && sed_blocks > /dev/null <<< "sed '\${d}' f" &&
+  sed_blocks > /dev/null <<< "sed -n '/^hosts/{p}' f" && sed_blocks > /dev/null <<< "sed 's/{a}/b/;/x/{p}' f" &&
+  ! sed_blocks > /dev/null <<< "sed -n '/^a:/,/^[^ ]/{/^ /p;}' f" && ! sed_blocks > /dev/null <<< "sed 's/^/  /' \"\${TMPDIR:-/tmp}/x.diff}\"" &&
+  ! sed_blocks > /dev/null <<< "sed -e 's/{branch}/feat\\/x/g' -e 's/{base}/main/g'"; then
   ok "the rule for sed blocks tells a bad one from a good one"
 else
   bad "the rule for sed blocks tells a bad one from a good one"
 fi
-hits="$(cd "$ROOT" && git ls-files -- '*.sh' ':!scripts/tests/ci-runner-parity.test.sh' | tr '\n' '\0' | xargs -0 grep -nE "$SED_BLOCK" 2> /dev/null)"
+hits="$(cd "$ROOT" && git ls-files -- '*.sh' ':!scripts/tests/ci-runner-parity.test.sh' | tr '\n' '\0' | xargs -0 grep -nE "$SED_BLOCK" 2> /dev/null | sed_blocks)"
 if [ -n "$hits" ]; then bad "$sed_label"; printf '%s\n' "$hits" | sed 's/^/      | /'; else ok "$sed_label"; fi
 
 # Part 2: sed, touch and find that refuse the GNU-only forms, first on PATH for the quick suites.

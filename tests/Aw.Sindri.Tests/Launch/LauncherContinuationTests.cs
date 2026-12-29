@@ -57,6 +57,24 @@ public sealed class LauncherContinuationTests : IDisposable
         Assert.Contains("process 42 (claude)", await Refusal(_processes), StringComparison.Ordinal);
     }
 
+    // issue 7215: an agent whose folder can't be read may be the earlier one
+    [Fact]
+    public async Task An_agent_process_whose_folder_cannot_be_read_refuses()
+    {
+        _ = _processes.With(new ProcessEntry(43, 1, "claude", 0, 1));
+
+        Assert.Equal("process 43 (claude) is an agent whose folder can't be read, so it may still work in the step's worktree", await Refusal(_processes));
+    }
+
+    // why: on Linux the folders of many processes can't be read, so only an agent's counts
+    [Fact]
+    public async Task Another_process_whose_folder_cannot_be_read_is_accepted()
+    {
+        _ = _processes.With(new ProcessEntry(44, 1, "sshd", 0, 1));
+
+        Assert.Null(await Refusal(_processes));
+    }
+
     [Fact]
     public async Task Without_a_process_table_it_refuses() => Assert.NotNull(await Refusal(processes: null));
 
