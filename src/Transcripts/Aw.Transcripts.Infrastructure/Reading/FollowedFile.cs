@@ -10,7 +10,7 @@ namespace Aw.Transcripts.Infrastructure.Reading;
 /// <param name="file">The file.</param>
 /// <param name="reader">Makes the provider's line reader.</param>
 /// <param name="windows">The most windows to search for a message before what is held, when that has none.</param>
-internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader reader, int windows = 16)
+internal sealed class FollowedFile(TranscriptFile file, TranscriptFileReader reader, int windows = 16) : IFollowed
 {
     private const int Tail = 4 * 1024 * 1024;
     private const int MostHeld = 16 * 1024 * 1024;
