@@ -38,8 +38,6 @@ public sealed class ScreenTests
         ["duo-open-upright"] = new(585, 951),
     };
 
-    public static TheoryData<string> Names => [.. PhoneFixtures.Names];
-
     public static MatrixTheoryData<string, string> Screens => new(PhoneFixtures.Names, _poses.Keys);
 
     [Theory]
@@ -48,6 +46,14 @@ public sealed class ScreenTests
     {
         var window = Open(name, pose);
         Check(window);
+        AssertClosedTitles(window, pose, text: 1);
+        if (string.Equals(pose, "duo-open", StringComparison.Ordinal))
+        {
+            // an open Duo shows a column, and only home takes the whole width
+            var screen = window.GetVisualDescendants().OfType<UserControl>().Single(static c => c.FindAncestorOfType<UserControl>() is PhoneView);
+            Assert.Equal(screen is HomeView ? _poses[pose].Width : Column, screen.Bounds.Width);
+        }
+
         Settle();
         FrameFile.Save(window, $"phone-{pose}-{name}");
         window.Close();
@@ -64,6 +70,7 @@ public sealed class ScreenTests
         {
             var window = Open(name, pose);
             Check(window);
+            AssertClosedTitles(window, pose, text: 1.5);
             Settle();
             FrameFile.Save(window, $"phone-large-{pose}-{name}");
             window.Close();
@@ -135,16 +142,6 @@ public sealed class ScreenTests
         window.Close();
     });
 
-    [Theory]
-    [MemberData(nameof(Names))]
-    public Task An_open_duo_shows_a_column_and_only_home_takes_the_whole_width(string name) => OnUi(() =>
-    {
-        var window = Open(name, "duo-open");
-        var screen = window.GetVisualDescendants().OfType<UserControl>().Single(static c => c.FindAncestorOfType<UserControl>() is PhoneView);
-        Assert.Equal(screen is HomeView ? _poses["duo-open"].Width : Column, screen.Bounds.Width);
-        window.Close();
-    });
-
     [Fact]
     public Task The_safe_area_is_kept_clear_once_by_this_view_and_not_by_avalonia_too() => OnUi(static () =>
         Assert.False(TopLevel.GetAutoSafeAreaPadding(new PhoneView())));
@@ -212,6 +209,14 @@ public sealed class ScreenTests
         AssertAbove(next, window, Left);
         window.Close();
     });
+
+    private static void AssertClosedTitles(Window window, string pose, double text)
+    {
+        if (string.Equals(pose, "duo-closed", StringComparison.Ordinal))
+        {
+            MateLargestTextTests.AssertTitles(window, text);
+        }
+    }
 
     private static Color? Colour(IBrush? brush) => (brush as ISolidColorBrush)?.Color;
 

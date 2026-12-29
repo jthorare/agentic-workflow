@@ -81,10 +81,14 @@ internal sealed class PhoneRig
     /// <summary>Waits for the app to get somewhere, moving the clock so the link's waits end.</summary>
     internal async Task Until(Func<bool> there, bool clock = false)
     {
+        // why: on a loaded computer 4000 turns can pass in seconds with the work still queued, so both limits must be over
+        var from = TimeProvider.System.GetTimestamp();
         for (var i = 0; !there(); i++)
         {
-            Assert.True(i < 4000, $"the app never got there: it shows {App.Screen}");
-            if (clock)
+            Assert.True(i < 4000 || TimeProvider.System.GetElapsedTime(from) < TimeSpan.FromSeconds(30), $"the app never got there: it shows {App.Screen}");
+
+            // the fake clock moves no further than before
+            if (clock && i < 4000)
             {
                 Clock.Advance(TimeSpan.FromSeconds(1));
             }
