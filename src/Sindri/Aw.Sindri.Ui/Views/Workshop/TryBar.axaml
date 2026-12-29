@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ws="using:Aw.Sindri.Ui.ViewModels.Workshop"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
+             x:Class="Aw.Sindri.Ui.Views.Workshop.TryBar"
+             x:DataType="ws:TryItViewModel">
+  <!-- Which card is tried, with the way back and Stop (issue 7050). -->
+  <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.SM}">
+    <Button x:Name="TryBackButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.TryBack}" Click="OnBack" AutomationProperties.Name="{x:Static vm:Labels.TryBack}" />
+    <TextBlock Grid.Column="1" x:Name="TryCardTitle" Classes="body" Text="{Binding CardTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding CardTitle}" />
+    <TextBlock Grid.Column="2" Classes="caption muted" Text="{Binding Heading}" IsVisible="{Binding IsLive}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Heading}" />
+    <Button x:Name="TryStopButton" Grid.Column="3" Classes="plain" Margin="0" Content="{x:Static vm:Labels.TryStop}" Click="OnStop" IsVisible="{Binding IsLive}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryStop}" />
+  </Grid>
+</UserControl>

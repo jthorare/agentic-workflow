@@ -32,6 +32,17 @@ internal sealed partial class WorkshopPage : UserControl
     }
 
     /// <inheritdoc />
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None } && Page?.TryIt is { IsOpen: true } trying)
+        {
+            e.Handled = true;
+            trying.Back();
+        }
+    }
+
+    /// <inheritdoc />
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
