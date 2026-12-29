@@ -10,7 +10,7 @@ check() {
   fi
 }
 
-REPO="$(mktemp -d)"; OUTSIDE="$(mktemp -d)"
+REPO="$(mktemp -d)" && OUTSIDE="$(mktemp -d)" || exit 1
 trap 'find "$REPO" "$OUTSIDE" -delete 2> /dev/null' EXIT
 git -C "$REPO" init -q
 png() { printf '\211PNG\r\n\032\n' > "$1"; }

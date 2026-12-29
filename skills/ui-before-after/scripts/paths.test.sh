@@ -16,7 +16,7 @@ fail() { echo "FAIL: $1"; FAILURES=$((FAILURES + 1)); }
 # A checkout named by its remote: acme/widgets -> slug acme-widgets.
 make_checkout() {
   local dir
-  dir=$(mktemp -d)
+  dir=$(mktemp -d) || { kill $$; exit 1; }
   git -C "$dir" init -q
   git -C "$dir" remote add origin https://github.com/acme/widgets.git
   echo "$dir"
@@ -30,7 +30,7 @@ run_in() { # run_in <shell> <dir> <function>
 test_defaults_follow_the_checkout_slug_in_bash_and_zsh() {
   local dir sh got want
   dir=$(make_checkout)
-  STATE=$(mktemp -d)
+  STATE=$(mktemp -d) || exit 1
   want="$STATE/acme-widgets/ui-before-after"
   for sh in bash zsh; do
     command -v "$sh" >/dev/null 2>&1 || continue
@@ -46,7 +46,7 @@ test_defaults_follow_the_checkout_slug_in_bash_and_zsh() {
 test_env_overrides_win() {
   local dir got
   dir=$(make_checkout)
-  STATE=$(mktemp -d)
+  STATE=$(mktemp -d) || exit 1
   got=$(cd "$dir" && UI_BEFORE_AFTER_OUT_ROOT=/x/out UI_BEFORE_AFTER_STATE_DIR=/x/state WEB_APP_ROOT=/x/app AW_STATE_DIR="$STATE" \
     bash -c ". '$PATHS'; ui_ba_out_root; ui_ba_state_dir; ui_ba_web_app_root" | tr '\n' ' ')
   [ "$got" = "/x/out /x/state /x/app " ] || fail "env overrides: got '$got'"

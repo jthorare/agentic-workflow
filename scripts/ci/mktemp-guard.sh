@@ -7,10 +7,11 @@
 #
 # Scanned: every tracked shell script and suite (*.sh, or a sh/bash first line) that names mktemp. Comment lines are skipped.
 #   1. cd or pushd straight into $(mktemp ...). Always a violation.
-#   2. X="$(cd "$V" && pwd)" where V came from an unchecked mktemp: the same fault in two lines.
+#   2. X="$(cd "$V" && pwd)", or `cd "$V"` as a statement of its own, where V came from an unchecked mktemp.
 #   3. rm -r or -f of "$V"/* where V came from an unchecked mktemp: an empty V deletes from /.
-# V is checked when its line has || or &&, a later line has [ -n "$V" ] ||, [ -d "$V" ] || or ${V:?, or `set -e` stands at the
-# start of a line above it. Not reported: `rm -rf "$V"` or "$V"/name with an empty V, which remove nothing of yours.
+# V is checked when its line has || (not `|| true`) or &&, or starts `if !`; when a later line has [ -n "$V" ] ||,
+# [ -d "$V" ] ||, [ -z "$V" ] with exit or return (or in an `if`) or ${V:?; or under `set -e` (also `#!... -e`).
+# `local V=$(mktemp)` hides the status: only a later check of V counts. Not reported: `rm -rf "$V"` or "$V"/name with an empty V, which remove nothing of yours.
 # Usage: scripts/ci/mktemp-guard.sh [--root DIR]   prints file:line: text for each violation; exit 0 clean, 1 violations, 2 usage.
 set -uo pipefail
 
@@ -60,26 +61,37 @@ out="$(tr '\n' '\0' <<< "$files" | xargs -0 awk '
     }
     return 0
   }
-  FNR == 1 { split("", unchecked); errexit = 0 }
+  FNR == 1 { split("", unchecked); errexit = /^#!.*sh[ \t]+-[a-zA-Z]*e/ }
   /^[ \t]*#/ { next }
   /^set -[a-zA-Z]*e/ || /^set -o errexit/ { errexit = 1 }
   {
-    t = $0; gsub(/["{}]/, "", t); gsub(/ -P | -- /, " ", t)
-    bad = (t ~ /(^|[^A-Za-z0-9_.-])(cd|pushd)[ \t]+(\$\(|`)[ \t]*(command[ \t]+)?mktemp/)
-    for (v in unchecked) {
-      if (index(t, "=$(cd $" v " && pwd") || index(t, "=$(cd $" v "; pwd") || index(t, "=$(cd $" v " 2>/dev/null && pwd")) bad = 1
-      if (t ~ /(^|[^A-Za-z0-9_])rm[ \t]+-[a-zA-Z]*[rf]/ && all(t, "$" v "/*")) bad = 1
-      if ((word(t, "[ -n $" v) || word(t, "[ -d $" v)) && index($0, "||") || index($0, "${" v ":?")) delete unchecked[v]
-    }
-    if (bad) report()
+    t = $0; gsub(/["{}]/, "", t); gsub(/ -P | -- /, " ", t); gsub(/ 2> *\/dev\/null/, "", t)
+    # The assignments first: a use may stand on the same line.
     rest = $0
     while (match(rest, /[A-Za-z_][A-Za-z0-9_]*="?(\$\(|`)[ \t]*(command[ \t]+)?mktemp/)) {
       name = substr(rest, RSTART, RLENGTH); sub(/=.*/, "", name)
-      rest = substr(rest, RSTART + RLENGTH)
+      before = substr(rest, 1, RSTART - 1); rest = substr(rest, RSTART + RLENGTH)
       tail = rest; sub(/;.*/, "", tail)
-      if (errexit || index(tail, "||") || index(tail, "&&")) delete unchecked[name]
+      ignored = gsub(/\|\|[ \t]*(true|:)/, "", tail)
+      hidden = (before ~ /(local|export|declare|readonly|typeset)[ \t][^;&|]*$/)
+      tested = (before ~ /(^|[ \t;])if[ \t]+![ \t]+$/)
+      if (!hidden && (tested || index(tail, "||") || index(tail, "&&") || (errexit && !ignored))) delete unchecked[name]
       else unchecked[name] = 1
     }
+    bad = (t ~ /(^|[^A-Za-z0-9_.-])(cd|pushd)[ \t]+(\$\(|`)[ \t]*(command[ \t]+)?mktemp/)
+    for (v in unchecked) {
+      at = 0
+      if (word(t, "[ -n $" v) || word(t, "[ -d $" v)) { if (index($0, "||")) at = index(t, " $" v) }
+      else if (word(t, "[ -z $" v) && ($0 ~ /^[ \t]*if[ \t]/ || index($0, "&&") && $0 ~ /(exit|return)/)) at = index(t, " $" v)
+      if (index($0, "${" v ":?")) at = 1
+      use = index(t, "=$(cd $" v " && pwd") + index(t, "=$(cd $" v "; pwd")
+      if (!use && match(t, "(^|;)[ \t]*(cd|pushd)[ \t]+\\$" v "[ \t]*($|;|\\|\\|)")) use = RSTART
+      # A check further left on the line comes first.
+      if (use && !(at && at < use)) bad = 1
+      if (t ~ /(^|[^A-Za-z0-9_])rm[ \t]+-[a-zA-Z]*[rf]/ && all(t, "$" v "/*")) bad = 1
+      if (at) delete unchecked[v]
+    }
+    if (bad) report()
   }
 ')" || { echo "mktemp-guard: the scan failed" >&2; exit 2; }
 [ -z "$out" ] && exit 0

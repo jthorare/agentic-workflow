@@ -5,7 +5,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STUB_DIR="$ROOT/evals/stubs/bin"
 REAL_GIT="$(command -v git)"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" && [ -n "$TMP" ] || exit 1
 trap 'rm -r "$TMP"' EXIT
 export HOME="$TMP/home"; mkdir -p "$HOME"
 export GIT_CONFIG_GLOBAL="$TMP/gitconfig"
@@ -114,7 +114,7 @@ out="$(cd "$FIX" && export AW_GIT_MODE=readonly PATH="$STUB_DIR:$PATH" && . "$RO
 # verify-desktop called git directly and every case in them errored before the agent started).
 while IFS= read -r f; do
   rel="${f#"$ROOT"/}"
-  ws="$(mktemp -d "$TMP/ws.XXXXXX")"
+  ws="$(mktemp -d "$TMP/ws.XXXXXX")" || exit 1
   out="$(cd "$ws" && AW_GIT_MODE=readonly PATH="$STUB_DIR:$PATH" bash "$f" 2>&1)"; rc=$?
   [ "$rc" = 0 ] && ok "$rel scaffolds under the readonly stub" || bad "$rel under the readonly stub: rc=$rc $(printf '%s' "$out" | tail -1)"
 done < <(find "$ROOT/evals" -name fixture.sh -type f | sort)

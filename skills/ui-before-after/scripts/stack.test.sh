@@ -8,7 +8,7 @@ mktemp() { local p; p="$(command mktemp "$@")" || return; printf '%s\n' "$p" >>"
 __aw_tmp_clean() { local rc=$? p; while IFS= read -r p; do [ -z "$p" ] || { chmod -R u+rwX "$p" 2>/dev/null || true; rm -rf "$p" || true; }; done <"$__aw_tmp_reg"; rm -f "$__aw_tmp_reg"; exit "$rc"; }
 trap __aw_tmp_clean EXIT
 # Its own HOME and no caller's state dir, so a run by hand writes nothing into the real ones (#6143).
-HOME="$(mktemp -d)"; export HOME; unset AW_STATE_DIR
+HOME="$(mktemp -d)" || exit 1; export HOME; unset AW_STATE_DIR
 
 STACK="$(cd "$(dirname "$0")" && pwd)/stack.sh"
 FAILURES=0
@@ -63,7 +63,7 @@ trap 'rc=$?; release_port_lock "$PORT_LOCKS/$PORT"; rmdir "$PORT_LOCKS" 2>/dev/n
 
 # stack.sh starts Storybook with `bun run dev`. The CI runner has no bun, so a stub runs the stub worktree's
 # package.json script with sh; any other bun command fails loudly.
-STUB_BIN=$(mktemp -d)
+STUB_BIN=$(mktemp -d) || exit 1
 cat >"$STUB_BIN/bun" <<'EOF'
 #!/usr/bin/env bash
 if [ "${1:-}" = run ] && [ -n "${2:-}" ]; then
@@ -82,7 +82,7 @@ fail() {
 
 make_stub_worktree() {
   local dir web_port="${1:-$PORT}"
-  dir=$(mktemp -d)
+  dir=$(mktemp -d) || { kill $$; exit 1; }
   git -C "$dir" init -q
   mkdir -p "$dir/scripts"
   cat >"$dir/scripts/worktree.sh" <<EOF

@@ -21,7 +21,7 @@ fail() {
 # <stack|run>-exit-<worktree or side> makes that call exit with the file's number.
 make_fixture() {
   local dir
-  dir=$(mktemp -d)
+  dir=$(mktemp -d) || { kill $$; exit 1; }
   mkdir -p "$dir/bin" "$dir/state" "$dir/pr-worktree" "$dir/main-repo"
   for repo in main-repo pr-worktree; do
     mkdir -p "$dir/$repo/scripts"

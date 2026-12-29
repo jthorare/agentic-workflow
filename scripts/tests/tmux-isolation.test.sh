@@ -102,7 +102,7 @@ check "a comment behind a command that names kill-server is skipped" "$(at scrip
 check "a line that both rules hit is reported once" "$(at scripts/tests/a.test.sh 'tmux kill-server')" "1:1"
 check "a comment that names kill-server is skipped" "$(at scripts/a.sh '# never tmux kill-server here')" "0:0"
 # an ignored nested directory is not scanned inside a git checkout; outside one, .claude/worktrees is skipped
-G="$(mktemp -d)"; N="$(mktemp -d)"; trap 'rm -rf "$W" "$G" "$N"' EXIT
+G="$(mktemp -d)" && N="$(mktemp -d)" || exit 1; trap 'rm -rf "$W" "$G" "$N"' EXIT
 git -C "$G" init -q 2> /dev/null && mkdir -p "$G/scripts/tests" "$G/other/scripts/tests" && printf 'other/\n' > "$G/.gitignore" \
   && printf 'tmux ls\n' > "$G/other/scripts/tests/bad.test.sh" && printf 'echo ok\n' > "$G/scripts/tests/good.test.sh"
 check "a nested ignored directory with a bad tmux line is not flagged (git)" "$(bash "$CHECK" --root "$G" > /dev/null 2>&1; echo $?)" "0"

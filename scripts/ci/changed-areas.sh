@@ -56,6 +56,9 @@ classify_changes() {
         dotnet=true ;;
     esac
     case "$file" in
+      src/*/aot-smoke/run.sh) bash=true ;;  # scripts/ci/mktemp-guard.sh scans them, from its test in the bash job
+    esac
+    case "$file" in
       # scripts/ci/lane-budgets.mjs groups test projects by deps.yaml package; check-deps and check-rules read it too
       deps.yaml) dotnet=true; bash=true ;;
       # lane-budgets.mjs reads deps.yaml through this parser (scripts/* already runs the bash tests)

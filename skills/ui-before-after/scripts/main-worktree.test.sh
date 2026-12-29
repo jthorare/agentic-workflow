@@ -88,7 +88,7 @@ take_lease() {
 
 make_repo() {
   local root origin repo
-  root=$(mktemp -d)
+  root=$(mktemp -d) || { kill $$; exit 1; }
   origin="$root/origin.git"
   repo="$root/repo"
   git init -q --bare -b main "$origin"
@@ -101,7 +101,8 @@ make_repo() {
 
 push_commit() {
   local upstream
-  upstream=$(mktemp -d)/clone
+  upstream=$(mktemp -d) || exit 1
+  upstream=$upstream/clone
   git clone -q "$(git -C "$1" remote get-url origin)" "$upstream"
   git -C "$upstream" commit -q --allow-empty -m second
   git -C "$upstream" push -q origin main
@@ -167,7 +168,8 @@ test_refreshes_over_a_lockfile_the_install_rewrote() {
   local repo path upstream
   repo=$(make_repo)
   path="$(dirname "$repo")/wt/proof-main"
-  upstream=$(mktemp -d)/clone
+  upstream=$(mktemp -d) || exit 1
+  upstream=$upstream/clone
   git clone -q "$(git -C "$repo" remote get-url origin)" "$upstream"
   echo one >"$upstream/bun.lock"
   git -C "$upstream" add bun.lock
