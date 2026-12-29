@@ -100,7 +100,9 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         return say && first ? (words!, urgent) : null;
     }
 
-    private static string? Shows(TextBlock text) => text.IsEffectivelyVisible && text.Text is { Length: > 0 } shown ? shown : null;
+    // why: a text stays noted after its mark is taken off, as a line that said a fault and no longer does
+    private static string? Shows(TextBlock text) =>
+        text.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off && text.Text is { Length: > 0 } shown ? shown : null;
 
     // why: an error that comes while its page opens must not be lost; no layout may follow, so it is looked at again
     private bool IsKeptBack(Mark mark, string? words, string? row, bool urgent, bool opening)
