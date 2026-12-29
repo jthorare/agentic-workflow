@@ -101,7 +101,7 @@
             <Button Classes="phone small" Content="Not yet" Command="{Binding Talk.KeepWaiting}" />
             <Button Classes="phone small danger" Content="Yes, release" Command="{Binding Talk.Release}" IsVisible="{Binding Talk.ReleaseTap.ShowsButton, FallbackValue=True}" />
             <!-- In the button's place until the computer answers. -->
-            <TextBlock Classes="phone-caption" MinHeight="44" Text="{Binding Talk.ReleaseTap.Doing}" TextWrapping="Wrap" IsVisible="{Binding Talk.ReleaseTap.Doing, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Classes="phone-caption" MinHeight="44" Text="{Binding Talk.ReleaseTap.Doing}" TextWrapping="Wrap" IsVisible="{Binding Talk.ReleaseTap.Doing, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" v:InViewWhen.Stamp="{Binding Talk.ReleaseTap.Stamp, FallbackValue=0}" />
           </StackPanel>
         </Panel>
         <!-- Under "Take back" and "Release": the button under the finger stays where it is. -->
