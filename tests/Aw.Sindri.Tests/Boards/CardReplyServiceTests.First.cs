@@ -4,6 +4,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
@@ -12,12 +13,15 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Usage;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Launching;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
@@ -763,6 +767,15 @@ public sealed partial class CardReplyServiceTests
 
         public CardWakeDelivery Delivery { get; private set; } = null!;
 
+        /// <summary>What the transcripts say, by the agent's session id.</summary>
+        public Dictionary<string, AgentConversation> Said { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>What each agent has spent today.</summary>
+        public FixedLaunchSpend Spend { get; } = new();
+
+        /// <summary>The figures of what is left of each agent.</summary>
+        public List<ProviderUsageLimit> Left { get; } = [];
+
         public CardSeatChoices Seats { get; private set; } = null!;
 
         public FakeTranscripts Transcripts { get; } = new();
@@ -845,6 +858,19 @@ public sealed partial class CardReplyServiceTests
 
         private static FakeRepoScanTree Tree() => new FakeRepoScanTree().Checkout("/src/app", "git@github.com:acme/app.git").Checkout("/src/web", "git@github.com:acme/web.git");
 
+        private CardAgentSwitch Swap(CardFirstLook look, CardFirstAgent first, CardAgentProof proof, CardWakeTurns turns)
+        {
+            var rest = new CardAgentRest(proof, World.Wakes, World.Files, Snapshot, new CardWakeMessages(World.Wakes, turns), World.Terminals);
+            return new CardAgentSwitch(
+                new CardSwitchSeat(Views, World.Ledger, new CaughtUp(), new CardOwnAgents(Views, World.Ledger), proof, look, World.Wakes),
+                new CardSwitchStop(rest, World.Launcher, World.Files, Warnings),
+                new LaunchTakeovers(Views, new LedgerGraphLaunchRuns(World.LedgerReader, World.Slice.Events), World.Slice.Profiles, World.Folders),
+                first,
+                new CardHandoff(new Transcripts(Said), new OnTopic()));
+        }
+
+        private CardSwitchWarnings Warnings { get; } = new();
+
         public WakeCardAgentService Waker() => Parts().Waker;
 
         public CardLiveAgent Teller() => Parts().Live;
@@ -863,14 +889,14 @@ public sealed partial class CardReplyServiceTests
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var briefing = Briefing = new CardBriefing(Briefs, targets, World.Files, new CardBriefRecords(World.Ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), Cards, new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
-                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards)),
+                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening, briefing), Cards, World.Wakes, World.OldWith(proof));
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
             Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
             var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
-            var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
+            var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder, Swap(look, first, proof, turns));
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held),
                 new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), new PassThroughScrubber()), World.Ledger, slice.Events, slice.Held),
                 new CardColumnStarts(targets, starts, turns));
@@ -924,6 +950,38 @@ public sealed partial class CardReplyServiceTests
 
         var resumed = Assert.Single(await Requests(w), static r => r.Mode == LaunchMode.Resume);
         Assert.Equal(forMessage, resumed.ForMessage);
+    }
+
+    private sealed class Figure(ProviderUsageLimit limit) : IUsageLimitReader
+    {
+        public ProviderUsageLimit Read() => limit;
+    }
+
+    private sealed class Transcripts(Dictionary<string, AgentConversation> said) : IAgentConversations
+    {
+        public ValueTask<AgentConversation?> Read(string agentSession, AgentId? agent, CancellationToken cancellationToken) => ValueTask.FromResult(said.GetValueOrDefault(agentSession));
+    }
+
+    /// <summary>The views of these tests are always up to date.</summary>
+    private sealed class CaughtUp : IProjectorStatus
+    {
+        public ViewsStatus Current => throw new NotSupportedException();
+
+        public ValueTask<Result<Unit>> WaitFor(long sequence, TimeSpan limit, CancellationToken cancellationToken) => ValueTask.FromResult<Result<Unit>>(Unit.Value);
+    }
+
+    /// <summary>Each worktree is on the branch 'topic', which was pushed.</summary>
+    private sealed class OnTopic : IBranchTips
+    {
+        public ValueTask<string?> Tip(string checkout, string branch, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<string?> Current(string checkout, CancellationToken cancellationToken) => ValueTask.FromResult<string?>("topic");
+
+        public ValueTask<string?> Pushed(string checkout, string branch, CancellationToken cancellationToken) => ValueTask.FromResult(string.Equals(branch, "topic", StringComparison.Ordinal) ? new string('a', 40) : null);
+
+        public ValueTask<bool> Contains(string checkout, string tip, string ancestor, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<bool> OnRemoteBranch(string checkout, string sha, string branch, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class Reported(Dictionary<string, string> outputs) : ICardSkillOutputs
