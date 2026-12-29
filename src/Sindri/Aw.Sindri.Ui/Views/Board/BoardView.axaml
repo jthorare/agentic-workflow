@@ -379,13 +379,17 @@
                                   <TextBlock Classes="body-strong" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis">
                                     <Run Text="{Binding DisplayTitle}" />
                                     <Run Text=" " />
-                                    <Run Text="{Binding DisplayIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
+                                    <Run Text="{Binding CardIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
                                   </TextBlock>
-                                  <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
-                                          AutomationProperties.Name="{Binding OpenLinkText}" />
+                                  <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding HasCornerLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
+                                          ToolTip.Tip="{Binding CornerLinkText}" AutomationProperties.Name="{Binding CornerLinkText}" />
                                 </Grid>
 
-                                <TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" />
+                                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding ShowsPrLine}">
+                                  <Button Classes="accent-link" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Caption.Size}" Content="{Binding DisplayIssueTag}" Click="OnOpenIssue" IsVisible="{Binding ShowsCardIssueLink}"
+                                          MinHeight="0" Padding="0" Margin="0,0,8,0" ToolTip.Tip="{Binding OpenIssueName}" AutomationProperties.Name="{Binding OpenIssueName}" />
+                                  <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </Grid>
 
                                 <!-- Priority + Labels + Due + PR Chips -->
                                 <ItemsControl ItemsSource="{Binding Chips}">

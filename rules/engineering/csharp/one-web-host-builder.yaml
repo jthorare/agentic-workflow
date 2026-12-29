@@ -1,0 +1,20 @@
+schemaVersion: 1
+id: engineering.csharp.one-web-host-builder
+kind: engineering
+section: "4b.6"
+text: "Each package makes a web host's builder in one shared place (LoopbackBuilder.Create in Sindri, LoopbackBinding.CreateBuilder in a generated package): WebApplication.CreateBuilder, CreateSlimBuilder and Create are banned everywhere else."
+why: "Without options the builder takes the working directory as its content root and watches every folder below it: serve started in a home folder was stuck for minutes (issues 2930 and 7149)."
+select:
+  languages: [csharp]
+  paths: ["src/**"]
+checks:
+  - type: banned-symbols
+    id: "RS0030"
+    ref: "BannedSymbols.All.txt"
+    entries: ["M:Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder", "M:Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder(System.String[])", "M:Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder(Microsoft.AspNetCore.Builder.WebApplicationOptions)", "M:Microsoft.AspNetCore.Builder.WebApplication.CreateSlimBuilder", "M:Microsoft.AspNetCore.Builder.WebApplication.CreateSlimBuilder(System.String[])", "M:Microsoft.AspNetCore.Builder.WebApplication.CreateSlimBuilder(Microsoft.AspNetCore.Builder.WebApplicationOptions)", "M:Microsoft.AspNetCore.Builder.WebApplication.Create(System.String[])"]
+    status: active
+gap: closed
+source:
+  type: desk
+  ref: ".agents/rules/csharp.md"
+status: active

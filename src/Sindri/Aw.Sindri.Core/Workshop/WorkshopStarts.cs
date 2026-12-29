@@ -1,0 +1,33 @@
+using Aw.Kernel;
+
+namespace Aw.Sindri.Core.Workshop;
+
+/// <summary>Starts a checkout's app: it reads the file once, looks for a person's approval of what it read, and starts those same steps. It makes no difference who asks.</summary>
+/// <param name="files">Reads the repo's file.</param>
+/// <param name="approvals">What a person approved.</param>
+/// <param name="runner">Starts the steps.</param>
+public sealed class WorkshopStarts(IWorkshopFiles files, IWorkshopApprovals approvals, IWorkshopRunner runner)
+{
+    /// <summary>Starts the app and returns at once.</summary>
+    /// <param name="target">The checkout.</param>
+    /// <param name="cancellationToken">Cancels the reads before the start.</param>
+    /// <returns>The run, or why nothing was started.</returns>
+    public async ValueTask<Result<WorkshopRun>> Start(WorkshopTarget target, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var plan = await files.Read(target.Worktree, cancellationToken).ConfigureAwait(false);
+        if (plan.IsError)
+        {
+            return plan.Error;
+        }
+
+        var approval = await approvals.Find(target.Repo, target.Root, plan.Value.Hash, cancellationToken).ConfigureAwait(false);
+        if (approval.IsError)
+        {
+            return approval.Error;
+        }
+
+        var approved = ApprovedWorkshop.Of(target, plan.Value, approval.Value);
+        return approved.IsError ? approved.Error : runner.Start(approved.Value);
+    }
+}

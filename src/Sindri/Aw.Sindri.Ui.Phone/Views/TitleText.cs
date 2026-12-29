@@ -8,8 +8,8 @@ namespace Aw.Sindri.Ui.Phone.Views;
 
 #pragma warning disable MA0182 // why: the screens' axaml places it, which the analyzer cannot see
 /// <summary>
-/// A title. It is as large as its style says, unless its longest word is then wider than the room: it shrinks until that word fits, but not
-/// below the screen's smaller text, where a word that still does not fit breaks.
+/// A title. It is as large as its style says, unless its longest word is then wider than the room (all of it, for a title that doesn't wrap):
+/// it shrinks until that fits, but not below the screen's smaller text. There a word that still does not fit breaks, or is trimmed.
 /// </summary>
 internal sealed partial class TitleText : TextBlock
 #pragma warning restore MA0182
@@ -19,6 +19,8 @@ internal sealed partial class TitleText : TextBlock
 
     /// <summary>The size the title does not shrink below: the screen's smaller text's.</summary>
     public static readonly AttachedProperty<double> LeastSizeProperty = AvaloniaProperty.RegisterAttached<TitleText, TextBlock, double>("LeastSize");
+
+    private bool _sized;
 
     static TitleText()
     {
@@ -46,6 +48,13 @@ internal sealed partial class TitleText : TextBlock
         if (GetWantedSize(this) is > 0 and var wanted)
         {
             FontSize = Fitted(wanted, availableSize.Width - Padding.Left - Padding.Right);
+            _sized = true;
+        }
+        else if (_sized)
+        {
+            // why: one control shows each page's title in turn, and a size set here must not stay for the next
+            _sized = false;
+            ClearValue(FontSizeProperty);
         }
 
         return base.MeasureOverride(availableSize);
@@ -54,7 +63,8 @@ internal sealed partial class TitleText : TextBlock
     private double Fitted(double wanted, double room)
     {
         var face = new Typeface(FontFamily, FontStyle, FontWeight);
-        var longest = Breaks.Split(Text ?? string.Empty)
+        var said = Text ?? string.Empty;
+        var longest = (TextWrapping == TextWrapping.NoWrap ? [said] : Breaks.Split(said))
             .Select(word => WidthOf(word, face, wanted))
             .DefaultIfEmpty(0)
             .Max();

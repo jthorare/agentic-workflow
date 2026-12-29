@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
@@ -34,6 +35,9 @@ internal sealed partial class CardReplyTargets
         return listed.Value.Any(l => l.State == LaunchState.Failed && string.Equals(l.Id.Value, meant, StringComparison.Ordinal))
             || Same(listed.Value, meant).Contains(live);
     }
+
+    /// <summary>The launch's row, or null.</summary>
+    internal ValueTask<Result<LaunchRow?>> Row(LaunchId launch, CancellationToken cancellationToken) => views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken);
 
     private static HashSet<string> Same(IReadOnlyList<LaunchRow> listed, string launch)
     {

@@ -1000,3 +1000,5 @@ override Aw.Sindri.Core.Reviews.ReviewPullFound.GetHashCode() -> int
 override Aw.Sindri.Core.Reviews.ReviewPullFound.ToString() -> string!
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator !=(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator ==(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void

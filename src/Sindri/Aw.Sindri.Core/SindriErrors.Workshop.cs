@@ -16,5 +16,18 @@ public static partial class SindriErrors
     /// <summary>SND-WORKSHOP-004: the file with the approvals can't be read or written, so nothing counts as approved.</summary>
     public static readonly ErrorDefinition WorkshopApprovalsUnusable = new("SND-WORKSHOP-004", ErrorKind.Unavailable, "The workshop approvals can't be read or written");
 
-    private static ErrorDefinition[] EveryWorkshop() => [WorkshopFileMissing, WorkshopFileInvalid, WorkshopChanged, WorkshopApprovalsUnusable];
+    /// <summary>SND-WORKSHOP-005: no person approved these steps, so nothing starts, whoever asks.</summary>
+    public static readonly ErrorDefinition WorkshopNotApproved = new("SND-WORKSHOP-005", ErrorKind.Conflict, "Nobody approved these steps yet (fix: sindri workshop show)");
+
+    /// <summary>SND-WORKSHOP-006: the app of this worktree is open already.</summary>
+    public static readonly ErrorDefinition WorkshopAlreadyRuns = new("SND-WORKSHOP-006", ErrorKind.Conflict, "The app of this worktree already runs");
+
+    /// <summary>SND-WORKSHOP-007: no run has this id since Sindri started.</summary>
+    public static readonly ErrorDefinition WorkshopRunUnknown = new("SND-WORKSHOP-007", ErrorKind.NotFound, "No workshop run has this id");
+
+    /// <summary>SND-WORKSHOP-008: the run couldn't begin, so nothing was started.</summary>
+    public static readonly ErrorDefinition WorkshopNotStarted = new("SND-WORKSHOP-008", ErrorKind.Unavailable, "The app wasn't started");
+
+    private static ErrorDefinition[] EveryWorkshop() =>
+        [WorkshopFileMissing, WorkshopFileInvalid, WorkshopChanged, WorkshopApprovalsUnusable, WorkshopNotApproved, WorkshopAlreadyRuns, WorkshopRunUnknown, WorkshopNotStarted];
 }
