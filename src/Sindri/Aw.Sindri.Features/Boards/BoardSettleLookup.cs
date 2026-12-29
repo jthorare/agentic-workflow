@@ -58,6 +58,18 @@ internal sealed class BoardSettleLookup(IViewReader views, ILedgerStore ledger, 
             : SindriErrors.GraphBlockFailed.With($"board_settle: the board {card.Board.Value} has no columns");
     }
 
+    internal async ValueTask<Result<bool>> AutoMoveIsOff(BoardCardRow card, CancellationToken cancellationToken)
+    {
+        var ready = await ViewsReady.Wait(progress, ledger, "Auto-move was not read", cancellationToken).ConfigureAwait(false);
+        if (ready.IsError)
+        {
+            return ready.Error;
+        }
+
+        var board = await views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
+        return board.IsError ? board.Error : board.Value is { AutoMove: false };
+    }
+
     private static BoardCardRow PickCard(IReadOnlyList<BoardCardRow> cards) =>
         cards.OrderBy(static c => c.Archived).ThenBy(static c => c.Id.Value, StringComparer.Ordinal).First();
 }

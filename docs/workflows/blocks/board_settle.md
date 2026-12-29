@@ -13,6 +13,7 @@ Settles a board card once its pull request merged. The step removes the card's w
 | `removedWorktrees` | array | The worktrees this step removed: the id of a tracked one, the folder of one a workflow run made. Empty when none was left. |
 | `keptWorktrees` | array | The worktrees that stay, one text each with the folder and the reason. The card's history gets a link to each folder with the same reason. |
 | `changed` | boolean | `true` when this step moved the card. `false` when the card was there already. |
+| `note` | string | Why the card stayed, when it was not settled; empty otherwise. |
 
 The step fails, and the card stays where it is, in these cases:
 
@@ -47,6 +48,8 @@ A run may settle a card only when Sindri recorded all of this:
 3. The run belongs to this card. Either the `github.pr.merged` event of the card's own pull request started it, or you started it by hand with the card in `payload.cardId`. Your re-run of such a run counts too.
 
 A run that an agent session, a schedule or another workflow started settles nothing.
+
+A card of a board with Auto-move off stays when no person started the run; the step succeeds, answers an empty cardId and the note.
 
 A second run of the step changes nothing. When a run stopped after the removal and before the move, re-run it: the step finds no worktree and moves the card. A step that fails after the removal still names the removed worktrees in its output.
 
