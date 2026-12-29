@@ -165,6 +165,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         if (_sessions.Count > 0)
         {
             IsEmpty = false;
+            ShowsProviders = true;   // why: cards that came later, with Home, would push these rows down
             if (_noTeam)
             {
                 (Unseen, UnseenNext) = (null, null);
