@@ -1053,6 +1053,7 @@ Aw.Sindri.Core.Boards.ICardColumnBrief.Current(Aw.Sindri.Core.Boards.BoardCardDe
 static Aw.Sindri.Core.Boards.BoardBindingRules.HoldsFor(Aw.Sindri.Core.Boards.BoardBindingRow! rule, Aw.Sindri.Core.Boards.BoardCardRow! card) -> bool
 const Aw.Sindri.Core.Events.EventTypes.BoardColumnBriefSent = "board.column.brief.sent" -> string!
 const Aw.Sindri.Core.Launch.LaunchFiles.BriefSuffix = ".brief" -> string!
+Aw.Sindri.Core.Launches.ILaunchFiles.BriefWaits(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
 Aw.Sindri.Core.Launches.ILaunchFiles.Brief(Aw.Sindri.Core.Launch.LaunchId launch, string! prompt, string? context) -> bool
 static Aw.Sindri.Core.Graph.WorkflowInputs.Of(Aw.Sindri.Core.Graph.GraphSpec! spec) -> System.Collections.Generic.IReadOnlyList<(string! Name, bool Required)>!
 Aw.Sindri.Core.Boards.BoardBindingRow.Guidance.get -> string?

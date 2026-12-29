@@ -156,6 +156,104 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(asked.Launch, Assert.Single(await Recorded(w)).Launch);
     }
 
+    [Fact]
+    public async Task ColumnBrief_that_the_hook_never_took_comes_again_with_the_next_text()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: true);
+        card.Briefs.Answer = static c => BriefOf(c, skill: false);
+        await card.Briefing.Went(_card, launch, await card.Briefing.ForText(_card, launch, Token));
+        Assert.Null(await card.Briefing.ForText(_card, launch, Token));
+
+        _ = w.Files.BriefsWaiting.Add(launch);
+
+        Assert.NotNull(await card.Briefing.ForText(_card, launch, Token));
+    }
+
+    [Fact]
+    public async Task ColumnBrief_that_cannot_be_written_is_not_recorded_as_sent()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await Running(w, card, columns, turnEnded: true);
+        card.Briefs.Answer = static c => BriefOf(c, skill: false);
+        w.Files.BriefFails = true;
+
+        _ = await card.Waker().Handle(Wake(Second, text: Typed), Token);
+
+        _ = Assert.Single(w.Terminal.Sent);
+        Assert.Empty(await Recorded(w));
+    }
+
+    [Fact]
+    public async Task ColumnBrief_follows_the_card_as_it_is_now_and_stays_away_from_a_hands_off_card_and_a_steps_agent()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: true);
+        card.Briefs.Answer = static c => BriefOf(c, skill: false);
+        var before = await card.Briefing.ForText(_card, launch, Token);
+
+        card.Move("Done");
+        var moved = await card.Briefing.ForText(_card, launch, Token);
+        card.Views.Launches[^1] = card.Views.Launches[^1] with { Step = card.Views.Launches[^1].Step with { Run = "WFR-1" } };
+        var step = await card.Briefing.ForText(_card, launch, Token);
+        card.Views.Launches[^1] = card.Views.Launches[^1] with { Step = card.Views.Launches[^1].Step with { Run = null } };
+        card.HandOff();
+        var handsOff = await card.Briefing.ForText(_card, launch, Token);
+
+        Assert.NotEqual(before!.Entry, moved!.Entry);
+        Assert.Null(step);
+        Assert.Null(handsOff);
+    }
+
+    [Fact]
+    public async Task ColumnBrief_goes_with_the_owners_reply_once_and_without_its_outer_spaces()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = w.Files.Reporting.Add(_launch);
+        _ = w.Views.Unborn.Add(_runLaunch);   // the card's own agent alone
+        w.Briefs.Answer = static c => BriefOf(c, skill: false);
+
+        _ = await w.Reply(First, " do it ");
+        _ = await w.Reply(Second, "and more");
+
+        Assert.Equal([" do it ", "and more"], w.Terminal.Sent);
+        Assert.Equal([("do it", true), ("and more", false)], w.Files.Briefs.Select(static b => (b.Prompt, b.Context is not null)));
+        Assert.Equal(_launch, Assert.Single(await Recorded(w)).Launch);
+    }
+
+    [Fact]
+    public async Task ColumnBrief_is_not_asked_for_with_another_agent_than_Claude_Code()
+    {
+        var (w, card, _) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        card.Briefs.Answer = static c => BriefOf(c, skill: false);
+
+        _ = await card.Waker().Handle(Choose(First, "codex"), Token);
+
+        Assert.Null(Assert.Single(await Requests(w)).ColumnBrief);
+        Assert.Empty(await Recorded(w));
+    }
+
+    [Fact]
+    public async Task ColumnBrief_of_a_refused_reply_is_taken_away()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = w.Files.Reporting.Add(_launch);
+        _ = w.Views.Unborn.Add(_runLaunch);   // the card's own agent alone
+        w.Briefs.Answer = static c => BriefOf(c, skill: false);
+        w.Terminal.Next = CardReplySend.Refused;
+
+        _ = await w.Reply(First);
+
+        Assert.Equal([true, false], w.Files.Briefs.Select(static b => b.Context is not null));
+        Assert.Empty(await Recorded(w));
+    }
+
     private static async Task<IReadOnlyList<BoardColumnBriefSent>> Recorded(World w) =>
         [.. (await w.Ledger.ReadAfter(0, 1000, Token)).Value.Where(static e => e.Envelope.Type == EventTypes.BoardColumnBriefSent).Select(e => w.Slice.Events.Payload<BoardColumnBriefSent>(e).Value)];
 

@@ -102,6 +102,11 @@ public interface ILaunchFiles
     /// <returns>True when a brief was written.</returns>
     public bool Brief(LaunchId launch, string prompt, string? context) => false;
 
+    /// <summary>Whether the prompt hook has not taken the launch's last brief: the text never came, or came changed.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True while the file is there.</returns>
+    public bool BriefWaits(LaunchId launch) => false;
+
     /// <summary>Whether a tool call is running in the launch's session: the PreToolUse hook's file, deleted when the call returns or fails and when the turn ends.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>True while the marker exists.</returns>

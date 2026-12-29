@@ -175,29 +175,6 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         return sent.IsError ? sent.Error : wake.Payload.Length > 0;
     }
 
-    private async ValueTask<Result<Unit>> Send(BoardCardId card, string request, (LaunchId Launch, DateTimeOffset Turn) at, CardBrief? brief)
-    {
-        // why: no cancellation from the mark on: a caller that hangs up must not leave a message marked and never typed
-        var taken = await ports.Wakes.Next(card, request, CancellationToken.None).ConfigureAwait(false);
-        if (taken.IsError || taken.Value is not { } wake)
-        {
-            return taken.IsError ? taken.Error : Unit.Value;
-        }
-
-        var aimed = await ports.Wakes.Aim(wake.Request, at.Launch.Value, CancellationToken.None).ConfigureAwait(false);
-        if (aimed.IsError)
-        {
-            // why: nothing was typed, so the message goes back to waiting and is not stuck as being sent
-            var back = await ports.Wakes.Requeue(wake.Request, CancellationToken.None).ConfigureAwait(false);
-            return back.IsError ? back.Error : aimed.Error;
-        }
-
-        // why: an empty line would press Enter in the agent's terminal, which can answer a question it shows
-        return wake.Payload.Length == 0
-            ? await ports.Wakes.Settle(wake.Request, proven: true, CancellationToken.None).ConfigureAwait(false)
-            : await Type(wake with { Launch = at.Launch.Value }, at, brief).ConfigureAwait(false);
-    }
-
     // the agent that may get this message now, or null: a card with no agent, or one that asks through its run, keeps it
     private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> Ready(BoardCardDetail detail, CardWake wake, CancellationToken cancellationToken)
     {

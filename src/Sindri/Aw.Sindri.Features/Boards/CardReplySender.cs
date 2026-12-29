@@ -37,8 +37,7 @@ internal sealed class CardReplySender(QuestionDelivery questions, CardTerminal t
             return await terminal.Send(launch, text, CancellationToken.None).ConfigureAwait(false);
         }
 
-        var brief = await briefing.ForText(card, launch, CancellationToken.None).ConfigureAwait(false);
-        _ = briefing.Put(launch, text, brief);
+        var brief = briefing.Put(launch, text, await briefing.ForText(card.Card.Id, launch, CancellationToken.None).ConfigureAwait(false));
         var typed = await terminal.Send(launch, text, CancellationToken.None).ConfigureAwait(false);
         if (typed.Sent is CardReplySend.Sent or CardReplySend.Unchecked)
         {

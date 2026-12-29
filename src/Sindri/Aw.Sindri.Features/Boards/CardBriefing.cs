@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Decides which text brings the brief of a card's column to its agent (issue 6858, docs/teams/linux/seams.md "The brief of a column"): each skill line, and in a column
 /// without a skill the next text, once. A brief that can't be read, written or recorded never holds a text back.
 /// </summary>
-internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTargets targets, ILaunchFiles files, CardBriefRecords records, ITextScrubber scrubber, ILogger<CardBriefing> logger)
+internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTargets targets, ILaunchFiles files, CardBriefRecords records, IBoardCards cards, ITextScrubber scrubber, ILogger<CardBriefing> logger)
 {
     /// <summary>The brief for a column's line, when the line is of the card's current stay.</summary>
     internal async ValueTask<CardBrief?> ForLine(BoardCardDetail card, string stamp, CancellationToken cancellationToken) =>
@@ -20,9 +20,11 @@ internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTar
             : null;
 
     /// <summary>The brief for any other text to a running agent.</summary>
-    internal async ValueTask<CardBrief?> ForText(BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken)
+    internal async ValueTask<CardBrief?> ForText(BoardCardId id, LaunchId launch, CancellationToken cancellationToken)
     {
-        if (!files.ReportsTurnEnds(launch) || await Untold(card, cancellationToken).ConfigureAwait(false) is not { } brief)
+        // why: the caller read the card some reads ago, and it may have moved since
+        var now = await cards.Get(id, cancellationToken).ConfigureAwait(false);
+        if (now.IsError || now.Value is not { } card || !files.ReportsTurnEnds(launch) || await Untold(card, cancellationToken).ConfigureAwait(false) is not { } brief)
         {
             return null;
         }
@@ -36,7 +38,8 @@ internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTar
             return null;
         }
 
-        return own.Value.Launch == launch && !told.Value ? Text(brief) : null;
+        // why: a brief that the hook never took has not reached the agent, so this text brings it
+        return own.Value.Launch == launch && (!told.Value || files.BriefWaits(launch)) ? Text(brief) : null;
     }
 
     /// <summary>The brief for the first message of a new agent. It has seen none yet, so an earlier agent's doesn't count.</summary>
@@ -47,8 +50,9 @@ internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTar
         line is not null ? await ForLine(card, line, cancellationToken).ConfigureAwait(false)
         : await Untold(card, cancellationToken).ConfigureAwait(false) is { } brief ? Text(brief) : null;
 
-    /// <summary>Puts the brief beside the text that is typed next; a text without one takes an older brief away.</summary>
-    internal bool Put(LaunchId launch, string prompt, CardBrief? brief) => files.Brief(launch, prompt, brief?.Text);
+    /// <summary>Puts the brief beside the text that is typed next; a text without one takes an older brief away. The answer is the brief when it was written.</summary>
+    // why: Claude Code trims a typed prompt (tried in a real window, 2.1.358)
+    internal CardBrief? Put(LaunchId launch, string typed, CardBrief? brief) => files.Brief(launch, typed.Trim(), brief?.Text) ? brief : null;
 
     /// <inheritdoc cref="CardBriefRecords.Went"/>
     internal ValueTask Went(BoardCardId card, LaunchId launch, CardBrief? brief) => records.Went(card, launch, brief);

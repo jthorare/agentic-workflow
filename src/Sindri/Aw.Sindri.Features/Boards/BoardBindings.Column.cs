@@ -42,20 +42,20 @@ internal sealed partial class BoardBindings
         var before = InUse(stored);
         return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, OutcomeDestination: null, Sent(request.Skills, before))
         {
-            Guidance = Guided(request.Guidance, before),
+            Guidance = Guided(request.Guidance, stored),   // why: also of a removed rule, or an agent that may not write it could clear it by removing the rule
             Workflows = Listed(offered, before),
             Filter = request.Filter ?? KeptFilter(request, before),
             Read = stored?.Revision ?? 0,
         };
     }
 
-    // why: a removed rule that is made again starts empty
+    // why: a removed rule that is made again starts with no skills, workflows or filter
     private static BoardBindingRow? InUse(BoardBindingRow? stored) => stored is { Disabled: false } ? stored : null;
 
     private static IReadOnlyList<BoardColumnSkill> Sent(IReadOnlyList<BoardColumnSkill>? skills, BoardBindingRow? before) => skills ?? before?.Skills ?? [];
 
-    private static string? Guided(string? words, BoardBindingRow? before) =>
-        words is null ? before?.Guidance : string.IsNullOrWhiteSpace(words) ? null : words.Trim();
+    private static string? Guided(string? words, BoardBindingRow? stored) =>
+        words is null ? stored?.Guidance : string.IsNullOrWhiteSpace(words) ? null : words.Trim();
 
     private static IReadOnlyList<WorkflowSlug>? Listed(IReadOnlyList<WorkflowSlug>? offered, BoardBindingRow? before) =>
         offered is null ? before?.Workflows : offered.Count == 0 ? null : offered;

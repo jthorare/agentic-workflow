@@ -55,8 +55,17 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     {
         OnBrief?.Invoke();
         Briefs.Add((launch, prompt, context));
-        return context is not null;
+        return context is not null && !BriefFails;
     }
+
+    /// <summary>When true, no brief can be written.</summary>
+    public bool BriefFails { get; set; }
+
+    /// <summary>The launches whose hook has not taken the last brief.</summary>
+    public ISet<LaunchId> BriefsWaiting { get; } = new HashSet<LaunchId>();
+
+    /// <inheritdoc/>
+    public bool BriefWaits(LaunchId launch) => BriefsWaiting.Contains(launch);
 
     /// <summary>The launches whose session reports the end of a turn.</summary>
     public ISet<LaunchId> Reporting { get; } = new HashSet<LaunchId>();

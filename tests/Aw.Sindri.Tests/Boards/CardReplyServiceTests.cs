@@ -324,6 +324,9 @@ public sealed partial class CardReplyServiceTests : IDisposable
         /// <summary>Reads the world's ledger.</summary>
         public SqliteLedgerReader LedgerReader { get; init; } = null!;
 
+        /// <summary>What the card's column says.</summary>
+        internal SaidBrief Briefs { get; init; } = null!;
+
         public static async Task<World> Start(string home, ILaunchFiles? real = null, string? session = null)
         {
             var slice = new SliceHarness();
@@ -347,10 +350,12 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var files = new FakeLaunchFiles();
             var hooks = real ?? files;
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, hooks);
-            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, new CardTerminal(terminal, targets)), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
+            var briefs = new SaidBrief();
+            var briefing = new CardBriefing(briefs, targets, hooks, new CardBriefRecords(ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), new OneCard(session), new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
+            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, new CardTerminal(terminal, targets), briefing), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
             var cards = new OneCard(session);
             var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, new CardTerminal(terminal, targets)), targets, new CardWakeTurns(slice.Clock), slice.Clock);
-            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards, LedgerReader = reader };
+            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards, LedgerReader = reader, Briefs = briefs };
         }
 
         public async Task<Result<ReplyToCardResponse>> Reply(string id, string text = Line, IReadOnlyList<string>? accepts = null)

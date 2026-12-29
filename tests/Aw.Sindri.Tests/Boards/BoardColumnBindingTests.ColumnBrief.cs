@@ -95,6 +95,21 @@ public sealed partial class BoardColumnBindingTests
         Assert.Equal(("Keep it small.", "bug-to-pr"), (agents.Value.Binding.Guidance, Assert.Single(agents.Value.Binding.Workflows!).Value));
     }
 
+    // why: an agent may remove a rule and make it again, and must not lose the person's words that way
+    [Fact, Trait("Lane", "unit")]
+    public async Task ColumnBrief_guidance_outlives_a_rule_that_is_removed_and_made_again()
+    {
+        var rig = await Rig.Start();
+        await rig.SaveSkills(new BoardColumnSkill("review"));
+        var rule = (await rig.SaveColumn(guidance: "Keep it small.", workflows: ["bug-to-pr"])).Value.Binding;
+        _ = (await rig.Bindings.SetState(new SetBoardBindingStateRequest(rule.Board.Value, rule.Id.Value, Paused: false, Disabled: true), Token)).Value;
+        await rig.CatchUp();
+
+        var again = await rig.Bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, Doing, BoardBindingRules.EventEnter, Workflow: null, Skills: [new BoardColumnSkill("other")]), Token);
+
+        Assert.Equal(("Keep it small.", "other", null), (again.Value.Binding.Guidance, Assert.Single(again.Value.Binding.Skills!).Skill, again.Value.Binding.Workflows));
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData(2001, null)]
     [InlineData(0, "no-such-flow")]

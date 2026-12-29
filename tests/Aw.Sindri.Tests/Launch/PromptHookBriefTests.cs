@@ -54,6 +54,7 @@ public sealed class PromptHookBriefTests : IDisposable
 
         Assert.Empty(await Submit(prompt));
         Assert.True(File.Exists(BriefFile));
+        Assert.True(Files().BriefWaits(A.FirstLaunchId));
     }
 
     [Theory]

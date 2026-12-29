@@ -12,7 +12,30 @@ internal sealed partial class CardWakeDelivery
     private async ValueTask<CardBrief?> BriefFor(BoardCardDetail detail, CardWake wake, LaunchId launch, CancellationToken cancellationToken) =>
         briefing is null || wake.Payload.Length == 0 ? null
         : CardColumnLines.Is(wake) ? await briefing.ForLine(detail, wake.Hash, cancellationToken).ConfigureAwait(false)
-        : await briefing.ForText(detail, launch, cancellationToken).ConfigureAwait(false);
+        : await briefing.ForText(detail.Card.Id, launch, cancellationToken).ConfigureAwait(false);
+
+    private async ValueTask<Result<Unit>> Send(BoardCardId card, string request, (LaunchId Launch, DateTimeOffset Turn) at, CardBrief? brief)
+    {
+        // why: no cancellation from the mark on: a caller that hangs up must not leave a message marked and never typed
+        var taken = await ports.Wakes.Next(card, request, CancellationToken.None).ConfigureAwait(false);
+        if (taken.IsError || taken.Value is not { } wake)
+        {
+            return taken.IsError ? taken.Error : Unit.Value;
+        }
+
+        var aimed = await ports.Wakes.Aim(wake.Request, at.Launch.Value, CancellationToken.None).ConfigureAwait(false);
+        if (aimed.IsError)
+        {
+            // why: nothing was typed, so the message goes back to waiting and is not stuck as being sent
+            var back = await ports.Wakes.Requeue(wake.Request, CancellationToken.None).ConfigureAwait(false);
+            return back.IsError ? back.Error : aimed.Error;
+        }
+
+        // why: an empty line would press Enter in the agent's terminal, which can answer a question it shows
+        return wake.Payload.Length == 0
+            ? await ports.Wakes.Settle(wake.Request, proven: true, CancellationToken.None).ConfigureAwait(false)
+            : await Type(wake with { Launch = at.Launch.Value }, at, brief).ConfigureAwait(false);
+    }
 
     // why: no cancellation from here on: a caller that stops must not turn a delivery into an unknown one
     private async ValueTask<Result<Unit>> Type(CardWake wake, (LaunchId Launch, DateTimeOffset Turn) at, CardBrief? brief)
@@ -25,7 +48,7 @@ internal sealed partial class CardWakeDelivery
                 ports.Files.SindriTypes(at.Launch, wake.Payload);
             }
 
-            _ = briefing?.Put(at.Launch, wake.Payload, brief);
+            brief = briefing?.Put(at.Launch, wake.Payload, brief);
             typed = (await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false)).Sent;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
