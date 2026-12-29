@@ -17,8 +17,8 @@ WAKE_LINE="Mac box: run this and do what it says: bash $BOX next"
 SHORT_MAX=3 HARD_MAX=12 SPENT_MAX=14400
 # seconds a new session gets to become Claude: a loaded Mac takes more than a few
 start_wait=${AW_MAC_START_WAIT:-60}
-case $start_wait in *[!0-9]*) start_wait=0 ;; esac
-[ $((10#$start_wait)) -gt 0 ] || { echo "AW_MAC_START_WAIT is not a whole number above 0: using 60" >&2; start_wait=60; }
+case $start_wait in *[!0-9]* | ?????*) start_wait=0 ;; esac   # at most 4 digits
+[ $((10#$start_wait)) -gt 0 ] || { echo "AW_MAC_START_WAIT is not a whole number from 1 to 9999: using 60" >&2; start_wait=60; }
 start_wait=$((10#$start_wait))
 
 aput() { echo "$2" >"$A/$1.new" && mv -f "$A/$1.new" "$A/$1"; }
@@ -324,8 +324,9 @@ agent_start() {
   # the owner says so: what waited for them is open again, with new counts
   cut -f1 "$A/owner" 2>/dev/null | while IFS= read -r k; do [ -z "$k" ] || rm -rf "$A/items/$(echo "$k" | tr : -)"; done
   rm -f "$A/owner" "$A/restarts" "$A/state" "$A"/told-*; aput on "$(now_)"
-  if session_up; then agent_unlock; echo "already runs; items that needed you are open again"; return 0; fi
+  # starting first, here and in the tick: the pid that ends a start can be written between the two questions
   if session_starting; then agent_unlock; echo "already starting; items that needed you are open again"; return 0; fi
+  if session_up; then agent_unlock; echo "already runs; items that needed you are open again"; return 0; fi
   if [ ! -d "$agent_dir" ]; then
     if ! fetch_main || ! git_ clone -q "$CLONE" "$agent_dir" 2>/dev/null; then rm -f "$A/on"; agent_unlock; echo "could not make $agent_dir"; return 1; fi
   fi
@@ -346,7 +347,8 @@ agent_stop() {
 agent_status() {
   local s since
   [ -f "$A/on" ] || { echo "agent: off"; return 0; }
-  read -r s since <<<"$(aget state)"; session_up || s=gone
+  read -r s since <<<"$(aget state)"
+  if session_starting; then s=starting since=""; elif ! session_up; then s=gone; fi
   [ -z "${since:-}" ] || since=", since $(python3 -I -c 'import sys,time; print(time.strftime("%m-%d %H:%M", time.localtime(int(sys.argv[1]))))' "$since")"
   echo "agent: ${s:-starting}${since:-}; look: $(attach)"
   [ ! -f "$A/item" ] || { s=$(iget step); echo "agent's item: $(aget item), last step: ${s:-none yet}"; }
@@ -389,8 +391,8 @@ tick_() {
   local now=$1 gap=$2 st input reset stamp idle=0 seen acc first n
   # a long gap: the Mac slept or the box was down. Nobody was idle or at work then, so that time does not count.
   if [ "$gap" -gt $((poll * 2 + 120)) ] || [ "$gap" -lt 0 ]; then gap=0; fi
+  if session_starting; then return 0; fi
   if ! session_up; then
-    ! session_starting || return 0
     n=$(anum restarts)
     if [ "$n" -ge 3 ]; then set_state gone; told gone "$(aget on)" "its Claude session ended and 3 restarts did not hold: macbox.sh agent start"; return; fi
     aput restarts $((n + 1)); rm -f "$A/idle" "$A/limit"; ev "agent: the session was gone; restart $((n + 1)) of 3"
