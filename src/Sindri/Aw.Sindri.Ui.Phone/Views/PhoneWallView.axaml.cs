@@ -34,21 +34,6 @@ internal sealed partial class PhoneWallView : UserControl
 
     public static IValueConverter IsWarning { get; } = new FuncValueConverter<object, bool>(static tone => tone is PhoneTone.Warning);
 
-    /// <inheritdoc />
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _home = this.FindAncestorOfType<HomeView>();
-        _home?.SizeChanged += OnHomeSized;
-    }
-
-    /// <inheritdoc />
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        _home?.SizeChanged -= OnHomeSized;
-        base.OnDetachedFromVisualTree(e);
-    }
-
     // why: a hidden tab is not measured, so a fold made on another tab is heard from the home screen. Else the wall comes back with the old
     // count of panes and dials a second terminal only to close it.
     private void OnHomeSized(object? sender, SizeChangedEventArgs e)

@@ -98,7 +98,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
             // why: closing the phone leaves one of the two, and it must be the one a person types in
             if (field && !value)
             {
-                _wantsTerminal = IsTypingThere || (_wantsTerminal && !IsTyping);
+                _wantsTerminal = !Ended && (IsTypingThere || (_wantsTerminal && !IsTyping));
             }
 
             field = value;
