@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -133,10 +134,50 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         var (say, data, held) = Words(card, message, open.Value, first, scrub);
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
         var (agent, instructions) = brief.Value;
-        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, Chosen(card, message, agent)), (say, Brief(card, instructions, data), message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
+        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, Chosen(card, message, agent), From: null), (say, Brief(card, instructions, data), message.Request, held, data), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError
             ? sent.Error
             : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = held.Contains(message.Request, StringComparer.Ordinal) };
+    }
+
+    /// <summary>All that a switch needs (issue 5696), or why the card can't have the chosen agent. It writes nothing.</summary>
+    internal async ValueTask<Result<CardSwitchPlan>> Plan(BoardCardDetail card, NewCardWake message, LaunchRow old, CancellationToken cancellationToken)
+    {
+        var brief = await readiness.Successor(card, message, cancellationToken).ConfigureAwait(false);
+        var place = brief.IsError ? brief.Error : await places.After(card, old, cancellationToken).ConfigureAwait(false);
+        var found = place.IsError ? place.Error : await look.After(card, old, brief.Value.Agent, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        return found.Value is { Asked: false } next
+            ? new CardSwitchPlan(old, next, place.Value, brief.Value.Agent, brief.Value.Brief, Handoff: string.Empty)
+            : SindriErrors.WakeAgentUnreachable.With("The card links another session that Sindri can't prove is gone, so nothing was switched (fix: end that session)");
+    }
+
+    /// <summary>Asks for the new agent of a switch, after the old one has stopped (issue 5696).</summary>
+    internal async ValueTask<Result<CardAgentTold>> Switch(BoardCardDetail card, NewCardWake message, CardSwitchPlan plan, Func<string, string> scrub, CancellationToken cancellationToken)
+    {
+        var first = plan.First;
+        var open = await Ready(card, message, plan.Agent, cancellationToken).ConfigureAwait(false);
+        var kept = open.IsError ? open.Error : await wakes.Add(message with { Launch = first.Launch.Value }, cancellationToken).ConfigureAwait(false);
+        if (kept.IsError)
+        {
+            return kept.Error;
+        }
+
+        var cleared = await Clear(first.Idle, cancellationToken).ConfigureAwait(false);
+        var linked = cleared.IsError ? cleared.Error : await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
+        if (linked.IsError)
+        {
+            return linked.Error;
+        }
+
+        var held = CardOpeningWords.Of(open.Value, message, first.Ids, CardSessionLinks.Of(card));
+        var say = scrub(CardOpening.Switched(card, held.Typed, plan.Handoff));
+        var sent = await requests.Send(card, (plan.Place, first.Launch, plan.Agent, Chosen(card, message, plan.Agent), plan.Old.Id), (say, plan.Brief, message.Request, held.Requests, null), scrub, cancellationToken).ConfigureAwait(false);
+        return sent.IsError ? sent.Error : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, Note: null) { Started = true };
     }
 
     private static bool Chosen(BoardCardDetail card, NewCardWake message, string agent) =>

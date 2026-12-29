@@ -989,3 +989,21 @@ Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.get -> Aw.Sindri.Core.Laun
 Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.init -> void
 Aw.Sindri.Core.Forge.IBranchTips.Pushed(string! checkout, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 static readonly Aw.Sindri.Core.SindriErrors.WakeAgentBusy -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Launches.ILaunchTakeovers
+Aw.Sindri.Core.Launches.ILaunchTakeovers.Of(Aw.Sindri.Core.Launch.LaunchId from, Aw.Sindri.Core.Ids.BoardCardId? card, Aw.Sindri.Core.Ids.ItemId item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launches.LaunchTakeover!>!>
+Aw.Sindri.Core.Launches.LaunchTakeover
+Aw.Sindri.Core.Launches.LaunchTakeover.<Clone>$() -> Aw.Sindri.Core.Launches.LaunchTakeover!
+Aw.Sindri.Core.Launches.LaunchTakeover.Deconstruct(out Aw.Sindri.Core.Launches.LaunchRow! Old, out string! RepoPath, out string! Folder) -> void
+Aw.Sindri.Core.Launches.LaunchTakeover.Equals(Aw.Sindri.Core.Launches.LaunchTakeover? other) -> bool
+Aw.Sindri.Core.Launches.LaunchTakeover.Folder.get -> string!
+Aw.Sindri.Core.Launches.LaunchTakeover.Folder.init -> void
+Aw.Sindri.Core.Launches.LaunchTakeover.LaunchTakeover(Aw.Sindri.Core.Launches.LaunchRow! Old, string! RepoPath, string! Folder) -> void
+Aw.Sindri.Core.Launches.LaunchTakeover.Old.get -> Aw.Sindri.Core.Launches.LaunchRow!
+Aw.Sindri.Core.Launches.LaunchTakeover.Old.init -> void
+Aw.Sindri.Core.Launches.LaunchTakeover.RepoPath.get -> string!
+Aw.Sindri.Core.Launches.LaunchTakeover.RepoPath.init -> void
+override Aw.Sindri.Core.Launches.LaunchTakeover.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launches.LaunchTakeover.GetHashCode() -> int
+override Aw.Sindri.Core.Launches.LaunchTakeover.ToString() -> string!
+static Aw.Sindri.Core.Launches.LaunchTakeover.operator !=(Aw.Sindri.Core.Launches.LaunchTakeover? left, Aw.Sindri.Core.Launches.LaunchTakeover? right) -> bool
+static Aw.Sindri.Core.Launches.LaunchTakeover.operator ==(Aw.Sindri.Core.Launches.LaunchTakeover? left, Aw.Sindri.Core.Launches.LaunchTakeover? right) -> bool
