@@ -111,12 +111,21 @@ broken_run() {
   printf '%s' "$payload" | PATH="$path" "$BASH" "$HOOK" > "$WORK/out" 2> "$WORK/err"
   rc=$?; out="$(cat "$WORK/out")"; err="$(cat "$WORK/err")"
 }
+# says_probe <row> <tool> <stderr>: the Suggestion line asks the person to run a probe, and a healthy tool answers ok to it.
+# macOS sed and cat exit 1 on --version, so a probe of that form calls a healthy tool broken.
+says_probe() {
+  local probe
+  case "$2" in awk) probe='echo ok | awk 1' ;; sed) probe='echo ok | sed -n p' ;; grep) probe='echo ok | grep ok' ;; cat) probe='echo ok | cat' ;; esac
+  check "$1: asks the person to run \"$probe\"" \
+    "$(printf '%s\n' "$3" | grep -cF "Suggestion: ask the person to run \`$probe\` in their own terminal, because your shell is blocked. It must answer ok")" "1"
+  check "$1: the probe answers ok" "$(sh -c "$probe" 2>&1)" "ok"
+}
 broken() {
   broken_run "$1" "$2" "$3"
   check "$1 $2, $3: blocked (exit 2)" "$rc" "2"
   check "$1 $2, $3: one BLOCKED line" "$(printf '%s\n' "$err" | grep -c '^BLOCKED:')" "1"
   check "$1 $2, $3: names the hook and the tool" "$(printf '%s\n' "$err" | grep -c "^BLOCKED: block-destructive could not check the command: $1 failed\.$")" "1"
-  check "$1 $2, $3: says what to do" "$(printf '%s\n' "$err" | grep -c "^Suggestion: run \"$1 --version\"")" "1"
+  says_probe "$1 $2, $3" "$1" "$err"
 }
 for how in "exit 1" "kill" "missing"; do broken awk "$how" "rm -rf x"; done
 for how in "exit 2" "kill" "missing"; do broken grep "$how" "rm -rf x"; done
