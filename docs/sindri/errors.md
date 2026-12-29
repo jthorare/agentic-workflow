@@ -6,6 +6,18 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 
 | Code | Meaning | Fix |
 |---|---|---|
+| `SND-AGENT-012` | A new session names a repo that the profile does not list, or whose folder is gone. | Add the repo with `sindri repo add <path>`, or put its folder back, then start again. |
+| `SND-AGENT-013` | The agent for a new session is unknown, not installed or not signed in. | Pick an agent from the catalog, or on the computer do what the refusal names, then start again. |
+| `SND-AGENT-014` | The new session could not be started: tmux has a problem, or the worktree was not made. | Read the reason in the message, or on the computer when the phone shows none. Fix it and start again. |
+| `SND-AGENT-015` | The session has no terminal to attach to: it does not run in tmux or Rex, or `rex` is not installed. | Use the terminal the session runs in. For a Rex session, install the Rex app and its CLI. |
+| `SND-AGENT-016` | The tmux server, the session or the Rex block is gone. | Run `sindri agents` to see the live sessions. |
+| `SND-AGENT-017` | The first prompt of a new session is over 8,000 characters. | Shorten the prompt. |
+| `SND-AGENT-018` | The worktree of a started session was not removed. It has changes, its session still runs, tmux did not answer, it is being removed already, or the start made none. | End the session, or commit or remove the changes. Then run `sindri agents worktree remove <actId>` again. |
+| `SND-AGENT-019` | 12 live terminal views are open already. | Close one, then open the terminal again. |
+| `SND-AGENT-020` | Sindri can't tell yet whether the session is there: tmux or Rex did not answer, or no scan has read it. | Wait and open the terminal again. |
+| `SND-AUTH-001` | A call as a person came without the token of this start of Sindri, or with an old one. | Restart the app, or run the command again. |
+| `SND-AUTH-002` | This caller may not do this. Some actions are only for the owner, and a paired phone or an agent session has fewer rights. | Do it on the computer, in the Sindri app or your own terminal. The message says what was refused. |
+| `SND-AUTH-003` | The launch secret or `X-Sindri-Launch` header does not match an open launch: it is wrong or missing, or the launch has ended. | Call from the session that Sindri launched, or leave the header out; for the Mate, run `sindri mate restart`. |
 | `SND-CHAT-003` | The agent shows a list to pick from, so nothing was typed. | Answer in the agent's terminal. |
 | `SND-CHAT-004` | The message id was used for another message, or is too old to tell whether it was typed, so nothing was typed. | Look at the conversation first, then send with a new id. |
 | `SND-CHAT-006` | The place to read older messages before isn't in the session's transcript, or the transcript can't be read. | Ask without `before`. |
@@ -57,7 +69,13 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-INDEX-404` | No index has been built for this repo. | sindri index build --repo &lt;name&gt; |
 | `SND-BOARD-003` | The card is hands-off, so Sindri does not start a run on it or move it on its own. | Work on the card yourself, or turn automation back on with `sindri board card hands-off <card> --off`. |
 | `SND-BOARD-005` | Rex can't focus the session: `rex` isn't on the PATH, the Rex server doesn't answer `rex version`, the block is unknown, or Rex gave no session id. | Open the Rex app, or use the card's `>_ Peek` terminal. |
+| `SND-BOARD-006` | A warning from `sindri board wall`: some Rex blocks outside tmux stay where they are, because they have no window of their own or share one. | Look at those blocks in Rex. Nothing else failed. |
+| `SND-BOARD-007` | The pull request commenter is not in `boards.babysitter.allowedReviewers`, so the babysitter ignores the comment. | Add the login to that list in the profile when you trust it. |
 | `SND-BOARD-008` | The column's workflow binding closes a circle: the board's "on enter" and "on exit" bindings would move a card round on their own. The message names the columns. Saving, previewing and switching the binding back on are refused. | Change the outcome column of one binding in the circle, or switch that binding off. |
+| `SND-BOARD-009` | A column's binding pins a workflow revision that is not active, or another repo than the board's. A workflow with no active revision can't be bound. | Activate a revision (`sindri wf activate <slug>`), then save the binding again. |
+| `SND-BOARD-010` | The board has no binding with that id. | Read the board's bindings again. |
+| `SND-BOARD-012` | That part of the boards is not built yet, so nothing was done. | There is nothing to run again. |
+| `SND-BOARD-013` | The earlier reply with this id was refused or released. | If it was released, check the card or the agent's terminal first. Then send the text as a new reply. With the CLI, leave `--reply-id` out or give a new one. |
 | `SND-BOARD-404` | No board has that id. | Run `sindri board list` to list the boards. |
 | `SND-BOARD-409` | A board with that name already reads that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
 | `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. |
