@@ -21019,6 +21019,10 @@ Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Repo.init -> void
 override Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.GetHashCode() -> int
 Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Agent.get -> string?
 Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Agent.init -> void
+Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Model.get -> string?
+Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Model.init -> void
+Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Effort.get -> string?
+Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Effort.init -> void
 Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Prompt.get -> string!
 override Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Equals(object? obj) -> bool
 Aw.Sindri.Core.Graph.Blocks.RunAgentConfig.Outputs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
