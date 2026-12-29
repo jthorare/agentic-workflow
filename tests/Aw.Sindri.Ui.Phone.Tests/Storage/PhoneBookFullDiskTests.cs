@@ -75,6 +75,29 @@ public sealed class PhoneBookFullDiskTests
         Assert.True(book.Find(PhoneRig.Studio.Id)?.KeyMayBeThere);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_mark_holds_nothing_while_the_disk_still_lists_another_place(bool anotherWriteFails)
+    {
+        var store = new InMemoryPhoneStore();
+        var book = new PhoneBook(store);
+        book.Put(PhoneRig.Studio);
+        book.NoteKeyMayBeThere(PhoneRig.Studio.Id);
+        store.Full = true;
+        book.Put(PhoneRig.Studio with { Host = "other.local" });
+        if (anotherWriteFails)
+        {
+            book.NoteStartPrompt(PhoneRig.Studio.Id, "fix it");
+        }
+
+        _ = Assert.Throws<IOException>(() => book.NoteKeyMayBeThere(PhoneRig.Studio.Id));
+
+        store.Full = false;
+        book.NoteKeyMayBeThere(PhoneRig.Studio.Id);
+        Assert.Equal("other.local", Assert.Single(store.Data.Computers).Computer.Host);
+    }
+
     [Fact]
     public void A_start_that_can_t_be_written_is_told_to_the_caller_and_not_held()
     {

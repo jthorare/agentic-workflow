@@ -164,6 +164,18 @@ public sealed class RemoveKeyFlowTests
     });
 
     [Fact]
+    public void A_write_that_fails_during_the_removal_is_said_and_the_key_stays() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        _rig.Secrets.Reading = static () => throw new IOException("the disk is full");
+
+        var why = await _rig.App.Session.RemoveKey(PhoneRig.Studio);
+
+        Assert.Equal("This phone couldn't save, so the key may still be on the computer. Free some space and try again.", why);
+        Assert.Contains("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+    });
+
+    [Fact]
     public void A_full_disk_does_not_stop_the_removal_of_a_key_that_is_marked()
     {
         var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true) { KeyMayBeThere = true });
