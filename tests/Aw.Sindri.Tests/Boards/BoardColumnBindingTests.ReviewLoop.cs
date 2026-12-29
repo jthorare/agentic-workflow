@@ -59,16 +59,60 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task An_archived_board_leaves_no_stopped_card_in_needs_you()
+    public async Task An_archived_board_asks_for_nothing_and_a_restored_one_asks_again()
     {
         var (rig, _) = await ReviewLoop(reviewing: 3, addressing: 3);
         await RunAll(rig);
-        _ = Assert.Single(await NeedsYou(rig));
+        var before = Assert.Single(await NeedsYou(rig));
 
-        await rig.Harness.Record(EventTypes.BoardArchived, new BoardArchived(BoardCardsHarness.Bugs), "board.archived:test");
-        await rig.CatchUp();
+        await Record(rig, EventTypes.BoardArchived, new BoardArchived(BoardCardsHarness.Bugs));
+        Assert.Empty(await NeedsYou(rig));
+
+        await Record(rig, EventTypes.BoardArchived, new BoardArchived(BoardCardsHarness.Bugs, Archived: false));
+        var after = Assert.Single(await NeedsYou(rig));
+        Assert.Equal((before.Id, before.Reason, before.Since), (after.Id, after.Reason, after.Since));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("hands-off")]
+    [InlineData("archived")]
+    [InlineData("reopened")]
+    [InlineData("removed")]
+    [InlineData("column started")]
+    [InlineData("another reason")]
+    public async Task The_row_of_a_stopped_card_goes_with_the_sentence_on_the_card(string what)
+    {
+        var (rig, card) = await ReviewLoop(reviewing: 3, addressing: 3);
+        await RunAll(rig);
+        _ = Assert.Single(await NeedsYou(rig));
+        var version = (await rig.Harness.Detail(card)).Card.Version + 1;
+
+        await (what switch
+        {
+            "hands-off" => Record(rig, EventTypes.BoardCardFlagsSet, new BoardCardFlagsSet(card, HandsOff: true, version)),
+            "archived" => Record(rig, EventTypes.BoardCardArchiveSet, new BoardCardArchiveSet(card, Archived: true, version)),
+            "reopened" => Record(rig, EventTypes.BoardCardReopened, new BoardCardReopened(card, "To Do", "it broke again", RevertPr: null, version)),
+            "removed" => Record(rig, EventTypes.BoardCardRemoved, new BoardCardRemoved(card)),
+            "column started" => Record(rig, EventTypes.BoardColumnStarted, new BoardColumnStarted(card, 1, [new BoardColumnSkill("review")], "req-1")),
+            _ => Record(rig, EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, BoardAutoMoveReasons.WorkflowBusy, Reviewing)),
+        });
 
         Assert.Empty(await NeedsYou(rig));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    public async Task Only_a_report_about_the_cards_own_stay_takes_the_row_away(long reported, int left)
+    {
+        var (rig, card) = await ReviewLoop(reviewing: 3, addressing: 3);
+        await Record(rig, EventTypes.BoardColumnStarted, new BoardColumnStarted(card, 1, [new BoardColumnSkill("review")], "req-1"));
+        await Record(rig, EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, BoardAutoMoveReasons.ChainStopped, Reviewing));
+        _ = Assert.Single(await NeedsYou(rig));
+
+        await Record(rig, EventTypes.BoardColumnReported, new BoardColumnReported(card, reported, 1, ColumnReport.Done));
+
+        Assert.Equal(left, (await NeedsYou(rig)).Count);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -127,6 +171,20 @@ public sealed partial class BoardColumnBindingTests
 
         Assert.Equal(SindriErrors.BoardBindingLoop.Code, closed.Error.Code);
         Assert.Contains("Done -> In Review -> Done", closed.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_exit_rule_that_leads_a_counted_loop_through_a_column_with_no_limit_is_a_circle()
+    {
+        var rig = await Rig.Start();
+        Saved(await rig.Bindings.Save(Counted(Addressing, Reviewing, max: 3), Token));
+        Saved(await rig.Bindings.Save(Leaves(Addressing, "Done"), Token));
+        Saved(await rig.Bindings.Save(Counted("Done", Reviewing, max: null), Token));
+
+        var closed = await rig.Bindings.Save(Counted(Reviewing, Addressing, max: 3), Token);
+
+        Assert.Equal(SindriErrors.BoardBindingLoop.Code, closed.Error.Code);
+        Assert.Contains("Done", closed.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -192,6 +250,13 @@ public sealed partial class BoardColumnBindingTests
         var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12");
         await HumanMove(rig, card.Id, Reviewing);
         return (rig, card.Id);
+    }
+
+    private static async Task Record<T>(Rig rig, string type, T payload)
+        where T : class
+    {
+        await rig.Harness.Record(type, payload, $"test:{type}:{payload}");
+        await rig.CatchUp();
     }
 
     private static void Saved(Result<BoardBindingResponse> saved) => Assert.True(saved.IsSuccess, saved.IsError ? saved.Error.Message : null);

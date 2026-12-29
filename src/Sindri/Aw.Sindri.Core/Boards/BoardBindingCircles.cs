@@ -87,14 +87,10 @@ public static class BoardBindingCircles
         while (open.TryDequeue(out var path))
         {
             var (from, to) = (path.Columns[^2], path.Columns[^1]);
-            if (Same(to, at) && self.Fires(from, to))
+            // why: a counted loop is no circle, but another rule may take the same move on to a column that lets the card in once, so the walk goes on
+            if (path.HasOnce && Same(to, at) && self.Fires(from, to))
             {
-                if (path.HasOnce)
-                {
-                    return path;
-                }
-
-                continue;
+                return path;
             }
 
             foreach (var next in steps.Where(s => s.Fires(from, to)))

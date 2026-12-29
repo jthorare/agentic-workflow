@@ -13,7 +13,8 @@ internal sealed partial class NeedsYouProjection
     private ValueTask<Result<Unit>> OfCard(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken) => recorded.Envelope.Type switch
     {
         EventTypes.BoardBindingSettled => Settled(recorded, rows, cancellationToken),
-        EventTypes.BoardArchived => BoardGone(recorded, rows, cancellationToken),
+        EventTypes.BoardColumnReported => Reported(recorded, rows, cancellationToken),
+        EventTypes.BoardArchived => BoardArchive(recorded, rows, cancellationToken),
         EventTypes.BoardColumnStarted => Unstop<BoardColumnStarted>(recorded, rows, static p => p.Card, cancellationToken),
         EventTypes.BoardCardMoved => Unstop<BoardCardMoved>(recorded, rows, static p => p.Card, cancellationToken),
         EventTypes.BoardCardFlagsSet => Unstop<BoardCardFlagsSet>(recorded, rows, static p => p.Card, cancellationToken),
@@ -51,26 +52,44 @@ internal sealed partial class NeedsYouProjection
         return await Put(rows, NeedsYouRows.ForCardStopped(row, why, recorded.Envelope.OccurredAt, scrubber), recorded, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<Unit>> BoardGone(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+    // a report about the column the card stands in puts the column's line in the sentence's place; a late one changes nothing (BoardCardsProjection.ColumnReported)
+    private async ValueTask<Result<Unit>> Reported(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
     {
-        var archived = events.Payload<BoardArchived>(recorded);
-        if (archived.IsError)
+        var reported = events.Payload<BoardColumnReported>(recorded);
+        if (reported.IsError)
         {
-            return archived.Error;
+            return reported.Error;
         }
 
-        var cards = await rows.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, archived.Value.Board.Value, cancellationToken).ConfigureAwait(false);
+        var card = await rows.Get<BoardCardRow>(ViewNames.BoardCards, reported.Value.Card.Value, cancellationToken).ConfigureAwait(false);
+        return card.IsError || card.Value?.ColumnRun?.Entry != reported.Value.Entry
+            ? card.IsError ? card.Error : Unit.Value
+            : await Unstop(rows, reported.Value.Card, cancellationToken).ConfigureAwait(false);
+    }
+
+    // an archived board asks for nothing; a restored one asks again about the cards that still say they stopped
+    private async ValueTask<Result<Unit>> BoardArchive(LedgerEvent recorded, IViewRows rows, CancellationToken cancellationToken)
+    {
+        var archive = events.Payload<BoardArchived>(recorded);
+        if (archive.IsError)
+        {
+            return archive.Error;
+        }
+
+        var cards = await rows.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, archive.Value.Board.Value, cancellationToken).ConfigureAwait(false);
         if (cards.IsError)
         {
             return cards.Error;
         }
 
-        foreach (var card in cards.Value)
+        foreach (var card in cards.Value.Where(static c => !c.Archived && string.Equals(c.AutoMove?.Reason, BoardAutoMoveReasons.ChainStopped, StringComparison.Ordinal)))
         {
-            var gone = await Unstop(rows, card.Id, cancellationToken).ConfigureAwait(false);
-            if (gone.IsError)
+            var written = archive.Value.Archived || card.AutoMove is not { } stop
+                ? await Unstop(rows, card.Id, cancellationToken).ConfigureAwait(false)
+                : await Put(rows, NeedsYouRows.ForCardStopped(card, stop.Text, stop.At, scrubber), recorded, cancellationToken).ConfigureAwait(false);
+            if (written.IsError)
             {
-                return gone.Error;
+                return written.Error;
             }
         }
 

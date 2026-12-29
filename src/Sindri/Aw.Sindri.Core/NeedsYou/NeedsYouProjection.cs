@@ -32,7 +32,7 @@ internal sealed partial class NeedsYouProjection(EventFactory events, ITextScrub
         EventTypes.WorkflowNotify, EventTypes.WorkflowNotesCleared, EventTypes.WorkflowRunFinished, EventTypes.WorkflowRunCancelled,
         EventTypes.WorkflowQuestion, EventTypes.WorkflowAnswered, EventTypes.WorkflowNodeFinished, EventTypes.WorkflowNodeFailed,
         EventTypes.LaunchReturned, EventTypes.LaunchRevived,
-        EventTypes.BoardBindingSettled, EventTypes.BoardColumnStarted, EventTypes.BoardCardMoved, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardReopened,
+        EventTypes.BoardBindingSettled, EventTypes.BoardColumnStarted, EventTypes.BoardColumnReported, EventTypes.BoardCardMoved, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardReopened,
         EventTypes.BoardCardArchiveSet, EventTypes.BoardCardRemoved, EventTypes.BoardArchived,
     };
 
