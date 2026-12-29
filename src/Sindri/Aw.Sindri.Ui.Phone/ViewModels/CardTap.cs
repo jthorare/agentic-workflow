@@ -6,7 +6,21 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class CardTap : ObservableObject
 {
     /// <summary>Gets the words, or null.</summary>
-    public string? Said { get; private set => Set(ref field, value); }
+    public string? Said
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            Split();
+        }
+    }
+
+    /// <summary>Gets the words while the computer has not answered, for a button whose answer is said elsewhere.</summary>
+    public string? Doing => Busy ? Said : null;
+
+    /// <summary>Gets the words once it has.</summary>
+    public string? Answer => Busy ? null : Said;
 
     /// <summary>Gets a number that rises each time the words should be in view.</summary>
     public int Stamp { get; private set => Set(ref field, value); }
@@ -19,6 +33,7 @@ internal sealed class CardTap : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(ShowsButton));
+            Split();
         }
     }
 
@@ -46,4 +61,10 @@ internal sealed class CardTap : ObservableObject
 
     /// <summary>Asks for the words to be in view, after the page changed around them.</summary>
     public void Show() => Stamp++;
+
+    private void Split()
+    {
+        OnChanged(nameof(Doing));
+        OnChanged(nameof(Answer));
+    }
 }

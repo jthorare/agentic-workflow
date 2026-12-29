@@ -15,7 +15,15 @@ internal static class InViewWhen
         if (line.IsLoaded)
         {
             // why: the line has its place only after the next layout. One that is in view already moves nothing.
-            Dispatcher.UIThread.Post(line.BringIntoView, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (line.IsEffectivelyVisible)
+                    {
+                        line.BringIntoView();
+                    }
+                },
+                DispatcherPriority.Background);
         }
     });
 
