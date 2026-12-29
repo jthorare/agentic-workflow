@@ -40,6 +40,7 @@ cat >"$FAKE" <<'EOF'
 #!/usr/bin/env bash
 shift 5   # --config <ini> --no-exit --output JSON
 printf '%s\n' "$@" >"$(mktemp "$CALLS.XXXXXX")"
+[ -z "${FAKE_ERR:-}" ] || echo '{"Code":"E100","Path":"one.md","Text":"bad"}' >&2
 echo '{}'
 EOF
 chmod +x "$FAKE"
@@ -54,6 +55,8 @@ else fail "a full run splits its files over 4 vale calls, each file once: exit $
 fake_run "$FIX/clean.md"
 if [ "$RC" = 0 ] && [ "$(calls)" = 1 ]; then ok "a short list takes one vale call"
 else fail "a short list takes one vale call: exit $RC, $(calls) call(s)"; fi
+export FAKE_ERR=1; fake_run; unset FAKE_ERR
+expect "an error every vale call reports is one hit" 1 '^one.md:1:1: error Aw.FrontMatter' 'files, 1 errors,'
 
 echo "check-prose refusals"
 

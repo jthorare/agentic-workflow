@@ -86,8 +86,17 @@ if [ ! -s "$files_list" ]; then
 fi
 
 # Vale on every file: JSON alerts on stdout, one JSON error object per unreadable file on stderr.
-tr '\n' '\0' <"$files_list" | xargs -0 "$VALE" --config "$ROOT/.vale.ini" --no-exit --output JSON \
-  >"$files_list.out" 2>"$files_list.err" || true
+# Vale is most of a full run and mostly reads one file after the other, so a long list goes to 4 of them side by side.
+# Each writes its own files: two writers on one file would cut into each other's JSON.
+parts=1
+[ "$(wc -l <"$files_list")" -lt 100 ] || parts=4
+for ((i = 0; i < parts; i++)); do
+  awk -v n="$parts" -v i="$i" 'NR % n == i' "$files_list" | tr '\n' '\0' |
+    xargs -0 "$VALE" --config "$ROOT/.vale.ini" --no-exit --output JSON >"$files_list.out.$i" 2>"$files_list.err.$i" &
+done
+wait
+cat "$files_list".out.* >"$files_list.out"
+cat "$files_list".err.* >"$files_list.err"
 if ! jq -s -e 'all(type == "object")' "$files_list.out" >/dev/null 2>&1; then
   echo "check-prose: vale failed:" >&2; cat "$files_list.err" "$files_list.out" >&2; exit 2
 fi
@@ -96,7 +105,7 @@ jq -s -r 'add // {} | to_entries[] | .key as $f | .value[]
 # A file whose front matter isn't YAML: vale reports it as {"Path": ..., "Code": "E201", "Text": ...} on stderr.
 if [ -s "$files_list.err" ]; then
   if jq -s -e 'all(type == "object" and has("Path"))' "$files_list.err" >/dev/null 2>&1; then
-    jq -s -r --arg root "$ROOT/" '.[] | [(.Path | ltrimstr($root)), 1, 1, "error", "Aw.FrontMatter",
+    jq -s -r --arg root "$ROOT/" 'unique[] | [(.Path | ltrimstr($root)), 1, 1, "error", "Aw.FrontMatter",
       ("Vale cannot parse this front matter (" + .Text + "). Quote the value.")] | @tsv' \
       "$files_list.err" >>"$files_list.hits"
   else
