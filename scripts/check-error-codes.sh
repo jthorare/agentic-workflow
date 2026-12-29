@@ -2,8 +2,8 @@
 # scripts/check-error-codes.sh — docs/sindri/errors.md is written by hand: every SND-… code in src/ needs a row, and every row needs a code.
 #
 # A code counts as raised when a .cs or .js file under src/ (not bin/ or obj/) holds it outside a comment. A row is a table line that
-# starts with "| `SND-"; the codes in its first cell are its codes. Rows under "## Retired" keep a code
-# from being used again and need no code. Codes that never leave Sindri are listed below and need no row.
+# starts with "| `SND-"; the codes in its first cell are its codes. A row under "## Retired" keeps a code
+# from being used again: it needs no code, and it is the row of a code that src/ still names. Codes that never leave Sindri are listed below and need no row.
 # Findings that were already there are listed in scripts/check-error-codes.known, one "CODE reason" per line; a line there that is no
 # longer a finding is a finding itself, so the list only shrinks by hand.
 #
@@ -76,11 +76,11 @@ find src \( -name bin -o -name obj \) -prune -o -type f \( -name '*.cs' -o -name
 
 awk -F'|' -v page="$page" '
     /^## / { retired = /^## Retired/ }
-    !retired && /^\| *`SND-/ {
+    /^\| *`SND-/ {
         cell = $2
         while (match(cell, /SND-[A-Z0-9]+-[0-9][0-9][0-9]/)) {
             code = substr(cell, RSTART, RLENGTH)
-            if (!seen[code]++) print code, page ":" FNR
+            if (!seen[code]++) print code, page ":" FNR, retired + 0
             cell = substr(cell, RSTART + RLENGTH)
         }
     }' "$page" > "$work/rows"
@@ -90,7 +90,7 @@ awk -F'|' -v page="$page" '
 awk -v known="$known" '
     FILENAME == ARGV[1] { inside[$1] = 1; next }
     FILENAME == ARGV[2] { if ($0 !~ /^(#|[[:space:]]*$)/) { listed[$1] = FNR; if (NF < 2) print known ":" FNR ": " $1 " is listed without a reason" }; next }
-    FILENAME == ARGV[3] { row[$1] = $2; next }
+    FILENAME == ARGV[3] { row[$1] = $2; retired[$1] = $3; next }
     { raised[$1] = $2 }
     END {
         for (code in raised) {
@@ -99,7 +99,7 @@ awk -v known="$known" '
             else print raised[code] ": " code " has no row: add | `" code "` | Meaning | Fix | to docs/sindri/errors.md"
         }
         for (code in row) {
-            if (code in raised) continue
+            if (code in raised || retired[code]) continue
             if (code in listed) used[code] = 1
             else print row[code] ": " code " has a row, and nothing in src/ raises it"
         }

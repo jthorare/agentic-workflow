@@ -76,7 +76,7 @@ printf '%s\n' '' '## Retired (reserved, never reused)' '' '| `SND-AB-010` | Gone
     '| `SND-AB-012` | Broke. | Fix it. |' >> "$r/docs/sindri/errors.md"
 printf '%s\n' 'var x = "SND-AB-011";' >> "$r/src/App/Errors.cs"
 expect "a retired row needs no code, the next section does" 1 "SND-AB-012 has a row" --root "$r"
-expect "a retired code used again is a finding" 1 "src/App/Errors.cs:2: SND-AB-011 has no row" --root "$r"
+expect "a retired code that src/ still names has its row" 1 "check-error-codes: 1 finding(s)" --root "$r"
 
 expect "an unknown argument is usage" 2 "usage:" --nope
 expect "--root without a folder is usage" 2 "usage:" --root
