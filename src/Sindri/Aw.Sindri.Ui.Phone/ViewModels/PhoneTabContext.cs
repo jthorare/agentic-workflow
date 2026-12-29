@@ -28,6 +28,9 @@ internal sealed record PhoneTabContext(
     /// <summary>Gets what has VoiceOver speak a sentence once.</summary>
     public Action<string> Announce { get; init; } = static _ => { };
 
+    /// <summary>Gets the sessions whose terminals start fitted to the phone.</summary>
+    public FitChoices Fits { get; init; } = new();
+
     /// <summary>Gets the way to a question in Needs You.</summary>
     public NeedsYouDoor NeedsYou { get; } = new();
 

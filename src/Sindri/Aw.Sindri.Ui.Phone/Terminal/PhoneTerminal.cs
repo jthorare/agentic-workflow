@@ -95,6 +95,9 @@ internal sealed partial class PhoneTerminal : IWallTerminal
 
     public Control View { get; }
 
+    /// <summary>Gets what keeps "Fit to phone" for the next terminal of this session, and the id of its computer.</summary>
+    internal (FitChoices Choices, string Computer) Remembered { get; init; } = (new(), string.Empty);
+
     /// <inheritdoc />
     public Control TakeTools()
     {

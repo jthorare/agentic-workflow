@@ -24,6 +24,7 @@ public sealed class TerminalTwoComputersTests
     private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true), new SavedComputer(PhoneRig.Work, HasKey: true));
     private readonly FakeTerminals _terminals = new();
     private PhoneTabContext? _studio;
+    private readonly List<PhoneTabContext> _made = [];
 
     // why: in the constructor, since the rig's own run already asks for the app
     public TerminalTwoComputersTests()
@@ -32,6 +33,7 @@ public sealed class TerminalTwoComputersTests
         {
             Make = context =>
             {
+                _made.Add(context);
                 _studio ??= context;
                 return kind.Make(context);
             },
@@ -151,6 +153,21 @@ public sealed class TerminalTwoComputersTests
         }
 
         await second;
+    });
+
+    // why: a computer's tabs are made anew each time it is opened, and "Fit to phone" must outlive them
+    [Fact]
+    public Task A_computer_opened_again_keeps_the_choices_for_Fit_to_phone() => OnUi(async () =>
+    {
+        var home = await AtStudio();
+        await _rig.Known(PhoneRig.Work);
+        await home.OpenComputers.Run();
+
+        await _rig.Tap(row: 1);
+        await _rig.Until(() => AtWork());
+
+        Assert.True(_made.Count > 1);
+        Assert.All(_made, c => Assert.Same(_made[0].Fits, c.Fits));
     });
 
     [Fact]
