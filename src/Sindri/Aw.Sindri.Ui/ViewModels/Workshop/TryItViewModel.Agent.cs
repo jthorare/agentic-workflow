@@ -26,14 +26,23 @@ internal sealed partial class TryItViewModel
     public bool HasLeft => Left.Length > 0;
 
     // why: a repo whose file a person wrote needs no guide, so the later steps show it only on a setup card
-    private int? GuideStep => Stage switch
+    private int? GuideStep
     {
-        TryStage.NoFile => 0,
-        TryStage.Asked => 1,
-        TryStage.Ask when _isSetupCard => 2,
-        TryStage.Starting when _isSetupCard => 3,
-        _ => null,
-    };
+        get
+        {
+            if (Stage is TryStage.NoFile or TryStage.Asked)
+            {
+                return Stage == TryStage.NoFile ? 0 : 1;
+            }
+
+            if (!_isSetupCard || Stage is not (TryStage.Ask or TryStage.Starting))
+            {
+                return null;
+            }
+
+            return Stage == TryStage.Ask ? 2 : 3;
+        }
+    }
 
     /// <summary>Makes the repo's setup card, or finds it again, and starts its agent.</summary>
     internal async Task AskAgent()
