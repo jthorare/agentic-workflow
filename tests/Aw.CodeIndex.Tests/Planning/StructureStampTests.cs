@@ -34,4 +34,13 @@ public sealed class StructureStampTests
     [Fact, Trait("Lane", "unit")]
     public void A_glob_moved_into_the_scrub_list_is_a_different_stamp()
         => Assert.NotEqual(StructureStamp.Compute("p", ["a"], []), StructureStamp.Compute("p", [], ["a"]), StringComparer.Ordinal);
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_first_model_adds_nothing_and_another_digest_of_it_does()
+    {
+        const string first = "nomic-embed-text:latest@sha256:0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f";
+
+        Assert.Equal("p:1", StructureStamp.WithModel("p:1", first));
+        Assert.Equal("p:1+model=nomic-embed-text:latest@sha256:ffff", StructureStamp.WithModel("p:1", "nomic-embed-text:latest@sha256:ffff"));
+    }
 }
