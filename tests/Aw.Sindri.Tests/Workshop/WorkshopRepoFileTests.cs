@@ -21,6 +21,6 @@ public sealed class WorkshopRepoFileTests
         var ready = await RunnerRig.Until(runner, runner.Start(approved).Value.Id, WorkshopRunState.Ready);
 
         using var client = new HttpClient();
-        Assert.Contains("<title>", await client.GetStringAsync(new Uri(ready.Url!), TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains("<title>How Sindri Works</title>", await client.GetStringAsync(new Uri(ready.Url!), TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 }

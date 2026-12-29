@@ -39,7 +39,7 @@ Sindri refuses a field it doesn't know and a character that a reader can't see. 
 
 ## While it runs
 
-A ready run looks at its ports every 5 seconds. A server that other computers can reach is ended, and so is a run whose port another program got. The run reads `failed` and says why.
+A ready run looks at its ports every 5 seconds. A server that other computers can reach is ended, and so is a run whose port another of your programs got. The run reads `failed` and says why. When Sindri can't tell whose program has the port, the run goes on and shows no address.
 
 ## The approval
 
