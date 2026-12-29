@@ -145,13 +145,9 @@ internal sealed class WorkshopLiveRun : IDisposable
             return $"its settings file {settings.Path} isn't there";
         }
 
-        if (step.Port is { } own)
+        if (step.Port is { } own && _holders.Before(own) is { } taken)
         {
-            _parts.Ports.Open(own);
-            if (_holders.Before(own) is { } taken)
-            {
-                return taken;
-            }
+            return taken;
         }
 
         var ports = _steps.Where(static s => s.Port is not null).ToDictionary(static s => s.Step.Name, static s => s.Port ?? 0, StringComparer.Ordinal);
