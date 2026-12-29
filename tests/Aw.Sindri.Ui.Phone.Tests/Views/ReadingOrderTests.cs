@@ -48,8 +48,8 @@ public sealed class ReadingOrderTests
         var page = new FirstThenRest { FirstBelow = true, ReadsAsSeen = asSeen, Children = { first, rest, last } };
         var window = Show(new PageScroll { Content = page });
 
-        Assert.Equal([450d, 0d, 550d], [first.Bounds.Y, rest.Bounds.Y, last.Bounds.Y]);
-        Assert.Equal([100d, 450d, 50d], [first.Bounds.Height, rest.Bounds.Height, last.Bounds.Height]);
+        Assert.Equal((450d, 0d, 550d), (first.Bounds.Y, rest.Bounds.Y, last.Bounds.Y));
+        Assert.Equal((100d, 450d, 50d), (first.Bounds.Height, rest.Bounds.Height, last.Bounds.Height));
         window.Close();
         return Task.CompletedTask;
     });
@@ -57,7 +57,7 @@ public sealed class ReadingOrderTests
     [Fact]
     public Task A_chat_reads_the_talk_before_what_stands_under_it() => OnUi(() =>
     {
-        var home = Assert.IsType<HomeViewModel>(PhoneFixtures.Make("12-session-chat"));
+        var home = Assert.IsType<HomeViewModel>(PhoneFixtures.Make("12c-session-asks"));
         var view = new PhoneView();
         view.Slot.Content = home;
         var window = Show(view);
