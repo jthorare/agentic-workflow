@@ -78,7 +78,7 @@ internal sealed partial class BoardBindingDispatcher
     private async ValueTask<Result<BoardBindingDispatchEntry>> Send(SkillPlan plan, LeaseGrant grant, CancellationToken ct)
     {
         var key = string.Create(CultureInfo.InvariantCulture, $"column:{plan.Binding.Id.Value}:{plan.Entry}:1:1");
-        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry };
+        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Args = plan.Skill.Args, Stay = plan.Entry };
         var sent = await columns.Send(skill, ct).ConfigureAwait(false);
         if (!sent.IsError)
         {

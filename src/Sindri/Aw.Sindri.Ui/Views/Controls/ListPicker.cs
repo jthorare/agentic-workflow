@@ -195,10 +195,11 @@ internal sealed class ListPicker : UserControl
                 var tile = new SelectableTile { Content = item.Text, IsUnavailable = !item.IsEnabled, IsSelected = string.Equals(item.Id, SelectedId, StringComparison.Ordinal) };
                 tile.Classes.Add("row");
                 AutomationProperties.SetName(tile, item.Text);
-                if (!item.IsEnabled)
+                var under = string.Join('\n', new[] { item.IsEnabled ? null : item.Reason, item.Detail }.Where(static t => !string.IsNullOrEmpty(t)));
+                if (under.Length > 0)
                 {
-                    tile.Reason = item.Reason;
-                    AutomationProperties.SetHelpText(tile, item.Reason);   // "label, unavailable, reason"
+                    tile.Reason = under;
+                    AutomationProperties.SetHelpText(tile, under);   // "label, unavailable, reason"
                 }
 
                 tile.Click += (_, _) =>

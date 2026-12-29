@@ -140,7 +140,7 @@ public sealed partial class BoardColumnBindingTests
             var slice = Harness.Boards.Slice;
             var repos = new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen);
             using var entered = slice.Callers.Enter(caller.Build());
-            return await new SaveBoardBindingService(Bindings, Harness.Boards.Views.Progress, slice.Callers, new ColumnSkillCheck(Bindings, repos, new OnlyPrChampion())).Handle(request, Token);
+            return await new SaveBoardBindingService(Bindings, Harness.Boards.Views.Progress, slice.Callers, new ColumnSkillCheck(Bindings, repos, new OnlyPrChampion(), new PassThroughScrubber())).Handle(request, Token);
         }
 
         internal async Task<Result<CardColumnBrief?>> Brief(BoardCardId card) =>
