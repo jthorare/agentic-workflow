@@ -43,15 +43,6 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
     public ListDetail Panes { get; }
 
-    /// <summary>Gets the boards to pick from, empty with one board.</summary>
-    public IReadOnlyList<PhoneChoice> Boards { get; private set => Set(ref field, value); } = [];
-
-    /// <summary>Gets the columns of the board.</summary>
-    public IReadOnlyList<PhoneChoice> Columns { get; private set => Set(ref field, value); } = [];
-
-    /// <summary>Gets the row of pills: the columns, then the left-behind pill when there is one.</summary>
-    public IReadOnlyList<PhoneChoice> Pills { get; private set => Set(ref field, value); } = [];
-
     /// <summary>Gets the cards of the shown column, or of the PRs left behind.</summary>
     public IReadOnlyList<PhoneBoardCard> Cards => _cards;
 
@@ -196,21 +187,22 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
     private void Show()
     {
-        Boards = _all.Count < 2 ? [] : [.. _all.Select(BoardChoiceOf)];
+        Keep(_boards, _all.Count < 2 ? [] : [.. _all.Select(BoardChoiceOf)]);
         if (_board is null)
         {
             _cards.Clear();
             Panes.Update();
-            (Columns, Pills, LeftBehind, SourceText, Empty, EmptyHint) = ([], [], null, null, "No board yet. Make one in Sindri on the computer.", null);
+            (LeftBehind, SourceText, Empty, EmptyHint) = (null, null, "No board yet. Make one in Sindri on the computer.", null);
+            ShowColumns([]);
             return;
         }
 
         var columns = _board.Board.Columns ?? [];
         ShowPill(_board);
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
-        Columns = [.. columns.Select(c => new PhoneChoice(
-            string.Create(CultureInfo.InvariantCulture, $"{c} {CountIn(c)}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
-        Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
+        ShowColumns([.. columns.Select(c => new PhoneChoice(
+            string.Create(CultureInfo.InvariantCulture, $"{c} {CountIn(c)}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c)))
+        { Key = "column:" + c })]);
         ShowCards(Listed());
         Panes.Update();
         ShowWords();
@@ -229,6 +221,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
         return new PhoneChoice(icon.Length > 0 ? $"{icon} {name}" : name, string.Equals(row.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(row.Id)))
         {
+            Key = row.Id,
             Spoken = shared && icon.Length > 0 ? $"{name}, {icon}" : name,
         };
     }

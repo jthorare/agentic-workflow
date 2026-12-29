@@ -49,12 +49,10 @@ internal sealed class NoticeRow : ObservableObject
 
     /// <summary>Takes over what a newer reading of the same computer says.</summary>
     /// <param name="now">That reading.</param>
-    /// <returns>This row.</returns>
-    internal NoticeRow Take(NoticeRow now)
+    internal void Take(NoticeRow now)
     {
         IsFault = now.IsFault;   // before the line, so that a new fault is said
         (Name, Line, IsOn) = (now.Name, now.Line, now.IsOn);
         OnChanged(nameof(IsOn));   // told each time: a tap has moved the knob by itself
-        return this;
     }
 }

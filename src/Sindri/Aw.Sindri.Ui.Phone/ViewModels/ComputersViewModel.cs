@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -5,6 +6,8 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>The saved computers: the app's first screen.</summary>
 internal sealed class ComputersViewModel : ObservableObject
 {
+    private readonly ObservableCollection<ComputerRow> _rows = [];
+
     /// <summary>The screen.</summary>
     /// <param name="add">What Add computer does.</param>
     /// <param name="edited">What happens after Edit or Done: the rows are made again.</param>
@@ -25,15 +28,7 @@ internal sealed class ComputersViewModel : ObservableObject
     }
 
     /// <summary>Gets the rows.</summary>
-    public IReadOnlyList<ComputerRow> Rows
-    {
-        get;
-        private set
-        {
-            Set(ref field, value);
-            OnChanged(nameof(IsEmpty));
-        }
-    } = [];
+    public IReadOnlyList<ComputerRow> Rows => _rows;
 
     /// <summary>Gets a value indicating whether no computer is saved.</summary>
     public bool IsEmpty => Rows.Count == 0;
@@ -116,7 +111,14 @@ internal sealed class ComputersViewModel : ObservableObject
     /// <param name="notices">Where notifications stand, in a word.</param>
     internal void Show(IReadOnlyList<ComputerRow> rows, string lockLine, string? setAside, string notices = "Off")
     {
-        (Rows, LockLine, NoticesLine) = (rows, lockLine, notices);
+        _rows.Follow(rows, static r => r.Id.Value);
+        foreach (var (kept, now) in _rows.Zip(rows))
+        {
+            kept.Take(now);
+        }
+
+        OnChanged(nameof(IsEmpty));
+        (LockLine, NoticesLine) = (lockLine, notices);
         SetAsideLine = setAside is null ? string.Empty : PhoneLabels.SetAside(setAside);
         if (rows.Count == 0)
         {

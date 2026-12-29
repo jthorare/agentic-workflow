@@ -9,6 +9,8 @@ internal sealed class LockSettingsViewModel : ObservableObject
 
     private readonly Func<bool, TimeSpan, Task<string?>> _change;
 
+    private readonly IReadOnlyList<(TimeSpan After, LockChoice Choice)> _choices;
+
     /// <summary>The screen.</summary>
     /// <param name="on">Whether the lock is on.</param>
     /// <param name="after">How long it waits.</param>
@@ -19,6 +21,9 @@ internal sealed class LockSettingsViewModel : ObservableObject
         (IsOn, After, _change) = (on, after, change);
         Toggle = new PhoneCommand(() => Change(!IsOn, After));
         Back = new PhoneCommand(back);
+        _choices = [.. _minutes.Select(static m => TimeSpan.FromMinutes(m)).Select(t =>
+            (t, new LockChoice(PhoneLabels.LockAfter(on: true, t), t == after, new PhoneCommand(() => Change(IsOn, t)))))];
+        Choices = [.. _choices.Select(static c => c.Choice)];
     }
 
     /// <summary>Gets a value indicating whether the lock is on.</summary>
@@ -28,8 +33,7 @@ internal sealed class LockSettingsViewModel : ObservableObject
     internal TimeSpan After { get; private set; }
 
     /// <summary>Gets the times to choose from.</summary>
-    public IReadOnlyList<LockChoice> Choices =>
-        [.. _minutes.Select(static m => TimeSpan.FromMinutes(m)).Select(t => new LockChoice(PhoneLabels.LockAfter(on: true, t), t == After, new PhoneCommand(() => Change(IsOn, t))))];
+    public IReadOnlyList<LockChoice> Choices { get; }
 
     /// <summary>Gets what went wrong, or null.</summary>
     public string? Problem
@@ -56,6 +60,9 @@ internal sealed class LockSettingsViewModel : ObservableObject
 
         // Told even when refused: the switch on the screen has moved and must go back.
         OnChanged(nameof(IsOn));
-        OnChanged(nameof(Choices));
+        foreach (var (time, choice) in _choices)
+        {
+            choice.IsOn = time == After;
+        }
     }
 }

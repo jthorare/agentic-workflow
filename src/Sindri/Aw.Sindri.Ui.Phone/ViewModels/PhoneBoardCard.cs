@@ -199,7 +199,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
 
     // why: a move names the version of the card as it is shown when the finger lifts, so the buttons don't change with each version
     private IReadOnlyList<PhoneChoice> MovesOf(CardFacts facts) =>
-        [.. facts.MoveTo.Select(c => new PhoneChoice(c, IsOn: false, new PhoneCommand(() => _taps.Move(this, c))))];
+        [.. facts.MoveTo.Select(c => new PhoneChoice(c, isOn: false, new PhoneCommand(() => _taps.Move(this, c))))];
 
     private void ShowLinks()
     {

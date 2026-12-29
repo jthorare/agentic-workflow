@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -136,7 +137,7 @@ public sealed class LargeTextPagesTests
     {
         const string Name = "Werkstation";
         var list = new ComputersViewModel(static () => { }, static () => { }, static () => { }, static () => { }, static () => Task.CompletedTask);
-        list.Show([new ComputerRow(Name, "dev@192.168.1.20 · connected", PhoneTone.Ok, new PhoneCommand(static () => { }))], "After 5 minutes", setAside: null);
+        list.Show([new ComputerRow(ComputerId.Create("studio").Value, Name, "dev@192.168.1.20 · connected", PhoneTone.Ok, new PhoneCommand(static () => { }))], "After 5 minutes", setAside: null);
         var (window, _) = Open(list, open);
 
         var name = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, Name, StringComparison.Ordinal));

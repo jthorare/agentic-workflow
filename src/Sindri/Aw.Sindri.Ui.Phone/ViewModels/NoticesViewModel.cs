@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -5,6 +6,8 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>A switch for each computer; while the phone blocks notifications, only that and the way to Settings.</summary>
 internal sealed class NoticesViewModel : ObservableObject
 {
+    private readonly ObservableCollection<NoticeRow> _rows = [];
+
     /// <summary>The screen.</summary>
     /// <param name="tryAgain">Tells the connected computer again.</param>
     /// <param name="openSettings">Opens the app's page in the phone's Settings.</param>
@@ -20,7 +23,7 @@ internal sealed class NoticesViewModel : ObservableObject
     public bool IsRefused { get; private set; }
 
     /// <summary>Gets the computers; none while the phone blocks notifications.</summary>
-    public IReadOnlyList<NoticeRow> Rows { get; private set; } = [];
+    public IReadOnlyList<NoticeRow> Rows => _rows;
 
     /// <summary>Gets a value indicating whether there is a computer to show.</summary>
     public bool HasRows => Rows.Count > 0;
@@ -46,16 +49,16 @@ internal sealed class NoticesViewModel : ObservableObject
     /// <param name="canTryAgain">Whether a computer didn't get what its switch says.</param>
     internal void Show(bool refused, IReadOnlyList<NoticeRow> rows, bool canTryAgain = false)
     {
-        // A row that is shown keeps its object; the list is told only when the computers in it are others.
-        NoticeRow[] next = refused ? [] : [.. rows.Select(row => Rows.FirstOrDefault(old => old.Id == row.Id)?.Take(row) ?? row)];
+        // A row that is shown keeps its object, also when a computer comes or goes.
+        NoticeRow[] next = refused ? [] : [.. rows];
         (IsRefused, CanTryAgain) = (refused, !refused && canTryAgain);
-        if (!next.SequenceEqual(Rows))
+        _rows.Follow(next, static r => r.Id.Value);
+        foreach (var (kept, now) in _rows.Zip(next))
         {
-            Rows = next;
-            OnChanged(nameof(Rows));
-            OnChanged(nameof(HasRows));
+            kept.Take(now);
         }
 
+        OnChanged(nameof(HasRows));
         OnChanged(nameof(IsRefused));
         OnChanged(nameof(IsEmpty));
         OnChanged(nameof(CanTryAgain));
