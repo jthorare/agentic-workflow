@@ -183,10 +183,13 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.Equal(Labels.BoardGithubStale("SND-X-001"), _tab.SourceText);
     }
 
-    [Fact]
-    public async Task A_sync_that_ran_out_of_time_keeps_the_pill()
+    // the second is the first sync of all: nothing synced yet, and GitHub answered all the same
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public async Task A_sync_that_ran_out_of_time_keeps_the_pill(string usable)
     {
-        _sindri.On("GET /sindri/boards/brd_1", Radar.Replace("\"leftBehind\":2", "\"leftBehind\":2,\"github\":{\"source\":\"github\",\"usable\":true,\"lastCode\":\"SND-CONTEXT-059\"}", StringComparison.Ordinal));
+        _sindri.On("GET /sindri/boards/brd_1", Radar.Replace("\"leftBehind\":2", "\"leftBehind\":2,\"github\":{\"source\":\"github\",\"usable\":" + usable + ",\"lastCode\":\"SND-CONTEXT-059\"}", StringComparison.Ordinal));
 
         await _tab.Load();
 
