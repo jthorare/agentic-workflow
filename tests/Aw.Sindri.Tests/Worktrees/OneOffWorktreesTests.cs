@@ -93,13 +93,7 @@ public sealed class OneOffWorktreesTests : IDisposable
     private async Task<(OneOffWorktrees Sut, string Repo)> Rig()
     {
         _repo = await TempGitRepo.Create();
-        var toolkit = Path.Combine(_home.Path, "toolkit");
-        var shared = Path.Combine(toolkit, "skills", "_shared");
-        _ = Directory.CreateDirectory(shared);
-        var root = Path.Combine(_home.Path, "wt");
-        await File.WriteAllTextAsync(Path.Combine(shared, "worktree-path.sh"), $"#!/usr/bin/env bash\nprintf '%s\\n' \"{root}/$1\"\n", Token);
-        var environment = new Dictionary<string, string>(StringComparer.Ordinal) { ["AW_TOOLKIT"] = toolkit, ["HOME"] = _home.Path };
-        return (new OneOffWorktrees(new OverlappingCreates(new GitWorktrees()), name => environment.GetValueOrDefault(name)), _repo.Path);
+        return (new OneOffWorktrees(new OverlappingCreates(new GitWorktrees()), FakeToolkit.Write(_home)), _repo.Path);
     }
 
     /// <summary>Holds each Create until a second caller arrives or 1 s passes, then hands it to the real git checkout maker.</summary>

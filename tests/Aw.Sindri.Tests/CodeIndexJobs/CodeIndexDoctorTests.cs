@@ -212,7 +212,10 @@ public sealed class CodeIndexDoctorTests
         await using var build = begun.Value;
         _ = await build.WriteFiles([new FileRecord("src/A.cs", "file-hash", 10, "csharp", Parsed: true, [symbol])], token);
         var layer = new EmbeddingsLayer(new FakeEmbedder { SkipTextsContaining = "REFUSED" }, TimeProvider.System);
-        _ = await layer.Run(build, CodeIndexSettings.Default.Embeddings, new Progress<string>(), 100, token);
+        await using var stage = (await store.OpenVectorStage(_repo, token)).Value;
+        var candidates = (await build.EmbedCandidates(after: null, 100, token)).Value;
+        var answer = (await layer.Make(new EmbedPage(CodeIndexSettings.Default.Embeddings, stage, candidates, new EmbeddingProgress(0, 1), new Progress<string>()), token)).Value;
+        _ = await layer.Write(build, stage, CodeIndexSettings.Default.Embeddings, answer, token);
         var published = await build.Publish(new IndexMeta(_old, "main", _now, CodeIndexRules.SchemaVersion, "parser-1", LockSha: "lock-1", new IndexCounts(0, 0, 0)), token);
         return Built([.. published.Value.Layers.Select(static l => new LayerStatus(l.Layer, l.State, l.Code, l.Detail))]);
     }

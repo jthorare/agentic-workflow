@@ -78,7 +78,7 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
 
         return await StopFirst(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running
             ? running
-            : run with { Agent = PivotAgent(node.From) };   // why: the model is picked again for this agent; the first agent's model and account never carry over
+            : run with { Agent = PivotAgent(node.From), Model = null, Effort = null };   // why: the model is picked again for this agent; the first agent's model and account never carry over
     }
 
     // Places the session, checks the Terraform claims and asks the launcher for it.

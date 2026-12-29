@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Worktrees;
+using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Worktrees;
 
 namespace Aw.Sindri.Infrastructure.Launch;
@@ -14,6 +16,9 @@ internal static class LaunchWorktree
     // half-checked-out worktree, and the next launch would find the directory and use it. It ends with the launch's own
     // cancellation.
     private static readonly TimeSpan _gitBudget = Timeout.InfiniteTimeSpan;
+
+    // why: git drops its lock before the post-checkout hook, so a second start would take the tree as finished, and the first one's clean-up would then take it from under the second
+    private static readonly ConcurrentDictionary<string, bool> _making = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Makes the launch's worktree when its folder is missing. A graph node's and an attended open's go through <paramref name="worktrees"/> (the profile's strategy) as a
@@ -32,6 +37,11 @@ internal static class LaunchWorktree
             return null;
         }
 
+        if (_making.ContainsKey(worktree))
+        {
+            return BeingMade(worktree);
+        }
+
         if (Directory.Exists(worktree))
         {
             if (HalfMadeWorktree.Why(worktree) is { } halfMade)
@@ -42,41 +52,43 @@ internal static class LaunchWorktree
             return request.Continues is { } saved ? await OnBranch(worktree, saved.WorkBranch, cancellationToken).ConfigureAwait(false) : null;
         }
 
-        return await Make(worktrees, request, (worktree, prStartRef, git), cancellationToken).ConfigureAwait(false);
+        if (!_making.TryAdd(worktree, value: true))
+        {
+            return BeingMade(worktree);
+        }
+
+        try
+        {
+            return await GoneEntry.Freed(request.RepoPath, worktree, cancellationToken).ConfigureAwait(false) is { } locked
+                ? locked
+                : await Make(worktrees, request, (worktree, prStartRef, git), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _making.TryRemove(worktree, out _);
+        }
     }
+
+    private static Error BeingMade(string worktree) =>
+        SindriErrors.LaunchRepoMissing.With($"{worktree} is not used: another start is making it (fix: start again when that one has ended)");
 
     private static async ValueTask<Error?> Make(ILaunchWorktrees worktrees, LaunchRequest request, (string Worktree, string? PrStartRef, string Git) target, CancellationToken cancellationToken)
     {
         var (worktree, prStartRef, _) = target;
-        string? why = null;
-        try
+        // why: an open's sandbox writes refs under its own namespace only, so its worktree starts on a branch there (sandbox spec §3.9); a Step's comes from the engine on its run branch.
+        // A create that is cut off clears up by itself, and the tree it keeps must stay.
+        if (request.Node is not null || request.Attended)
         {
-            // why: an open's sandbox writes refs under its own namespace only, so its worktree starts on a branch there (sandbox spec §3.9); a Step's comes from the engine on its run branch
-            if (request.Node is { } node || request.Attended)
-            {
-                var branch = (request.Continues ?? request.Node) is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
-                var made = await Branched(worktrees, request, (branch, worktree, prStartRef), cancellationToken).ConfigureAwait(false);
-                if (made is null)
-                {
-                    return null;
-                }
-
-                why = made.Message;
-            }
-            else if (await Detached(request, target, cancellationToken).ConfigureAwait(false))
-            {
-                return null;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            await Discard(request.RepoPath, worktree).ConfigureAwait(false);
-            throw;
+            var branch = (request.Continues ?? request.Node) is { } n ? n.WorkBranch : AttendedOpen.Branch(request.Launch);
+            var made = await Branched(worktrees, request, (branch, worktree, prStartRef), cancellationToken).ConfigureAwait(false);
+            return made is null ? null : NotCreated(worktree, ": " + made.Message);
         }
 
-        await Discard(request.RepoPath, worktree).ConfigureAwait(false);
-        return SindriErrors.LaunchRepoMissing.With($"the Step's worktree could not be created at {worktree}{(why is null ? string.Empty : ": " + why)}");
+        return await Detached(worktrees, request, target, cancellationToken).ConfigureAwait(false);
     }
+
+    private static Error NotCreated(string worktree, string why) =>
+        SindriErrors.LaunchRepoMissing.With($"the Step's worktree could not be created at {worktree}{why}");
 
     // why: a continued step is told its work is on the saved branch; a worktree someone switched since would have it commit and push somewhere else
     private static async ValueTask<Error?> OnBranch(string worktree, string branch, CancellationToken cancellationToken)
@@ -88,14 +100,55 @@ internal static class LaunchWorktree
     }
 
     // A skill trial (or any Step without a node) gets a detached checkout: a trial starts from the repo's default branch, a PR-scoped Step from the fetched PR head, else HEAD.
-    private static async ValueTask<bool> Detached(LaunchRequest request, (string Worktree, string? PrStartRef, string Git) target, CancellationToken cancellationToken)
+    // What a cancelled or failed add made goes only by CutOffCheckout's checks, so that nobody's files go with it.
+    private static async ValueTask<Error?> Detached(ILaunchWorktrees worktrees, LaunchRequest request, (string Worktree, string? PrStartRef, string Git) target, CancellationToken cancellationToken)
     {
-        var (worktree, prStartRef, git) = target;
-        var start = !string.IsNullOrEmpty(prStartRef) && !IsTrial(request) ? prStartRef
-            : IsTrial(request) ? await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false)
-            : null;
-        return await WorktreeAdd.Detached(git, request.RepoPath, worktree, start, cancellationToken).ConfigureAwait(false);
+        var start = !string.IsNullOrEmpty(target.PrStartRef) && !IsTrial(request) ? target.PrStartRef
+            : IsTrial(request) && await DefaultBranch(request.RepoPath, cancellationToken).ConfigureAwait(false) is { } trunk ? trunk
+            : "HEAD";
+        var commit = await worktrees.BaseOf(request.RepoPath, start, cancellationToken).ConfigureAwait(false);
+        if (commit.IsError)
+        {
+            return NotCreated(target.Worktree, ": " + commit.Error.Message);
+        }
+
+        return await UnfinishedMark.Set(request.RepoPath, target.Worktree, cancellationToken).ConfigureAwait(false) is { } unmarked
+            ? NotCreated(target.Worktree, ": " + unmarked.Message)
+            : await AddDetached(target.Git, request.RepoPath, target.Worktree, commit.Value, cancellationToken).ConfigureAwait(false);
     }
+
+    private static async ValueTask<Error?> AddDetached(string git, string repoPath, string worktree, string commit, CancellationToken cancellationToken)
+    {
+        GitRun added;
+        try
+        {
+            added = await WorktreeAdd.Detached(git, repoPath, worktree, commit, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            if (await CutOffCheckout.ClearDetached(repoPath, worktree, commit).ConfigureAwait(false) is { } left)
+            {
+                return NotCreated(worktree, ": " + left.Message);
+            }
+
+            throw;
+        }
+
+        // why: git refuses a path that is taken before it makes anything, so what is there is somebody else's
+        var taken = added.Exit != 0 && IsTaken(added.Error, worktree);
+        if (added.Exit == 0 || taken)
+        {
+            await UnfinishedMark.Clear(repoPath, worktree).ConfigureAwait(false);
+            return taken ? NotCreated(worktree, ": " + GitWorktrees.Reason(added)) : null;
+        }
+
+        var kept = await CutOffCheckout.ClearDetached(repoPath, worktree, commit).ConfigureAwait(false);
+        var said = ": " + GitWorktrees.Reason(added);
+        return NotCreated(worktree, kept is null ? said : said + "; " + kept.Message);
+    }
+
+    private static bool IsTaken(string error, string worktree) =>
+        error.Contains($"'{worktree}' already exists", StringComparison.Ordinal) || error.Contains($"'{worktree}' is a missing but", StringComparison.Ordinal);
 
     // A graph node's worktree starts on its own new branch from the fetched PR head (for PR-scoped skills) else the repo's default branch (HEAD when there is none), an attended open's from HEAD; a branch an earlier launch of the same node run
     // made is checked out again at its own tip, so a relaunch after a swept worktree keeps its commits.
@@ -166,8 +219,4 @@ internal static class LaunchWorktree
             warn($"warn: the skill trial's worktree was kept: {removed.Error.Message}; remove it by hand with git worktree remove --force when you have looked");
         }
     }
-
-    // A failed or cancelled add may leave a registered, locked worktree; removing it lets the next launch start clean.
-    private static async ValueTask Discard(string repoPath, string worktree) =>
-        _ = await ViewerProcess.Output("git", ["-C", repoPath, "worktree", "remove", "--force", "--force", worktree], _gitBudget, CancellationToken.None).ConfigureAwait(false);
 }

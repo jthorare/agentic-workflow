@@ -13,6 +13,7 @@ public sealed class FakeBoardWritePort : IBoardWritePort
     private readonly List<BoardToCreate> _boards = [];
     private readonly List<BoardCardToUpsert> _cardCalls = [];
     private readonly List<BoardCardToLink> _linkCalls = [];
+    private readonly List<BoardCardToMove> _moveCalls = [];
     private readonly List<BoardMade> _created = [];
     private readonly Dictionary<BoardCardId, CardState> _cards = [];
     private readonly HashSet<BoardCardId> _handsOff = [];
@@ -26,6 +27,9 @@ public sealed class FakeBoardWritePort : IBoardWritePort
 
     /// <summary>Recorded LinkCard calls that succeeded.</summary>
     public IReadOnlyList<BoardCardToLink> Links => _linkCalls;
+
+    /// <summary>Recorded MoveCard calls that succeeded.</summary>
+    public IReadOnlyList<BoardCardToMove> Moves => _moveCalls;
 
     /// <summary>Optional injected failure returned by every call while non-null.</summary>
     public Error? Fail { get; set; }
@@ -106,6 +110,41 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         _cards[link.Card] = existing with { Version = nextVersion, PrimaryPr = primaryPr };
         _linkCalls.Add(link);
         return ValueTask.FromResult(Results.Success(new BoardCardLinkedResult(link.Card, nextVersion, primaryPr, Changed: true)));
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<BoardCardMovedResult>> MoveCard(BoardCardToMove move, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(move);
+        if (Fail is not null)
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardMovedResult>(Fail));
+        }
+
+        if (!_cards.TryGetValue(move.Card, out var existing))
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardMovedResult>(SindriErrors.CardNotFound.With($"No card {move.Card.Value}")));
+        }
+
+        if (_handsOff.Contains(move.Card))
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardMovedResult>(SindriErrors.CardHandsOff.With($"The card {move.Card.Value} is hands-off")));
+        }
+
+        if (DefaultBoard.Columns.FirstOrDefault(c => string.Equals(c, move.Column.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } column)
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardMovedResult>(SindriErrors.InvalidInput.With($"no column '{move.Column}'")));
+        }
+
+        var changed = !string.Equals(existing.Column, column, StringComparison.Ordinal);
+        if (changed)
+        {
+            existing = existing with { Column = column, Version = existing.Version + 1 };
+            _cards[move.Card] = existing;
+        }
+
+        _moveCalls.Add(move);
+        return ValueTask.FromResult(Results.Success(new BoardCardMovedResult(move.Card, column, existing.Version, changed)));
     }
 
     private Error? ValidateCard(BoardCardToUpsert card)

@@ -15,7 +15,8 @@ public sealed class AgentChoicesServiceTests
 
     private static async Task<IReadOnlyList<AgentChoice>> List(AgentEntry[] entries, FakeStartChecks checks, IModelCatalog models, CancellationToken token)
     {
-        var service = new ListAgentChoicesService(new AgentCatalog(entries), checks, models, TimeProvider.System);
+        var stops = new AgentLimitStops(new FakeLaunchFiles(), new AgentLaunches(), TimeProvider.System);
+        var service = new ListAgentChoicesService(new AgentCatalog(entries), checks, models, [], stops, TimeProvider.System);
         return (await service.Handle(new ListAgentChoicesRequest(), token)).Value.Agents;
     }
 
