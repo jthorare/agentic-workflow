@@ -104,7 +104,7 @@ public sealed class StartViewTests
             var (window, view, home) = Open("9-start", 381, 678);
             view.Fit(default, 678 * 0.4);
             Dispatcher.UIThread.RunJobs();
-            var page = view.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.GetVisualParent() is DockPanel && s.FindAncestorOfType<StartView>() is not null);
+            var page = view.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => string.Equals(s.Name, "Page", StringComparison.Ordinal));
             page.ScrollToEnd();
             Dispatcher.UIThread.RunJobs();
             Assert.True(page.Offset.Y > 0);
@@ -138,7 +138,7 @@ public sealed class StartViewTests
             Assert.True(box.Focus());
             view.Fit(default, height * 0.4);
             Dispatcher.UIThread.RunJobs();
-            var page = view.GetVisualDescendants().OfType<ScrollViewer>().First(static s => s.GetVisualParent() is DockPanel && s.FindAncestorOfType<StartView>() is not null);
+            var page = view.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => string.Equals(s.Name, "Page", StringComparison.Ordinal));
             var root = (Control)page.GetVisualParent()!;
             Assert.True(
                 page.Viewport.Height >= 2 * 1.2 * box.FontSize,
@@ -160,10 +160,10 @@ public sealed class StartViewTests
     });
 
     [Fact]
-    public Task When_the_keyboard_closes_Start_and_its_line_stand_under_the_page_again() => OnUi(() => WithLargestText(() =>
+    public Task When_the_keyboard_closes_Start_stands_under_the_page_again() => OnUi(() => WithLargestText(() =>
     {
         var (window, view, _) = Open("9-start", 381, 678);
-        view.Fit(default, 678 * 0.4);
+        view.Fit(default, 678 * 0.5);
         Dispatcher.UIThread.RunJobs();
         Assert.NotNull(StartButton(view).FindAncestorOfType<ScrollViewer>());
 
@@ -172,7 +172,7 @@ public sealed class StartViewTests
 
         Assert.Null(StartButton(view).FindAncestorOfType<ScrollViewer>());
         var line = view.GetVisualDescendants().OfType<TextBlock>().Single(static t => string.Equals(t.Name, "WhereLine", StringComparison.Ordinal));
-        Assert.Null(line.FindAncestorOfType<ScrollViewer>());
+        Assert.NotNull(line.FindAncestorOfType<ScrollViewer>());   // at the largest text the line is read in the form
         window.Close();
     }));
 
@@ -182,7 +182,7 @@ public sealed class StartViewTests
         List<StartAgentRequest> sent = [];
         var (window, view, _) = Open("9-start", 381, 678);
         view.GetVisualDescendants().OfType<StartView>().Single().DataContext = Counting(sent);
-        view.Fit(default, 678 * 0.4);
+        view.Fit(default, 678 * 0.5);
         Dispatcher.UIThread.RunJobs();
         var button = StartButton(view);
         button.BringIntoView();

@@ -39,14 +39,7 @@
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
-  <DockPanel x:Name="Root">
-    <!-- Under the form, so that Start stays above the keyboard; with too little room the view moves both to the end of the page.
-         What the start has to say scrolls with the page: at large text it is long. -->
-    <StackPanel x:Name="Foot" DockPanel.Dock="Bottom" Margin="{DynamicResource Phone.Form.Inset}" Spacing="{DynamicResource Phone.Form.Gap}">
-      <Button x:Name="StartButton" Classes="phone primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding ButtonLabel}"
-              Command="{Binding Go}" IsEnabled="{Binding CanStart}" IsVisible="{Binding HasStart}" />
-      <TextBlock x:Name="WhereLine" Classes="phone-caption" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Where}" IsVisible="{Binding HasStart}" />
-    </StackPanel>
+  <Grid x:Name="Root" RowDefinitions="*,Auto">
     <ScrollViewer x:Name="Page">
       <StackPanel x:Name="PageStack" Margin="{DynamicResource Phone.Form.Inset}" Spacing="{DynamicResource Phone.Form.Gap}">
         <TextBlock x:Name="StatusLine" Classes.phone-body="{Binding !IsRefused}" Classes.phone-problem="{Binding IsRefused}" Margin="{DynamicResource Phone.Form.Notice}" TextWrapping="Wrap" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite"
@@ -59,7 +52,7 @@
         <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding Unread}" />
         <TextBox x:Name="PromptBox" Classes="phone" Text="{Binding Prompt}" AutomationProperties.Name="Prompt" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="8000"
                  MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" IsReadOnly="{Binding !CanEdit}" PlaceholderText="What should it do?" />
-        <StackPanel IsVisible="{Binding HasChoices}" IsEnabled="{Binding CanEdit}" Spacing="{DynamicResource Phone.Form.Gap}">
+        <StackPanel x:Name="Choices" IsVisible="{Binding HasChoices}" IsEnabled="{Binding CanEdit}" Spacing="{DynamicResource Phone.Form.Gap}">
           <Border Classes="phone-card">
             <StackPanel>
               <ItemsControl x:Name="FormRows" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Row}" />
@@ -70,16 +63,24 @@
             </StackPanel>
           </Border>
           <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="The agent works in its own copy of the repo." IsVisible="{Binding Worktree}" />
-          <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="{Binding RepoNote}" IsVisible="{Binding RepoNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <TextBlock Classes="phone-problem" TextWrapping="Wrap" Text="{Binding AgentNote}" IsVisible="{Binding AgentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <StackPanel IsVisible="{Binding Command, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock x:Name="RepoNoteLine" Classes="phone-caption" TextWrapping="Wrap" Text="{Binding RepoNote}" IsVisible="{Binding RepoNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock x:Name="AgentNoteLine" Classes="phone-problem" TextWrapping="Wrap" Text="{Binding AgentNote}" IsVisible="{Binding AgentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel x:Name="CommandBlock" IsVisible="{Binding Command, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="Run this on the computer:" />
             <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" TextWrapping="Wrap" Text="{Binding Command}" /></Border>
           </StackPanel>
         </StackPanel>
       </StackPanel>
     </ScrollViewer>
-  </DockPanel>
+    <!-- Under the form, so that Start stays above the keyboard; with too little room the view moves both to the end of the page.
+         What the start has to say scrolls with the page: at large text it is long. There the line under Start and the notes on the
+         choices go above the prompt box. -->
+    <StackPanel x:Name="Foot" Grid.Row="1" Margin="{DynamicResource Phone.Form.Inset}" Spacing="{DynamicResource Phone.Form.Gap}">
+      <Button x:Name="StartButton" Classes="phone primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding ButtonLabel}"
+              Command="{Binding Go}" IsEnabled="{Binding CanStart}" IsVisible="{Binding HasStart}" />
+      <TextBlock x:Name="WhereLine" Classes="phone-caption" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Where}" IsVisible="{Binding HasStart}" />
+    </StackPanel>
+  </Grid>
   <UserControl.Styles>
     <Style Selector="Path.chosen">
       <Setter Property="Stroke" Value="{DynamicResource Brush.InkMuted}" />
