@@ -4,8 +4,8 @@ using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
-using Microsoft.Extensions.Time.Testing;
 using Aw.Sindri.Ui.ViewModels;
+using Microsoft.Extensions.Time.Testing;
 
 #pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
 

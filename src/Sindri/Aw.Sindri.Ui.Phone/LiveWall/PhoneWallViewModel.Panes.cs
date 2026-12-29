@@ -111,18 +111,28 @@ internal sealed partial class PhoneWallViewModel
     public void Keep(bool picture)
     {
         _keep = picture;
-        if (picture)
-        {
-            _old = true;
-            if (string.Equals(Message, NoSessions, StringComparison.Ordinal))
-            {
-                Message = Loading;
-            }
-        }
-
         if (!picture && _kept)
         {
             Close();
+        }
+    }
+
+    /// <inheritdoc />
+    public void LinkLost()
+    {
+        _old = true;
+        if (string.Equals(Message, NoSessions, StringComparison.Ordinal))
+        {
+            Message = Loading;
+        }
+    }
+
+    /// <inheritdoc />
+    public void LinkGaveUp()
+    {
+        if (string.Equals(Message, Loading, StringComparison.Ordinal))
+        {
+            Message = string.Empty;
         }
     }
 

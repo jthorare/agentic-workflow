@@ -31,6 +31,11 @@ internal interface IPhoneTab : INotifyPropertyChanged
     {
     }
 
+    /// <summary>The link is no longer being made again: a page says nothing that promises a read soon.</summary>
+    public void LinkGaveUp()
+    {
+    }
+
     /// <summary>Gets the buttons that stand on the row of the page's name, or null. Raise a change of 'Tools' when they change.</summary>
     public object? Tools => null;
 

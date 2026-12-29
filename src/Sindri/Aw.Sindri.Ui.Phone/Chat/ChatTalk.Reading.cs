@@ -20,6 +20,7 @@ internal sealed partial class ChatTalk
         if (read.IsError)
         {
             Status = "Couldn't read the chat: " + UntrustedText.Line(read.Error.Message);
+            IsWorking = false;   // why: nobody hears it work; a question it asked may still wait
             Keep();
             return false;
         }
