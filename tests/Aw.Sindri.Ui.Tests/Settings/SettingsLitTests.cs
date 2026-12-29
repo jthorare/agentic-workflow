@@ -82,7 +82,7 @@ public sealed class SettingsLitTests
         var fixture = new SetupFixture();
         fixture.Serve("failed");
         var setup = await fixture.Read(Token);
-        var title = setup.Steps[^1].Title;
+        var title = setup.Steps.Single(static s => s.IsFailed).Title;
 
         await OnPage(new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), static _ => { }, setup), (window, _) =>
         {
@@ -114,6 +114,18 @@ public sealed class SettingsLitTests
             return Task.CompletedTask;
         });
     }
+
+    [Fact]
+    public Task A_search_that_lights_nothing_never_focuses_a_reset() => OnSettings((window, settings) =>
+    {
+        settings.SelectLightTheme();
+        Settle(window);
+
+        Search(window, "zoom");
+        Enter(window);
+
+        Assert.Same(Named<Control>(window, "ThemeDarkButton"), window.FocusManager?.GetFocusedElement());
+    });
 
     [Fact]
     public Task The_light_ends_by_itself_after_two_seconds() => OnSettings(async (window, _) =>
