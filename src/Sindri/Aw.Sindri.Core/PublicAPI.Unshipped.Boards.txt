@@ -1103,6 +1103,7 @@ Aw.Sindri.Core.Boards.BoardBindingDraft.MaxAutoEntries.init -> void
 Aw.Sindri.Core.NeedsYou.NeedsYouKind.CardStopped = 12 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
 static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.CardStopped(Aw.Sindri.Core.Ids.BoardCardId card) -> Aw.Sindri.Core.Ids.NeedsYouRowId
 static Aw.Sindri.Core.NeedsYou.NeedsYouRows.ForCardStopped(Aw.Sindri.Core.Boards.BoardCardRow! card, string! why, System.DateTimeOffset since, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!
+Aw.Sindri.Core.Secrets.ISecretPointers.Forget() -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.BoardCardMoveBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!

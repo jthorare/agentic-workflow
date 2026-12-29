@@ -13011,3 +13011,4 @@ override Aw.Context.Core.Linear.LinearProjectWriteConflict.ToString() -> string!
 override sealed Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator !=(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator ==(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
+Aw.Context.Core.Linear.ILinearReadCredential.KeyRefused() -> void
