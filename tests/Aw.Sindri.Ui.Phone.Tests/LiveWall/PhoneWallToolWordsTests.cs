@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -15,6 +16,7 @@ public sealed class PhoneWallToolWordsTests
 {
     private const double Largest = 53d / 17;
 
+    // why: at the largest text from the start, the chat button and the name leave both words their room, on the narrowest pane too
     [Theory]
     [InlineData(381, 1)]
     [InlineData(866, 2)]
@@ -33,12 +35,42 @@ public sealed class PhoneWallToolWordsTests
     {
         using var wall = await WallScreen.Show(40, width);
 
+        Grow(wall);
         PhoneTextScale.Apply(Application.Current!.Resources, Largest);
         Dispatcher.UIThread.RunJobs();
         await wall.Settle();
 
         Whole(wall, panes);
     });
+
+    // why: a computer that reconnects hides "Type" and shows it again, and the title above the wall can grow in that pass
+    [Theory]
+    [InlineData(381, 1)]
+    [InlineData(866, 2)]
+    public Task No_word_of_a_tool_is_cut_when_a_tool_comes_back(int width, int panes) => WallScreen.OnUi(Largest, async () =>
+    {
+        using var wall = await WallScreen.Show(40, width);
+        var types = wall.Buttons("Type");
+        foreach (var type in types)
+        {
+            type.IsVisible = false;
+        }
+
+        await wall.Settle();
+
+        Grow(wall);
+        foreach (var type in types)
+        {
+            type.IsVisible = true;
+        }
+
+        await wall.Settle();
+
+        Whole(wall, panes);
+    });
+
+    // why: the title above the wall grows in the same pass, so a pane's row is offered a new height and keeps its own place
+    private static void Grow(WallScreen wall) => ((Layoutable)wall.Window.Content!).Margin = new Thickness(0, 71, 0, 0);
 
     private static void Whole(WallScreen wall, int panes)
     {
