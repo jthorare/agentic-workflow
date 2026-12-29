@@ -223,7 +223,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
     internal Task Connected(Uri url, CancellationToken cancellationToken)
     {
         _url = url;
-        return IsActive ? Read(url, cancellationToken) : Task.CompletedTask;
+        return IsActive ? ReadForEvent(url, cancellationToken) : Task.CompletedTask;
     }
 
     /// <summary>The board was shown or hidden. Becoming shown reads at once; leaving cancels any in-flight read.</summary>
@@ -255,6 +255,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         CancelShown();
         CancelFollowUpRefresh();
         StopWatchingSessions();
+        _laterCts?.Dispose();
         _peekSessionEnds?.Cancel();
         _peekSessionEnds?.Dispose();
         _peekSessionEnds = null;

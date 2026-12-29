@@ -75,6 +75,30 @@ public sealed class PatchTests
     }
 
     [Fact]
+    public void Every_order_of_five_items_is_reached_around_any_item_that_stays()
+    {
+        string[] items = ["a", "b", "c", "d", "e"];
+        foreach (var target in Orders(items))
+        {
+            foreach (var stays in items)
+            {
+                var list = new ObservableCollection<string>(items);
+                var moved = new List<string>();
+                list.CollectionChanged += (_, e) => moved.AddRange(e.OldItems?.Cast<string>() ?? []);
+
+                Patch.To(list, target, stays);
+
+                Assert.Equal(target, list, StringComparer.Ordinal);
+                Assert.DoesNotContain(stays, moved, StringComparer.Ordinal);
+                Assert.Distinct(moved, StringComparer.Ordinal);
+            }
+        }
+
+        static IEnumerable<string[]> Orders(string[] rest) =>
+            rest.Length == 0 ? [[]] : rest.SelectMany(first => Orders([.. rest.Where(r => !ReferenceEquals(r, first))]).Select(after => (string[])[first, .. after]));
+    }
+
+    [Fact]
     public void An_item_listed_twice_ends_up_as_often_as_asked()
     {
         const string A = "a", B = "b";
