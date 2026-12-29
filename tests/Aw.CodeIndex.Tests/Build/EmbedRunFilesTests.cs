@@ -8,6 +8,7 @@ using Aw.CodeIndex.Core.Values;
 using Aw.CodeIndex.Features.EmbedCodeIndex;
 using Aw.CodeIndex.Infrastructure.Store;
 using Aw.CodeIndex.Testing;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Microsoft.Extensions.Time.Testing;
 
@@ -30,26 +31,28 @@ public sealed partial class EmbedRunFilesTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Fact]
-    public async Task A_run_over_three_batches_copies_the_whole_index_once()
+    public async Task A_run_over_three_batches_copies_and_checks_the_whole_index_once()
     {
+        await PublishPending(Store(), 9_000);
         var store = Store();
-        await PublishPending(store, 9_000);
-        var copies = 0;
+        var (copies, checks) = (0, 0);
+        store.Checking = () => checks++;
         store.BuildFileCopied = _ => copies++;
 
         var response = await Embed(store, new FakeEmbedder(), Token);
 
         Assert.Equal((9_000, LayerState.Ok), (response.Embedded, response.Embeddings));
-        Assert.Equal(1, copies);
+        Assert.Equal((1, 1), (copies, checks));
     }
 
     private SqliteIndexStore Store() => new(_root, _time, new InProcessRepoIndexLock());
 
     private async Task<EmbedCodeIndexResponse> Embed(SqliteIndexStore store, IEmbedder embedder, CancellationToken cancellationToken)
-    {
-        var service = new EmbedCodeIndexService(store, new EmbeddingsLayer(embedder, _time), _time);
-        return (await service.Handle(new EmbedCodeIndexRequest(new CodeIndexRepo(_repo, _root, CodeIndexSettings.Default), new Progress<string>()), cancellationToken)).Value;
-    }
+        => (await TryEmbed(store, embedder, cancellationToken)).Value;
+
+    private async Task<Result<EmbedCodeIndexResponse>> TryEmbed(SqliteIndexStore store, IEmbedder embedder, CancellationToken cancellationToken)
+        => await new EmbedCodeIndexService(store, new EmbeddingsLayer(embedder, _time), _time)
+            .Handle(new EmbedCodeIndexRequest(new CodeIndexRepo(_repo, _root, CodeIndexSettings.Default), new Progress<string>()), cancellationToken);
 
     private static async Task PublishPending(SqliteIndexStore store, int count)
     {

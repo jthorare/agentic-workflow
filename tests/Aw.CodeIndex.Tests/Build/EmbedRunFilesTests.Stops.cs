@@ -1,6 +1,8 @@
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Infrastructure.Store;
 using Aw.CodeIndex.Testing;
+using Microsoft.Data.Sqlite;
 
 namespace Aw.CodeIndex.Tests.Build;
 
@@ -52,6 +54,39 @@ public sealed partial class EmbedRunFilesTests
         // 100 old texts, and the 10 of the file the build added
         Assert.Equal((110, 110, LayerState.Ok), (response.Embedded, response.Embeddable, response.Embeddings));
         Assert.Equal(110, embedder.Batches.Sum(static b => b.Count));
+    }
+
+    [Fact]
+    public async Task A_run_whose_publish_finds_the_index_locked_keeps_its_vectors()
+    {
+        var locks = new FakeRepoIndexLock();
+        var store = new SqliteIndexStore(_root, _time, locks);
+        await PublishPending(store, 40);
+        var first = new FakeEmbedder();
+        IAsyncDisposable? held = null;
+
+        var refused = await TryEmbed(store, new HookedEmbedder(first, async n => held ??= n == 2 ? (await locks.Take(_repo, TimeSpan.Zero, Token)).Value : null), Token);
+        await held!.DisposeAsync();
+        var second = new FakeEmbedder();
+        var response = await Embed(store, second, Token);
+
+        Assert.Equal(CodeIndexErrors.IndexBusy.Code, refused.Error.Code);
+        Assert.Equal(40, first.Batches.Sum(static b => b.Count));
+        Assert.Empty(second.Batches);
+        Assert.Equal((40, LayerState.Ok), (response.Embedded, response.Embeddings));
+    }
+
+    // The header still reads, so only the reads after it meet the damage.
+    [Fact]
+    public async Task An_index_with_a_damaged_table_is_one_that_is_not_built_yet()
+    {
+        await PublishPending(Store(), 600);
+        var live = Path.Combine(_root, $"fixture.{(await File.ReadAllTextAsync(Path.Combine(_root, "fixture.current"), Token)).Trim()}.db");
+        await DamageBodies(live);
+
+        var refused = await TryEmbed(Store(), new FakeEmbedder(), Token);
+
+        Assert.Equal(CodeIndexErrors.IndexNotBuilt.Code, refused.Error.Code);
     }
 
     [Fact]
@@ -116,6 +151,29 @@ public sealed partial class EmbedRunFilesTests
         Assert.True(File.Exists(Vectors));
     }
 
+    // Overwrites the first page of the table with the texts.
+    private static async Task DamageBodies(string path)
+    {
+        long page, size;
+        await using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
+        {
+            await connection.OpenAsync(Token);
+            page = await Number(connection, "SELECT rootpage FROM sqlite_master WHERE name = 'bodies'");
+            size = await Number(connection, "PRAGMA page_size");
+        }
+
+        await using var file = new FileStream(path, FileMode.Open, FileAccess.Write);
+        file.Position = (page - 1) * size;
+        await file.WriteAsync(Enumerable.Repeat((byte)'x', (int)size).ToArray(), Token);
+    }
+
+    private static async Task<long> Number(SqliteConnection connection, string sql)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return (long)(await command.ExecuteScalarAsync(Token))!;
+    }
+
     private Task Pass(bool now)
     {
         if (now)
@@ -127,7 +185,7 @@ public sealed partial class EmbedRunFilesTests
     }
 
     // As a build after a merge does it: one more file, and the publish.
-    private async Task BuildNewFile(Infrastructure.Store.SqliteIndexStore store)
+    private async Task BuildNewFile(SqliteIndexStore store)
     {
         _time.Advance(TimeSpan.FromMilliseconds(1));
         await using var build = (await store.BeginBuild(_repo, incremental: true, Token)).Value;

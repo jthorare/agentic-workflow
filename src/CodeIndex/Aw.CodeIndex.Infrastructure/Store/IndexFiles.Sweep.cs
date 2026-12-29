@@ -96,7 +96,21 @@ internal sealed partial class IndexFiles
 
         foreach (var vectors in new DirectoryInfo(Root).EnumerateFiles("*" + VectorsSuffix))
         {
-            Attempt(() => DeleteUnleased(vectors.FullName, () => Expired(vectors.FullName, now)));
+            Attempt(() => DropVectors(vectors.FullName, now));
+        }
+    }
+
+    private static void DropVectors(string path, DateTimeOffset now)
+    {
+        if (!Expired(path, now))
+        {
+            return;
+        }
+
+        using var alone = TryLock(path, FileAccess.ReadWrite, FileShare.None);
+        if (alone is not null && Expired(path, now))
+        {
+            SqliteVectorStage.Delete(path);
         }
     }
 

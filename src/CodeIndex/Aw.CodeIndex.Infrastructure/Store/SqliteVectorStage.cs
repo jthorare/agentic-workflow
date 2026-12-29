@@ -73,13 +73,22 @@ internal sealed class SqliteVectorStage : IVectorStage
 
     public async ValueTask DisposeAsync()
     {
-        await _connection.DisposeAsync().ConfigureAwait(false);
-        if (_rows.Count == 0)
+        try
         {
-            Delete(_path);
+            await _connection.DisposeAsync().ConfigureAwait(false);
+            if (_rows.Count == 0)
+            {
+                Delete(_path);
+            }
         }
-
-        await _alone.DisposeAsync().ConfigureAwait(false);
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // an empty file stays; the next run uses it
+        }
+        finally
+        {
+            await _alone.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     private static ValueTask<Result<SqliteVectorStage>> TryOpen(string path, IAsyncDisposable alone, CancellationToken cancellationToken)
@@ -104,6 +113,8 @@ internal sealed class SqliteVectorStage : IVectorStage
                     throw new InvalidDataException("the file failed its integrity check");
                 }
 
+                // Rows are only appended, so a rollback journal holds a page or two, where a write-ahead log would write every vector twice.
+                _ = await Sql.Scalar(opened.Value, "PRAGMA journal_mode = DELETE", cancellationToken).ConfigureAwait(false);
                 _ = await Sql.Run(opened.Value, Schema, cancellationToken).ConfigureAwait(false);
                 var stage = new SqliteVectorStage(path, opened.Value, alone, await ReadKeys(opened.Value, cancellationToken).ConfigureAwait(false));
                 ready = true;
@@ -119,9 +130,10 @@ internal sealed class SqliteVectorStage : IVectorStage
         });
 
     // The lock file stays: deleting it would let a second run lock a new one while this run still holds the old.
-    private static void Delete(string path)
+    internal static void Delete(string path)
     {
         IndexFiles.DeleteSidecars(path);
+        File.Delete(path + "-journal");
         File.Delete(path);
     }
 

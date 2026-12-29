@@ -113,7 +113,7 @@ public sealed class EmbedCodeIndexService(IIndexStore store, EmbeddingsLayer lay
 
         await using (live.Value.ConfigureAwait(false))
         {
-            return await live.Value.CountEmbeddings(cancellationToken).ConfigureAwait(false);
+            return OrNotBuilt(repo, await live.Value.CountEmbeddings(cancellationToken).ConfigureAwait(false));
         }
     }
 
@@ -128,16 +128,16 @@ public sealed class EmbedCodeIndexService(IIndexStore store, EmbeddingsLayer lay
 
         await using (live.Value.ConfigureAwait(false))
         {
-            return await live.Value.EmbedCandidates(after, CodeIndexRules.EmbedPageSize, cancellationToken).ConfigureAwait(false);
+            return OrNotBuilt(repo, await live.Value.EmbedCandidates(after, CodeIndexRules.EmbedPageSize, cancellationToken).ConfigureAwait(false));
         }
     }
 
-    // A damaged index is one to build again, as a missing one is: the embed run waits for that build.
     private async ValueTask<Result<IIndexReader>> OpenLive(RepoName repo, CancellationToken cancellationToken)
-    {
-        var live = await store.OpenRead(repo, cancellationToken).ConfigureAwait(false);
-        return live.IsError && string.Equals(live.Error.Code, CodeIndexErrors.IndexDamaged.Code, StringComparison.Ordinal) ? NotBuilt(repo) : live;
-    }
+        => OrNotBuilt(repo, await store.OpenRead(repo, cancellationToken).ConfigureAwait(false));
+
+    // A damaged index is one to build again, as a missing one is, wherever the read meets the damage: the embed run waits for that build.
+    private static Result<T> OrNotBuilt<T>(RepoName repo, Result<T> read)
+        => read.IsError && string.Equals(read.Error.Code, CodeIndexErrors.IndexDamaged.Code, StringComparison.Ordinal) ? NotBuilt(repo) : read;
 
     private async ValueTask<Result<EmbedCodeIndexResponse>> Publish(EmbedCodeIndexRequest request, IVectorStage stage, ModelAnswer answer, CancellationToken cancellationToken)
     {
