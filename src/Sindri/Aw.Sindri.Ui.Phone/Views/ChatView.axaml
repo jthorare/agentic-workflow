@@ -163,7 +163,8 @@
       </Panel>
       <!-- First in line for the room that a keyboard leaves. Send stands beside the box, or under it at large text, and the keyboard never covers it while the box shows. -->
       <DockPanel IsVisible="{Binding $parent[v:ChatView].Host.ShowsFoot, FallbackValue=True}">
-        <!-- While the line under the box says that the text was cut, this one is away: the two would leave the box no room. -->
+        <!-- One line at a time, so that the box keeps its room: while the line under the box says that the text was cut, this one is away,
+             unless it warns of a lost link or a message. Then the other one is away. -->
         <TextBlock DockPanel.Dock="Top" Classes="phone-caption" Margin="16,8,16,0" TextWrapping="Wrap" Text="{Binding $parent[v:ChatView].Host.BoxLine, FallbackValue={x:Null}}"
                    AutomationProperties.LiveSetting="Polite">
           <TextBlock.IsVisible>
@@ -172,12 +173,19 @@
               <MultiBinding Converter="{x:Static BoolConverters.Or}">
                 <Binding Path="#Message.CutNote" Converter="{x:Static ObjectConverters.IsNull}" />
                 <Binding Path="!$parent[v:ChatView].Host.ShowsBox" FallbackValue="False" />
+                <Binding Path="$parent[v:ChatView].Host.BoxLineWarns" FallbackValue="False" />
               </MultiBinding>
             </MultiBinding>
           </TextBlock.IsVisible>
         </TextBlock>
         <!-- The size of a notice, which stops growing: at the largest text the line must leave the box its room. -->
-        <Panel DockPanel.Dock="Bottom" IsVisible="{Binding $parent[v:ChatView].Host.ShowsBox, FallbackValue=True}">
+        <Panel DockPanel.Dock="Bottom">
+          <Panel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="$parent[v:ChatView].Host.ShowsBox" FallbackValue="True" />
+              <Binding Path="!$parent[v:ChatView].Host.BoxLineWarns" FallbackValue="True" />
+            </MultiBinding>
+          </Panel.IsVisible>
           <v:CutLine Margin="16,4,16,0" FontSize="{DynamicResource Phone.Size.Notice}" Text="{Binding #Message.CutNote}" />
         </Panel>
         <v:BoxRow Margin="16,8,16,0" IsVisible="{Binding $parent[v:ChatView].Host.ShowsBox, FallbackValue=True}">

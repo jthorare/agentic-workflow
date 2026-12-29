@@ -277,7 +277,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     private void Retell()
     {
         foreach (var name in (string[])[nameof(ShowsChat), nameof(ShowsTerminal), nameof(Tools), nameof(OffersTerminal), nameof(OffersChat), nameof(ShowsSwitch), nameof(Line),
-            nameof(ShowsBox), nameof(ShowsFoot), nameof(BoxLine), nameof(ChatMayScroll), nameof(ChatLeads)])
+            nameof(ShowsBox), nameof(ShowsFoot), nameof(BoxLine), nameof(BoxLineWarns), nameof(ChatMayScroll), nameof(ChatLeads)])
         {
             OnChanged(name);
         }
