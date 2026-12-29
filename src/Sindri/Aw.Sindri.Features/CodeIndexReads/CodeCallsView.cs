@@ -1,5 +1,6 @@
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Planning;
 using Aw.CodeIndex.Core.Values;
 
 namespace Aw.Sindri.Features.CodeIndexReads;
@@ -17,6 +18,8 @@ namespace Aw.Sindri.Features.CodeIndexReads;
 /// <param name="Truncated">True when a level had more than were returned.</param>
 public sealed record CodeCallsView(AnswerStamp Stamp, SymbolRef Subject, Coverage Coverage, string Note, IReadOnlyList<CodeCallRow> Edges, int UnresolvedCount, bool Truncated)
 {
+    private const string ParserMisses = "coverage partial: JSX tags and calls skipping arguments may be missed";
+
     /// <summary>The view of a facade answer.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>The view.</returns>
@@ -24,15 +27,26 @@ public sealed record CodeCallsView(AnswerStamp Stamp, SymbolRef Subject, Coverag
     {
         ArgumentNullException.ThrowIfNull(answer);
         var rows = answer.Edges.Select(CodeCallRow.From).ToList();
-        return new(answer.Stamp, answer.Subject, answer.Coverage, NoteFor(answer.Coverage, rows.Count), rows, answer.UnresolvedCount, answer.Truncated);
+        return new(answer.Stamp, answer.Subject, answer.Coverage, NoteFor(answer.Coverage, answer.Subject, rows.Count), rows, answer.UnresolvedCount, answer.Truncated);
     }
 
-    private static string NoteFor(Coverage coverage, int rows) => (coverage, rows) switch
+    private static string NoteFor(Coverage coverage, SymbolRef subject, int rows) => (coverage, rows) switch
     {
         (Coverage.Unavailable, _) => "coverage unavailable: the index does not measure this language",
+        (Coverage.Partial, 0) when ReadByParser(subject) => $"none found ({ParserMisses})",
         (Coverage.Partial, 0) => "none found (coverage partial: graphify keeps one call site per caller and callee pair)",
+        (Coverage.Partial, _) when ReadByParser(subject) => ParserMisses,
         (Coverage.Partial, _) => "coverage partial: rows from graphify may miss other call sites",
         (_, 0) => "none",
         _ => "coverage full",
     };
+
+    // A ref the index's TypeScript parser wrote ('repo:path#name'); a graphify symbol's ref has no '#'.
+    private static bool ReadByParser(SymbolRef subject)
+    {
+        var value = subject.Value;
+        var from = value.IndexOf(':', StringComparison.Ordinal) + 1;
+        var hash = value.LastIndexOf('#');
+        return hash > from && LanguageTable.Of(value[from..hash]) is "typescript" or "javascript";
+    }
 }
