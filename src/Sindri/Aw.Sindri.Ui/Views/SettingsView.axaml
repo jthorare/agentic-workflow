@@ -3,6 +3,7 @@
              xmlns:vm="using:Aw.Sindri.Ui.ViewModels.Settings"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
              xmlns:sandbox="using:Aw.Sindri.Ui.Views.Sandbox"
+             xmlns:instructions="using:Aw.Sindri.Ui.Views.Instructions"
              xmlns:reviews="using:Aw.Sindri.Ui.Views.Reviews"
              xmlns:linear="using:Aw.Sindri.Ui.Views.Linear"
              xmlns:todo="using:Aw.Sindri.Ui.Views.Todo"
@@ -25,13 +26,16 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
     </Style>
+    <Style Selector="ListBox#SettingsSections ListBoxItem" x:DataType="vm:SettingsSectionEntry">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+    </Style>
   </UserControl.Styles>
   <StackPanel Spacing="{StaticResource Space.LG}" MinWidth="480">
     <TextBlock x:Name="TitleText" Classes="page-title" Focusable="True" Text="{Binding Title}"
                AutomationProperties.Name="{Binding Title}" AutomationProperties.HeadingLevel="1" />
 
     <!-- The filter box (#3362): typing keeps the sections whose words match; Ctrl+, lands the cursor here; Esc clears it. -->
-    <TextBox x:Name="SettingsFilterBox" Width="360" HorizontalAlignment="Left" Text="{Binding Filter, Mode=TwoWay}" PlaceholderText="{Binding FilterPlaceholder}" PlaceholderForeground="{DynamicResource Brush.Ink}" KeyDown="OnFilterKey"
+    <TextBox x:Name="SettingsFilterBox" Width="360" HorizontalAlignment="Left" Text="{Binding Filter, Mode=TwoWay}" PlaceholderText="{Binding FilterPlaceholder}" PlaceholderForeground="{DynamicResource Brush.Ink}"
              AutomationProperties.Name="{Binding FilterPlaceholder}" />
     <StackPanel x:Name="SettingsNoMatch" IsVisible="{Binding HasNoMatch}" Spacing="{StaticResource Space.XXS}" HorizontalAlignment="Left">
       <Border x:Name="SettingsNoMatchName" AutomationProperties.Name="{Binding NoMatchText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
@@ -40,221 +44,243 @@
       <TextBlock Classes="caption subtle" Text="{Binding NoMatchHint}" AutomationProperties.AccessibilityView="Raw" />
     </StackPanel>
 
-    <!-- The setup checklist goes here, second child, put in code when the page has a setup list (a host without one draws nothing, so none of its controls exist). -->
-
-    <!-- The model-choice line: read-only (the profile changes it), with its sentence and a Copy of the three lines (model-pick spec 8). -->
-    <StackPanel x:Name="ModelChoiceSection" Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowsModelChoice}">
-      <Border AutomationProperties.Name="{Binding ModelChoice.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
-        <TextBlock Classes="detail-title" Text="{Binding ModelChoice.Title}" AutomationProperties.AccessibilityView="Raw" />
-      </Border>
-      <Border Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
-              BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
-        <StackPanel Spacing="{StaticResource Space.XS}">
-          <TextBlock x:Name="ModelChoiceLine" Classes="body-strong" Text="{Binding ModelChoice.Line}" TextWrapping="Wrap"
-                     AutomationProperties.Name="{Binding ModelChoice.Line}" />
-          <TextBlock x:Name="ModelChoiceSentence" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding ModelChoice.Sentence}" TextWrapping="Wrap"
-                     AutomationProperties.Name="{Binding ModelChoice.Sentence}" />
-          <Button x:Name="ModelChoiceCopy" Classes="copy" HorizontalAlignment="Left" Click="OnCopyModelChoice"
-                  AutomationProperties.Name="{Binding ModelChoice.CopyName}">
-            <TextBlock Classes="caption" Text="{Binding ModelChoice.CopyLabel}" />
-          </Button>
-        </StackPanel>
-      </Border>
-    </StackPanel>
-
-    <!-- The label-choice line: read-only (the profile changes it), with its sentence (model routing spec 8.5). -->
-    <StackPanel x:Name="LabelChoiceSection" Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowsLabelChoice}">
-      <Border AutomationProperties.Name="{Binding LabelChoice.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
-        <TextBlock Classes="detail-title" Text="{Binding LabelChoice.Title}" AutomationProperties.AccessibilityView="Raw" />
-      </Border>
-      <Border Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
-              BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
-        <StackPanel Spacing="{StaticResource Space.XS}">
-          <TextBlock x:Name="LabelChoiceLine" Classes="body-strong" Text="{Binding LabelChoice.Line}" TextWrapping="Wrap"
-                     AutomationProperties.Name="{Binding LabelChoice.Line}" />
-          <TextBlock x:Name="LabelChoiceSentence" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding LabelChoice.Sentence}" TextWrapping="Wrap"
-                     AutomationProperties.Name="{Binding LabelChoice.Sentence}" />
-        </StackPanel>
-      </Border>
-    </StackPanel>
-
-    <!-- The product-surface-choice line: read-only (the profile changes it), with its sentence (model routing spec 8.5). -->
-    <StackPanel x:Name="SurfaceChoiceSection" Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowsSurfaceChoice}">
-      <Border AutomationProperties.Name="{Binding SurfaceChoice.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
-        <TextBlock Classes="detail-title" Text="{Binding SurfaceChoice.Title}" AutomationProperties.AccessibilityView="Raw" />
-      </Border>
-      <Border Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
-              BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
-        <StackPanel Spacing="{StaticResource Space.XS}">
-          <TextBlock x:Name="SurfaceChoiceLine" Classes="body-strong" Text="{Binding SurfaceChoice.Line}" TextWrapping="Wrap"
-                     AutomationProperties.Name="{Binding SurfaceChoice.Line}" />
-          <TextBlock x:Name="SurfaceChoiceSentence" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding SurfaceChoice.Sentence}" TextWrapping="Wrap"
-                     AutomationProperties.Name="{Binding SurfaceChoice.Sentence}" />
-        </StackPanel>
-      </Border>
-    </StackPanel>
-
-    <!-- The Sandbox section: read-only (the profile changes it), its heading carries the state (sandbox spec 8). -->
-    <StackPanel x:Name="SandboxSettingsSlot" IsVisible="{Binding ShowsSandbox}">
-      <sandbox:SandboxSettingsSection x:Name="SandboxSettings" DataContext="{Binding Sandbox}" />
-    </StackPanel>
-
-    <!-- The Library card: the folders the design library reads (review page spec 6.3); an agent session sees no folders and nothing to edit. -->
-    <StackPanel x:Name="LibrarySettingsSlot" IsVisible="{Binding ShowsLibrary}" AutomationProperties.Name="{Binding Library.Title}">
-      <reviews:LibraryRootsSection x:Name="LibraryRoots" DataContext="{Binding Library}" AutomationProperties.Name="{Binding Title}" />
-    </StackPanel>
-
-    <!-- The Connections group (Linear hub spec §3): Settings → Connections → Linear, the keys and the teams. A caller the API refuses (SND-AUTH-002) sees none of it. -->
-    <StackPanel x:Name="ConnectionsSettingsSlot" IsVisible="{Binding ShowsConnections}" Spacing="{StaticResource Space.MD}">
-      <StackPanel x:Name="LinearSettingsSlot" DataContext="{Binding LinearConnection}" x:DataType="lvm:LinearConnectionViewModel" IsVisible="{Binding IsAvailable}" Spacing="{StaticResource Space.XS}">
-        <Border AutomationProperties.Name="{Binding Text.ConnectionsHeading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
-          <TextBlock x:Name="ConnectionsTitle" Classes="detail-title" Text="{Binding Text.ConnectionsHeading}" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
-        <Border AutomationProperties.Name="{Binding Text.ConnectionsIntro}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-          <TextBlock x:Name="ConnectionsIntro" Classes="caption subtle" Text="{Binding Text.ConnectionsIntro}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-        </Border>
-        <linear:LinearConnectionSection x:Name="LinearConnectionSettings" />
-      </StackPanel>
-      <!-- The Obsidian todo note card (todo spec §3.4 "Settings card"): beside the Linear card. -->
-      <StackPanel x:Name="TodoNoteSettingsSlot" IsVisible="{Binding HasTodoNoteCard}">
-        <todo:TodoNoteCardSection x:Name="TodoNoteSettings" DataContext="{Binding TodoNoteCard}" />
-      </StackPanel>
-    </StackPanel>
-
-    <!-- Remote access: not drawn until Sindri answers (an older Sindri has none); a refused read draws the reason. -->
-    <StackPanel x:Name="RemoteAccessSettingsSlot" IsVisible="{Binding ShowsRemoteAccess}" Spacing="{StaticResource Space.XS}">
-      <Border AutomationProperties.Name="{Binding RemoteAccess.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
-        <TextBlock Classes="detail-title" Text="{Binding RemoteAccess.Title}" AutomationProperties.AccessibilityView="Raw" />
-      </Border>
-      <remote:RemoteAccessSection x:Name="RemoteAccessSettings" DataContext="{Binding RemoteAccess}" />
-    </StackPanel>
-
-    <Border x:Name="ThisAppName" IsVisible="{Binding ShowsThisApp}" AutomationProperties.Name="{Binding ThisAppLabel}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
-      <TextBlock Classes="detail-title" Text="{Binding ThisAppLabel}" AutomationProperties.AccessibilityView="Raw" />
+    <Border x:Name="SettingsFoundIn" IsVisible="{Binding HasFoundIn}" HorizontalAlignment="Left" AutomationProperties.Name="{Binding FoundInText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.LiveSetting="Polite">
+      <TextBlock Classes="caption subtle" Text="{Binding FoundInText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
     </Border>
-    <Border x:Name="ThisAppCard" IsVisible="{Binding ShowsThisApp}" AutomationProperties.Name="{Binding ThisAppLabel}" Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
-            BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
-      <StackPanel Spacing="{StaticResource Space.MD}">
-        <!-- The banner for what waits: Sindri's setting, so the row shows once Sindri answers (issue 3026). -->
-        <StackPanel x:Name="BannersRow" DataContext="{Binding Banners}" x:DataType="vm:BannerSwitchViewModel" IsVisible="{Binding IsAvailable, FallbackValue=False}" Spacing="{StaticResource Space.MD}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
-            <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
-              <TextBlock x:Name="BannersText" Classes="body-strong" Text="{Binding Label}" AutomationProperties.Name="{Binding Label}" />
-              <TextBlock x:Name="BannersNoteText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding Note}" TextWrapping="Wrap"
-                         AutomationProperties.Name="{Binding Note}" />
-              <TextBlock x:Name="BannersErrorText" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
-                         AutomationProperties.Name="{Binding ErrorText}" />
+
+    <!-- The sections on the left, the chosen one on the right; a filter shows every section it keeps. -->
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.LG}">
+      <ListBox x:Name="SettingsSections" MinWidth="140" MaxWidth="200" VerticalAlignment="Top" Background="Transparent" ItemsSource="{Binding SectionList}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+               Tapped="OnSectionTapped" AutomationProperties.Name="{Binding SectionListName}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:SettingsSectionEntry">
+            <TextBlock Classes="body" Text="{Binding Name}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel x:Name="SettingsBody" Grid.Column="1" Spacing="{StaticResource Space.LG}">
+    <!-- The setup checklist goes here, first or after "This app", put in code when the page has a setup list (a host without one draws nothing, so none of its controls exist). -->
+
+        <!-- The model-choice line: read-only (the profile changes it), with its sentence and a Copy of the three lines (model-pick spec 8). -->
+        <StackPanel x:Name="ModelChoiceSection" Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowsModelChoice}">
+          <Border AutomationProperties.Name="{Binding ModelChoice.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
+            <TextBlock Classes="detail-title" Text="{Binding ModelChoice.Title}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Border Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
+                  BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
+            <StackPanel Spacing="{StaticResource Space.XS}">
+              <TextBlock x:Name="ModelChoiceLine" Classes="body-strong" Text="{Binding ModelChoice.Line}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding ModelChoice.Line}" />
+              <TextBlock x:Name="ModelChoiceSentence" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding ModelChoice.Sentence}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding ModelChoice.Sentence}" />
+              <Button x:Name="ModelChoiceCopy" Classes="copy" HorizontalAlignment="Left" Click="OnCopyModelChoice"
+                      AutomationProperties.Name="{Binding ModelChoice.CopyName}">
+                <TextBlock Classes="caption" Text="{Binding ModelChoice.CopyLabel}" />
+              </Button>
             </StackPanel>
-            <ToggleSwitch x:Name="BannersSwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding IsOn, Mode=TwoWay}"
-                          AutomationProperties.Name="{Binding Label}" />
-          </Grid>
-          <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+          </Border>
         </StackPanel>
 
-        <!-- Theme: Dark, Light or System (#6112). -->
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
-          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" MinHeight="24" VerticalAlignment="Center">
-            <TextBlock x:Name="ThemeText" Classes="body-strong" VerticalAlignment="Center" Text="{Binding ThemeLabel}"
-                       AutomationProperties.Name="{Binding ThemeLabel}" />
-            <Border x:Name="ThemeChanged" Classes="status-chip" IsVisible="{Binding ThemeChanged}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
-              <TextBlock Text="{Binding ChangedMark}" />
+        <!-- The label-choice line: read-only (the profile changes it), with its sentence (model routing spec 8.5). -->
+        <StackPanel x:Name="LabelChoiceSection" Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowsLabelChoice}">
+          <Border AutomationProperties.Name="{Binding LabelChoice.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
+            <TextBlock Classes="detail-title" Text="{Binding LabelChoice.Title}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Border Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
+                  BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
+            <StackPanel Spacing="{StaticResource Space.XS}">
+              <TextBlock x:Name="LabelChoiceLine" Classes="body-strong" Text="{Binding LabelChoice.Line}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding LabelChoice.Line}" />
+              <TextBlock x:Name="LabelChoiceSentence" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding LabelChoice.Sentence}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding LabelChoice.Sentence}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- The product-surface-choice line: read-only (the profile changes it), with its sentence (model routing spec 8.5). -->
+        <StackPanel x:Name="SurfaceChoiceSection" Spacing="{StaticResource Space.XS}" IsVisible="{Binding ShowsSurfaceChoice}">
+          <Border AutomationProperties.Name="{Binding SurfaceChoice.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
+            <TextBlock Classes="detail-title" Text="{Binding SurfaceChoice.Title}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <Border Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
+                  BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
+            <StackPanel Spacing="{StaticResource Space.XS}">
+              <TextBlock x:Name="SurfaceChoiceLine" Classes="body-strong" Text="{Binding SurfaceChoice.Line}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding SurfaceChoice.Line}" />
+              <TextBlock x:Name="SurfaceChoiceSentence" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding SurfaceChoice.Sentence}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding SurfaceChoice.Sentence}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Standing instructions: the text for all agents and one per board, kept by Sindri. -->
+        <StackPanel x:Name="InstructionsSettingsSlot" IsVisible="{Binding ShowsInstructions}">
+          <instructions:StandingInstructionsSection x:Name="StandingInstructionsCard" DataContext="{Binding StandingInstructions}" />
+        </StackPanel>
+
+        <!-- The Sandbox section: read-only (the profile changes it), its heading carries the state (sandbox spec 8). -->
+        <StackPanel x:Name="SandboxSettingsSlot" IsVisible="{Binding ShowsSandbox}">
+          <sandbox:SandboxSettingsSection x:Name="SandboxSettings" DataContext="{Binding Sandbox}" />
+        </StackPanel>
+
+        <!-- The Library card: the folders the design library reads (review page spec 6.3); an agent session sees no folders and nothing to edit. -->
+        <StackPanel x:Name="LibrarySettingsSlot" IsVisible="{Binding ShowsLibrary}" AutomationProperties.Name="{Binding Library.Title}">
+          <reviews:LibraryRootsSection x:Name="LibraryRoots" DataContext="{Binding Library}" AutomationProperties.Name="{Binding Title}" />
+        </StackPanel>
+
+        <!-- The Connections group (Linear hub spec §3): Settings → Connections → Linear, the keys and the teams. A caller the API refuses (SND-AUTH-002) sees none of it. -->
+        <StackPanel x:Name="ConnectionsSettingsSlot" IsVisible="{Binding ShowsConnections}" Spacing="{StaticResource Space.MD}">
+          <StackPanel x:Name="LinearSettingsSlot" DataContext="{Binding LinearConnection}" x:DataType="lvm:LinearConnectionViewModel" IsVisible="{Binding IsAvailable}" Spacing="{StaticResource Space.XS}">
+            <Border AutomationProperties.Name="{Binding Text.ConnectionsHeading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
+              <TextBlock x:Name="ConnectionsTitle" Classes="detail-title" Text="{Binding Text.ConnectionsHeading}" AutomationProperties.AccessibilityView="Raw" />
             </Border>
-            <Button x:Name="ThemeReset" Classes="reset" Content="{Binding ResetLabel}" Click="OnResetTheme" IsVisible="{Binding ThemeChanged}" VerticalAlignment="Center"
-                    AutomationProperties.Name="{Binding ResetThemeName}" />
+            <Border AutomationProperties.Name="{Binding Text.ConnectionsIntro}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+              <TextBlock x:Name="ConnectionsIntro" Classes="caption subtle" Text="{Binding Text.ConnectionsIntro}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+            </Border>
+            <linear:LinearConnectionSection x:Name="LinearConnectionSettings" />
           </StackPanel>
-          <StackPanel x:Name="ThemeSwitch" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.XXS}" VerticalAlignment="Center"
-                      AutomationProperties.Name="{Binding ThemeName}">
-            <Button x:Name="ThemeDarkButton" Classes="segment" Classes.selected="{Binding IsDarkTheme}" Content="{Binding DarkThemeLabel}" Click="OnThemeDark"
-                    AutomationProperties.Name="{Binding DarkThemeLabel}" />
-            <Button x:Name="ThemeLightButton" Classes="segment" Classes.selected="{Binding IsLightTheme}" Content="{Binding LightThemeLabel}" Click="OnThemeLight"
-                    AutomationProperties.Name="{Binding LightThemeLabel}" />
-            <Button x:Name="ThemeSystemButton" Classes="segment" Classes.selected="{Binding IsSystemTheme}" Content="{Binding SystemThemeLabel}" Click="OnThemeSystem"
-                    AutomationProperties.Name="{Binding SystemThemeLabel}" />
+          <!-- The Obsidian todo note card (todo spec §3.4 "Settings card"): beside the Linear card. -->
+          <StackPanel x:Name="TodoNoteSettingsSlot" IsVisible="{Binding HasTodoNoteCard}">
+            <todo:TodoNoteCardSection x:Name="TodoNoteSettings" DataContext="{Binding TodoNoteCard}" />
           </StackPanel>
-        </Grid>
-
-        <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
-
-        <!-- Reduce motion: the switch, and a note while the OS already reduces motion (§11.4). -->
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
-          <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" MinHeight="24" VerticalAlignment="Center">
-              <TextBlock x:Name="ReduceMotionText" Classes="body-strong" VerticalAlignment="Center" Text="{Binding ReduceMotionLabel}"
-                         AutomationProperties.Name="{Binding ReduceMotionLabel}" />
-              <Border x:Name="ReduceMotionChanged" Classes="status-chip" IsVisible="{Binding ReduceMotionChanged}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
-                <TextBlock Text="{Binding ChangedMark}" />
-              </Border>
-              <Button x:Name="ReduceMotionReset" Classes="reset" Content="{Binding ResetLabel}" Click="OnResetMotion" IsVisible="{Binding ReduceMotionChanged}" VerticalAlignment="Center"
-                      AutomationProperties.Name="{Binding ResetMotionName}" />
-            </StackPanel>
-            <TextBlock x:Name="SystemMotionText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}"
-                       Text="{Binding SystemReducesMotionNote}" IsVisible="{Binding SystemReducesMotion}"
-                       AutomationProperties.Name="{Binding SystemReducesMotionNote}" />
-          </StackPanel>
-          <ToggleSwitch x:Name="ReduceMotionSwitch" Grid.Column="1" VerticalAlignment="Center"
-                        IsChecked="{Binding ReduceMotion, Mode=TwoWay}"
-                        AutomationProperties.Name="{Binding ReduceMotionName}" />
-        </Grid>
-
-        <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
-
-        <!-- Text size: the type ramp's scale, 90–130% (§14.2). -->
-        <StackPanel Spacing="{StaticResource Space.XS}">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" MinHeight="24" VerticalAlignment="Center">
-              <TextBlock x:Name="TextSizeText" Classes="body-strong" VerticalAlignment="Center" Text="{Binding TextSizeLabel}"
-                         AutomationProperties.Name="{Binding TextSizeName}" />
-              <Border x:Name="TextSizeChanged" Classes="status-chip" IsVisible="{Binding TextScaleChanged}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
-                <TextBlock Text="{Binding ChangedMark}" />
-              </Border>
-              <Button x:Name="TextSizeReset" Classes="reset" Content="{Binding ResetLabel}" Click="OnResetTextSize" IsVisible="{Binding TextScaleChanged}" VerticalAlignment="Center"
-                      AutomationProperties.Name="{Binding ResetTextSizeName}" />
-            </StackPanel>
-            <TextBlock x:Name="TextScaleValueText" Grid.Column="1" Classes="body" Foreground="{DynamicResource Brush.InkMuted}"
-                       Text="{Binding TextScaleText}" AutomationProperties.Name="{Binding TextScaleText}" />
-          </Grid>
-          <Slider x:Name="TextScaleSlider" Minimum="{Binding MinTextScale}" Maximum="{Binding MaxTextScale}"
-                  Value="{Binding TextScale, Mode=TwoWay}" TickFrequency="0.1" TickPlacement="BottomRight" IsSnapToTickEnabled="True"
-                  SmallChange="0.1" LargeChange="0.1"
-                  AutomationProperties.Name="{Binding TextSizeName}" />
-          <!-- 90%, 100% and 130% under their marks: on the 0.9–1.3 track 1.0 sits a quarter of the way along. -->
-          <Grid ColumnDefinitions="*,*,*,*" Margin="0,-4,0,0">
-            <TextBlock Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" HorizontalAlignment="Left"
-                       Text="{Binding MinTextScaleText}" AutomationProperties.AccessibilityView="Raw" />
-            <TextBlock Grid.ColumnSpan="2" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" HorizontalAlignment="Center"
-                       Text="{Binding NormalTextScaleText}" AutomationProperties.AccessibilityView="Raw" />
-            <TextBlock Grid.Column="3" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" HorizontalAlignment="Right"
-                       Text="{Binding MaxTextScaleText}" AutomationProperties.AccessibilityView="Raw" />
-          </Grid>
         </StackPanel>
 
-        <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
-
-        <!-- Home as rows (home spec §7.1, U1): one ranked list in place of Home's panels; off until the list has every piece. -->
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
-          <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
-            <TextBlock x:Name="HomeAsRowsText" Classes="body-strong" Text="{Binding HomeAsRowsLabel}" AutomationProperties.Name="{Binding HomeAsRowsLabel}" />
-            <TextBlock x:Name="HomeAsRowsNoteText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding HomeAsRowsNote}"
-                       AutomationProperties.Name="{Binding HomeAsRowsNote}" />
-          </StackPanel>
-          <ToggleSwitch x:Name="HomeAsRowsSwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding HomeAsRows, Mode=TwoWay}"
-                        AutomationProperties.Name="{Binding HomeAsRowsLabel}" />
-        </Grid>
-
-        <!-- First tour (#6111): replay the five-step walkthrough of the app from Settings. -->
-        <StackPanel x:Name="FirstTourRow" IsVisible="{Binding HasTour}" Spacing="{StaticResource Space.MD}">
-          <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
-            <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
-              <TextBlock x:Name="FirstTourText" Classes="body-strong" Text="{Binding FirstTourLabel}" AutomationProperties.Name="{Binding FirstTourLabel}" />
-              <TextBlock x:Name="FirstTourNoteText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding FirstTourNote}" TextWrapping="Wrap"
-                         AutomationProperties.Name="{Binding FirstTourNote}" />
-            </StackPanel>
-            <Button x:Name="StartTourButton" Grid.Column="1" Classes="plain" VerticalAlignment="Center" Content="{Binding StartTourLabel}" Click="OnStartTour"
-                    AutomationProperties.Name="{Binding StartTourLabel}" />
-          </Grid>
+        <!-- Remote access: not drawn until Sindri answers (an older Sindri has none); a refused read draws the reason. -->
+        <StackPanel x:Name="RemoteAccessSettingsSlot" IsVisible="{Binding ShowsRemoteAccess}" Spacing="{StaticResource Space.XS}">
+          <Border AutomationProperties.Name="{Binding RemoteAccess.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
+            <TextBlock Classes="detail-title" Text="{Binding RemoteAccess.Title}" AutomationProperties.AccessibilityView="Raw" />
+          </Border>
+          <remote:RemoteAccessSection x:Name="RemoteAccessSettings" DataContext="{Binding RemoteAccess}" />
         </StackPanel>
+
+        <Border x:Name="ThisAppName" IsVisible="{Binding ShowsThisApp}" AutomationProperties.Name="{Binding ThisAppLabel}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text" AutomationProperties.HeadingLevel="2">
+          <TextBlock Classes="detail-title" Text="{Binding ThisAppLabel}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <Border x:Name="ThisAppCard" IsVisible="{Binding ShowsThisApp}" AutomationProperties.Name="{Binding ThisAppLabel}" Background="{DynamicResource Brush.Surface1}" BorderBrush="{DynamicResource Brush.Hairline}"
+                BorderThickness="1" CornerRadius="{StaticResource Radius.LG}" Padding="{StaticResource Space.MD.Thickness}">
+          <StackPanel Spacing="{StaticResource Space.MD}">
+            <!-- The banner for what waits: Sindri's setting, so the row shows once Sindri answers (issue 3026). -->
+            <StackPanel x:Name="BannersRow" DataContext="{Binding Banners}" x:DataType="vm:BannerSwitchViewModel" IsVisible="{Binding IsAvailable, FallbackValue=False}" Spacing="{StaticResource Space.MD}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
+                <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
+                  <TextBlock x:Name="BannersText" Classes="body-strong" Text="{Binding Label}" AutomationProperties.Name="{Binding Label}" />
+                  <TextBlock x:Name="BannersNoteText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding Note}" TextWrapping="Wrap"
+                             AutomationProperties.Name="{Binding Note}" />
+                  <TextBlock x:Name="BannersErrorText" Classes="caption" Foreground="{DynamicResource Brush.Error}" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
+                             AutomationProperties.Name="{Binding ErrorText}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="BannersSwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding IsOn, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding Label}" />
+              </Grid>
+              <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+            </StackPanel>
+
+            <!-- Theme: Dark, Light or System (#6112). -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" MinHeight="24" VerticalAlignment="Center">
+                <TextBlock x:Name="ThemeText" Classes="body-strong" VerticalAlignment="Center" Text="{Binding ThemeLabel}"
+                           AutomationProperties.Name="{Binding ThemeLabel}" />
+                <Border x:Name="ThemeChanged" Classes="status-chip" IsVisible="{Binding ThemeChanged}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                  <TextBlock Text="{Binding ChangedMark}" />
+                </Border>
+                <Button x:Name="ThemeReset" Classes="reset" Content="{Binding ResetLabel}" Click="OnResetTheme" IsVisible="{Binding ThemeChanged}" VerticalAlignment="Center"
+                        AutomationProperties.Name="{Binding ResetThemeName}" />
+              </StackPanel>
+              <StackPanel x:Name="ThemeSwitch" Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.XXS}" VerticalAlignment="Center"
+                          AutomationProperties.Name="{Binding ThemeName}">
+                <Button x:Name="ThemeDarkButton" Classes="segment" Classes.selected="{Binding IsDarkTheme}" Content="{Binding DarkThemeLabel}" Click="OnThemeDark"
+                        AutomationProperties.Name="{Binding DarkThemeLabel}" />
+                <Button x:Name="ThemeLightButton" Classes="segment" Classes.selected="{Binding IsLightTheme}" Content="{Binding LightThemeLabel}" Click="OnThemeLight"
+                        AutomationProperties.Name="{Binding LightThemeLabel}" />
+                <Button x:Name="ThemeSystemButton" Classes="segment" Classes.selected="{Binding IsSystemTheme}" Content="{Binding SystemThemeLabel}" Click="OnThemeSystem"
+                        AutomationProperties.Name="{Binding SystemThemeLabel}" />
+              </StackPanel>
+            </Grid>
+
+            <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+
+            <!-- Reduce motion: the switch, and a note while the OS already reduces motion (§11.4). -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
+              <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" MinHeight="24" VerticalAlignment="Center">
+                  <TextBlock x:Name="ReduceMotionText" Classes="body-strong" VerticalAlignment="Center" Text="{Binding ReduceMotionLabel}"
+                             AutomationProperties.Name="{Binding ReduceMotionLabel}" />
+                  <Border x:Name="ReduceMotionChanged" Classes="status-chip" IsVisible="{Binding ReduceMotionChanged}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                    <TextBlock Text="{Binding ChangedMark}" />
+                  </Border>
+                  <Button x:Name="ReduceMotionReset" Classes="reset" Content="{Binding ResetLabel}" Click="OnResetMotion" IsVisible="{Binding ReduceMotionChanged}" VerticalAlignment="Center"
+                          AutomationProperties.Name="{Binding ResetMotionName}" />
+                </StackPanel>
+                <TextBlock x:Name="SystemMotionText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}"
+                           Text="{Binding SystemReducesMotionNote}" IsVisible="{Binding SystemReducesMotion}"
+                           AutomationProperties.Name="{Binding SystemReducesMotionNote}" />
+              </StackPanel>
+              <ToggleSwitch x:Name="ReduceMotionSwitch" Grid.Column="1" VerticalAlignment="Center"
+                            IsChecked="{Binding ReduceMotion, Mode=TwoWay}"
+                            AutomationProperties.Name="{Binding ReduceMotionName}" />
+            </Grid>
+
+            <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+
+            <!-- Text size: the type ramp's scale, 90–130% (§14.2). -->
+            <StackPanel Spacing="{StaticResource Space.XS}">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" MinHeight="24" VerticalAlignment="Center">
+                  <TextBlock x:Name="TextSizeText" Classes="body-strong" VerticalAlignment="Center" Text="{Binding TextSizeLabel}"
+                             AutomationProperties.Name="{Binding TextSizeName}" />
+                  <Border x:Name="TextSizeChanged" Classes="status-chip" IsVisible="{Binding TextScaleChanged}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                    <TextBlock Text="{Binding ChangedMark}" />
+                  </Border>
+                  <Button x:Name="TextSizeReset" Classes="reset" Content="{Binding ResetLabel}" Click="OnResetTextSize" IsVisible="{Binding TextScaleChanged}" VerticalAlignment="Center"
+                          AutomationProperties.Name="{Binding ResetTextSizeName}" />
+                </StackPanel>
+                <TextBlock x:Name="TextScaleValueText" Grid.Column="1" Classes="body" Foreground="{DynamicResource Brush.InkMuted}"
+                           Text="{Binding TextScaleText}" AutomationProperties.Name="{Binding TextScaleText}" />
+              </Grid>
+              <Slider x:Name="TextScaleSlider" Minimum="{Binding MinTextScale}" Maximum="{Binding MaxTextScale}"
+                      Value="{Binding TextScale, Mode=TwoWay}" TickFrequency="0.1" TickPlacement="BottomRight" IsSnapToTickEnabled="True"
+                      SmallChange="0.1" LargeChange="0.1"
+                      AutomationProperties.Name="{Binding TextSizeName}" />
+              <!-- 90%, 100% and 130% under their marks: on the 0.9–1.3 track 1.0 sits a quarter of the way along. -->
+              <Grid ColumnDefinitions="*,*,*,*" Margin="0,-4,0,0">
+                <TextBlock Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" HorizontalAlignment="Left"
+                           Text="{Binding MinTextScaleText}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Grid.ColumnSpan="2" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" HorizontalAlignment="Center"
+                           Text="{Binding NormalTextScaleText}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Grid.Column="3" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" HorizontalAlignment="Right"
+                           Text="{Binding MaxTextScaleText}" AutomationProperties.AccessibilityView="Raw" />
+              </Grid>
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+
+            <!-- Home as rows (home spec §7.1, U1): one ranked list in place of Home's panels; off until the list has every piece. -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
+              <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
+                <TextBlock x:Name="HomeAsRowsText" Classes="body-strong" Text="{Binding HomeAsRowsLabel}" AutomationProperties.Name="{Binding HomeAsRowsLabel}" />
+                <TextBlock x:Name="HomeAsRowsNoteText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding HomeAsRowsNote}"
+                           AutomationProperties.Name="{Binding HomeAsRowsNote}" />
+              </StackPanel>
+              <ToggleSwitch x:Name="HomeAsRowsSwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding HomeAsRows, Mode=TwoWay}"
+                            AutomationProperties.Name="{Binding HomeAsRowsLabel}" />
+            </Grid>
+
+            <!-- First tour (#6111): replay the five-step walkthrough of the app from Settings. -->
+            <StackPanel x:Name="FirstTourRow" IsVisible="{Binding HasTour}" Spacing="{StaticResource Space.MD}">
+              <Border Height="1" Background="{DynamicResource Brush.Hairline}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.MD}">
+                <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.XXS}">
+                  <TextBlock x:Name="FirstTourText" Classes="body-strong" Text="{Binding FirstTourLabel}" AutomationProperties.Name="{Binding FirstTourLabel}" />
+                  <TextBlock x:Name="FirstTourNoteText" Classes="caption" Foreground="{DynamicResource Brush.InkSubtle}" Text="{Binding FirstTourNote}" TextWrapping="Wrap"
+                             AutomationProperties.Name="{Binding FirstTourNote}" />
+                </StackPanel>
+                <Button x:Name="StartTourButton" Grid.Column="1" Classes="plain" VerticalAlignment="Center" Content="{Binding StartTourLabel}" Click="OnStartTour"
+                        AutomationProperties.Name="{Binding StartTourLabel}" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
-    </Border>
+    </Grid>
   </StackPanel>
 </UserControl>

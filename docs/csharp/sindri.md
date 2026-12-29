@@ -860,9 +860,12 @@ Sindri adds the general text after its own words.
 |---|---|
 | The Mate | the general text, at its next start |
 | A workflow step | the general text |
+| A card's agent that Sindri starts | the general text, then its board's |
 | A workflow step that runs a skill | nothing: its one line would hand the text to the skill as arguments |
 
-A board's text is stored now, but no agent gets it yet: nothing on main starts a card's Mate from the brief that adds it.
+A card's agent that Sindri starts gets both texts, the board's last. A running agent doesn't see a change.
+
+The desktop app's Settings has the same two texts under Instructions. It uses `GET` and `POST /sindri/instructions`. A save reads the text first: when somebody changed it since the page showed it, the page overwrites nothing until you choose. The route takes no version, so a change in the instant between that read and the write is still lost. Text you haven't saved stays while the app runs.
 
 Only you can write a text. Sindri refuses an agent session, the Mate and a paired phone (`SND-AUTH-002`). A text grants no permission: it changes what Sindri tells an agent, not what Sindri lets it do. What Sindri itself says to the agent wins over it.
 

@@ -237,6 +237,7 @@ public sealed class SandboxViewTests
         var section = new SandboxSettingsViewModel(_bed.Card);
         await _bed.Card.Refresh(SandboxTestBed.Api, Token);
         using var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }, setup: null, modelChoice: null, sandbox: section);
+        settings.Open(SettingsSection.Sandbox);
         var window = Show(new SettingsView { DataContext = settings });
 
         Assert.Equal(("Sandbox: learning, ends in 3 days", true), (Find<TextBlock>(window, "SandboxTitle").Text, Find<Border>(window, "SandboxFieldsCard").IsEffectivelyVisible));

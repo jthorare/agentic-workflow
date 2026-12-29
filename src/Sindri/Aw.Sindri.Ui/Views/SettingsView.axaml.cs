@@ -19,6 +19,7 @@ internal sealed partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        WireSections();
     }
 
     /// <inheritdoc />
@@ -31,11 +32,10 @@ internal sealed partial class SettingsView : UserControl
         _settings?.PropertyChanged += OnSettingsChanged;
         _setup = _settings?.Setup;
         _setup?.RevealRequested += OnRevealRequested;
-        if (Content is StackPanel page)
-        {
-            ReplaceChecklist(page);
-            PlaceThisApp(page);
-        }
+        WatchLinearReveal();
+        WatchCards();
+        ReplaceChecklist(SettingsBody);
+        PlaceThisApp(SettingsBody);
     }
 
     // A host without setup draws no checklist, and none of its controls.
@@ -50,7 +50,7 @@ internal sealed partial class SettingsView : UserControl
         if (_setup is not null)
         {
             _checklist = new SetupChecklist { Name = "SetupChecklist", DataContext = _setup, IsVisible = _settings?.ShowsSetup ?? true };
-            page.Children.Insert(3, _checklist);   // after the title, the filter box and its no-match line
+            page.Children.Insert(0, _checklist);
         }
     }
 
@@ -59,7 +59,7 @@ internal sealed partial class SettingsView : UserControl
     {
         if (_settings is not null && string.Equals(e.PropertyName, nameof(SettingsViewModel.Filter), StringComparison.Ordinal))
         {
-            CollectShownText(_settings);   // before the Shows* changes are read: the filter matches the words on the page, read again on every change (#3476)
+            GatherShownText(_settings);   // before the Shows* changes are read: the filter matches the words on the page, read again on every change (#3476)
         }
 
         if (_checklist is not null && _settings is not null && string.Equals(e.PropertyName, nameof(SettingsViewModel.ShowsSetup), StringComparison.Ordinal))
@@ -67,9 +67,9 @@ internal sealed partial class SettingsView : UserControl
             _checklist.IsVisible = _settings.ShowsSetup;
         }
 
-        if (Content is StackPanel page && _settings is not null && string.Equals(e.PropertyName, nameof(SettingsViewModel.ThisAppFirst), StringComparison.Ordinal) && _settings.ThisAppFirst != _placedFirst)
+        if (_settings is not null && string.Equals(e.PropertyName, nameof(SettingsViewModel.ThisAppFirst), StringComparison.Ordinal) && _settings.ThisAppFirst != _placedFirst)
         {
-            PlaceThisApp(page);   // only when the order really changes
+            PlaceThisApp(SettingsBody);   // only when the order really changes
         }
     }
 
@@ -116,7 +116,7 @@ internal sealed partial class SettingsView : UserControl
 
         if (_settings?.ThisAppFirst == true)
         {
-            page.Children.InsertRange(3, parts);   // after the title, the filter box and its no-match line, before the checklist
+            page.Children.InsertRange(0, parts);   // before the checklist
         }
         else
         {
@@ -129,20 +129,23 @@ internal sealed partial class SettingsView : UserControl
         }
     }
 
+    // What each section is made of, in the order of the enum.
+    internal (SettingsSection Section, Control?[] Parts)[] Parts() =>
+    [
+        (SettingsSection.Setup, [_checklist]),
+        (SettingsSection.Choices, [ModelChoiceSection, LabelChoiceSection, SurfaceChoiceSection]),
+        (SettingsSection.Instructions, [InstructionsSettingsSlot]),
+        (SettingsSection.Sandbox, [SandboxSettingsSlot]),
+        (SettingsSection.Library, [LibrarySettingsSlot]),
+        (SettingsSection.Connections, [ConnectionsSettingsSlot]),
+        (SettingsSection.RemoteAccess, [RemoteAccessSettingsSlot]),
+        (SettingsSection.ThisApp, [ThisAppName, ThisAppCard]),
+    ];
+
     // The text each section shows now: its labels, buttons, descriptions and accessible names (Browse, Reset, Copy, Read key ...).
     internal void CollectShownText(SettingsViewModel settings)
     {
-        (SettingsSection Section, Control?[] Parts)[] map =
-        [
-            (SettingsSection.Setup, [_checklist]),
-            (SettingsSection.Choices, [ModelChoiceSection, LabelChoiceSection, SurfaceChoiceSection]),
-            (SettingsSection.Sandbox, [SandboxSettingsSlot]),
-            (SettingsSection.Library, [LibrarySettingsSlot]),
-            (SettingsSection.Connections, [ConnectionsSettingsSlot]),
-            (SettingsSection.RemoteAccess, [RemoteAccessSettingsSlot]),
-            (SettingsSection.ThisApp, [ThisAppName, ThisAppCard]),
-        ];
-        foreach (var (section, parts) in map)
+        foreach (var (section, parts) in Parts())
         {
             var words = parts.OfType<Control>().SelectMany(ShownWords);
             settings.SetShownText(section, string.Join(' ', section == SettingsSection.Setup ? words.Concat(StepWords(settings)) : words));
@@ -178,16 +181,6 @@ internal sealed partial class SettingsView : UserControl
         }
     }
 
-    // Esc in the filter box clears it.
-    private void OnFilterKey(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape && _settings is { Filter.Length: > 0 })
-        {
-            _settings.Filter = string.Empty;
-            e.Handled = true;
-        }
-    }
-
     private void OnCopyModelChoice(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is SettingsViewModel { ModelChoice: { } line })
@@ -197,7 +190,13 @@ internal sealed partial class SettingsView : UserControl
     }
 
     // The page opens at its top. A way in that names setup (a link, G U, Home's line) goes to the checklist, and Continue to its step.
-    private void OnRevealRequested(object? sender, SetupRevealEventArgs e) =>
+    private void OnRevealRequested(object? sender, SetupRevealEventArgs e)
+    {
+        if (e.StepId is not null || e.AtChecklist)
+        {
+            _settings?.Open(SettingsSection.Setup);
+        }
+
         Dispatcher.UIThread.Post(() =>
         {
             if (e.StepId is null && !e.AtChecklist)
@@ -208,6 +207,7 @@ internal sealed partial class SettingsView : UserControl
 
             ((Control?)StepRow(e.StepId) ?? _checklist)?.BringIntoView();
         }, DispatcherPriority.Loaded);
+    }
 
     private SetupStepRow? StepRow(string? id) =>
         id is null ? null : _checklist?.GetVisualDescendants().OfType<SetupStepRow>().FirstOrDefault(r => r.DataContext is SetupStepViewModel step && string.Equals(step.Id, id, StringComparison.Ordinal));
