@@ -49,7 +49,12 @@ internal sealed class ClaudeLimits(IReadOnlyList<string> roots) : IClaudeLimits
 
     // why: a subagent's entries and the CLI's own notes are not the session's turns
     private static bool IsTurn(System.Text.Json.JsonElement line) =>
-        UsageJson.Text(line, "type") is "user" or "assistant" && !IsSet(line, "isSidechain") && !IsSet(line, "isMeta");
+        UsageJson.Text(line, "type") is "user" or "assistant" && !IsSet(line, "isSidechain") && !IsSet(line, "isMeta") && !IsCommand(line);
+
+    // why: '/login', '/usage' and '/model' are written as the user's entries and ask the model nothing; a custom command's answer is a turn of its own
+    private static bool IsCommand(System.Text.Json.JsonElement line) =>
+        UsageJson.Text(line, "type") is "user" && UsageJson.Object(line, "message") is { } message && UsageJson.Text(message, "content") is { } text
+        && (text.StartsWith("<command-name>", StringComparison.Ordinal) || text.StartsWith("<command-message>", StringComparison.Ordinal) || text.StartsWith("<local-command-", StringComparison.Ordinal));
 
     private static bool HitTheLimit(System.Text.Json.JsonElement line) =>
         IsSet(line, "isApiErrorMessage") && UsageJson.Text(line, "error") is "rate_limit" or "billing_error";

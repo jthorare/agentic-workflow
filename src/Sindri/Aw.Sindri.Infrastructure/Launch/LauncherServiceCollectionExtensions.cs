@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Launch.Usage;
 using Aw.Sindri.Infrastructure.Sandbox;
@@ -274,13 +273,6 @@ internal static partial class LauncherServiceCollectionExtensions
         return self is null || string.Equals(Path.GetFileNameWithoutExtension(self), "dotnet", StringComparison.OrdinalIgnoreCase) ? "sindri" : self;
     }
 
-    // The owner's Codex sessions, then the separate agent home's.
-    private static string[] CodexSessionRoots(Func<string, string?> environment, SindriSettings settings) =>
-        [
-            Path.Combine(LauncherStartup.NonEmpty(environment("CODEX_HOME")) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"), "sessions"),
-            $"{AgentHomes.For(settings.Home, AgentId.From("codex"))}/sessions",
-        ];
-
     /// <summary>The usage readers over the CLIs' own transcript directories: where the CLIs write by default, or where their own variables point, and the separate agent homes a separate-login launch writes to.</summary>
     private static Dictionary<string, IUsageReader> UsageReaders(Func<string, string?> environment, SindriSettings settings)
     {
@@ -288,13 +280,6 @@ internal static partial class LauncherServiceCollectionExtensions
         var claude = ClaudeProjectRoots(environment, settings);
         IUsageReader[] readers = [new ClaudeCodeUsage(claude[0], [claude[1]], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))), new CodexUsage(CodexSessionRoots(environment, settings)[0], [CodexSessionRoots(environment, settings)[1]]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
         return readers.ToDictionary(static r => r.Name, StringComparer.Ordinal);
-    }
-
-    /// <summary>The Claude Code transcript folders: the owner's, then the separate agent home's.</summary>
-    private static string[] ClaudeProjectRoots(Func<string, string?> environment, SindriSettings settings)
-    {
-        var owner = LauncherStartup.NonEmpty(environment("CLAUDE_CONFIG_DIR")) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
-        return [Path.Combine(owner, "projects"), $"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/projects"];
     }
 
     private static WarpViewerOptions WarpOptions(Func<string, string?> environment)
