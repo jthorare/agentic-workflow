@@ -26,6 +26,11 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
     </Style>
+    <!-- The setting a search found, for a moment (SettingsView.Lit.cs). -->
+    <Style Selector="TextBlock.lit">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+    </Style>
     <Style Selector="ListBox#SettingsSections ListBoxItem" x:DataType="vm:SettingsSectionEntry">
       <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
     </Style>
