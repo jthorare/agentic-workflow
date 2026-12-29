@@ -32,6 +32,19 @@ public sealed class ScrolledBoxTests
     [Fact]
     public async Task Nothing_is_typed_into_a_scrolled_box_that_holds_a_draft() => Assert.Equal(CardReplySend.Draft, (await AgentPrompt.Ready(Terminal(Box), Box)).Hindrance);
 
+    // a person's draft can have empty lines where the box begins
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\n  my own words\n")]
+    [InlineData("  Try \"this\" first\n")]
+    public async Task A_scrolled_draft_is_a_draft_whatever_its_first_row_shows(string shown)
+    {
+        var box = "\u2500\u2500\u2500 \u2191 3 more " + Rule + shown + Rule;
+
+        Assert.True(AgentInputBox.Holds(box, Line).HasValue);
+        Assert.Equal(CardReplySend.Draft, (await AgentPrompt.Ready(Terminal(box), box)).Hindrance);
+    }
+
     private static PromptTerminal Terminal(string screen) =>
         new(() => ValueTask.FromResult<string?>(screen), static _ => ValueTask.FromResult(true), static _ => ValueTask.FromResult(true), static () => ValueTask.CompletedTask, static () => false);
 }

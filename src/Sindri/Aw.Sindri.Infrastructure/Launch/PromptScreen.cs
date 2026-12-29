@@ -14,6 +14,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     private const char Dim = 'd';
     private const char Reverse = 'r';
     private const string Placeholder = "Try\"";
+    private const string ScrolledAway = "\u2191";
 
     /// <summary>Reads a capture.</summary>
     /// <param name="styled">The captured text with its escape sequences.</param>
@@ -22,10 +23,16 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     {
         var (text, styles) = Unstyle(styled);
         var rows = text.Split('\n');
-        // why: Codex's box has another mark; a scrolled box of Claude Code has none, and what it shows is somebody's text
+        // why: Codex's box has another mark
         if (AgentInputBox.Find(rows) is not { } box || rows[box.Start].StartsWith('\u203A'))
         {
             return new PromptScreen(text, Typed: null, PromptMode.Unnamed);
+        }
+
+        // why: only a long text scrolls a box, so it is somebody's, whatever the rows in sight show
+        if (AgentInputBox.IsScrolled(rows[box.Start - 1]))
+        {
+            return new PromptScreen(text, ScrolledAway, Named(rows[box.End..]));
         }
 
         var from = rows.Take(box.Start).Sum(static r => r.Length + 1) + 1;   // behind the mark

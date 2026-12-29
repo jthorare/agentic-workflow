@@ -22,8 +22,9 @@ internal static partial class AgentInputBox
             return null;
         }
 
-        var box = Squeeze(string.Concat(rows[found.Start..found.End])[1..]);
-        var probe = Squeeze(rows[found.Start][0] == Command ? line[1..] : line);
+        var shown = string.Concat(rows[found.Start..found.End]);
+        var box = Squeeze(shown[Math.Min(1, shown.Length)..]);   // why: a scrolled box can begin with an empty row
+        var probe = Squeeze(rows[found.Start].StartsWith(Command) ? line[1..] : line);
 
         // why: an agent folds a long paste into a "[Pasted ...]" stand-in, which is still unsent text
         return box.Contains("[Pasted", StringComparison.Ordinal) || box.Contains(probe[..Math.Min(ProbeLength, probe.Length)], StringComparison.Ordinal)
@@ -98,7 +99,7 @@ internal static partial class AgentInputBox
         return Find(rows) is { } box && box.Start == LowestMark(rows);
     }
 
-    private static bool IsScrolled(string row) => ScrolledRule.IsMatch(row);
+    internal static bool IsScrolled(string row) => ScrolledRule.IsMatch(row);
 
     private static int LowestMark(string[] rows) => Array.FindLastIndex(rows, static row => IsPrompt(row.TrimStart(' ', '\u2502')));
 
