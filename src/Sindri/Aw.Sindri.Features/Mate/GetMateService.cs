@@ -19,7 +19,7 @@ internal sealed class GetMateService(MateSeat seat, IMateForwarder forwarder, IC
 
         var status = seat.Status(await seat.Find(cancellationToken).ConfigureAwait(false), forwarder.Port);
         var running = string.Equals(status.State, "running", StringComparison.Ordinal);
-        var noted = running && records.Load() is { IsSuccess: true, Value.Note: { } note } ? status with { Note = note } : status;
-        return noted.SeenBy(caller);
+        var full = running && records.Load() is { IsSuccess: true, Value: { } record } ? status.With(record) : status;
+        return full.SeenBy(caller);
     }
 }

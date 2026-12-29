@@ -149,7 +149,8 @@ internal sealed partial class MateRunner(MateSeat seat, IMateForwarder forwarder
             return saved.Error;
         }
 
-        return seat.Status(at, port) with { Note = at.Alive ? record.Note : null };
+        var status = seat.Status(at, port);
+        return at.Alive ? status.With(record) : status;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The Mate started but its record could not be saved: {Code} {Detail}")]

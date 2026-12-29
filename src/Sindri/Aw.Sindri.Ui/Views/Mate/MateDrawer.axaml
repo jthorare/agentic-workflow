@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:mate="using:Aw.Sindri.Ui.ViewModels.Mate"
              xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
              x:Class="Aw.Sindri.Ui.Views.Mate.MateDrawer"
@@ -17,22 +18,28 @@
   <Border x:Name="MateCard" Classes="mate-card focus-region" Focusable="True" Width="560" HorizontalAlignment="Right"
           AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Window">
     <DockPanel>
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,8">
-        <StackPanel Grid.Column="0" Spacing="2">
-          <TextBlock x:Name="MateTitle" Text="{Binding Title}" FontWeight="SemiBold" />
-          <TextBlock Text="{Binding KeyHint, StringFormat='Orchestrator · {0} closes'}" Foreground="{DynamicResource Brush.InkMuted}" FontSize="{StaticResource Type.Caption.Size}" />
-          <TextBlock x:Name="MateNote" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"
-                     Foreground="{DynamicResource Brush.InkMuted}" FontSize="{StaticResource Type.Caption.Size}" AutomationProperties.LiveSetting="Polite" />
-        </StackPanel>
-        <Button x:Name="MateOpenInRex" Grid.Column="1" Content="Open in Rex" IsVisible="{Binding CanOpenInRex}" Click="OnOpenInRex" Margin="0,0,8,0" />
-        <Button x:Name="MateRestart" Grid.Column="2" Content="Restart" IsVisible="{Binding IsRunning}" IsEnabled="{Binding !IsBusy}" Click="OnStart" Margin="0,0,8,0" />
-        <Button x:Name="MateClose" Grid.Column="3" Content="Close" Click="OnClose" AutomationProperties.Name="Close the Mate" />
-      </Grid>
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+          <StackPanel Grid.Column="0" Spacing="2">
+            <TextBlock x:Name="MateTitle" Text="{Binding Title}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding KeyHint, StringFormat='Orchestrator · {0} closes'}" Foreground="{DynamicResource Brush.InkMuted}" FontSize="{StaticResource Type.Caption.Size}" />
+          </StackPanel>
+          <Button x:Name="MateOpenInRex" Grid.Column="1" Content="Open in Rex" IsVisible="{Binding CanOpenInRex}" Click="OnOpenInRex" Margin="0,0,8,0" VerticalAlignment="Top" />
+          <Button x:Name="MateRestart" Grid.Column="2" Content="Restart" IsVisible="{Binding IsRunning}" IsEnabled="{Binding CanRestart}" Click="OnStart" Margin="0,0,8,0" VerticalAlignment="Top" />
+          <Button x:Name="MateClose" Grid.Column="3" Content="Close" Click="OnClose" AutomationProperties.Name="Close the Mate" VerticalAlignment="Top" />
+        </Grid>
+        <!-- The running Mate's agent and model, and the list to switch it (issue 5696). -->
+        <controls:ModelPickerButton x:Name="MateAgentPicker" DataContext="{Binding Agent}" HorizontalAlignment="Left" />
+        <TextBlock x:Name="MateNote" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource Brush.InkMuted}" FontSize="{StaticResource Type.Caption.Size}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="MateSwitchError" Classes="caption error" Text="{Binding SwitchError}" IsVisible="{Binding SwitchError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
       <TextBlock x:Name="MateRexNote" DockPanel.Dock="Top" Classes="caption subtle" Text="{Binding RexNote}" TextWrapping="Wrap" Margin="0,0,0,8"
                  IsVisible="{Binding RexNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
       <StackPanel x:Name="MateStatus" IsVisible="{Binding ShowStatus}" Spacing="12" VerticalAlignment="Center">
         <TextBlock x:Name="MateStatusText" Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-        <Button x:Name="MateStart" Content="{Binding StartLabel}" IsEnabled="{Binding !IsBusy}" Click="OnStart" HorizontalAlignment="Left" />
+        <Button x:Name="MateStart" Content="{Binding StartLabel}" IsEnabled="{Binding CanRestart}" Click="OnStart" HorizontalAlignment="Left" />
       </StackPanel>
       <Panel IsVisible="{Binding IsRunning}">
         <term:EmbeddedTerminalPane x:Name="MateTerminal" DataContext="{Binding Terminal}" MinHeight="320" />

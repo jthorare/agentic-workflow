@@ -42,6 +42,10 @@ internal sealed partial class SindriApiClient
         Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart, cancellationToken, new CallOptions());
 
     /// <inheritdoc />
+    public Task<Result<MateStatusView>> SwitchMate(Uri api, SwitchMateBody body, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateSwitch, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+
+    /// <inheritdoc />
     public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken) =>
         Call<RestoreRexWallResult>(api, HttpMethod.Post, BoardRoutes.WallRestore(board), cancellationToken);
 

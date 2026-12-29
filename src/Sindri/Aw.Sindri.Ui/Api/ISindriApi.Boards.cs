@@ -59,6 +59,13 @@ internal partial interface ISindriApi
     /// <returns>The Mate's state, the API's refusal (SND-MATE-002/003), or SND-UI-002/003.</returns>
     public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/mate/switch: lets another agent or model go on as the Centralized Mate (issue 5696). Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="body">The agent and optional model or effort.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal (SND-WAKE-009/010/015, SND-MATE-002, SND-AUTH-002), or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> SwitchMate(Uri api, SwitchMateBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/boards/{board}/wall: syncs the board's live panes horizontally into a Rex Wall session.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="board">The board id.</param>

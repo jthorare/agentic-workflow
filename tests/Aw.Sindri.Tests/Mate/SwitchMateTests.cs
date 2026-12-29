@@ -25,7 +25,7 @@ public sealed class SwitchMateTests : IDisposable
 
         var switched = await _world.Switch().Handle(new SwitchMateRequest("antigravity", "gemini-4-neon-low"), Token);
 
-        Assert.Equal(("running", "Antigravity answers now, because you asked for it."), (switched.Value.State, switched.Value.Note));
+        Assert.Equal(("running", "Antigravity answers now, because you asked for it.", "antigravity", "gemini-4-neon-low"), (switched.Value.State, switched.Value.Note, switched.Value.Provider, switched.Value.Model));
         Assert.Equal(["--model", "gemini-4-neon-low", "--prompt-interactive", MateSession.HandoffTask], _world.LastArgv.TakeLast(4), StringComparer.Ordinal);
         Assert.Equal(("antigravity", "gemini-4-neon-low", true), (_world.Record.Agent?.Value, _world.Record.Model, _world.Record.Picked));
         Assert.Contains("Two cards.", _world.Handoff, StringComparison.Ordinal);
@@ -40,7 +40,7 @@ public sealed class SwitchMateTests : IDisposable
         var asked = await _world.Switch().Handle(new SwitchMateRequest("codex"), Token);
         _ = await _world.Keeper().Observe(Token);
 
-        Assert.Equal("Codex goes on as the Mate when the running answer ends.", asked.Value.Note);
+        Assert.Equal(("Codex goes on as the Mate when the running answer ends.", "claude-code"), (asked.Value.Note, asked.Value.Provider));
         _ = Assert.Single(_world.Host.Started);
         Assert.True(_world.Starts.SwitchWaits);
 
@@ -137,5 +137,26 @@ public sealed class SwitchMateTests : IDisposable
         }
 
         _ = Assert.Single(_world.Host.Started);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Get_mate_and_standing_start_report_provider_and_model_for_the_owner_only()
+    {
+        var stopped = await _world.Get().Handle(new GetMateRequest(), Token);
+        Assert.Equal(("stopped", null, null), (stopped.Value.State, stopped.Value.Provider, stopped.Value.Model));
+
+        await _world.Runs();
+        _world.Records.Record = _world.Record with { Model = "opus" };
+        var remoteCaller = CallerContext.Remote(DeviceId.From("dev_" + new string('0', 32)), new SequentialIdGenerator());
+
+        var owner = await _world.Get().Handle(new GetMateRequest(), Token);
+        var remote = await _world.Get(remoteCaller).Handle(new GetMateRequest(), Token);
+        var standingOwner = await _world.Restart().Handle(new RestartMateRequest(OnlyIfStopped: true), Token);
+        var standingRemote = await _world.Restart(remoteCaller).Handle(new RestartMateRequest(OnlyIfStopped: true), Token);
+
+        Assert.Equal(("running", "claude-code", "opus"), (owner.Value.State, owner.Value.Provider, owner.Value.Model));
+        Assert.Equal(("running", null, null), (remote.Value.State, remote.Value.Provider, remote.Value.Model));
+        Assert.Equal(("running", "claude-code", "opus"), (standingOwner.Value.State, standingOwner.Value.Provider, standingOwner.Value.Model));
+        Assert.Equal(("running", null, null), (standingRemote.Value.State, standingRemote.Value.Provider, standingRemote.Value.Model));
     }
 }
