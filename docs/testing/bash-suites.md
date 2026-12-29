@@ -185,6 +185,7 @@ bash scripts/tests/shm-tmp.test.sh          # scripts/ci/shm-tmp.sh: the command
 bash scripts/tests/ci-lane-budgets.test.sh
 bash scripts/tests/ci-sandbox-tests.test.sh  # scripts/ci/sandbox-tests.sh, CI's step for the tests that need bwrap or socat: a skipped test, a listed class that ran nothing, an unlisted class skipped for want of a tool, or no report of the main run fails it, and every listed class exists (#5640)
 bash scripts/tests/tmux-isolation.test.sh   # scripts/ci/tmux-isolation.sh: no test runs a tmux outside scripts/test-tmux.sh, -L, -S or AW_TMUX, and no file in scripts/, tests/ or skills/ sends kill-server without a full socket path (#7062)
+bash scripts/tests/mktemp-guard.test.sh   # scripts/ci/mktemp-guard.sh: no tracked shell script turns a failed mktemp into the current folder (cd "$(mktemp -d)", or cd "$V" && pwd on an unchecked V) or removes "$V"/* of an unchecked V
 bash scripts/tests/test-ports.test.sh   # scripts/ci/test-ports.sh: no *.test.sh binds a literal listener port or assigns digits to a *PORT variable without a "test-ports: ok <reason>" waiver (#2597)
 bash scripts/tests/random-paths.test.sh   # no *.test.sh puts $RANDOM in a file or folder name: a number that comes twice hands a round the files of the one before (#7042)
 bash scripts/tests/ui-checks-xvfb-lib.test.sh   # tests/ui-checks/xvfb-lib.sh with a fake Xvfb: the display is stopped by pid on exit and an existing EXIT trap still runs
