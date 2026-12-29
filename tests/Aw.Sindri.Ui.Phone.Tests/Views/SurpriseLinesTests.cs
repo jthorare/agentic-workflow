@@ -1,6 +1,9 @@
+using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
@@ -135,6 +138,39 @@ public sealed class SurpriseLinesTests
         Assert.Equal(before, box.TranslatePoint(default, window)!.Value.Y, 2);
         window.Close();
         return Task.CompletedTask;
+    });
+
+    // why: the failed-read card and "Last read ..." are taller than the closed Duo's page leaves at the largest text
+    [Fact]
+    public Task At_the_largest_text_a_failed_read_leaves_the_cards_room_and_Try_again_in_reach() => OnUi(Largest, async () =>
+    {
+        var sindri = Board(github: string.Empty);
+        using var http = new HttpClient(sindri);
+        var tab = Boards(http);
+        await tab.Load();
+        var home = new HomeViewModel(PhoneRig.Studio, static () => Task.CompletedTask, static () => { }, _ => [new PhonePage("Boards", tab, static () => new BoardsView())]);
+        var view = new PhoneView();
+        view.Slot.Content = home;
+        var window = Show(view);
+        home.Follow(LinkState.Connected(7415));
+        Dispatcher.UIThread.RunJobs();
+
+        sindri.Drop("GET /sindri/boards");
+        await tab.Load();
+        Dispatcher.UIThread.RunJobs();
+
+        var page = Assert.Single(window.GetVisualDescendants().OfType<BoardsView>());
+        var list = Assert.Single(page.GetVisualDescendants().OfType<PickList>()).FindAncestorOfType<ScrollViewer>()!;
+        Assert.True(list.Viewport.Height >= 131.5, string.Create(CultureInfo.InvariantCulture, $"the cards have {list.Viewport.Height} of room"));
+        var words = Assert.Single(page.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, tab.ProblemUnder, StringComparison.Ordinal));
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(words));
+        var again = Assert.Single(page.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && b.Content is "Try again");
+        again.BringIntoView();
+        Fingers.Draw(window);
+        var hit = window.InputHitTest(Fingers.Middle(window, again)) as Visual;
+        Assert.Contains(again, hit?.GetSelfAndVisualAncestors() ?? []);
+        home.Drop();
+        window.Close();
     });
 
     private static CannedSindri Board(string github)
