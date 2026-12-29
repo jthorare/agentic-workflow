@@ -13,7 +13,7 @@ internal static partial class PhoneFixtures
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)).Concat(States()), StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)).Concat(States()).Concat(Waits()), StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
@@ -142,7 +142,12 @@ internal static partial class PhoneFixtures
     // The page of one card, with what its agent said and did.
     private static HomeViewModel Opened(string replies, string card = "card_1", Action<CardTalk>? then = null)
     {
-        var home = Home(LinkState.Connected(7415), sample: new Sample(Replies: replies));
+        return Picked(new Sample(Replies: replies), card, then);
+    }
+
+    private static HomeViewModel Picked(Sample sample, string card, Action<CardTalk>? then)
+    {
+        var home = Home(LinkState.Connected(7415), sample: sample);
         var boards = (BoardsViewModel)home.Pages[0].Model;
         boards.Panes.Pick(card);
         if (boards.Panes.Beside is [PhoneBoardCard { Talk: { } talk }])
@@ -154,7 +159,7 @@ internal static partial class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed partial record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool Icons = false, bool Family = false, bool Details = false, string? Broken = null, bool Slow = false, bool Many = false, bool Unread = false, bool WallUnread = false, bool Asking = false);
+    private sealed partial record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool Icons = false, bool Family = false, bool Details = false, string? Broken = null, string? Slow = null, bool Many = false, bool Unread = false, bool WallUnread = false, bool Asking = false);
 
     // A page over the Wall.
     private static HomeViewModel Over(PhonePage page)

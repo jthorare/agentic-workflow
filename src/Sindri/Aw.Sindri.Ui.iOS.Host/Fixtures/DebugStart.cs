@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.UiDriver.Avalonia;
 
@@ -19,6 +20,8 @@ internal static class DebugStart
         {
             var view = new PhoneView();
             view.Slot.Content = PhoneFixtures.Make(name);
+            // why: some lines come only from a touch of the view, which has to be there first
+            view.Loaded += (_, _) => Dispatcher.UIThread.Post(() => PhoneFixtures.Act(name, view), DispatcherPriority.Background);
             single.MainView = view;
         }
     }

@@ -24,7 +24,7 @@ internal static partial class PhoneFixtures
         ["8k-live-wall-unread"] = () => ReadAgain(Home(LinkState.Connected(7415), "Wall", sample: new Sample(WallUnread: true))),
         ["10d-usage-failed"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Broken: "/sindri/home")),
         ["6f-boards-unread"] = () => Home(LinkState.Connected(7415), sample: new Sample(Broken: "/sindri/boards")),
-        ["6g-boards-loading"] = () => Home(LinkState.Connected(7415), sample: new Sample(Slow: true)),
+        ["6g-boards-loading"] = () => Home(LinkState.Connected(7415), sample: new Sample(Slow: "/sindri/boards")),
     };
 
     // saved computers with long names, under the line about a file that couldn't be read
@@ -141,9 +141,9 @@ internal static partial class PhoneFixtures
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri?.AbsolutePath ?? string.Empty;
-            if (Case.Slow && string.Equals(path, "/sindri/boards", StringComparison.Ordinal))
+            if (string.Equals(path, Case.Slow, StringComparison.Ordinal))
             {
-                // why: an answer that never comes keeps the page on its "Loading" line
+                // why: an answer that never comes keeps the page on the line it shows while it waits
                 return new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously).Task;
             }
 
