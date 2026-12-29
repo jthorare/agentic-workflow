@@ -4,6 +4,9 @@
    save-time check existed). With Leaves there is a third, "leaves A, outcome A", so one move out of A starts two runs. The person
    puts the card in A, which starts the first run; every automated move starts the next.
 
+   LimitA and LimitB are the rules' maxAutoEntries: 1 and 1 is a circle that stops at the first repeat, 3 and 3 is the counted loop
+   Review <-> Address review, which goes round three times.
+
    Code: src/Sindri/Aw.Sindri.Features/Boards/BoardRunOutcomes.cs (Settle: Move, then DispatchDetailed, then the record),
    BoardRunOutcomeRules.cs (Decide), BoardBindingDispatcher.cs (the start of a column's workflow, keyed by the card's version) and
    src/Sindri/Aw.Sindri.Core/Boards/BoardAutoChain.cs (Stops). The settle step is called by the run's finish activity, which Temporal may
@@ -20,6 +23,8 @@ CONSTANTS
     Settlers,       \* the callers of the settle step
     MaxPerson,      \* how many card writes the person makes after the first
     MaxCrashes,     \* how many times a settler dies mid-step
+    LimitA,         \* how many times the card may enter A on its own in one chain (the rule's maxAutoEntries; 1 when it sets none)
+    LimitB,         \* the same for B
     GapColumnOnly,  \* TRUE: the step only checks that the card is in the run's column, not what happened since (the old ApplyOutcome)
     GapNoVersionCheck, \* TRUE: the move does not check the version the settler read
     GapOwnMoveUnknown, \* TRUE: a retried step does not recognise the move an earlier try of the same run made
@@ -50,9 +55,13 @@ Next_(c) == IF c = "A" THEN "B" ELSE "A"
 Len_ == Len(hist)
 RunIds == 1..Len(runs)
 
-\* Auto-move entered c in this chain: an automated entry at or before v with no person's write after it, up to v (BoardAutoChain.Stops)
-InChain(c, v) == \E i \in 1..v : /\ hist[i].by = "auto" /\ hist[i].col = c
-                                 /\ \A j \in (i + 1)..v : hist[j].by # "person"
+Limit(c) == IF c = "A" THEN LimitA ELSE IF c = "B" THEN LimitB ELSE 1
+
+\* The automated entries into c in this chain: those at or before v with no person's write after them, up to v.
+Entries(c, v) == {i \in 1..v : /\ hist[i].by = "auto" /\ hist[i].col = c
+                               /\ \A j \in (i + 1)..v : hist[j].by # "person"}
+\* The card used up its entries into c (BoardAutoChain.Stops with the column's limit)
+UsedUp(c, v) == Cardinality(Entries(c, v)) >= Limit(c)
 
 TypeOK ==
     /\ \A v \in 1..Len_ : /\ hist[v].col \in Cols /\ hist[v].ho \in BOOLEAN /\ hist[v].by \in {"person", "auto"} /\ hist[v].run \in 0..Len(runs)
@@ -123,7 +132,7 @@ Decide(s) ==
            to == runs[r].to
            untouched == IF GapColumnOnly THEN hist[v].col = runs[r].col ELSE v = runs[r].at
            stays == ~untouched \/ hist[v].ho \/ sawRev[s] # runs[r].rev
-           stops == ~GapNoChainStop /\ InChain(to, v)
+           stops == ~GapNoChainStop /\ UsedUp(to, v)
        IN IF own # {} /\ ~GapOwnMoveUnknown /\ ~(GapHandsOffFirst /\ hist[v].ho)
              THEN /\ movedAt' = [movedAt EXCEPT ![s] = CHOOSE i \in own : TRUE]
                   /\ pc' = [pc EXCEPT ![s] = "left"] /\ UNCHANGED <<hist, edited, job, lock, seen, sawRev>>
@@ -159,7 +168,7 @@ Dispatch(s) ==
 Record(s) ==
     /\ pc[s] = "record"
     /\ LET r == job[s]
-           word == IF movedAt[s] # 0 THEN "moved" ELSE IF seen[s] = runs[r].at /\ InChain(runs[r].to, seen[s]) THEN "stopped" ELSE "kept"
+           word == IF movedAt[s] # 0 THEN "moved" ELSE IF seen[s] = runs[r].at /\ UsedUp(runs[r].to, seen[s]) THEN "stopped" ELSE "kept"
        IN runs' = IF runs[r].rec = "none" THEN [runs EXCEPT ![r].rec = word] ELSE runs
     /\ Forget(s)
     /\ UNCHANGED <<hist, rev, edited, person, crashes>>
@@ -197,8 +206,10 @@ OldRunMovesNothing == \A v \in AutoMoves : ~runs[hist[v].run].old
 \* The person's write wins: no automated move after one made since the run started, also when the card is back where it was, or while the card is hands-off.
 PersonWins == \A v \in AutoMoves : /\ ~hist[v].ho
                                    /\ \A i \in (runs[hist[v].run].at + 1)..(v - 1) : hist[i].by # "person"
-\* A card never enters the same column twice on its own between two writes of the person.
+\* With a limit of 1 a card never enters the same column twice on its own between two writes of the person.
 NoColumnTwiceInAChain == \A v, w \in AutoMoves : (v < w /\ hist[v].col = hist[w].col) => \E i \in (v + 1)..(w - 1) : hist[i].by = "person"
+\* Between two writes of the person, a card enters a column on its own at most as often as the column's limit says.
+NeverOverTheLimit == \A c \in Cols, v \in 1..Len_ : Cardinality(Entries(c, v)) <= Limit(c)
 \* One card move starts each binding's workflow at most once.
 OneRunPerEntry == \A q, r \in RunIds : runs[q].at = runs[r].at /\ runs[q].ev = runs[r].ev => q = r
 \* Of the runs that one move started, at most one moves the card.
@@ -217,6 +228,9 @@ KeptMeansNotMoved == \A r \in RunIds : runs[r].rec \in {"kept", "stopped"} => \A
 EverySucceededRunIsSettled == [](\A r \in 1..1 : (runs[r].status = "succeeded" /\ ~runs[r].old) => <>(runs[r].rec # "none"))
 \* The circle comes to rest: no run and no settle step goes on for ever.
 TheChainEnds == <>[]Quiet
+\* A person who does nothing, and runs that all succeed: the loop runs every round it may and then stops.
+EveryRoundRuns == (<>[](Quiet /\ person = 0 /\ rev = 1 /\ \A r \in RunIds : runs[r].status = "succeeded" /\ ~runs[r].old))
+                    => <>(Cardinality(Entries("B", Len_)) = LimitB /\ runs[Len(runs)].rec = "stopped")
 \* A first run that succeeds, with nobody touching the card or the bindings, moves the card.
 QuietSuccessMoves == (<>[](runs[1].status = "succeeded" /\ ~runs[1].old /\ person = 0 /\ rev = 1)) => <>(runs[1].rec = "moved")
 
@@ -226,6 +240,7 @@ NoMoveAfterAnyEdit == ~edited
 
 \* --- Reachability witnesses (gaps/Reach*.cfg), each expected to fail ---
 NeverAutoMoved == AutoMoves = {}
+NeverThirdRound == Cardinality(Entries("A", Len_)) < 3
 NeverStopped == \A r \in RunIds : runs[r].rec # "stopped"
 NeverKeptForPerson == \A r \in RunIds : runs[r].rec # "kept"
 NeverTwoRunsForAnAutoMove == ~\E q, r \in RunIds : q # r /\ runs[q].at = runs[r].at /\ runs[q].at \in AutoMoves

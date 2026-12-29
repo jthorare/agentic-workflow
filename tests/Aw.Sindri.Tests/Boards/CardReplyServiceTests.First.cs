@@ -757,6 +757,13 @@ public sealed partial class CardReplyServiceTests
 
         public FakeStartChecks Checks { get; } = new();
 
+        public FakeModelCatalog Models { get; } = DefaultModels();
+
+        private static FakeModelCatalog DefaultModels() => new FakeModelCatalog()
+            .With(AgentId.From("claude-code"), new ModelFacts("haiku", "Haiku", ModelSource.Catalog, 0), new ModelFacts("sonnet", "Sonnet", ModelSource.Catalog, 1), new ModelFacts("opus", "Opus", ModelSource.Catalog, 2))
+            .With(AgentId.From("codex"), new ModelFacts("gpt-5.4-mini", "GPT-5.4 Mini", ModelSource.Discovered, 0), new ModelFacts("gpt-5.4", "GPT-5.4", ModelSource.Discovered, 1))
+            .With(AgentId.From("antigravity"), new ModelFacts("gemini-flash", "Gemini Flash", ModelSource.Discovered, 0), new ModelFacts("gemini-pro", "Gemini Pro", ModelSource.Discovered, 1));
+
         /// <summary>The outputs the card's skills reported.</summary>
         public Dictionary<string, string> Outputs { get; } = new(StringComparer.Ordinal);
 
@@ -838,11 +845,13 @@ public sealed partial class CardReplyServiceTests
             return new Never(w, views, new NeverCards(card), handsOff);
         }
 
+        public Skills Skilled { get; } = new();
+
         public ColumnSkills Columns(ICardLiveAgent? live = null)
         {
             var waker = Parts();
             var repos = new BoardRepos(World.Slice.Profiles, Tree(), World.Slice.Clock, new DefaultBoardsSeen());
-            var line = new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), Scrubber);
+            var line = new ColumnSkillLine(new Reported(Outputs), Skilled, Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), Scrubber, World.Files);
             return new ColumnSkills(Cards, Gate, World.Wakes, live ?? waker.Live, waker.Lines, line);
         }
 
@@ -892,7 +901,7 @@ public sealed partial class CardReplyServiceTests
             var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
-            var readiness = new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock);
+            var readiness = new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Models, new CardAgentUsage(Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock));
             var briefing = Briefing = new CardBriefing(Briefs, targets, World.Files, new CardBriefRecords(World.Ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), Cards, new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
                 readiness,
@@ -907,11 +916,10 @@ public sealed partial class CardReplyServiceTests
             var auto = new CardSwitchAuto(Views, World.Ledger, slice.Events, Cards, Gate, World.Wakes, history, resume, own, proof, readiness, World.Files, slice.Profiles, new PassThroughScrubber(), Terminal: new PaneTail(PaneTails));
             var swap = Swap(look, first, proof, turns, auto);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder, swap);
-            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, history,
-                new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), new PassThroughScrubber()), World.Ledger, slice.Events, slice.Held),
-                new CardColumnStarts(targets, starts, turns));
-            var delivery = new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, history, Cards, World.Files, new CardTerminal(World.Terminal, targets), briefing, swap), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
+            var ports = new CardWakePorts(World.Wakes, history, Cards, World.Files, new CardTerminal(World.Terminal, targets), briefing, swap);
+            var rule = new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), Skilled, Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), Scrubber, World.Files), World.Ledger, slice.Events, slice.Held);
+            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), ports, Views, rule, new CardColumnStarts(targets, starts, turns));
+            var delivery = new CardWakeDelivery(ports, targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
             Seats = new CardSeatChoices(new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look), catalog, Checks);

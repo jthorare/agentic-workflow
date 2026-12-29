@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core;
 using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using ModelContextProtocol.Protocol;
 
@@ -12,7 +13,7 @@ internal static partial class BoardTools
     private static Tool BindingSaveTool { get; } = new()
     {
         Name = BindingSave,
-        Description = "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': the first skill is typed to the card's agent. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when Claude Code has no such skill.",
+        Description = "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': the first skill is typed to the card's agent. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when its agent has no such skill. Claude Code, Codex and Antigravity can run one.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["board"] = BoardIdProp,
@@ -45,6 +46,7 @@ internal static partial class BoardTools
             },
             ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
             ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"),
+            ["maxAutoEntries"] = Limit(),
             ["id"] = ContextTools.Property("string", "Optional existing binding id ('bnd_...') to update in place"),
             ["hasIssue"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked issue key"),
             ["hasPr"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked primary PR"),
@@ -54,6 +56,13 @@ internal static partial class BoardTools
         }, required: ["board", "column", "event"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
+
+    private static JsonObject Limit()
+    {
+        var limit = ContextTools.Property("integer", "With event 'enter': how many times a card may enter the column on its own before a person has to move it (default 1). Give every column of a loop 2 or more, e.g. 3 for Review and Address review; any other circle is refused", minimum: 1);
+        limit["maximum"] = BoardAutoChain.MostEntries;
+        return limit;
+    }
 
     private static Result<IReadOnlyList<BoardColumnSkill>?> ReadColumnSkills(IDictionary<string, JsonElement>? arguments)
     {

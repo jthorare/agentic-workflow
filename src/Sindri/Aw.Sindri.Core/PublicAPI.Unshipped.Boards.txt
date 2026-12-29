@@ -1095,6 +1095,18 @@ Aw.Sindri.Core.Launch.LaunchRequest.ColumnBrief.init -> void
 Aw.Sindri.Core.Boards.ICardLiveAgent.Number(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
+static Aw.Sindri.Core.Boards.BoardAutoChain.Stops(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! history, string! column, bool entered, int maxEntries) -> bool
+Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.init -> void
+const Aw.Sindri.Core.Boards.BoardAutoChain.MostEntries = 5 -> int
+static Aw.Sindri.Core.Boards.BoardAutoChain.MaxEntries(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardBindingRow!>! bindings, string! column) -> int
+Aw.Sindri.Core.Boards.BoardBindingDraft.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Boards.BoardBindingDraft.MaxAutoEntries.init -> void
+Aw.Sindri.Core.NeedsYou.NeedsYouKind.CardStopped = 12 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.CardStopped(Aw.Sindri.Core.Ids.BoardCardId card) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+static Aw.Sindri.Core.NeedsYou.NeedsYouRows.ForCardStopped(Aw.Sindri.Core.Boards.BoardCardRow! card, string! why, System.DateTimeOffset since, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!
 Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.get -> Aw.Sindri.Core.Launch.LaunchId?
 Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.init -> void
 Aw.Sindri.Core.Forge.IBranchTips.Pushed(string! checkout, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
@@ -1177,3 +1189,11 @@ Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.Effect.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardListCardsBlock.Effect.get -> string!
 Aw.Sindri.Core.Launches.LaunchLimitText
 static Aw.Sindri.Core.Launches.LaunchLimitText.IsProxyLimit(string? tail) -> bool
+Aw.Sindri.Core.Boards.NewCardWake.Model.get -> string?
+Aw.Sindri.Core.Boards.NewCardWake.Model.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequested.Model.get -> string?
+Aw.Sindri.Core.Events.ItemOpenRequested.Model.init -> void
+Aw.Sindri.Core.Launch.Argv.ArgvInputs.Model.get -> string?
+Aw.Sindri.Core.Launch.Argv.ArgvInputs.Model.init -> void
+Aw.Sindri.Core.Launch.LaunchRequest.Model.get -> string?
+Aw.Sindri.Core.Launch.LaunchRequest.Model.init -> void
