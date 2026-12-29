@@ -15,8 +15,12 @@ namespace Aw.Sindri.Infrastructure.Secrets;
 /// <param name="environment">Reads an env: pointer's variable.</param>
 /// <param name="runner">Runs security, secret-tool and op.</param>
 /// <param name="platform">Which store keychain: pointers read; null takes this machine's.</param>
-internal sealed class PointerSecrets(Func<string, string?> environment, IToolRunner runner, KeychainPlatform? platform = null) : ISecretPointers
+/// <param name="clock">Times how long a keychain answer is remembered (<see cref="KeychainMemory"/>); null remembers nothing, so each read asks the keychain.</param>
+internal sealed class PointerSecrets(Func<string, string?> environment, IToolRunner runner, KeychainPlatform? platform = null, TimeProvider? clock = null) : ISecretPointers
 {
+    private const int MacEntryNotFound = 44;   // errSecItemNotFound: `security` has a code of its own for it; secret-tool's exit 1 is also a locked keyring
+
+    private readonly KeychainMemory? _memory = clock is null ? null : new KeychainMemory(clock);
     private readonly KeychainPlatform _platform = platform ?? Detect();
 
     // The keychain answers in milliseconds; a locked keychain's prompt must not hold Sindri. op may sign in first.
@@ -39,6 +43,9 @@ internal sealed class PointerSecrets(Func<string, string?> environment, IToolRun
             _ => throw new ArgumentOutOfRangeException(nameof(secretPointer), secretPointer.Scheme, "unknown scheme"),
         };
     }
+
+    /// <inheritdoc />
+    public void Forget() => _memory?.Forget();
 
     private static KeychainPlatform Detect()
         => OperatingSystem.IsMacOS() ? KeychainPlatform.MacOS : OperatingSystem.IsLinux() ? KeychainPlatform.Linux : KeychainPlatform.Unsupported;
@@ -108,7 +115,9 @@ internal sealed class PointerSecrets(Func<string, string?> environment, IToolRun
     private Result<string> FromTool(SecretPointer secretPointer, string tool, string[] arguments, TimeSpan timeout, ToolHints hints)
     {
         var fix = hints.Fix;
-        var run = runner.Run(tool, arguments, timeout);
+        var run = secretPointer.Scheme == SecretScheme.Keychain && _memory is { } memory
+            ? memory.Get(secretPointer.Target, _platform == KeychainPlatform.MacOS ? MacEntryNotFound : null, () => runner.Run(tool, arguments, timeout))
+            : runner.Run(tool, arguments, timeout);
         var why = run.Outcome switch
         {
             ToolOutcome.Missing => $"'{tool}' isn't on PATH",

@@ -986,3 +986,4 @@ static Aw.Sindri.Core.Reviews.ReviewPullFound.operator !=(Aw.Sindri.Core.Reviews
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator ==(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
+Aw.Sindri.Core.Secrets.ISecretPointers.Forget() -> void
