@@ -79,7 +79,11 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Grid.SetRowSpan(_said, 2);
         layout.Children.Add(new Grid { RowDefinitions = new("Auto,*"), Children = { screen, _said } });
         _scroll.Tapped += (_, _) => Keyboard.Open();
-        _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel, handledEventsToo: true);   // why: the next tap or swipe takes the words away
+        _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) =>
+        {
+            _typing.Dismiss();
+            _history.Hush();
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);   // why: the next tap or swipe takes the words away
         View = layout;
         FitWhenItChanges();
         _retry.Click += (_, _) => Redial();
@@ -266,6 +270,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
 
     private void Say(string? words)
     {
+        words ??= _typing.Lost;
         (_status.Text, _status.IsVisible) = (words, words is not null);
         Bar();
     }

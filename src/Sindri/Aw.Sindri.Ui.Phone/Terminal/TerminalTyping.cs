@@ -14,6 +14,7 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// </summary>
 internal sealed class TerminalTyping
 {
+    private const string DidNotGoOut = "Your last key or paste didn't go out.";
     private readonly Action<string?> _say;
     private readonly Action _typed;
     private readonly CancellationToken _whileOpen;
@@ -38,6 +39,19 @@ internal sealed class TerminalTyping
     /// <summary>Gets the link that takes what is typed, or null while nothing can be typed.</summary>
     internal ITerminalLink? Link { get; private set; }
 
+    /// <summary>Gets what to say of a key or a paste whose send failed, or null. It is never sent again by itself.</summary>
+    internal string? Lost { get; private set; }
+
+    // why: words not yet seen, because no picture is live, stay
+    internal void Dismiss()
+    {
+        if (Lost is not null && Link is not null)
+        {
+            Lost = null;
+            _say(null);
+        }
+    }
+
     internal void Use(ITerminalLink? link)
     {
         Link = link;
@@ -48,28 +62,38 @@ internal sealed class TerminalTyping
         }
     }
 
-    internal void Send(string message)
+    internal void Send(string message) => Send(message, typed: false);
+
+    private void Send(string message, bool typed)
     {
         if (Link is { } link)
         {
             _say(null);   // what was said about the last key or paste is over
-            _sending = After(_sending, link, message);
+            _sending = After(_sending, link, message, typed);
         }
     }
 
     private void Type(string message)
     {
+        Lost = null;
         _typed();
-        Send(message);
+        Send(message, typed: true);
     }
 
-    private async Task After(Task before, ITerminalLink link, string message)
+    private async Task After(Task before, ITerminalLink link, string message, bool typed)
     {
         // why: one send that failed must not stop every key after it
         await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         try
         {
-            _ = await link.Send(message, _whileOpen).ConfigureAwait(true);
+            if (!await link.Send(message, _whileOpen).ConfigureAwait(true) && typed)
+            {
+                Lost = DidNotGoOut;
+                if (Link is not null)
+                {
+                    _say(null);   // without a live picture it is said with the next one: what is said now stays
+                }
+            }
         }
         catch (OperationCanceledException)
         {
