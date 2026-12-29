@@ -32,7 +32,9 @@ case "${AW_TEST_TMUX:-}" in
 esac
 case "$AW_TEST_TMUX" in default) echo "test-tmux: AW_TEST_TMUX must not be 'default'" >&2; return 2 2> /dev/null || exit 2 ;; esac
 # The temp dir comes after the name checks, so a refused name leaves nothing behind (#3262).
-AW_TEST_TMUX_DIR="$(cd "$(mktemp -d)" && pwd -P)"   # physical path: tmux resolves its socket dir through symlinks
+# Checked before the cd: `cd ""` stays in the current folder, which ttmux_cleanup would then remove.
+_tt_dir="$(mktemp -d)" && [ -n "$_tt_dir" ] || { echo "test-tmux: mktemp failed" >&2; return 2 2> /dev/null || exit 2; }
+AW_TEST_TMUX_DIR="$(cd "$_tt_dir" && pwd -P)"   # physical path: tmux resolves its socket dir through symlinks
 export TMUX_TMPDIR="$AW_TEST_TMUX_DIR/tmux"
 mkdir -p "$TMUX_TMPDIR" "$AW_TEST_TMUX_DIR/bin"
 export AW_TEST_TMUX AW_TEST_TMUX_DIR
