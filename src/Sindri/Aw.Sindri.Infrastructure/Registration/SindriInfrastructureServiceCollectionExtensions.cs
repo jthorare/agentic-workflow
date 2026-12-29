@@ -70,7 +70,6 @@ using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Infrastructure.Resources;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
-using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Skills;
@@ -92,11 +91,12 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <remarks>The profile and approval adapters take the package's AwJson options, which Compose registers.</remarks>
     /// <param name="environment">Reads an environment variable (Environment.GetEnvironmentVariable in Program.cs, a lambda in tests).</param>
+    /// <param name="secrets">The process's one resolver (<see cref="CreateSecretPointers"/>): a write through the container then clears what every reader remembers.</param>
     /// <returns>The same collection.</returns>
-    public static IServiceCollection AddSindriInfrastructure(this IServiceCollection services, Func<string, string?> environment)
+    public static IServiceCollection AddSindriInfrastructure(this IServiceCollection services, Func<string, string?> environment, ISecretPointers secrets)
     {
         var settings = SettingsFromEnvironment.Read(environment);
-        return services.AddSingleton(settings).AddSindriSessions(environment, settings).AddSingleton<Core.Sessions.IRexWallSync>(new Boards.RexCliWallSync(new ProcessToolRunner(), environment)).AddSingleton<Core.Sessions.IRexWallRestore>(new Boards.RexCliWallRestore(new ProcessToolRunner(), environment)).AddSindriLauncher(environment, settings).AddSindriAdapters(environment).AddAgentRuntimeAdapters().AddSindriMcp(environment).AddSecretInfrastructure().AddProfileEditing(environment).AddLeftoverInfrastructure().AddScopingInfrastructure().AddJudgeInfrastructure(environment).AddHomeReaders(environment).AddCommandGate().AddScopeWatch().AddSkillBlocks(environment).AddSingleton<Core.Reviews.IReviewSummaries, Reviews.FileReviewSummaries>().AddReadiness().AddSingleton<Core.Reviews.IFixTaskFiles, Reviews.FixTaskFiles>().AddSingleton<Core.Reviews.IReviewActionRunner>(new Reviews.ShellReviewActionRunner(new ProcessToolRunner())).AddSingleton<Core.Reviews.IFixSessions>(sp => new Reviews.GitFixSessions(sp.GetRequiredService<Core.Sessions.ISessionSnapshot>(), new ProcessToolRunner())).AddSingleton<Core.Reviews.IReviewPages, Reviews.FileReviewPages>().AddSingleton<Core.Reviews.IReviewEvidence>(_ => new Reviews.FileReviewEvidence(environment)).AddSingleton(_ => new Todos.NoteLinkCounter(new SandboxProcesses())).AddSingleton<Core.Todos.Note.ITodoNoteDisk>(sp => new Todos.FileTodoNoteDisk(sp.GetRequiredService<Todos.NoteLinkCounter>())).AddSingleton<Core.Todos.Note.ITodoNoteFiles>(sp => new Todos.FileTodoNoteFiles(sp.GetRequiredService<ISindriHome>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Todos.NoteLinkCounter>()));
+        return services.AddSingleton(settings).AddSingleton(secrets).AddSindriSessions(environment, settings).AddSingleton<Core.Sessions.IRexWallSync>(new Boards.RexCliWallSync(new ProcessToolRunner(), environment)).AddSingleton<Core.Sessions.IRexWallRestore>(new Boards.RexCliWallRestore(new ProcessToolRunner(), environment)).AddSindriLauncher(environment, settings).AddSindriAdapters(environment).AddAgentRuntimeAdapters().AddSindriMcp(environment).AddSecretInfrastructure().AddProfileEditing(environment).AddLeftoverInfrastructure().AddScopingInfrastructure().AddJudgeInfrastructure(environment).AddHomeReaders(environment).AddCommandGate().AddScopeWatch().AddSkillBlocks(environment).AddSingleton<Core.Reviews.IReviewSummaries, Reviews.FileReviewSummaries>().AddReadiness().AddSingleton<Core.Reviews.IFixTaskFiles, Reviews.FixTaskFiles>().AddSingleton<Core.Reviews.IReviewActionRunner>(new Reviews.ShellReviewActionRunner(new ProcessToolRunner())).AddSingleton<Core.Reviews.IFixSessions>(sp => new Reviews.GitFixSessions(sp.GetRequiredService<Core.Sessions.ISessionSnapshot>(), new ProcessToolRunner())).AddSingleton<Core.Reviews.IReviewPages, Reviews.FileReviewPages>().AddSingleton<Core.Reviews.IReviewEvidence>(_ => new Reviews.FileReviewEvidence(environment)).AddSingleton(_ => new Todos.NoteLinkCounter(new SandboxProcesses())).AddSingleton<Core.Todos.Note.ITodoNoteDisk>(sp => new Todos.FileTodoNoteDisk(sp.GetRequiredService<Todos.NoteLinkCounter>())).AddSingleton<Core.Todos.Note.ITodoNoteFiles>(sp => new Todos.FileTodoNoteFiles(sp.GetRequiredService<ISindriHome>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Todos.NoteLinkCounter>()));
     }
 
     /// <summary>SB-3a: what 'session wrap --limits' watches a session's systemd scope through (systemctl --user and the cgroup files).</summary>
@@ -149,7 +149,6 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
 
     /// <summary>The secret pointers, the worktree and tracked-file adapters, and the workflow graph store.</summary>
     private static IServiceCollection AddRecipeAdapters(this IServiceCollection services, Func<string, string?> environment) => services
-            .AddSingleton(CreateSecretPointers(environment))
             .AddSingleton<ITrackedFiles, GitTrackedFiles>().AddSingleton<IWorktreeChanges, GitWorktreeChanges>()   // the latter is the collision radar's diff and status read (#5511 PR 4)
             .AddSingleton<Core.Attachments.IAgentScreen, Attachments.AgentScreen>()
             .AddSingleton<Core.Attachments.IAttachmentStore>(static sp => new Attachments.FileAttachmentStore(sp.GetRequiredService<ISindriHome>().Path)).AddSingleton<IWorktrees, GitWorktrees>()               // per-run worktrees (engine spec §6.5)
@@ -171,7 +170,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IMemoryStore, SqliteMemoryStore>()       // memory stores and facts (agent-first PR 13): memory and memory_fact in ledger.db
             .AddSingleton<MessagesDatabase>().AddSingleton<IMessagesStore, SqliteMessagesStore>()   // messages.db (messages spec §8.1): its own file and migrations, Slack text, never a ledger view
             .AddSingleton<ILinkRows, NoLinkRows>()   // the rows links resolve to (messages spec §9.3, M1g): none until Home's row store (home_rows) lands
-            .AddSingleton<SlackRateBudget>().AddSingleton<ISlackClient>(sp => new SlackWebClient(_noRedirect, SlackWebSettings.From(environment, sp.GetRequiredService<SindriSettings>().Home), sp.GetRequiredService<SlackRateBudget>(), sp.GetRequiredService<TimeProvider>()))   // Messages' Slack Web API (spec §5.3): one rate budget, no redirects
+            .AddSingleton<SlackRateBudget>().AddSingleton<ISlackClient>(sp => new SlackWebClient(sp.GetRequiredService<Secrets.TokenHttp>().Direct, SlackWebSettings.From(environment, sp.GetRequiredService<SindriSettings>().Home), sp.GetRequiredService<SlackRateBudget>(), sp.GetRequiredService<TimeProvider>()))   // Messages' Slack Web API (spec §5.3): one rate budget, no redirects
             .AddSingleton<IToolkitCalls, SqliteToolkitCalls>()       // toolkit call log (agent-first PR 16): toolkit_call in ledger.db
             .AddSingleton<ToolkitCallLog>()
             .AddSingleton<Core.Graph.Timers.ICommandReceipts, SqliteCommandReceipts>()   // issue 5555: command_gate receipts and agent timers, in ledger.db
@@ -267,34 +266,20 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IConnectionSecrets>(static sp => new KeychainConnectionSecrets(sp.GetRequiredService<ISecretWriter>(), sp.GetRequiredService<ISecretPointers>(), new ProcessToolRunner()))
             .AddSingleton<IConnectionPresetCatalog, EmbeddedConnectionPresets>()
             .AddSingleton<IEnvironmentReader, ProcessEnvironmentReader>()
-            .AddSingleton<IConnectionProbe>(static _ => new HttpConnectionProbe(new HttpClient()))
-            .AddSingleton<IKeyCheck>(static _ => new HttpKeyCheck(NoRedirectClient()))   // #4357: a pasted key is checked with its service before it is stored
-            .AddSingleton<IOAuthClient>(static sp => new HttpOAuthClient(new HttpClient(), sp.GetRequiredService<TimeProvider>())).AddSingleton<IDeviceSignIn>(static sp => new GitHubDeviceSignIn(NoRedirectClient(), sp.GetRequiredService<TimeProvider>()))   // first-run decision 13: GitHub's device flow
-            .AddSingleton<IMcpConnectionClient>(static _ => new McpConnectionClient(new HttpClient()))
-            .AddSingleton<IConnectionToolPort>(static sp => new ConnectionToolAdapter(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<IMcpConnectionClient>(), NoRedirectClient(), sp.GetRequiredService<ITextScrubber>()))
+            .AddSingleton<IConnectionProbe>(static sp => new HttpConnectionProbe(RedirectingClient(sp)))
+            .AddSingleton<IKeyCheck>(static sp => new HttpKeyCheck(NoRedirectClient(sp)))   // #4357: a pasted key is checked with its service before it is stored
+            .AddSingleton<IOAuthClient>(static sp => new HttpOAuthClient(RedirectingClient(sp), sp.GetRequiredService<TimeProvider>())).AddSingleton<IDeviceSignIn>(static sp => new GitHubDeviceSignIn(NoRedirectClient(sp), sp.GetRequiredService<TimeProvider>()))   // first-run decision 13: GitHub's device flow
+            .AddSingleton<IMcpConnectionClient>(static sp => new McpConnectionClient(RedirectingClient(sp)))
+            .AddSingleton<IConnectionToolPort>(static sp => new ConnectionToolAdapter(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<IMcpConnectionClient>(), NoRedirectClient(sp), sp.GetRequiredService<ITextScrubber>()))
             .AddSingleton<IBrowserOpener>(static _ => new BrowserOpener())
             .AddSingleton<ICommandCredentials>(static _ => new CommandCredentials(new ProcessToolRunner())).AddSingleton<IGitHubCliLogin>(static _ => new GhCliLogin(new ProcessToolRunner()))   // first-run decisions 13, 14: the gh login and its command: credential
             .AddSingleton<IConnectionCredentials>(static sp => new ConnectionCredentials(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<ISecretPointers>(), sp.GetRequiredService<ICommandCredentials>()))   // #2508: the one token order (connection first, profile pointer second) for the github, slack and linear feeds
-            .AddSingleton<IKnownRepos>(static sp => new Connections.GitHub.GitHubKnownRepos(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(), sp.GetRequiredService<IConnectionCredentials>()))   // first-run gap 7: the scan's 'known'
-            .AddSingleton<IGitHubAccount>(static sp => new Connections.GitHub.GitHubConnectionAccount(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionPresetCatalog>(), NoRedirectClient(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IConnectionCredentials>())).AddSingleton(static sp => new Connections.GitHub.GitHubClosedIssueReader(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(), sp.GetRequiredService<IConnectionCredentials>(), sp.GetRequiredService<TimeProvider>(), sp.GetService<IProfileSource>())).AddSingleton<Core.Boards.IGitHubIssueStateReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>()).AddSingleton<Core.Boards.IGitHubIssueTitleReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>()).AddSingleton<Core.Boards.IGitHubIssueBodyReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())   // #2499: GitHub account + board closed-issue lookup
+            .AddSingleton<IKnownRepos>(static sp => new Connections.GitHub.GitHubKnownRepos(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(sp), sp.GetRequiredService<IConnectionCredentials>()))   // first-run gap 7: the scan's 'known'
+            .AddSingleton<IGitHubAccount>(static sp => new Connections.GitHub.GitHubConnectionAccount(sp.GetRequiredService<IConnectionStore>(), sp.GetRequiredService<IConnectionPresetCatalog>(), NoRedirectClient(sp), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IConnectionCredentials>())).AddSingleton(static sp => new Connections.GitHub.GitHubClosedIssueReader(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(sp), sp.GetRequiredService<IConnectionCredentials>(), sp.GetRequiredService<TimeProvider>(), sp.GetService<IProfileSource>())).AddSingleton<Core.Boards.IGitHubIssueStateReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>()).AddSingleton<Core.Boards.IGitHubIssueTitleReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>()).AddSingleton<Core.Boards.IGitHubIssueBodyReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())   // #2499: GitHub account + board closed-issue lookup
             .AddSingleton<IPollCursors, SqlitePollCursors>()   // PR 11: poll cursors in ledger.db
-            .AddSingleton<IEventPoller>(static sp => new GitHubEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>(), approved: sp.GetService<IApprovedProfile>()))
-            .AddSingleton<IEventPoller>(static sp => new LinearEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
-            .AddSingleton<IEventPoller>(static sp => new SlackEventPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
-            .AddSingleton<IEventPoller>(static sp => new GoogleCalendarPoller(NoRedirectClient(), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<IEventPoller>(static sp => new GitHubEventPoller(NoRedirectClient(sp), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>(), approved: sp.GetService<IApprovedProfile>()))
+            .AddSingleton<IEventPoller>(static sp => new LinearEventPoller(NoRedirectClient(sp), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<IEventPoller>(static sp => new SlackEventPoller(NoRedirectClient(sp), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<IEventPoller>(static sp => new GoogleCalendarPoller(NoRedirectClient(sp), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ISignInSession>(static sp => new LoopbackSignIn(sp.GetRequiredService<IOAuthClient>(), sp.GetRequiredService<IBrowserOpener>(), TimeSpan.FromMinutes(5), System.Security.Cryptography.RandomNumberGenerator.GetBytes));
-
-    // A poller sends the connection's token, so its client never follows a redirect on its own: the poller refuses one that leaves the preset's host.
-    private static HttpClient NoRedirectClient() => new(_noRedirect, disposeHandler: false);
-
-    private static readonly SocketsHttpHandler _noRedirect = new() { AllowAutoRedirect = false };
-
-    /// <summary>
-    /// Makes the secret-pointer resolver (env:, file:, keychain:, op:) over <paramref name="environment"/>, for Composition to
-    /// build before the container exists (context spec §4 "Secrets"); AddSindriInfrastructure registers the same kind.
-    /// </summary>
-    /// <param name="environment">Reads an env: pointer's variable. Nothing else is read from it.</param>
-    /// <returns>The resolver.</returns>
-    public static ISecretPointers CreateSecretPointers(Func<string, string?> environment)
-        => new PointerSecrets(environment, new ProcessToolRunner());
 }

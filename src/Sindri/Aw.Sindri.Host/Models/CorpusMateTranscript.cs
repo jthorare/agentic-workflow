@@ -28,7 +28,8 @@ internal sealed class CorpusMateTranscript(ISessionMessages messages, IRedactor 
     {
         TranscriptProvider.ClaudeCode => "claude-code",
         TranscriptProvider.Codex => "codex",
-        TranscriptProvider.Antigravity or TranscriptProvider.Cursor or null => null,
+        TranscriptProvider.Antigravity => "antigravity",
+        TranscriptProvider.Cursor or null => null,
         _ => null,
     };
 

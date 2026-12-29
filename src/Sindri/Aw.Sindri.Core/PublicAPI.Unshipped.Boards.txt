@@ -1113,6 +1113,7 @@ override Aw.Sindri.Core.Launches.LaunchTakeover.GetHashCode() -> int
 override Aw.Sindri.Core.Launches.LaunchTakeover.ToString() -> string!
 static Aw.Sindri.Core.Launches.LaunchTakeover.operator !=(Aw.Sindri.Core.Launches.LaunchTakeover? left, Aw.Sindri.Core.Launches.LaunchTakeover? right) -> bool
 static Aw.Sindri.Core.Launches.LaunchTakeover.operator ==(Aw.Sindri.Core.Launches.LaunchTakeover? left, Aw.Sindri.Core.Launches.LaunchTakeover? right) -> bool
+Aw.Sindri.Core.Secrets.ISecretPointers.Forget() -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.BoardCardMoveBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!

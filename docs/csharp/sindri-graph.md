@@ -165,7 +165,7 @@ It does not notice these:
 
 It starts in two ways:
 
-- **Usage limit.** Claude Code's `StopFailure` hook writes `limit` into the launch's `.turn-failed` file when the error type is `rate_limit` or `billing_error`. Codex has no such hook: the watch reads the session's rollout for a `task_complete` whose `codex_error_info` is `usage_limit_exceeded`. Cursor and Antigravity report an error with no type that names a usage limit, so their limits are not detected. `workflow.agent.switchOnLimit: off` in the profile turns this off; the session then ends as before.
+- **Usage limit.** Claude Code's `StopFailure` hook writes `limit` into the launch's `.turn-failed` file when the error type is `rate_limit` or `billing_error`, or when a local proxy returns HTTP 400 `unknown provider for model <model>`. Codex has no such hook: the watch reads the session's rollout for a `task_complete` whose `codex_error_info` is `usage_limit_exceeded`. Cursor and Antigravity report an error with no type that names a usage limit, so their limits are not detected. `workflow.agent.switchOnLimit: off` in the profile turns this off; the session then ends as before.
 - **By hand.** `sindri wf switch <run> <node> [--item <index>]` writes a marker the node's watch reads. The profile setting doesn't block it.
 
 Not built: quota metering and budgets in the choice, more than one switch, a switch on a stall, and a choice of the target agent.

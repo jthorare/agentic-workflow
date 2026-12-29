@@ -61,16 +61,22 @@ internal static class TurnHookCommands
             + "*) touch " + Ended + " ;; "
             + "esac; rm -f " + Tool);
 
+    // why: Claude Code's StopFailure stdin is JSON: 'error' is rate_limit or billing_error on Anthropic limits; a local proxy that disables exhausted accounts returns HTTP 400 with
+    // 'unknown provider for model <model>' in error_details or 'API Error: 400 unknown provider for model <model>' as last_assistant_message. Staying inside each JSON string keeps prose mentions out.
+    private const string LimitError =
+        "\"error\": ?\"(rate_limit|billing_error)\"|"
+        + "\"error_details\": ?\"([^\"\\\\]|\\\\.)*unknown provider for model [^\"\\\\]|"
+        + "\"last_assistant_message\": ?\"API Error: 400 ([^\"\\\\]|\\\\.)*unknown provider for model [^\"\\\\]";
+
     /// <summary>
-    /// An API error ended the turn. The hook's stdin names it: a usage or billing limit is written into the file, so the engine can continue the work on another agent. The pattern is the bare
-    /// JSON field; the same text quoted inside a message is escaped and never matches. Codex has no such hook.
+    /// An API error ended the turn. The hook's stdin names it: a usage or billing limit (or a local proxy's HTTP 400 'unknown provider for model' outage) is written into the file, so the engine
+    /// and the agent list know the agent is out of usage. The pattern stays on the bare JSON fields; the same text quoted inside a message is escaped and never matches. Codex has no such hook.
     /// </summary>
     internal static string StopFailure =>
         Run(MakeDirectory
-            + "case \"$(cat 2>/dev/null)\" in "
-            + "*'\"error\":\"rate_limit\"'*|*'\"error\": \"rate_limit\"'*|*'\"error\":\"billing_error\"'*|*'\"error\": \"billing_error\"'*) printf " + LaunchFiles.TurnLimitMark + " > " + Failed + " ;; "
-            + "*) : > " + Failed + "; touch " + Failed + " ;; "
-            + "esac; rm -f " + Tool + " " + Background + " " + Since);
+            + "if grep -E '" + LimitError + "' >/dev/null 2>&1; then printf " + LaunchFiles.TurnLimitMark + " > " + Failed + "; "
+            + "else : > " + Failed + "; touch " + Failed + "; fi; "
+            + "rm -f " + Tool + " " + Background + " " + Since);
 
     // why: Claude Code also runs the prompt hook for a background task's notice, another session's message and a notice about one, and neither answers the owner's question (issue 5956). The text is matched where the
     // hook's JSON starts it, so a prompt that quotes such a tag is still the owner's.
