@@ -45,25 +45,59 @@ public sealed class AgentSkillsTests : IDisposable
     [InlineData("folder", false)]
     [InlineData("renamed", true)]
     [InlineData("nameless", true)]
+    [InlineData("blank", true)]
+    [InlineData("crlf", true)]
+    [InlineData("unclosed", false)]
     [InlineData("bare", false)]
     [InlineData("hidden", true)]
     [InlineData("plug:renamed", false)]
+    [InlineData("plug:fake", false)]
     public void The_name_in_the_front_matter_counts(string skill, bool installed)
     {
         Write("repo/.agents/skills/folder", "---\nname: \"renamed\"\ndescription: x\n---\n");
         Write("repo/.agents/skills/nameless", "---\ndescription: x\n---\n");
+        Write("repo/.agents/skills/blank", "---\nname:\n---\n");
+        Write("repo/.agents/skills/crlf", "---\r\nname: crlf\r\n---\r\n");
+        Write("repo/.agents/skills/unclosed", "---\nname: unclosed\nbody without closing fence\n");
         Write("repo/.agents/skills/bare", "# x\n");
         Write("repo/.agents/skills/hidden", "---\nname: hidden\nuser-invocable: false\n---\n");
+        Write("repo/.agents/skills/colon", "---\nname: plug:fake\n---\n");
 
         Assert.Equal((installed, installed), (Skills().Installed("codex", skill, [Project], sandboxed: false), Skills().Installed("antigravity", skill, [Project], sandboxed: false)));
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void Symlinked_skill_folders_are_found()
+    {
+        Write("target/prChampion", "---\nname: prChampion\n---\n");
+        var skills = Path.Combine(_root, "home/.agents/skills");
+        _ = Directory.CreateDirectory(skills);
+        _ = Directory.CreateSymbolicLink(Path.Combine(skills, "prChampion"), Path.Combine(_root, "target/prChampion"));
+
+        Assert.True(Skills().Installed("codex", "prChampion", [], sandboxed: false));
+        Assert.True(Skills().Installed("antigravity", "prChampion", [], sandboxed: false));
     }
 
     [Fact]
     public void Codex_reads_the_home_that_CODEX_HOME_names()
     {
         Write("elsewhere/skills/prChampion", "---\nname: prChampion\n---\n");
+        Write("home/.codex/skills/fallback", "---\nname: fallback\n---\n");
 
         Assert.True(Skills(name => string.Equals(name, "CODEX_HOME", StringComparison.Ordinal) ? Path.Combine(_root, "elsewhere") : null).Installed("codex", "prChampion", [], sandboxed: false));
+        Assert.True(Skills(name => string.Equals(name, "CODEX_HOME", StringComparison.Ordinal) ? string.Empty : null).Installed("codex", "fallback", [], sandboxed: false));
+    }
+
+    [Fact]
+    public void Only_the_first_existing_project_folder_counts()
+    {
+        var worktree = Path.Combine(_root, "worktree");
+        _ = Directory.CreateDirectory(worktree);
+        Write("repo/.agents/skills/onlyInCheckout", "---\nname: onlyInCheckout\n---\n");
+
+        Assert.False(Skills().Installed("codex", "onlyInCheckout", [worktree, Project], sandboxed: false));
+        Assert.False(Skills().Installed("antigravity", "onlyInCheckout", [worktree, Project], sandboxed: false));
     }
 
     [Theory]

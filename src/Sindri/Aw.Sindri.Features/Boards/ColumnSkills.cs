@@ -93,7 +93,13 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
     // a line that was kept and not typed: dropped when the card moved on, else the same line again
     private async ValueTask<Result<NewCardWake?>> Waiting(BoardCardDetail card, ColumnSkill skill, CardWake known, CancellationToken cancellationToken)
     {
-        var dropped = await lines.Dropped(card, known, cancellationToken).ConfigureAwait(false);
+        var carried = await live.Carried(known, cancellationToken).ConfigureAwait(false);
+        if (carried.IsError)
+        {
+            return carried.Error;
+        }
+
+        var dropped = await lines.Dropped(card, known, cancellationToken, carried.Value).ConfigureAwait(false);
         if (dropped.IsError || dropped.Value)
         {
             return dropped.IsError ? dropped.Error : Results.Success<NewCardWake?>(value: null);

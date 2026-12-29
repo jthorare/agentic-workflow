@@ -118,7 +118,7 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         }
 
         // why: Sindri never types to such an agent, and an ended one comes back only by a press, so the line would wait for ever
-        return last is not null && (last.Live || last.ResumableId is not null) && CardAgents.OnlyInTerminal(files.ReportsTurnEnds(last.Id), agent)
+        return CardAgents.WaitsInTerminal(last, agent, last is not null && files.ReportsTurnEnds(last.Id))
             ? SindriErrors.WakeSkillMissing.With($"This column runs {typed}, and the {CardAgents.Name(agent)} agent of this card gets messages only in its terminal. Type it there; nothing was sent")
             : null;
     }

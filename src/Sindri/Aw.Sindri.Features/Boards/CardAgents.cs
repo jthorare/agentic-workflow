@@ -48,8 +48,13 @@ internal static class CardAgents
     /// <remarks>Codex names a skill with '$', and '/' is for its own commands. Claude Code and Antigravity run '/name'. A run_skill step uses the same forms.</remarks>
     internal static string Typed(string agent, string skill) => (string.Equals(agent, Codex, StringComparison.Ordinal) ? "$" : "/") + skill;
 
+    /// <summary>Whether <paramref name="last"/> holds the card and gets messages only in its terminal (live, starting or resumable).</summary>
+    internal static bool WaitsInTerminal(LaunchRow? last, string agent, bool reportsTurnEnds) =>
+        last is not null && (last.Live || last.ResumableId is not null || last.State == LaunchState.Requested) && OnlyInTerminal(reportsTurnEnds, agent);
+
     /// <summary>Whether a kept line of a column has the form of <paramref name="agent"/>.</summary>
-    internal static bool Runs(string agent, string line) => line.StartsWith(Typed(agent, string.Empty), StringComparison.Ordinal);
+    internal static bool Runs(string agent, string line) =>
+        WithSkills.Contains(agent, StringComparer.Ordinal) && line.StartsWith(Typed(agent, string.Empty), StringComparison.Ordinal);
 
     internal static string Name(string agent) => agent switch
     {

@@ -25,12 +25,11 @@ internal sealed class AgentSkills(ClaudeSkills claude, string home, string codex
     {
         ArgumentNullException.ThrowIfNull(skill);
         ArgumentNullException.ThrowIfNull(projects);
-        var project = projects.FirstOrDefault(Directory.Exists);
         return agent switch
         {
             "claude-code" => claude.Installed(skill, projects, sandboxed),
-            "codex" => Any(skill, [.. Codex(sandboxed), .. In(project, ".agents", ".codex")]),
-            "antigravity" => Any(skill, [.. Antigravity(sandboxed), .. In(project, ".agents")]),
+            "codex" when !skill.Contains(':', StringComparison.Ordinal) => Any(skill, [.. Codex(sandboxed), .. In(projects.FirstOrDefault(Directory.Exists), ".agents", ".codex")]),
+            "antigravity" when !skill.Contains(':', StringComparison.Ordinal) => Any(skill, [.. Antigravity(sandboxed), .. In(projects.FirstOrDefault(Directory.Exists), ".agents")]),
             _ => false,
         };
     }
@@ -63,13 +62,43 @@ internal sealed class AgentSkills(ClaudeSkills claude, string home, string codex
         var file = Path.Combine(folder, "SKILL.md");
         try
         {
-            return !File.Exists(file) || !string.Equals(File.ReadLines(file).FirstOrDefault()?.TrimEnd(), "---", StringComparison.Ordinal) ? null
-                : ClaudeSkills.Front(file, "name") is { Length: > 0 } name ? name
-                : Path.GetFileName(folder);
+            return File.Exists(file) ? FrontMatterName(file, Path.GetFileName(folder)) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return null;   // one file that can't be read hides only that skill
         }
+    }
+
+    private static string? FrontMatterName(string file, string fallback)
+    {
+        string? name = null;
+        var opened = false;
+        foreach (var raw in File.ReadLines(file))
+        {
+            var line = raw.TrimEnd();
+            if (!opened)
+            {
+                if (!string.Equals(line, "---", StringComparison.Ordinal))
+                {
+                    return null;
+                }
+
+                opened = true;
+                continue;
+            }
+
+            if (string.Equals(line, "---", StringComparison.Ordinal))
+            {
+                return name is { Length: > 0 } ? name : fallback;
+            }
+
+            if (name is null && line.StartsWith("name:", StringComparison.Ordinal))
+            {
+                name = line["name:".Length..].Trim().Trim('"', '\'');
+            }
+        }
+
+        return null;   // no closing front-matter fence
     }
 }

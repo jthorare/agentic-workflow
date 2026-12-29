@@ -2,6 +2,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -97,6 +98,7 @@ public sealed partial class CardReplyServiceTests
     [InlineData("codex", true, "$prChampion")]
     [InlineData("codex", false, "$prChampion")]
     [InlineData("antigravity", true, "/prChampion")]
+    [InlineData("antigravity", false, "/prChampion")]
     public async Task An_agent_that_gets_messages_only_in_its_terminal_is_refused_and_nothing_waits(string agent, bool live, string typed)
     {
         var (w, card, columns) = await Columns();
@@ -117,8 +119,27 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Theory]
+    [InlineData("codex", "$prChampion")]
+    [InlineData("antigravity", "/prChampion")]
+    public async Task An_in_flight_terminal_only_start_is_refused_and_nothing_waits(string agent, string typed)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var asked = await AskedFor(w, card, columns, agent);
+        card.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From(agent), State = LaunchState.Requested, SessionId = null, Ended = null });
+
+        var refused = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+
+        Assert.Equal("SND-WAKE-018", refused.Error.Code);
+        Assert.Contains($"runs {typed}, and the {(agent == "codex" ? "Codex" : "Antigravity")} agent of this card gets messages only in its terminal", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    [Theory]
     [InlineData("codex", null)]
     [InlineData(null, "codex")]
+    [InlineData(null, "cursor")]
     public async Task A_kept_line_is_dropped_when_the_card_gets_an_agent_that_runs_another_form(string? before, string? after)
     {
         var (w, card, columns) = await Columns();
@@ -132,6 +153,50 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal("cancelled", again.Value.Outcome);
         _ = Assert.Single(await Requests(w));
         Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+    }
+
+    [Theory]
+    [InlineData("codex", LaunchState.Started, true)]
+    [InlineData("codex", LaunchState.Started, false)]
+    [InlineData("codex", LaunchState.Requested, false)]
+    [InlineData("antigravity", LaunchState.Started, true)]
+    public async Task A_waiting_line_is_dropped_when_a_terminal_only_agent_holds_the_card(string agent, LaunchState state, bool live)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        card.Cards.Card = card.Cards.Card with { Agent = agent };
+        _ = OpenRun(w, card);
+        var queued = await columns.Send(Champion(Entry), Token);
+        Assert.Equal("queued", queued.Value.Outcome);
+
+        card.Views.Runs.Clear();
+        card.Views.Launches.Clear();
+        var other = LaunchId.From("LCH-" + new string('7', 32));
+        card.Cards.Linked.Add(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(other)));
+        var row = Ended(SessionEndReason.Exit) with { Id = other, Target = AgentId.From(agent), State = state };
+        card.Views.Launches.Add(state == LaunchState.Requested ? row with { SessionId = null, Ended = null } : live ? row with { Ended = null } : row);
+
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal("cancelled", (await columns.Send(Champion(Entry), Token)).Value.Outcome);
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+        Assert.Empty(w.Terminal.Sent);
+    }
+
+    [Theory]
+    [InlineData("codex")]
+    [InlineData("antigravity")]
+    public async Task A_carried_line_for_a_starting_terminal_only_agent_is_not_dropped_on_repeat(string agent)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var asked = await AskedFor(w, card, columns, agent, settle: false);
+        card.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From(agent), State = LaunchState.Requested, SessionId = null, Ended = null });
+
+        var again = await columns.Send(Champion(Entry), Token);
+
+        Assert.Equal("queued", again.Value.Outcome);
+        _ = Assert.Single((await w.Wakes.Open(_card, Token)).Value);
     }
 
     // the card's first agent, asked for by a column's line; settled: the line has gone in
