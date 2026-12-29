@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 
@@ -43,7 +44,7 @@ internal sealed class ModelPickerViewModel(ISindriApi api, Func<Uri?> url, Func<
     public string Text => Agent.Length == 0 ? Labels.PickerUnknownAgent : _choice is null && _place?.Model is { } model ? $"{Agent} · {model}" : Agent;
 
     /// <summary>The button's accessible name.</summary>
-    public string Name => Labels.PickerName(Text);
+    public string Name => Agent.Length == 0 ? Labels.PickerUnknownAgent : Labels.PickerName(Text);
 
     /// <summary>What a press does, or why there is none.</summary>
     public string Tip => _place?.Locked ?? Labels.PickerTip(Text);
@@ -94,8 +95,8 @@ internal sealed class ModelPickerViewModel(ISindriApi api, Func<Uri?> url, Func<
         try
         {
             var read = await api.AgentChoices(at, cancellationToken).ConfigureAwait(true);
-            _failed = read.IsError ? VisibleText.Clean(read.Error.Message) : string.Empty;
-            (_agents, _wasRead) = read.IsError ? (_agents, _wasRead) : (read.Value.Agents, true);
+            _failed = read.IsError ? FailureText(read.Error) : string.Empty;
+            (_agents, _wasRead) = read.IsError ? (_agents, _wasRead) : (read.Value.Agents ?? [], true);
         }
         finally
         {
@@ -138,9 +139,10 @@ internal sealed class ModelPickerViewModel(ISindriApi api, Func<Uri?> url, Func<
 
     private void Changed()
     {
-        // why: a read from before the switch still names the old agent, so the choice goes only when another conversation sits there, its start failed, or the place names it too
-        if (_choice is { IsTaken: true } taken && _place is { Agent.Length: > 0 } place
-            && (string.Equals(place.Agent, taken.Agent, StringComparison.Ordinal) || !string.Equals(place.Mark, taken.Mark, StringComparison.Ordinal)))
+        // why: a read from before the switch still names the old agent, so the choice goes only when the place locks, another conversation sits there, its start failed, or the place names it too
+        if (_choice is { IsTaken: true } taken && _place is { } place
+            && (place.Locked is not null
+                || (place.Agent.Length > 0 && (string.Equals(place.Agent, taken.Agent, StringComparison.Ordinal) || !string.Equals(place.Mark, taken.Mark, StringComparison.Ordinal)))))
         {
             _choice = null;
         }
@@ -164,11 +166,18 @@ internal sealed class ModelPickerViewModel(ISindriApi api, Func<Uri?> url, Func<
         OnChanged(nameof(CanTryAgain));
     }
 
+    private static string FailureText(Error error) =>
+        VisibleText.Clean(error.Message) is { Length: > 0 } text ? text
+        : VisibleText.Clean(error.Code) is { Length: > 0 } code ? code
+        : Labels.PickerFailedUnknown;
+
     private PickerItem Row(AgentChoiceView agent)
     {
+        var id = agent.Id ?? string.Empty;
         var switching = _choice is { IsTaken: false } choice ? Labels.PickerSwitching(choice.Agent) : null;
         var why = agent.CanStart ? switching : VisibleText.Clean(agent.Why);
-        var models = agent.Models is { Count: > 0 } listed ? Labels.PickerModels(string.Join(", ", listed.Select(static m => VisibleText.Clean(m.Name)))) : VisibleText.Clean(agent.ModelsProblem);
-        return new PickerItem(agent.Id, VisibleText.Clean(agent.Name), why is null, why, models.Length > 0 ? models : null);
+        var names = agent.Models?.Select(static m => VisibleText.Clean(m.Name)).Where(static n => n.Length > 0).ToArray();
+        var models = names is { Length: > 0 } ? Labels.PickerModels(string.Join(", ", names)) : VisibleText.Clean(agent.ModelsProblem);
+        return new PickerItem(id, VisibleText.Clean(agent.Name), why is null, why, models.Length > 0 ? models : null);
     }
 }

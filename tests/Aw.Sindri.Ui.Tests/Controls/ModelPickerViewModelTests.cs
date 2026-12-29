@@ -52,13 +52,13 @@ public sealed class ModelPickerViewModelTests
     }
 
     [Theory]
-    [InlineData("claude-code", "claude-code")]
-    [InlineData("", "Agent")]
-    public void A_locked_place_shows_its_agent_and_says_why_it_is_off(string agent, string text)
+    [InlineData("claude-code", "claude-code", "Agent: claude-code")]
+    [InlineData("", "Agent", "Agent")]
+    public void A_locked_place_shows_its_agent_and_says_why_it_is_off(string agent, string text, string name)
     {
         var picker = Picker(_claude with { Agent = agent, Locked = Labels.PickerStepLocked });
 
-        Assert.Equal((true, false, text, "A running step can't be switched yet"), (picker.IsShown, picker.IsOpenable, picker.Text, picker.Tip));
+        Assert.Equal((true, false, text, name, "A running step can't be switched yet"), (picker.IsShown, picker.IsOpenable, picker.Text, picker.Name, picker.Tip));
     }
 
     [Fact]
@@ -173,5 +173,33 @@ public sealed class ModelPickerViewModelTests
         await again;
 
         Assert.Equal((false, 3), (picker.HasStatus, picker.Groups.Single().Items.Count));
+    }
+
+    [Fact]
+    public async Task A_taken_choice_clears_when_a_step_locks_or_the_place_clears()
+    {
+        var picker = Picker(_claude);
+        await picker.Load(Token);
+        _answer.SetResult(true);
+        await picker.Choose("codex", Token);
+
+        picker.Show(_claude with { Agent = string.Empty, Locked = Labels.PickerStepLocked });
+        Assert.Equal(("Agent", "Agent", false), (picker.Text, picker.Name, picker.IsOpenable));
+
+        picker.Show(place: null);
+        Assert.False(picker.IsShown);
+    }
+
+    [Fact]
+    public async Task A_null_agent_list_and_an_empty_error_message_stay_usable()
+    {
+        var picker = Picker(_claude);
+        _server.Choices = new(Agents: null);
+        await picker.Load(Token);
+        Assert.Equal((Labels.PickerNone, false), (picker.StatusText, picker.CanTryAgain));
+
+        _server.ChoicesError = new Error("SND-X", ErrorKind.Conflict, string.Empty);
+        await picker.Load(Token);
+        Assert.Equal(("Couldn't read the agents. SND-X", true), (picker.StatusText, picker.CanTryAgain));
     }
 }

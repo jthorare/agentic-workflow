@@ -478,8 +478,10 @@ public sealed class GoldenContractTests
     public void The_agent_choices_golden_carries_what_the_model_picker_shows()
     {
         var agents = Read<AgentChoicesView>("agent-choices", "listed").Agents;
+        Assert.NotNull(agents);
 
         Assert.Equal(["antigravity", "claude-code", "codex", "cursor"], agents.Select(static a => a.Id), StringComparer.Ordinal);
+        Assert.Equal(["Antigravity", "Claude Code", "Codex", "Cursor"], agents.Select(static a => a.Name), StringComparer.Ordinal);
         Assert.Equal((false, "not signed in"), (agents[0].CanStart, agents[0].Why));
         Assert.Equal([new AgentChoiceModelView("haiku", "Haiku"), new AgentChoiceModelView("opus", "Opus")], agents[1].Models);
         Assert.Equal("its model list could not be read", agents[2].ModelsProblem);

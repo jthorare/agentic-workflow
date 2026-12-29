@@ -29,4 +29,10 @@ internal static partial class Labels
 
     /// <summary>The button's accessible name.</summary>
     internal static string PickerName(string who) => $"Agent: {who}";
+
+    /// <summary>When a switch returns cancelled without its own words.</summary>
+    internal const string PickerSwitchCancelled = "The switch was cancelled.";
+
+    /// <summary>When a failed read carries no message or code.</summary>
+    internal const string PickerFailedUnknown = "Unknown error.";
 }

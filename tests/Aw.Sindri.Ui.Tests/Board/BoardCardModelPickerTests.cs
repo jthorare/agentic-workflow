@@ -185,6 +185,28 @@ public sealed class BoardCardModelPickerTests
         Assert.NotEqual(_server.Woken[1].RequestId, _server.Woken[2].RequestId, StringComparer.Ordinal);
     });
 
+    [Fact]
+    public Task Escape_from_a_failed_list_stays_in_the_picker_and_locking_closes_it() => OnCard(_claude, async (window, hub, panel) =>
+    {
+        var bubbled = false;
+        window.AddHandler(InputElement.KeyDownEvent, (_, e) => bubbled |= e.Key == Avalonia.Input.Key.Escape);
+        _server.ChoicesError = new Error("SND-X", ErrorKind.Conflict, "Sindri is starting.");
+        var button = PickerOf(panel);
+        button.Flyout!.ShowAt(button);
+        await Until(window, () => InList<Button>(panel).Any(static b => b.IsFocused && string.Equals(b.Name, "PickerTryAgain", StringComparison.Ordinal)));
+
+        Key(window, PhysicalKey.Escape);
+        await Until(window, () => !button.Flyout!.IsOpen);
+        Assert.False(bubbled);
+
+        _server.ChoicesError = null;
+        await Open(window, panel);
+        _server.CardReplies = _server.CardReplies with { Agent = _claude with { Occupant = "step", State = "working" } };
+        await hub.LoadReplies(Token);
+        Settle(window);
+        Assert.False(button.Flyout!.IsOpen);
+    });
+
     private static Button PickerOf(Control panel) => Named<Button>(panel, "PickerButton");
 
     private static string? Shown(Button button) => Named<TextBlock>(button, "PickerText").Text;

@@ -18,7 +18,7 @@ internal sealed partial class ModelPickerButton : UserControl
     {
         InitializeComponent();
         List.Opened += (_, _) => _ = Open();
-        List.Closed += (_, _) => Dispatcher.UIThread.Post(() => PickerButton.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+        List.Closed += (_, _) => Dispatcher.UIThread.Post(FocusButtonIfClosed, DispatcherPriority.Loaded);
         PickerList.Closed += (_, _) => List.Hide();
         PickerList.PropertyChanged += (_, e) =>
         {
@@ -32,11 +32,41 @@ internal sealed partial class ModelPickerButton : UserControl
             List.Hide();
             _ = Model?.Choose(picked.Value.Id, CancellationToken.None);
         };
+        PickerBody.AddHandler(KeyDownEvent, OnBodyKeyDown, RoutingStrategies.Bubble);
+        WireHide();
     }
 
     private FlyoutBase List => PickerButton.Flyout!;   // why: the XAML declares it
 
     private ModelPickerViewModel? Model => DataContext as ModelPickerViewModel;
+
+    private void WireHide()
+    {
+        DetachedFromVisualTree += (_, _) => List.Hide();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && !IsVisible)
+            {
+                List.Hide();
+            }
+        };
+        PickerButton.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsEnabledProperty && !PickerButton.IsEnabled)
+            {
+                List.Hide();
+            }
+        };
+    }
+
+    private void OnBodyKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!e.Handled && e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+        {
+            List.Hide();
+            e.Handled = true;
+        }
+    }
 
     private void OnTryAgain(object? sender, RoutedEventArgs e) => _ = Open();
 
@@ -47,22 +77,40 @@ internal sealed partial class ModelPickerButton : UserControl
         if (Model is { } model)
         {
             await model.Load(CancellationToken.None).ConfigureAwait(true);
+            if (List.IsOpen)
+            {
+                FocusSoon();
+            }
         }
     }
 
     // why: the rows are drawn first
     private void FocusSoon() => Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Loaded);
 
+    private void FocusButtonIfClosed()
+    {
+        if (!List.IsOpen && PickerButton.IsEffectivelyVisible && PickerButton.IsEffectivelyEnabled)
+        {
+            _ = PickerButton.Focus(NavigationMethod.Tab);
+        }
+    }
+
     // a row that already has the focus keeps it
     private void FocusList()
     {
-        var rows = PickerList.GetVisualDescendants().OfType<SelectableTile>().ToList();
-        if (rows.Exists(static r => r.IsFocused))
+        if (!List.IsOpen)
         {
             return;
         }
 
-        var target = rows.Find(static r => r.IsSelected) ?? rows.Find(static r => !r.IsUnavailable) ?? (rows.Count > 0 ? rows[0] : (Control)PickerBody);
+        var rows = PickerList.GetVisualDescendants().OfType<SelectableTile>().ToList();
+        if (rows.Exists(static r => r.IsFocused) || PickerTryAgain.IsFocused)
+        {
+            return;
+        }
+
+        var fallback = PickerTryAgain.IsEffectivelyVisible ? (Control)PickerTryAgain : PickerBody;
+        var target = rows.Find(static r => r.IsSelected) ?? rows.Find(static r => !r.IsUnavailable) ?? (rows.Count > 0 ? rows[0] : fallback);
         _ = target.Focus(NavigationMethod.Tab);
     }
 }
