@@ -13,7 +13,8 @@ namespace Aw.Sindri.Core.Launches;
 /// <param name="scrubber">Cleans a name before it is shown.</param>
 /// <param name="files">The launch marker files, which say that a session left work running or stopped on a usage limit.</param>
 /// <param name="codex">Reads Codex's records, for it has no hook that marks a limit; null never finds a Codex limit.</param>
-public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandboxes, IViewReader views, ITextScrubber scrubber, ILaunchFiles files, ICodexLimits? codex = null)
+/// <param name="claude">Reads the transcript of a Claude Code session with no launch; null never finds its limit.</param>
+public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandboxes, IViewReader views, ITextScrubber scrubber, ILaunchFiles files, ICodexLimits? codex = null, IClaudeLimits? claude = null)
 {
     /// <summary>The row of a live session with what its launch's files say: <see cref="SessionRow.BackgroundSince"/> when it is idle and work of its own still runs, and <see cref="SessionRow.LimitedSince"/>.</summary>
     /// <param name="row">The row.</param>
@@ -32,6 +33,13 @@ public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandbox
             : codex.Turns(notes.Values.Select(static n => n.Worktree).ToHashSet(StringComparer.Ordinal), notes.Values.Min(static n => n.Since));
         return [.. rows.Select(row => WithFiles(row, notes, turns))];
     }
+
+    /// <summary>The rows with <see cref="SessionRow.LimitedSince"/> for the one-off sessions Sindri started, which have no launch files to say it.</summary>
+    /// <param name="rows">The rows.</param>
+    /// <param name="sessions">The observed sessions the rows were made from.</param>
+    /// <returns>The rows, in their order.</returns>
+    public IReadOnlyList<SessionRow> WithOneOffLimits(IReadOnlyList<SessionRow> rows, IReadOnlyList<ObservedSession> sessions) =>
+        OneOffLimits.Add(rows, sessions, claude, codex);
 
     // why: a session at work has started a turn since any limit, and its records are not worth reading
     private Dictionary<LaunchId, LaunchSessionNote> CodexNotes(IReadOnlyList<SessionRow> rows)
