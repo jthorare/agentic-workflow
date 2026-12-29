@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
@@ -701,6 +703,27 @@ public sealed partial class CardReplyServiceTests
 
         Assert.DoesNotContain("42", Assert.Single(w.Terminal.Sent), StringComparison.Ordinal);
         Assert.Equal(0, await Project(w, card));
+    }
+
+    // why: a line that is built again must not fail on every pass, or it holds back each later message of the card
+    [Fact]
+    public async Task A_waiting_line_whose_repo_is_gone_is_taken_back_and_says_why()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = OpenRun(w, card);
+        Rule(card, "review");
+        var waits = await columns.Send(Review(Entry), Token);
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("web", "/src/web")])).Value;
+        _ = await w.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
+
+        var pass = await card.Delivery.Pass(Token);
+
+        Assert.Equal("queued", waits.Value.Outcome);
+        Assert.True(pass.IsSuccess, pass.IsError ? pass.Error.Message : null);
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+        Assert.Equal("cancelled", (await columns.Send(Review(Entry), Token)).Value.Outcome);
+        Assert.Contains(await Said(w), static t => t.StartsWith("Not sent: /review", StringComparison.Ordinal) && t.Contains("No repository of this computer", StringComparison.Ordinal));
     }
 
     // why: each change is one more event on the same line, so a skill that comes back must not count as already written
