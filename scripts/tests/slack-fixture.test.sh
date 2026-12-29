@@ -41,6 +41,7 @@ done
 cat >"$WORK/bin/fake-slack-host" <<EOF
 #!/usr/bin/env bash
 echo "\$*" >>"$WORK/host-args.log"
+echo "\$\$" >"$WORK/host.pid"
 port=0; [ "\${1:-}" = --port ] && port="\$2"
 exec python3 -I -c 'import socket, sys, time
 s = socket.socket(); s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen()
@@ -176,6 +177,48 @@ out="$(SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" up 2>&1)"; check "up refuses a li
 check "up writes nothing through the link" "$(cat "$WORK/elsewhere/secrets/sindri-connection-slack.messages" 2>/dev/null)" "keep"
 check "no host starts for a linked sindri/" "$(wc -l <"$WORK/host-args.log")" "$starts"
 SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down >/dev/null 2>&1
+
+# --- a link below sindri/: nothing is written or removed through it ---
+for part in secrets ledger.db ledger.db-wal ledger.db-shm .slack-fixture-home; do
+  L="$TMPDIR/linked-$part"; R="$WORK/real-$part"; mkdir -p "$L/sindri" "$R/secrets"
+  echo keep >"$R/secrets/sindri-connection-slack.messages"
+  case "$part" in
+    secrets) target="$R/secrets" ;;
+    ledger.db)
+      target="$R/ledger.db"
+      sql "$target" "$(cat "$ROOT/src/Sindri/Aw.Sindri.Infrastructure/Ledger/Migrations/0010_connections.sql")
+INSERT INTO connection (name, kind, preset, config_json, secret_pointer, status, status_reason, created_by, created_at, updated_at, last_refreshed_at)
+VALUES ('slack:messages', 'rest', NULL, '{}', 'mine', 'connected', NULL, 'slack-fixture', 'x', 'x', NULL);" ;;
+    *) target="$R/file"; echo keep >"$target" ;;
+  esac
+  ln -s "$target" "$L/sindri/$part"
+  out="$(HOME="$TMPDIR" SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down 2>&1)"; check "down refuses a linked $part" "$?" "2"
+  contains "the refusal names $part with ~ for the home folder" "$out" "~/linked-$part/sindri/$part is a link"
+  out="$(SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" up 2>&1)"; check "up refuses a linked $part" "$?" "2"
+  case "$part" in
+    secrets) check "the linked token file is as it was" "$(cat "$R/secrets/sindri-connection-slack.messages" 2>/dev/null)" "keep" ;;
+    ledger.db) check "the linked ledger keeps its row" "$(sql "$target" "SELECT secret_pointer FROM connection WHERE name = 'slack:messages';")" "mine" ;;
+    *) check "the file behind $part is as it was" "$(cat "$target" 2>/dev/null)" "keep" ;;
+  esac
+  rm -f "$L/sindri/$part"; SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down >/dev/null 2>&1
+done
+
+L="$TMPDIR/linked-tmp"; mkdir -p "$L/sindri/secrets"; echo keep >"$WORK/real-tmp"
+ln -s "$WORK/real-tmp" "$L/sindri/secrets/sindri-connection-slack.messages.tmp"
+out="$(SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" up 2>&1)"; check "up refuses a linked temporary token file" "$?" "2"
+check "the file behind it is as it was" "$(cat "$WORK/real-tmp")" "keep"
+rm -f "$L/sindri/secrets/sindri-connection-slack.messages.tmp"; SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down >/dev/null 2>&1
+
+# --- no start time from ps: up stops the host it started and says why ---
+mkdir -p "$WORK/nops"; printf '#!/usr/bin/env bash\nsleep 1\nexit 1\n' >"$WORK/nops/ps"; chmod +x "$WORK/nops/ps"
+rm -f "$WORK/host.pid"
+out="$(PATH="$WORK/nops:$PATH" bash "$FIXTURE" up 2>&1)"; check "up without a start time exits 2" "$?" "2"
+contains "it says that ps gave none" "$out" "ps gave no start time"
+hostpid="$(cat "$WORK/host.pid" 2>/dev/null)"
+for _ in 1 2 3 4 5 6 7 8 9 10; do pid_alive "$hostpid" || break; sleep 0.1; done
+check "the host it started is stopped" "$([ -n "$hostpid" ] && { pid_alive "$hostpid" && echo alive || echo gone; })" "gone"
+[ -n "$hostpid" ] && kill "$hostpid" 2>/dev/null
+check "no pid file is left" "$([ -e "$H/fake.pid" ] && echo there || echo gone)" "gone"
 
 # --- Fixture_seed_never_touches_the_keychain (and never builds) ---
 calls="$(cat "$WORK/calls.log" 2>/dev/null)"
