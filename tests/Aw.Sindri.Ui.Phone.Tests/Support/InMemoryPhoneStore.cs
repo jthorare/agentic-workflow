@@ -11,8 +11,20 @@ internal sealed class InMemoryPhoneStore : IPhoneStore
 
     public PhoneData Load() => Data;
 
+    /// <summary>Gets or sets a value indicating whether the disk is full, so nothing is written.</summary>
+    internal bool Full { get; set; }
+
+    /// <summary>Gets or sets what happens while a write is under way, on the thread that writes.</summary>
+    internal Action? Writing { get; set; }
+
     public void Save(PhoneData data)
     {
+        Writing?.Invoke();
+        if (Full)
+        {
+            throw new IOException("the disk is full");
+        }
+
         Data = data;
         Writes.Add(string.Join(';', data.Computers.Select(static c => c.ToString())) + $" lock={data.LockOn} after={data.LockAfter}");
     }

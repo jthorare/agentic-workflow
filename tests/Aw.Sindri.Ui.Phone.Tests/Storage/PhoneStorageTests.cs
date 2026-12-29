@@ -181,6 +181,56 @@ public sealed class PhoneStorageTests
         Assert.Equal(text, File.ReadAllText(Path.Combine(folder.Path, first.SetAside)));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_damaged_file_on_a_full_disk_keeps_the_computers_that_could_be_read(bool halfWritten)
+    {
+        using var folder = new TempFolder();
+        var path = Path.Combine(folder.Path, "computers.json");
+        var bytes = PhoneStorage.Write(PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio with { Host = "-oProxyCommand=x" }), new SavedComputer(PhoneRig.Work)] });
+        File.WriteAllBytes(path, bytes);
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        void Full(string file, byte[] content)
+        {
+            if (halfWritten)
+            {
+                File.WriteAllBytes(file, content[..(content.Length / 2)]);
+            }
+
+            throw new IOException("the disk is full");
+        }
+
+        var first = PhoneStorage.Load(path, clock, Full);
+        var again = PhoneStorage.Load(path, clock, Full);
+        var later = PhoneStorage.Load(path, clock);
+
+        foreach (var read in new[] { first, again, later })
+        {
+            Assert.Equal(PhoneRig.Work, Assert.Single(read.Computers).Computer);
+            Assert.Equal(first.SetAside, read.SetAside);
+        }
+
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(folder.Path, first.SetAside!)));
+        Assert.True(File.Exists(path));
+        Assert.Equal(2, Directory.GetFiles(folder.Path).Length);
+    }
+
+    [Fact]
+    public void Half_a_copy_that_cannot_be_deleted_does_not_stop_the_start()
+    {
+        using var folder = new TempFolder();
+        var path = Path.Combine(folder.Path, "computers.json");
+        File.WriteAllBytes(path, PhoneStorage.Write(PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio with { Host = "-oProxyCommand=x" }), new SavedComputer(PhoneRig.Work)] }));
+
+        // why: a folder where the copy stands can't be deleted as a file
+        _ = Directory.CreateDirectory(path + ".next");
+
+        var read = PhoneStorage.Load(path, new FakeTimeProvider(KnownInstants.Epoch), static (_, _) => throw new IOException("the disk is full"));
+
+        Assert.Equal(PhoneRig.Work, Assert.Single(read.Computers).Computer);
+    }
+
     [Fact]
     public void A_computer_that_is_left_out_leaves_the_whole_file_aside_as_well()
     {

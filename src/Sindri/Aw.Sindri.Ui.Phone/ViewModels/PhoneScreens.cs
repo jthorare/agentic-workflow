@@ -2,6 +2,7 @@ using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -33,6 +34,7 @@ internal sealed partial class PhoneScreens
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside, OpenNotices);
         Notices = new NoticeSender(ports, book, session) { Listener = NoticesMoved };
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
+        _session.NotSaved = computer => ShowNotSaved(computer, () => TryAgain(computer));
         ShowComputers();
         _ = ShowNotices();
     }
@@ -57,6 +59,7 @@ internal sealed partial class PhoneScreens
 
     private List<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
     {
+        var writes = _book.Writes ?? new LateWrites(_ports.Clock);
         var context = new PhoneTabContext(
             computer, Sindri(computer), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show)
         {
@@ -64,7 +67,11 @@ internal sealed partial class PhoneScreens
                 () => _book.Find(computer.Id)?.StartPrompt ?? string.Empty,
                 text => _book.NoteStartPrompt(computer.Id, text),
                 () => _book.Find(computer.Id)?.StartSent,
-                sent => _book.NoteStartSent(computer.Id, sent)),
+                sent => _book.NoteStartSent(computer.Id, sent))
+            {
+                Flush = _book.Flush,
+            },
+            Writes = writes,
             ChatFolder = _ports.Store.ChatFolder,
             Uses24HourClock = () => _ports.System.Uses24HourClock,
             Announce = words => Voice.Say(words, urgent: false),

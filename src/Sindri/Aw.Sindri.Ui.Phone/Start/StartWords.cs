@@ -20,6 +20,7 @@ internal static class StartWords
     internal const string MakingWorktree = "Making the worktree...";
     internal const string Unsure = "Not sure it started.";
     internal const string Checking = "Checking...";
+    internal const string NotKept = "Nothing was sent: this phone couldn't save the start. Free some space and try again.";
     private const string LookFirst = "Look on the computer before you forget this start.";   // why: the form is locked, so no other advice can be followed
     internal const string MayBeStarting = "It may still be starting.";
     internal const string Ended = "The agent this start made has ended, so nothing new was started. Forget this start to start a new agent.";

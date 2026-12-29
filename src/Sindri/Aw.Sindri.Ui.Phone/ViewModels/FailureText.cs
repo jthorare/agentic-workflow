@@ -177,7 +177,11 @@ internal static partial class FailureText
     [GeneratedRegex(@"(?<![\p{L}\p{N}_])[0-9A-Fa-f.]*(:[0-9A-Fa-f.]*){2,}(?![\p{L}\p{N}_])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Colons { get; }
 
-    /// <summary>The screen of a key this phone couldn't read or make.</summary>
+    /// <summary>The screen of a step that was not taken because the phone couldn't save it first.</summary>
+    /// <returns>The screen.</returns>
+    internal static FailureCard NotSaved() => Card(PhoneTone.Error, "This phone couldn't save", "Nothing was put on the computer. Free some space on this phone and try again.", _again);
+
+    /// <summary>The screen of a key that can't be read.</summary>
     /// <param name="why">The phone's own words.</param>
     /// <returns>The screen.</returns>
     internal static FailureCard NoKey(string why) => Card(PhoneTone.Error, "This phone couldn't read its key", $"Unlock the phone and try again. The phone said: {why}.", _again);

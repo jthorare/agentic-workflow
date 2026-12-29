@@ -124,9 +124,17 @@ internal sealed partial class PhoneScreens
 
     private Task UseInstall(Computer computer, InstallChange? change)
     {
-        if (change is not null)
+        try
         {
-            _book.NoteNewInstall(computer.Id, change);
+            if (change is not null)
+            {
+                _book.NoteNewInstall(computer.Id, change);
+            }
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            ShowNotSaved(computer, () => TryAgain(computer));
+            return Task.CompletedTask;
         }
 
         ForgetCards(computer);
@@ -145,10 +153,22 @@ internal sealed partial class PhoneScreens
     {
         if (_session is { Current: { } computer, State.HostKey: { IsChanged: true } key })
         {
-            _book.NoteNewMachine(computer.Id, key.OldSha256);
+            try
+            {
+                _book.NoteNewMachine(computer.Id, key.OldSha256);
+            }
+            catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+            {
+                ShowNotSaved(computer, () => TryAgain(computer));
+                return Task.CompletedTask;
+            }
+
             ForgetCards(computer);
         }
 
         return Go(_session.Trust);
     }
+
+    private void ShowNotSaved(Computer computer, Func<Task> again) =>
+        Open(new FailureViewModel(computer.Name, FailureText.NotSaved(), _ => again(), ShowComputers));
 }

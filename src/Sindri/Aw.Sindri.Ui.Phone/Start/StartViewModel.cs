@@ -146,7 +146,11 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     }
 
     /// <summary>The form left the screen; what it holds stays.</summary>
-    public void Dispose() => _open = false;
+    public void Dispose()
+    {
+        _open = false;
+        _ports.Prompt.Flush();
+    }
 
     private async Task Read()
     {

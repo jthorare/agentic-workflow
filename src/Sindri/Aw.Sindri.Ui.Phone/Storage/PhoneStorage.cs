@@ -27,13 +27,18 @@ internal static class PhoneStorage
 
     /// <summary>
     /// Reads the phone's file. No file is a first start. A file that can't be read whole is moved aside under a dated name and kept, so the next save never
-    /// writes over it, and what could be read takes its place with the kept file's name in it.
+    /// writes over it, and what could be read takes its place with the kept file's name in it. When that place can't be written, as on a full disk, what
+    /// could be read is given all the same, and the next start reads it from the kept file again.
     /// </summary>
-    internal static PhoneData Load(string path, TimeProvider clock)
+    /// <param name="path">The phone's file.</param>
+    /// <param name="clock">Dates the kept file's name.</param>
+    /// <param name="write">Writes a file; a test passes one that fails as a full disk does.</param>
+    internal static PhoneData Load(string path, TimeProvider clock, Action<string, byte[]>? write = null)
     {
         if (!File.Exists(path))
         {
-            return PhoneData.New;
+            // why: a kept file and no file in its place means that the place was never written
+            return Kept(path) is { } kept ? Replace(path, kept, ReadPhone(File.ReadAllBytes(kept)).Data, write) : PhoneData.New;
         }
 
         var (read, whole) = ReadPhone(File.ReadAllBytes(path));
@@ -43,10 +48,8 @@ internal static class PhoneStorage
         }
 
         var aside = Aside(path, clock);
-        var data = (read ?? PhoneData.New) with { SetAside = Path.GetFileName(aside) };
         File.Move(path, aside);
-        File.WriteAllBytes(path, Write(data));
-        return data;
+        return Replace(path, aside, read, write);
     }
 
     internal static byte[] Write(StoredLink link) => link.IsUnreadable
@@ -62,11 +65,49 @@ internal static class PhoneStorage
         return (data, computers.Length == r.Computers.Count);
     }
 
+    // Writes beside the file and renames, so half a file never stands in its place.
+    private static PhoneData Replace(string path, string aside, PhoneData? read, Action<string, byte[]>? write)
+    {
+        var data = (read ?? PhoneData.New) with { SetAside = Path.GetFileName(aside) };
+        var next = path + ".next";
+        try
+        {
+            (write ?? File.WriteAllBytes)(next, Write(data));
+            File.Move(next, path, overwrite: true);
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            // why: the app must start. The kept file still holds everything, and half a copy only takes room
+            Drop(next);
+        }
+
+        return data;
+    }
+
+    private static void Drop(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            // why: it stays; the next repair of a damaged file at a start writes over it
+        }
+    }
+
+    // The file that was kept aside last, or null. A rename keeps the time the file was written.
+    private static string? Kept(string path)
+    {
+        var folder = Path.GetDirectoryName(path) ?? string.Empty;
+        return Directory.Exists(folder)
+            ? Directory.GetFiles(folder, $"{Path.GetFileNameWithoutExtension(path)}.unreadable-*{Path.GetExtension(path)}").MaxBy(File.GetLastWriteTimeUtc)
+            : null;
+    }
+
     private static string Aside(string path, TimeProvider clock)
     {
-        var stem = Path.Combine(
-            Path.GetDirectoryName(path) ?? string.Empty,
-            string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileNameWithoutExtension(path)}.unreadable-{clock.GetUtcNow():yyyyMMdd-HHmmss}"));
+        var stem = Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileNameWithoutExtension(path)}.unreadable-{clock.GetUtcNow():yyyyMMdd-HHmmss}"));
         var aside = stem + Path.GetExtension(path);
         for (var n = 2; File.Exists(aside); n++)
         {

@@ -90,7 +90,11 @@ internal sealed partial class ChatTalk
     }
 
     /// <summary>Stops keeping: the page is gone, and another one of the same chat may write now.</summary>
-    internal void LetGo() => _memory = null;
+    internal void LetGo()
+    {
+        _memory?.Flush();
+        _memory = null;
+    }
 
     // Takes the reason of a try away once its message is no longer in doubt: it arrived, was dismissed or stayed in another conversation.
     private void DropStaleReason()
@@ -102,9 +106,19 @@ internal sealed partial class ChatTalk
         }
     }
 
-    private void Keep()
+    // soon is for a key in the box: everything else, a send first of all, is kept before the next step
+    private void Keep(bool soon = false)
     {
-        _memory?.Save(new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Select(static b => b.ToKeep())]));
+        var kept = new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Select(static b => b.ToKeep())]);
+        if (soon)
+        {
+            _memory?.SaveSoon(kept);
+        }
+        else
+        {
+            _memory?.Save(kept);
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

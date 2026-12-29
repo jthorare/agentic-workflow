@@ -60,7 +60,7 @@ internal sealed partial class ChatTalk : ObservableObject
             Set(ref field, value ?? string.Empty);
             _typedFor = Draft.Length == 0 ? null : _typedFor ?? _conversation;
             OnChanged(nameof(CanSend));
-            Keep();
+            Keep(soon: true);
         }
     } = string.Empty;
 
@@ -145,6 +145,8 @@ internal sealed partial class ChatTalk : ObservableObject
         }
         else if (!on && _running is { } stopped)
         {
+            // why: only here, where reading stops: a page whose link is down says "not on the screen" after every key
+            _memory?.Flush();
             _running = null;
             stopped.Cancel();
             stopped.Dispose();

@@ -228,7 +228,18 @@ internal sealed partial class LinkSession
 
         if (link.IsSuccess)
         {
-            _ = await call(link.Value, CancellationToken.None).ConfigureAwait(true);
+            try
+            {
+                _ = await call(link.Value, CancellationToken.None).ConfigureAwait(true);
+            }
+            catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+            {
+                // why: the step that writes it throws before the key goes out
+                if (Current?.Id == computer.Id)
+                {
+                    NotSaved?.Invoke(computer);
+                }
+            }
         }
     }
 

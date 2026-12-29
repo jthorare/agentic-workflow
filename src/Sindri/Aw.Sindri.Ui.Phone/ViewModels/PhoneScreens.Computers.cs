@@ -61,7 +61,16 @@ internal sealed partial class PhoneScreens
     {
         _session.Password.Clear();
         _book.Put(computer);
-        _book.NoteKeyMayBeThere(computer.Id);
+        try
+        {
+            _book.NoteKeyMayBeThere(computer.Id);
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            ShowNotSaved(computer, () => UseKey(computer));
+            return;
+        }
+
         IKeySigner signer;
         try
         {

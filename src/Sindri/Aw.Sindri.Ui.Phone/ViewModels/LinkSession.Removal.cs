@@ -47,6 +47,10 @@ internal sealed partial class LinkSession
 
             return why;
         }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            return KeyRemovalText.NotSaved;
+        }
         finally
         {
             _ = _removals.Remove(removal);

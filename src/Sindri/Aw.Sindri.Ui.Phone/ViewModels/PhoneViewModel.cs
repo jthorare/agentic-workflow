@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -19,7 +20,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
     /// <param name="tabs">The tabs of a connected computer.</param>
     internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs)
     {
-        (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
+        (_ports, _book, Session) = (ports, new PhoneBook(ports.Store, new LateWrites(ports.Clock)), new LinkSession(ports));
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
         Voice = new PhoneVoice(ports.System.Announce, ports.Clock);
@@ -69,6 +70,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
     /// <returns>Ends when nothing secret is held any more.</returns>
     internal Task Leave()
     {
+        _book.Flush();   // first: iOS may stop the app at any time from here on
         _tap = null;   // a tap counts for the visit it was made in
         _gate.Leave(_ports.Clock.GetUtcNow());
         Changed();
@@ -176,7 +178,15 @@ internal sealed partial class PhoneViewModel : ObservableObject
             }
         }
 
-        _book.SetLock(on, after);
+        try
+        {
+            _book.SetLock(on, after);
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            return PhoneLabels.LockNotSaved;
+        }
+
         return null;
     }
 

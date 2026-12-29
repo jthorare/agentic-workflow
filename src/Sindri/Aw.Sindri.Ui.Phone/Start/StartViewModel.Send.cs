@@ -71,7 +71,11 @@ internal sealed partial class StartViewModel
         var checking = IsUnsure;
         var attempt = ++_attempt;
         _sentAt = checking ? _sentAt : _ports.Clock.GetUtcNow();
-        _ports.Prompt.Keep(new SentStart(request, _sentAt));
+        if (!TryKeep(new SentStart(request, _sentAt)))
+        {
+            return;
+        }
+
         IsStarting = true;
         _listed = null;
         Draw();
@@ -94,6 +98,21 @@ internal sealed partial class StartViewModel
         (IsStarting, _lost, Status) = (false, request, StartWords.MayBeStarting);
         Changed();
         _ = Late(request, checking, attempt, answer);
+    }
+
+    private bool TryKeep(SentStart start)
+    {
+        try
+        {
+            _ports.Prompt.Keep(start);
+            return true;
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            Status = StartWords.NotKept;
+            Changed();
+            return false;
+        }
     }
 
     private async Task Late(StartAgentRequest request, bool checking, int attempt, Task<Result<AgentStartedView>> answer) =>

@@ -9,6 +9,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Keep">Keeps a sent start; null forgets it.</param>
 internal sealed record KeptPrompt(Func<string> Read, Action<string> Write, Func<SentStart?> Sent, Action<SentStart?> Keep)
 {
+    /// <summary>Gets what keeps a prompt that still waits to be written, before it returns.</summary>
+    internal Action Flush { get; init; } = static () => { };
+
     /// <summary>Makes a place that lasts as long as the app, for where nothing is saved.</summary>
     /// <returns>The place.</returns>
     internal static KeptPrompt InMemory()
