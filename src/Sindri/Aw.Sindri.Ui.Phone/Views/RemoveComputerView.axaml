@@ -11,6 +11,9 @@
     </v:NavPanel>
     <ScrollViewer>
       <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
+        <v:RevealCard Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding HasTapLine}">
+          <TextBlock Classes="phone-text" Text="{Binding TapLine}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </v:RevealCard>
         <Border Classes="phone-card" IsVisible="{Binding HasKey}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="{DynamicResource Phone.Form.Inset}">
             <StackPanel Spacing="4">

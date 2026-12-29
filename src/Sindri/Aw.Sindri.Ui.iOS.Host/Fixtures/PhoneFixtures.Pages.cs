@@ -32,6 +32,18 @@ internal static partial class PhoneFixtures
         return view;
     }
 
+    private static ComputerFormViewModel Tapped(ComputerFormViewModel page)
+    {
+        page.TapLine = PhoneLabels.TapOverPage(_studio);
+        return page;
+    }
+
+    private static RemoveComputerViewModel Tapped(RemoveComputerViewModel page)
+    {
+        page.TapLine = PhoneLabels.TapOverPage(_studio);
+        return page;
+    }
+
     private static FailureViewModel Told(FailureCard card) => new("studio-mac", card, static _ => Task.CompletedTask, Skip);
 
     private static FailureViewModel Failure(LinkFailure failure, bool asksForLocalNetwork = false, PasswordTrace sent = PasswordTrace.None) =>

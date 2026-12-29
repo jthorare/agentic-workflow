@@ -108,6 +108,20 @@ internal sealed class ComputerFormViewModel : ObservableObject
         set => _password.Text = value ?? string.Empty;
     }
 
+    /// <summary>Gets what a tapped notification says while this page is up, else empty.</summary>
+    public string TapLine
+    {
+        get;
+        internal set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasTapLine));
+        }
+    } = string.Empty;
+
+    /// <summary>Gets a value indicating whether there is such a line.</summary>
+    public bool HasTapLine => TapLine.Length > 0;
+
     /// <summary>Gets what is wrong with what was typed, or null. It never repeats it.</summary>
     public string? Problem
     {

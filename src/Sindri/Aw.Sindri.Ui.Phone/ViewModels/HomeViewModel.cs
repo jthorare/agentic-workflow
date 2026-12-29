@@ -239,6 +239,10 @@ internal sealed partial class HomeViewModel : ObservableObject
         else
         {
             _live?.Stop();
+            foreach (var page in Pages)
+            {
+                page.Model.LinkLost();
+            }
         }
     }
 }

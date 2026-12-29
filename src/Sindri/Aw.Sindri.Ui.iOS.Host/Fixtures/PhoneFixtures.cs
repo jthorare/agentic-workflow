@@ -24,6 +24,7 @@ internal static partial class PhoneFixtures
         ["2-add-computer"] = () => Form(FormMode.Add, "studio-mac.local"),
         ["2r-add-computer-pasted"] = () => Form(FormMode.Add, "ssh dev@studio-mac.local -p 2222"),
         ["2c-edit-computer"] = () => Form(FormMode.Edit, "studio-mac.local"),
+        ["2t-edit-computer-tapped"] = static () => Tapped(Form(FormMode.Edit, "studio-mac.local")),
         ["2b-use-a-key"] = () => new KeyLineViewModel(
             _studio, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBQx7k= sindri-phone:studio", new NoClipboard(), Wait, Skip),
         ["3-fingerprint"] = () => new FingerprintViewModel(_studio, _first, Wait, Wait),
@@ -85,6 +86,7 @@ internal static partial class PhoneFixtures
         ["5.16-still-starting"] = () => Failure(LinkFailure.SindriStarting),
         ["5.17-port-closed"] = () => Failure(LinkFailure.PortClosed),
         ["11-remove"] = () => Remove(problem: null),
+        ["11f-remove-tapped"] = static () => Tapped(Remove(problem: null)),
         ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(_studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/dev/.ssh/authorized_keys"))),
         ["11c-remove-key-elsewhere"] = () => Remove(PhoneLabels.KeysElsewhere(_studio, [new KeyLeft("dev", "studio-mac.local", "fedcba9876543210fedcba9876543210")]), elsewhere: true),
         ["11d-other-install-key-off"] = () => Told(KeyRemovalText.OffOther(_studio)),
