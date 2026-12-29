@@ -105,7 +105,7 @@ internal sealed partial class ShellView : UserControl
         // Esc with a chord waiting is spent on cancelling it: whatever Esc would close stays open.
         e.Handled = RegionStep(e.Key, e.KeyModifiers, OperatingSystem.IsMacOS()) is { } step ? CycleRegion(back: step < 0)
             : e.Key == Key.Escape ? chordWaiting || Escape()
-            : RowKeys(e) || OpenByKey(e) || (!OverlayOpen && PageKey(e));
+            : PasteKey(e) || RowKeys(e) || OpenByKey(e) || (!OverlayOpen && PageKey(e));
     }
 
     // The Live Wall chords, Todo panel's keys, and Tab out of the open row.

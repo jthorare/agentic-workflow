@@ -1,3 +1,5 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Search;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.ViewModels.Palette;
 
@@ -12,8 +14,13 @@ internal sealed partial class ShellViewModel
     /// <summary>The shortcuts sheet (§8: ?).</summary>
     public ShortcutsViewModel Shortcuts { get; }
 
-    // The live sessions for the palette; a read that fails leaves its Agents section out.
-    private async Task<IReadOnlyList<SessionRowView>> ReadPaletteAgents()
+    // What Sindri keeps for a typed text; with no control plane there is nothing to name as unread either.
+    private async Task<Result<SearchAnswer>> SearchPalette(string query, CancellationToken cancellationToken) => Health.ApiUrl() is { } url
+        ? await _api.Search(url, query, cancellationToken).ConfigureAwait(true)
+        : new SearchAnswer([], [], []);
+
+    // The live sessions for the palette; null when the read failed, so the palette says so.
+    private async Task<IReadOnlyList<SessionRowView>?> ReadPaletteAgents()
     {
         if (Health.ApiUrl() is not { } url)
         {
@@ -21,6 +28,6 @@ internal sealed partial class ShellViewModel
         }
 
         var read = await _api.Sessions(url, new SessionQuery(), CancellationToken.None).ConfigureAwait(true);
-        return read.IsError ? [] : read.Value.Sessions;
+        return read.IsError ? null : read.Value.Sessions;
     }
 }

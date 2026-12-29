@@ -48,7 +48,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel x:Name="RemoteRemoveAsk" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsAskingRemove}">
+        <StackPanel Classes="asks" x:Name="RemoteRemoveAsk" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsAskingRemove}">
           <TextBlock x:Name="RemoteRemoveQuestion" Classes="body" Text="{Binding RemoveQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding RemoveQuestion}" />
           <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
             <Button x:Name="RemoteRemoveConfirm" Classes="command-control" Content="Remove device" IsEnabled="{Binding !IsBusy}" Click="OnConfirmRemove" />

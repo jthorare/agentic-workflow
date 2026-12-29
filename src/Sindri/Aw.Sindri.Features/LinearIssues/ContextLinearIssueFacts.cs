@@ -87,6 +87,12 @@ internal sealed class ContextLinearIssueFacts(LinearScopes scopes, IContextEngin
         return new LinearIssueFactsPage([.. page.Value.Issues.Select(i => Row(i, names))], page.Value.Next is not null);
     }
 
+    public async ValueTask<Result<IReadOnlyList<LinearIssueTitle>>> Titles(int limit, CancellationToken cancellationToken)
+    {
+        var caller = await scopes.Read(owner: false, cancellationToken).ConfigureAwait(false);
+        return caller.IsError ? caller.Error : await engine.IssueTitles(limit, caller.Value, cancellationToken).ConfigureAwait(false);
+    }
+
     public async ValueTask<Result<LinearIssueDetailFacts?>> Detail(string key, CancellationToken cancellationToken)
     {
         var parsed = LinearIssueKey.Parse(key);
