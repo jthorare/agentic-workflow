@@ -45,6 +45,17 @@ chmod 600 ~/.aw-ios-release/*
 
 The signing happens with a certificate Apple keeps for the team ("cloud signing"), so the key needs the Admin role. This part is not proven yet.
 
+## The round before a release
+
+A Debug simulator build interprets the app. Interpreted code runs where the shipped, compiled app would fail, such as on a generic type that was never compiled. So
+do this round on the Mac before a release you care about. The hourly run does not do it.
+
+1. Start clean: delete the folder `artifacts/obj/Aw.Sindri.Ui.iOS.Host`. The new build needs more than 1 GB there.
+2. Run `AwSimulatorAot=true scripts/ios-sim.sh`.
+3. Open every screen you changed, and each tab.
+4. Scroll a long list to its end.
+5. Add a computer and connect to it over ssh.
+
 ## What one run does
 
 1. It takes a lock. A second run at the same time does nothing.

@@ -37,6 +37,8 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Debug' And '$(RuntimeIdentifier)' == 'iossimulator-arm64' And '$(AwSimulatorAot)' != 'true'">
     <MtouchInterpreter>all</MtouchInterpreter>
     <MtouchLink>SdkOnly</MtouchLink>
+    <!-- With the interpreter on, the SDK no longer sets this itself, and the app would differ from the shipped one. -->
+    <DynamicCodeSupport>false</DynamicCodeSupport>
   </PropertyGroup>
 
   <ItemGroup>

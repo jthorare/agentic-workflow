@@ -39,11 +39,11 @@ interp() { python3 - "$PROJ" <<'PY'
 import sys, xml.etree.ElementTree as t
 for g in t.parse(sys.argv[1]).getroot().findall("PropertyGroup"):
     for p in g:
-        if p.tag in ("MtouchInterpreter", "UseInterpreter", "MtouchLink"): print(p.tag, p.text, g.get("Condition"), p.get("Condition") or "")
+        if p.tag in ("MtouchInterpreter", "UseInterpreter", "MtouchLink", "DynamicCodeSupport"): print(p.tag, p.text, g.get("Condition"), p.get("Condition") or "")
 PY
 }
 ONLY="'\$(Configuration)' == 'Debug' And '\$(RuntimeIdentifier)' == 'iossimulator-arm64' And '\$(AwSimulatorAot)' != 'true'"
-ok "only a Debug simulator build is interpreted, and it is still trimmed" "MtouchInterpreter all $ONLY |MtouchLink SdkOnly $ONLY |" "$(interp | tr '\n' '|')"
+ok "only a Debug simulator build is interpreted, and it is still trimmed" "MtouchInterpreter all $ONLY |MtouchLink SdkOnly $ONLY |DynamicCodeSupport false $ONLY |" "$(interp | tr '\n' '|')"
 ok "the bundle id is a placeholder" 1 "$(grep -c '>com.example.sindri<' "$PROJ")"
 ok "the version and the bundle id are not in Info.plist" "" "$(grep -oE 'CFBundle(Identifier|Version|ShortVersionString)' "$DIR/Info.plist")"
 ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
@@ -72,4 +72,6 @@ ok "no workflow builds an iPhone app" "" "$(grep -rnE 'Ui\.iOS|workload (install
 for p in $(grep -rlF 'InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests"' src --include='*.csproj' | sort); do
   ok "$(basename "$p" .csproj) shows the app what it shows the phone tests" 1 "$(grep -cF 'InternalsVisibleTo Include="Aw.Sindri.Ui.iOS.Host"' "$p")"
 done
+# The Mac box builds under env -i; the switch for a compiled simulator build passes through it.
+ok "the Mac box passes AwSimulatorAot through" true "$(bash -c '. scripts/mac/lib.sh; sandbox=0; AwSimulatorAot=true; boxed printenv AwSimulatorAot' 2>&1)"
 echo "$PASS passed, 0 skipped, $FAIL failed"; [ "$FAIL" = 0 ]

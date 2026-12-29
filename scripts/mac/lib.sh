@@ -156,6 +156,8 @@ boxed() {
     MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false)
   if [ -n "${DEVELOPER_DIR:-}" ]; then e+=("DEVELOPER_DIR=$DEVELOPER_DIR"); fi
   if [ -n "${DOTNET_ROOT:-}" ]; then e+=("DOTNET_ROOT=$DOTNET_ROOT"); fi
+  # why: the round before a release compiles the whole app (docs/ios/testflight.md)
+  if [ -n "${AwSimulatorAot:-}" ]; then e+=("AwSimulatorAot=$AwSimulatorAot"); fi
   if [ "$sandbox" = 0 ]; then "${e[@]}" "$@"; else "${e[@]}" sandbox-exec -f "$MACBOX/job.sb" "$@"; fi
 }
 # sandbox_holds [RESULTS]: write the profile; it really stops a read, tried on a probe file and both keychain folders before each job
