@@ -18,10 +18,15 @@ lacks() { case "$2" in *"$3"*) echo "not ok - $1"; echo "  found: $3"; fail=1 ;;
 
 command -v python3 >/dev/null 2>&1 || { echo "not ok - python3 is needed (the stub host)"; exit 1; }
 
-WORK="$(mktemp -d)"
+WORK="$(mktemp -d)" && [ -n "$WORK" ] && [ -d "$WORK" ] || { echo "not ok - mktemp -d failed"; exit 1; }
+stranger=""
 H="$WORK/tmp/slack-fixture"
 S="$H/sindri"
-cleanup() { SLACK_FIXTURE_HOME="$H" bash "$FIXTURE" down >/dev/null 2>&1; rm -r "$WORK"; }
+cleanup() {
+  SLACK_FIXTURE_HOME="$H" bash "$FIXTURE" down >/dev/null 2>&1
+  [ -n "$stranger" ] && kill "$stranger" 2>/dev/null
+  rm -r "$WORK"
+}
 trap cleanup EXIT
 export TMPDIR="$WORK/tmp" AW_STATE_DIR="$WORK/state" AW_HEAVY="$WORK/no-heavy"
 mkdir -p "$TMPDIR" "$AW_STATE_DIR" "$WORK/bin"
@@ -144,6 +149,33 @@ check "down keeps another connection" "$(sql "$S/ledger.db" "SELECT COUNT(*) FRO
 check "down keeps other files of the home" "$(cat "$H/notes.txt")" "keep"
 bash "$FIXTURE" status >/dev/null 2>&1; check "status exits 1 after down" "$?" "1"
 bash "$FIXTURE" down >/dev/null 2>&1; check "a second down exits 0" "$?" "0"
+
+# --- an old pid file must not reach another process: the "stranger" here is a sleep this test starts itself ---
+sleep 600 &
+stranger=$!
+for record in none "Mon Jan  1 00:00:00 2001"; do
+  echo "$stranger" >"$H/fake.pid"; echo "http://127.0.0.1:1/" >"$H/fake.url"
+  rm -f "$H/fake.started"; [ "$record" = none ] || echo "$record" >"$H/fake.started"
+  bash "$FIXTURE" status >/dev/null 2>&1; check "status does not take a stranger for the host (start record: $record)" "$?" "1"
+  out="$(bash "$FIXTURE" down 2>&1)"; check "down with a stranger's pid exits 0 (start record: $record)" "$?" "0"
+  contains "down says it left the process alone (start record: $record)" "$out" "left process $stranger alone"
+  check "the stranger lives (start record: $record)" "$(pid_alive "$stranger" && echo alive || echo killed)" "alive"
+  check "the old pid file is gone (start record: $record)" "$([ -e "$H/fake.pid" ] && echo there || echo gone)" "gone"
+done
+kill "$stranger" 2>/dev/null; stranger=""
+
+# --- a sindri/ that is a link: the fixture neither writes nor removes through it ---
+L="$TMPDIR/linked"; mkdir -p "$L" "$WORK/elsewhere/secrets"
+ln -s "$WORK/elsewhere" "$L/sindri"
+echo keep >"$WORK/elsewhere/.slack-fixture-home"; echo keep >"$WORK/elsewhere/secrets/sindri-connection-slack.messages"
+starts="$(wc -l <"$WORK/host-args.log")"
+out="$(SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down 2>&1)"; check "down refuses a linked sindri/" "$?" "2"
+contains "the refusal names the link" "$out" "sindri is a link"
+check "down removes nothing through the link" "$(cat "$WORK/elsewhere/.slack-fixture-home" "$WORK/elsewhere/secrets/sindri-connection-slack.messages" 2>/dev/null)" $'keep\nkeep'
+out="$(SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" up 2>&1)"; check "up refuses a linked sindri/" "$?" "2"
+check "up writes nothing through the link" "$(cat "$WORK/elsewhere/secrets/sindri-connection-slack.messages" 2>/dev/null)" "keep"
+check "no host starts for a linked sindri/" "$(wc -l <"$WORK/host-args.log")" "$starts"
+SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down >/dev/null 2>&1
 
 # --- Fixture_seed_never_touches_the_keychain (and never builds) ---
 calls="$(cat "$WORK/calls.log" 2>/dev/null)"
