@@ -193,19 +193,45 @@ internal sealed partial class CardAgentResume
             return listed.IsError ? listed.Error : runs.Error;
         }
 
-        var newest = NewestOf(card, listed.Value, runs.Value);
-        if (newest is null || !old.Proof.Revivable(newest) || !ResumeChain.OfAStep(newest, listed.Value))
+        var pending = await AnyAsked(Foreign(listed.Value, CardSessionLinks.Of(card)), cancellationToken).ConfigureAwait(false);
+        if (pending.IsError || pending.Value)
         {
-            return Results.Success<(string, string)?>(value: null);
+            return pending.IsError ? pending.Error : Results.Success<(string, string)?>(value: null);
         }
 
-        // why: an agent without a resume command in the catalog, or a step without a recorded conversation id, has no way back (issue 5696)
+        var newest = NewestOf(card, listed.Value, runs.Value);
+        return newest is null || !old.Proof.Revivable(newest) || !ResumeChain.OfAStep(newest, listed.Value)
+            ? Results.Success<(string, string)?>(value: null)
+            : Results.Success(WhyNoWayBack(newest));
+    }
+
+    // why: an agent without a resume command in the catalog, or a step without a recorded conversation id, has no way back (issue 5696)
+    private (string Launch, string Why)? WhyNoWayBack(LaunchRow newest)
+    {
         var why = !old.Proof.CanResume(newest) ? $"This step ran in {newest.Target.Value}, which has no resume command."
             : newest.ResumableId is null ? "Sindri has no record of this step's conversation, so it can't come back."
             : null;
-        return why is null
-            ? Results.Success<(string, string)?>(value: null)
-            : Results.Success<(string, string)?>((newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent."));
+        return why is null ? null : (newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent.");
+    }
+
+    // why: a replacement launch is linked and recorded in the ledger before the launches view shows it
+    private async ValueTask<Result<bool>> AnyAsked(IEnumerable<string> links, CancellationToken cancellationToken)
+    {
+        foreach (var link in links)
+        {
+            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+            {
+                continue;
+            }
+
+            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+            if (asked.IsError || asked.Value is not null)
+            {
+                return asked.IsError ? asked.Error : true;
+            }
+        }
+
+        return false;
     }
 
     // newest started or in-flight launch of the card, across both linked sessions and the card's runs (a run_skill launch has no session link)

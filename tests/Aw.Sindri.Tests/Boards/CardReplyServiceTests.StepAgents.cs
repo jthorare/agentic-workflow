@@ -224,13 +224,36 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(await Requests(w));
     }
 
-    // why: sending text with a chosen agent on an ended run_skill step is not a bare Start press and must be refused rather than silently dropping the provider
+    // why: while a step's resume is still Requested (in-flight), the seat stays 'starting' and follow-up messages queue on it rather than failing with SND-WAKE-099
     [Fact]
-    public async Task A_text_wake_with_a_different_agent_on_an_ended_skill_step_is_refused()
+    public async Task An_in_flight_resume_of_an_ended_step_keeps_the_seat_starting()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var (first, _) = await EndedStep(w, "codex", "run_skill");
+        var (first, step) = await EndedStep(w, "codex", "run_agent");
+        var waker = first.Waker();
+
+        var pressed = await waker.Handle(Wake(First, text: string.Empty), Token);
+        Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Running(asked) with { Mode = LaunchMode.Resume, Resumes = step, State = LaunchState.Requested, RequestedAt = w.Slice.Clock.GetUtcNow(), Sequence = 2 });
+
+        var seat = (await first.Seat()).Value;
+        Assert.Equal(("starting", "wake", asked.Launch.Value), (seat.State, seat.Route, seat.Launch));
+
+        var followUp = await waker.Handle(Wake(Second, text: Typed), Token);
+        Assert.True(followUp.IsSuccess, followUp.IsError ? followUp.Error.Message : null);
+    }
+
+    // why: sending text with a chosen agent on an ended run_skill step is not a bare Start press and must be refused rather than silently dropping the provider
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_text_wake_with_a_different_agent_on_an_ended_skill_step_is_refused(bool linked)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, _) = await EndedStep(w, "codex", "run_skill", linked);
         var waker = first.Waker();
         var seat = (await first.Seat()).Value;
 
@@ -290,6 +313,12 @@ public sealed partial class CardReplyServiceTests
         var asked = Assert.Single(await Requests(w));
         Assert.Equal((LaunchMode.Open, null), (asked.Mode, asked.Resumes));
         Assert.Contains(Typed, asked.Say, StringComparison.Ordinal);
+
+        // before the replacement launch projects into views, a follow-up message aims at it instead of hitting NoWayBack on the old step
+        var followUp = await waker.Handle(Wake(Third, text: "also check Y"), Token);
+        Assert.True(followUp.IsSuccess, followUp.IsError ? followUp.Error.Message : null);
+        Assert.Equal(asked.Launch.Value, (await w.Wakes.Find(Third, Token)).Value!.Launch);
+        Assert.DoesNotContain("Press Start", followUp.Value.Note ?? string.Empty, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -59,9 +59,10 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
     private static LaunchRow? NewestStep(IReadOnlyList<LaunchRow> launches, HashSet<string> runs) =>
         launches.Where(l => l.StartedProcess && l.Step.Run is { } run && runs.Contains(run)).MaxBy(static l => l.Sequence);
 
-    // why: a newer agent of the card's own (started or starting) has the card, also when it can't be resumed: an older step's agent never takes its place
+    // why: a newer agent of the card's own (started or starting, never a resume of a step) has the card: an older step's agent never takes its place
     private bool OwnAfter(LaunchRow step, IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
-        launches.Any(l => (l.StartedProcess || LaunchRules.InFlight(l, proof.Now)) && string.IsNullOrEmpty(l.Step.Run) && l.Sequence > step.Sequence && CardSessionLinks.Names(l, links));
+        launches.Any(l => ((l.StartedProcess && string.IsNullOrEmpty(l.Step.Run)) || (LaunchRules.InFlight(l, proof.Now) && !ResumeChain.OfAStep(l, launches)))
+            && l.Sequence > step.Sequence && CardSessionLinks.Names(l, links));
 
     // why: an open run may start its next step at any moment. Right after an idle end the run has only not closed yet, so a message waits for that
     private static CardConversation? Waiting(LaunchRow last, HashSet<string> open) =>
