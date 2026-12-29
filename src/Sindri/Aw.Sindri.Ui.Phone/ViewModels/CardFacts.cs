@@ -20,6 +20,9 @@ internal sealed record CardFacts(string Id, string Title, IReadOnlyList<PhoneChi
     /// <summary>Gets the issue's key, or null.</summary>
     internal string? Issue { get; init; }
 
+    /// <summary>Gets the issue's page on GitHub, in the board's repository, or null.</summary>
+    internal Uri? IssuePage { get; init; }
+
     /// <summary>Gets how many of its issue's subtasks are done and which issue it is part of, or null.</summary>
     internal string? Family { get; init; }
 

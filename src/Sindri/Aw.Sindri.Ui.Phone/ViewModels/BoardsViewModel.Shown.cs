@@ -148,7 +148,7 @@ internal sealed partial class BoardsViewModel
 
     private async Task FindIssue(PhoneBoardCard card)
     {
-        if (card.Facts.Issue is not { } key || key.Contains('#', StringComparison.Ordinal))
+        if (card.Facts.Issue is not { } key || CardRefs.IsOnGitHub(key))
         {
             return;
         }
