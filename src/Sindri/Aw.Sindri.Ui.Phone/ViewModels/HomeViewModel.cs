@@ -75,6 +75,9 @@ internal sealed partial class HomeViewModel : ObservableObject
     /// <summary>Gets or sets what measures the tabs' views now; the view sets it. A page learns the screen's width from its view, so this runs before one comes up.</summary>
     internal Action LayOut { get; set; } = static () => { };
 
+    /// <summary>Gets the clock the link's time away is read from.</summary>
+    internal TimeProvider Clock => _banner.Clock;
+
     /// <summary>Gets the tabs' pages; one of them shows.</summary>
     public IReadOnlyList<PhonePage> Pages { get; }
 
