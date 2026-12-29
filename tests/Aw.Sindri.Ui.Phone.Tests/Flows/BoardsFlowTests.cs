@@ -33,6 +33,7 @@ public sealed class BoardsFlowTests : IDisposable
 
     private const string InProgress = "\"id\":\"card_1\",\"column\":\"In Progress\"";
     private const string InToDo = "\"id\":\"card_1\",\"column\":\"To Do\"";
+    private const string LaterRead = "GET /sindri/boards/brd_2";
 
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
@@ -145,6 +146,48 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.Equal([lost, !lost], _tab.Boards.Select(static c => c.IsOn));
         Assert.Equal(lost, _tab.Problem is not null);
         Assert.Equal(lost ? "Fix the thing" : "Later task", Assert.Single(_tab.Cards).Title);
+    }
+
+    [Fact]
+    public async Task A_board_that_cannot_be_read_leaves_the_card_beside_the_list_picked()
+    {
+        await LoadTwoBoards();
+        _tab.Panes.IsWide = true;
+        _tab.Panes.Pick("card_2");
+        _sindri.Drop(LaterRead);
+
+        await _tab.Boards[1].Open.Run();
+        await _tab.Load();
+
+        Assert.Equal("card_2", _tab.Panes.Picked?.Id);
+    }
+
+    [Fact]
+    public async Task A_card_opened_while_a_tapped_board_is_read_leaves_no_page_behind()
+    {
+        await LoadTwoBoards();
+        var held = _sindri.Hold(LaterRead);
+        var picked = _tab.Boards[1].Open.Run();
+        _tab.Panes.Pick("card_2");
+
+        held.SetResult();
+        await picked;
+
+        Assert.Equal((false, false), (_tab.Panes.IsGone, _tab.Panes.IsPage));
+    }
+
+    [Fact]
+    public async Task Try_again_after_a_tapped_board_failed_reads_that_board()
+    {
+        await LoadTwoBoards();
+        _sindri.Drop(LaterRead);
+        await _tab.Boards[1].Open.Run();
+        AnswerLater();
+
+        await _tab.Reload.Run();
+
+        Assert.True(_tab.Boards[1].IsOn);
+        Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
     }
 
     [Fact]
@@ -340,4 +383,16 @@ public sealed class BoardsFlowTests : IDisposable
 
         Assert.Equal("To Do is empty", _tab.Empty);
     }
+
+    // two boards: the first with two cards, the second with one
+    private async Task LoadTwoBoards()
+    {
+        var other = Row.Replace("brd_1", "brd_2", StringComparison.Ordinal).Replace("Sprint", "Later", StringComparison.Ordinal);
+        _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}},{{other}}]}""");
+        _sindri.On("GET /sindri/boards/brd_1", Board.Replace("],\"prOnly\"", ",{\"card\":{\"id\":\"card_2\",\"column\":\"In Progress\",\"title\":\"Other thing\",\"version\":1}}],\"prOnly\"", StringComparison.Ordinal));
+        AnswerLater();
+        await _tab.Load();
+    }
+
+    private void AnswerLater() => _sindri.On(LaterRead, Board.Replace("brd_1", "brd_2", StringComparison.Ordinal).Replace("Fix the thing", "Later task", StringComparison.Ordinal));
 }
