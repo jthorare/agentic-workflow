@@ -59,6 +59,22 @@ public sealed class EdgeStateTests
         Assert.Equal(16 * Largest, message.FontSize, 3);
     });
 
+    [Fact]
+    public Task A_link_that_did_not_open_can_be_copied() => OnUi("6r-card-link-failed", 1, static window =>
+    {
+        var why = Text(window, CardLabels.LinkFailed + " https://github.com/acme/shop/pull/88");
+        var copy = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && b.Content is "Copy link");
+        var card = Assert.IsType<PhoneBoardCard>(copy.DataContext);
+
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(why));
+
+        card.LinkTried(new Uri("https://github.com/acme/shop/pull/88"), opened: true);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(why.IsEffectivelyVisible);
+        Assert.False(copy.IsEffectivelyVisible);
+    });
+
     private static TextBlock Text(Window window, string words) =>
         Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.Ordinal));
 

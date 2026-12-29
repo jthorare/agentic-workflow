@@ -15,6 +15,7 @@ internal static partial class PhoneFixtures
         ["1d-computers-set-aside"] = SetAside,
         ["2e-use-a-key-copy-refused"] = CopyRefused,
         ["6q-boards-card-gone"] = CardGone,
+        ["6r-card-link-failed"] = LinkFailed,
         ["L3b-lock-settings-refused"] = LockRefused,
         ["L4c-notifications-failed"] = NoticesFailed,
         ["L4d-notifications-empty"] = NoticesEmpty,
@@ -64,6 +65,18 @@ internal static partial class PhoneFixtures
         var boards = (BoardsViewModel)home.Pages[0].Model;
         boards.Panes.Pick("card_1");
         boards.Reload.Execute(parameter: null);
+        return home;
+    }
+
+    // a tap on a link that the phone couldn't open
+    private static HomeViewModel LinkFailed()
+    {
+        var home = Opened(PhoneCardFixtures.Terminal);
+        if (((BoardsViewModel)home.Pages[0].Model).Panes.Beside is [PhoneBoardCard card])
+        {
+            card.LinkTried(new Uri("https://github.com/acme/shop/pull/88"), opened: false);
+        }
+
         return home;
     }
 

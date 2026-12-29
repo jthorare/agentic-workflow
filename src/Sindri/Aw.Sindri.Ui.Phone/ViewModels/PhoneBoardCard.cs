@@ -69,6 +69,18 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets its web pages.</summary>
     public IReadOnlyList<CardLink> Links { get; private set; }
 
+    /// <summary>Gets what stands under the links after a page didn't open, or null.</summary>
+    public string? Unopened
+    {
+        get;
+        private set => Set(ref field, value);
+    }
+
+    /// <summary>Takes in how a tap on a link ended.</summary>
+    /// <param name="address">The page.</param>
+    /// <param name="opened">Whether the phone opened it.</param>
+    internal void LinkTried(Uri address, bool opened) => throw new NotSupportedException();
+
     /// <summary>Gets what its agent waits for an answer to, or null.</summary>
     public string? Question => Talk?.Question ?? Facts.Question;
 
