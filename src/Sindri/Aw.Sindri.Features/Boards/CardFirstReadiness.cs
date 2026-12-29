@@ -3,12 +3,14 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Usage;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What a card's first agent needs before it starts (issue 6086): the agent on this computer, and the instructions it starts with.</summary>
-internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks checks, ICardMateBrief brief, IEnumerable<IUsageLimitReader> left, TimeProvider clock)
+internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks checks, ICardMateBrief brief, IEnumerable<IUsageLimitReader> left, ILaunchSpend spend, IApprovedProfile profile, TimeProvider clock)
 {
     private const string Switched = "switched";
 
@@ -16,13 +18,26 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
     internal async ValueTask<Result<(string Agent, string Brief)>> Successor(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
         var ready = await Instructions(card, message with { Source = Switched }, cancellationToken).ConfigureAwait(false);
-        if (ready.IsError || UsedUpUntil(ready.Value.Agent) is not { } until)
+        if (ready.IsError)
         {
             return ready;
         }
 
+        if (UsedUpUntil(ready.Value.Agent) is not { } until)
+        {
+            return await Budget(AgentId.From(ready.Value.Agent), cancellationToken).ConfigureAwait(false) is { } refused ? refused : ready;
+        }
+
         var name = CardAgents.Name(ready.Value.Agent);
         return SindriErrors.WakeOutOfUsage.With(string.Create(CultureInfo.InvariantCulture, $"{name} is out of usage until {until.UtcDateTime:yyyy-MM-dd HH:mm} UTC, so nothing was switched (fix: wait, or pick another agent)"));
+    }
+
+    // why: the launch refuses an agent past its daily budget, and by then the old agent is gone
+    private async ValueTask<Error?> Budget(AgentId agent, CancellationToken cancellationToken)
+    {
+        var approved = await profile.Latest(cancellationToken).ConfigureAwait(false);
+        var spent = approved.IsError ? approved.Error : await spend.Today(agent, cancellationToken).ConfigureAwait(false);
+        return spent.IsError ? spent.Error : LaunchBudgets.Refusal(LaunchBudgets.Of(approved.Value?.Profile.Agents, agent, spent.Value), agent);
     }
 
     // why: a window with no reset time, or one that has started over, says nothing about now, and an agent without a figure is not refused

@@ -200,14 +200,14 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         var line = string.Equals(message.Source, CardColumnLines.Source, StringComparison.Ordinal);
         if (line && !CardOpeningWords.Earlier(open, message.Request, first.Ids, CardSessionLinks.Of(card)))
         {
-            return (message.Payload, scrub(CardOpening.Of(card, string.Empty, first.After)), [message.Request]);
+            return (message.Payload, scrub(CardOpening.Of(card, string.Empty, first.Worked)), [message.Request]);
         }
 
         // why: an earlier start's words are never lost, so they go first and a column's line waits for the end of that turn
         var others = line ? [.. open.Where(w => !string.Equals(w.Request, message.Request, StringComparison.Ordinal))] : open;
         // why: a message of a start that reached nobody goes into this one, and it is delivered only when the launch has started
         var held = CardOpeningWords.Of(others, line ? message with { Payload = string.Empty } : message, first.Ids, CardSessionLinks.Of(card));
-        return (scrub(CardOpening.Of(card, held.Typed, first.After)), null, [.. held.Requests.Where(r => !line || !string.Equals(r, message.Request, StringComparison.Ordinal))]);
+        return (scrub(CardOpening.Of(card, held.Typed, first.Worked)), null, [.. held.Requests.Where(r => !line || !string.Equals(r, message.Request, StringComparison.Ordinal))]);
     }
 
     private async ValueTask<Result<Unit>> Clear(IReadOnlyList<LaunchRow> idle, CancellationToken cancellationToken)

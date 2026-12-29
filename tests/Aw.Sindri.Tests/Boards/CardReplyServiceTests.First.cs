@@ -766,6 +766,9 @@ public sealed partial class CardReplyServiceTests
         /// <summary>What the transcripts say, by the agent's session id.</summary>
         public Dictionary<string, AgentConversation> Said { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>What each agent has spent today.</summary>
+        public FixedLaunchSpend Spend { get; } = new();
+
         /// <summary>The figures of what is left of each agent.</summary>
         public List<ProviderUsageLimit> Left { get; } = [];
 
@@ -877,7 +880,7 @@ public sealed partial class CardReplyServiceTests
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
-                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Left.Select(static l => new Figure(l)), slice.Clock),
+                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes, World.OldWith(proof));
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = Turns ??= new CardWakeTurns(slice.Clock);

@@ -39,7 +39,9 @@ internal sealed class CardSwitchStop(CardAgentRest rest, ILauncher launcher, ILa
     /// <summary>Stops the agent; SND-WAKE-020 when nothing proves that it stopped.</summary>
     internal async ValueTask<Result<Unit>> End(BoardCardId card, LaunchRow old, CancellationToken cancellationToken)
     {
-        var stopped = await launcher.Stop(old.Id, cancellationToken).ConfigureAwait(false);
+        // why: a caller that hangs up while the session ends must not leave the card without an agent
+        cancellationToken.ThrowIfCancellationRequested();
+        var stopped = await launcher.Stop(old.Id, CancellationToken.None).ConfigureAwait(false);
         if (stopped.IsError)
         {
             return Busy(CardWaits.Stopping);

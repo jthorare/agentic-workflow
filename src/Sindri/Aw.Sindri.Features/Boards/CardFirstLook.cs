@@ -101,7 +101,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             if (row is null || !UsedUp(row, lost))
             {
                 return Free(card, launches, (row, previous), attempt, why)
-                    ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i))], Idle = IdleOf(card, launches) }
+                    ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i))], Idle = IdleOf(card, launches), Worked = OpenedIn(after) }
                     : Results.Success<FirstStart?>(value: null);
             }
 
@@ -158,6 +158,15 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
 
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         return listed.IsError ? listed.Error : CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).MaxBy(static l => l.Sequence)?.Target.Value;
+    }
+
+    // the launch that a worktree 'sindri-open-<launch>' was made for
+    private static LaunchId? OpenedIn(LaunchRow? row)
+    {
+        const string Opened = "/sindri-open-";
+        var folder = row?.Folder?.TrimEnd('/') ?? string.Empty;
+        var at = folder.LastIndexOf(Opened, StringComparison.Ordinal);
+        return at >= 0 && LaunchId.TryFrom(folder[(at + Opened.Length)..], out var opened) ? opened : row?.Id;
     }
 
     private static IReadOnlyList<LaunchRow> IdleOf(BoardCardDetail card, IReadOnlyList<LaunchRow> launches)

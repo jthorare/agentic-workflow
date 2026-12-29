@@ -1,3 +1,5 @@
+using Aw.Kernel;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -6,6 +8,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Usage;
@@ -52,7 +55,7 @@ public sealed partial class CardReplyServiceTests
 
         _ = await waker.Handle(Switch(Second, "codex"), Token);
 
-        var say = (await Requests(w))[^1].Say!;
+        var say = (await Requests(w))[^1].Say;
         Assert.Contains("branch: topic", say, StringComparison.Ordinal);
         Assert.Contains("worktree: " + Tree, say, StringComparison.Ordinal);
         Assert.Contains("lastPushedCommit: " + new string('a', 40), say, StringComparison.Ordinal);
@@ -186,6 +189,123 @@ public sealed partial class CardReplyServiceTests
             await Unchanged(w, told, "SND-WAKE-010", "Codex is out of usage until");
             Assert.Empty(w.Launcher.Stops);
         }
+    }
+
+    // why: the launch refuses an agent past its budget, and by then the old one would be gone
+    [Fact]
+    public async Task Card_switch_to_an_agent_past_its_daily_budget_keeps_the_old_one()
+    {
+        var (w, first, waker, _) = await Owned("claude-code");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("app", "/src/app")],
+            Agents: new AgentSettings(SoftLimit: null, new Dictionary<string, AgentLimits>(StringComparer.Ordinal) { ["codex"] = new(DailyBudget: 10m) }))).Value;
+        _ = await w.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
+        first.Spend.Spent(AgentId.From("codex"), 11m);
+
+        var refused = await waker.Handle(Switch(Second, "codex"), Token);
+
+        await Unchanged(w, refused, "SND-LAUNCH-010", "budget");
+        Assert.Empty(w.Launcher.Stops);
+    }
+
+    // an end that Sindri recorded as idle or lost stops nothing, so that agent may be at work again
+    [Theory]
+    [InlineData(SessionEndReason.Idle, "unscanned", CardWaits.Unknown)]
+    [InlineData(SessionEndReason.Lost, "unscanned", CardWaits.Unknown)]
+    [InlineData(SessionEndReason.Idle, "works", CardWaits.Turn)]
+    [InlineData(SessionEndReason.Idle, "held", CardWaits.Held)]
+    [InlineData(SessionEndReason.Idle, "background", "runs in the background")]
+    public async Task Card_switch_refuses_an_ended_agent_that_may_still_work(SessionEndReason reason, string what, string waits)
+    {
+        var (w, first, waker, old) = await Owned("claude-code");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        first.Views.Launches[0] = first.Views.Launches[0] with { Ended = new LaunchEnd(reason, ExitCode: null, w.Slice.Clock.GetUtcNow()) };
+        switch (what)
+        {
+            case "works": Seen(w, first, old.Launch, SessionState.Running); break;
+            case "held": w.Files.MarkTakenOver(old.Launch, taken: true); break;
+            case "background": w.Files.SetBackgroundRunning(old.Launch, running: true); break;
+            default: w.Slice.Clock.Advance(TimeSpan.FromMinutes(2)); break;
+        }
+
+        var refused = await waker.Handle(Switch(Second, "codex"), Token);
+
+        await Unchanged(w, refused, "SND-WAKE-020", waits);
+        Assert.Empty(w.Launcher.Stops);
+    }
+
+    // Codex and Antigravity report no turn end, so the scan alone says that they rest
+    [Theory]
+    [InlineData("works", CardWaits.Turn)]
+    [InlineData("tool", CardWaits.Turn)]
+    [InlineData("guess", CardWaits.Unknown)]
+    [InlineData("unsent", CardWaits.Unsent)]
+    public async Task Card_switch_refuses_a_busy_agent_that_reports_no_turn_end(string what, string waits)
+    {
+        var (w, first, waker, old) = await Owned("codex");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        switch (what)
+        {
+            case "works": Seen(w, first, old.Launch, SessionState.Running); break;
+            case "tool": w.Files.SetToolRunning(old.Launch, running: true); break;
+            case "guess": first.Snapshot.Publish(new SessionSnapshot([first.Snapshot.Current!.Sessions[0] with { Estimated = true }], [], [], w.Slice.Clock.GetUtcNow())); break;
+            default:
+                w.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+                w.Terminals.Typed(first.Snapshot.Current!.Sessions[0].Ref);
+                break;
+        }
+
+        var refused = await waker.Handle(Switch(Second, "antigravity"), Token);
+
+        await Unchanged(w, refused, "SND-WAKE-020", waits);
+        Assert.Empty(w.Launcher.Stops);
+    }
+
+    [Fact]
+    public async Task Card_switch_goes_on_when_the_caller_hangs_up_while_the_old_agent_stops()
+    {
+        var (w, _, waker, _) = await Owned("claude-code");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        using var hangUp = new CancellationTokenSource();
+        w.Launcher.Stopping = hangUp.Cancel;
+
+        var told = await waker.Handle(Switch(Second, "codex"), hangUp.Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal(2, (await Requests(w)).Count);
+    }
+
+    [Fact]
+    public async Task Card_switch_of_an_ended_agent_takes_along_the_message_that_waited_for_it()
+    {
+        var (w, first, waker, old) = await Owned("codex");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        first.Views.Launches[0] = first.Views.Launches[0] with { Ended = new LaunchEnd(SessionEndReason.Exit, 0, w.Slice.Clock.GetUtcNow()) };
+        await w.Keep(Third, old.Launch);
+
+        _ = await waker.Handle(Switch(Second, "claude-code"), Token);
+
+        var next = (await Requests(w))[^1];
+        Assert.Equal([First, Third, Second], next.Carries);   // the first is the press of Start, which says nothing
+        Assert.Equal(3, next.Say!.Split(Line).Length);   // the message that waited and the one of the switch, each once
+    }
+
+    // the switched agent worked on the branch of the one before it, and the agent after both is told that branch
+    [Fact]
+    public async Task Card_switch_leaves_the_right_branch_for_an_agent_that_replaces_the_new_one()
+    {
+        var (w, first, waker, old) = await Owned("claude-code");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await waker.Handle(Switch(Second, "codex"), Token);
+        var next = (await Requests(w))[^1];
+        first.Views.Launches[0] = first.Views.Launches[0] with { Ended = new LaunchEnd(SessionEndReason.Exit, 0, w.Slice.Clock.GetUtcNow()), SessionId = null };
+        first.Views.Launches.Add(LostCodex(next) with { Folder = "/src/app/.claude/worktrees/sindri-open-" + old.Launch.Value, Sequence = 5 });
+        first.Cards.Card = first.Cards.Card with { Agent = "codex" };
+
+        var told = await waker.Handle(Wake(Third, text: Typed), Token);
+
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Contains(LaunchFolders.Branch(old.Launch), (await Requests(w))[^1].Say, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -331,7 +451,7 @@ public sealed partial class CardReplyServiceTests
 
     private static WakeCardAgentRequest Switch(string id, string agent, long seat = 1) => Wake(id, text: "go on") with { Provider = agent, ExpectSeat = seat };
 
-    private static async Task Unchanged(World w, Aw.Kernel.Result<WakeCardAgentResponse> refused, string code, string says)
+    private static async Task Unchanged(World w, Result<WakeCardAgentResponse> refused, string code, string says)
     {
         Assert.True(refused.IsError);
         Assert.Equal(code, refused.Error.Code);

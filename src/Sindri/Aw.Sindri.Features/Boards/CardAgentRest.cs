@@ -63,24 +63,18 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return (CardWaits.Text, false);
         }
 
-        var seen = Scanned()?.Sessions.FirstOrDefault(s => CardAgentProof.Is(s, row));
-        return row.Live
-            ? (Pressed(row, seen), files.BackgroundRunning(row.Id))
-            : (proof.Over(row) ? null : InSession(seen), false);
+        // why: an end that was recorded as idle or lost stops nothing, so that agent is looked at like one that runs, unless a scan shows that it is gone
+        if (proof.Over(row) || (!row.Live && Gone(row)))
+        {
+            return (null, false);
+        }
+
+        return (Pressed(row, Scanned()?.Sessions.FirstOrDefault(s => CardAgentProof.Is(s, row))), files.BackgroundRunning(row.Id));
     }
 
     // why: what waits for an ended agent goes into the first message of the new one
     private static bool Unsettled(CardWake wake, bool live) =>
         wake.State is CardWakeState.Uncertain or CardWakeState.Dispatched || (live && wake is { State: CardWakeState.Waiting, Failed: false, Payload.Length: > 0 });
-
-    // why: an end that was recorded as idle stops nothing, so its session may have gone on
-    private static string? InSession(ObservedSession? seen) => seen?.State switch
-    {
-        SessionState.Asking => CardWaits.Asking,
-        SessionState.Running => CardWaits.Turn,
-        SessionState.Idle or SessionState.Unknown or null => null,
-        _ => throw new System.Diagnostics.UnreachableException(),
-    };
 
     private string? Pressed(LaunchRow row, ObservedSession? seen)
     {
