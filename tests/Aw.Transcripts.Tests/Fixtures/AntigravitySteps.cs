@@ -19,22 +19,42 @@ internal static class AntigravitySteps
     public static void Write(TempRoots roots, string id, string? folder, params (int Type, byte[] Payload)[] steps)
     {
         _ = Directory.CreateDirectory(roots.Antigravity);
-        using (var db = Open(Path.Combine(roots.Antigravity, id + ".db")))
+        using (var db = Open(roots, id))
         {
-            Run(db, "CREATE TABLE steps(idx INTEGER, step_type INTEGER, step_format INTEGER, step_payload BLOB)");
+            Run(db, "CREATE TABLE steps(idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_format INTEGER, step_payload BLOB)");
             for (var i = 0; i < steps.Length; i++)
             {
-                Run(db, "INSERT INTO steps VALUES($idx, $type, 0, $payload)", ("$idx", i), ("$type", steps[i].Type), ("$payload", steps[i].Payload));
+                Add(db, i, steps[i]);
             }
         }
 
         if (folder is not null)
         {
-            using var db = Open(Path.Combine(roots.Antigravity, "..", "conversation_summaries.db"));
-            Run(db, "CREATE TABLE conversation_summaries(conversation_id TEXT, workspace_uris TEXT, parent_conversation_id TEXT)");
-            Run(db, "INSERT INTO conversation_summaries VALUES($id, $uris, '')", ("$id", id), ("$uris", $"[\"file://{folder}\"]"));
+            Summarize(roots, id, folder, parent: "");
         }
     }
+
+    /// <summary>Writes the summary that names the conversation's folder and the one that started it.</summary>
+    public static void Summarize(TempRoots roots, string id, string folder, string parent)
+    {
+        using var db = Open(Path.Combine(roots.Antigravity, "..", "conversation_summaries.db"));
+        Run(db, "CREATE TABLE conversation_summaries(conversation_id TEXT, workspace_uris TEXT, parent_conversation_id TEXT)");
+        Run(db, "INSERT INTO conversation_summaries VALUES($id, $uris, $parent)", ("$id", id), ("$uris", $"[\"file://{folder}\"]"), ("$parent", parent));
+    }
+
+    /// <summary>Opens the conversation as the running agent does: what it adds stays in the WAL while the connection is open.</summary>
+    public static SqliteConnection Live(TempRoots roots, string id)
+    {
+        var db = Open(roots, id);
+        Run(db, "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;");
+        return db;
+    }
+
+    /// <summary>Writes one step at its index, in place of one that stands there; the status is 3 (done) or 8 (generating).</summary>
+    public static void Add(SqliteConnection db, int index, (int Type, byte[] Payload) step, int status = 3) =>
+        Run(db, "INSERT OR REPLACE INTO steps VALUES($idx, $type, $status, 0, $payload)", ("$idx", index), ("$type", step.Type), ("$status", status), ("$payload", step.Payload));
+
+    private static SqliteConnection Open(TempRoots roots, string id) => Open(Path.Combine(roots.Antigravity, id + ".db"));
 
     private static SqliteConnection Open(string path)
     {
