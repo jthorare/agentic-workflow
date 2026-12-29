@@ -1,3 +1,4 @@
+using Aw.Context.Core.Linear;
 using Aw.Kernel;
 
 namespace Aw.Sindri.Features.LinearIssues;
@@ -16,6 +17,12 @@ internal interface ILinearIssueFacts
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The page, or the error Context gave.</returns>
     public ValueTask<Result<LinearIssueFactsPage>> Issues(LinearIssueFactsFilter filter, LinearIssuePosition? after, CancellationToken cancellationToken);
+
+    /// <summary>Reads the newest stored issues' keys, titles and states only, for the current caller.</summary>
+    /// <param name="limit">The most issues.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Newest first, or the error Context gave.</returns>
+    public ValueTask<Result<IReadOnlyList<LinearIssueTitle>>> Titles(int limit, CancellationToken cancellationToken);
 
     /// <summary>Reads one stored issue by its human key for the current caller, past a removal.</summary>
     /// <param name="key">The key as typed, 'ENG-12'.</param>

@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.ViewModels.Palette;
 /// One palette entry (UI spec §8): a catalog row (its control, and its status: "ready" or
 /// "Copy: sindri …", "Copied" for 1.5 s after a copy) or a page to go to, each with its key.
 /// </summary>
-internal sealed class PaletteEntry : ObservableObject
+internal sealed partial class PaletteEntry : ObservableObject
 {
     // Control properties that change what the entry shows.
     private static readonly string[] _shown =
@@ -100,6 +100,9 @@ internal sealed class PaletteEntry : ObservableObject
 
     /// <summary>For a Settings entry, the words that filter the Settings page to its setting; empty otherwise (#3362).</summary>
     public string SettingWords { get; private init; } = string.Empty;
+
+    /// <summary>For the card offered when nothing is found, its title; null otherwise.</summary>
+    internal string? NewCardTitle { get; private init; }
 
     /// <summary>A card entry's card, or null.</summary>
     internal BoardCardViewModel? Card { get; private init; }

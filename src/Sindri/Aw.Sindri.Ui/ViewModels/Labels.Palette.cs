@@ -27,6 +27,12 @@ internal static partial class Labels
     /// <summary>The palette section of the board's cards.</summary>
     internal const string PaletteCards = "Cards";
 
+    /// <summary>The palette's section of pull requests.</summary>
+    internal const string PalettePulls = "Pull requests";
+
+    /// <summary>The palette's section of issues.</summary>
+    internal const string PaletteIssues = "Issues";
+
     /// <summary>The palette's section of live agents.</summary>
     internal const string PaletteAgents = "Agents";
 
@@ -56,6 +62,29 @@ internal static partial class Labels
 
     /// <summary>The shortcuts sheet's closing hint.</summary>
     internal const string EscCloses = "Esc closes";
+
+    /// <summary>The palette's line for sources that could not be read.</summary>
+    /// <param name="sources">Their names.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteUnread(string sources) => "Couldn't read: " + sources;
+
+    /// <summary>The offer when nothing is found.</summary>
+    /// <param name="board">The board's name.</param>
+    /// <param name="title">The typed words.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteNewCard(string board, string title) => "Add a card to " + board + ": " + title;
+
+    /// <summary>What a form with a draft in it says of a card the palette could not add.</summary>
+    /// <param name="title">The title that was sent.</param>
+    /// <param name="reason">Why it was not added.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteCardNotAdded(string title, string reason) => "Not added: \"" + title + "\". " + reason;
+
+    /// <summary>What it says of a card that was added but whose notes were not.</summary>
+    /// <param name="title">The card's title.</param>
+    /// <param name="reason">Why the notes are missing.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteCardAddedWithoutNotes(string title, string reason) => "Added \"" + title + "\". " + reason;
 
     /// <summary>A cli-only entry's status: "Copy: sindri doctor".</summary>
     /// <param name="cli">The catalog's CLI.</param>

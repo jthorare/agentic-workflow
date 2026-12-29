@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Aw.Context.Core.Linear;
 using Aw.Kernel;
 using Aw.Sindri.Features.LinearIssues;
 
@@ -100,12 +101,34 @@ internal sealed class FakeLinearIssueFacts : ILinearIssueFacts
         return ValueTask.FromResult<Result<LinearIssueFactsPage>>(new LinearIssueFactsPage([.. ordered.Take(size)], ordered.Count > size));
     }
 
+    /// <summary>How many times the titles were read.</summary>
+    public int TitleReads { get; private set; }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<IReadOnlyList<LinearIssueTitle>>> Titles(int limit, CancellationToken cancellationToken)
+    {
+        TitleReads++;
+        if (_failing is { } error)
+        {
+            return ValueTask.FromResult<Result<IReadOnlyList<LinearIssueTitle>>>(error);
+        }
+
+        LinearIssueTitle[] titles = [.. _issues.Where(Visible).OrderByDescending(static i => i.UpdatedAt).Take(limit).Select(static i => new LinearIssueTitle(i.Key, i.Title, i.State.Type, i.State.Name, i.Url))];
+        return ValueTask.FromResult(Results.Success<IReadOnlyList<LinearIssueTitle>>(titles));
+    }
+
     /// <inheritdoc/>
     public ValueTask<Result<LinearIssueDetailFacts?>> Detail(string key, CancellationToken cancellationToken)
     {
         if (_failing is { } error)
         {
             return ValueTask.FromResult<Result<LinearIssueDetailFacts?>>(error);
+        }
+
+        // as the real facts: text that is no key is refused, not looked up
+        if (LinearIssueKey.Parse(key) is { IsError: true } refused)
+        {
+            return ValueTask.FromResult<Result<LinearIssueDetailFacts?>>(refused.Error);
         }
 
         var found = _details.FirstOrDefault(d => string.Equals(d.Row.Key, key, StringComparison.OrdinalIgnoreCase) && Visible(d.Row));
