@@ -241,6 +241,70 @@ ok "it reports a stop when it starts to wait, and after each answer" "$(turns 5)
 has "the hook is told the conversation's id" "\"session_id\":\"$ID\"" "$(cat "$TMP/hook/payloads" 2> /dev/null)"
 has "and where its transcript is" "\"transcript_path\":\"$TRANSCRIPT\"" "$(cat "$TMP/hook/payloads" 2> /dev/null)"
 
+echo "The_two_behaviors_a_tester_picks_are_named_in_the_help"
+help="$(run --help)"
+has "busy" "busy <seconds>" "$help"
+has "limit" "'limit'" "$help"
+
+# As Sindri's launch gives them to claude: hook commands in a settings file. This one notes each event and marks a limit as Sindri's does.
+mkdir -p "$TMP/c/s/launches"
+SETTINGS="$TMP/c/s/launches/l1.settings.json"
+python3 - "$SETTINGS" <<'PY'
+import json, sys
+note = lambda e: 'echo ' + e + ' >> "$AW_SINDRI_HOME/launches/events"'
+limit = 'case "$(cat)" in *\'"error":"rate_limit"\'*) printf limit > "$AW_SINDRI_HOME/launches/failed" ;; esac; ' + note("StopFailure")
+of = lambda c: [{"hooks": [{"type": "command", "command": c}]}]
+json.dump({"hooks": {"UserPromptSubmit": of('{ cat; echo; } >> "$AW_SINDRI_HOME/launches/prompts"; ' + note("UserPromptSubmit")),
+    "Stop": of(note("Stop")), "StopFailure": of(limit)}}, open(sys.argv[1], "w"))
+PY
+# Records how long it was asked to wait and what was reported by then, instead of waiting.
+cat > "$TMP/hook/sleep" <<'SLEEP'
+#!/bin/sh
+d="$(dirname "$0")"
+case "$1" in
+  [0-9][0-9]) { echo "$1"; grep -o '"hook_event_name":"[A-Za-z]*"' "$d/payloads" | tail -1; tail -1 "$d/../c/s/launches/events"; } > "$d/slept" ;;
+  *) exec /bin/sleep "$@" ;;
+esac
+SLEEP
+chmod 755 "$TMP/hook/sleep"
+events_of() { grep -o '"hook_event_name":"[A-Za-z]*"' "$TMP/hook/payloads" 2> /dev/null | cut -d'"' -f4 | tr '\n' ' '; }
+lines_of() { tr '\n' ' ' < "$1" 2> /dev/null; }
+# entries <transcript>: type, error, isApiErrorMessage and the start of the text of each entry.
+entries() { python3 -c 'import json,sys
+for l in open(sys.argv[1], encoding="utf-8"):
+    r=json.loads(l); c=r["message"]["content"]
+    print(r["type"], r.get("error", "-"), r.get("isApiErrorMessage", False), (c if isinstance(c, str) else c[0]["text"])[:8])' "$1" 2>&1; }
+PROJECTS="$TMP/c/user/.claude/projects/stand-in"
+
+echo "A_busy_stand_in_ends_its_turn_after_the_chosen_time"
+rm -f "$TMP/hook/payloads"
+echo "busy 90" > "$TMP/busy"
+talk "$TMP/busy" --settings "$SETTINGS" --session-id busy-one > /dev/null; ok "the line is answered" 0 $?
+ok "it waits the chosen seconds, with the turn still open for both readers" '90 "hook_event_name":"UserPromptSubmit" UserPromptSubmit ' "$(lines_of "$TMP/hook/slept")"
+ok "then reports the stop" "SessionStart UserPromptSubmit Stop UserPromptSubmit Stop " "$(events_of)"
+ok "also to the hooks of its launch" "Stop UserPromptSubmit Stop " "$(lines_of "$TMP/c/s/launches/events")"
+has "which are told the prompt" '"prompt":"busy 90"' "$(cat "$TMP/c/s/launches/prompts" 2> /dev/null)"
+ok "the transcript has the message and one answer" "$(printf 'user - False busy 90\nassistant - False I got yo')" "$(entries "$PROJECTS/busy-one.jsonl")"
+
+echo "A_stand_in_at_its_limit_writes_what_Sindri_reads"
+rm -f "$TMP/hook/payloads" "$TMP/c/s/launches/events" "$TMP/c/s/launches/failed"
+echo "limit" > "$TMP/limit"
+talk "$TMP/limit" --settings "$SETTINGS" --session-id limit-one > /dev/null; ok "the line is taken" 0 $?
+ok "the transcript ends on the error Claude Code writes" "$(printf 'user - False limit\nassistant rate_limit True You have')" "$(entries "$PROJECTS/limit-one.jsonl")"
+ok "StopFailure runs in place of Stop" "Stop UserPromptSubmit StopFailure " "$(lines_of "$TMP/c/s/launches/events")"
+ok "and marks the launch" "limit" "$(cat "$TMP/c/s/launches/failed" 2> /dev/null)"
+ok "no stop is reported for that turn" "SessionStart UserPromptSubmit Stop UserPromptSubmit " "$(events_of)"
+
+echo "Other_lines_and_other_files_change_nothing"
+rm -f "$TMP/hook/payloads" "$TMP/hook/slept" "$TMP/c/s/launches/events"
+printf 'busy bees\nbusy 0\nthe limit is near\n' > "$TMP/plain"
+cp "$SETTINGS" "$TMP/outside.settings.json"
+talk "$TMP/plain" --settings "$TMP/outside.settings.json" --session-id plain-one > /dev/null; ok "every line is answered" 0 $?
+ok "no waiting" no "$([ -e "$TMP/hook/slept" ] && echo yes || echo no)"
+ok "no error entry" 0 "$(grep -c isApiErrorMessage "$PROJECTS/plain-one.jsonl")"
+ok "settings from outside the folder are not run" no "$([ -e "$TMP/c/s/launches/events" ] && echo yes || echo no)"
+rm -f "$TMP/hook/sleep" "$TMP/hook/payloads"
+
 echo "A_stand_in_started_by_hand_writes_only_in_the_test_folder"
 # Another HOME, no AW_STATE_DIR and no TMPDIR. This jq answers, so the hook goes on to write its file.
 mkdir -p "$TMP/elsewhere" "$TMP/answers"
