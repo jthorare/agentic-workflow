@@ -195,6 +195,17 @@ run "$TMPROOT" --bogus; expect_rc "unknown flag exits 2" 2
 run "$TMPROOT/does-not-exist"; expect_rc "bad --root exits 2" 2
 mkdir -p "$TMPROOT/bare"; run "$TMPROOT/bare"; expect_rc "no skills/ exits 2" 2
 
+echo "processes"
+# Processes, not seconds: a shim on PATH logs every external command the check starts.
+SHIM="$TMPROOT/shim"; mkdir -p "$SHIM"
+for t in awk basename cut dirname find grep perl sed sort tr wc xargs; do
+  printf '#!/bin/sh\necho %s >>"%s"\nexec %s "$@"\n' "$t" "$SHIM/log" "$(command -v "$t")" >"$SHIM/$t"; chmod +x "$SHIM/$t"
+done
+MANY="$TMPROOT/many"
+for i in $(seq 1 20); do skill "$MANY" "s$i" '{}'; done
+: >"$SHIM/log"; PATH="$SHIM:$PATH" run "$MANY"; expect_rc "20 good skills pass" 0
+n="$(wc -l <"$SHIM/log" | tr -d ' ')"
+if [ "$n" -ge 20 ] && [ "$n" -le 130 ]; then ok "20 skills start $n processes"; else fail "20 skills start $n external processes, want 20 to 130"; fi
 echo "the real tree"
 run "$REPO" --skip-bins; expect_rc "every real skill has a sidecar and a Result block" 0
 
