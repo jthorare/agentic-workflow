@@ -21,7 +21,8 @@
 #
 # The home is SLACK_FIXTURE_HOME (default ${TMPDIR:-/tmp}/aw-slack-fixture-<uid>). The guard runs first for every verb: its real path
 # must be strictly inside realpath(${TMPDIR:-/tmp}) or inside a proof folder, <AW_STATE_DIR or ~/.agentic-workflow>/<repo slug>/proof/…,
-# and contain no '..'. Its sindri/ folder must not be a link. Anything else exits 2, so the fixture never writes into the owner's real Sindri home.
+# and contain no '..'. sindri/ and what the fixture writes in it (secrets, the token file, the
+# marker, ledger.db and SQLite's files beside it) must not be links. Anything else exits 2, so the fixture never writes into the owner's real Sindri home.
 # Environment: AW_SLACK_FAKE (the host's command line, split on spaces; default: a dotnet build of tests/Aw.Connectors.Testing.Server
 # into <home>/bin, through the heavy wrapper (AW_HEAVY, default ~/.agentic-workflow/bin-r1b/heavy) when it exists, run as
 # dotnet <home>/bin/Aw.Connectors.Testing.Server.dll). Needs sqlite3 or python3 for the connection row, and dotnet without AW_SLACK_FAKE.
@@ -65,7 +66,14 @@ guard() {
   resolved="$(real "$ancestor")$rest"
   temp="$(real "${TMPDIR:-/tmp}")" || die "$msg"
   SINDRI_HOME="$HOME_DIR/sindri"
-  [ ! -L "$SINDRI_HOME" ] || die "$SINDRI_HOME is a link; the fixture writes and removes only in a real folder"
+  local p shown
+  for p in "$SINDRI_HOME" "$SINDRI_HOME/secrets" "$(secret_file)" "$(secret_file).tmp" "$SINDRI_HOME/$MARKER" \
+    "$SINDRI_HOME/ledger.db" "$SINDRI_HOME/ledger.db-wal" "$SINDRI_HOME/ledger.db-shm"; do
+    [ -L "$p" ] || continue
+    shown="$p"
+    case "$p" in "$HOME"/*) shown="~${p#"$HOME"}" ;; esac
+    die "$shown is a link; the fixture writes and removes only real files"
+  done
   case "$resolved/" in
     "$temp"/?*) return 0 ;;
   esac
@@ -119,7 +127,7 @@ stop_host() {
     for i in $(seq 1 50); do host_alive || break; sleep 0.1; done
     host_alive && kill -9 "$pid" 2>/dev/null || true
   elif pid="$(host_pid)" && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-    echo "slack-fixture: left process $pid alone: it is not the host that 'up' started" >&2
+    echo "slack-fixture: left process $pid alone: no recorded start time matches it, so it may not be the host" >&2
   fi
   rm -f "$HOME_DIR/fake.pid" "$HOME_DIR/fake.started" "$HOME_DIR/fake.url"
 }
@@ -131,6 +139,7 @@ start_host() { # <port> [host arguments…]
   nohup "${HOST_CMD[@]}" --port "$port" "$@" </dev/null >"$HOME_DIR/fake.log" 2>&1 &
   echo "$!" >"$HOME_DIR/fake.pid"
   started_at "$!" >"$HOME_DIR/fake.started" || true
+  [ -s "$HOME_DIR/fake.started" ] || { kill "$!" 2>/dev/null || true; rm -f "$HOME_DIR/fake.pid" "$HOME_DIR/fake.started"; die "ps gave no start time"; }
   for i in $(seq 1 600); do
     url="$(sed -n 's/^listening \(http:\/\/127\.0\.0\.1:[0-9][0-9]*\/\)$/\1/p' "$HOME_DIR/fake.log" | head -1)"
     [ -n "$url" ] && break
@@ -224,6 +233,7 @@ case "$verb" in
       esac
     done
     guard; mkdir -p "$HOME_DIR"; ensure_bin
+    guard # again: a build takes minutes
     stop_host
     start_host "$port" ${SCRIPTED[@]+"${SCRIPTED[@]}"}
     url="$(cat "$HOME_DIR/fake.url")"
