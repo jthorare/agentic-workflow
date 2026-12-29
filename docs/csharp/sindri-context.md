@@ -283,6 +283,11 @@ sample's date) returns for the dates from its own creation to its successor's, a
 eval cache and report expiry), so a version replaced inside the window may still be read. No migration: `map_version.created`
 is enough. `CheckRetention` counts the same set.
 
+**Deleting.** One version of a large map is hundreds of thousands of rows. The store first sets it to `building` with
+`key_version` -1, so no read lists it. Then it deletes the rows 5,000 at a time with a pause, so other writers wait less than
+a few seconds. A stopped run leaves only such a hidden version, and the next run finishes it. The run also stops when the
+write-ahead log passes 1 GB. A backtest picks only versions the purge keeps.
+
 `GET /sindri/context/map/export` is the one query that writes: a file under `exports/` (owner-only, purged after 14
 days), never the store or the ledger. It is a query because the API spec lists it as one, and it changes no state a
 command or event describes; a later file-writing route should not take it as a precedent without the same reasons.

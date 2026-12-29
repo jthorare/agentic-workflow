@@ -93,7 +93,7 @@ public sealed class GraphStoreFailureTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
-    public async Task Delete_commits_each_version_in_its_own_transaction()
+    public async Task A_deletion_that_fails_keeps_the_versions_before_it_gone_and_finishes_the_failed_one_later()
     {
         var store = new SqliteGraphStore(_database, _settings);
         var v1 = (await store.SaveCurrent(SampleMap.Build(" (1)"), SampleMap.At, Ct)).Value;
@@ -106,7 +106,11 @@ public sealed class GraphStoreFailureTests : IDisposable
 
         Assert.Equal("SND-CONTEXT-004", deleted.Error.Code);
         var remaining = (await store.Versions(Ct)).Value.Select(static v => v.Number).Order().ToList();
-        Assert.Equal([v2.Number, v3.Number], remaining);
+        Assert.Equal([v3.Number], remaining);   // the second one left every read before its rows went
+        Assert.Equal(1L, await Count("SELECT count(*) FROM map_version WHERE status = 'building'"));
+        await Execute("DROP TRIGGER refuse_second_delete");
+        Assert.Equal(1, (await store.Delete([], Ct)).Value);
+        Assert.Equal(0L, await Count("SELECT count(*) FROM map_version WHERE status = 'building'"));
     }
 
     [Fact, Trait("Lane", "integration")]
