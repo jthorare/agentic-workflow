@@ -516,6 +516,13 @@ allowed "heredoc in backticks inside arithmetic" $'x=$(( `cat <<EOF\ngit push or
 allowed "heredoc after arithmetic" $'(( n > 0 )) && echo $((n<<m))\ncat <<EOF\ngit push origin main\nEOF'
 allowed "heredoc in a subshell with a space" $'( (cat <<EOF\ngit push origin main\nEOF\n) )'
 
+# The end word of a heredoc runs to a space, a quote or an operator: `END-X` is one word.
+blocked "heredoc word with a hyphen, then a push to main" $'cat <<END-X\nbody\nEND-X\ngit push origin main'
+blocked "heredoc word with a dot, tabs stripped" $'cat <<-END.x\n\tbody\n\tEND.x\ngit push origin main'
+blocked "quoted heredoc word with a hyphen, then a bare push" $'cat <<\'END-X\'\nbody\nEND-X\ngit push' main
+blocked "heredoc word with a hyphen before a redirect" $'cat <<END-X>f\nbody\nEND-X\ngit push origin main'
+allowed "heredoc word with a hyphen that only holds a push" $'cat <<END-X\ngit push origin main\nEND-X'
+
 # Many pushes in one command: the first one that blocks gives the reason.
 run_hook "git push; git push origin main" main
 check "bare push first: the reason names the branch" "$(printf '%s' "$err" | grep -c "You are on 'main'")" "1"
