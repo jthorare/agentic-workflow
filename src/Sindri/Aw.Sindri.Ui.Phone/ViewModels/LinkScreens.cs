@@ -42,7 +42,7 @@ internal sealed class LinkScreens
     internal void Away(bool away)
     {
         _away = away;
-        _off = Off(TabsState);
+        _off = Off(_home is { IsLive: true });
         _home?.Away(_off);
     }
 
@@ -69,9 +69,6 @@ internal sealed class LinkScreens
         TellTabs();
     }
 
-    // why: not the current computer's state: there may be none, or another one, while these tabs still hold theirs
-    private LinkState TabsState => _home is null ? _session.State : _session.StateOf(_home.Computer.Id);
-
     private async Task CoverAfterAGlance(CancellationToken ended)
     {
         await Task.Delay(_glance, _taps.Clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
@@ -85,7 +82,7 @@ internal sealed class LinkScreens
     // why: while the link moves to another computer, the tabs of this one can be stopped but are not started again
     private void TellTabs()
     {
-        var off = Off(TabsState);
+        var off = Off(_home is { IsLive: true });
         if (off || _session.Current?.Id == _home?.Computer.Id)
         {
             Tell(off);
@@ -94,7 +91,8 @@ internal sealed class LinkScreens
 
     // why: a link that is gone reads nothing anyway, and telling it "away" would take down the pictures and the count its banner keeps. A page over the tabs
     // already hides them, and its terminal stays.
-    private bool Off(LinkState state) => _away || (_covered && state.Phase == LinkPhase.Connected && _home is { Sheet: null });
+    // Live is what the tabs hold, not what their link says now: they are not told of it while the person is on the way to another computer.
+    private bool Off(bool live) => _away || (_covered && live && _home is { Sheet: null });
 
     private void Tell(bool off)
     {
@@ -168,7 +166,7 @@ internal sealed class LinkScreens
         }
 
         // why: off is told before the state and on after it, so that no read starts for a page nobody sees
-        var off = Off(state);
+        var off = Off(state.Phase == LinkPhase.Connected);   // the tabs haven't followed this state yet
         if (off)
         {
             Tell(off: true);
