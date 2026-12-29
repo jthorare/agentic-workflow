@@ -31,7 +31,7 @@ sindri wf activate board-fill --revision 2
 ```
 
 - `sindri wf test` reads the real board (`board_list_cards` is read-only) and records the move as a "would have" row without moving any card.
-- Leaving `REPLACE_BOARD_ID` unedited fails with `BoardNotFound` instead of touching another board.
+- Leaving `REPLACE_BOARD_ID` unedited fails with `SND-BOARD-404` instead of touching another board.
 - Naming a column that does not exist on the board fails the step loudly instead of counting `0` on every tick.
 
 ## Guardrails

@@ -133,7 +133,7 @@ public sealed class BoardAutoFillTests
             new SetConfigOp(NodeId.From("busy"), "columns", new JsonArray("In Progress", "Drafts")),
             new SetConfigOp(NodeId.From("backlog"), "board", JsonValue.Create(rig.BoardId.Value)),
             new SetConfigOp(NodeId.From("room"), "when", JsonValue.Create("busy.count < 2 and exists(backlog.firstCardId)")),
-            new SetConfigOp(NodeId.From("move"), "column", JsonValue.Create("In Progress")),
+            new SetConfigOp(NodeId.From("move"), "column", JsonValue.Create("To Do")),
         ], validator);
         Assert.True(edited.IsSuccess, edited.IsError ? edited.Error.ToString() : null);
         Assert.True(validator.Validate(edited.Value, GraphMode.Activate).Passed);
@@ -150,7 +150,7 @@ public sealed class BoardAutoFillTests
         Assert.True(raised.IsSuccess);
         var withRoom = await rig.Walk(raised.Value);
         Assert.True(withRoom["room"]!["result"]!.GetValue<bool>());
-        Assert.Equal(new BoardCardToMove(waiting, "In Progress"), Assert.Single(rig.Port.Moves));
+        Assert.Equal(new BoardCardToMove(waiting, "To Do"), Assert.Single(rig.Port.Moves));
     }
 
     private static GraphSpec TemplateSpec()
