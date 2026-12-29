@@ -16,6 +16,7 @@ namespace Aw.Sindri.Ui.Tests.Context;
 public sealed class SymbolsReasonRoomTests
 {
     private const string GraphOff = "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
+    private static readonly string[] _files = ["pinned.py", "tab_manager.py"];
 
     [Fact]
     public async Task Graph_off_with_no_rows_keeps_the_heading_short_and_says_why_under_the_table()
@@ -94,6 +95,8 @@ public sealed class SymbolsReasonRoomTests
         var clipboard = new FakeClipboard();
         var clock = new FakeTimeProvider(A.Noon);
         var body = GoldenFiles.Node("context-filemap", "src-tabs");
+        // The golden's files are all TypeScript, which the index parses itself: the graph sentence needs files of another language.
+        body["entries"] = new JsonArray([.. _files.Select(static n => JsonNode.Parse($$"""{"name":"{{n}}","path":"src/tabs/{{n}}","type":"file","status":"unmapped","files":1,"features":[],"intent":null}"""))]);
         body["symbols"] = JsonNode.Parse(symbols);
         var api = new FakeSindriApi { FileMapAnswer = new RouteAnswer(HttpStatusCode.OK, body.ToJsonString()) };
         var map = new FileMapViewModel(new ContextPorts(api, () => new Uri("http://127.0.0.1:1/"), clipboard, clock, new CatalogViewModel(clipboard, clock), _ => { }));

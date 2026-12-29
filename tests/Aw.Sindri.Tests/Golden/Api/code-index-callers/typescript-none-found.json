@@ -13,7 +13,7 @@
   },
   "subject": "demo:src/tabs.ts#go",
   "coverage": "partial",
-  "note": "none found (coverage partial: JSX tags and calls skipping arguments may be missed)",
+  "note": "none found (coverage partial: some TypeScript and JavaScript calls are missed, such as JSX tags and generic calls)",
   "edges": [],
   "unresolvedCount": 0,
   "truncated": false
