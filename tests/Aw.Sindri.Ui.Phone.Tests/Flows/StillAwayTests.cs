@@ -26,7 +26,39 @@ public sealed class StillAwayTests
         await _rig.Until(() => home.OffersRetry, clock: true);
 
         Assert.InRange((_rig.Clock.GetUtcNow() - from).TotalSeconds, 19, 30);
-        Assert.Equal((Why, "Try again", PhoneTone.Warning), (home.Banner, home.RetryLabel, home.BannerTone));
+        Assert.StartsWith(Why, home.Banner, StringComparison.Ordinal);
+        Assert.Equal(("Try again", PhoneTone.Warning), (home.RetryLabel, home.BannerTone));
+    });
+
+    [Fact]
+    public void A_computer_that_stays_away_is_still_tried_after_many_tries() => Flow(async home =>
+    {
+        _ = await Lose(home);
+        var opens = _rig.Transport.Opens;
+
+        await _rig.Until(() => _rig.Transport.Opens >= opens + LinkRules.ReconnectTries + 2, clock: true);
+
+        Assert.False(home.CanRetry);
+        Assert.StartsWith(Why, home.Banner, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void The_banner_counts_down_to_the_next_try() => Frame(network: true, async (home, clock) =>
+    {
+        home.Follow(LinkState.Reconnecting(6, detail: null, LinkFailure.Unreachable) with { NextTry = clock.GetUtcNow() + TimeSpan.FromSeconds(30) });
+        Assert.Equal(Plain, home.Banner);
+
+        var redrawn = false;
+        home.PropertyChanged += (_, e) => redrawn |= string.Equals(e.PropertyName, nameof(HomeViewModel.Banner), StringComparison.Ordinal);
+        (int Seconds, string Words)[] steps = [(20, "Next try in 10 s"), (1, "Next try in 9 s"), (9, "Trying now")];
+        foreach (var (seconds, words) in steps)
+        {
+            redrawn = false;
+            clock.Advance(TimeSpan.FromSeconds(seconds));
+            await Task.Yield();
+            await Task.Yield();
+            Assert.Equal((true, $"{Why}. {words}"), (redrawn, home.Banner));
+        }
     });
 
     [Fact]
@@ -35,10 +67,10 @@ public sealed class StillAwayTests
         _ = await Lose(home);
         await _rig.Until(() => home.OffersRetry, clock: true);
 
-        // why: the banner follows the link's next state only once a try has ended
-        var ended = false;
-        home.PropertyChanged += (_, e) => ended |= string.Equals(e.PropertyName, nameof(HomeViewModel.Banner), StringComparison.Ordinal);
-        await _rig.Until(() => ended, clock: true);
+        // why: the next countdown after a dial is the start of a long pause
+        var before = _rig.Transport.Opens;
+        await _rig.Until(() => _rig.Transport.Opens > before, clock: true);
+        await _rig.Until(() => home.Banner!.Contains("Next try in", StringComparison.Ordinal), clock: true);
 
         // why: a dial waits out the gap after the last one, and the pause it is in by now is far longer
         _rig.Clock.Advance(LinkRules.DialGap);
@@ -56,7 +88,7 @@ public sealed class StillAwayTests
         var dialling = _rig.Gate.Reached(FakeStep.Open);
         _ = await Lose(home);
         await _rig.Until(() => dialling.IsCompleted && home.OffersRetry, clock: true);
-        Assert.Equal(("Reconnecting to studio-mac: no answer yet", "Try again", false), (home.Banner, home.RetryLabel, home.IsTrying));
+        Assert.Equal(("Reconnecting to studio-mac: no answer yet. Trying now", "Try again", false), (home.Banner, home.RetryLabel, home.IsTrying));
         var opens = _rig.Transport.Opens;
 
         var tapped = home.Retry.Run();
@@ -79,7 +111,11 @@ public sealed class StillAwayTests
         home.PropertyChanged += (_, _) => shown.Add((home.Banner, home.OffersRetry));
         var opens = _rig.Transport.Opens;
         await _rig.Until(() => _rig.Transport.Opens >= opens + 3, clock: true);
-        Assert.All(shown, static s => Assert.Equal((Why, true), s));
+        Assert.All(shown, static s =>
+        {
+            Assert.StartsWith(Why, s.Item1, StringComparison.Ordinal);
+            Assert.True(s.Item2);
+        });
 
         _rig.Machine.Reachable = true;
         await _rig.Until(() => home.IsLive, clock: true);
@@ -181,14 +217,18 @@ public sealed class StillAwayTests
 
     // why: what a try met can be the ssh library's own sentence, which may name an address
     [Fact]
-    public void A_link_that_gave_up_says_it_in_the_phone_s_words() => Flow(async home =>
+    public void A_link_that_gave_up_says_it_in_the_phone_s_words()
     {
-        _ = await Lose(home);
+        _rig.KeepTrying = false;   // why: the app's own link gives up only when the phone can't use its key
+        Flow(async home =>
+        {
+            _ = await Lose(home);
 
-        await _rig.Until(() => home.CanRetry, clock: true);
+            await _rig.Until(() => home.CanRetry, clock: true);
 
-        Assert.Equal(("Lost the connection: asleep or off", "Retry", true), (home.Banner, home.RetryLabel, home.OffersRetry));
-    });
+            Assert.Equal(("Lost the connection: asleep or off", "Retry", true), (home.Banner, home.RetryLabel, home.OffersRetry));
+        });
+    }
 
     // why: at the unlock the computer's ssh server may not be up yet (issue 6310)
     [Fact]

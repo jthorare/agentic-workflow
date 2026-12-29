@@ -127,3 +127,5 @@ Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.get -> System.Net.Http.HttpMessageHandler?
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.init -> void
 const Aw.Sindri.Ui.Phone.Platform.IAppLock.Passcode = "passcode" -> string!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.KeepTrying.get -> bool
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.KeepTrying.init -> void
