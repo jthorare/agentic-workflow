@@ -77,6 +77,8 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
         {
             Skills = p.Skills,
             MaxAutoEntries = p.MaxAutoEntries,
+            Guidance = p.Guidance,
+            Workflows = p.Workflows,
         };
         return await rows.Put(ViewNames.BoardBindings, p.Id.Value, row, cancellationToken).ConfigureAwait(false);
     }

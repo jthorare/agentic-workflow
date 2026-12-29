@@ -66,7 +66,7 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
     public Action WaitForEachDraw()
     {
         var drawn = new SemaphoreSlim(0);
-        AfterMessage = message => message.Kind == TerminalServerKind.Frame ? drawn.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken) : Task.CompletedTask;
+        AfterMessage = message => message.Kind == TerminalServerKind.Frame ? drawn.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken) : Task.CompletedTask;
         return () => drawn.Release();
     }
 

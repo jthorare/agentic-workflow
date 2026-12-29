@@ -15,4 +15,14 @@ internal sealed record SaveBoardBindingRequest(
     string? OutcomeDestination = null,
     string? Id = null,
     IReadOnlyList<BoardColumnSkill>? Skills = null,
-    int? MaxAutoEntries = null) : ICommand<BoardBindingResponse>;
+    int? MaxAutoEntries = null) : ICommand<BoardBindingResponse>
+{
+    /// <summary>A person's words for the agent of a card in the column: null leaves them as they are, an empty text clears them.</summary>
+    public string? Guidance { get; init; }
+
+    /// <summary>The slugs of the workflows the column offers its agent: null leaves the list as it is, an empty one clears it.</summary>
+    public IReadOnlyList<string>? Workflows { get; init; }
+
+    /// <summary>Whether this saves the column's own rule and no workflow binding.</summary>
+    internal bool IsColumnRule => Skills is not null || Guidance is not null || Workflows is not null;
+}

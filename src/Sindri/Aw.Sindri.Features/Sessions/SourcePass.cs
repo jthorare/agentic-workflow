@@ -194,6 +194,13 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         }
     }
 
+    /// <summary>Counts a source as late in this pass although its read returned in time: the answer was that it is too slow.</summary>
+    internal void Overran(string name)
+    {
+        _ = _late.Add(name);
+        Note(name, SourceOutcome.TimedOut);
+    }
+
     /// <summary>
     /// Counts this pass for the sources that ran. A source late again adds one to its run; from <see cref="SessionProblems.LateAfter"/> in a row its late row becomes a
     /// health problem that says since when (#4649). A source that answered (or failed, which is a health problem already) and was not late starts its count again.

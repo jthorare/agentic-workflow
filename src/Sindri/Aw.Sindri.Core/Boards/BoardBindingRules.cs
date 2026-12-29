@@ -69,12 +69,7 @@ public static class BoardBindingRules
     /// <param name="transition">The card transition or explicit action.</param>
     /// <param name="workflowState">The live workflow record and active spec hash.</param>
     /// <returns>The dispatch decision.</returns>
-    public static BoardBindingDecision Evaluate(
-        BoardBindingRow binding,
-        BoardCardRow card,
-        BoardRow board,
-        BoardBindingTransition transition,
-        BoardBindingWorkflowState workflowState)
+    public static BoardBindingDecision Evaluate(BoardBindingRow binding, BoardCardRow card, BoardRow board, BoardBindingTransition transition, BoardBindingWorkflowState workflowState)
     {
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(card);
@@ -247,6 +242,20 @@ public static class BoardBindingRules
         return binding.Repo is not null && !string.Equals(binding.Repo, board.Repo, StringComparison.OrdinalIgnoreCase)
             ? new(ShouldDispatch: false, SindriErrors.BoardBindingStale.Code, $"Pinned repo '{binding.Repo}' does not match board repo '{board.Repo}'.")
             : null;
+    }
+
+    /// <summary>Whether <paramref name="rule"/> is a column's own rule, is on, and holds for a card that stands in its column.</summary>
+    /// <param name="rule">The rule.</param>
+    /// <param name="card">The card.</param>
+    /// <returns>True when it does.</returns>
+    public static bool HoldsFor(BoardBindingRow rule, BoardCardRow card)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        ArgumentNullException.ThrowIfNull(card);
+        return rule is { Skills: not null, Paused: false, Disabled: false }
+            && string.Equals(rule.Event, EventEnter, StringComparison.Ordinal)
+            && string.Equals(rule.Column, card.Column, StringComparison.OrdinalIgnoreCase)
+            && (rule.Filter is not { } filter || MatchesFilter(filter, card));
     }
 
     private static bool MatchesFilter(BoardBindingFilter filter, BoardCardRow card) =>

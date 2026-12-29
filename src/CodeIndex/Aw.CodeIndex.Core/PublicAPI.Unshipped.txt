@@ -893,7 +893,6 @@ Aw.CodeIndex.Core.Ports.IIndexBuild
 Aw.CodeIndex.Core.Ports.IIndexBuild.AddEdges(System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EdgeRecord!>! edges, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.CodeIndex.Core.Ports.IIndexBuild.ClearEdges(Aw.CodeIndex.Core.Model.EdgeBasis basis, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.CodeIndex.Core.Ports.IIndexBuild.CountEmbeddings(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EmbeddingProgress!>!>
-Aw.CodeIndex.Core.Ports.IIndexBuild.EmbedCandidates(int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EmbedCandidate!>!>!>
 Aw.CodeIndex.Core.Ports.IIndexBuild.Incremental.get -> bool
 Aw.CodeIndex.Core.Ports.IIndexBuild.Previous.get -> Aw.CodeIndex.Core.Model.IndexHeader?
 Aw.CodeIndex.Core.Ports.IIndexBuild.Publish(Aw.CodeIndex.Core.Model.IndexMeta! meta, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.IndexHeader!>!>
@@ -1040,7 +1039,6 @@ const Aw.CodeIndex.Core.CodeIndexRules.MaxAmbiguousEdges = 64 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MaxClones = 1000 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MaxCallSitesPerFile = 500000 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MaxEdgesPerLevel = 1000 -> int
-const Aw.CodeIndex.Core.CodeIndexRules.MaxEmbeddedPerBuild = 4096 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MaxQuarantined = 100 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.DefaultSymbolHits = 200 -> int
 const Aw.CodeIndex.Core.CodeIndexRules.MaxSymbolsPerFile = 100000 -> int
@@ -1467,7 +1465,6 @@ static readonly Aw.CodeIndex.Core.CodeIndexErrors.IndexBusy -> Aw.Kernel.ErrorDe
 static readonly Aw.CodeIndex.Core.CodeIndexRules.IndexLockWait -> System.TimeSpan
 Aw.CodeIndex.Core.Embedding.EmbeddingsLayer
 Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.EmbeddingsLayer(Aw.CodeIndex.Core.Ports.IEmbedder! embedder, System.TimeProvider! clock) -> void
-Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.Run(Aw.CodeIndex.Core.Ports.IIndexBuild! build, Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings, System.IProgress<string!>! progress, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EmbeddingProgress!>!>
 Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.Record(Aw.CodeIndex.Core.Ports.IIndexBuild! build, Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EmbeddingProgress!>!>
 Aw.CodeIndex.Core.Facade.EmbedReport
 Aw.CodeIndex.Core.Facade.EmbedReport.<Clone>$() -> Aw.CodeIndex.Core.Facade.EmbedReport!
@@ -1760,6 +1757,69 @@ override Aw.CodeIndex.Core.Model.EdgeSync.ToString() -> string!
 static Aw.CodeIndex.Core.Model.EdgeSync.operator !=(Aw.CodeIndex.Core.Model.EdgeSync? left, Aw.CodeIndex.Core.Model.EdgeSync? right) -> bool
 static Aw.CodeIndex.Core.Model.EdgeSync.operator ==(Aw.CodeIndex.Core.Model.EdgeSync? left, Aw.CodeIndex.Core.Model.EdgeSync? right) -> bool
 static readonly Aw.CodeIndex.Core.CodeIndexErrors.IndexOff -> Aw.Kernel.ErrorDefinition!
+Aw.CodeIndex.Core.Embedding.EmbedPage
+Aw.CodeIndex.Core.Embedding.EmbedPage.<Clone>$() -> Aw.CodeIndex.Core.Embedding.EmbedPage!
+Aw.CodeIndex.Core.Embedding.EmbedPage.Before.get -> Aw.CodeIndex.Core.Model.EmbeddingProgress!
+Aw.CodeIndex.Core.Embedding.EmbedPage.Before.init -> void
+Aw.CodeIndex.Core.Embedding.EmbedPage.Candidates.get -> System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EmbedCandidate!>!
+Aw.CodeIndex.Core.Embedding.EmbedPage.Candidates.init -> void
+Aw.CodeIndex.Core.Embedding.EmbedPage.Deconstruct(out Aw.CodeIndex.Core.Model.EmbeddingsSettings! Settings, out Aw.CodeIndex.Core.Ports.IVectorStage! Stage, out System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EmbedCandidate!>! Candidates, out Aw.CodeIndex.Core.Model.EmbeddingProgress! Before, out System.IProgress<string!>! Progress) -> void
+Aw.CodeIndex.Core.Embedding.EmbedPage.EmbedPage(Aw.CodeIndex.Core.Model.EmbeddingsSettings! Settings, Aw.CodeIndex.Core.Ports.IVectorStage! Stage, System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EmbedCandidate!>! Candidates, Aw.CodeIndex.Core.Model.EmbeddingProgress! Before, System.IProgress<string!>! Progress) -> void
+Aw.CodeIndex.Core.Embedding.EmbedPage.Equals(Aw.CodeIndex.Core.Embedding.EmbedPage? other) -> bool
+Aw.CodeIndex.Core.Embedding.EmbedPage.Progress.get -> System.IProgress<string!>!
+Aw.CodeIndex.Core.Embedding.EmbedPage.Progress.init -> void
+Aw.CodeIndex.Core.Embedding.EmbedPage.Settings.get -> Aw.CodeIndex.Core.Model.EmbeddingsSettings!
+Aw.CodeIndex.Core.Embedding.EmbedPage.Settings.init -> void
+Aw.CodeIndex.Core.Embedding.EmbedPage.Stage.get -> Aw.CodeIndex.Core.Ports.IVectorStage!
+Aw.CodeIndex.Core.Embedding.EmbedPage.Stage.init -> void
+Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.Make(Aw.CodeIndex.Core.Embedding.EmbedPage! page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Embedding.ModelAnswer!>!>
+Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.Probe(Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Embedding.ModelAnswer!>!>
+Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.Write(Aw.CodeIndex.Core.Ports.IIndexBuild! build, Aw.CodeIndex.Core.Ports.IVectorStage! stage, Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings, Aw.CodeIndex.Core.Embedding.ModelAnswer! answer, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EmbeddingProgress!>!>
+Aw.CodeIndex.Core.Embedding.ModelAnswer
+Aw.CodeIndex.Core.Embedding.ModelAnswer.<Clone>$() -> Aw.CodeIndex.Core.Embedding.ModelAnswer!
+Aw.CodeIndex.Core.Embedding.ModelAnswer.Deconstruct(out Aw.Kernel.Error? Failure) -> void
+Aw.CodeIndex.Core.Embedding.ModelAnswer.Equals(Aw.CodeIndex.Core.Embedding.ModelAnswer? other) -> bool
+Aw.CodeIndex.Core.Embedding.ModelAnswer.Failure.get -> Aw.Kernel.Error?
+Aw.CodeIndex.Core.Embedding.ModelAnswer.Failure.init -> void
+Aw.CodeIndex.Core.Embedding.ModelAnswer.ModelAnswer(Aw.Kernel.Error? Failure) -> void
+Aw.CodeIndex.Core.Model.StagedVector
+Aw.CodeIndex.Core.Model.StagedVector.<Clone>$() -> Aw.CodeIndex.Core.Model.StagedVector!
+Aw.CodeIndex.Core.Model.StagedVector.Deconstruct(out string! TextHash, out string! Model, out System.ReadOnlyMemory<float> Vector) -> void
+Aw.CodeIndex.Core.Model.StagedVector.Equals(Aw.CodeIndex.Core.Model.StagedVector? other) -> bool
+Aw.CodeIndex.Core.Model.StagedVector.Model.get -> string!
+Aw.CodeIndex.Core.Model.StagedVector.Model.init -> void
+Aw.CodeIndex.Core.Model.StagedVector.StagedVector(string! TextHash, string! Model, System.ReadOnlyMemory<float> Vector) -> void
+Aw.CodeIndex.Core.Model.StagedVector.TextHash.get -> string!
+Aw.CodeIndex.Core.Model.StagedVector.TextHash.init -> void
+Aw.CodeIndex.Core.Model.StagedVector.Vector.get -> System.ReadOnlyMemory<float>
+Aw.CodeIndex.Core.Model.StagedVector.Vector.init -> void
+Aw.CodeIndex.Core.Ports.IIndexBuild.EmbedCandidates(Aw.CodeIndex.Core.Values.SymbolRef? after, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EmbedCandidate!>!>!>
+Aw.CodeIndex.Core.Ports.IIndexReader.CountEmbeddings(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Model.EmbeddingProgress!>!>
+Aw.CodeIndex.Core.Ports.IIndexReader.EmbedCandidates(Aw.CodeIndex.Core.Values.SymbolRef? after, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.EmbedCandidate!>!>!>
+Aw.CodeIndex.Core.Ports.IIndexStore.OpenVectorStage(Aw.CodeIndex.Core.Values.RepoName repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.CodeIndex.Core.Ports.IVectorStage!>!>
+Aw.CodeIndex.Core.Ports.IVectorStage
+Aw.CodeIndex.Core.Ports.IVectorStage.Add(System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.StagedVector!>! vectors, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.CodeIndex.Core.Ports.IVectorStage.Clear(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.CodeIndex.Core.Ports.IVectorStage.Find(string! model, System.Collections.Generic.IReadOnlyList<string!>! hashes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, System.ReadOnlyMemory<float>>!>!>
+const Aw.CodeIndex.Core.CodeIndexRules.EmbedPageSize = 4096 -> int
+override Aw.CodeIndex.Core.Embedding.EmbedPage.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Embedding.EmbedPage.GetHashCode() -> int
+override Aw.CodeIndex.Core.Embedding.EmbedPage.ToString() -> string!
+override Aw.CodeIndex.Core.Embedding.ModelAnswer.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Embedding.ModelAnswer.GetHashCode() -> int
+override Aw.CodeIndex.Core.Embedding.ModelAnswer.ToString() -> string!
+override Aw.CodeIndex.Core.Model.StagedVector.Equals(object? obj) -> bool
+override Aw.CodeIndex.Core.Model.StagedVector.GetHashCode() -> int
+override Aw.CodeIndex.Core.Model.StagedVector.ToString() -> string!
+static Aw.CodeIndex.Core.Embedding.EmbedPage.operator !=(Aw.CodeIndex.Core.Embedding.EmbedPage? left, Aw.CodeIndex.Core.Embedding.EmbedPage? right) -> bool
+static Aw.CodeIndex.Core.Embedding.EmbedPage.operator ==(Aw.CodeIndex.Core.Embedding.EmbedPage? left, Aw.CodeIndex.Core.Embedding.EmbedPage? right) -> bool
+static Aw.CodeIndex.Core.Embedding.EmbedText.HashOf(string! text) -> string!
+static Aw.CodeIndex.Core.Embedding.ModelAnswer.Fine.get -> Aw.CodeIndex.Core.Embedding.ModelAnswer!
+static Aw.CodeIndex.Core.Embedding.ModelAnswer.operator !=(Aw.CodeIndex.Core.Embedding.ModelAnswer? left, Aw.CodeIndex.Core.Embedding.ModelAnswer? right) -> bool
+static Aw.CodeIndex.Core.Embedding.ModelAnswer.operator ==(Aw.CodeIndex.Core.Embedding.ModelAnswer? left, Aw.CodeIndex.Core.Embedding.ModelAnswer? right) -> bool
+static Aw.CodeIndex.Core.Model.StagedVector.operator !=(Aw.CodeIndex.Core.Model.StagedVector? left, Aw.CodeIndex.Core.Model.StagedVector? right) -> bool
+static Aw.CodeIndex.Core.Model.StagedVector.operator ==(Aw.CodeIndex.Core.Model.StagedVector? left, Aw.CodeIndex.Core.Model.StagedVector? right) -> bool
+static readonly Aw.CodeIndex.Core.CodeIndexRules.EmbedPublishInterval -> System.TimeSpan
 Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.NeedsBuild(System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.LayerRecord!>! layers, Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings) -> bool
 Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.StampWithModel(string! stamp, Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings) -> string!
 Aw.CodeIndex.Core.Ports.IEmbedder.IdentityFor(Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings) -> string!

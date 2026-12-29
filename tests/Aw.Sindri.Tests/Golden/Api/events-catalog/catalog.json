@@ -162,6 +162,13 @@
       ]
     },
     {
+      "type": "board.column.brief.sent",
+      "keyShape": "board.column.brief.sent:<card>:<entry>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.column.reported",
       "keyShape": "board.column.reported:<card>:<entry>:<position>",
       "invalidates": [

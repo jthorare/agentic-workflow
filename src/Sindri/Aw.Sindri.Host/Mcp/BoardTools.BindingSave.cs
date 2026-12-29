@@ -37,6 +37,12 @@ internal static partial class BoardTools
                     },
                 },
             },
+            ["workflows"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["description"] = "Slugs of active workflows the column offers its card's agent, 20 at most; for a column's own rule, so without 'workflow'. Left out, the list stays; empty, it is cleared. The column's guidance is written by a person only.",
+                ["items"] = new JsonObject { ["type"] = "string" },
+            },
             ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
             ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"),
             ["maxAutoEntries"] = Limit(),
@@ -77,6 +83,19 @@ internal static partial class BoardTools
         }
 
         return skills;
+    }
+
+    private static Result<IReadOnlyList<string>?> ReadOffered(IDictionary<string, JsonElement>? arguments)
+    {
+        if (arguments is null || !arguments.TryGetValue("workflows", out var list) || list.ValueKind == JsonValueKind.Null)
+        {
+            return Kernel.Results.Success<IReadOnlyList<string>?>(value: null);
+        }
+
+        // why: a String kind always has a string
+        return list.ValueKind == JsonValueKind.Array && list.EnumerateArray().All(static w => w.ValueKind == JsonValueKind.String)
+            ? Kernel.Results.Success<IReadOnlyList<string>?>([.. list.EnumerateArray().Select(static w => w.GetString()!)])
+            : ContextErrors.McpArgumentsInvalid.With($"{BindingSave} needs 'workflows', a list of workflow slugs such as [\"bug-to-pr\"]");
     }
 
     private static BoardColumnSkill? ReadColumnSkill(JsonElement item)

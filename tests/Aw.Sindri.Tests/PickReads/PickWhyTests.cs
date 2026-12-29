@@ -22,6 +22,7 @@ public sealed class PickWhyTests
         { "constraint", "pin", "Only one model was allowed here (your pin)." },
         { "constraint", "floor", "Only one model was allowed here (the step's floor)." },
         { "constraint", "step", "The recipe names this step's model." },
+        { "constraint", "named", "The step names its model." },
         { "constraint", "challenger", "Only one model was allowed here (the challenger rule)." },
         { "constraint", "only-model", "Only one model was allowed here (the agent offers no other)." },
         { "rules", "no-api-key", "Jev isn't set up on this machine, " + Cheapest },
