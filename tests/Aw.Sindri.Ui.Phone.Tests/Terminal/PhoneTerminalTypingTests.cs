@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
@@ -28,7 +27,7 @@ public sealed partial class PhoneTerminalTypingTests
     private static readonly string[] _actions = ["Hide keyboard", "Fit to phone", "Esc", "Tab", "Ctrl", "Left", "Up", "Down", "Right", "Paste"];
     private readonly FakeTerminals _terminals = new();
 
-    private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
+    internal static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalTypingTests).Assembly)
         .Dispatch(
             async () =>
             {
@@ -39,7 +38,7 @@ public sealed partial class PhoneTerminalTypingTests
 
     private PhoneTerminal Open() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"));
 
-    private static string Screen(int rows) => """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, rows).Select(static i => $"\"line {i.ToString(CultureInfo.InvariantCulture)}\""))
+    internal static string Screen(int rows) => """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, rows).Select(static i => $"\"line {i.ToString(CultureInfo.InvariantCulture)}\""))
         + """],"cursor":{"x":0,"y":""" + (rows - 1).ToString(CultureInfo.InvariantCulture) + """},"w":80,"h":""" + rows.ToString(CultureInfo.InvariantCulture) + ""","inMode":0,"alt":0,"dead":0}""";
 
     private static Window Show(PhoneTerminal terminal, double width = 381, double height = 678)
@@ -66,7 +65,7 @@ public sealed partial class PhoneTerminalTypingTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static async Task<Window> Live(PhoneTerminal terminal, FakeTerminals.FakeLink link)
+    internal static async Task<Window> Live(PhoneTerminal terminal, FakeTerminals.FakeLink link)
     {
         var window = Show(terminal);
         link.Say(Screen(40));
@@ -365,33 +364,19 @@ public sealed partial class PhoneTerminalTypingTests
         window.Close();
     });
 
-    // Not a limit: it prints what the phone itself adds between a key and the echo on screen. The network and the computer come on top.
     [Fact]
-    public Task Key_to_screen_with_the_fake() => OnUi(async () =>
+    public Task The_echo_of_a_typed_key_reaches_the_screen() => OnUi(async () =>
     {
         var link = _terminals.Add();
         using var terminal = Open();
         var window = await Live(terminal, link);
         var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
-        var times = new List<double>();
-        for (var i = 0; i < 100; i++)
-        {
-            var (before, rows) = (pane.Bounds.Height, 41 + (i % 2));
-            var watch = Stopwatch.StartNew();
-            window.KeyTextInput("a");
-            link.Say(Screen(rows));
-            while (pane.Bounds.Height == before)
-            {
-                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), "no echo on screen");
-                Dispatcher.UIThread.RunJobs();
-                await Task.Yield();
-            }
+        var before = pane.Bounds.Height;
 
-            times.Add(watch.Elapsed.TotalMilliseconds);
-        }
+        window.KeyTextInput("a");
+        link.Say(Screen(41));
 
-        times.Sort();
-        TestContext.Current.TestOutputHelper!.WriteLine(string.Create(CultureInfo.InvariantCulture, $"key to screen, fake: p50 {times[50]:0.00} ms, p95 {times[95]:0.00} ms"));
+        await Until(() => pane.Bounds.Height != before);
         window.Close();
     });
 }
