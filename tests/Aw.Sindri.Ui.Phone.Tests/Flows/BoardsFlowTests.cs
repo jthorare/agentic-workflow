@@ -192,6 +192,21 @@ public sealed class BoardsFlowTests : IDisposable
 
         Assert.Equal("PRs left behind 2", _tab.LeftBehind!.Label);
         Assert.Null(_tab.SourceText);
+        Assert.Contains(_tab.Cards[0].Chips, static c => string.Equals(c.Text, Labels.BoardBucketCi, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task When_the_sync_starts_to_fail_the_open_list_closes_and_no_card_says_why_it_was_left()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar);
+        await _tab.Load();
+        await _tab.LeftBehind!.Open.Run();
+        _sindri.On("GET /sindri/boards/brd_1", Radar.Replace("\"leftBehind\":2", "\"leftBehind\":2,\"github\":{\"source\":\"github\",\"usable\":true,\"lastCode\":\"SND-X-001\"}", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        Assert.Contains(_tab.Columns, static c => c.IsOn);
+        Assert.Equal(["o/r#2", "checks fail", "o/r#3", "o/r#4"], _tab.Cards.SelectMany(static c => c.Chips).Select(static c => c.Text), StringComparer.Ordinal);
     }
 
     [Fact]
