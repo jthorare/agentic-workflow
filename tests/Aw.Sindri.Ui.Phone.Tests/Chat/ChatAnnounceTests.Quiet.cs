@@ -36,6 +36,11 @@ public sealed partial class ChatAnnounceTests
     [InlineData("## Summary", "Summary")]
     [InlineData("```csharp\nvar a = 1;\n```", "a piece of code")]
     [InlineData("```\nls\n```\nThat lists them. Then stop.", "That lists them.")]
+    [InlineData("```ls```\nThat lists them.", "That lists them.")]
+    [InlineData("See [the report](https://example.com/a.html). Then push.", "See the report.")]
+    [InlineData("Open http://localhost:5000/a. Then stop.", "Open a link.")]
+    [InlineData("https://example.com/x", "a link")]
+    [InlineData("**Done.** Next comes the push.", "Done.")]
     public Task The_first_real_sentence_is_said(string text, string said) => OnUi(() =>
     {
         var (window, chat) = Open();
@@ -44,6 +49,22 @@ public sealed partial class ChatAnnounceTests
         Read(1);
 
         Assert.Equal(["Mate says: " + said], _said);
+        Close(window, chat);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_blank_message_is_not_said() => OnUi(() =>
+    {
+        var (window, chat) = Open();
+
+        _talk.AddRange([Mate(2, string.Empty), Mate(3, " \n ")]);
+        Read(3);
+        Assert.Empty(_said);
+        _talk.AddRange([Mate(4, "Done."), Mate(5, "  ")]);
+        Read(3);
+
+        Assert.Equal(["Mate says: Done."], _said);
         Close(window, chat);
         return Task.CompletedTask;
     });

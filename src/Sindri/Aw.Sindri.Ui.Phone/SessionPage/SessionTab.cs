@@ -240,6 +240,12 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     private void Follow()
     {
         Chat.CanType = Takes;
+        // why: the terminal covers the chat, also while no link is there to read
+        if (!ShowsChat)
+        {
+            Chat.ForgetNews();
+        }
+
         // why: a chat that isn't there yet is still asked for, behind the terminal
         Chat.Shown(_on && _keepsTalk && (ShowsChat || !HasTalk));
         Stream();
