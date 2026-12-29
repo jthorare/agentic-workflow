@@ -31,6 +31,14 @@
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
   </PropertyGroup>
 
+  <!-- Disk space: an arm64 simulator build compiles every assembly ahead of time, through over 1 GB of assembly and object files that
+       each build writes again. A Debug one interprets instead (only the core library is still compiled). It is trimmed as before.
+       To compile all, to time something: AwSimulatorAot=true scripts/ios-sim.sh. A device build and Release are not touched. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' And '$(RuntimeIdentifier)' == 'iossimulator-arm64' And '$(AwSimulatorAot)' != 'true'">
+    <MtouchInterpreter>all</MtouchInterpreter>
+    <MtouchLink>SdkOnly</MtouchLink>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia.iOS" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
