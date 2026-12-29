@@ -29,6 +29,34 @@ internal static class SimilarSessions
             .Select(found => Row(found.wanted, found.Session!))];
     }
 
+    /// <summary>The live sessions the form itself started on any of <paramref name="refs"/>.</summary>
+    /// <param name="refs">What the text names.</param>
+    /// <param name="repo">The chosen profile repo.</param>
+    /// <param name="started">What the form started in this run.</param>
+    /// <param name="live">The live sessions.</param>
+    /// <returns>The rows.</returns>
+    internal static IEnumerable<SimilarSessionRow> FromHere(IReadOnlyList<TicketRef> refs, string repo, IReadOnlyList<StartedWork> started, IReadOnlyList<SessionRowView> live) =>
+        refs.SelectMany(wanted => started.Where(w => w.Refs.Any(r => Same(wanted, repo, r, w.Repo)))
+            .SelectMany(w => live.Where(s => string.Equals(s.Host.Session, w.Tmux, StringComparison.Ordinal)))
+            .Select(session => Row(wanted, session)));
+
+    // a bare number belongs to the profile repo it was typed for, so it is compared with an 'owner/name' by the name
+    private static bool Same(TicketRef wanted, string wantedRepo, TicketRef started, string startedRepo)
+    {
+        if (wanted.Key is not null || started.Key is not null)
+        {
+            return string.Equals(wanted.Key, started.Key, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var (a, b) = (wanted.Repo ?? wantedRepo, started.Repo ?? startedRepo);
+        if (!a.Contains('/', StringComparison.Ordinal) || !b.Contains('/', StringComparison.Ordinal))
+        {
+            (a, b) = (a[(a.LastIndexOf('/') + 1)..], b[(b.LastIndexOf('/') + 1)..]);
+        }
+
+        return wanted.Number == started.Number && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
     // The 'owner/name' the chosen profile repo is, which a bare number belongs to; null when it can't be told. As BoardSessionScope.MatchesRepo
     // does, the name counts; the app has no list of clones, so a repo's own board that lists the chosen repo's sessions stands in for it.
     private static string? OwnRepo(string repo, IReadOnlyList<ComposedBoardView> boards, List<WorkLink> linked, IReadOnlyList<SessionRowView> live)

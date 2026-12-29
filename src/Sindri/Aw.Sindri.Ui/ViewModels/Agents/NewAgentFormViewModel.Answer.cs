@@ -11,6 +11,9 @@ internal sealed partial class NewAgentFormViewModel
     {
         var started = new AgentStartedViewRef(view.Id, view.ActId);
         _lastStarted = started;
+        // the ticket says what the session is on; without one, the prompt does. 'sindri-' + actId is its tmux session's name
+        var work = Ticket.Trim();
+        Similar.Started(work.Length > 0 ? TicketWords(work) : Prompt, repo.Name, "sindri-" + view.ActId);
         Prompt = string.Empty;
         Ticket = string.Empty;
         ActId = _newActId();

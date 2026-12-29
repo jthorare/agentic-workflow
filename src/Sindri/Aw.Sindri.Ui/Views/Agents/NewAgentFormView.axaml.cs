@@ -51,7 +51,8 @@ internal sealed partial class NewAgentFormView : UserControl
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var key = e.Key == Key.Enter ? "Enter" : e.Key == Key.Escape ? "Escape" : null;
-        if (key is null || (key == "Enter" && !ctrl))
+        // Esc on an open Repo or Agent list is the list's: it closes, and the form stays
+        if (key is null || (key == "Enter" && !ctrl) || (key == "Escape" && ListOpen()))
         {
             return;
         }
@@ -59,6 +60,9 @@ internal sealed partial class NewAgentFormView : UserControl
         e.Handled = true;
         _ = form.Press(key, ctrl, shift, CancellationToken.None);
     }
+
+    private bool ListOpen() =>
+        this.FindControl<ComboBox>("NewAgentRepo")?.IsDropDownOpen == true || this.FindControl<ComboBox>("NewAgentAgent")?.IsDropDownOpen == true;
 
     private void OnStart(object? sender, RoutedEventArgs e) => Run(f => f.Start(background: false, CancellationToken.None));
 
