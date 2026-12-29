@@ -95,8 +95,8 @@ internal static partial class PhoneFixtures
         page.Show(
             refused: false,
             [
-                new(ComputerId.Create("studio-mac").Value, "studio-mac", "Apple gave this phone no address for notifications.", isOn: true, Nothing()),
-                new(ComputerId.Create("devbox").Value, "devbox", "It didn't get the address. Tried again at the next connect.", isOn: true, Nothing()),
+                new(ComputerId.Create("studio-mac").Value, "studio-mac", "Apple gave this phone no address for notifications.", isOn: true, Nothing()) { IsFault = true },
+                new(ComputerId.Create("devbox").Value, "devbox", "It didn't get the address. Tried again at the next connect.", isOn: true, Nothing()) { IsFault = true },
             ],
             canTryAgain: true);
         return page;
