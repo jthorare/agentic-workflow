@@ -15,6 +15,21 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-AGENT-018` | The worktree of a started session was not removed. It has changes, its session still runs, tmux did not answer, it is being removed already, or the start made none. | End the session, or commit or remove the changes. Then run `sindri agents worktree remove <actId>` again. |
 | `SND-AGENT-019` | 12 live terminal views are open already. | Close one, then open the terminal again. |
 | `SND-AGENT-020` | Sindri can't tell yet whether the session is there: tmux or Rex did not answer, or no scan has read it. | Wait and open the terminal again. |
+| `SND-API-001` | Sindri is not running, or this process doesn't hold its lease. | Run `sindri`. |
+| `SND-API-002` | Sindri didn't answer in time. | `sindri status`, then try again. Check first whether the command took effect. |
+| `SND-API-003` | `serve` chose no port or can't use its port, so it doesn't start. | `sindri doctor`; free the port or set `AW_SINDRI_PORT`. |
+| `SND-API-004` | The API answered with an HTTP error and no error code. | `sindri doctor`; `sindri restart` if the running build differs from the installed one. |
+| `SND-API-005` | Internal error in the control plane. | Try again. If it repeats, report it with the message. |
+| `SND-API-007` | A caller header is wrong: `X-Sindri-Caller` is neither `human` nor `session`, or the repo or launch header is malformed. | Correct the header the message names, or leave it out. |
+| `SND-API-008` | A command carried an `Origin` header, which Sindri refuses. | Use the CLI or the app, not a web page. |
+| `SND-API-009` | Another command held Sindri for 5 s. | Try again in a moment. |
+| `SND-API-010` | The views are rebuilding, so the command didn't run. | Try again in a moment. |
+| `SND-API-011` | The views didn't catch up with the last change in time. | Try again. If it stays, `sindri doctor`. |
+| `SND-API-012` | Too many event streams are open. | Close a follower such as `--follow`, or ask again every 5 s. |
+| `SND-API-013` | A query parameter has a value the route doesn't take. | Read the message and pass an allowed value. |
+| `SND-API-014` | The route was removed. | For a profile: nothing to approve, an edit applies on save. |
+| `SND-API-015` | A handoff body is over 65,536 bytes. | Send a shorter handoff. |
+| `SND-API-016` | Too many handoffs in a minute. | Try again shortly. |
 | `SND-AUTH-001` | A call as a person came without the token of this start of Sindri, or with an old one. | Restart the app, or run the command again. |
 | `SND-AUTH-002` | This caller may not do this. Some actions are only for the owner, and a paired phone or an agent session has fewer rights. | Do it on the computer, in the Sindri app or your own terminal. The message says what was refused. |
 | `SND-AUTH-003` | The launch secret or `X-Sindri-Launch` header does not match an open launch: it is wrong or missing, or the launch has ended. | Call from the session that Sindri launched, or leave the header out; for the Mate, run `sindri mate restart`. |
@@ -30,6 +45,8 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-CONTEXT-154` | A scoping step's session asked about a node outside its run's graph and gave no reason. | Pass `outside: true` and a reason. |
 | `SND-CONTEXT-241` | None of the model harnesses the call may try is installed. | Install one, or name another in `context.models`. |
 | `SND-ENGINE-001` | The Temporal server didn't answer. | `sindri doctor`; `sindri serve` starts the dev server. |
+| `SND-ENGINE-004` | An agent run ended its turn and has not reported. | Open Needs you. |
+| `SND-ENGINE-005` | An agent sat idle with no report. Its session was ended and the step has not run again. | `sindri doctor` names it. |
 | `SND-EVOLVE-001` | The toolkit repo couldn't be read as a git repository. | check the ring-0 repo's path in repos/&lt;name&gt;.yaml |
 | `SND-EVOLVE-002` | No offline comparison exists for that artifact yet. | only the scope.draft prompt can be compared in this release (spec amendment 4) |
 | `SND-EVOLVE-003` | A pull request couldn't be read with gh. | check the PR number and `gh auth status` |
@@ -86,8 +103,36 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-GATEWAY-003` | `/sindri/gateway/mcp` got no bearer token, an unknown one or an expired one (HTTP 401). | Mint a new token with `sindri gateway token` and send it as `Authorization: Bearer <token>`. |
 | `SND-GATEWAY-004` | A tool call through `/sindri/gateway/mcp` named a `repo` other than the one its token is scoped to. | Drop the `repo` argument (the token's repo is the default), or mint a token from the other repo's checkout. |
 | `SND-ITEM-404` | No such item in the ledger. | Run `sindri observe` to list items. |
+| `SND-ITEM-409` | The item or decision changed since you looked, or is already closed or decided. | Read it again (`sindri items`), then act on what it says now. |
+| `SND-JOB-001` | The job was interrupted: its process stopped while it ran. | `sindri jobs show <id>`, then start the work again if it didn't start itself. |
+| `SND-JOB-002` | Too many jobs are running. | Wait for one to end, or `sindri jobs cancel <id>`. |
+| `SND-JOB-003` | The job is not waiting for a model harness, so it can't be resumed. | `sindri jobs show <id>` |
+| `SND-JOB-004` | A context map refresh wrote no progress line for 30 minutes and was stopped. | Read `sindri jobs show <id>`, then refresh again. |
+| `SND-JOB-404` | No job has that id. | `sindri jobs` |
+| `SND-JOB-409` | A job of that kind already runs for the same thing, or this job already ended. | `sindri jobs show <id>`, or wait for the running job. |
 | `SND-LAUNCH-026` | The launcher's host is T3 and no T3 Code project contains the repo, so nothing starts. | `t3 project add <repo>` |
 | `SND-LEDGER-001` | The ledger was written by a newer sindri. | Upgrade sindri (`git pull` then `scripts/install-cs.sh`), then rerun. |
+| `SND-LEDGER-002` | The ledger can't be written or read. | `sindri doctor` |
+| `SND-LEASE-001` | Another Sindri process holds the lease, so this one doesn't start. | Use the running one (`sindri status`), or `sindri stop` first. |
+| `SND-LEASE-002` | This process lost the lease. | `sindri restart` |
+| `SND-LEASE-003` | The work started under an older lease, so nothing was done. | Run it again. |
+| `SND-LEASE-004` | Load on this computer stops Sindri from saving right now. | Wait. Sindri keeps trying and goes on by itself. |
+| `SND-VIEW-001` | The views can't be read or stopped at an event. | `sindri views rebuild` |
+| `SND-BUILD-001` | The running Sindri is not the installed build. | `sindri restart` |
+| `SND-SCHED-001` | A background service or a part of a workflow step failed. | Read the message; `sindri doctor`. |
+| `SND-SVC-404` | The profile names no service with that name, or this build doesn't have it. | `sindri services` |
+| `SND-CODE-001` | A workflow's code step doesn't compile. | Fix the line the message names. |
+| `SND-CODE-002` | A code step ran past its timeout. | Make the code faster or do less in one step. |
+| `SND-CODE-003` | A code step used more memory than its limit. | Read less at once in the code. |
+| `SND-CODE-004` | A code step failed while running, or its result isn't JSON or is over 1 MiB. | Read the message and fix the step's code. |
+| `SND-CODE-005` | Sindri can't start the code runner. | Run `scripts/install-cs.sh`, then check with `sindri doctor`. |
+| `SND-HOME-002` | No Home row has that id. | Open Home and pick a row again. |
+| `SND-HOME-004` | That action doesn't apply to this Home row. | Open the row. |
+| `SND-HOME-013` | The answer text is empty or too long. | Write a shorter answer in one paragraph. |
+| `SND-HOME-016` | The evidence or head commit changed since you read the decision. | Read it again, then act. |
+| `SND-HOME-017` | That decision is already closed or answered. | Open the run to see the answer. |
+| `SND-HOME-018` | A newer question took this one's place, so nothing was sent. | Read the decision again. |
+| `SND-HOME-019` | The card changed since you read it. | Read it again, then act. |
 | `SND-LOCK-001` | Another sindri run holds the lock. | wait a moment and rerun; `sindri doctor` shows the holder |
 | `SND-LOCK-003` | This run's fencing epoch is stale; another run took over. | Nothing to do; the newer run continues. Check `sindri doctor` if this repeats. |
 | `SND-MATE-001` | A request reached the Mate's forwarder while no Mate launch is open. | `sindri mate restart` |
@@ -296,6 +341,7 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-109` | A run of this workflow can't start the workflow again |
 | `SND-GRAPH-110` | The run is not waiting on an agent at that node, so there is nothing to take over |
 | `SND-GRAPH-111` | That agent node is not taken over, so there is nothing to hand back |
+| `SND-GRAPH-112` | A `replace_node` edit named a step that isn't the trigger. Only the trigger can be replaced. | Use other edit operations, or send the whole spec with `sindri wf edit <slug> --base <n> --file <spec.json>`. |
 | `SND-GRAPH-114` | This workflow is active; pause it first, then delete it |
 | `SND-GRAPH-115` | A run of this workflow is still going; delete it after the run ends or cancel the run. The message names the oldest run that is queued, running or waiting (test runs count), and the `runId` member carries its id |
 | `SND-GRAPH-113` | A prompt field came out empty |
@@ -314,6 +360,19 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-133` | A prompt step's answer said `couldNotAnswer: true`; the message carries the model's `couldNotAnswerWhy` |
 | `SND-GRAPH-134` | A runs read's filter can't be read: a status that is not running, ended, succeeded, failed, cancelled, queued or waiting; a `since` or `until` that is not an ISO-8601 instant; `since` after `until`; or a `before` run of another workflow (#4334) |
 | `SND-GRAPH-135` | A `prompt`, `run_agent` or `run_skill` node did not start: the run used its whole token budget (`budget.tokens`, else `workflow.budget.tokens`); the message names the tokens used and the budget |
+| `SND-GRAPH-136` | That step can't be continued: it isn't an agent step, it didn't stop early, another run continues it, its session can't take more, or it waits for an answer. | `sindri wf rerun <run> --from <node>` without `--continue`. If the step waits for an answer, use `--continue --input '{"answer":"..."}'`. |
+| `SND-GRAPH-140` | The question changed since you read it. | Reload and answer again. |
+| `SND-GRAPH-141` | The question expired, so nothing was sent. Earlier evidence is kept. | Open the run; rerun it from that step if the work is still needed. |
+| `SND-GRAPH-142` | The branch changed, or its worktree is gone, since the question was asked. Nothing was sent. | If only the branch changed, switch the worktree back to that branch and answer again. Otherwise open the run and rerun it from that step. |
+| `SND-GRAPH-143` | The board card is paused or changed, or the run belongs to another card. | Unpause or reload the card, then answer again. |
+| `SND-GRAPH-144` | The workflow was archived, paused or replaced, the run attempt changed, or the step no longer waits. Nothing was sent. | Open the run to see its state. If the workflow is paused, activate it; if it was replaced, open the newest run. |
+| `SND-GRAPH-145` | The question already has a recorded answer, or too many resume attempts stopped. Nothing else was sent. | Open the run to see what happened. |
+| `SND-GRAPH-146` | `AW_SINDRI_NO_WORKFLOW_RESUME=1` turns workflow resume off. | Unset it and restart Sindri. |
+| `SND-GRAPH-147` | That `requestId` already started another call, so nothing was started. | Use a new `requestId`. |
+| `SND-GRAPH-148` | The inputs don't match what the workflow takes. | `sindri wf show <slug>`, then pass an object of those named values. |
+| `SND-GRAPH-149` | The workflow runs one at a time and a run is going, so nothing was started. | Call again later with the same `requestId`. |
+| `SND-WF-010` | An old run's step stopped because it had no runtime. New runs don't report this. | Start the workflow again. |
+| `SND-WF-015` | An effect of a step failed: a git command, a repo command, or no free heavy slot. | Read the message, fix the cause and rerun the step. |
 
 ## SND-REMOTE (remote access)
 
