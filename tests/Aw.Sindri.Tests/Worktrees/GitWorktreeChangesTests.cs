@@ -50,6 +50,42 @@ public sealed class GitWorktreeChangesTests
     }
 
     [Fact]
+    public async Task A_tree_that_did_not_move_keeps_its_stamp_without_asking_git()
+    {
+        using var repo = await TempGitRepo.Create();
+        var changes = new GitWorktreeChanges();
+        var before = await changes.Fingerprint(repo.Path, Ct);
+
+        Directory.Delete(Path.Combine(repo.Path, ".git", "objects"), recursive: true);   // git no longer takes the folder for a repository, so an answer can only be the remembered one
+
+        Assert.NotNull(before);
+        Assert.Equal(before, await changes.Fingerprint(repo.Path, Ct));
+        Assert.Null(await new GitWorktreeChanges().Fingerprint(repo.Path, Ct));
+    }
+
+    [Fact]
+    public async Task The_stamp_of_a_linked_tree_moves_with_a_commit_a_staged_file_and_packed_refs()
+    {
+        using var repo = await TempGitRepo.Create();
+        var tree = Path.Combine(repo.Path, "linked");
+        _ = await repo.Git("worktree", "add", "-q", "-b", "feat", tree);
+        var changes = new GitWorktreeChanges();
+        var first = await changes.Fingerprint(tree, Ct);
+        await TempGitRepo.GitIn(tree, "-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "more");
+        var committed = await changes.Fingerprint(tree, Ct);
+        _ = await repo.Git("pack-refs", "--all");
+        var packed = await changes.Fingerprint(tree, Ct);
+        await File.WriteAllTextAsync(Path.Combine(tree, "new.txt"), "x", Ct);
+        await TempGitRepo.GitIn(tree, "add", "new.txt");
+        var staged = await changes.Fingerprint(tree, Ct);
+
+        Assert.NotNull(first);
+        Assert.NotEqual(first, committed, StringComparer.Ordinal);
+        Assert.Equal(committed!.Split(':')[0], packed!.Split(':')[0]);
+        Assert.NotEqual(packed, staged, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task After_a_merge_of_main_only_the_branchs_own_files_are_listed()
     {
         using var repo = await TempGitRepo.Create();

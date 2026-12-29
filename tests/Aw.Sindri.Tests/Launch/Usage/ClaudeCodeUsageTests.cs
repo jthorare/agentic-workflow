@@ -133,6 +133,38 @@ public sealed class ClaudeCodeUsageTests : IDisposable
         Expect.Equal(new ModelTokens("claude-sonnet-4-5", 5, 0, 0, 5), Assert.Single(used));
     }
 
+    /// <summary>The sampler asks every minute for every live session, so a second read parses only what was appended.</summary>
+    [Fact]
+    public async Task A_second_read_of_a_session_takes_up_where_the_first_ended()
+    {
+        const string At = "2026-10-17T08:00:00.000Z";
+        _files.Write("-repo/sess-1.jsonl", UsageFixture.Claude("m1", At, "claude-sonnet-4-5", 5, 0, 0, 5));
+        var reader = new ClaudeCodeUsage(_files.Root);
+        _ = await reader.OfSession(SessionId.From("sess-1"), Token);
+
+        _files.Write("-repo/sess-1.jsonl", UsageFixture.Claude("m9", At, "claude-sonnet-4-5", 7, 0, 0, 7), UsageFixture.Claude("m2", At, "claude-sonnet-4-5", 1, 0, 0, 1));   // the first line has another text of the same length: only a full read would see m9
+        _files.Write("-repo/sess-1/subagents/agent-1.jsonl", UsageFixture.Claude("m3", At, "claude-sonnet-4-5", 2, 0, 0, 2));
+
+        Expect.Equal(new ModelTokens("claude-sonnet-4-5", 8, 0, 0, 8), Assert.Single(await reader.OfSession(SessionId.From("sess-1"), Token)));
+    }
+
+    /// <summary>The spend pass opens every transcript of the day twice a minute; one with nothing new must not cost a read buffer.</summary>
+    [Fact]
+    public async Task A_transcript_with_nothing_new_costs_no_read_buffer()
+    {
+        _files.Write("-repo/a.jsonl", UsageFixture.Claude("m1", "2026-10-17T08:00:00.000Z", "claude-sonnet-4-5", 5, 0, 0, 5));
+        var path = Path.Combine(_files.Root, "-repo", "a.jsonl");
+        var end = new FileInfo(path).Length;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var read = TranscriptFiles.LinesFrom(path, end, "usage", Token);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        var (lines, offset, restarted) = await read;
+        Assert.Empty(lines);
+        Assert.Equal((end, false), (offset, restarted));
+        Assert.InRange(allocated, 0, 100_000);
+    }
+
     [Fact]
     public async Task A_missing_root_is_no_usage() => Assert.Empty(await new ClaudeCodeUsage(Path.Combine(_files.Root, "nowhere")).Between(_from, _to, Token));
 
