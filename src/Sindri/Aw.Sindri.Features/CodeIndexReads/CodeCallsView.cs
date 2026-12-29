@@ -47,6 +47,7 @@ public sealed record CodeCallsView(AnswerStamp Stamp, SymbolRef Subject, Coverag
         var value = subject.Value;
         var from = value.IndexOf(':', StringComparison.Ordinal) + 1;
         var hash = value.IndexOf('#', StringComparison.Ordinal);
-        return LanguageTable.Of(value[from..hash]) is "typescript" or "javascript";
+        var language = LanguageTable.Of(value[from..hash]);
+        return string.Equals(language, "typescript", StringComparison.Ordinal) || string.Equals(language, "javascript", StringComparison.Ordinal);
     }
 }
