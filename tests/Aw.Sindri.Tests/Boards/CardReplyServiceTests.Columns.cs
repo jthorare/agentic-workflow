@@ -862,7 +862,9 @@ public sealed partial class CardReplyServiceTests
     {
         private static readonly HashSet<string> _names = new(["prChampion", "bugFixOrchestrator", "shipRelease", "review", "specToProvenPR"], StringComparer.Ordinal);
 
-        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) => _names.Contains(skill);
+        public HashSet<string> Agents { get; } = new(["claude-code", "codex", "antigravity", "cursor"], StringComparer.Ordinal);
+
+        public bool Installed(string agent, string skill, IReadOnlyList<string> projects, bool sandboxed) => Agents.Contains(agent) && _names.Contains(skill);
 
         public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("prChampion", "Gets a pull request ready")];
     }

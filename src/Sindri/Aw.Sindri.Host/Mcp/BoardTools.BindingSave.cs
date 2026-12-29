@@ -13,7 +13,7 @@ internal static partial class BoardTools
     private static Tool BindingSaveTool { get; } = new()
     {
         Name = BindingSave,
-        Description = "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': the first skill is typed to the card's agent. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when Claude Code has no such skill.",
+        Description = "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': the first skill is typed to the card's agent. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when its agent has no such skill. Claude Code, Codex and Antigravity can run one.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["board"] = BoardIdProp,
