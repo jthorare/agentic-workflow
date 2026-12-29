@@ -46,16 +46,13 @@ public sealed class SendReviewServiceTests : IDisposable
     private static SendReviewRequest Request(string repo = "api", int number = 1, string? head = null, IReadOnlyList<SendReviewComment>? comments = null) =>
         new("acme", repo, number, "approve", head ?? _head, Press, "Looks right.", comments ?? _three);
 
-    private async Task<Result<SendReviewResponse>> Send(SendReviewRequest request, CallerClass caller = CallerClass.Human)
-    {
-        return await SendAs(Caller(caller), request);
-    }
+    private Task<Result<SendReviewResponse>> Send(SendReviewRequest request, CallerClass caller = CallerClass.Human) => SendAs(Caller(caller), request);
 
     private CallerContext Caller(CallerClass caller) => new(caller, Terminal: false, "test", _h.Ids.New<CommandId>(), _h.Ids.New<CorrelationId>(), Repo: null);
 
     private async Task<Result<SendReviewResponse>> SendAs(CallerContext caller, SendReviewRequest request)
     {
-        var profile = SliceHarness.Profile() with { Review = new ReviewSettings { Login = "kim-dev" } };
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Review: new PrReviewSettings("kim-dev"))).Value;
         _ = await _h.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
         using var entered = _h.Callers.Enter(caller);
         return await _service.Handle(request, Token);
