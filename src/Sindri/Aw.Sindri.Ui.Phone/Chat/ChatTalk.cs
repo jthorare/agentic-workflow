@@ -147,7 +147,11 @@ internal sealed partial class ChatTalk : ObservableObject
         }
         else if (!on && _running is not null)
         {
-            ForgetNews();
+            if (!KeepsNews)
+            {
+                ForgetNews();
+            }
+
             EndReads();
         }
     }

@@ -108,7 +108,8 @@ public sealed partial class ChatAnnounceTests
         page.Shown(on: true);
         Read(1);
 
-        Assert.Equal(left ? [] : ["Claude Code says: Done."], _said);
+        string[] expected = left ? [] : ["Claude Code says: Done."];
+        Assert.Equal(expected, _said);
         window.Close();
         page.Dispose();
         return Task.CompletedTask;

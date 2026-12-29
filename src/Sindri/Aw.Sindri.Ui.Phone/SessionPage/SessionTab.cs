@@ -182,6 +182,12 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     }
 
     /// <inheritdoc />
+    public void Keep(bool picture) => Chat.KeepsNews = picture;
+
+    /// <inheritdoc />
+    public void LookedAway() => Chat.ForgetNews();
+
+    /// <inheritdoc />
     public void LinkGaveUp()
     {
         // why: a page that never came on would go on saying that its chat loads

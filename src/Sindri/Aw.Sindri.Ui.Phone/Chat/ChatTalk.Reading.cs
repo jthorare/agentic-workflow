@@ -115,6 +115,7 @@ internal sealed partial class ChatTalk
             _lines.Leave();
             _after = null;
             ForgetPlace();
+            ForgetNews();
         }
         else if (string.Equals(_typedFor, _conversation, StringComparison.Ordinal))
         {
