@@ -26,8 +26,14 @@ internal static class UsageSessionStops
             return session.Title;
         }
 
+        var where = Where(session);
+        return where.Length == 0 ? session.Id : where;
+    }
+
+    /// <summary>The repo and the folder a session works in, as in "shop, export"; empty when it says neither.</summary>
+    internal static string Where(SessionRowView session)
+    {
         var tree = session.Worktree?.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
-        var parts = new[] { session.Repo, tree }.Where(static p => p is not null).ToList();
-        return parts.Count == 0 ? session.Id : string.Join(", ", parts);
+        return string.Join(", ", new[] { session.Repo, tree }.Where(static p => !string.IsNullOrEmpty(p)).Distinct(StringComparer.Ordinal));
     }
 }
