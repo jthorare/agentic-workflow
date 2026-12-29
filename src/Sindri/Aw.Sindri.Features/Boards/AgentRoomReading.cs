@@ -22,7 +22,31 @@ internal sealed record AgentRoomReading(AgentRoom Room, DateTimeOffset? ResetsAt
     /// <returns>The reading.</returns>
     internal static AgentRoomReading Of(ProviderUsageLimit? limit, DateTimeOffset? stoppedAt, DateTimeOffset now)
     {
-        _ = (limit, stoppedAt, now);
-        return Unknown;
+        var figure = Figure(limit, now);
+
+        // why: a figure that is used up knows its reset; the stop doesn't
+        return stoppedAt is { } at && figure.Room != AgentRoom.Out && (figure.ObservedAt is not { } seen || at > seen)
+            ? new AgentRoomReading(AgentRoom.Out, ObservedAt: at)
+            : figure;
+    }
+
+    private static AgentRoomReading Figure(ProviderUsageLimit? limit, DateTimeOffset now)
+    {
+        // why: a window past its reset has started over and nothing has read it since; two that are used up last until the later reset
+        var tightest = limit?.Windows.Where(w => w.UsedPct is not null && !(w.ResetsAt <= now))
+            .OrderByDescending(static w => Math.Min(w.UsedPct ?? 0, 100)).ThenByDescending(static w => w.ResetsAt ?? DateTimeOffset.MaxValue).FirstOrDefault();
+        if (limit is not { State: UsageLimitState.Ok } || tightest is not { UsedPct: { } used })
+        {
+            return Unknown;
+        }
+
+        var left = Math.Clamp(100 - used, 0, 100);
+        var room = left switch
+        {
+            <= 0 => AgentRoom.Out,
+            <= LowPercentLeft => AgentRoom.Low,
+            _ => AgentRoom.Yes,
+        };
+        return new AgentRoomReading(room, tightest.ResetsAt, left, limit.ObservedAt);
     }
 }
