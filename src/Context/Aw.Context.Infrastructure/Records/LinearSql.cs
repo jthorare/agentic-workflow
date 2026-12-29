@@ -56,6 +56,11 @@ internal static class LinearSql
         "AND (@afterAt IS NULL OR i.updated_at < @afterAt OR (i.updated_at = @afterAt AND i.key > @afterKey)) " +
         "ORDER BY i.updated_at DESC, i.key ASC LIMIT @limit";
 
+    /// <summary>The newest issues' keys, titles and states, and nothing that is long.</summary>
+    internal const string ListTitles =
+        "SELECT i.identifier, r.title, i.state_type, r.state_raw, r.url FROM linear_issue i JOIN source_record r ON r.key = i.key WHERE " + Visible + " " +
+        "ORDER BY i.updated_at DESC, i.key ASC LIMIT @limit";
+
     /// <summary>
     /// The issues with a parent that @identifiers name, as the child or as the parent. The audience and the tombstones hide the issue and the parent alike.
     /// It starts from the named issues (linear_issue_by_identifier, linear_issue_by_parent): every board read runs it, so it must not walk source_record.
