@@ -5,7 +5,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <summary>
 /// The shell commands a Step session's hooks run to tell Sindri when its turn ends (the Stop hook touches launches/&lt;launch&gt;.turn-ended; StopFailure touches .turn-failed) and starts (a prompt or a tool call deletes those
 /// files), so a session that ends its turn with no report can be ended as idle and one an API error stopped can be nudged first. A tool call in flight is marked (.tool-running, from PreToolUse until PostToolUse, PostToolUseFailure
-/// or the turn's end), so a long build is never taken for an idle session. A skill block's session also marks each prompt (.prompted) and the owner's own ones (.owner-prompted). The commands never fail the hook, print nothing but the prompt hook's reminder of a standing question, and do nothing outside a launch (no
+/// or the turn's end), so a long build is never taken for an idle session. A skill block's session also marks each prompt (.prompted) and the owner's own ones (.owner-prompted). The commands never fail the hook, print nothing but the prompt hook's reminder of a standing question and the brief of the card's column, and do nothing outside a launch (no
 /// AW_SINDRI_LAUNCH or AW_SINDRI_HOME). Claude Code reads them from its settings file; Codex from the worktree's '.codex/hooks.json' (<see cref="CodexTurnHooks"/>).
 /// </summary>
 internal static class TurnHookCommands
@@ -21,16 +21,7 @@ internal static class TurnHookCommands
     private const string SindriLine = Prefix + LaunchFiles.SindriLineSuffix + "\"";
     private const string SindriPrompted = Prefix + LaunchFiles.SindriPromptedSuffix + "\"";
 
-    // how Claude Code's StopFailure input names a limit or a local-proxy outage (no account left for the model), as the pattern of a shell 'case'
-    private const string LimitPattern =
-        "*'\"error\":\"rate_limit\"'*|*'\"error\": \"rate_limit\"'*"
-        + "|*'\"error\":\"billing_error\"'*|*'\"error\": \"billing_error\"'*"
-        + "|*'\"error_details\":\"API Error: 400'*'unknown provider for model'*"
-        + "|*'\"error_details\": \"API Error: 400'*'unknown provider for model'*"
-        + "|*'\"error_details\":\"400'*'unknown provider for model'*"
-        + "|*'\"error_details\": \"400'*'unknown provider for model'*"
-        + "|*'\"last_assistant_message\":\"API Error: 400'*'unknown provider for model'*"
-        + "|*'\"last_assistant_message\": \"API Error: 400'*'unknown provider for model'*";
+    private const string Brief = Prefix + LaunchFiles.BriefSuffix + "\"";
 
     /// <summary>What every command starts with, so <see cref="CodexTurnHooks"/> knows a file an older Sindri wrote.</summary>
     internal const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
@@ -50,7 +41,7 @@ internal static class TurnHookCommands
     internal static string Touch(string path) => "touch " + Quoted(path) + " 2>/dev/null; exit 0";
 
     /// <summary>Touches the file at a full path when the failed turn's hook input names a usage or billing limit. It never fails the hook.</summary>
-    internal static string TouchAtLimit(string path) => "case \"$(cat 2>/dev/null)\" in " + LimitPattern + ") touch " + Quoted(path) + " 2>/dev/null ;; esac; exit 0";
+    internal static string TouchAtLimit(string path) => "if grep -E '" + LimitError + "' >/dev/null 2>&1; then touch " + Quoted(path) + " 2>/dev/null; fi; exit 0";
 
     /// <summary>Removes the file at a full path. It never fails the hook.</summary>
     internal static string Remove(string path) => "rm -f " + Quoted(path) + " 2>/dev/null; exit 0";
@@ -78,16 +69,22 @@ internal static class TurnHookCommands
             + "*) touch " + Ended + " ;; "
             + "esac; rm -f " + Tool);
 
+    // why: Claude Code's StopFailure stdin is JSON: 'error' is rate_limit or billing_error on Anthropic limits; a local proxy that disables exhausted accounts returns HTTP 400 with
+    // 'unknown provider for model <model>' in error_details or 'API Error: 400 unknown provider for model <model>' as last_assistant_message. Staying inside each JSON string keeps prose mentions out.
+    private const string LimitError =
+        "\"error\": ?\"(rate_limit|billing_error)\"|"
+        + "\"error_details\": ?\"([^\"\\\\]|\\\\.)*unknown provider for model [^\"\\\\]|"
+        + "\"last_assistant_message\": ?\"API Error: 400 ([^\"\\\\]|\\\\.)*unknown provider for model [^\"\\\\]";
+
     /// <summary>
-    /// An API error ended the turn. The hook's stdin names it: a usage or billing limit is written into the file, so the engine can continue the work on another agent. The pattern is the bare
-    /// JSON field; the same text quoted inside a message is escaped and never matches. Codex has no such hook.
+    /// An API error ended the turn. The hook's stdin names it: a usage or billing limit (or a local proxy's HTTP 400 'unknown provider for model' outage) is written into the file, so the engine
+    /// and the agent list know the agent is out of usage. The pattern stays on the bare JSON fields; the same text quoted inside a message is escaped and never matches. Codex has no such hook.
     /// </summary>
     internal static string StopFailure =>
         Run(MakeDirectory
-            + "case \"$(cat 2>/dev/null)\" in "
-            + LimitPattern + ") printf " + LaunchFiles.TurnLimitMark + " > " + Failed + " ;; "
-            + "*) : > " + Failed + "; touch " + Failed + " ;; "
-            + "esac; rm -f " + Tool + " " + Background + " " + Since);
+            + "if grep -E '" + LimitError + "' >/dev/null 2>&1; then printf " + LaunchFiles.TurnLimitMark + " > " + Failed + "; "
+            + "else : > " + Failed + "; touch " + Failed + "; fi; "
+            + "rm -f " + Tool + " " + Background + " " + Since);
 
     // why: Claude Code also runs the prompt hook for a background task's notice, another session's message and a notice about one, and neither answers the owner's question (issue 5956). The text is matched where the
     // hook's JSON starts it, so a prompt that quotes such a tag is still the owner's.
@@ -95,6 +92,11 @@ internal static class TurnHookCommands
 
     // why: a line Sindri types by itself (a column's skill, issue 6782) is nobody's prompt. It holds no quote or backslash, so the hook's JSON has it as it is
     private const string Sindris = "[ -e " + SindriLine + " ] && line=$(cat " + SindriLine + ") && printf '%s' \"$body\" | grep -qF -e \"\\\"prompt\\\":\\\"$line\\\"\" -e \"\\\"prompt\\\": \\\"$line\\\"\"";
+
+    // why: the brief of the card's column belongs to one text, so both JSON texts are read and the whole prompts compared (issue 6858). Claude Code adds what the hook prints to
+    // the agent's context. Without jq, or with a file that can't be read, it prints nothing.
+    private const string Column = "if [ -r " + Brief + " ] && printf '%s' \"$body\" | jq -e --slurpfile b " + Brief
+        + " '(.prompt | type) == \"string\" and ($b[0].context | type) == \"string\" and .prompt == $b[0].prompt' >/dev/null 2>&1; then jq -r .context " + Brief + " 2>/dev/null; rm -f " + Brief + "; fi";
 
     // The result file still asks the owner: a 'waiting' text, or a report that is not done.
     private const string Asks = "grep -qE '\"waiting\"[[:space:]]*:[[:space:]]*\"[^\"]|\"kind\"[[:space:]]*:[[:space:]]*\"(waiting|blocked|ready_local)\"' \"$AW_RESULT_FILE\" 2>/dev/null";
@@ -109,11 +111,12 @@ internal static class TurnHookCommands
 
     /// <summary>A prompt started a turn: the end markers go; a skill block's session also marks the prompt, and one the owner sent is marked as theirs and reminded of a question the result file still asks.</summary>
     /// <param name="markers">True for a skill block's session.</param>
+    /// <param name="column">True for a card's own Claude Code agent, which may get the brief of its column; a workflow step's agent never does.</param>
     /// <returns>The command.</returns>
-    internal static string Prompt(bool markers) =>
+    internal static string Prompt(bool markers, bool column = false) =>
         Run(markers
-            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if " + Sindris + "; then rm -f " + SindriLine + "; touch " + SindriPrompted + "; elif ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi"
-            : "rm -f " + Ended + "; rm -f " + Failed);
+            ? MakeDirectory + "rm -f " + Ended + "; rm -f " + Failed + "; touch " + Prompted + "; body=$(cat 2>/dev/null || true); if " + Sindris + "; then rm -f " + SindriLine + "; touch " + SindriPrompted + "; elif ! " + Automatic + "; then touch " + OwnerPrompted + "; " + Remind + "; fi" + (column ? "; " + Column : string.Empty)
+            : "rm -f " + Ended + "; rm -f " + Failed + (column ? "; body=$(cat 2>/dev/null || true); " + Column : string.Empty));
 
     /// <summary>
     /// Antigravity's PreInvocation fires before every model call in a turn, not only on user prompt submission.

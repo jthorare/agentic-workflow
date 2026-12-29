@@ -955,6 +955,9 @@ Besides the exact rules (issue keys and URLs, repo paths, quoted titles, identif
 Sindri resolves the pointer in its host (`Composition`), once per query; the context engine never reads the
 keychain or a file. The resolution runs under the query's deadline: a keychain that is locked or an `op` waiting for a
 sign-in degrades the records source with `SND-CONTEXT-010` on time instead of holding the answer, and the next query tries again.
+Sindri keeps a `keychain:` answer in memory: a found secret for 60 s, and macOS's "no such entry" for 10 s (#5742).
+It drops them at once when it writes or deletes a secret, or when a service refuses a token (401). It never keeps a
+timeout or a locked keychain. A key that you change outside `sindri serve` is therefore read after at most 60 s.
 `sindri profile validate` checks only the pointer's scheme and that a target follows; it neither parses the target nor
 resolves it (resolving can prompt the keychain or run `op`), so `env:NO_SUCH_VAR` and `keychain:sindri-index` (no account)
 pass validate. A target's grammar: an `env:` name is letters, digits and `_`, not starting with a digit; `file:` is an

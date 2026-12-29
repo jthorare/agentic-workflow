@@ -90,6 +90,9 @@ internal sealed class TranscriptFileReader(IRedactor redactor)
         }
     }
 
+    /// <summary>Follows a file that is still being written.</summary>
+    internal IFollowed Following(TranscriptFile file) => file.Provider == TranscriptProvider.Antigravity ? new FollowedAntigravity(file, Scrub) : new FollowedFile(file, this);
+
     /// <summary>The line rules of the file's provider; Antigravity has none, it is a database.</summary>
     internal ILineReader LineReader(TranscriptFile file) => file.Provider switch
     {

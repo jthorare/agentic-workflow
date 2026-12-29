@@ -17,6 +17,8 @@ public sealed class FakeIndexStore : IIndexStore
     private readonly Dictionary<RepoName, FakeIndexData> _live = [];
     private readonly HashSet<RepoName> _damaged = [];
     private readonly Dictionary<RepoName, Interrupted> _interrupted = [];
+    private readonly Dictionary<RepoName, Dictionary<(string Model, string Hash), ReadOnlyMemory<float>>> _staged = [];
+    private readonly HashSet<RepoName> _staging = [];
 
     /// <summary>Makes the repo's index read as damaged (SND-CODEIDX-010) until a build publishes a new one.</summary>
     /// <param name="repo">The repo.</param>
@@ -56,6 +58,22 @@ public sealed class FakeIndexStore : IIndexStore
             Resumed = resumed,
             OnKeep = () => _interrupted[repo] = build,
         });
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<IVectorStage>> OpenVectorStage(RepoName repo, CancellationToken cancellationToken)
+    {
+        if (!_staging.Add(repo))
+        {
+            return ValueTask.FromResult<Result<IVectorStage>>(CodeIndexErrors.IndexBusy.With("another run has the staged vectors"));
+        }
+
+        if (!_staged.TryGetValue(repo, out var kept))
+        {
+            _staged[repo] = kept = [];
+        }
+
+        return ValueTask.FromResult<Result<IVectorStage>>(new FakeVectorStage(kept, () => _staging.Remove(repo)));
     }
 
     private Interrupted? TakeInterrupted(RepoName repo, string stamp, FakeIndexData? live)

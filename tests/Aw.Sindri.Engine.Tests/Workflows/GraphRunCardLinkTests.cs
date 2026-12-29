@@ -66,6 +66,8 @@ public sealed class GraphRunCardLinkTests
 
         public ValueTask<Result<BoardCardMade>> UpsertCard(BoardCardToUpsert card, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public ValueTask<Result<BoardCardMovedResult>> MoveCard(BoardCardToMove move, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public ValueTask<Result<BoardCardLinkedResult>> LinkCard(BoardCardToLink link, CancellationToken cancellationToken)
         {
             if (Refusal is { } refused)

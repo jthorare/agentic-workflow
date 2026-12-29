@@ -24,6 +24,7 @@ public sealed class AgentChoicesRouteTests
         Assert.Equal([null, null, "its model list could not be read", null], agents.Select(static a => Text(a, "modelsProblem")), StringComparer.Ordinal);
         Assert.Equal(["neon-low", "haiku,opus", "", "auto"], agents.Select(static a => string.Join(',', Models(a).Select(static m => Text(m, "id")))), StringComparer.Ordinal);
         Assert.All(agents.SelectMany(Models), static m => Assert.Equal(JsonValueKind.Null, m.GetProperty("effort").ValueKind));
+        Assert.Equal(["unknown", "unknown", "low", "unknown"], agents.Select(static a => Text(a, "room")), StringComparer.Ordinal);
         Assert.All(agents, static a => Assert.NotEqual(default, a.GetProperty("readAt").GetDateTimeOffset()));
     }
 

@@ -2,13 +2,14 @@ using System.Globalization;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Planning;
 using Aw.CodeIndex.Core.Ports;
+using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
 
 namespace Aw.CodeIndex.Core.Embedding;
 
 /// <summary>
 /// The embeddings layer (spec §5.6, §5.7). A build only <see cref="Record(IIndexBuild, EmbeddingsSettings, CancellationToken)"/>s where the layer stands from the counts; the embed slice
-/// runs <see cref="Run"/> outside the heavy slot: it probes the model, embeds the symbols with stored text in batches and records the row.
+/// asks the model outside the heavy slot (<see cref="Probe"/>, <see cref="Make"/>) and then puts what it made into a build (<see cref="Write"/>).
 /// </summary>
 /// <param name="embedder">The embedding model.</param>
 /// <param name="clock">The time source.</param>
@@ -44,74 +45,123 @@ public sealed class EmbeddingsLayer(IEmbedder embedder, TimeProvider clock)
             : await Disabled(build, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Embeds up to <paramref name="limit"/> pending symbols and records the layer's row; a model that fails leaves the layer unavailable with the failure's code, never a failed build.</summary>
-    /// <param name="build">The build file.</param>
+    /// <summary>Asks whether the model can embed now; a layer the profile turned off asks nothing.</summary>
     /// <param name="settings">The embeddings settings.</param>
-    /// <param name="progress">Told a counts-only line per batch.</param>
-    /// <param name="limit">The most symbols to embed in this call.</param>
-    /// <param name="cancellationToken">Cancels the layer between batches.</param>
-    /// <returns>How many symbols have a vector and how many should; an error only when the build file cannot be read or written.</returns>
-    public async ValueTask<Result<EmbeddingProgress>> Run(IIndexBuild build, EmbeddingsSettings settings, IProgress<string> progress, int limit, CancellationToken cancellationToken)
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>What the model answered.</returns>
+    public async ValueTask<Result<ModelAnswer>> Probe(EmbeddingsSettings settings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (!settings.Enabled)
+        {
+            return ModelAnswer.Fine;
+        }
+
+        var probed = await embedder.Probe(settings, cancellationToken).ConfigureAwait(false);
+        return probed.IsError ? new ModelAnswer(probed.Error) : ModelAnswer.Fine;
+    }
+
+    /// <summary>Makes the vectors of a page of symbols and keeps them in the stage, request by request; a text the stage has a vector for is not sent again.</summary>
+    /// <param name="page">The symbols and where their vectors go.</param>
+    /// <param name="cancellationToken">Cancels the call between requests.</param>
+    /// <returns>What the model answered; an error only when the stage cannot be read or written.</returns>
+    public async ValueTask<Result<ModelAnswer>> Make(EmbedPage page, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var model = embedder.IdentityFor(page.Settings);   // not the name: the same name with another digest makes other vectors
+        var texts = page.Candidates.Select(EmbedText.Of).Select(static text => (Text: text, Hash: EmbedText.HashOf(text))).ToList();
+        var staged = await page.Stage.Find(model, [.. texts.Select(static t => t.Hash)], cancellationToken).ConfigureAwait(false);
+        if (staged.IsError)
+        {
+            return staged.Error;
+        }
+
+        var missing = texts.Where(t => !staged.Value.ContainsKey(t.Hash)).ToList();
+        var done = page.Before.Embedded + texts.Count - missing.Count;
+        foreach (var batch in missing.Chunk(CodeIndexRules.EmbedBatchSize))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var vectors = await embedder.Embed(page.Settings, [.. batch.Select(static t => t.Text)], cancellationToken).ConfigureAwait(false);
+            if (vectors.IsError)
+            {
+                return new ModelAnswer(vectors.Error);
+            }
+
+            // An empty vector marks a text the model refused even alone. It is kept as well, so the symbol gets a marker row and is no
+            // candidate in the next run; the store counts it as refused, not as embedded.
+            var kept = await page.Stage.Add([.. batch.Select((t, i) => new StagedVector(t.Hash, model, vectors.Value[i]))], cancellationToken).ConfigureAwait(false);
+            if (kept.IsError)
+            {
+                return kept.Error;
+            }
+
+            done += batch.Length;
+            page.Progress.Report(string.Create(CultureInfo.InvariantCulture, $"embeddings {done:N0} of {page.Before.Embeddable:N0}"));
+        }
+
+        return ModelAnswer.Fine;
+    }
+
+    /// <summary>Writes the staged vectors into a build file, each to the symbols whose text it was made from, and records the layer's row; a model that failed leaves the layer unavailable with the failure's code, never a failed build.</summary>
+    /// <param name="build">The build file.</param>
+    /// <param name="stage">The staged vectors.</param>
+    /// <param name="settings">The embeddings settings.</param>
+    /// <param name="answer">What the model answered.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>How many symbols have a vector and how many should; an error only when a file cannot be read or written.</returns>
+    public async ValueTask<Result<EmbeddingProgress>> Write(IIndexBuild build, IVectorStage stage, EmbeddingsSettings settings, ModelAnswer answer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(build);
+        ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(progress);
+        ArgumentNullException.ThrowIfNull(answer);
         if (!settings.Enabled)
         {
             return await Disabled(build, cancellationToken).ConfigureAwait(false);
         }
 
         var model = embedder.ModelFor(settings);
-        var probed = await embedder.Probe(settings, cancellationToken).ConfigureAwait(false);
-        if (probed.IsError)
+        var written = await WriteStaged(build, stage, settings, cancellationToken).ConfigureAwait(false);
+        if (written.IsError)
         {
-            // nothing is made, so every vector now there was carried
-            var failed = await Settle(build, model, probed.Error, cancellationToken).ConfigureAwait(false);
-            return failed.IsError ? failed : failed.Value with { Carried = failed.Value.Embedded };
+            return written.Error;
         }
 
-        return await Embed(build, new EmbedPass(settings, model, progress, limit), cancellationToken).ConfigureAwait(false);
+        // a run's result also says how many vectors it found already there (carried) and how many it wrote
+        var settled = await Settle(build, model, answer.Failure, cancellationToken).ConfigureAwait(false);
+        return settled.IsError ? settled : settled.Value with { Carried = settled.Value.Embedded - written.Value, Made = written.Value };
     }
 
-    private sealed record EmbedPass(EmbeddingsSettings Settings, string Model, IProgress<string> Progress, int Limit);
-
-    private async ValueTask<Result<EmbeddingProgress>> Embed(IIndexBuild build, EmbedPass pass, CancellationToken cancellationToken)
+    private async ValueTask<Result<int>> WriteStaged(IIndexBuild build, IVectorStage stage, EmbeddingsSettings settings, CancellationToken cancellationToken)
     {
-        var (settings, model, progress) = (pass.Settings, pass.Model, pass.Progress);
-        var before = await build.CountEmbeddings(cancellationToken).ConfigureAwait(false);
-        var candidates = await build.EmbedCandidates(pass.Limit, cancellationToken).ConfigureAwait(false);
-        if (before.IsError || candidates.IsError)
+        var model = embedder.ModelFor(settings);
+        var written = 0;
+        SymbolRef? after = null;
+        while (true)
         {
-            return before.IsError ? before.Error : candidates.Error;
-        }
-
-        var done = before.Value.Embedded;
-        var made = 0;
-        var carried = before.Value.Embedded;
-        foreach (var batch in candidates.Value.Chunk(CodeIndexRules.EmbedBatchSize))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var vectors = await embedder.Embed(settings, [.. batch.Select(EmbedText.Of)], cancellationToken).ConfigureAwait(false);
-            if (vectors.IsError)
+            var candidates = await build.EmbedCandidates(after, CodeIndexRules.EmbedPageSize, cancellationToken).ConfigureAwait(false);
+            if (candidates.IsError || candidates.Value.Count == 0)
             {
-                return Tally(await Settle(build, model, vectors.Error, cancellationToken).ConfigureAwait(false), carried, made);
+                return candidates.IsError ? candidates.Error : written;
             }
 
-            // An empty vector marks a text the model refused even alone. It is stored as a marker row, so the symbol is no candidate in the
-            // next run; the store counts it as refused, not as embedded.
-            var records = batch.Select((c, i) => new EmbeddingRecord(c.Symbol, model, vectors.Value[i])).ToList();
-            var written = await build.WriteEmbeddings(records, cancellationToken).ConfigureAwait(false);
-            if (written.IsError)
+            var page = candidates.Value.Select(static c => (c.Symbol, Hash: EmbedText.HashOf(EmbedText.Of(c)))).ToList();
+            var staged = await stage.Find(embedder.IdentityFor(settings), [.. page.Select(static c => c.Hash)], cancellationToken).ConfigureAwait(false);
+            if (staged.IsError)
             {
-                return written.Error;
+                return staged.Error;
             }
 
-            done += records.Count;
-            made += records.Count(static r => r.Vector.Length > 0);
-            progress.Report(string.Create(CultureInfo.InvariantCulture, $"embeddings {done:N0} of {before.Value.Embeddable:N0}"));
-        }
+            var records = page.Where(c => staged.Value.ContainsKey(c.Hash)).Select(c => new EmbeddingRecord(c.Symbol, model, staged.Value[c.Hash])).ToList();
+            var stored = await build.WriteEmbeddings(records, cancellationToken).ConfigureAwait(false);
+            if (stored.IsError)
+            {
+                return stored.Error;
+            }
 
-        return Tally(await Settle(build, model, failure: null, cancellationToken).ConfigureAwait(false), carried, made);
+            written += records.Count(static r => r.Vector.Length > 0);
+            after = page[^1].Symbol;
+        }
     }
 
     // Records what the layer ended as: unavailable with the failure's code when the model failed (the vectors made so far stay),
@@ -133,10 +183,6 @@ public sealed class EmbeddingsLayer(IEmbedder embedder, TimeProvider clock)
         var recorded = await Record(build, new LayerRecord(LayerName.Embeddings, model, state, code, detail, clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : counted.Value;
     }
-
-    // A run's result also says how many vectors it found already there (carried) and how many it made.
-    private static Result<EmbeddingProgress> Tally(Result<EmbeddingProgress> settled, int carried, int made)
-        => settled.IsError ? settled : settled.Value with { Carried = carried, Made = made };
 
     private async ValueTask<Result<EmbeddingProgress>> Disabled(IIndexBuild build, CancellationToken cancellationToken)
     {

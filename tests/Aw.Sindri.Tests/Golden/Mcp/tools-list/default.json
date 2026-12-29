@@ -1409,9 +1409,20 @@
               },
               "output": {
                 "type": "string",
-                "description": "The output name, when input is 'path'"
+                "description": "The output name, when input is 'path'. Left out or 'spec': the spec an earlier skill reported, else the card's newest evidence link that is a .md path in the repo, one with 'spec' in it first"
+              },
+              "args": {
+                "type": "string",
+                "description": "Fixed arguments typed after the value, at most 200 characters, one space between two, e.g. '--no-champion'. Each starts with a letter or digit, after at most two dashes, and holds only letters, digits and . _ : / = , + -. They are the rule's, never the card's"
               }
             }
+          }
+        },
+        "workflows": {
+          "type": "array",
+          "description": "Slugs of active workflows the column offers its card's agent, 20 at most; for a column's own rule, so without 'workflow'. Left out, the list stays; empty, it is cleared. The column's guidance is written by a person only.",
+          "items": {
+            "type": "string"
           }
         },
         "actionName": {

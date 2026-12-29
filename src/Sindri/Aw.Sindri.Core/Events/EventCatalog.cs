@@ -175,6 +175,7 @@ public static class EventCatalog
         new(EventTypes.BoardCardRemoved, Public: true, typeof(BoardEventPublic), "board.card.removed:<card>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardAgentStopped, Public: true, typeof(BoardEventPublic), "board.card.agent.stopped:<card>:<launch>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardColumnStarted, Public: true, typeof(BoardEventPublic), "board.column.started:<card>:<rule>:<entry>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardColumnBriefSent, Public: true, typeof(BoardEventPublic), "board.column.brief.sent:<card>:<entry>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardColumnReported, Public: true, typeof(BoardEventPublic), "board.column.reported:<card>:<entry>:<position>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardArchiveSet, Public: true, typeof(BoardEventPublic), "board.card:<card>:v<version>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardUpdated, Public: true, typeof(BoardEventPublic), "board.card.updated:<card>:<textHash>:<afterSeq>") { Invalidates = [ApiViews.Boards] },

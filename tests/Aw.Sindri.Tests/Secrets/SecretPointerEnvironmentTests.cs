@@ -54,7 +54,7 @@ public sealed class SecretPointerEnvironmentTests
 
     [Fact, Trait("Lane", "unit")]
     public void Composition_wraps_the_environment_it_is_given()
-        => Assert.Equal(Fixture, Composition.ContextEnvironment(Read)("env:EXAMPLE_TOKEN"));
+        => Assert.Equal(Fixture, Composition.ContextEnvironment(Read, new PointerSecrets(Read, new FakeToolRunner(ToolRun.Missing)))("env:EXAMPLE_TOKEN"));
 
     private static string? Read(string name) => _environment.GetValueOrDefault(name);
 

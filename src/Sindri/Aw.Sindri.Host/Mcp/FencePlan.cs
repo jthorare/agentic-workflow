@@ -203,7 +203,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     private static readonly string[] _cardTexts =
     [
         "title", "issueKey", "primaryPr", "source.workspace", "notes", "priority", "due", "labels", "autoMove.text",
-        "reopened.reason", "reopened.revertPr", "conflicts[].target", "conflicts[].from",
+        "reopened.reason", "reopened.revertPr", "conflicts[].target", "conflicts[].from", "columnRun.skills[].args",
     ];
 
     // a run's texts are written by an agent, a tool or a workflow file
@@ -245,14 +245,6 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     /// <summary>POST /sindri/boards/{board}/sync-linear and board_sync_linear for a fenced caller (issue 5524): the project key.</summary>
     internal static FencePlan BoardLinearSynced { get; } = new("sindri:board", [new("projectKey")]);
 
-    /// <summary>GET /sindri/boards/{board}/bindings and board_bindings_list for a fenced caller: action names, filter strings and input templates.</summary>
-    internal static FencePlan BoardBindings { get; } = new("sindri:board",
-    [
-        new("bindings[].actionName"), new("bindings[].filter.issueKeyPrefix"), new("bindings[].filter.sourceKind"),
-        new("bindings[].filter.titleContains"), new("bindings[].inputMap", EveryString: true),
-        new("skillRules[].actionName"), new("skillRules[].filter.issueKeyPrefix"), new("skillRules[].filter.sourceKind"), new("skillRules[].filter.titleContains"),
-    ]);
-
     /// <summary>GET /sindri/home for a fenced caller: each row's title and fact texts. A lane's question or an alert's words came from another program, and an agent session reads them (issue 4918, aw-meta owner queue bridge).</summary>
     internal static FencePlan HomeRows { get; } = new("sindri:decision",
     [
@@ -284,6 +276,8 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("waiting[].text"), new("lastTerminal"), new("question.choices[]"), new("refusal.detail"), new("lastFailure.detail"), new("recovery.reason"), new("recovery.check.what"), new("recovery.check.found"), new("recovery.check.question"),
         new("agent.waiting[].text"), new("agent.lastTerminal"), new("agent.question.choices[]"), new("agent.refusal.detail"), new("agent.lastFailure.detail"), new("agent.recovery.reason"), new("agent.recovery.check.what"), new("agent.recovery.check.found"), new("agent.recovery.check.question"),
         new("links[].reference"), new("links[].from"),
+        // why: only a person writes the column's guidance, so it stays plain; its workflows' words are anyone's (issue 6858)
+        new("workflows[].purpose"), new("workflows[].inputs[].name"),
         new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("reply.waiting[].text"), new("reply.waiting[].from"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
 

@@ -93,6 +93,8 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
 
     public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) => starts.Never(card, cancellationToken);
 
+    public ValueTask<Result<long>> Number(BoardCardDetail card, CancellationToken cancellationToken) => CardSeatNumber.Of(views, card, cancellationToken);
+
     public ValueTask<Result<bool>> Unstarted(CardWake wake, CancellationToken cancellationToken) => starts.Unstarted(wake, cancellationToken);
 
     public ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) => starts.Carried(wake, cancellationToken);

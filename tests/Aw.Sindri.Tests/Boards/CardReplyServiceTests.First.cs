@@ -11,6 +11,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
@@ -755,6 +756,9 @@ public sealed partial class CardReplyServiceTests
         /// <summary>The outputs the card's skills reported.</summary>
         public Dictionary<string, string> Outputs { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>The redaction a column's line goes through.</summary>
+        public ITextScrubber Scrubber { get; set; } = new PassThroughScrubber();
+
         internal FakeCardAutomationGate Gate { get; } = new();
 
         public CardWakeDelivery Delivery { get; private set; } = null!;
@@ -780,6 +784,10 @@ public sealed partial class CardReplyServiceTests
         public CancelCardWakeService Canceller() => new(World.Wakes, World.Slice.Callers, new FakeCardAutomationGate(), Live);
 
         public CardLiveAgent Live { get; private set; } = null!;
+
+        public SaidBrief Briefs { get; } = new();
+
+        public CardBriefing Briefing { get; private set; } = null!;
 
         public CardStepSeats Taken { get; private set; } = null!;
 
@@ -818,7 +826,7 @@ public sealed partial class CardReplyServiceTests
         {
             var waker = Parts();
             var repos = new BoardRepos(World.Slice.Profiles, Tree(), World.Slice.Clock, new DefaultBoardsSeen());
-            var line = new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), new PassThroughScrubber());
+            var line = new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), Scrubber);
             return new ColumnSkills(Cards, Gate, World.Wakes, live ?? waker.Live, waker.Lines, line);
         }
 
@@ -853,18 +861,21 @@ public sealed partial class CardReplyServiceTests
             var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
+            var briefing = Briefing = new CardBriefing(Briefs, targets, World.Files, new CardBriefRecords(World.Ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), Cards, new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
                 new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards)),
-                new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes, World.OldWith(proof));
+                new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening, briefing), Cards, World.Wakes, World.OldWith(proof));
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
             Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
             var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
-            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
+            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held),
+                new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), new PassThroughScrubber()), World.Ledger, slice.Events, slice.Held),
+                new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets)), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
+                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets), briefing), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
             Seats = new CardSeatChoices(new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look), catalog, Checks);
@@ -974,7 +985,12 @@ public sealed partial class CardReplyServiceTests
 
         public List<ItemRow> Items { get; } = [];
 
-        private IEnumerable<object> All => [board, .. Launches, .. Runs, .. Items];
+        public List<BoardBindingRow> Bindings { get; } = [];
+
+        /// <summary>The card's row, for the finish of a column's skill, which reads it from the view.</summary>
+        public List<BoardCardRow> CardRows { get; } = [];
+
+        private IEnumerable<object> All => [board, .. Launches, .. Runs, .. Items, .. Bindings, .. CardRows];
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. All.OfType<TRow>()]));

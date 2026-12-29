@@ -55,6 +55,7 @@ public sealed class GoldenContractTests
         ["agents-wake-cancel"] = As<CardWakeCancelResult>,
         ["boards-id"] = As<BoardsView>,   // GET /sindri/boards/{board}: the board list and the picked board with its cards and radar
         ["boards-id-agents"] = As<BoardAgentsView>,   // GET /sindri/boards/{board}/agents: the Add card form's list (#7014)
+        ["agent-choices"] = As<AgentChoicesView>,   // GET /sindri/agent-choices: the list of the model picker (#5696)
         ["code-index-status"] = As<CodeIndexStatusView>,   // the Health card's Code index lines (CI-10b)
         ["needs-you"] = As<NeedsYouList>,
         ["decisions"] = As<DecisionList>,
@@ -227,7 +228,6 @@ public sealed class GoldenContractTests
         "linear-project-create", "linear-project-change", "linear-project-update",   // #4980: the CLI's `linear project create|edit|update`; the app calls them once the project sheet has the forms
         "linear-project-live",   // #5489: the live read `linear project edit` opens with; the app calls it once the project sheet has the forms
         "boards",   // POST /sindri/boards (issue 5044): the CLI's `board create`; the app has no make-a-board control yet
-        "agent-choices",   // issue 5696: GET /sindri/agent-choices, every agent with its models; the model picker will read it
         "digest",   // issue 5255: GET /sindri/digest is the CLI's `sindri digest` for now; the app reads it when its digest lands
         "proposals", "proposals-id", "proposals-id-reject", "proposals-id-release",   // issue 3787: the app has no proposals page yet; the CLI's `proposals` and `proposal show|reject|release` call these
         "messages-lists-id", "messages-status", "messages-conversations", "messages-conversations-id-messages", "messages-threads-id-id", "messages-search",   // messages spec §8.2 (M1s): M1f records these goldens; M1k and M1l move the ones the page reads to _read with their views
@@ -472,6 +472,19 @@ public sealed class GoldenContractTests
             Assert.Equal(("codex", state, null), (none.Provider, none.State, none.ObservedAt));
             Assert.Empty(none.Windows);
         }
+    }
+
+    [Fact]
+    public void The_agent_choices_golden_carries_what_the_model_picker_shows()
+    {
+        var agents = Read<AgentChoicesView>("agent-choices", "listed").Agents;
+        Assert.NotNull(agents);
+
+        Assert.Equal(["antigravity", "claude-code", "codex", "cursor"], agents.Select(static a => a.Id), StringComparer.Ordinal);
+        Assert.Equal(["Antigravity", "Claude Code", "Codex", "Cursor"], agents.Select(static a => a.Name), StringComparer.Ordinal);
+        Assert.Equal((false, "not signed in"), (agents[0].CanStart, agents[0].Why));
+        Assert.Equal([new AgentChoiceModelView("haiku", "Haiku"), new AgentChoiceModelView("opus", "Opus")], agents[1].Models);
+        Assert.Equal("its model list could not be read", agents[2].ModelsProblem);
     }
 
     // A refusal's ProblemDetails names its SND code in title; any other body has none.
