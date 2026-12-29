@@ -6,7 +6,8 @@ ssh command. The host's side (the remote port, pairing, revoke) is in [remote.md
 
 ## Before the first connect
 
-1. Sindri runs on the host, and remote access is on there: `sindri remote on`.
+1. Sindri runs on the host, and remote access is on there. It is on unless someone ran `sindri remote off`; then run
+   `sindri remote on`.
 2. `ssh <host>` logs in from this computer with a key and no prompt. Passwords and second factors don't work: ssh runs
    with `BatchMode=yes`.
 3. The host's login shell is sh, bash or zsh. csh, tcsh and fish before 3.1 can't run the command Sindri sends; connect

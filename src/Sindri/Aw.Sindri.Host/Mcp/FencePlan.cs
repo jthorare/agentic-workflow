@@ -223,7 +223,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("boards[].name"), new("board.board.name"), new("board.cards[].pr.title"), new("board.cards[].pr.author"), new("board.cards[].pr.notRun"),
         new("board.cards[].partOf"), new("board.cards[].subtasks.children[].issueKey"), new("board.cards[].subtasks.children[].title"), new("board.cards[].subtasks.children[].state"), new("board.cards[].subtasks.children[].board"),
         .. CardTexts("board.cards[].card."), .. CardTexts("board.removed[]."), .. CardTexts("board.finished[]."), .. CardTexts("board.saved[]."),
-        .. RunTexts("board.cards[].latestRun."),
+        .. RunTexts("board.cards[].latestRun."), new("board.cards[].resumeRefusal.detail"),
         new("board.prOnly[].pr.title"), new("board.prOnly[].pr.author"), new("board.prOnly[].pr.notRun"),
         new("board.cards[].status.line"), new("board.cards[].status.stage"), new("board.prOnly[].status.line"), new("board.prOnly[].status.stage"), new("board.sessionOnly[].status.line"), new("board.sessionOnly[].status.stage"),
         new("board.sessionOnly[].title"), new("board.sessionOnly[].issueKey"), new("board.sessionOnly[].worktree"),
@@ -281,8 +281,8 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     [
         .. CardTexts("card."), new("status.line"), new("status.stage"),
         // the seat (issue 6030): alone as the seat read answers it, and in the card's 'agent'
-        new("waiting[].text"), new("lastTerminal"), new("question.choices[]"), new("refusal.detail"), new("recovery.reason"), new("recovery.check.what"), new("recovery.check.found"), new("recovery.check.question"),
-        new("agent.waiting[].text"), new("agent.lastTerminal"), new("agent.question.choices[]"), new("agent.refusal.detail"), new("agent.recovery.reason"), new("agent.recovery.check.what"), new("agent.recovery.check.found"), new("agent.recovery.check.question"),
+        new("waiting[].text"), new("lastTerminal"), new("question.choices[]"), new("refusal.detail"), new("lastFailure.detail"), new("recovery.reason"), new("recovery.check.what"), new("recovery.check.found"), new("recovery.check.question"),
+        new("agent.waiting[].text"), new("agent.lastTerminal"), new("agent.question.choices[]"), new("agent.refusal.detail"), new("agent.lastFailure.detail"), new("agent.recovery.reason"), new("agent.recovery.check.what"), new("agent.recovery.check.found"), new("agent.recovery.check.question"),
         new("links[].reference"), new("links[].from"),
         new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("reply.waiting[].text"), new("reply.waiting[].from"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
