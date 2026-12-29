@@ -34,7 +34,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly List<LaunchId> _forgotten = [];
     private readonly List<LaunchId> _swept = [];
     private readonly HashSet<LaunchId> _homes = [];
-    private readonly HashSet<LaunchId> _limited = [];
+    private readonly Dictionary<LaunchId, DateTimeOffset> _limited = [];
     private readonly HashSet<LaunchId> _switches = [];
     private Tuple<DateTimeOffset, Action>? _afterTurnRead;
 
@@ -121,10 +121,11 @@ public sealed class FakeLaunchFiles : ILaunchFiles
 
     /// <summary>Says <paramref name="launch"/>'s turn stopped on a usage limit.</summary>
     /// <param name="launch">The launch.</param>
-    public void HitLimit(LaunchId launch) => _limited.Add(launch);
+    /// <param name="at">When; the epoch when the test doesn't care.</param>
+    public void HitLimit(LaunchId launch, DateTimeOffset? at = null) => _limited[launch] = at ?? DateTimeOffset.UnixEpoch;
 
     /// <inheritdoc/>
-    public DateTimeOffset? TurnLimitAt(LaunchId launch) => _limited.Contains(launch) ? DateTimeOffset.UnixEpoch : null;
+    public DateTimeOffset? TurnLimitAt(LaunchId launch) => _limited.TryGetValue(launch, out var at) ? at : null;
 
     /// <inheritdoc/>
     public bool RequestSwitch(LaunchId launch) => _switches.Add(launch);
