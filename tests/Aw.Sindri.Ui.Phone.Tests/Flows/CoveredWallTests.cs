@@ -7,6 +7,7 @@ using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
@@ -18,6 +19,7 @@ public sealed class CoveredWallTests : IDisposable
     private readonly PhoneWallViewModel _wall;
     private int _reads;
     private int _dials;
+    private PhoneTabContext? _context;
 
     public CoveredWallTests()
     {
@@ -33,7 +35,14 @@ public sealed class CoveredWallTests : IDisposable
                 return new FakeTerminal();
             },
             _rig.Clock);
-        _rig.Tabs = [new PhoneTabKind("Wall", _ => _wall, static () => new object())];
+        _rig.Tabs = [new PhoneTabKind(
+            "Wall",
+            context =>
+            {
+                _context = context;
+                return _wall;
+            },
+            static () => new object())];
     }
 
     public void Dispose() => _wall.Dispose();
@@ -96,6 +105,19 @@ public sealed class CoveredWallTests : IDisposable
         Assert.Equal((reads, dials), (_reads, _dials));
     });
 
+    // why: a chat or the start form writes no ledger event, so nothing else reads the list again before the wall's own clock does
+    [Fact]
+    public void A_wall_that_comes_back_from_under_a_sheet_reads_at_once() => Flow(async home =>
+    {
+        _context!.Show(new PhonePage("Chat", new Sheet(), static () => new object()));
+        var reads = _reads;
+
+        await home.CloseSheet.Run();
+        await Turn();
+
+        Assert.Equal(reads + 1, _reads);
+    });
+
     private void Flow(Func<HomeViewModel, Task> flow) => _rig.Run(async () =>
     {
         await _rig.Known(PhoneRig.Studio);
@@ -119,6 +141,11 @@ public sealed class CoveredWallTests : IDisposable
         "claude-code/" + id, "claude-code", "Claude", id, IdKnown: true, "running", Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
         new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch, new SessionFocusView("none", Possible: false, Why: null),
         Title: "t-" + id, Pid: null);
+
+    private sealed class Sheet : ObservableObject, IPhoneTab
+    {
+        public PhoneCommand Reload { get; } = new(static () => { });
+    }
 
     private sealed class FakeTerminal : IWallTerminal
     {

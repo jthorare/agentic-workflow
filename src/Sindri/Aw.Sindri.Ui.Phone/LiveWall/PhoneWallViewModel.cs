@@ -85,6 +85,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     /// <summary>Gets a value indicating whether the last read failed, so that a person can ask again.</summary>
     public bool CanRetry { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets the line that names the sessions that ended while the wall was away; empty otherwise.</summary>
+    public string Gone { get; } = string.Empty;
+
     /// <inheritdoc />
     public void Shown(bool on)
     {
