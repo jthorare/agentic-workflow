@@ -173,6 +173,28 @@ public sealed class BoardsFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task When_the_last_sync_failed_there_is_no_pill()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar.Replace("\"leftBehind\":2", "\"leftBehind\":2,\"github\":{\"source\":\"github\",\"usable\":true,\"lastCode\":\"SND-X-001\"}", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        Assert.Null(_tab.LeftBehind);
+        Assert.Equal(Labels.BoardGithubStale("SND-X-001"), _tab.SourceText);
+    }
+
+    [Fact]
+    public async Task A_sync_that_ran_out_of_time_keeps_the_pill()
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Radar.Replace("\"leftBehind\":2", "\"leftBehind\":2,\"github\":{\"source\":\"github\",\"usable\":true,\"lastCode\":\"SND-CONTEXT-059\"}", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        Assert.Equal("PRs left behind 2", _tab.LeftBehind!.Label);
+        Assert.Null(_tab.SourceText);
+    }
+
+    [Fact]
     public async Task When_the_last_PR_is_dealt_with_the_list_stays_and_says_so()
     {
         _sindri.On("GET /sindri/boards/brd_1", Radar);
