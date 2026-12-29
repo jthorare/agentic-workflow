@@ -29,7 +29,8 @@ public sealed class ConceptSynthesisNoChangeTests
     {
         var before = rig.Records.VectorRowsRead;
         var report = await rig.Run(maxTokens, settings, libraryRoots);
-        Assert.True(rig.Records.VectorRowsRead > before + 1, "the run grouped nothing");
+        Assert.True(rig.Records.VectorRowsRead > before + 1, "the run loaded no vectors");
+        Assert.NotEmpty(report.Cosines);   // only a run that groups has them
         return report;
     }
 

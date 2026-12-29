@@ -87,7 +87,7 @@ public sealed class NeighbourSearchTests
     [Fact]
     public void Vectors_of_another_dimension_than_the_last_ones_are_all_searched_again()
     {
-        var last = NeighbourSearch.Find([new RecordVector("a", "v1", "x", _east), new RecordVector("b", "v1", "x", _north)], new GroupingSettings(), _scan, last: null).Value;
+        var last = NeighbourSearch.Find([new RecordVector("r:0001", "v1", "x", _east), new RecordVector("r:0002", "v1", "x", _north)], new GroupingSettings(), _scan, last: null).Value;
         var rows = Rows(new SortedDictionary<int, int> { [1] = 4, [2] = 9 });
 
         Same(NeighbourSearch.Find(rows, new GroupingSettings(), _scan, last: null).Value, NeighbourSearch.Find(rows, new GroupingSettings(), _scan, last).Value);
