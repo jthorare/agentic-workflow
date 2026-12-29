@@ -90,9 +90,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 
     bool IPhoneTab.HoldsText => _known.Values.Any(static c => c.Talk is { Draft.Length: > 0 });
 
-    void IPhoneTab.Keep(bool picture)
+    void IPhoneTab.LinkLost()
     {
-        _stale |= picture;
+        _stale = true;
         Date();
     }
 

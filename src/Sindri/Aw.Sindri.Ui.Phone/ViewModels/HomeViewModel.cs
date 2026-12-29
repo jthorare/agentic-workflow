@@ -229,7 +229,6 @@ internal sealed partial class HomeViewModel : ObservableObject
             page.Tell(live && seen);
         }
 
-        Sheet?.Model.Keep(waiting);
         Sheet?.Tell(live);
     }
 
@@ -246,6 +245,8 @@ internal sealed partial class HomeViewModel : ObservableObject
             {
                 page.Model.LinkLost();
             }
+
+            Sheet?.Model.LinkLost();
         }
     }
 

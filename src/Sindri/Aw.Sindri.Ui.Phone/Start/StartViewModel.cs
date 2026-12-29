@@ -149,9 +149,9 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     /// <summary>The form left the screen; what it holds stays.</summary>
     public void Dispose() => _open = false;
 
-    void IPhoneTab.Keep(bool picture)
+    void IPhoneTab.LinkLost()
     {
-        _stale |= picture && _read;
+        _stale |= _read;
         OnChanged(nameof(CanStart));
     }
 
