@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -31,6 +32,14 @@ internal static class PhoneQuestionFixtures
     // Two workflow questions: three short choices, and four that also takes words.
     internal static string Offers(string asOf) =>
         $$$"""{"rows":[{{{Asks("12", "Ship the release today?", """["yes","not yet","no"]""")}}},{{{Asks("13", "Which store gets the fix first?", """["The test store","One region","All regions, but only after the night run has passed twice in a row and the error rate stayed under one percent for a full day","None"]""", takesText: true)}}}],"empty":null,"asOf":{{{asOf}}}}""";
+
+    // Six questions, each with a long title, so that the list is longer than the phone.
+    internal static string Many(string asOf)
+    {
+        const string Title = "Move every reader of the customer table to the new address column before the nightly importer runs again?";
+        var rows = Enumerable.Range(1, 6).Select(static i => Asks(string.Create(CultureInfo.InvariantCulture, $"{20 + i}"), Title, """["Go on","Wait until the report that another team owns was checked against last night's numbers"]""", takesText: true));
+        return $$$"""{"rows":[{{{string.Join(',', rows)}}}],"empty":null,"asOf":{{{asOf}}}}""";
+    }
 
     private static string Asks(string occurrence, string title, string choices, bool takesText = false) =>
         $$$"""{"id":"question:release@3:{{{occurrence}}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"{{{title}}}","reason":"The workflow release asks.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x","takesText":{{{(takesText ? "true" : "false")}}},"choices":{{{choices}}}}""";

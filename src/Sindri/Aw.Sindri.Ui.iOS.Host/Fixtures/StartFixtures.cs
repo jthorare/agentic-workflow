@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Start;
@@ -33,6 +34,7 @@ internal static class StartFixtures
         void Add(string name, Func<StartViewModel> form) => screens.Add(name, () => over(new PhonePage(StartWords.Title, form(), static () => new StartView()) { Closes = true }));
 
         Add("9-start", static () => Form(_choices));
+        Add("9m-start-unread", static () => Form(choices: null));
         Add("9n-start-kept", static () => Form(_choices, kept: true));
         Add("9k-start-empty", static () => Form(_choices, words: string.Empty));
         Add("9l-start-still-starting", static () => Tapped(worktree: true, static () => _never.Task, slow: true));
@@ -49,7 +51,7 @@ internal static class StartFixtures
     }
 
     private static StartViewModel Form(
-        AgentLastStartView choices, Func<Task<Result<AgentStartedView>>>? send = null, string words = Words, bool slow = false, bool kept = false)
+        AgentLastStartView? choices, Func<Task<Result<AgentStartedView>>>? send = null, string words = Words, bool slow = false, bool kept = false)
     {
         var place = KeptPrompt.InMemory();
         place.Write(words);
@@ -59,11 +61,15 @@ internal static class StartFixtures
         }
 
         var form = new StartViewModel(new StartPorts(
-            "studio-mac", _ => Task.FromResult<Result<AgentLastStartView>>(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", place,
+            "studio-mac", _ => Read(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", place,
             () => slow ? Task.CompletedTask : _never.Task, new StillClock(), static (_, _) => { }));
         form.Reload.Execute(parameter: null);
         return form;
     }
+
+    // no choices: the computer didn't answer
+    private static Task<Result<AgentLastStartView>> Read(AgentLastStartView? choices) => Task.FromResult(
+        choices is null ? (Result<AgentLastStartView>)SindriUiErrors.Unreachable.With("the link dropped") : choices);
 
     private static StartViewModel Picked(StartViewModel form, int repo = 0, int agent = 0)
     {
