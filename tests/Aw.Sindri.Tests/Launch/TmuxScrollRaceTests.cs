@@ -53,14 +53,16 @@ public sealed class TmuxScrollRaceTests : IDisposable
         });
     }
 
-    [Fact]
-    public async Task A_scrolled_pane_that_prints_before_every_capture_keeps_its_rows()
+    [Theory]
+    [InlineData(Back)]
+    [InlineData(105)]   // the oldest row: no history is left above the view
+    public async Task A_scrolled_pane_that_prints_before_every_capture_keeps_its_rows(int back)
     {
         using var source = await Start();
         await using var pane = await Open(source);
         using var stop = Limit();
         await using var frames = pane.Frames(stop.Token).GetAsyncEnumerator(stop.Token);
-        var before = await Scrolled(pane, frames);
+        var before = await Scrolled(pane, frames, back);
 
         await File.WriteAllTextAsync(Races, "1000", Token);
 
@@ -68,7 +70,7 @@ public sealed class TmuxScrollRaceTests : IDisposable
         {
             Assert.True(await frames.MoveNextAsync());
             Assert.Equal(before.Rows, frames.Current.Rows, StringComparer.Ordinal);
-            Assert.Equal(Back + (frames.Current.Hist - before.Hist), frames.Current.Back);
+            Assert.Equal(back + (frames.Current.Hist - before.Hist), frames.Current.Back);
         }
 
         Assert.True(frames.Current.Hist > before.Hist);
@@ -81,18 +83,18 @@ public sealed class TmuxScrollRaceTests : IDisposable
         return stop;
     }
 
-    private static async Task<TerminalFrame> Scrolled(IOpenTerminalPane pane, IAsyncEnumerator<TerminalFrame> frames)
+    private static async Task<TerminalFrame> Scrolled(IOpenTerminalPane pane, IAsyncEnumerator<TerminalFrame> frames, int back = Back)
     {
         while (await frames.MoveNextAsync())
         {
-            if (frames.Current.Back == Back)
+            if (frames.Current.Back == back)
             {
                 return frames.Current;
             }
 
             if (frames.Current.Hist >= 100)
             {
-                Assert.True((await pane.Scroll(Back, Token)).IsSuccess);
+                Assert.True((await pane.Scroll(back, Token)).IsSuccess);
             }
         }
 

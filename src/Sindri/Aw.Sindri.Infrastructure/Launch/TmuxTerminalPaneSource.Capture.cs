@@ -28,7 +28,7 @@ internal sealed partial class TmuxTerminalPaneSource
                     return await LiveRows(facts, view.Hist, cancellationToken).ConfigureAwait(false);
                 }
 
-                var above = Math.Min(view.Back + view.Extra + spare, view.Hist);
+                var above = view.Back + view.Extra + spare;   // may pass the oldest row: the rows printed meanwhile make room above a view at the top
                 if (await ScrolledRows(facts, view.Back, above, cancellationToken).ConfigureAwait(false) is not var (now, all))
                 {
                     return null;
