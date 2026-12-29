@@ -95,6 +95,16 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     internal void NoteKeyOff(ComputerId id) => Change(id, static saved => saved with { HasKey = false, KeyMayBeThere = false });
 
+    /// <summary>Saves what is typed in the form that starts an agent on a computer.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="text">The text; an empty one forgets it.</param>
+    internal void NoteStartPrompt(ComputerId id, string text) => Change(id, saved => saved with { StartPrompt = text.Length == 0 ? null : text });
+
+    /// <summary>Saves a start of an agent that was sent to a computer and is not settled.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="sent">The start, or null when it is settled.</param>
+    internal void NoteStartSent(ComputerId id, SentStart? sent) => Change(id, saved => saved with { StartSent = sent });
+
     /// <summary>Saves that the phone is connected to a computer.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="now">The wall clock.</param>
@@ -108,6 +118,7 @@ internal sealed class PhoneBook(IPhoneStore store)
         lock (_lock)
         {
             Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)] });
+            store.ForgetChats(id.Value);
         }
     }
 

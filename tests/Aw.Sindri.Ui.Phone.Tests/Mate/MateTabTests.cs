@@ -4,6 +4,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -116,14 +117,14 @@ public sealed class MateTabTests
         Task<Result<MateStatusView>> Status(CancellationToken _) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(_state, "snd-mate"));
         var tab = new MateTab(
             new PhoneMateViewModel(Status, Status, Status, _ => new Stream(this), _clock),
-            new MateChat(
+            new ChatTalk(
                 (_, _, _) =>
                 {
                     _reads++;
                     return Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", []));
                 },
                 static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-                _clock));
+                _clock, MateChatWords.Subject));
         tab.Shown(on: true);
         await tab.Reload.Run();
         return tab;

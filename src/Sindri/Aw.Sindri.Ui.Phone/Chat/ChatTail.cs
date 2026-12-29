@@ -1,13 +1,13 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 
-namespace Aw.Sindri.Ui.Phone.Mate;
+namespace Aw.Sindri.Ui.Phone.Chat;
 
 /// <summary>
 /// The end of the chat's lines, the part that is built (issue 6039): a long chat opens as quickly as a short one. Older lines come in front when the view asks. While a
 /// person follows the end, new lines push the oldest out again; further up nothing leaves, so the line being read stays.
 /// </summary>
-internal sealed class MateTail : ObservableCollection<object>
+internal sealed class ChatTail : ObservableCollection<object>
 {
     private readonly ObservableCollection<object> _lines;
     private readonly Func<bool> _follows;
@@ -17,7 +17,7 @@ internal sealed class MateTail : ObservableCollection<object>
     /// <param name="lines">All lines.</param>
     /// <param name="follows">Whether a person is at the end now.</param>
     /// <param name="size">How many lines are built at first.</param>
-    internal MateTail(ObservableCollection<object> lines, Func<bool> follows, int size)
+    internal ChatTail(ObservableCollection<object> lines, Func<bool> follows, int size)
         : base(lines.TakeLast(size))
     {
         (_lines, _follows, _size, Hidden) = (lines, follows, size, Math.Max(0, lines.Count - size));
