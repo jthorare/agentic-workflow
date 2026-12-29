@@ -160,6 +160,51 @@ public sealed class CutOffCheckoutTests
         await rig.AssertHeldShellEnds();
     }
 
+    // why: a computer without free memory kills git, and git clears nothing up then
+    [Fact]
+    public async Task An_add_whose_git_was_killed_from_outside_leaves_no_tree_and_no_branch()
+    {
+        using var rig = await CutOffRig.WithSlowFiles("kill -9 $(ps -o ppid= -p $PPID)");   // the filter's parent is the 'git reset' that writes the files, and its parent is the 'worktree add'
+        var request = new WorktreeRequest(rig.Repo.Path, await rig.Repo.Git("rev-parse", "HEAD"), "work", rig.TreeOf("work"));
+
+        var made = await new GitWorktrees().Create(request, Token);
+
+        Assert.True(made.IsError);
+        Assert.False(Directory.Exists(rig.TreeOf("work")), "the half-made tree is still there");
+        Assert.DoesNotContain("initializing", await rig.Repo.Git("worktree", "list", "--porcelain"), StringComparison.Ordinal);
+        Assert.Empty(await Branch(rig));
+    }
+
+    // why: git ends with the hook's own exit, and these look like a signal
+    [Theory]
+    [InlineData("exit 255")]
+    [InlineData("kill -9 $$")]
+    public async Task A_finished_tree_whose_hook_failed_is_not_taken_for_a_killed_add(string end)
+    {
+        using var rig = await CutOffRig.WithSlowHook(end);
+        var request = new WorktreeRequest(rig.Repo.Path, await rig.Repo.Git("rev-parse", "HEAD"), "work", rig.TreeOf("work"));
+
+        var made = await new GitWorktrees().Create(request, Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.Message : null);
+        Assert.True(File.Exists(Path.Combine(rig.TreeOf("work"), "a.txt")), "the finished tree is gone");
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task An_add_that_finds_the_branch_already_made_leaves_the_branch()
+    {
+        using var rig = await CutOffRig.WithSlowHook(":");
+        _ = Directory.CreateDirectory(rig.Home.Path);
+        var git = ExecutableScript.Write(Path.Combine(rig.Home.Path, "git"), $"git -C '{rig.Repo.Path}' branch work\necho \"fatal: a branch named 'work' already exists\" >&2\nexit 255\n");   // another start makes it after this one's look
+        var request = new WorktreeRequest(rig.Repo.Path, await rig.Repo.Git("rev-parse", "HEAD"), "work", rig.TreeOf("work"));
+
+        var made = await new GitWorktrees(git: git).Create(request, Token);
+
+        Assert.True(made.IsError);
+        Assert.Equal("work", await Branch(rig), StringComparer.Ordinal);
+    }
+
     private static async Task<Result<WorktreeCheckout>> CutOff(CutOffRig rig, Func<Task>? meanwhile = null, ILogger<GitWorktrees>? log = null)
     {
         var head = await rig.Repo.Git("rev-parse", "HEAD");
