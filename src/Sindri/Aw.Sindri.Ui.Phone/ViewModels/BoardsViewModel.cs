@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
@@ -80,7 +81,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     {
         var generation = ++_generation;
         IsLoading = _board is null;
-        var listed = await _api.ListBoards(_address(), CancellationToken.None).ConfigureAwait(true);
+        var listing = _api.ListBoards(_address(), CancellationToken.None);
+        var early = Early();   // beside the list, not after it: one round trip less on every read but the first
+        var listed = await listing.ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
@@ -101,12 +104,17 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             return;
         }
 
-        await ReadBoard(_boardId, generation).ConfigureAwait(true);
+        await ReadBoard(_boardId, generation, early).ConfigureAwait(true);
     }
 
-    private async Task ReadBoard(string board, int generation)
+    // The board that shows, asked for before the list says that it is still there.
+    private (string Id, Task<Result<BoardsView>> Read)? Early() =>
+        _boardId is { } shown ? (shown, _api.GetBoard(_address(), shown, CancellationToken.None)) : null;
+
+    private async Task ReadBoard(string board, int generation, (string Id, Task<Result<BoardsView>> Read)? early = null)
     {
-        var read = await _api.GetBoard(_address(), board, CancellationToken.None).ConfigureAwait(true);
+        var asked = early is { } sent && string.Equals(sent.Id, board, StringComparison.Ordinal) ? sent.Read : _api.GetBoard(_address(), board, CancellationToken.None);
+        var read = await asked.ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
