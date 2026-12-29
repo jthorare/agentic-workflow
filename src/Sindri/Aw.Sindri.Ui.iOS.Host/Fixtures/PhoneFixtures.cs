@@ -16,9 +16,9 @@ internal static partial class PhoneFixtures
     private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)).Concat(States()), StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
-            new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
-            new ComputerRow("devbox", "dev@192.168.1.20 · last connected yesterday", PhoneTone.Neutral, Nothing()),
-            new ComputerRow("work laptop", "dev@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing())),
+            new ComputerRow(ComputerId.Create("studio").Value, "studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
+            new ComputerRow(ComputerId.Create("devbox").Value, "devbox", "dev@192.168.1.20 · last connected yesterday", PhoneTone.Neutral, Nothing()),
+            new ComputerRow(ComputerId.Create("work").Value, "work laptop", "dev@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing())),
         ["1b-computers-empty"] = () => List(),
         ["1c-computers-tap-note"] = () => TapNoted((ComputersViewModel)Make("1-computers")),
         ["2-add-computer"] = () => Form(FormMode.Add, "studio-mac.local"),

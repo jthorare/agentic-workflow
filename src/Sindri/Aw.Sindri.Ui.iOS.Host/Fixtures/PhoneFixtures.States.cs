@@ -33,10 +33,10 @@ internal static partial class PhoneFixtures
         var list = new ComputersViewModel(Skip, Skip, Skip, Skip, Wait);
         list.Show(
             [
-                new ComputerRow("the build machine under the desk in the back office", "deploy-and-release@build-machine-back-office.example.internal · last connected 3 weeks ago", PhoneTone.Neutral, Nothing()),
-                new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
-                new ComputerRow("devbox", "dev@192.168.1.20 · couldn't connect", PhoneTone.Error, Nothing()),
-                new ComputerRow("work laptop", "dev@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing()),
+                new ComputerRow(ComputerId.Create("build").Value, "the build machine under the desk in the back office", "deploy-and-release@build-machine-back-office.example.internal · last connected 3 weeks ago", PhoneTone.Neutral, Nothing()),
+                new ComputerRow(ComputerId.Create("studio").Value, "studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
+                new ComputerRow(ComputerId.Create("devbox").Value, "devbox", "dev@192.168.1.20 · couldn't connect", PhoneTone.Error, Nothing()),
+                new ComputerRow(ComputerId.Create("work").Value, "work laptop", "dev@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing()),
             ],
             "After 5 minutes",
             "computers-2026-01-02.unread.json");
