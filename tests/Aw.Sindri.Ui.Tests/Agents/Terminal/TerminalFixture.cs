@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Microsoft.Extensions.Time.Testing;
 
@@ -7,14 +8,20 @@ namespace Aw.Sindri.Ui.Tests.Agents.Terminal;
 /// <summary>A terminal view on a fake clock, with targets for each kind of row (agents spec §15.3).</summary>
 internal sealed class TerminalFixture
 {
-    internal TerminalFixture(bool isMac = false)
+    internal TerminalFixture(bool isMac = false, string worktreeAct = "")
     {
         Control = new FakeSessionControl();
         Clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 12, 14, 0, 0, TimeSpan.Zero));
-        View = new TerminalViewViewModel(Clock, isMac, Control);
+        View = new TerminalViewViewModel(Clock, isMac, Control)
+        {
+            Acts = new TerminalCardActs(static (_, _) => Task.FromResult<string?>(Labels.TerminalNoJump), WorktreeOf: _ => worktreeAct, RemoveWorktree: (act, _) =>
+            {
+                RemovedWorktrees.Add(act);
+                return Task.FromResult<string?>(null);
+            }),
+        };
         View.SocketRequested += (_, _) => Requests++;
         View.CloseRequested += (_, _) => Closes++;
-        View.RemoveWorktreeRequested += (_, e) => RemovedWorktrees.Add(e.ActId);
         View.DiscardRequested += (_, e) => Discarded.Add(e.ActId);
     }
 
@@ -38,8 +45,8 @@ internal sealed class TerminalFixture
     internal static TerminalTarget Listed(string name = "qa") =>
         new() { Key = "session:claude-code/" + name, Name = name, Kind = TerminalKind.Listed, SocketKind = "team" };
 
-    internal static TerminalTarget OneOff(string actId = "abcd1234", string worktree = "") =>
-        new() { Key = "sindri-" + actId, Name = "claude in sindri", Kind = TerminalKind.OneOff, SocketKind = "sindri", ActId = actId, WorktreePath = worktree, IsStarting = true, ResumeCommand = "claude --resume x" };
+    internal static TerminalTarget OneOff(string actId = "abcd1234") =>
+        new() { Key = "sindri-" + actId, Name = "claude in sindri", Kind = TerminalKind.OneOff, SocketKind = "sindri", ActId = actId, IsStarting = true, ResumeCommand = "claude --resume x" };
 
     internal static TerminalTarget Started(string name = "ideas") =>
         new() { Key = "session:claude-code/" + name, Name = name, Kind = TerminalKind.Listed, SocketKind = "sindri", StartedBySindri = true };
