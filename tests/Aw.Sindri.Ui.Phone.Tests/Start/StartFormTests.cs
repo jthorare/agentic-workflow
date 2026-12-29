@@ -228,7 +228,43 @@ public sealed class StartFormTests
 
         Assert.Equal(("Reading what the computer can start...", false), (form.NoForm, form.Unread));
         _reading.SetResult(No("SND-UI-002"));
-        Assert.Equal((none, true), (form.NoForm, form.Unread));   // what was read before comes back
+        Assert.Equal(("Couldn't read what the computer can start: the reason", true), (form.NoForm, form.Unread));
+        Assert.NotEqual(none, form.NoForm);
+    }
+
+    [Fact]
+    public void A_read_again_that_fails_says_so_over_what_was_read_before()
+    {
+        var form = Form();
+        _read = No("SND-UI-002");
+
+        form.Reload.Execute(parameter: null);
+
+        Assert.Equal(("Couldn't read what the computer can start: the reason", true), (form.NoForm, form.Unread));
+        Assert.True(form.HasChoices);
+        Assert.True(form.CanStart);   // no link was lost in between
+    }
+
+    [Fact]
+    public void After_a_lost_link_there_is_no_start_until_the_lists_were_read_again()
+    {
+        var form = Form();
+        form.Prompt = "fix the login";
+        Assert.True(form.CanStart);
+        _read = No("SND-UI-002");
+
+        ((IPhoneTab)form).Keep(picture: true);
+        Assert.False(form.CanStart);
+        ((IPhoneTab)form).Shown(on: true);
+
+        Assert.False(form.CanStart);
+        Assert.Equal(("Couldn't read what the computer can start: the reason", true), (form.NoForm, form.Unread));
+        Assert.Equal("fix the login", form.Prompt);
+
+        _read = Choices();
+        form.Reload.Execute(parameter: null);
+        Assert.True(form.CanStart);
+        Assert.Null(form.NoForm);
     }
 
     [Fact]
