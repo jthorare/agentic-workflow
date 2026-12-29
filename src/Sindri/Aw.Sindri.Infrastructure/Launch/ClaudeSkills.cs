@@ -37,25 +37,82 @@ internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgen
         return Plugins(user, project).Any(p => (parts.Length == 1 || string.Equals(p.Name, parts[0], StringComparison.Ordinal)) && Has(p.Folder, parts[^1]));
     }
 
-    private static bool Has(string root, string name)
+    public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects)
+    {
+        ArgumentNullException.ThrowIfNull(projects);
+        var project = projects.FirstOrDefault(Directory.Exists);
+        var own = project is null ? Found(config) : Found(config).Concat(Found(Path.Combine(project, Claude)));
+        var named = own.Select(static s => (s.Name, s.File, Also: new[] { s.Folder }));
+        var plugged = Plugins(config, project).SelectMany(static p => Found(p.Folder)
+            .Select(s => (Name: p.Name + ":" + s.Name, s.File, Also: new[] { s.Name, s.Folder, p.Name + ":" + s.Folder })));
+
+        // why: the first of two with one name is the one Claude Code runs, the person's own before the repository's; every other name Installed takes is an alias
+        return [.. named.Concat(plugged).GroupBy(static s => s.Name, StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal)
+            .Select(static g => new InstalledSkill(g.Key, Described(g.First().File), [.. g.SelectMany(static s => s.Also).Where(a => !string.Equals(a, g.Key, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal)]))];
+    }
+
+    private static bool Has(string root, string name) =>
+        Found(root).Exists(s => string.Equals(s.Name, name, StringComparison.Ordinal) || string.Equals(s.Folder, name, StringComparison.Ordinal));
+
+    // the skills and commands of one root a person can type: the name each goes by, its folder or file name, which finds it too, and its file
+    private static List<(string Name, string Folder, string File)> Found(string root)
     {
         try
         {
-            return Entries(Path.Combine(root, "commands"), Directory.EnumerateFiles).Any(f => string.Equals(Path.GetFileName(f), name + ".md", StringComparison.Ordinal) && Typable(f))
-                || Entries(Path.Combine(root, "skills"), Directory.EnumerateDirectories).Any(d => File.Exists(Path.Combine(d, "SKILL.md"))
-                    && (string.Equals(Path.GetFileName(d), name, StringComparison.Ordinal) || string.Equals(Front(Path.Combine(d, "SKILL.md"), "name"), name, StringComparison.Ordinal))
-                    && Typable(Path.Combine(d, "SKILL.md")));
+            var commands = Entries(Path.Combine(root, "commands"), Directory.EnumerateFiles)
+                .Where(static f => string.Equals(Path.GetExtension(f), ".md", StringComparison.Ordinal) && Typable(f))
+                .Select(static f => (Name: Path.GetFileNameWithoutExtension(f), Folder: Path.GetFileNameWithoutExtension(f), File: f));
+            var skills = Entries(Path.Combine(root, "skills"), Directory.EnumerateDirectories)
+                .Select(static d => (Folder: Path.GetFileName(d), File: Path.Combine(d, "SKILL.md")))
+                .Where(static d => File.Exists(d.File) && Typable(d.File))
+                .Select(static d => (Name: Front(d.File, "name") is { Length: > 0 } named ? named : d.Folder, d.Folder, d.File));
+            return [.. commands, .. skills];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return [];
+        }
+    }
+
+    // why: a long description is often a block ('>' or '|'), whose words start on the next line
+    private static string Described(string file)
+    {
+        try
+        {
+            if (!string.Equals(File.ReadLines(file).FirstOrDefault(), "---", StringComparison.Ordinal) || Front(file, "description") is not { } said)
+            {
+                return string.Empty;
+            }
+
+            if (said is ['>', ..] or ['|', ..])
+            {
+                var next = File.ReadLines(file).Skip(1).SkipWhile(static l => !l.StartsWith("description:", StringComparison.Ordinal)).Skip(1).FirstOrDefault();
+                said = next is [' ', ..] ? next.Trim() : string.Empty;
+            }
+
+            return said;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return string.Empty;
         }
     }
 
     private static IEnumerable<string> Entries(string folder, Func<string, IEnumerable<string>> list) => Directory.Exists(folder) ? list(folder) : [];
 
     // why: a skill that says 'user-invocable: false' does not run when its name is typed
-    private static bool Typable(string file) => !string.Equals(Front(file, "user-invocable"), "false", StringComparison.OrdinalIgnoreCase);
+    // A file that can't be read can't run either; only that one leaves the list
+    private static bool Typable(string file)
+    {
+        try
+        {
+            return !string.Equals(Front(file, "user-invocable"), "false", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     // a value of the front matter, or null
     private static string? Front(string file, string key)

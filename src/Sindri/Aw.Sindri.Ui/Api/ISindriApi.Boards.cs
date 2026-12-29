@@ -196,6 +196,13 @@ internal partial interface ISindriApi
     /// <returns>The board's settings and bindings or an error.</returns>
     public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/boards/{board}/skills: the installed skills a column can be given.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The names or an error.</returns>
+    public Task<Result<ColumnSkillChoicesView>> ColumnSkills(Uri api, string board, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/boards/{board}/agents: the agents a new card of the board can start with.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="board">The board's id.</param>

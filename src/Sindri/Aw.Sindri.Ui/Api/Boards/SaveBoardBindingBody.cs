@@ -4,9 +4,10 @@ namespace Aw.Sindri.Ui.Api.Boards;
 internal sealed record SaveBoardBindingBody(
     string Column,
     string Event,
-    string Workflow,
+    string? Workflow,
     string? ActionName = null,
     BoardBindingFilterView? Filter = null,
     IReadOnlyDictionary<string, string>? InputMap = null,
     string? OutcomeDestination = null,
-    string? Id = null);
+    string? Id = null,
+    IReadOnlyList<ColumnSkillView>? Skills = null);
