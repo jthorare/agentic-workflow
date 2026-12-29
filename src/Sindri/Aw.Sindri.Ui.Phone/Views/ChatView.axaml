@@ -63,7 +63,7 @@
   </UserControl.Styles>
   <!-- The talk, what waits for you, then the box. A question or a note that leaves the talk no room leads the page, which then scrolls. -->
   <l:PageScroll Margin="0,0,0,8" HorizontalScrollBarVisibility="Disabled">
-    <l:FirstThenRest FirstBelow="True" MayScroll="{Binding $parent[v:ChatView].Host.ChatMayScroll, FallbackValue=False}"
+    <l:FirstThenRest FirstBelow="True" ReadsAsSeen="True" MayScroll="{Binding $parent[v:ChatView].Host.ChatMayScroll, FallbackValue=False}"
                      Leads="{Binding $parent[v:ChatView].Host.ChatLeads, FallbackValue={x:Null}}">
       <ScrollViewer Margin="16,0,16,0" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="6">

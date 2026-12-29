@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -30,6 +31,8 @@ internal sealed class FirstThenRest : Panel
 
     // why: the screen got another height since the last measure, as when the keyboard comes
     private bool _resized;
+
+    private ReadingPeer? _reading;
 
     static FirstThenRest()
     {
@@ -70,6 +73,11 @@ internal sealed class FirstThenRest : Panel
         }
     }
 
+    private bool FirstStandsBelow => FirstBelow && !_long;
+
+    /// <inheritdoc />
+    protected override AutomationPeer OnCreateAutomationPeer() => _reading = new ReadingPeer(this);
+
     /// <inheritdoc />
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -90,6 +98,12 @@ internal sealed class FirstThenRest : Panel
         var space = Math.Max(0, page - under);
         var wasLong = _long;
         var high = Lead(first, rest.IsVisible, new Size(width, space));
+        if (wasLong != _long)
+        {
+            // why: after the layout, as the screen reader's side reads the parts as soon as it is told
+            Dispatcher.UIThread.Post(() => _reading?.Reorder(), DispatcherPriority.Background);
+        }
+
         Keep(wasLong, high);
         var left = _long ? TallRest(last is not { IsVisible: true }, page, space) : Math.Max(0, space - high);
         rest.Measure(new Size(width, left));
@@ -109,7 +123,7 @@ internal sealed class FirstThenRest : Panel
         {
             first.Arrange(new Rect(finalSize));
         }
-        else if (FirstBelow && !_long)
+        else if (FirstStandsBelow)
         {
             rest.Arrange(new Rect(0, 0, finalSize.Width, left));
             first.Arrange(new Rect(0, left, finalSize.Width, high));
@@ -195,4 +209,30 @@ internal sealed class FirstThenRest : Panel
     }
 
     private (Control, Control, Control?) Parts() => (Children[0], Children[1], Children.Count > 2 ? Children[2] : null);
+
+    // why: VoiceOver reads in the order of the tree, and the first part may stand under the second
+    private sealed class ReadingPeer(FirstThenRest owner) : NoneAutomationPeer(owner)
+    {
+        internal void Reorder() => InvalidateChildren();
+
+        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
+        {
+            var read = base.GetChildrenCore();
+            if (read is null || !owner.ReadsAsSeen || !owner.FirstStandsBelow)
+            {
+                return read;
+            }
+
+            var first = ControlAutomationPeer.CreatePeerForElement(owner.Children[0]);
+            var rest = ControlAutomationPeer.CreatePeerForElement(owner.Children[1]);
+            if (!read.Contains(first) || !read.Contains(rest))
+            {
+                return read;
+            }
+
+            List<AutomationPeer> seen = [.. read.Where(peer => peer != first)];
+            seen.Insert(seen.IndexOf(rest) + 1, first);
+            return seen;
+        }
+    }
 }
