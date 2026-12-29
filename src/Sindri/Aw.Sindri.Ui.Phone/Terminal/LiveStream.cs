@@ -10,9 +10,10 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// </summary>
 internal static class LiveStream
 {
+    internal const string KeepsStopping = "The live view keeps stopping.";
+
     /// <summary>The longest a live link may say nothing. The computer pings every 15 seconds.</summary>
     private static readonly TimeSpan _silence = TimeSpan.FromSeconds(20);
-    private const string KeepsStopping = "The live view keeps stopping.";
 
     /// <summary>Streams until the socket ends. A break after a picture is dialled once more, so that a refusal then says why it broke; links that keep breaking
     /// soon after a picture are dialled after a growing pause. A break is dialled again too when

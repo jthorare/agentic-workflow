@@ -273,8 +273,9 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private void Say(string? words)
     {
         words ??= _typing.Lost;
-        // why: VoiceOver says these lines by SpokenMarks. A failure cuts in, and is said also when it comes while its page opens
-        var calm = string.Equals(words, Connecting, StringComparison.Ordinal) || string.Equals(words, ViewOnly, StringComparison.Ordinal);
+        // why: VoiceOver says these lines by SpokenMarks. A failure cuts in, also while its page opens; a flapping link does not
+        var calm = string.Equals(words, Connecting, StringComparison.Ordinal) || string.Equals(words, ViewOnly, StringComparison.Ordinal)
+            || string.Equals(words, LiveStream.KeepsStopping, StringComparison.Ordinal);
         AutomationProperties.SetLiveSetting(_status, calm ? AutomationLiveSetting.Polite : AutomationLiveSetting.Assertive);
         (_status.Text, _status.IsVisible) = (words, words is not null);
         Bar();
