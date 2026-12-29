@@ -33,6 +33,17 @@ ok "AW_PHONE_FIXTURE is read in Fixtures only" "$DIR/Fixtures/DebugStart.cs" "$(
 # Every use of Fixtures outside its folder sits between '#if DEBUG' and '#endif'.
 ok "the app names Fixtures only in DEBUG" "" "$(find "$DIR" -name '*.cs' -not -path '*/Fixtures/*' -exec awk '/^#if DEBUG/{d=1} /^#endif/{d=0} /Fixtures/&&!d{print FILENAME":"FNR}' {} +)"
 ok "no signing id, certificate or profile" "" "$(grep -rnoE 'CodesignKey|CodesignProvision|CodesignTeamId|TeamIdentifier|\b[A-Z0-9]{10}\.[a-z]+\.' "$DIR")"
+# A Debug simulator build interprets the app instead of compiling every assembly to native code, which took over 1 GB of artifacts/obj.
+# AwSimulatorAot=true brings the compiling back, for timing; a device build and a Release build are not touched.
+interp() { python3 - "$PROJ" <<'PY'
+import sys, xml.etree.ElementTree as t
+for g in t.parse(sys.argv[1]).getroot().findall("PropertyGroup"):
+    for p in g:
+        if p.tag in ("MtouchInterpreter", "UseInterpreter", "MtouchLink"): print(p.tag, p.text, g.get("Condition"), p.get("Condition") or "")
+PY
+}
+ONLY="'\$(Configuration)' == 'Debug' And '\$(RuntimeIdentifier)' == 'iossimulator-arm64' And '\$(AwSimulatorAot)' != 'true'"
+ok "only a Debug simulator build is interpreted, and it is still trimmed" "MtouchInterpreter all $ONLY |MtouchLink SdkOnly $ONLY |" "$(interp | tr '\n' '|')"
 ok "the bundle id is a placeholder" 1 "$(grep -c '>com.example.sindri<' "$PROJ")"
 ok "the version and the bundle id are not in Info.plist" "" "$(grep -oE 'CFBundle(Identifier|Version|ShortVersionString)' "$DIR/Info.plist")"
 ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
