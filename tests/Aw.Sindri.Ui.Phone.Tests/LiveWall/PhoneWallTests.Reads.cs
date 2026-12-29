@@ -52,4 +52,35 @@ public sealed partial class PhoneWallTests
 
         Assert.Equal((string.Empty, false, "Running"), (wall.Message, wall.CanRetry, wall.Panes[0].State));
     }
+
+    [Fact]
+    public async Task An_older_read_shows_while_a_newer_one_is_still_out()
+    {
+        using var wall = HeldWall();
+        var older = wall.Refresh(Cancel);
+        var newer = wall.Refresh(Cancel);
+
+        _held[0].SetResult(Listed(Session("a")));
+        await older;
+        Assert.Equal(["t-a"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
+
+        _held[1].SetResult(Listed(Session("b")));
+        await newer;
+        Assert.Equal(["t-b"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_newer_read_that_is_cancelled_does_not_discard_the_older_one()
+    {
+        using var wall = HeldWall();
+        var older = wall.Refresh(Cancel);
+        var newer = wall.Refresh(Cancel);
+
+        _held[1].SetCanceled(Cancel);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => newer);
+        _held[0].SetResult(Listed(Session("a")));
+        await older;
+
+        Assert.Equal(["t-a"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
+    }
 }
