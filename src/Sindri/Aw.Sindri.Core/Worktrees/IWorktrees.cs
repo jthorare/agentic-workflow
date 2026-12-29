@@ -4,20 +4,21 @@ namespace Aw.Sindri.Core.Worktrees;
 
 /// <summary>
 /// Git worktrees for the engine (port; engine spec §6.5 per-run worktrees, 'step.phase.seed' phase worktrees). It never
-/// fetches, never forces and never resets: a checkout that is not exactly what was asked for is an error, and a dirty
-/// tree is never discarded.
+/// fetches and never resets: a checkout that is not exactly what was asked for is an error, and a dirty
+/// tree is never discarded. It forces one remove only: the half-written tree of a <see cref="Create"/> that was cancelled.
 /// </summary>
 public interface IWorktrees
 {
     /// <summary>
     /// Creates the worktree on <see cref="WorktreeRequest.Branch"/> at <see cref="WorktreeRequest.BaseCommit"/>. Idempotent: the
     /// same path and branch with the checkout still at the same base returns the existing checkout. Commits made in it, a detached HEAD or another branch since are SND-WT-002.
+    /// A call that is cancelled while git writes the tree removes the tree and the branch it made. The branch stays when it was there before, has a commit of its own or is checked out in another worktree.
     /// </summary>
     /// <param name="request">The repo, base, branch and path.</param>
     /// <param name="cancellationToken">Cancels the git calls.</param>
     /// <returns>
     /// The checkout; SND-WT-001 for a request that is not valid; SND-WT-002 when the path or the branch is already in use at a
-    /// different base or branch (nothing is reset); SND-WT-003 when git fails (the repo or the commit is missing).
+    /// different base or branch (nothing is reset); SND-WT-003 when git fails (the repo or the commit is missing), or when a cancelled call could not remove all that it made.
     /// </returns>
     public ValueTask<Result<WorktreeCheckout>> Create(WorktreeRequest request, CancellationToken cancellationToken);
 

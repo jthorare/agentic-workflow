@@ -9,6 +9,7 @@ internal static class GitProcess
 {
     private static readonly TimeSpan _budget = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan _outputGrace = TimeSpan.FromSeconds(3);   // after git's exit: all that git wrote is in the pipes by then
+    private static readonly TimeSpan _endBudget = TimeSpan.FromSeconds(5);   // after a kill of git and its children: they are gone by then
 
     /// <summary>
     /// Runs git in <paramref name="repository"/>. <paramref name="hardened"/> is for a folder the owner just picked and Sindri has not trusted: no fsmonitor and no hooks path ('-c core.fsmonitor= -c core.hooksPath=/dev/null') and no
@@ -65,11 +66,11 @@ internal static class GitProcess
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(budget);
+        var output = PipeText.Of(git.StandardOutput, CancellationToken.None);   // why: no token, they end when git and its children have closed them, which End waits for
+        var error = PipeText.Of(git.StandardError, CancellationToken.None);
         try
         {
             git.StandardInput.Close();
-            var output = PipeText.Of(git.StandardOutput, deadline.Token);
-            var error = PipeText.Of(git.StandardError, deadline.Token);
             await git.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
             try
             {
@@ -84,13 +85,32 @@ internal static class GitProcess
         }
         catch (OperationCanceledException)
         {
-            git.Kill(wholeTree);   // the budget or the caller's cancellation: never leave git running
+            await End(git, wholeTree, output.Ended, error.Ended).ConfigureAwait(false);   // the budget or the caller's cancellation: never leave git running
             if (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
 
             return new GitRun(-1, string.Empty, "git didn't answer within 30 s");
+        }
+    }
+
+    /// <summary>Ends git, and with <paramref name="wholeTree"/> the processes it started ('git worktree add' writes the files in a child). It then waits until they are gone: they write no file after this.</summary>
+    private static async Task End(Process git, bool wholeTree, Task output, Task error)
+    {
+        git.Kill(wholeTree);
+        if (!wholeTree)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.WhenAll(git.WaitForExitAsync(CancellationToken.None), output, error).WaitAsync(_endBudget).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // a daemon that git left behind can hold its output open: it is not part of this call
         }
     }
 }

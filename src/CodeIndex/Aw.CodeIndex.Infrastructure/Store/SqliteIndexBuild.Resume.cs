@@ -1,6 +1,7 @@
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Planning;
 using Aw.Kernel;
+using Aw.Kernel.Data;
 using Microsoft.Data.Sqlite;
 
 namespace Aw.CodeIndex.Infrastructure.Store;
@@ -45,6 +46,11 @@ internal sealed partial class SqliteIndexBuild
 
     private async Task<Result<Unit>> WriteMark(string stamp, CancellationToken cancellationToken)
     {
+        if (!string.Equals(await Sql.Scalar(connection, "PRAGMA journal_mode = WAL", cancellationToken).ConfigureAwait(false) as string, "wal", StringComparison.OrdinalIgnoreCase))
+        {
+            return DataErrors.Unavailable.With("The build file could not go back to WAL mode, so a stopped build could not go on with it.");
+        }
+
         var carries = BuildPlanner.StructureHolds(Previous?.Layers ?? [], stamp);
         var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))

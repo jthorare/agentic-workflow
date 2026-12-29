@@ -63,6 +63,9 @@ public static partial class EventTypes
     /// <summary>A column's skill went to the card's agent.</summary>
     public const string BoardColumnStarted = "board.column.started";
 
+    /// <summary>The brief of a column without a skill went to the card's agent.</summary>
+    public const string BoardColumnBriefSent = "board.column.brief.sent";
+
     /// <summary>The card's agent said how a column's skill ended.</summary>
     public const string BoardColumnReported = "board.column.reported";
 

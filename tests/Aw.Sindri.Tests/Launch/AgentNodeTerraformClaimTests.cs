@@ -79,6 +79,19 @@ public sealed class AgentNodeTerraformClaimTests
     }
 
     [Fact]
+    public async Task A_step_moved_to_the_second_agent_drops_the_model_it_names()
+    {
+        var (first, _) = await Launch(claims: null, model: "a-model");
+        var (moved, _) = await Launch(claims: null, pivot: true, model: "a-model");
+
+        Assert.Equal("a-model", Assert.Single(first.Requests).Step!.Model);
+        var request = Assert.Single(moved.Requests);
+        Assert.Equal("codex", request.Agent.Value);
+        Assert.Null(request.Step!.Model);   // a model belongs to the agent it was named for
+        Assert.Null(request.Task!.Model);
+    }
+
+    [Fact]
     public async Task A_first_session_that_cannot_be_stopped_means_no_second_launch()
     {
         var refused = SindriErrors.InvalidInput.With("tmux did not answer");
@@ -116,7 +129,7 @@ public sealed class AgentNodeTerraformClaimTests
         Assert.Contains("usage limit or a switch", request.Task.Brief, StringComparison.Ordinal);
     }
 
-    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false, Error? stopError = null, LaunchId? after = null, string? trigger = null)
+    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(ITerraformClaims? claims, bool pivot = false, Error? stopError = null, LaunchId? after = null, string? trigger = null, string? model = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -125,6 +138,12 @@ public sealed class AgentNodeTerraformClaimTests
         var id = WorkflowId.From("WF-00000000000000000000000000000001");
         var slug = WorkflowSlug.From("fence-test");
         var agent = new GraphNode(NodeId.From("agent"), "run_agent", Title: null, new JsonObject { ["repo"] = "web", ["prompt"] = "Fix {{trigger.title}} now", ["outputs"] = new JsonObject { ["summary"] = "string", ["changed"] = "boolean", ["count"] = "number", ["details"] = "object", ["files"] = "array?" } }, OnFailure: null);
+        if (model is not null)
+        {
+            agent.Config["agent"] = "claude-code";
+            agent.Config["model"] = model;
+        }
+
         var spec = new GraphSpec(Version: 1, "Fence test", Description: null, "unlimited", Resources: null, [new GraphNode(NodeId.From("start"), "manual", Title: null, [], OnFailure: null), agent], [new GraphEdge(NodeId.From("start"), Output: null, agent.Id)]);
         _ = (await workflows.Create(id, slug, spec, "owner", Token)).Value;
         var runId = WorkflowRunId.Of(slug, revision: 1, occurrence: 1);

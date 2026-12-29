@@ -31,4 +31,12 @@ public sealed record GetBoardCardResponse(AsOf AsOf, BoardCardRow Card, IReadOnl
     /// <summary>The card's own merge permission (seam B); null, and left out, until W11 stores it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardMergeRule? Merge { get; init; }
+
+    /// <summary>The guidance of the card's column, a person's words for its agent; left out when there is none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Guidance { get; init; }
+
+    /// <summary>The workflows the card's column offers its agent; left out when the column has no rule or it could not be read.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ColumnWorkflow>? Workflows { get; init; }
 }

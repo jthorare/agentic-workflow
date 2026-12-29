@@ -42,6 +42,12 @@ public interface IIndexStore
     /// <returns>The build (dispose it); <see cref="IIndexBuild.Resumed"/> says which one it is.</returns>
     public ValueTask<Result<IIndexBuild>> ResumeOrBegin(RepoName repo, string stamp, CancellationToken cancellationToken);
 
+    /// <summary>Opens the vectors the repo's embed runs made and have not published yet.</summary>
+    /// <param name="repo">The repo.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The stage (dispose it); SND-CODEIDX-016 at once when another run has it.</returns>
+    public ValueTask<Result<IVectorStage>> OpenVectorStage(RepoName repo, CancellationToken cancellationToken);
+
     /// <summary>Deletes superseded files and leftovers (matching exactly the index file pattern) that no pointer names, that are not the running or the interrupted build's file and that are older than 10 minutes.</summary>
     /// <param name="repo">The repo.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

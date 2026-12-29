@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Host.Models;
+using Aw.Transcripts.Core;
 using Aw.Transcripts.Core.Messages;
 using Aw.Transcripts.Core.Ports;
 
@@ -44,6 +45,27 @@ public sealed class CorpusMateTranscriptTests
 
         Assert.DoesNotContain(Tail, Assert.Single(read?.Lines ?? []).Text, StringComparison.Ordinal);
         Assert.Equal(5, read?.Before);
+    }
+
+    [Theory]
+    [InlineData(TranscriptProvider.ClaudeCode, "claude-code")]
+    [InlineData(TranscriptProvider.Codex, "codex")]
+    [InlineData(TranscriptProvider.Antigravity, "antigravity")]
+    [InlineData(TranscriptProvider.Cursor, null)]
+    public async Task The_transcript_names_its_agent_and_has_both_sides(TranscriptProvider by, string? agent)
+    {
+        var read = await new CorpusMateTranscript(new Talk(by), Redactor.Default).Read("s", after: null, most: 50, TestContext.Current.CancellationToken);
+
+        Assert.Equal(agent, read?.Provider);
+        Assert.Equal([(true, "ask"), (false, "answer")], read?.Lines.Select(static l => (l.Yours, l.Text)));
+    }
+
+    private sealed class Talk(TranscriptProvider by) : ISessionMessages
+    {
+        public ValueTask<SessionMessages?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken) => Read(agentSession, after: null, most, cancellationToken);
+
+        public ValueTask<SessionMessages?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<SessionMessages?>(new SessionMessages([new(1, FromHuman: true, KnownInstants.Epoch, "ask"), new(2, FromHuman: false, KnownInstants.Epoch, "answer")], Earlier: false, More: false) { Provider = by });
     }
 
     private sealed class Says(string text) : ISessionMessages
