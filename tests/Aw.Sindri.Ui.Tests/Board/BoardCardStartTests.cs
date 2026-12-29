@@ -203,6 +203,7 @@ public sealed class BoardCardStartTests
     [Fact]
     public async Task A_press_before_the_seat_was_read_keeps_its_request_when_older_agents_show()
     {
+        _server.CardReplies = new CardReplyDetailView();   // no seat in it: not read
         var (hub, card) = await Selected();
         using var owned = hub;
         Answer(SindriUiErrors.BadStatus.With("/sindri/agents/wake answered 502"));
