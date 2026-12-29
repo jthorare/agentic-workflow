@@ -3,15 +3,21 @@ using System.Text;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
-/// <summary>The states a person meets when a read fails or takes long, and pages with long names and many items.</summary>
+/// <summary>The states a person meets when something goes wrong or takes long, and pages with long names and many items.</summary>
 internal static partial class PhoneFixtures
 {
     private static Dictionary<string, Func<object>> States() => new(StringComparer.Ordinal)
     {
         ["1d-computers-set-aside"] = SetAside,
+        ["2e-use-a-key-copy-refused"] = CopyRefused,
+        ["6q-boards-card-gone"] = CardGone,
+        ["L3b-lock-settings-refused"] = LockRefused,
+        ["L4c-notifications-failed"] = NoticesFailed,
+        ["L4d-notifications-empty"] = NoticesEmpty,
         ["2d-add-computer-refused"] = NoPassword,
         ["7g-needs-you-long"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Many: true)),
         ["8k-live-wall-unread"] = () => ReadAgain(Home(LinkState.Connected(7415), "Wall", sample: new Sample(Unread: true))),
@@ -44,6 +50,50 @@ internal static partial class PhoneFixtures
         return form;
     }
 
+    private static KeyLineViewModel CopyRefused()
+    {
+        var page = new KeyLineViewModel(_studio, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTY= sindri-phone:studio", new RefusingClipboard(), Wait, Skip);
+        page.Copy.Execute(parameter: null);
+        return page;
+    }
+
+    // the card a person has open is not on the board at the next read
+    private static HomeViewModel CardGone()
+    {
+        var home = Home(LinkState.Connected(7415), sample: new Sample(Leaves: true));
+        var boards = (BoardsViewModel)home.Pages[0].Model;
+        boards.Panes.Pick("card_1");
+        boards.Reload.Execute(parameter: null);
+        return home;
+    }
+
+    private static LockSettingsViewModel LockRefused()
+    {
+        var page = new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(PhoneLabels.LockUnchanged), Skip);
+        page.Toggle.Execute(parameter: null);
+        return page;
+    }
+
+    private static NoticesViewModel NoticesFailed()
+    {
+        var page = new NoticesViewModel(Wait, Skip, Skip);
+        page.Show(
+            refused: false,
+            [
+                new(ComputerId.Create("studio-mac").Value, "studio-mac", "Apple gave this phone no address for notifications.", isOn: true, Nothing()),
+                new(ComputerId.Create("devbox").Value, "devbox", "It didn't get the address. Tried again at the next connect.", isOn: true, Nothing()),
+            ],
+            canTryAgain: true);
+        return page;
+    }
+
+    private static NoticesViewModel NoticesEmpty()
+    {
+        var page = new NoticesViewModel(Wait, Skip, Skip);
+        page.Show(refused: false, []);
+        return page;
+    }
+
     // the wall says why only while it shows, so it reads once more now that it does
     private static HomeViewModel ReadAgain(HomeViewModel home)
     {
@@ -55,9 +105,16 @@ internal static partial class PhoneFixtures
         return home;
     }
 
+    private sealed class RefusingClipboard : IClipboard
+    {
+        public Task<bool> SetText(string text, CancellationToken cancellationToken) => Task.FromResult(false);
+    }
+
     private sealed partial class Canned
     {
         private const string Down = """{"type":"about:blank","title":"SND-CLI-001","status":503,"detail":"Sindri is still starting on the computer and can't answer yet (fix: try again in a moment)"}""";
+
+        private int _boardReads;
 
         // the state of a page that the answers make
         public Sample Case { get; init; } = new();
@@ -79,6 +136,11 @@ internal static partial class PhoneFixtures
             if (Case.Many && string.Equals(path, "/sindri/needs-you", StringComparison.Ordinal))
             {
                 return Say(HttpStatusCode.OK, PhoneQuestionFixtures.Many(AsOf));
+            }
+
+            if (Case.Leaves && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal) && _boardReads++ > 0)
+            {
+                return Say(HttpStatusCode.OK, Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal));
             }
 
             return Say(path.EndsWith("/reply", StringComparison.Ordinal) ? HttpStatusCode.BadRequest : HttpStatusCode.OK, Answer(path));

@@ -1,0 +1,79 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Views;
+
+/// <summary>What a person meets on the closed Duo when something goes wrong: it is said, and the way on is in reach.</summary>
+[Trait("Lane", "integration")]
+public sealed class EdgeStateTests
+{
+    private const double Largest = 53d / 17;
+
+    [Fact]
+    public Task VoiceOver_says_that_the_open_card_is_gone() => OnUi("6q-boards-card-gone", 1, static window =>
+    {
+        var gone = Text(window, CardLabels.Gone);
+
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(gone));
+    });
+
+    [Fact]
+    public Task VoiceOver_says_why_a_computer_gets_no_notifications() => OnUi("L4c-notifications-failed", 1, static window =>
+    {
+        var line = Text(window, "Apple gave this phone no address for notifications.");
+
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(line));
+    });
+
+    [Fact]
+    public Task Try_again_stands_under_the_computers_and_above_the_notes() => OnUi("L4c-notifications-failed", Largest, static window =>
+    {
+        var again = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && b.Content is "Try again");
+        var note = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text?.StartsWith("The text goes through Apple", StringComparison.Ordinal) == true);
+
+        Assert.True(again.TranslatePoint(default, window)!.Value.Y < note.TranslatePoint(default, window)!.Value.Y);
+    });
+
+    [Fact]
+    public Task A_refused_lock_change_is_brought_into_view_at_the_largest_text() => OnUi("L3b-lock-settings-refused", Largest, static window =>
+    {
+        var why = Text(window, PhoneLabels.LockUnchanged);
+        var page = why.FindAncestorOfType<ScrollViewer>()!;
+
+        Assert.InRange(why.TranslatePoint(default, page)!.Value.Y, 0, page.Bounds.Height - why.Bounds.Height + 0.5);
+    });
+
+    private static TextBlock Text(Window window, string words) =>
+        Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.Ordinal));
+
+    private static Task OnUi(string fixture, double scale, Action<Window> check) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EdgeStateTests).Assembly).Dispatch(
+        () =>
+        {
+            // why: the session's app is PhoneApp, set by TestAppBuilder
+            var resources = Application.Current!.Resources;
+            PhoneTextScale.Apply(resources, scale);
+            try
+            {
+                var view = new PhoneView();
+                view.Slot.Content = PhoneFixtures.Make(fixture);
+                var window = new Window { Width = 381, Height = 678, Content = view };
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                check(window);
+                window.Close();
+            }
+            finally
+            {
+                PhoneTextScale.Apply(resources, 1);
+            }
+        },
+        TestContext.Current.CancellationToken);
+}
