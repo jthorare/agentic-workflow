@@ -61,9 +61,11 @@ internal static partial class PhoneFixtures
     // the card a person has open is not on the board at the next read
     private static HomeViewModel CardGone()
     {
-        var home = Home(LinkState.Connected(7415), sample: new Sample(Leaves: true));
+        var sample = new Sample();
+        var home = Home(LinkState.Connected(7415), sample: sample);
         var boards = (BoardsViewModel)home.Pages[0].Model;
         boards.Panes.Pick("card_1");
+        sample.CardLeft = true;
         boards.Reload.Execute(parameter: null);
         return home;
     }
@@ -118,6 +120,12 @@ internal static partial class PhoneFixtures
         return home;
     }
 
+    private sealed partial record Sample
+    {
+        // set once the card is open, so that the next read no longer has it
+        public bool CardLeft { get; set; }
+    }
+
     private sealed class RefusingClipboard : IClipboard
     {
         public Task<bool> SetText(string text, CancellationToken cancellationToken) => Task.FromResult(false);
@@ -126,8 +134,6 @@ internal static partial class PhoneFixtures
     private sealed partial class Canned
     {
         private const string Down = """{"type":"about:blank","title":"SND-CLI-001","status":503,"detail":"Sindri is still starting on the computer and can't answer yet (fix: try again in a moment)"}""";
-
-        private int _boardReads;
 
         // the state of a page that the answers make
         public Sample Case { get; init; } = new();
@@ -151,7 +157,7 @@ internal static partial class PhoneFixtures
                 return Say(HttpStatusCode.OK, PhoneQuestionFixtures.Many(AsOf));
             }
 
-            if (Case.Leaves && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal) && _boardReads++ > 0)
+            if (Case.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal))
             {
                 return Say(HttpStatusCode.OK, Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal));
             }

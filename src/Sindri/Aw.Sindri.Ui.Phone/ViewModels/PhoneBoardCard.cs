@@ -76,10 +76,31 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         private set => Set(ref field, value);
     }
 
+    /// <summary>Gets the words on the button that copies that page's address.</summary>
+    public string CopyLinkLabel
+    {
+        get;
+        private set => Set(ref field, value);
+    } = CardLabels.CopyLink;
+
+    /// <summary>Gets that page's address, or null.</summary>
+    internal Uri? UnopenedPage { get; private set; }
+
     /// <summary>Takes in how a tap on a link ended.</summary>
     /// <param name="address">The page.</param>
     /// <param name="opened">Whether the phone opened it.</param>
-    internal void LinkTried(Uri address, bool opened) => throw new NotSupportedException();
+    internal void LinkTried(Uri address, bool opened)
+    {
+        UnopenedPage = opened ? null : address;
+        CopyLinkLabel = CardLabels.CopyLink;
+        Unopened = opened ? null : $"{CardLabels.LinkFailed} {address.AbsoluteUri}";
+    }
+
+    /// <summary>The address was copied.</summary>
+    internal void LinkCopied() => CopyLinkLabel = PhoneLabels.Copied;
+
+    /// <summary>A card that is drawn again says nothing of an old tap.</summary>
+    internal void ForgetLink() => (UnopenedPage, Unopened) = (null, null);
 
     /// <summary>Gets what its agent waits for an answer to, or null.</summary>
     public string? Question => Talk?.Question ?? Facts.Question;
