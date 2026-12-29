@@ -48,6 +48,10 @@ internal sealed class ServeLogRotation : IServeLog
             return false;
         }
 
+        // the new file is made and opened before anything is renamed: a full disk or a lack of descriptors leaves the old files as they are
+        var next = _path + ".next";
+        Create(next);
+        using var opened = Libc.OpenToAppend(next);
         for (var old = Kept - 1; old >= 1; old--)
         {
             if (File.Exists(Old(old)))
@@ -57,38 +61,41 @@ internal sealed class ServeLogRotation : IServeLog
         }
 
         File.Move(_path, Old(1), overwrite: true);
-        SwitchToNew();
+        SwitchTo(next, opened);
         return true;
     }
 
     private string Old(int number) => string.Create(CultureInfo.InvariantCulture, $"{_path}.{number}");
 
-    private void SwitchToNew()
+    private static void Create(string path)
     {
+        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.ReadWrite | FileShare.Delete };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        new FileStream(path, options).Dispose();
+    }
+
+    private void SwitchTo(string next, SafeFileHandle opened)
+    {
+        SafeFileHandle? theirs = null;
         try
         {
-            // OpenOrCreate: a second serve or a starter may have opened the name again in between, and its lines stay
-            var create = new FileStreamOptions { Mode = FileMode.OpenOrCreate, Access = FileAccess.Write, Share = FileShare.ReadWrite | FileShare.Delete };
-            if (!OperatingSystem.IsWindows())
-            {
-                create.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            }
-
-            new FileStream(_path, create).Dispose();
-            using var next = Libc.OpenToAppend(_path);
-
-            // stdout and stderr first: a duplicate made from here on already leads to the new file, and the list below finds the older ones
-            Move(Holding(Old(1), _standard), next);
-            Move(Holding(Old(1), OpenDescriptors()), next);
+            File.Move(next, _path);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (IOException) when (File.Exists(_path))
         {
-            if (!File.Exists(_path))
-            {
-                File.Move(Old(1), _path);   // the writes still go there, so it keeps its name and the next pass tries again
-            }
+            // a second serve or a starter opened the name again in between: its lines stay, and serve writes there too
+            theirs = Libc.OpenToAppend(_path);
+        }
 
-            throw;
+        using (theirs)
+        {
+            // stdout and stderr first: a duplicate made from here on already leads to the new file, and the list below finds the older ones
+            Move(Holding(Old(1), _standard), theirs ?? opened);
+            Move(Holding(Old(1), OpenDescriptors()), theirs ?? opened);
         }
     }
 
@@ -106,11 +113,11 @@ internal sealed class ServeLogRotation : IServeLog
             .Where(static number => number >= 0)
             .ToArray();
 
-    // Which of these descriptors write this very file? A time that no file has is set on the name and looked for on each descriptor: the same on macOS and
+    // Which of these descriptors write this very file? A time that no file has (and that a file system with 32-bit times holds) is set on the name and looked for on each descriptor: the same on macOS and
     // Linux, where reading a descriptor's path differs. It is the access time, which a write doesn't change, and only the log is touched.
     private static int[] Holding(string path, IEnumerable<int> descriptors)
     {
-        var mark = new DateTime(2200, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddTicks(Stopwatch.GetTimestamp() % TimeSpan.TicksPerDay);
+        var mark = new DateTime(2037, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddTicks(Stopwatch.GetTimestamp() % TimeSpan.TicksPerDay);
         File.SetLastAccessTimeUtc(path, mark);
         return [.. descriptors.Where(descriptor => Carries(descriptor, mark) && Libc.IsWritable(descriptor))];
     }

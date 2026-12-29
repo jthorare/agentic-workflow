@@ -56,6 +56,37 @@ public sealed class ServeLogRotationTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public void A_reader_stays_and_a_descriptor_closed_to_started_programs_stays_closed_to_them()
+    {
+        File.WriteAllText(Log, "old line");
+        using var reader = File.OpenHandle(Log);
+        using var output = Libc.OpenToAppend(Log);
+        var descriptor = (int)output.DangerousGetHandle();
+
+        Assert.True(new ServeLogRotation(Log, limit: 1, standard: [descriptor]).Rotate());
+
+        Assert.Equal(8, RandomAccess.GetLength(reader));
+        Assert.Equal(0, RandomAccess.GetLength(output));
+        Assert.True(Libc.ClosesOnExec(descriptor));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void When_the_new_file_cannot_be_made_no_old_file_moves()
+    {
+        File.WriteAllText(Log + ".1", "one");
+        File.WriteAllText(Log, "newest");
+        _ = Directory.CreateDirectory(Log + ".next");
+        using var output = Libc.OpenToAppend(Log);
+        var rotation = new ServeLogRotation(Log, limit: 1, standard: [(int)output.DangerousGetHandle()]);
+
+        var failed = Record.Exception(() => rotation.Rotate());
+
+        Assert.NotNull(failed);
+        Assert.Equal(("newest", "one"), (File.ReadAllText(Log), File.ReadAllText(Log + ".1")));
+        Assert.False(File.Exists(Log + ".2"));
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public void A_log_under_its_limit_stays()
     {
         File.WriteAllText(Log, "short");
