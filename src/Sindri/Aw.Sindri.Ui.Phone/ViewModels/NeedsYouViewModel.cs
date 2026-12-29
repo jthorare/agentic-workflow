@@ -59,7 +59,11 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     public string? Problem
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            Set(ref field, value);
+            Claim();
+        }
     }
 
     /// <summary>Gets why the last answer didn't count.</summary>
@@ -128,12 +132,12 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         WasRead = true;
         (_readAfter, _lastRead) = (losses, _clock.GetUtcNow());
         Head = rows.Value.AsOf.Cursor;
-        Problem = null;
         var previous = _questions;
         _questions = new(StringComparer.Ordinal);
         _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))]);
         Unseat(rows.Value.Rows);
         Panes.Update();
+        Problem = null;   // why: after the cards are in, or an empty list would be claimed for a moment
         Claim();
         OnChanged(nameof(Badge));
     }
