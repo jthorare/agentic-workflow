@@ -35,13 +35,35 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-AUTH-001` | A call as a person came without the token of this start of Sindri, or with an old one. | Restart the app, or run the command again. |
 | `SND-AUTH-002` | This caller may not do this. Some actions are only for the owner, and a paired phone or an agent session has fewer rights. | Do it on the computer, in the Sindri app or your own terminal. The message says what was refused. |
 | `SND-AUTH-003` | The launch secret or `X-Sindri-Launch` header does not match an open launch: it is wrong or missing, or the launch has ended. | Call from the session that Sindri launched, or leave the header out; for the Mate, run `sindri mate restart`. |
+| `SND-CHAT-001` | Nothing can be typed into the session: it ended, has no chat, runs outside Sindri's own tmux server, or its terminal takes no input. | If it ended, start or resume the agent. Otherwise answer in its own terminal. If the agent was just replaced, try again. |
+| `SND-CHAT-002` | The message, or the place to read from, belongs to the conversation before. The session has a new one. | Read the conversation again, then send the message there. When reading, ask without `before`. |
 | `SND-CHAT-003` | The agent shows a list to pick from, so nothing was typed. | Answer in the agent's terminal. |
 | `SND-CHAT-004` | The message id was used for another message, or is too old to tell whether it was typed, so nothing was typed. | Look at the conversation first, then send with a new id. |
+| `SND-CHAT-005` | `$AW_SINDRI_HOME/sessions/messages.json` can't be read or saved, so nothing was typed. | If the message says damaged, look at the agents' terminals, then move that file away. Otherwise check its rights and the free disk space. Then send again. |
 | `SND-CHAT-006` | The place to read older messages before isn't in the session's transcript, or the transcript can't be read. | Ask without `before`. |
 | `SND-CHAT-007` | Sindri can't read the agent's screen, so it can't tell what Enter would do and typed nothing. | Try again. |
+| `SND-CHAT-008` | A draft stands in the agent's input box, so nothing was typed. | Send or clear the draft in the agent's terminal, then send again. |
+| `SND-CHAT-009` | The agent's prompt reads letters as commands (vim keys) and did not go back to text, so nothing was typed. | Put the prompt back into insert mode in the agent's terminal, then send again. |
 | `SND-CLI-001` | Unknown command. | sindri help |
 | `SND-CLI-002` | Invalid arguments for this command. | Run `sindri help` and check the command's flags. |
 | `SND-CLI-900` | Unexpected internal error (a bug). | rerun with SINDRI_DEBUG=1 and report the output |
+| `SND-CODEIDX-001` | The profile's `index:` section has a bad key or value, or a repo's name can't be part of a file name. | Fix the key that the message starts with. An edit of the profile applies on save. |
+| `SND-CODEIDX-002` | Git can't read the repo. The folder is not a git repo, git refuses it as unsafe, a commit or branch is not in it, or git did not finish. | Check the path and the branch that you named. `git status` in that folder shows what git says. |
+| `SND-CODEIDX-003` | The tracked code is larger than the code index's size cap. Nothing was built. | Raise the cap with `sindri profile set index.maxTotalMB <number>`. |
+| `SND-CODEIDX-005` | The embedding address is not on this computer, or the model is a cloud model. | Set `index.embeddings.url` to a `http://127.0.0.1` address and name a local model. |
+| `SND-CODEIDX-006` | The embedding server failed or gave an answer Sindri can't read. | Start Ollama. Sindri tries the embedding again once it answers. |
+| `SND-CODEIDX-007` | Sindri has no network sandbox to run graphify in, so it did not build the code graph. | Run `scripts/install-deps.sh`, or set `index.graph.enabled: false`. |
+| `SND-CODEIDX-008` | graphify is missing, failed, took too long or wrote a graph Sindri can't use. C#, TypeScript and JavaScript files still have symbols. | Run `scripts/install-deps.sh`. If graphify is installed, `sindri doctor --json` says why it failed. |
+| `SND-CODEIDX-009` | graphify or the embedding model is not the pinned one, or the model is not installed, or the index was made with another model than the profile names. | Start Ollama and run `scripts/install-deps.sh`. If the profile names another model, run `ollama pull <model>`. If the index was made with another model, set the old model back. |
+| `SND-CODEIDX-010` | The index file is damaged, or a new one failed its check and was not published. | Nothing to do: Sindri deletes it and builds it again. `sindri jobs` shows the build. |
+| `SND-CODEIDX-011` | The symbol reference names no symbol in the index, or the repo is not one this caller can read. | Find the reference with `sindri code-index symbols <name>`. |
+| `SND-CODEIDX-012` | The query is empty, too long or over a limit, or a git ref is badly written. | Correct what the message names and ask again. |
+| `SND-CODEIDX-013` | The repo has no code index yet, or the caller can't read it. In health, the first build has not started in 30 minutes, or there is no default branch to build from. | `sindri code-index status` shows each repo. Check out the default branch or fetch origin if the message asks for it. |
+| `SND-CODEIDX-014` | The index is older than the repo's main branch. It still answers. | Do what the health line says: wait for the next run, `sindri services resume code-index-main-move`, or switch the checkout to its default branch. |
+| `SND-CODEIDX-015` | A build of the index failed, and Sindri waits before it tries again. | Read the failed build in `sindri jobs`, with `sindri jobs show <id>`. |
+| `SND-CODEIDX-016` | Another build or embedding run held the repo's index too long. | Try again when the job in `sindri jobs` has ended. |
+| `SND-CODEIDX-017` | The embedding server refused a piece of text, even alone. The rest of the repo is embedded. | Nothing to do. Editing that file makes Sindri embed it again. |
+| `SND-CODEIDX-018` | The profile turns the code index off, so a build or an embedding is refused. | `sindri profile set index.code.enabled true` |
 | `SND-CONTEXT-001` | The profile's `context:` section is wrong, or a repo it names can't be used. A request with a bad model name gets this too. | Fix the key that the message names. An edit of the profile applies on save. |
 | `SND-CONTEXT-002` | A source isn't configured, or a token in the profile isn't a secret pointer. | Set the key that the message names to `env:`, `file:`, `keychain:` or `op:`. Rotate a token that you wrote into the profile. |
 | `SND-CONTEXT-003` | Sindri finds nothing for the name, path, key or item you asked about, or the session's repo may not see it. | Follow the message. `sindri context search <words>` prints keys that the map has. |
@@ -149,6 +171,11 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-EVOLVE-018` | The English word list publish uses to tell private identifiers from ordinary words is missing. | install a word list at /usr/share/dict/words (or point SINDRI_WORDS at one), then rerun sindri evolve publish |
 | `SND-EVOLVE-019` | Publish couldn't list a private repo's tracked files, so it can't check proposals for their names. | check that the repo file's path is that repo's git checkout on this machine, then rerun sindri evolve publish |
 | `SND-FORGE-001` | No forge is configured. | Set `workflow.forge.adapter` in the profile, or run `git remote add origin <url>`. |
+| `SND-FORGE-002` | The forge turned the call away: a host, a credential or an input it does not accept, or a head branch on a fork. | Read the reason in the message. Check `workflow.forge.hosts` and `workflow.forge.credential` in the profile. |
+| `SND-FORGE-003` | The forge has no such pull request, branch, check log or text file, or the branch has no commits. | Check the link or the name in the message, and that the token can see the repository. |
+| `SND-FORGE-004` | The forge didn't answer, answered with a failure or limits the requests, or a git push failed. | Read the message. For a failed push, fix what git says. Otherwise try again later. |
+| `SND-FORGE-005` | GitHub refused this request for the repository. | Give the token access to the repository, then try again. |
+| `SND-FORGE-006` | The organization needs the token authorized for single sign-on. | Authorize the token for the organization on GitHub, then try again. |
 | `SND-GW-001` | The MCP gateway got a line that isn't a JSON-RPC request. | Send one JSON-RPC message per line. |
 | `SND-GW-002` | Sindri didn't answer the MCP gateway in time. | `sindri status`; the gateway reconnects on its own once Sindri is back. |
 | `SND-GW-003` | Sindri's answer to the MCP gateway wasn't a JSON-RPC reply. | `sindri doctor`; check that the repo header names a profiled repo. |
@@ -192,13 +219,52 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-JOB-004` | A context map refresh wrote no progress line for 30 minutes and was stopped. | Read `sindri jobs show <id>`, then refresh again. |
 | `SND-JOB-404` | No job has that id. | `sindri jobs` |
 | `SND-JOB-409` | A job of that kind already runs for the same thing, or this job already ended. | `sindri jobs show <id>`, or wait for the running job. |
+| `SND-LAUNCH-001` | The terminal did not open the launched session. With tmux the session still runs. | Run `sindri agents` to find the session before you start another one. |
+| `SND-LAUNCH-002` | Sindri has no terminal window to open the agent in. | Run `sindri launch init`, or run Sindri where it can open a window. |
+| `SND-LAUNCH-003` | The agent's program is not installed, did not start, or no agent of that name is in the catalog. | Run `sindri launch show`, then install the agent or name one from the list. If no agent is set, run `sindri profile set workflow.agent.target <id>`. |
+| `SND-LAUNCH-004` | The repo of this work is not in the profile or not on disk, or its worktree or branch can't be used. | Do what the message names. To add a repo, run `sindri repo add <path>`. |
+| `SND-LAUNCH-006` | No session can be resumed or attached to, or its conversation can't go on. | Attach if the session still runs. Otherwise open the item again for a new session. |
+| `SND-LAUNCH-007` | Sindri restarted during the start, or the start took too long. Sindri does not try it again by itself. | Run `sindri agents` to see if a session started. If none did, start it again. |
+| `SND-LAUNCH-008` | A start is already under way for this item. | Wait until it starts or fails, then look again. If a session already works on it, write in that session. |
+| `SND-LAUNCH-009` | The start took too long, or tmux did not start the session. A session or a window may have opened. | Run `sindri agents` first. If the message names tmux, do what it says. |
+| `SND-LAUNCH-010` | The agent has used its budget for today, or it has a budget and Sindri can't read its spend. | Budget used: wait for tomorrow, raise `agents.<id>.dailyBudget` or pick another agent. Spend can't be read: remove that key or pick another agent. |
+| `SND-LAUNCH-011` | `launcher.json` is wrong or can't be read. An unusable file stops every agent. A bad `viewer` or `host` stops the starts you make yourself. A bad agent entry stops only that agent. | Correct what the message names. `sindri launch init --force` replaces the file. |
+| `SND-LAUNCH-012` | This agent entry isn't approved to run a step with nobody watching, or it changed after the approval. | Run `sindri launch show <id>` and put its `argvHash` under `agents.<id>.stepArgvHash` in the profile. |
+| `SND-LAUNCH-013` | The agent can't take the model or the permissions that the step asks for. | Choose an agent or a model that the message allows. |
+| `SND-LAUNCH-014` | The sandbox can't run on this computer. | Run `sindri doctor` and repair what it says about the sandbox. |
+| `SND-LAUNCH-015` | The sandbox can't hold this agent inside the step's permissions. | Do what the message names, or choose another agent, then start a new run. |
+| `SND-LAUNCH-016` | The sandbox tested itself before the start and a test failed, so nothing started. | The message names the failed part. Repair it, then start again. |
+| `SND-LAUNCH-017` | The agent's sign-in can't be used for a step: it is missing, expired or not supported. | Read the message. For the separate sign-in, run `sindri sandbox login <claude-code|codex>`. |
+| `SND-LAUNCH-018` | Sindri could not make the GitHub token for the agent. | Read the reason: the app's key is missing, GitHub refused, or there is no network. Repair that and try again. |
+| `SND-LAUNCH-020` | The start has to wait: the computer has too little free memory, or the card already has an agent. | Wait. With low memory it starts by itself. With a second agent, wait until the first one has ended. |
+| `SND-LAUNCH-021` | Sindri could not install the repo's packages before the step: the install failed or took too long, or there is no lockfile. | Make the install work in the repo, commit the lockfile, then run the step again. |
+| `SND-LAUNCH-022` | Sindri could not write its pre-push check into the step's worktree, so the step did not start. | Check the rights of the repo's hooks folder, then start again. |
+| `SND-LAUNCH-024` | Sindri could not mark the step's worktree as trusted in the agent's settings file. The file is unchanged. | Accept the agent's trust question once by hand, or repair the file that the message names. |
+| `SND-LAUNCH-025` | T3 Code can't be reached, or it refused the call. | Open T3 Code and start again. If the message names the `t3` command, install it. |
 | `SND-LAUNCH-026` | The launcher's host is T3 and no T3 Code project contains the repo, so nothing starts. | `t3 project add <repo>` |
+| `SND-LAUNCH-027` | T3 Code has no enabled provider for this agent. | Enable it in T3 Code's settings, or choose another agent. |
+| `SND-LAUNCH-028` | No agent may run a step, so the second opinion has nowhere to run. | Run `sindri launch show` and put an agent's `argvHash` under `agents.<id>.stepArgvHash` in the profile. |
+| `SND-LAUNCH-029` | A fact file of a step would overwrite a file that git tracks. The file is unchanged. | Rename or untrack the file that the message names. |
+| `SND-LAUNCH-030` | The agent entry's `sessionIdPattern` took too long on a session id, so Sindri did not record the id, or did not start or resume the session. | Simplify the pattern, or try again when the computer is less busy. |
+| `SND-LAUNCH-404` | No launch has that id, this session may not see it, or Sindri has not recorded yet what started it. | Use the id that the start returned. Try again after a few seconds. |
 | `SND-LEDGER-001` | The ledger was written by a newer sindri. | Upgrade sindri (`git pull` then `scripts/install-cs.sh`), then rerun. |
 | `SND-LEDGER-002` | The ledger can't be written or read. | `sindri doctor` |
 | `SND-LEASE-001` | Another Sindri process holds the lease, so this one doesn't start. | Use the running one (`sindri status`), or `sindri stop` first. |
 | `SND-LEASE-002` | This process lost the lease. | `sindri restart` |
 | `SND-LEASE-003` | The work started under an older lease, so nothing was done. | Run it again. |
 | `SND-LEASE-004` | Load on this computer stops Sindri from saving right now. | Wait. Sindri keeps trying and goes on by itself. |
+| `SND-LIB-001` | A key under `context.sources.library` in the profile is wrong. The message names the key and the allowed values. | Fix that key. An edit of the profile applies on save. |
+| `SND-LIB-010` | A design doc has a missing or bad front matter key, `aw-doc` names a newer version of the convention, or the front matter never closes. | Write the key as `docs/conventions/design-docs.md` says. Check with `sindri library validate <path>`. End the front matter with a `---` line. |
+| `SND-LIB-011` | A design doc has an item id of a bad shape, such as `REQ-` with no number. | Give the item a number. |
+| `SND-LIB-012` | Two design docs in one scope share a doc id. The one at the lowest path keeps it. | Rename one of them. |
+| `SND-LIB-013` | A design doc defines one item id twice. | Rename one, or turn the second into a reference. |
+| `SND-LIB-014` | An acceptance criterion (`AC`) has no requirement in its section and no table row pairs it. | Put it under its requirement, or add a row to the Traceability table. |
+| `SND-LIB-015` | A design doc refers to an item that its scope doesn't have. | Fix the reference, or add the item. |
+| `SND-LIB-016` | A design doc's `parent` or `supersedes` names a doc that is not known. | Use an id of the same scope, or the full reference. |
+| `SND-LIB-017` | A generated design doc is stale: the `packet.json` beside it changed after the doc was made. | Generate the doc again. |
+| `SND-LIB-018` | A design doc's items were not read: it is over 1 MiB, has too many items (2,000) or references, has a line that took too long to read, or the secret scrubber withheld its text. | Split the doc or the long line, or remove the secret. |
+| `SND-LIB-019` | A file looks like a design doc but is not read: `aw-doc:` is not the plain number 1, or a blank line stands before the first `---`. | Write `aw-doc: 1` unquoted, and make `---` the file's first line. |
+| `SND-LIB-404` | No design doc that you may read has that id. | Run `sindri library list` for the ids. |
 | `SND-SKILL-001` | A skill step waits on you: its result file isn't a valid result. | Open the row in Needs you, then ask the agent in its session to write the result file again. |
 | `SND-SKILL-002` | A skill step waits on you: its result file names another skill. | Open its session and ask the agent to write this skill's result. |
 | `SND-SKILL-003` | The step failed: the skill gave a verdict that its `block.yaml` doesn't map. | Map the verdict in the skill's `block.yaml`, or fix the skill. Check what the run already did, then rerun it. |
@@ -225,6 +291,20 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-HOME-019` | The card changed since you read it. | Read it again, then act. |
 | `SND-LOCK-001` | Another sindri run holds the lock. | wait a moment and rerun; `sindri doctor` shows the holder |
 | `SND-LOCK-003` | This run's fencing epoch is stale; another run took over. | Nothing to do; the newer run continues. Check `sindri doctor` if this repeats. |
+| `SND-LINEAR-001` | The write key you gave is the same key as the read key. It was not saved. | Make a second key with write access in Linear and add that one. |
+| `SND-LINEAR-002` | Sindri has no write key for Linear that it can use. Nothing was sent. | Add a write key in the app: Settings, Connections, Linear. |
+| `SND-LINEAR-003` | The team is not one you picked for Sindri, or you saved the connection with no team. | Add the team in Settings, Connections, Linear. |
+| `SND-LINEAR-004` | Linear refused the key: it is wrong, revoked or has no write access. | Make a new key in Linear and add it in Settings, Connections, Linear. |
+| `SND-LINEAR-005` | Linear has no such issue, comment or project in your teams. It was deleted, moved or not synced yet. | Check the key in Linear. A new issue shows after the next sync. |
+| `SND-LINEAR-006` | A change names a state, member, label, cycle or parent that the team does not have, or a team is not synced yet. Nothing was sent. | Do what the message says: pick the value again from the lists, or wait for the next sync. |
+| `SND-LINEAR-010` | Sindri could not reach Linear, so nothing was changed. | Check the network and try again. |
+| `SND-LINEAR-011` | The change was sent and Linear did not confirm it, so it may or may not have landed. | For a comment or a reply, look in Linear first. The app retries safely. For `sindri linear project create` or `project update`, pass the `--client-id` that the message names. |
+| `SND-LINEAR-012` | Linear's rate limit was reached. Nothing was changed. | Try again after the time in the message. |
+| `SND-LINEAR-013` | Linear saved the change, but Sindri did not store the answer. | Nothing to do: the next sync shows it. Don't send it again. |
+| `SND-LINEAR-014` | No keychain on this computer took the write key, or gave it up on Remove. | Unlock your keychain and try again. You can also keep the key in 1Password and set `writeToken` to its `op://` address. |
+| `SND-LINEAR-015` | Linear refused the change, or Sindri refused it first: a title or text is too long or empty, or a link is not allowed. Nothing was changed. | Read the reason in the message and correct the change. |
+| `SND-LINEAR-404` | Sindri has nothing stored for that Linear team yet. | Pick your teams in Settings, Connections, Linear, then wait for a sync. |
+| `SND-LINEAR-409` | The issue or project changed in Linear since you read it, or saving your text would delete parts that Sindri does not show. Nothing was sent. | Look at Linear's values in the answer, then save again. For `sindri linear edit`, the message can give an `--over` code. |
 | `SND-MATE-001` | A request reached the Mate's forwarder while no Mate launch is open. | `sindri mate restart` |
 | `SND-MATE-002` | The Mate didn't start: no agent for it, its files can't be read or written, Rex or tmux refused, or a restart took too long. | Fix what the message names, then run `sindri mate restart`. |
 | `SND-MATE-003` | The Mate's connection to Sindri is down, Sindri didn't answer, or a request is over 1 MiB. | Check whether the request took effect. Then run `sindri mate restart`, or send less. |
@@ -241,6 +321,14 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-MATE-014` | The place to read older messages before isn't in the Mate's transcript, or the transcript can't be read. | Ask without `before`. |
 | `SND-MATE-015` | No question to the Mate has that id. A restart of Sindri forgets the open questions. | Look at the Mate's conversation first. Then ask again with `sindri mate ask <card> <question>`. |
 | `SND-MATE-016` | The question id belongs to another question or is too old, the card has an open question, or another answer exists. | Wait under the open id. For an old id, look at the Mate's conversation before you ask under a new one. |
+| `SND-MERGE-001` | The merge was not asked for by the owner at this computer: an agent session, the mate or a paired device asked. Nothing was merged. | Press Merge on the card in the app on the computer that runs Sindri. |
+| `SND-MERGE-002` | The pull request changed since you looked. Nothing was merged. | Look again, then press Merge. |
+| `SND-MERGE-003` | A review holds the merge: it is not done, asks for changes, has open threads or could not be read. Nothing was merged. | Read the message, finish the review or resolve the threads on GitHub, then look again. |
+| `SND-MERGE-004` | The card has an open question. Nothing was merged. | Answer the question, then press Merge. |
+| `SND-MERGE-005` | The pull request can't be merged now. The message says why. | Do what the message says, or merge it on GitHub. |
+| `SND-MERGE-006` | Sindri can't tell whether the pull request merged. | Look at it on GitHub before you press Merge again. |
+| `SND-MSG-011` | The conversation or thread is not in `messages.db`. | Pick one that the Messages page lists. Sindri can't load new ones from Slack yet. |
+| `SND-MSG-025` | `$AW_SINDRI_HOME/messages.db` is damaged, can't be used or is from a newer build. | From a newer build: install that build. Can't be opened: check its rights and the free disk space. Damaged: stop Sindri, move `messages.db` and its `-wal` and `-shm` files away, then start it. Drafts in the file go with it. |
 | `SND-PROFILE-001` | No profile was found. | Run `sindri profile init`, then `sindri repo add <path>`. |
 | `SND-PROFILE-002` | The profile is invalid (doesn't parse, doesn't match the schema, or has a layout Sindri won't edit). | Run `sindri profile validate` and fix each listed key. |
 | `SND-PROFILE-003` | The `--if-hash` you passed isn't the live profile's: the file changed since you read it. | Read the profile again and retry with the new hash. |
@@ -257,9 +345,34 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-PROFILE-014` | That repo name is not valid. | use lowercase letters, digits and dashes (max 39) |
 | `SND-PROFILE-015` | Removed (#2258): the live profile is what Sindri reads. | nothing to do |
 | `SND-PROFILE-016` | This worktree has no main checkout to add (a bare repo, a separate git dir or a submodule). | pass the main checkout's path; a bare repo has no checkout to index |
+| `SND-PROJECT-001` | That project is already on your Projects page. | Run `sindri projects --all` to find it. |
+| `SND-PROJECT-002` | Sindri could not read the Linear and GitHub data for the project. | Read the cause in the message, then run `sindri context sources status`. |
+| `SND-PROJECT-003` | The Linear project is not in what Sindri has synced. | Check the key or link. If its team is missing, add it to `context.sources.linear.teams`. If the team is there, run `sindri context sources sync`, then try again. |
+| `SND-PROJECT-004` | A project field is wrong. The message names it. | Correct the field. For a project you lead, only notes, branches and work items are edited here; change the rest in Linear. |
+| `SND-PROJECT-404` | No project has that id or key. | Run `sindri projects`. |
+| `SND-PROJECT-409` | The project changed since you read it. | Read it again with `sindri project show <project>`, then retry. |
 | `SND-PROP-001` | No such proposal. | `sindri proposals` |
 | `SND-QUOTA-001` | The daily cap leaves no room for this stream. | Wait for a running stream to settle, or raise `AW_SINDRI_PROXY_DAILY_USD` and restart Sindri. |
 | `SND-QUOTA-002` | The model proxy has a bad budget or connection setting, no provider credential, or can't use `telemetry.db`. | Check `AW_SINDRI_PROXY_DAILY_USD` and the `AW_SINDRI_PROXY_ANTHROPIC` / `_OPENAI` pointers, then restart Sindri. |
+| `SND-READY-001` | The review readiness policy, `$AW_SINDRI_HOME/reviews/readiness-policy.json`, is empty, invalid or can't be read. The pull request is held. | Fix what the message names in that file. |
+| `SND-READY-002` | This build can't read the project's proof yet, so the pull request is held. | Nothing to run: no build has a reader yet. |
+| `SND-READY-003` | The review receipts of the pull request can't be read or written. | Read the message, and check the files under `$AW_SINDRI_HOME/reviews/receipts`. |
+| `SND-READY-004` | The readiness decision could not be recorded, so the pull request is held. | Check the rights of `$AW_SINDRI_HOME/reviews/readiness` and the free disk space, then run `sindri review readiness <link>` again. |
+| `SND-READY-005` | The project's proof was not read, because the merge base or the diff of the pull request can't be read. | Run `sindri review readiness <link>` again. Check that the forge can show the diff. |
+| `SND-READY-006` | A review receipt was asked for by a caller that is not a reviewer session Sindri launched, or its launch has no session id. | Write the receipt from a reviewer session that Sindri launched. |
+| `SND-READY-007` | The merge base or diff can't be read, so no receipt was written. | Run `sindri review receipt write <link>` again. Check that the forge can show the diff. |
+| `SND-REVIEW-001` | A key under `review` in the profile is wrong. The message names the key and the problem. | Fix that key. An edit of the profile applies on save. |
+| `SND-REVIEW-002` | `review.projects` names a project that is not on the Projects page. | Run `sindri projects` and use a project from it. |
+| `SND-REVIEW-003` | A check needs `command:`, which is not supported until commands can run in the sandbox. | Use `ci:` with the CI job that runs the command. |
+| `SND-REVIEW-004` | Sindri doesn't sync the repository of the pull request. | Add it to `context.sources.github.repos`. |
+| `SND-REVIEW-005` | `review.projects[].repos` names a repository that Sindri doesn't sync. | Add it to `context.sources.github.repos`, or remove it from the list. |
+| `SND-REVIEW-006` | The fix task's item was created, but its thread was not posted on the pull request. | Press Retry post. The message says why the post failed. If the head moved, run the review again first. |
+| `SND-REVIEW-007` | Your GitHub login is not set. | Set it on the Reviews tab. |
+| `SND-REVIEW-008` | The Reviews tab has no GitHub connection, and the profile has no token or GitHub refused it. | Connect GitHub. |
+| `SND-REVIEW-009` | The GitHub connection needs a new sign-in, or GitHub refused its token. | Sign in to GitHub again. |
+| `SND-REVIEW-010` | A review comment was not posted. The message says why. | If the pull request has newer commits, run the review again. If the text looks like it holds a secret, edit it. If GitHub refused the line, post the comment on GitHub. |
+| `SND-REVIEW-404` | The forge has no such pull request, or Sindri has not synced it. | Check the repository and the number. For a new pull request, run `sindri index sync`, then try again. |
+| `SND-REVIEW-503` | Sindri can't reach the forge and has no saved copy of this pull request. | Try again when you are online. If the message names a refusal, fix that first. |
 | `SND-SCOPE-001` | No allowed provider can run scoping. | add anthropic to providers.allowed |
 | `SND-SCOPE-002` | A model job failed, timed out or returned junk. | rerun; the message carries the CLI's own error. If it repeats, run `claude -p hello` to check the CLI and its login |
 | `SND-SCOPE-004` | The model's answer didn't match the required shape. | rerun; the next round gets the reasons. Persistent: try another models.scoping |
@@ -283,6 +396,11 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-SECRET-001` | A secret pointer could not be resolved. | check the pointer in the profile and that the secret exists (env var, file, keychain item or 1Password item) |
 | `SND-SECRET-002` | A secret file is readable by other users. | chmod 600 &lt;file&gt; |
 | `SND-SECRET-004` | A secret couldn't be stored: neither the OS secret store nor the owner-only file took it. | on Linux install libsecret (secret-tool) or check the Sindri home is writable by you; on macOS unlock the login keychain; then run the command again |
+| `SND-SESSION-001` | A source of the session list failed or was too slow in the last pass, so the list may be incomplete. | Wait for the next pass. If it stays, read the problem row: for a Claude session record that can't be opened, check the rights of the file it names. |
+| `SND-SESSION-002` | Sindri can't list agent sessions here: `unsupported-platform`, `proc-unreadable` or `disabled`. | For `disabled`, set `sessions.enabled` to true in `launcher.json` (`$AW_STATE_DIR/launcher.json`), then run `sindri restart`. For the others there is nothing to run. |
+| `SND-SESSION-003` | A test override (`AW_SESSIONS_PROC_ROOT` or `AW_SESSIONS_CLAUDE_DIR`) is set, so the sessions shown may be test data. | Unset the variable and restart Sindri. |
+| `SND-SESSION-404` | No live session has that ref, or it has ended. | Run `sindri agents`. |
+| `SND-SESSION-409` | The session at that ref is another process now. | Read the session again with `sindri agents show <provider>/<id>`. |
 | `SND-CONN-001` | No connection has that name. | `sindri connection list` shows the names |
 | `SND-CONN-002` | The connection has to be signed in again. | run `sindri connection add &lt;name&gt;` again |
 | `SND-CONN-003` | Nobody finished the browser sign-in in 5 minutes. | run the command again and finish the consent page |
@@ -339,11 +457,34 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-TK-011` | A toolkit tool ran and answered with an error; the toolkit's own message is in the result. | read the message; fix the arguments or the toolkit |
 | `SND-TK-012` | A toolkit with that name exists already. | pick another name, or `sindri toolkit list` |
 | `SND-TK-013` | The toolkit generator failed; its own message is in the result. | read the message (no SDK package in the feed: run `scripts/install-cs.sh`) |
+| `SND-TODO-001` | The todo's text is empty or longer than 280 characters, an edit names nothing to change, or a client id is badly written. | Correct what the message names. |
+| `SND-TODO-002` | The `todo.obsidian` setting is missing or wrong, or Sindri can't read the note. | `sindri todo note set <vault> <note>`. The vault must be in `context.sources.library.vaults` with a path that exists. |
+| `SND-TODO-003` | The due date or day word is not a date. | Use `YYYY-MM-DD`, or a word such as `today`, `tomorrow` or `fri`. |
+| `SND-TODO-004` | A link is not an item, a PR, a Linear key or a workflow, or the todo has more than 10 links. | Correct the link or remove some. |
+| `SND-TODO-005` | There is nothing to choose or undo: the todo has no conflict, or the note has no changes waiting. | Read the todo again with `sindri todo show <id>`. |
+| `SND-TODO-006` | You have 500 open todos. | Finish or remove some, for example with `sindri todo done <id>`. |
+| `SND-TODO-007` | The text holds a hidden character, a mark that the Obsidian note uses or a markdown link. | Write the text without it. Put a link in `--link`. |
+| `SND-TODO-008` | The note has no open tasks to import. | Nothing to import. `sindri todo note import --dry-run` counts the tasks. |
+| `SND-TODO-010` | The start of the id that you typed matches several todos. | Type more of the id. The message lists the matches. |
+| `SND-TODO-404` | There is no such todo. | `sindri todos --all` lists them. |
+| `SND-TODO-409` | The todo, the note or the profile changed since you read it, or the todo's state does not allow the step. | Read it again with `sindri todo show <id>`. A done todo needs `sindri todo reopen <id>`, a removed one `restore`. For an import, run `sindri todo note import --dry-run` again. For the profile, reload the settings. |
+| `SND-TODO-423` | The todo changed both in Sindri and in Obsidian, so no other change is allowed. | `sindri todo keep <id> sindri` or `sindri todo keep <id> obsidian` |
+| `SND-TODO-429` | An agent session, or a command without a terminal, added 20 todos within an hour. | Wait until the time in the message, or add it from a terminal or the app. |
 | `SND-TRACKER-001` | The tracker's source is missing or unreadable (for plan-file: the repo path or plan dir). | Restore that directory, or fix `path` in repos/&lt;name&gt;.yaml. |
 | `SND-TRACKER-002` | The tracker's source holds no items to read (for plan-file: no plan file matches tracker.include). | Fix tracker.include in profile.yaml (or restore the plan files). |
 | `SND-TRACKER-003` | A plan file is too big to read (over 2 MiB). | Split the plan file into smaller plans. |
 | `SND-TRACKER-404` | The tracker has no such item. | Check the id with `sindri observe`. |
 | `SND-TRACKER-405` | This tracker can't write. | The plan-file tracker is read-only; edit the plan file. |
+| `SND-WT-001` | The worktree request is wrong: a bad branch name, path or repository, or a git setting Sindri won't run. | Correct what the message names. |
+| `SND-WT-002` | The branch or path is already in use at another base or by another worktree. Nothing was reset. | Remove the tracked worktree with `sindri worktree remove <worktreeId>`, or pick another branch. |
+| `SND-WT-003` | git (or clove) could not create, read or remove the worktree. | Read the reason in the message, fix it in the repository and run the command again. |
+| `SND-WT-004` | The worktree has uncommitted, untracked or unpushed work, or can't be checked for it, so it was left as it is. Or a cut-off remove left a folder with no `.git` at that path. | Commit and push the work, or delete what you don't need, then remove it again. For a leftover folder, look at what is in it, delete it yourself, then create again. |
+| `SND-WT-005` | The quota is used up: 3 worktrees for a session, or 64 for a repository. | Release one with `worktree_release`, or run `sindri worktree sweep --apply`. |
+| `SND-WT-006` | No tracked worktree has that id. | Run `sindri worktree list`. |
+| `SND-WT-007` | The worktree is in use: a process, another remove or a create works in it, or a git operation such as a rebase or merge is not finished. | End what the message names, finish or abort the git operation, or wait. Then try again. |
+| `SND-WT-008` | The base is not a commit of the repository. Sindri does not fetch. | Run `git fetch`, or name a commit, a branch or `origin/<branch>`. |
+| `SND-WT-009` | The worktree registry file is damaged or can't be read. It was left as it is. | Repair the file that the message names, or check its rights. |
+| `SND-WT-011` | Another worktree already changes this Terraform root. | Wait for that worktree to merge or be released. |
 
 ## SND-REMOTE-010 to 023 (`sindri remote connect`)
 
@@ -379,9 +520,33 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-007` | Sindri knows no run with this id since it started. | `sindri workshop status` |
 | `SND-WORKSHOP-008` | The run couldn't begin, so nothing started. | The message names the reason. |
 
+## SND-WF (the old recipe workflow)
+
+The recipe workflow is gone, and graph workflows replaced it (`SND-GRAPH` below). `SND-WF-010` and `SND-WF-015` are in that section.
+
+| Code | Meaning | Fix |
+|---|---|---|
+| `SND-WF-001` | A command names an instance of the old recipe workflow, and no instance exists now. | Use the graph workflows instead: `sindri wf list`. |
+| `SND-WF-003` | The step is not allowed in the instance's state. | No current command returns it. An old log can hold it. |
+| `SND-WF-004` | A gate refused the step. | No current command returns it. An old log can hold it. |
+| `SND-WF-005` | A report carried the token of an earlier run. | No current command returns it. An old log can hold it. |
+| `SND-WF-006` | The address matched more than one instance. | No current command returns it. An old log can hold it. |
+| `SND-WF-008` | A desk report was badly written. | No current command returns it. An old log can hold it. |
+| `SND-WF-009` | A command's one-time number was used, expired or for another version. | No current command returns it. An old log can hold it. |
+| `SND-WF-011` | The effect was not on the profile's list of allowed effects. | No current command returns it. An old log can hold it. |
+| `SND-WF-012` | An earlier attempt of the item was still running. | No current command returns it. An old log can hold it. |
+| `SND-WF-013` | A confirmation expired, or what it was about changed. | No current command returns it. An old log can hold it. |
+| `SND-WF-014` | `--item` and the item in the facts differed. | No current command returns it. An old log can hold it. |
+| `SND-WF-016` | A step input had nothing in the build to fill it. | No current command returns it. An old log can hold it. |
+| `SND-WF-017` | The text of a step input differed from what the run recorded. | No current command returns it. An old log can hold it. |
+| `SND-WF-018` | A step input was filled differently on a second try. | No current command returns it. An old log can hold it. |
+| `SND-WF-019` | A step input gave an invalid plan. | No current command returns it. An old log can hold it. |
+| `SND-WF-020` | Filling a step input took too long. | No current command returns it. An old log can hold it. |
+| `SND-WF-021` | A step input named a profile key that it could not read. | No current command returns it. An old log can hold it. |
+
 ## Retired (reserved, never reused)
 
-These codes went with Onyx (#1598). They are never given to a new error, so an old log line can't be read as something else.
+These codes went with Onyx (#1598) or with a change to the recipe workflow. They are never given to a new error, so an old log line can't be read as something else.
 
 | Code | Was |
 |---|---|
@@ -397,6 +562,8 @@ These codes went with Onyx (#1598). They are never given to a new error, so an o
 | `SND-ONYX-010` | Docker points at another machine |
 | `SND-ONYX-011` | A docker compose command failed |
 | `SND-ONYX-012` | Sindri can't use its Onyx directory |
+| `SND-WF-002` | A version conflict in the recipe workflow |
+| `SND-WF-007` | A missing right in the recipe workflow (now `SND-AUTH-002`) |
 
 ## SND-SETUP (first run)
 
@@ -476,6 +643,20 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-147` | That `requestId` already started another call, so nothing was started. | Use a new `requestId`. |
 | `SND-GRAPH-148` | The inputs don't match what the workflow takes. | `sindri wf show <slug>`, then pass an object of those named values. |
 | `SND-GRAPH-149` | The workflow runs one at a time and a run is going, so nothing was started. | Call again later with the same `requestId`. |
+| `SND-WAKE-001` | The card has an agent that Sindri can't type into, or can't prove is gone, so no other agent starts beside it. | Do what the message says: write in that agent's terminal, close it, or wait. |
+| `SND-WAKE-004` | The card's agent changed after you read the card, so nothing was sent. | Read the card again with `sindri board card agent <card>`, then send. |
+| `SND-WAKE-005` | The request id or reply id was used for another message. | Send it with a new id. |
+| `SND-WAKE-006` | The card holds 32 waiting messages or 1 MiB of them already. | Wait until the agent has taken one, or take one back. |
+| `SND-WAKE-007` | An agent session asked to wake the agent of a card that is not its own. | Wake only your own card, or send it yourself on the computer. |
+| `SND-WAKE-008` | An earlier message to this card may not have arrived, so Sindri sends no more. | Look at the agent's terminal. Then run `sindri board card reply <card> --release <uuid>`. |
+| `SND-WAKE-009` | The agent for the card is not installed or not signed in, so nothing started. | Run the sign-in command that the message names, install the agent, or pick another one. |
+| `SND-WAKE-012` | Only the owner or the paired phone may do this. A column's skill and a workflow's message come only from Sindri. | Do it yourself on the computer or the phone, or send it without the option the message names. |
+| `SND-WAKE-013` | The message is sent already, or is part of the first message of an agent that starts, so you can't take it back. | Write to the agent again if you need to correct it. |
+| `SND-WAKE-014` | No waiting message has that request id. | Check the id that `sindri board card wake` gave you. |
+| `SND-WAKE-017` | No repo of this computer is named for the card, so no first agent can start. | Name one with `sindri board card wake <card> --repo <repo> --text <text>`. If the message says the repo is not on this computer, run `sindri repo add <path>`. |
+| `SND-WAKE-018` | The column runs a skill that the card's agent can't run: it is not installed, or the agent is not Claude Code. | Claude Code: install the skill (names match case) or change the column's skill. Another agent: take the skill off the column. |
+| `SND-WAKE-019` | The card has no usable value for the column's skill, so nothing was sent. | Add what the message names to the card, for example with `sindri board card link`. |
+| `SND-WAKE-099` | Waking does not do this yet: a pull request instead of a card, a turn-time choice, another model, attachments, another kind of agent, or answering a run's question. | Name the card and drop that option. Answer a run's question with `sindri board card reply`. If no agent runs, start the card's workflow. |
 | `SND-WF-010` | An old run's step stopped because it had no runtime. New runs don't report this. | Start the workflow again. |
 | `SND-WF-015` | An effect of a step failed: a git command, a repo command, or no free heavy slot. | Read the message, fix the cause and rerun the step. |
 
