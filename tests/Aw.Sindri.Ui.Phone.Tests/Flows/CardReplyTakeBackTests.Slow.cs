@@ -36,6 +36,7 @@ public sealed partial class CardReplyTakeBackTests
     {
         await TwoWaiting();
         var held = _sindri.Hold(Cancel);
+        _sindri.Drop(Detail);   // why: a read that still lists the row would say that it still waits
         var tap = _talk.Waiting[0].TakeBack.Run();
 
         // the route has no answer: the connection drops
