@@ -11,7 +11,7 @@
       <Button x:Name="ConnSignIn" Classes="plain" Content="{Binding Text.SignIn}" Click="OnSignIn" IsVisible="{Binding CanSignIn}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding SignInName}" />
       <Button x:Name="ConnRemove" Classes="plain" Content="{Binding Text.Remove}" Click="OnRemove" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding RemoveName}" />
     </StackPanel>
-    <StackPanel x:Name="ConnConfirm" Orientation="Horizontal" Spacing="{StaticResource Space.XSM}" IsVisible="{Binding IsConfirmingRemove}">
+    <StackPanel Classes="asks" x:Name="ConnConfirm" Orientation="Horizontal" Spacing="{StaticResource Space.XSM}" IsVisible="{Binding IsConfirmingRemove}">
       <Border x:Name="ConnConfirmAsk" VerticalAlignment="Center" AutomationProperties.Name="{Binding RemoveAsk}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="body" Text="{Binding RemoveAsk}" TextWrapping="Wrap" MaxWidth="320" AutomationProperties.AccessibilityView="Raw" />
       </Border>

@@ -65,7 +65,7 @@
       <TextBlock x:Name="PinSheetFolderRules" Classes="caption subtle" Text="{Binding FolderRulesNote}" IsVisible="{Binding HasFolderRulesNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding FolderRulesNote}" />
     </StackPanel>
 
-    <Border x:Name="PinSheetUnpinAsk" Classes="card" IsVisible="{Binding IsConfirmingUnpin}">
+    <Border x:Name="PinSheetUnpinAsk" Classes="asks card" IsVisible="{Binding IsConfirmingUnpin}">
       <StackPanel Spacing="8">
         <TextBlock Classes="body" Text="{Binding UnpinQuestion}" TextWrapping="Wrap" AutomationProperties.Name="{Binding UnpinQuestion}" />
         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -74,7 +74,7 @@
         </StackPanel>
       </StackPanel>
     </Border>
-    <Border x:Name="PinSheetDiscardAsk" Classes="card" IsVisible="{Binding IsConfirmingDiscard}">
+    <Border x:Name="PinSheetDiscardAsk" Classes="asks card" IsVisible="{Binding IsConfirmingDiscard}">
       <StackPanel Spacing="8">
         <TextBlock Classes="body" Text="{Binding DiscardQuestion}" TextWrapping="Wrap" AutomationProperties.Name="{Binding DiscardQuestion}" />
         <StackPanel Orientation="Horizontal" Spacing="8">

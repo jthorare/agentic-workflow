@@ -49,7 +49,7 @@
                   <TextBlock Classes="caption subtle" Text="{Binding ReadOnlyText}" IsVisible="{Binding IsReadOnly}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                 </StackPanel>
               </Grid>
-              <StackPanel IsVisible="{Binding IsConfirmingRemove}" Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
+              <StackPanel Classes="asks" IsVisible="{Binding IsConfirmingRemove}" Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
                 <TextBlock Classes="caption" Text="{Binding ConfirmText}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="{Binding ConfirmText}" />
                 <Button Classes="command-control destructive" Content="{Binding RemoveText}" IsEnabled="{Binding IsIdle}" Click="OnRemoveConfirm" AutomationProperties.Name="{Binding RemoveName}" />
                 <Button Classes="command-control" Content="{Binding CancelText}" Click="OnRemoveCancel" AutomationProperties.Name="{Binding CancelText}" />

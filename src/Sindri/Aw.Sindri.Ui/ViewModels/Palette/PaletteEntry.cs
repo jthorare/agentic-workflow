@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.ViewModels.Palette;
 /// One palette entry (UI spec §8): a catalog row (its control, and its status: "ready" or
 /// "Copy: sindri …", "Copied" for 1.5 s after a copy) or a page to go to, each with its key.
 /// </summary>
-internal sealed class PaletteEntry : ObservableObject
+internal sealed partial class PaletteEntry : ObservableObject
 {
     // Control properties that change what the entry shows.
     private static readonly string[] _shown =
@@ -83,7 +83,9 @@ internal sealed class PaletteEntry : ObservableObject
     public string Name => IsFailed ? $"{Label}, {Status}: {ErrorDetail}"
         : Control is { IsAccepted: true } ? Status   // the outcome names the command already: "Rebuild views: done"
         : Status.Length > 0 ? Label + ", " + Status
-        : Link is not null ? Label + ", " + Key   // an agent's state, shown where a page shows its key
+        : HasDot ? WorkName
+        : Spoken.Length > 0 ? Spoken
+        : HasDetail ? Label + ", " + Detail
         : Label;
 
     /// <summary>True for a catalog row.</summary>
@@ -101,27 +103,54 @@ internal sealed class PaletteEntry : ObservableObject
     /// <summary>For a Settings entry, the words that filter the Settings page to its setting; empty otherwise (#3362).</summary>
     public string SettingWords { get; private init; } = string.Empty;
 
+    /// <summary>For the card offered when nothing is found, its title; null otherwise.</summary>
+    internal string? NewCardTitle { get; private init; }
+
     /// <summary>A card entry's card, or null.</summary>
     internal BoardCardViewModel? Card { get; private init; }
 
     /// <summary>Where an agent's entry goes, or null.</summary>
     internal DeepLink? Link { get; private init; }
 
-    /// <summary>A live session's entry: its name, with its state where a page shows its key.</summary>
+    /// <summary>A live session's entry: its name and program, with its repository and state under it.</summary>
     /// <param name="row">The session.</param>
     /// <returns>The entry.</returns>
     internal static PaletteEntry ForAgent(SessionRowView row) =>
-        new("agent:" + row.Ref, SessionPresentation.Title(row), SessionChips.Word(row.State), enabled: true, control: null, page: null) { Link = new DeepLink(DeepLinkKind.Session, row.Ref) };
+        new("agent:" + row.Ref, BoardText.Clean(SessionPresentation.Title(row)), key: string.Empty, enabled: true, control: null, page: null)
+        {
+            Link = new DeepLink(DeepLinkKind.Session, row.Ref),
+            Tag = BoardText.Clean(row.ProviderLabel),
+            Detail = Line(BoardText.Clean(row.Repo), BoardText.Clean(SessionChips.Word(row.State))),
+            Dot = SessionChips.For(row.State).Tone switch { "working" => PaletteDot.Running, "waiting" => PaletteDot.Waiting, _ => PaletteDot.Quiet },
+            HeldBy = card => card.HasSession(row.Ref),
+        };
 
     /// <summary>A board card's entry, under its issue's number, else its pull request's.</summary>
     /// <param name="card">The card.</param>
+    /// <param name="board">The board's name, or null.</param>
     /// <returns>The entry.</returns>
-    internal static PaletteEntry ForCard(BoardCardViewModel card)
+    internal static PaletteEntry ForCard(BoardCardViewModel card, string? board = null)
     {
-        var tag = card.HasIssue ? card.DisplayIssueTag : card.PrNumberText;
-        var label = tag.Length == 0 ? card.DisplayTitle : tag + " " + card.DisplayTitle;
-        return new("card:" + card.Id, label, key: string.Empty, enabled: true, control: null, page: null) { Card = card };
+        var tag = TagOf(card);
+        var label = CardLabel(card);
+        var (dot, state) = StateOf(card);
+        return new("card:" + card.Id, label, key: string.Empty, enabled: true, control: null, page: null)
+        {
+            Card = card,
+            Title = card.DisplayTitle,
+            Tag = tag,
+            Detail = Line(board, state),
+            Dot = dot,
+            HeldBy = other => string.Equals(other.Id, card.Id, StringComparison.Ordinal),
+        };
     }
+
+    private static string TagOf(BoardCardViewModel card) => card.HasIssue ? card.DisplayIssueTag : card.PrNumberText;
+
+    /// <summary>A card row's label: its number or key, then its title.</summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The label.</returns>
+    internal static string CardLabel(BoardCardViewModel card) => TagOf(card) is { Length: > 0 } tag ? tag + " " + card.DisplayTitle : card.DisplayTitle;
 
     /// <summary>A page entry's page, or null.</summary>
     public PageId? Page { get; }
@@ -183,22 +212,28 @@ internal sealed class PaletteEntry : ObservableObject
     /// </summary>
     /// <param name="query">The query, lower case, without spaces; not empty.</param>
     /// <returns>The rank.</returns>
-    internal int Rank(string query)
+    internal int Rank(string query) => (Grade(Label, Card, query) * 2) + (Page is null ? 1 : 0);
+
+    /// <summary>The grade of <see cref="Rank"/>, for a label no row was made for yet.</summary>
+    /// <param name="text">The label.</param>
+    /// <param name="card">Its card, or null.</param>
+    /// <param name="query">The query, lower case, without spaces; not empty.</param>
+    /// <returns>0 to 4.</returns>
+    internal static int Grade(string text, BoardCardViewModel? card, string query)
     {
-        var label = Label.ToLowerInvariant();
+        var label = text.ToLowerInvariant();
         var squeezed = label.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var grade = squeezed == query || IsNumbered(query) ? 0
+        return squeezed == query || IsNumbered(card, query) ? 0
             : squeezed.StartsWith(query, StringComparison.Ordinal) ? 1
             : label.StartsWith(query, StringComparison.Ordinal) || label.Contains(" " + query, StringComparison.Ordinal) ? 2
             : squeezed.Contains(query, StringComparison.Ordinal) ? 3
             : 4;
-        return (grade * 2) + (Page is null ? 1 : 0);
     }
 
     // True when the query is its card's issue or pull request number typed whole, with or without "#": "43" is #43 and not #143.
-    private bool IsNumbered(string query)
+    private static bool IsNumbered(BoardCardViewModel? card, string query)
     {
-        return Card is { } card && (Is(card.IssueKey) || Is(card.DisplayIssueTag) || Is(card.PrNumberText));
+        return card is not null && (Is(card.IssueKey) || Is(card.DisplayIssueTag) || Is(card.PrNumberText));
 
         bool Is(string tag) => tag.Length > 0 && tag.TrimStart('#').Equals(query.TrimStart('#'), StringComparison.OrdinalIgnoreCase);
     }
