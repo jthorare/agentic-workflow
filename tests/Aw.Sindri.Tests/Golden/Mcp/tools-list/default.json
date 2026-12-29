@@ -1409,7 +1409,11 @@
               },
               "output": {
                 "type": "string",
-                "description": "The output name, when input is 'path'"
+                "description": "The output name, when input is 'path'. Left out or 'spec': the spec an earlier skill reported, else the card's newest evidence link that is a .md path in the repo"
+              },
+              "args": {
+                "type": "string",
+                "description": "Fixed arguments typed after the value, at most 200 characters, one space between two, e.g. '--no-champion'. Letters, digits and . _ : / = , + - only. They are the rule's, never the card's"
               }
             }
           }
