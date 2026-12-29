@@ -43,6 +43,10 @@ internal static partial class Composition
     internal static System.Diagnostics.ProcessStartInfo StartChild(string fileName, IEnumerable<string>? arguments = null) =>
         ChildEnvironment.Start(fileName, arguments);
 
+    /// <summary>Ends this process at once with <paramref name="code"/> (Infrastructure's '_exit'): serve's last resort.</summary>
+    /// <param name="code">The exit code.</param>
+    internal static void EndProcess(int code) => Infrastructure.Locks.Libc.EndProcess(code);
+
     /// <summary>The state directory (AW_SINDRI_HOME or its default), for the Host code that runs before or beside the container.</summary>
     /// <param name="environment">Reads an environment variable.</param>
     /// <returns>The directory's path.</returns>

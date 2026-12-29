@@ -41,7 +41,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting, Session = session };
 
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
-        return listed.Refusal is null && CardWakeSentences.Held(card.Card.Id, open.Value) is { } held
+        return listed.Refusal is null && notes.Held(card, open.Value) is { } held
             ? listed with { Route = None, Refusal = held }
             : await notes.Failure(views, card, listed, cancellationToken).ConfigureAwait(false);
     }
@@ -75,7 +75,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
                 continue;
             }
 
-            waiting.Add(Listed(wake, CardSeatNotes.Note(why.Value, trust.Value > 0 ? CardWakeSentences.AtTrust : null, stays.Value)));
+            waiting.Add(Listed(wake, CardSeatNotes.Note(why.Value, trust.Value > 0 ? CardWakeSentences.AtTrust : null, stays.Value ?? notes.NotReady(live))));
         }
 
         return Results.Success<IReadOnlyList<CardWaitingMessage>>(waiting);
