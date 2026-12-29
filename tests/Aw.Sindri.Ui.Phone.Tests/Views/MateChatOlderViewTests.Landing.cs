@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Chat;
+using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 

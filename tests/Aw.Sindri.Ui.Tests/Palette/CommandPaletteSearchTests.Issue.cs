@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 
 namespace Aw.Sindri.Ui.Tests.Palette;

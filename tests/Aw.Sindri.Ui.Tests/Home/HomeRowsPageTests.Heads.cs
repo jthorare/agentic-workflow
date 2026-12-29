@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Input;
+using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Home;
 

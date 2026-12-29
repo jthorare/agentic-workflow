@@ -22,7 +22,7 @@ public sealed class ListSessionsOneOffLimitTests
         _ = _r.Publish([session]);
         using var human = _r.Human();
         var facts = new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files, codex, claude);
-        var service = new ListSessionsService(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock, facts, new ListSessionsBoardScope(new ViewsHarness().Views));
+        var service = new ListSessionsService(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, facts, new ListSessionsBoardScope(new ViewsHarness().Views));
         return Assert.Single((await service.Handle(new ListSessionsRequest(), SessionsRig.Token)).Value.Sessions);
     }
 
