@@ -325,6 +325,46 @@ public sealed class EmbeddedTerminalPaneTests
         }, TestContext.Current.CancellationToken);
     }
 
+    // A trackpad flick is many ticks within a few milliseconds: one message for each floods the socket and the picture trails the finger (#5742).
+    [Fact]
+    public async Task A_flick_of_wheel_ticks_goes_out_in_fewer_scrolls_and_loses_no_line()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(async () =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var scrolled = new List<int>();
+            pane.WheelScrolled += (_, e) => scrolled.Add(e.Lines);
+            var window = new Window { Content = pane, Width = 900, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                for (var i = 0; i < 20; i++)
+                {
+                    window.MouseWheel(new Point(450, 300), new Vector(0, 1.0));
+                }
+
+                var atOnce = scrolled.Count;
+                for (var i = 0; i < 200 && scrolled.Sum() < 60; i++)
+                {
+                    await Task.Delay(10, TestContext.Current.CancellationToken);
+                }
+
+                Assert.True(atOnce >= 1, "the first tick waited");
+                Assert.Equal(60, scrolled.Sum());
+                Assert.True(scrolled.Count < 20, "every tick went out on its own");
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
     // why: the line must not lie over the screen: a question the agent asks at the top would be hidden until Done takes the path away (issue 6817)
     [Fact]
     public async Task The_line_with_a_held_path_has_its_own_row_and_the_terminal_gets_shorter()

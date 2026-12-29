@@ -99,6 +99,41 @@ public sealed class TerminalPaneControlRenderingTests
         Assert.True(dr < pr, "the dim block is not fainter than the plain one");
     });
 
+    // Shaping text is the costly part of a paint (#5742): a frame that changes one row shapes that row and takes the others as they were.
+    [Fact]
+    public Task A_frame_that_changes_one_row_shapes_only_that_row_and_paints_like_a_fresh_pane() => OnUi(() =>
+    {
+        const string Esc = "\u001b";
+        const string Status = "0 0 8 4 0 0 0 \n";
+        var kept = new TerminalPaneControl { Width = 200, Height = 100 };
+        var fresh = new TerminalPaneControl { Width = 200, Height = 100 };
+        var next = TerminalFrameParser.Parse($"{Esc}[31mred{Esc}[0m\nplain\n{Esc}[1;4mbold{Esc}[0m\nafter\n", Status);
+        var window = new Window { Width = 200, Height = 200, Content = new StackPanel { Children = { kept, fresh } } };
+        window.Show();
+        Settle(window);
+
+        kept.Draw(TerminalFrameParser.Parse($"{Esc}[31mred{Esc}[0m\nplain\n{Esc}[1;4mbold{Esc}[0m\nbefore\n", Status));
+        Settle(window);
+        window.CaptureRenderedFrame()?.Dispose();
+        var first = kept.RunsShaped;
+        kept.Draw(next);
+        fresh.Draw(next);
+        Settle(window);
+        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("no frame: this project draws with Skia");
+
+        Assert.Equal(4, first);
+        Assert.Equal(5, kept.RunsShaped);
+        for (var y = 0; y < 100; y++)
+        {
+            for (var x = 0; x < 100; x++)
+            {
+                Assert.Equal(Pixel(frame, x, y + 100), Pixel(frame, x, y));
+            }
+        }
+
+        window.Close();
+    });
+
     // A frame drawn while scrolled back holds history rows but the live cursor's position (#3829): its cursor cell must look like any blank cell.
     [Fact]
     public Task The_cursor_is_drawn_on_a_live_frame_and_not_on_a_frame_drawn_scrolled_back() => OnUi(() =>

@@ -19,6 +19,9 @@ internal sealed class TerminalPainter(DrawingContext context, Size cell, Typefac
     private const double DimOpacity = 0.55;
     private readonly Typeface[] _faces = new Typeface[4];
 
+    /// <summary>Gets how many text runs this paint shaped.</summary>
+    internal int Shaped { get; private set; }
+
     /// <summary>Draws the visible rows and the cursor.</summary>
     /// <param name="grid">The frame.</param>
     /// <param name="scrollOffset">Rows back from the live screen; 0 is live.</param>
@@ -149,6 +152,7 @@ internal sealed class TerminalPainter(DrawingContext context, Size cell, Typefac
 
     private void DrawRun(string text, TerminalCell style, Point at)
     {
+        Shaped++;
         var formatted = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, FaceOf(style), fontSize, Foreground(style));
         if (style.Underline)
         {

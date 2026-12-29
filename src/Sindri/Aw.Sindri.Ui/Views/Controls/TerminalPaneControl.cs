@@ -81,6 +81,9 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
     /// <summary>Gets how many colour brushes this control has made (a test seam: painting the same frame again must make none).</summary>
     internal int BrushesCreated => _brushes.Created;
 
+    /// <summary>Gets how many text runs this control has shaped (a test seam: a row that did not change must shape none).</summary>
+    internal int RunsShaped { get; private set; }
+
     /// <summary>Gets the size of one cell in px (0 before the first measure).</summary>
     internal Size CellSize { get; private set; }
 
@@ -103,6 +106,7 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
         using var opacity = context.PushOpacity(Dimmed ? 0.5 : 1);
         var painter = new TerminalPainter(context, CellSize, Typeface(), TerminalFontSize, Brush("Brush.Terminal.Ink"), Brush("Brush.Terminal.Canvas"), _brushes);
         painter.Paint(grid, ScrollOffset, HasPaneFocus);
+        RunsShaped += painter.Shaped;
         TerminalLatency.Shared.Painted(grid, Surface);
     }
 

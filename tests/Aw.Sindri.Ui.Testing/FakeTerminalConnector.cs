@@ -43,8 +43,20 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
     /// <summary>When true, Connect answers null (the socket could not open).</summary>
     public bool Refuse { get; set; }
 
-    /// <summary>Every client message sent through any link, in order.</summary>
-    public IReadOnlyList<string> Sent => _sent;
+    /// <summary>Every client message sent through any link, in order, as of now. The session answers pings off the UI thread, so the list is read and written under a lock.</summary>
+    public IReadOnlyList<string> Sent
+    {
+        get
+        {
+            lock (_sent)
+            {
+                return [.. _sent];
+            }
+        }
+    }
+
+    /// <summary>Runs once the reader has taken a message and asks for the next: a test holds the script here until a frame is drawn, or learns that all of it was read.</summary>
+    public Func<TerminalServerMessage, Task>? AfterMessage { get; set; }
 
     /// <summary>Runs before each client message is recorded, so a test can act while a send is in flight (a fit landing mid-send).</summary>
     public Func<string, Task>? BeforeSend { get; set; }
@@ -111,7 +123,9 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
                     cancellationToken.ThrowIfCancellationRequested();
                 }
 
-                yield return TerminalSocketMessages.Parse(json);
+                var message = TerminalSocketMessages.Parse(json);
+                yield return message;
+                await (owner.AfterMessage?.Invoke(message) ?? Task.CompletedTask);
                 await Task.Yield();
             }
 
@@ -135,7 +149,11 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
                 await before(json).ConfigureAwait(true);
             }
 
-            owner._sent.Add(json);
+            lock (owner._sent)
+            {
+                owner._sent.Add(json);
+            }
+
             return true;
         }
 
