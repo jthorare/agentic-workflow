@@ -120,10 +120,13 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "another agent needs an agent's id as 'provider' and the 'expectSeat' you saw";
         }
 
-        return request.Model is { } model && (request.ExpectSeat is null || string.IsNullOrWhiteSpace(model) || model.StartsWith('-'))
+        return request.Model is { } model && (request.ExpectSeat is null || InvalidModelId(model))
             ? "another model needs a model id as 'model' and the 'expectSeat' you saw"
             : null;
     }
+
+    private static bool InvalidModelId(string model) =>
+        string.IsNullOrWhiteSpace(model) || !string.Equals(model, model.Trim(), StringComparison.Ordinal) || model.StartsWith('-');
 
     // the parts of seam 1 that come with later pull requests of issue 6030
     private static string? NotBuilt(WakeCardAgentRequest request)

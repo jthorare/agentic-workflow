@@ -138,8 +138,11 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
 
         return SameHolder(holder.Value, agent, model)
             ? Unit.Value
-            : SindriErrors.WakeNotBuilt.With($"The card already has an agent or a conversation that differs from {CardAgents.Name(agent ?? holder.Value.Agent ?? CardAgents.Of(card.Card))}, and only the card's own agent can be switched here; nothing was sent or started (fix: for a workflow step use sindri wf switch <run> <node>, for another session put the work on a new card)");
+            : SindriErrors.WakeNotBuilt.With($"The card already has an agent or a conversation that differs from {ChosenLabel(card, holder.Value.Agent, agent, model)}, and only the card's own agent can be switched here; nothing was sent or started (fix: for a workflow step use sindri wf switch <run> <node>, for another session put the work on a new card)");
     }
+
+    private static string ChosenLabel(BoardCardDetail card, string? holder, string? agent, string? model) =>
+        model is null ? CardAgents.Name(agent ?? holder ?? CardAgents.Of(card.Card)) : $"{CardAgents.Name(agent ?? holder ?? CardAgents.Of(card.Card))} ({model})";
 
     private static bool SameHolder((string? Agent, string? Model) holder, string? agent, string? model) =>
         (agent is null || string.Equals(holder.Agent, agent, StringComparison.Ordinal))

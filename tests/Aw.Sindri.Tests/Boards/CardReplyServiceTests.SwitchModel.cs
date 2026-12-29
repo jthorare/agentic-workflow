@@ -1,5 +1,10 @@
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -118,6 +123,7 @@ public sealed partial class CardReplyServiceTests
     [Theory]
     [InlineData(null, "opus", "SND-CLI-003")]
     [InlineData(0L, "-bad", "SND-CLI-003")]
+    [InlineData(0L, " -bad", "SND-CLI-003")]
     [InlineData(0L, " ", "SND-CLI-003")]
     [InlineData(3L, "opus", "SND-WAKE-004")]
     public async Task A_chosen_model_needs_a_valid_id_and_the_seat_the_caller_saw(long? seat, string model, string code)
@@ -141,11 +147,111 @@ public sealed partial class CardReplyServiceTests
         Assert.True(firstSwitch.IsSuccess, firstSwitch.IsError ? firstSwitch.Error.Message : null);
         first.Views.Launches.Add(Running((await Requests(w))[^1]) with { Model = "opus", Sequence = 5 });
 
+        var repeated = await waker.Handle(Wake(Second, text: "go on") with { Model = "opus", ExpectSeat = 1 }, Token);
         var reused = await waker.Handle(Wake(Second, text: "go on") with { Model = "haiku", ExpectSeat = 1 }, Token);
         var effort = await waker.Handle(Wake(Third, text: "go on") with { Effort = "high", ExpectSeat = 2 }, Token);
 
+        Assert.Equal((firstSwitch.Value.Outcome, firstSwitch.Value.Launch), (repeated.Value.Outcome, repeated.Value.Launch));
         Assert.Equal("SND-WAKE-005", reused.Error.Code);
         Assert.Equal("SND-WAKE-099", effort.Error.Code);
+    }
+
+    [Fact]
+    public async Task Card_switch_background_warning_requires_confirmation_for_the_same_model()
+    {
+        var (w, _, waker, old) = await Owned("claude-code");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Files.Wait(old.Launch, w.Slice.Clock.GetUtcNow());
+
+        var shown = await waker.Handle(Wake(Second, text: "go on") with { Model = "opus", ExpectSeat = 1 }, Token);
+        var otherModel = await waker.Handle(Wake(Third, text: "go on") with { Model = "haiku", ExpectSeat = 1 }, Token);
+
+        await Unchanged(w, shown, "SND-WAKE-020", "in the background since");
+        Assert.Equal("SND-WAKE-020", otherModel.Error.Code);
+        Assert.Empty(w.Launcher.Stops);
+
+        var confirmed = await waker.Handle(Wake(Fourth, text: "go on") with { Model = "haiku", ExpectSeat = 1 }, Token);
+
+        Assert.True(confirmed.IsSuccess, confirmed.IsError ? confirmed.Error.Message : null);
+        Assert.Equal([old.Launch], w.Launcher.Stops);
+        Assert.Equal("haiku", (await Requests(w))[^1].Model);
+    }
+
+    [Fact]
+    public async Task Card_switch_with_model_only_leaves_a_workflow_steps_agent_alone()
+    {
+        var (w, first, waker, _) = await Owned("claude-code");
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        first.Views.Runs.Add(new WorkflowRunRow(WorkflowRunId.From("nightly@3:1"), WorkflowId.From("WF-00000000000000000000000000000001"), 3,
+            """{"kind":"manual","payload":{"cardId":"crd-1"}}""", "running", Error: null, KnownInstants.Epoch, EndedAt: null, LastNodeId: null, ItemId: null, Sequence: 1));
+
+        var refused = await waker.Handle(Wake(Second, text: "go on") with { Model = "opus", ExpectSeat = 1 }, Token);
+
+        await Unchanged(w, refused, "SND-WAKE-099", "opus");
+        Assert.Contains("sindri wf switch", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(w.Launcher.Stops);
+    }
+
+    [Fact]
+    public async Task Card_switch_with_model_only_refuses_a_starting_agent_and_same_model_waits()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty) with { Model = "sonnet", ExpectSeat = 0 }, Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Running(asked) with { State = LaunchState.Requested, RequestedAt = w.Slice.Clock.GetUtcNow(), Model = "sonnet" });
+
+        var refused = await waker.Handle(Wake(Second, text: "go on") with { Model = "opus", ExpectSeat = 0 }, Token);
+        var same = await waker.Handle(Wake(Third, text: "go on") with { Model = "sonnet", ExpectSeat = 0 }, Token);
+
+        Assert.Equal("SND-WAKE-020", refused.Error.Code);
+        Assert.Contains(CardWaits.Starting, refused.Error.Message, StringComparison.Ordinal);
+        Assert.True(same.IsSuccess, same.IsError ? same.Error.Message : null);
+        Assert.Equal("queued", same.Value.Outcome);
+    }
+
+    [Fact]
+    public async Task Card_switch_with_model_only_keeps_the_running_agent_over_the_cards_default()
+    {
+        var (w, first, waker, old) = await Owned("codex");
+        first.Cards.Card = first.Cards.Card with { Agent = null };
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var switched = await waker.Handle(Wake(Second, text: "go on") with { Model = "gpt-5.4", ExpectSeat = 1 }, Token);
+
+        Assert.True(switched.IsSuccess, switched.IsError ? switched.Error.Message : null);
+        var next = (await Requests(w))[^1];
+        Assert.Equal(("codex", "gpt-5.4", old.Launch), (next.Target.Value, next.Model, next.TakesOverFrom));
+    }
+
+    [Fact]
+    public async Task Card_switch_of_an_ended_agent_with_another_model_switches_and_same_model_resumes()
+    {
+        var (w, first, waker, old) = await Owned("claude-code");
+        first.Views.Launches[0] = first.Views.Launches[0] with { Model = "sonnet", Ended = new LaunchEnd(SessionEndReason.Exit, 0, w.Slice.Clock.GetUtcNow()) };
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var switched = await waker.Handle(Wake(Second, text: "go on") with { Model = "opus", ExpectSeat = 1 }, Token);
+
+        Assert.True(switched.IsSuccess, switched.IsError ? switched.Error.Message : null);
+        var next = (await Requests(w))[^1];
+        Assert.Equal(("started", LaunchMode.Open, "opus", old.Launch), (switched.Value.Outcome, next.Mode, next.Model, next.TakesOverFrom));
+    }
+
+    [Fact]
+    public async Task Card_wake_of_an_ended_agent_with_the_same_model_resumes_instead_of_switching()
+    {
+        var (w, first, waker, old) = await Owned("claude-code");
+        first.Views.Launches[0] = first.Views.Launches[0] with { Model = "sonnet", Ended = new LaunchEnd(SessionEndReason.Exit, 0, w.Slice.Clock.GetUtcNow()) };
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var resumed = await waker.Handle(Wake(Second, text: string.Empty) with { Model = "sonnet", ExpectSeat = 1 }, Token);
+
+        Assert.True(resumed.IsSuccess, resumed.IsError ? resumed.Error.Message : null);
+        var next = (await Requests(w))[^1];
+        Assert.Equal(("resumed", LaunchMode.Resume, old.Launch), (resumed.Value.Outcome, next.Mode, next.Resumes));
     }
 
     [Fact]

@@ -104,10 +104,13 @@ public sealed class ArgvBuilderTests
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData("claude-code", "--model", "opus")]
-    [InlineData("codex", "-m", "gpt-5.4")]
-    [InlineData("cursor", "--model", "composer")]
-    public void An_attended_launch_with_a_model_adds_the_model_flag_at_the_end(string agent, string flag, string model)
+    [InlineData("claude-code", LaunchMode.Open, "--model", "opus")]
+    [InlineData("claude-code", LaunchMode.Resume, "--model", "opus")]
+    [InlineData("codex", LaunchMode.Open, "-m", "gpt-5.4")]
+    [InlineData("codex", LaunchMode.Resume, "-m", "gpt-5.4")]
+    [InlineData("cursor", LaunchMode.Open, "--model", "composer")]
+    [InlineData("cursor", LaunchMode.Resume, "--model", "composer")]
+    public void An_attended_launch_with_a_model_adds_the_model_flag_at_the_end(string agent, LaunchMode mode, string flag, string model)
     {
         var entry = agent switch
         {
@@ -115,9 +118,9 @@ public sealed class ArgvBuilderTests
             "codex" => AgentEntries.Codex,
             _ => AgentEntries.Cursor,
         };
-        var without = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(Uuid)).Value;
+        var without = ArgvBuilder.Build(entry, mode, Inputs(Uuid)).Value;
 
-        var with = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(Uuid) with { Model = model }).Value;
+        var with = ArgvBuilder.Build(entry, mode, Inputs(Uuid) with { Model = model }).Value;
 
         Assert.Equal([.. without.SkipLast(1), flag, model, without[^1]], with, StringComparer.Ordinal);
     }

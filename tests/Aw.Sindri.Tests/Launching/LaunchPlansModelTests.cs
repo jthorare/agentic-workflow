@@ -84,6 +84,20 @@ public sealed class LaunchPlansModelTests
     }
 
     [Fact]
+    public async Task A_resume_with_an_explicit_model_uses_the_requests_model_over_the_ended_one()
+    {
+        await Boot();
+        await Ended(_first, model: "sonnet");
+        using var caller = _rig.Caller();
+        var asked = new ItemOpenRequested(_second, A.FirstItemId, LaunchMode.Resume, AgentId.From("claude-code"), "click") { Card = _card, CardKnown = true, Resumes = _first, Model = "opus" };
+        await _rig.Append(EventTypes.ItemOpenRequested, asked, "item.open-requested:" + _second.Value, A.FirstItemId);
+
+        Assert.True(await _rig.Launch(Assert.Single(await _rig.Tick(), static p => p.Request.Launch == _second)));
+
+        Assert.Equal("opus", Assert.Single(_rig.Launcher.Requests).Model);
+    }
+
+    [Fact]
     public async Task A_resumed_step_keeps_the_steps_own_model()
     {
         await Boot();
