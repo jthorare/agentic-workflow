@@ -142,7 +142,7 @@ public sealed class OwnerCopyReleaseTests
         Directory.CreateDirectory(outside);
         await File.WriteAllTextAsync(outside + "/.credentials.json", "{}", Token);
         var swapped = false;
-        source.BeforeDelete = _ =>
+        source.BeforeDelete = file =>
         {
             if (!swapped)
             {
