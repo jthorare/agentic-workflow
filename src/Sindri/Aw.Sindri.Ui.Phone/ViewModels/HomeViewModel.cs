@@ -21,7 +21,7 @@ internal sealed partial class HomeViewModel : ObservableObject
     internal HomeViewModel(Computer computer, Func<Task> retry, Action computers, Func<Action<PhonePage>, IReadOnlyList<PhonePage>>? pages = null, Func<Func<Task<long>>, LiveReads>? live = null, AwayBanner? banner = null)
     {
         _banner = banner ?? new AwayBanner();
-        _banner.Long = Redraw;
+        _banner.Long = AwayForLong;
         Pages = pages?.Invoke(Open) ?? [];
         _live = live?.Invoke(ReadAll);
         foreach (var page in Pages)
@@ -182,7 +182,7 @@ internal sealed partial class HomeViewModel : ObservableObject
             Listen();
         }
 
-        if (state.Phase == LinkPhase.Failed)
+        if (NoReadSoon)
         {
             GiveUp();
         }

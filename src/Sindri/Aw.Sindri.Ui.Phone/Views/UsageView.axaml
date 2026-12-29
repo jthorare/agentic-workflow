@@ -17,7 +17,7 @@
           <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding Problem}" />
         </StackPanel>
       </Border>
-      <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <TextBlock Classes="phone-caption" Text="{Binding LoadingLine}" IsVisible="{Binding IsLoading}" />
       <ItemsControl ItemsSource="{Binding Providers}" IsVisible="{Binding ShowsProviders}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="{DynamicResource Phone.Page.Gap}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>

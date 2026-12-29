@@ -103,6 +103,11 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
     bool IPhoneTab.HoldsText => _known.Values.Any(static c => c.Talk is { Draft.Length: > 0 });
 
+    /// <summary>Gets the words of a page that has nothing to show yet.</summary>
+    public string LoadingLine { get; private set => Set(ref field, value); } = PhoneLabels.LoadingPage;
+
+    void IPhoneTab.LinkGaveUp() => LoadingLine = PhoneLabels.WaitingForLink;
+
     void IPhoneTab.LinkLost()
     {
         _stale = true;
@@ -114,7 +119,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     internal async Task Load()
     {
         var generation = ++_generation;
-        IsLoading = _board is null;
+        (IsLoading, LoadingLine) = (_board is null, PhoneLabels.LoadingPage);
         var listing = _api.ListBoards(_address(), CancellationToken.None);
         var early = Early();   // beside the list, not after it: one round trip less on every read but the first
         var listed = await listing.ConfigureAwait(true);

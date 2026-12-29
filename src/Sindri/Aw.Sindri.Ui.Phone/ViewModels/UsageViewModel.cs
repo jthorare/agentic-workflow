@@ -72,6 +72,11 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
+    /// <summary>Gets the words of a page that has nothing to show yet.</summary>
+    public string LoadingLine { get; private set => Set(ref field, value); } = PhoneLabels.LoadingPage;
+
+    void IPhoneTab.LinkGaveUp() => LoadingLine = PhoneLabels.WaitingForLink;
+
     // why: "nobody is out" is a claim about now, and a lost link ends it until the next read
     void IPhoneTab.LinkLost() => IsEmpty = false;
 
@@ -79,7 +84,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <returns>The task.</returns>
     internal async Task Load()
     {
-        IsLoading = !_read;
+        (IsLoading, LoadingLine) = (!_read, PhoneLabels.LoadingPage);
         // why: none of the three needs another's answer, so over ssh they cost one round trip, not three
         var asked = _api.UsageLimits(_address(), CancellationToken.None);
         var listed = _api.Sessions(_address(), new SessionQuery(), CancellationToken.None);

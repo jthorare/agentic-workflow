@@ -12,10 +12,24 @@ internal sealed partial class HomeViewModel
         {
             page?.Reload.Execute(parameter: null);
         }
-        else if (_state.Phase == LinkPhase.Failed)
+        else if (NoReadSoon)
         {
             page?.LinkGaveUp();
         }
+    }
+
+    // why: a link that keeps trying never reads as failed, so one that has been away for long counts too
+    private bool NoReadSoon => _state.Phase == LinkPhase.Failed || (_banner.Late && !IsLive);
+
+    // why: this also runs at each second of the banner's countdown, so what it tells the pages must be safe to repeat
+    private void AwayForLong()
+    {
+        if (NoReadSoon)
+        {
+            GiveUp();
+        }
+
+        Redraw();
     }
 
     private void GiveUp()

@@ -114,7 +114,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     {
         var generation = ++_generation;
         var losses = _losses;
-        IsLoading = !WasRead;
+        (IsLoading, LoadingLine) = (!WasRead, PhoneLabels.LoadingPage);
         var rows = await _api.NeedsYou(_address(), CancellationToken.None).ConfigureAwait(true);
         var listed = await Unjoined(rows).ConfigureAwait(true);
         if (generation != _generation)

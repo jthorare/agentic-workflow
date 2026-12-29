@@ -83,6 +83,10 @@ internal static partial class PhoneLabels
     internal const string KeyUnusable = "this phone can't use its key";
     internal const string Trying = "Trying…";
 
+    internal const string LoadingPage = "Loading…";
+
+    internal const string WaitingForLink = "Waiting for the connection";
+
     internal static string StillReconnecting(string name, string why) => $"Reconnecting to {name}: {why}";
 
     internal static string NextTry(int seconds) =>

@@ -87,8 +87,9 @@ public sealed class PhoneWallQuietTests
         wall.LinkLost();
         Assert.Equal(PhoneWallViewModel.Loading, wall.Message);
         wall.LinkGaveUp();
+        wall.LinkGaveUp();   // said again at each second of the banner's countdown
 
-        Assert.Equal(string.Empty, wall.Message);
+        Assert.Equal("Waiting for the connection", wall.Message);
     }
 
     [Fact]

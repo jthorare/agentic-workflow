@@ -149,7 +149,7 @@ internal sealed partial class PhoneWallViewModel
     {
         if (string.Equals(Message, Loading, StringComparison.Ordinal) || string.Equals(Message, Labels.ReadingAgentList, StringComparison.Ordinal))
         {
-            Message = string.Empty;
+            Message = PhoneLabels.WaitingForLink;
         }
     }
 
