@@ -205,10 +205,10 @@ internal sealed partial class CardTalk
         }
         else
         {
+            SayAt(ReleaseTap, CardLabels.Released);   // why: first, so that no second line says it
             Freed(reply, CardLabels.Released);
             Forget(reply);
             NoDoubt(reply);
-            SayAt(ReleaseTap, CardLabels.Released);
         }
 
         await Read().ConfigureAwait(true);
