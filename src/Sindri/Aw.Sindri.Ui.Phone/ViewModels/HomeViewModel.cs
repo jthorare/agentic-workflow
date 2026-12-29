@@ -221,6 +221,7 @@ internal sealed partial class HomeViewModel : ObservableObject
             page.Tell(live && seen);
         }
 
+        Sheet?.Model.Keep(waiting);
         Sheet?.Tell(live);
     }
 

@@ -22,6 +22,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     private string? _column;
     private int _generation;
     private bool _moving;
+    private DateTimeOffset? _readAt;
+    private bool _stale;   // the link was lost since the last read that worked
 
     /// <summary>The boards of one computer.</summary>
     /// <param name="api">Sindri on it.</param>
@@ -61,7 +63,18 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     public string? EmptyHint { get; private set => Set(ref field, value); }
 
     /// <summary>Gets why the last read failed, or null.</summary>
-    public string? Problem { get; private set => Set(ref field, value); }
+    public string? Problem
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            Date();
+        }
+    }
+
+    /// <summary>Gets the line that says from when the board is, after a lost link or a failed read; else null.</summary>
+    public string? Old { get; private set => Set(ref field, value); }
 
     /// <summary>Gets what the button that closes a card's page says.</summary>
     public string BackLabel { get; private set => Set(ref field, value); } = "Back";
@@ -76,6 +89,12 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     public PhoneCommand Reload { get; }
 
     bool IPhoneTab.HoldsText => _known.Values.Any(static c => c.Talk is { Draft.Length: > 0 });
+
+    void IPhoneTab.Keep(bool picture)
+    {
+        _stale |= picture;
+        Date();
+    }
 
     /// <summary>Reads the boards and the shown one.</summary>
     /// <returns>The task.</returns>
@@ -99,6 +118,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         _boardId = _all.FirstOrDefault(b => string.Equals(b.Id, _boardId, StringComparison.Ordinal))?.Id ?? (_all.Count > 0 ? _all[0].Id : null);
         if (_boardId is null)
         {
+            (_readAt, _stale) = (_clock.GetUtcNow(), false);
             (_board, IsLoading, Problem) = (null, false, null);
             Show();
             return;
@@ -122,6 +142,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             return;
         }
 
+        (_readAt, _stale) = (_clock.GetUtcNow(), false);
         (_board, Problem) = (read.Value.Board, null);
         var before = Shown;
         Show();
@@ -130,6 +151,10 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             ReadShown();
         }
     }
+
+    private void Date() => Old = (_stale || Problem is not null) && _readAt is { } at
+        ? CardLabels.LastRead(new PhoneTime(_clock.GetUtcNow(), _clock.LocalTimeZone, TwentyFour: true).Past(at))
+        : null;
 
     private void Show()
     {
