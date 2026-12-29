@@ -30,6 +30,8 @@
          profile either, and signs the right itself (docs/ios/testflight.md "The app's rights"). -->
     <CodesignEntitlements Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">Release.entitlements</CodesignEntitlements>
     <CodesignRequireProvisioningProfile Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">false</CodesignRequireProvisioningProfile>
+    <!-- With no profile the SDK warns about the right (MT7139) and warnings are errors; scripts/ios-release.sh checks the signed app's rights itself. -->
+    <ValidateEntitlements Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">disable</ValidateEntitlements>
     <!-- Only a Mac can restore this project, so it has no lock file yet. On the Mac, in this order: delete this line, build, commit the lock file
          that the build wrote. The lock files of the referenced projects may gain an iOS part: commit those too. CI=true restores in locked mode. -->
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
