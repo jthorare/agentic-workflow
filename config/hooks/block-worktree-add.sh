@@ -18,6 +18,24 @@ failopen() {
 # Claude Code (see "Fail-open logging" in .agents/rules/hooks.md); under
 # Codex/Cursor/Antigravity the adapter counts it.
 
+# A tool this hook needs that fails (stopped, killed or missing) blocks the command: only exit 2 blocks, and any other
+# code would let it run unchecked.
+# The probe answers ok when the tool works. Not --version: macOS sed and cat exit 1 on it. The agent's own shell is
+# blocked, so the person runs it.
+# unreadable <tool>
+unreadable() {
+  local probe="echo ok | $1"
+  case "$1" in
+    awk) probe='echo ok | awk 1' ;;
+    sed) probe='echo ok | sed -n p' ;;
+    grep) probe='echo ok | grep ok' ;;
+    jq) probe='echo ok | jq -rR .' ;;
+  esac
+  echo "BLOCKED: block-worktree-add could not check the command: $1 failed." >&2
+  echo "Suggestion: ask the person to run \`$probe\` in their own terminal, because your shell is blocked. It must answer ok; if it doesn't, fix PATH or the tool, then try again." >&2
+  exit 2
+}
+
 # PreToolUse hook: keep worktrees in the one place each repo allows (D13). Exit 2 = deny, Exit 0 = allow.
 # - A Sindri-profiled repo (its root, or a folder inside it, is a top-level `repos[].path` of the live Sindri profile):
 #   deny `git worktree add`, a direct `clove new`, and (Claude Code only) the EnterWorktree tool and Agent calls with
@@ -34,7 +52,7 @@ failopen() {
 # Codex, Cursor and Antigravity have no EnterWorktree tool and no Agent isolation: they reach this hook through their
 # shell-command adapters only (config/hooks/adapters/), so only the Bash path applies to them.
 
-INPUT=$(cat)
+INPUT=$(cat) || unreadable cat
 META=$(printf '%s\n' "$INPUT" | jq -r '[.tool_name // "", .cwd // "", .tool_input.isolation // "", .tool_input.path // ""] | map(tostring) | join("\u001f")' 2>/dev/null) || META=""
 # Fields split on the unit separator (0x1f): a tab is IFS whitespace, and read would merge two empty fields.
 IFS=$'\037' read -r TOOL PAYLOAD_CWD ISOLATION ENTER_PATH <<<"$META" || true
@@ -50,15 +68,33 @@ if [ -n "$PAYLOAD_CWD" ] && [ -d "$PAYLOAD_CWD" ]; then BASE_DIR="$PAYLOAD_CWD";
 
 SINDRI_ROOTS=""
 SINDRI_ROOTS_READ=0
+sindri_profile() {
+  printf '%s' "${AW_SINDRI_PROFILE:-${AW_SINDRI_HOME:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/sindri-app}/profile/profile.yaml}"
+}
+
+# The command was read, the profile was not. The path is printed with ~ for HOME.
+unreadable_profile() {
+  local path
+  # Without HOME and an AW_* path there is no path to name. The guard keeps set -e from ending the hook with exit 1.
+  if ! path="$(sindri_profile 2>/dev/null)"; then
+    echo "BLOCKED: block-worktree-add could not check the command: HOME is not set, so the Sindri profile has no path." >&2
+    echo "Suggestion: ask the person to set HOME where the agent runs, then try again." >&2
+    exit 2
+  fi
+  if [ -n "${HOME:-}" ]; then case "$path" in "$HOME"/*) path="~${path#"$HOME"}" ;; esac; fi
+  echo "BLOCKED: block-worktree-add could not check the command: awk failed to read the Sindri profile $path." >&2
+  echo "Suggestion: ask the person to run \`echo ok | awk 1\` in their own terminal, because your shell is blocked. It must answer ok; if it does, check that the file is readable." >&2
+  exit 2
+}
+
 # Prints the profiled repo roots, one per line, each as written and (when it exists) with symlinks resolved.
 sindri_roots() {
-  local profile home root real
-  home="${AW_SINDRI_HOME:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/sindri-app}"
-  profile="${AW_SINDRI_PROFILE:-$home/profile/profile.yaml}"
+  local profile root real raw
+  profile="$(sindri_profile 2>/dev/null)" || return 1
   [ -f "$profile" ] || return 0
   # Top-level `repos:` only (sandbox.repos, launch.repos and projects[].repos are other keys): block list items, as
   # `sindri repo add` writes them, or flow-mapping items (`- { name: x, path: /p }`).
-  LC_ALL=C awk '
+  raw=$(LC_ALL=C awk '
     function emit(v) {
       sub(/[ \t]+#.*$/, "", v); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
       if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
@@ -87,19 +123,21 @@ sindri_roots() {
         next
       }
       if (keycol != "" && match(line, /^ *path:/) && RLENGTH - 5 == keycol) { v = substr(line, RLENGTH + 1); emit(v) }
-    }' "$profile" 2>/dev/null | while IFS= read -r root; do
-      case "$root" in "~") root="$HOME" ;; "~/"*) root="$HOME/${root#\~/}" ;; esac
-      root="${root%/}"; [ -n "$root" ] || root="/"
-      printf '%s\n' "$root"
-      if real="$(cd -- "$root" 2>/dev/null && pwd -P)" && [ "$real" != "$root" ]; then printf '%s\n' "$real"; fi
-    done || true
+    }' "$profile" 2>/dev/null) || return 1
+  while IFS= read -r root; do
+    [ -n "$root" ] || continue
+    case "$root" in "~") root="$HOME" ;; "~/"*) root="$HOME/${root#\~/}" ;; esac
+    root="${root%/}"; [ -n "$root" ] || root="/"
+    printf '%s\n' "$root"
+    if real="$(cd -- "$root" 2>/dev/null && pwd -P)" && [ "$real" != "$root" ]; then printf '%s\n' "$real"; fi
+  done <<<"$raw"
 }
 
 # Exit 0 when the folder (absolute, symlinks resolved) is a profiled repo root or inside one.
 profiled() {
   local dir="$1" root
   [ "${AW_SINDRI_DISABLE:-0}" = "1" ] && return 1
-  if [ "$SINDRI_ROOTS_READ" = 0 ]; then SINDRI_ROOTS="$(sindri_roots)"; SINDRI_ROOTS_READ=1; fi
+  if [ "$SINDRI_ROOTS_READ" = 0 ]; then SINDRI_ROOTS="$(sindri_roots)" || unreadable_profile; SINDRI_ROOTS_READ=1; fi
   [ -n "$SINDRI_ROOTS" ] || return 1
   while IFS= read -r root; do
     [ -n "$root" ] || continue
@@ -309,11 +347,11 @@ function join_path(base, next_p) {
 }
 
 # Each reading has its own `cd` chain, so each is judged apart; a line found by both is judged once.
-PLAIN=$(read_command 0)
-FLAT=$(read_command 1)
-PLAIN_TARGETS=$(targets "$PLAIN")
-FLAT_TARGETS=$(targets "$FLAT")
-TARGETS=$(printf '%s\n%s\n' "$PLAIN_TARGETS" "$FLAT_TARGETS" | awk '$0 != "" && !seen[$0]++')
+PLAIN=$(read_command 0) || unreadable awk
+FLAT=$(read_command 1) || unreadable awk
+PLAIN_TARGETS=$(targets "$PLAIN") || unreadable awk
+FLAT_TARGETS=$(targets "$FLAT") || unreadable awk
+TARGETS=$(printf '%s\n%s\n' "$PLAIN_TARGETS" "$FLAT_TARGETS" | awk '$0 != "" && !seen[$0]++') || unreadable awk
 
 [ -n "$TARGETS" ] || exit 0
 

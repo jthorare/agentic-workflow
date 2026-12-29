@@ -162,6 +162,8 @@ severity: block                                  # block | warn
 
 Install with `scripts/install-trait-check.sh --provider claude|codex|cursor` (`--uninstall` to remove it). `setup.sh` never runs this lever.
 
+`block-destructive.sh`, `detect-secrets.sh` and `block-worktree-add.sh` block (exit 2) when a tool they read the command with fails: stopped, killed or missing. Only exit 2 blocks, so any other exit would let the command run unchecked. An unreadable payload (`jq`) still fails open and is logged, below.
+
 ## Fail-open logging (HOOK-FAILOPEN)
 
 A hook **fails open** when its own error turns into an allow or a let-through: judge missing or erroring, a payload it can't read, unreadable state. Each such path calls `failopen <cause>` right before it allows, which appends one line to `${AW_STATE_DIR:-~/.agentic-workflow}/logs/failopen.log`:

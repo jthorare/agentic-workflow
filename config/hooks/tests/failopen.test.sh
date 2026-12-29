@@ -441,7 +441,16 @@ for h in block-destructive block-push-main detect-secrets; do
   # These three run under set -e. On bash 3.2 an EXIT trap there turns a set -u
   # abort into exit 0, so they have no crash trap: a crash keeps its exit code
   # and is not counted (documented in .agents/rules/hooks.md).
-  CASE_PATH="$NO_CAT" WANT_RC=127 run_case "$h: crash keeps its exit code (not counted)" "$h.sh" '{"tool_input":{"command":"ls"}}' "-"
+  # block-destructive and detect-secrets block when a tool they read with fails (#6259), so they differ from the baseline here.
+  if [ "$h" = block-push-main ]; then
+    CASE_PATH="$NO_CAT" WANT_RC=127 run_case "$h: crash keeps its exit code (not counted)" "$h.sh" '{"tool_input":{"command":"ls"}}' "-"
+  else
+    printf '{"tool_input":{"command":"ls"}}' | PATH="$NO_CAT" AW_STATE_DIR="$(mktemp -d)" bash "$(stage_current 1)/$h.sh" > /dev/null 2>&1
+    rc=$?
+    if [ "$rc" = 2 ]; then echo "PASS: $h: without cat the command is blocked"; else
+      echo "FAIL: $h: without cat — expected exit 2, got $rc"; fail=1
+    fi
+  fi
   INJECT=': "$AW_NOPE_UNSET"' WANT_RC=1 run_case "$h: set -u abort keeps exit 1" "$h.sh" '{"tool_input":{"command":"ls"}}' "-"
 done
 # No fail-open hook has an EXIT trap: on bash 3.2 a trap turns a set -u abort

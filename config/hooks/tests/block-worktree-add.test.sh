@@ -455,4 +455,60 @@ for cmd in 'git commit -m "$(printf "fix #12")" && git worktree add ../wt' \
   check "doubtful #: $(printf %q "$cmd") denied by the hook" "$(printf '%s' "$ERR" | grep -c '^BLOCKED:')" "1"
 done
 
+# A tool the hook needs fails: a worktree command is blocked, never let through.
+# says_probe <row> <tool> <stderr>: the Suggestion line asks the person to run a probe, and a healthy tool answers ok to it.
+# macOS sed and cat exit 1 on --version, so a probe of that form calls a healthy tool broken.
+says_probe() {
+  local probe
+  case "$2" in awk) probe='echo ok | awk 1' ;; sed) probe='echo ok | sed -n p' ;; grep) probe='echo ok | grep ok' ;; cat) probe='echo ok | cat' ;; esac
+  check "$1: asks the person to run \"$probe\"" \
+    "$(printf '%s\n' "$3" | grep -cF "Suggestion: ask the person to run \`$probe\` in their own terminal, because your shell is blocked. It must answer ok")" "1"
+  check "$1: the probe answers ok" "$(sh -c "$probe" 2>&1)" "ok"
+}
+mkdir -p "$WORK/stub"
+for how in 'exit 1' 'exit 127' 'kill -9 $$'; do
+  for tool in awk cat; do
+    printf '#!/bin/sh\n%s\n' "$how" > "$WORK/stub/$tool"; chmod +x "$WORK/stub/$tool"
+    printf '%s' "$(jq -nc --arg c 'git worktree add ../wt' --arg d "$MANAGED" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}')" \
+      | PATH="$WORK/stub:$PATH" bash "$HOOK" > "$WORK/out" 2> "$WORK/err"
+    rc=$?; rm "$WORK/stub/$tool"
+    check "$tool $how: blocked" "$rc" "2"
+    check "$tool $how: one BLOCKED line" "$(grep -c '^BLOCKED:' "$WORK/err")" "1"
+    check "$tool $how: names the hook and the tool" "$(grep -c "^BLOCKED: block-worktree-add could not check the command: $tool failed\.$" "$WORK/err")" "1"
+    says_probe "$tool $how" "$tool" "$(cat "$WORK/err")"
+  done
+done
+
+# The command is read but the Sindri profile is not: the line names the profile with ~ for HOME. awk's own error stays
+# hidden, because it repeats the full path.
+printf 'repos:\n  - path: %s\n' "$MANAGED" > "$HOME/locked.yaml"; chmod 000 "$HOME/locked.yaml"
+printf '%s' "$(jq -nc --arg c 'git worktree add ../wt' --arg d "$MANAGED" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}')" \
+  | AW_SINDRI_PROFILE="$HOME/locked.yaml" bash "$HOOK" > "$WORK/out" 2> "$WORK/err"
+check "unreadable profile: blocked" "$?" "2"
+check "unreadable profile: names it under ~" "$(grep -c "^BLOCKED:.*Sindri profile ~/locked\.yaml\.$" "$WORK/err")" "1"
+check "unreadable profile: no full home path" "$(grep -cF "$HOME" "$WORK/err")" "0"
+says_probe "unreadable profile" awk "$(cat "$WORK/err")"
+chmod 600 "$HOME/locked.yaml"
+
+# HOME unset and no AW_* path: the profile has no path, so the add is blocked, not let through. UNMANAGED, so that the
+# clove rule can't block it instead.
+printf '%s' "$(jq -nc --arg c 'git worktree add ../wt' --arg d "$UNMANAGED" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}')" \
+  | env -u HOME -u AW_STATE_DIR -u AW_SINDRI_HOME -u AW_SINDRI_PROFILE bash "$HOOK" > "$WORK/out" 2> "$WORK/err"
+check "HOME unset: blocked" "$?" "2"
+check "HOME unset: says why" "$(grep -c "^BLOCKED: block-worktree-add could not check the command: HOME is not set" "$WORK/err")" "1"
+
+# awk failing at any of the calls that read the command blocks it: the stand-in passes the first calls on, then fails.
+REAL_AWK="$(command -v awk)"
+mkdir -p "$WORK/nth"
+printf '#!/bin/sh\nn=$(($(cat "%s/n" 2>/dev/null || echo 0) + 1)); echo "$n" > "%s/n"\n[ "$n" -eq "$(cat "%s/fail")" ] && exit 1\nexec "%s" "$@"\n' \
+  "$WORK/nth" "$WORK/nth" "$WORK/nth" "$REAL_AWK" > "$WORK/nth/awk"
+chmod +x "$WORK/nth/awk"
+PAYLOAD="$(jq -nc --arg c 'git worktree add ../wt' --arg d "$UNMANAGED" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}')"
+for n in 1 2 3 4 5; do
+  rm -f "$WORK/nth/n"; echo "$n" > "$WORK/nth/fail"
+  printf '%s' "$PAYLOAD" | PATH="$WORK/nth:$PATH" bash "$HOOK" > /dev/null 2> "$WORK/err"
+  check "awk call $n fails: blocked" "$?" "2"
+  check "awk call $n fails: names awk" "$(grep -c "could not check the command: awk failed\.$" "$WORK/err")" "1"
+done
+
 exit "$fail"

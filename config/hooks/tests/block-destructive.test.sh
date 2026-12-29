@@ -73,6 +73,75 @@ allowed "reset --soft" "git reset --soft HEAD~1"
 allowed "ls" "ls -la"
 
 
+# --- a comment is read as the shell reads it: a quote or a heredoc opener in it hides no later line ---
+blocked "apostrophe in a comment, then rm -rf" $'# don\'t\nrm -rf x'
+blocked "apostrophe in a comment after a command" $'ls # don\'t\ngit reset --hard'
+blocked "double quote in a comment" $'# say "hi\ngit clean -fd'
+blocked "heredoc opener in a comment" $'# use <<EOF here\nrm -rf x'
+blocked "comment right after ;" $'ls ;# don\'t\nrm -rf x'
+blocked "comment after a heredoc opener" $'cat <<EOF # don\'t\nbody\nEOF\nrm -rf x'
+blocked "# inside a word is no comment" 'echo a#b; rm -rf x'
+blocked "escaped space before #" 'echo a\ #b; rm -rf x'
+blocked "# after a continued line is part of the word" $'echo a\\\n#; rm -rf x'
+blocked "# in a quote inside \$( ) in quotes" 'echo "$(printf "%s #" x)"; rm -rf y'
+blocked "# in a parameter expansion" 'echo ${x:- #}; rm -rf y'
+# A comment that names one stays blocked, as before: the command is also judged with its comments kept, so that no
+# misread comment can let a command through.
+blocked "a comment that names rm -rf" 'ls # never rm -rf here'
+blocked "a comment that names git reset --hard behind &&" 'ls # && git reset --hard'
+blocked "a whole-line comment that names it" $'# git reset --hard\nls'
+blocked "apostrophe in a comment, then quoted text" $'# don\'t\necho \'rm -rf x\''
+
+# --- a tool the hook needs fails: the command is blocked with one line, never let through ---
+# A stand-in fails in each way a tool can; "missing" is a PATH that holds every tool but that one.
+REAL_PATH="$PATH"
+mkdir -p "$WORK/tools"
+for t in bash sh cat jq awk grep sed dirname printf env; do
+  p="$(command -v "$t")"; case "$p" in /*) ln -sf "$p" "$WORK/tools/$t" ;; esac
+done
+# broken_run <tool> <exit 1|exit 2|kill|missing> <command>: sets rc, out, err.
+broken_run() {
+  local payload stub="$WORK/stub" path
+  payload="$(jq -nc --arg c "$3" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  rm -r "$stub" 2>/dev/null; mkdir -p "$stub"
+  case "$2" in
+    missing) cp -R "$WORK/tools/." "$stub/"; rm "$stub/$1"; path="$stub" ;;
+    kill) printf '#!/bin/sh\nkill -9 $$\n' > "$stub/$1"; chmod +x "$stub/$1"; path="$stub:$REAL_PATH" ;;
+    *) printf '#!/bin/sh\ncat >/dev/null 2>&1\n%s\n' "$2" > "$stub/$1"
+       [ "$1" != cat ] || printf '#!/bin/sh\n%s\n' "$2" > "$stub/$1"
+       chmod +x "$stub/$1"; path="$stub:$REAL_PATH" ;;
+  esac
+  printf '%s' "$payload" | PATH="$path" "$BASH" "$HOOK" > "$WORK/out" 2> "$WORK/err"
+  rc=$?; out="$(cat "$WORK/out")"; err="$(cat "$WORK/err")"
+}
+# says_probe <row> <tool> <stderr>: the Suggestion line asks the person to run a probe, and a healthy tool answers ok to it.
+# macOS sed and cat exit 1 on --version, so a probe of that form calls a healthy tool broken.
+says_probe() {
+  local probe
+  case "$2" in awk) probe='echo ok | awk 1' ;; sed) probe='echo ok | sed -n p' ;; grep) probe='echo ok | grep ok' ;; cat) probe='echo ok | cat' ;; esac
+  check "$1: asks the person to run \"$probe\"" \
+    "$(printf '%s\n' "$3" | grep -cF "Suggestion: ask the person to run \`$probe\` in their own terminal, because your shell is blocked. It must answer ok")" "1"
+  check "$1: the probe answers ok" "$(sh -c "$probe" 2>&1)" "ok"
+}
+broken() {
+  broken_run "$1" "$2" "$3"
+  check "$1 $2, $3: blocked (exit 2)" "$rc" "2"
+  check "$1 $2, $3: one BLOCKED line" "$(printf '%s\n' "$err" | grep -c '^BLOCKED:')" "1"
+  check "$1 $2, $3: names the hook and the tool" "$(printf '%s\n' "$err" | grep -c "^BLOCKED: block-destructive could not check the command: $1 failed\.$")" "1"
+  says_probe "$1 $2, $3" "$1" "$err"
+}
+for how in "exit 1" "kill" "missing"; do broken awk "$how" "rm -rf x"; done
+for how in "exit 2" "kill" "missing"; do broken grep "$how" "rm -rf x"; done
+for tool in sed cat; do for how in "exit 1" "kill" "missing"; do broken "$tool" "$how" "rm -rf x"; done; done
+
+# --- many short commands are read in one pass, not one grep each ---
+MANY="$(printf 'rm a;%.0s' $(seq 4000))"
+start=$SECONDS; run_hook "$MANY"; took=$((SECONDS - start))
+check "4,000 short segments: allowed" "$rc" "0"
+check "4,000 short segments: under 10 s (took ${took} s)" "$([ "$took" -lt 10 ] && echo yes || echo no)" "yes"
+run_hook "${MANY}git reset --hard"
+check "4,000 short segments, then reset --hard: blocked" "$rc" "2"
+
 # --- bytes and locales: the hook reads any byte in every locale ---
 # jq 1.7 turns invalid UTF-8 into U+FFFD. Another jq may pass the raw bytes, and then macOS awk stops ("multibyte
 # conversion failure") and macOS grep matches nothing past the bad byte. This stand-in prints the command's bytes as they are.

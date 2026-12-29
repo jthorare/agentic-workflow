@@ -36,6 +36,31 @@ blocked "Bearer token" "curl -H 'Authorization: Bearer ""abcdefghijklmnopqrstuvw
 blocked "secret assignment" "export API_KEY=""abcdefghijklmnopqrstuvwxyz"
 
 
+# --- a tool the hook needs fails: the command is blocked, never let through ---
+# says_probe <row> <tool> <stderr>: the Suggestion line asks the person to run a probe, and a healthy tool answers ok to it.
+# macOS sed and cat exit 1 on --version, so a probe of that form calls a healthy tool broken.
+says_probe() {
+  local probe
+  case "$2" in awk) probe='echo ok | awk 1' ;; sed) probe='echo ok | sed -n p' ;; grep) probe='echo ok | grep ok' ;; cat) probe='echo ok | cat' ;; esac
+  check "$1: asks the person to run \"$probe\"" \
+    "$(printf '%s\n' "$3" | grep -cF "Suggestion: ask the person to run \`$probe\` in their own terminal, because your shell is blocked. It must answer ok")" "1"
+  check "$1: the probe answers ok" "$(sh -c "$probe" 2>&1)" "ok"
+}
+# broken <tool> <how>: a stand-in first on PATH fails that way while the hook reads a secret.
+broken() {
+  local payload stub="$WORK/stub"
+  payload="$(jq -nc --arg c "echo AKIA""ABCDEFGHIJKLMNOP" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  mkdir -p "$stub"; printf '#!/bin/sh\n%s\n' "$2" > "$stub/$1"; chmod +x "$stub/$1"
+  printf '%s' "$payload" | PATH="$stub:$PATH" bash "$HOOK" > "$WORK/out" 2> "$WORK/err"
+  rc=$?; rm "$stub/$1"
+  check "$1 $2: blocked (exit 2)" "$rc" "2"
+  check "$1 $2: one BLOCKED line" "$(grep -c '^BLOCKED:' "$WORK/err")" "1"
+  check "$1 $2: names the hook and the tool" "$(grep -c "^BLOCKED: detect-secrets could not check the command: $1 failed\.$" "$WORK/err")" "1"
+  says_probe "$1 $2" "$1" "$(cat "$WORK/err")"
+}
+for how in 'exit 2' 'exit 127' 'kill -9 $$'; do broken grep "$how"; done
+for tool in sed cat; do for how in 'exit 1' 'kill -9 $$'; do broken "$tool" "$how"; done; done
+
 # --- bytes and locales: the hook reads any byte in every locale ---
 # jq 1.7 turns invalid UTF-8 into U+FFFD. Another jq may pass the raw bytes, and then macOS awk stops ("multibyte
 # conversion failure") and macOS grep matches nothing past the bad byte. This stand-in prints the command's bytes as they are.
