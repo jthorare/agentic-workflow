@@ -165,7 +165,7 @@ internal sealed partial class SettingsView
             () =>
             {
                 Light(words);
-                var target = RowControl(_lit) ?? NearControl(_lit) ?? SettingsBody.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(Takes) ?? SelectedRow();
+                var target = RowControl(_lit) ?? NearControl(_lit) ?? SettingsBody.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(Leads) ?? SelectedRow();
                 _ = target?.Focus(NavigationMethod.Tab);
             },
             DispatcherPriority.Loaded);
