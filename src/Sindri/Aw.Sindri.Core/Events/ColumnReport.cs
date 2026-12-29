@@ -17,4 +17,20 @@ public enum ColumnReport
     /// <summary>The agent waits for a person's answer.</summary>
     [JsonStringEnumMemberName("needs-answer")]
     NeedsAnswer,
+
+    /// <summary>The skill ended and found things to repair.</summary>
+    [JsonStringEnumMemberName("findings")]
+    Findings,
+
+    /// <summary>The skill ended and found nothing.</summary>
+    [JsonStringEnumMemberName("clean")]
+    Clean,
+
+    /// <summary>The work can be merged.</summary>
+    [JsonStringEnumMemberName("ready")]
+    Ready,
+
+    /// <summary>The work is merged.</summary>
+    [JsonStringEnumMemberName("merged")]
+    Merged,
 }

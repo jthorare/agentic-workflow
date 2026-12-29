@@ -27,6 +27,7 @@ public sealed record ColumnSequence(long Entry, IReadOnlyList<BoardColumnSkill> 
             ColumnReport.Done => " - done",
             ColumnReport.Blocked => " - blocked",
             ColumnReport.NeedsAnswer => " - needs your answer",
+            ColumnReport.Findings or ColumnReport.Clean or ColumnReport.Ready or ColumnReport.Merged => " - " + ColumnOutcomes.Word(Reported.Value),
             _ => " - reported something this build does not know",
         };
         return string.Create(CultureInfo.InvariantCulture, $"{Position} of {Skills.Count}: {Current}{said}");

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Boards;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -168,11 +169,11 @@ internal static partial class BoardTools
     private static Tool CardFinishTool { get; } = new()
     {
         Name = CardFinish,
-        Description = "Call this when the skill a board column sent you has ended: done, blocked (you can't finish it) or needs-answer (you wait for the person). A turn that ends is not taken as done. The card comes from your own session.",
+        Description = "Call this when the skill a board column sent you has ended, with one of the outcomes its message names, blocked (you can't finish it) or needs-answer (you wait for the person). Sindri then sends the column's next skill, moves the card to the column of that outcome, or leaves it for the person. A turn that ends is not taken as done. The card comes from your own session.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["skill"] = ContextTools.Property("string", "The skill's name, such as review"),
-            ["outcome"] = ContextTools.Property("string", "done, blocked or needs-answer"),
+            ["outcome"] = ContextTools.Property("string", "The outcome", bounds: new ContextTools.PropertyBounds(Allowed: [.. ColumnOutcomes.Words])),
             ["note"] = ContextTools.Property("string", "What you can't do, or what you ask"),
         }, required: ["skill", "outcome"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },

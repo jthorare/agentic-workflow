@@ -46,4 +46,8 @@ public sealed record BoardBindingRow(
     /// <summary>The column's skills. A rule that has them starts no run and pins no workflow.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardColumnSkill>? Skills { get; init; }
+
+    /// <summary>With skills only: the column each outcome of the last skill sends the card to, by the outcome's word. 'done' without one goes to the outcome destination.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? OutcomeRoutes { get; init; }
 }

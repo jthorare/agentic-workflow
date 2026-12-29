@@ -125,6 +125,25 @@ public sealed class BoardBindingsHttpAndMcpTests
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task Mcp_board_binding_save_takes_a_column_for_each_outcome()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var created = await mcp.Call("board_create", """{"name":"Route Board"}""", ct);
+        var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var notAMap = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"review"}],"outcomeRoutes":["clean"]}""", ct);
+        var saved = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"review"}],"outcomeRoutes":{"clean":"done"}}""", ct);
+
+        Assert.Contains(ContextErrors.McpArgumentsInvalid.Code, ToolText(notAMap), StringComparison.Ordinal);
+        Assert.True(saved.IsError != true, ToolText(saved));
+        Assert.Equal("Done", saved.StructuredContent!.Value.GetProperty("binding").GetProperty("outcomeRoutes").GetProperty("clean").GetString());
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task Mcp_board_binding_and_settings_tools_drive_full_lifecycle_and_fence_responses()
     {
         var ct = TestContext.Current.CancellationToken;

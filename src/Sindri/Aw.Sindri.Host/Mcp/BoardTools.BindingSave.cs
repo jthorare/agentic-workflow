@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core;
 using Aw.Kernel;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using ModelContextProtocol.Protocol;
 
@@ -22,7 +23,7 @@ internal static partial class BoardTools
             ["skills"] = new JsonObject
             {
                 ["type"] = "array",
-                ["description"] = "The column's skills, 1 to 20; only the first is sent. A second save for the column replaces the list.",
+                ["description"] = "The column's skills, 1 to 20; the first is sent when a card enters, each next one when the agent ends the one before with 'done'. A second save for the column replaces the list.",
                 ["items"] = new JsonObject
                 {
                     ["type"] = "object",
@@ -37,7 +38,8 @@ internal static partial class BoardTools
                 },
             },
             ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
-            ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"),
+            ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled. With 'skills': the column for 'done' of the last skill, whatever auto-move says"),
+            ["outcomeRoutes"] = RoutesProp(),
             ["id"] = ContextTools.Property("string", "Optional existing binding id ('bnd_...') to update in place"),
             ["hasIssue"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked issue key"),
             ["hasPr"] = ContextTools.Property("boolean", "Optional filter: require cards with (true) or without (false) a linked primary PR"),
@@ -47,6 +49,44 @@ internal static partial class BoardTools
         }, required: ["board", "column", "event"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
+
+    private static JsonObject RoutesProp()
+    {
+        var words = new JsonObject();
+        foreach (var word in ColumnOutcomes.Words.Except(["blocked", "needs-answer"], StringComparer.Ordinal))
+        {
+            words[word] = ContextTools.Property("string", "Board column");
+        }
+
+        return new JsonObject
+        {
+            ["type"] = "object",
+            ["description"] = "With 'skills' only: the column the card goes to for each outcome the agent gives board_card_finish. An outcome without a column leaves the card and asks the person. Left out, a saved rule keeps its routes; {} takes them away.",
+            ["additionalProperties"] = false,
+            ["properties"] = words,
+        };
+    }
+
+    private static Result<IReadOnlyDictionary<string, string>?> ReadOutcomeRoutes(IDictionary<string, JsonElement>? arguments)
+    {
+        if (arguments is null || !arguments.TryGetValue("outcomeRoutes", out var routes) || routes.ValueKind == JsonValueKind.Null)
+        {
+            return Kernel.Results.Success<IReadOnlyDictionary<string, string>?>(value: null);
+        }
+
+        if (routes.ValueKind != JsonValueKind.Object || routes.EnumerateObject().Any(static p => p.Value.ValueKind != JsonValueKind.String))
+        {
+            return ContextErrors.McpArgumentsInvalid.With($"{BindingSave} needs 'outcomeRoutes', a map such as {{\"findings\": \"Address review\"}}");
+        }
+
+        var read = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var route in routes.EnumerateObject())
+        {
+            read[route.Name] = route.Value.GetString()!;   // why: a String kind always has a string
+        }
+
+        return read;
+    }
 
     private static Result<IReadOnlyList<BoardColumnSkill>?> ReadColumnSkills(IDictionary<string, JsonElement>? arguments)
     {

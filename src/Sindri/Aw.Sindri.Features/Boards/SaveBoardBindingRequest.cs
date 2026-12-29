@@ -14,4 +14,5 @@ internal sealed record SaveBoardBindingRequest(
     IReadOnlyDictionary<string, string>? InputMap = null,
     string? OutcomeDestination = null,
     string? Id = null,
-    IReadOnlyList<BoardColumnSkill>? Skills = null) : ICommand<BoardBindingResponse>;
+    IReadOnlyList<BoardColumnSkill>? Skills = null,
+    IReadOnlyDictionary<string, string>? OutcomeRoutes = null) : ICommand<BoardBindingResponse>;

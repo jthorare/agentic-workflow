@@ -15,4 +15,7 @@ public sealed record ColumnSkill(BoardCardId Card, string Skill, ColumnSkillInpu
 
     /// <summary>The stay in the column the skill was planned for, as the card's entry number. A card that has another one by now gets nothing.</summary>
     public long? Stay { get; init; }
+
+    /// <summary>The outcome words the agent may end the skill with (<see cref="ColumnOutcomes.Asked"/>); null for done, blocked and needs-answer.</summary>
+    public IReadOnlyList<string>? Outcomes { get; init; }
 }

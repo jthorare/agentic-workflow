@@ -74,11 +74,17 @@ internal sealed partial class BoardBindingDispatcher
         return entry.IsError ? entry.Error : (null, new SkillPlan(binding, context.Card, first, entry.Value.Entry));
     }
 
-    // why: the key names the stay in the column, so a repeat sends nothing twice and a move back sends again; the try and the position stay 1 until a skill can report
+    /// <summary>Sends the skill after the one that <paramref name="run"/> says is done, from the list the card entered the column with.</summary>
+    internal async ValueTask<Result<BoardBindingDispatchEntry>> SendNext(BoardBindingRow rule, BoardCardRow card, ColumnSequence run, CancellationToken ct) =>
+        store.Held.Current is { } grant
+            ? await Send(new SkillPlan(rule, card, run.Skills[run.Position], run.Entry) { Skills = run.Skills, Position = run.Position + 1 }, grant, ct).ConfigureAwait(false)
+            : BoardBindings.NotRunning();
+
+    // why: the key names the stay in the column, so a repeat sends nothing twice and a move back sends again; the try stays 1
     private async ValueTask<Result<BoardBindingDispatchEntry>> Send(SkillPlan plan, LeaseGrant grant, CancellationToken ct)
     {
-        var key = string.Create(CultureInfo.InvariantCulture, $"column:{plan.Binding.Id.Value}:{plan.Entry}:1:1");
-        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry };
+        var key = string.Create(CultureInfo.InvariantCulture, $"column:{plan.Binding.Id.Value}:{plan.Entry}:1:{plan.Position}");
+        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry, Outcomes = ColumnOutcomes.Asked(plan.Binding, plan.Position < plan.Skills.Count) };
         var sent = await columns.Send(skill, ct).ConfigureAwait(false);
         if (!sent.IsError)
         {
@@ -102,13 +108,14 @@ internal sealed partial class BoardBindingDispatcher
     // why: what the agent may report about, written only for a line that went out or waits
     private async ValueTask<Result<Unit>> Started(SkillPlan plan, string key, string outcome, LeaseGrant grant, CancellationToken ct)
     {
-        if (string.Equals(outcome, "cancelled", StringComparison.Ordinal) || plan.Binding.Skills is not { } skills)
+        if (string.Equals(outcome, "cancelled", StringComparison.Ordinal))
         {
             return Unit.Value;
         }
 
-        var started = new BoardColumnStarted(plan.Card.Id, plan.Entry, skills, ColumnSkills.Request(plan.Card.Id, key));
-        var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardColumnStarted, started, string.Create(CultureInfo.InvariantCulture, $"board.column.started:{plan.Card.Id.Value}:{plan.Binding.Id.Value}:{plan.Entry}")), grant, ct).ConfigureAwait(false);
+        var started = new BoardColumnStarted(plan.Card.Id, plan.Entry, plan.Skills, ColumnSkills.Request(plan.Card.Id, key)) { Position = plan.Position > 1 ? plan.Position : null };
+        var once = string.Create(CultureInfo.InvariantCulture, $"board.column.started:{plan.Card.Id.Value}:{plan.Binding.Id.Value}:{plan.Entry}{(plan.Position > 1 ? $":{plan.Position}" : string.Empty)}");
+        var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardColumnStarted, started, once), grant, ct).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : Unit.Value;
     }
 
@@ -169,5 +176,10 @@ internal sealed partial class BoardBindingDispatcher
         return why + " Then move the card out of the column and back.";
     }
 
-    private sealed record SkillPlan(BoardBindingRow Binding, BoardCardRow Card, BoardColumnSkill Skill, long Entry);
+    private sealed record SkillPlan(BoardBindingRow Binding, BoardCardRow Card, BoardColumnSkill Skill, long Entry)
+    {
+        internal IReadOnlyList<BoardColumnSkill> Skills { get; init; } = Binding.Skills ?? [];
+
+        internal int Position { get; init; } = 1;
+    }
 }

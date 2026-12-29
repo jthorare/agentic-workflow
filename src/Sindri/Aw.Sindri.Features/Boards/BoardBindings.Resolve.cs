@@ -15,18 +15,18 @@ internal sealed partial class BoardBindings
     // a binding saved while it is paused or disabled is checked when it is switched back on
     private async ValueTask<Error?> ClosedBySaving(BoardBindingRow? existing, BoardBindingId id, ResolvedBinding r, CancellationToken cancellationToken) =>
         existing is null or { Paused: false, Disabled: false }
-            ? await ClosedCircle(id, r.Board.Id, (r.Column, r.Event, r.OutcomeDestination), cancellationToken).ConfigureAwait(false)
+            ? await ClosedCircle(id, r.Board.Id, (r.Column, r.Event, r.Destinations), cancellationToken).ConfigureAwait(false)
             : null;
 
     private async ValueTask<Error?> ClosedBySwitchingOn(SetBoardBindingStateRequest request, BoardBindingRow current, CancellationToken cancellationToken) =>
         request is { Paused: false, Disabled: false } && (current.Paused || current.Disabled)
-            ? await ClosedCircle(current.Id, current.Board, (current.Column, current.Event, current.OutcomeDestination), cancellationToken).ConfigureAwait(false)
+            ? await ClosedCircle(current.Id, current.Board, (current.Column, current.Event, ColumnOutcomes.Destinations(current.OutcomeDestination, current.OutcomeRoutes)), cancellationToken).ConfigureAwait(false)
             : null;
 
     // the refusal when the binding would close a circle of columns (issue 5567), or the read's own error; null when it may be saved or switched on
-    private async ValueTask<Error?> ClosedCircle(BoardBindingId id, BoardId board, (string Column, string Event, string? Destination) binding, CancellationToken cancellationToken)
+    private async ValueTask<Error?> ClosedCircle(BoardBindingId id, BoardId board, (string Column, string Event, IReadOnlyList<string> Destinations) binding, CancellationToken cancellationToken)
     {
-        if (binding.Destination is not { Length: > 0 } destination)
+        if (binding.Destinations.Count == 0)
         {
             return null;
         }
@@ -37,7 +37,7 @@ internal sealed partial class BoardBindings
             return rows.Error;
         }
 
-        return BoardBindingCircles.Find(rows.Value, id, binding.Column, binding.Event, destination) is { } circle
+        return binding.Destinations.Select(to => BoardBindingCircles.Find(rows.Value, id, binding.Column, binding.Event, to)).FirstOrDefault(static c => c is not null) is { } circle
             ? SindriErrors.BoardBindingLoop.With($"with Auto-move a card would go round for ever: {string.Join(" -> ", circle)}. Pick another outcome column, or pause one of the other bindings of the circle")
             : null;
     }
@@ -47,6 +47,11 @@ internal sealed partial class BoardBindings
         if (request.Skills is { } skills)
         {
             return await ResolveSkills(request, skills, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (request.OutcomeRoutes is { Count: > 0 })
+        {
+            return SindriErrors.InvalidInput.With("outcomeRoutes go with a column's skills; a workflow's rule takes outcomeDestination; nothing was saved");
         }
 
         if (!WorkflowSlug.TryFrom(request.Workflow ?? string.Empty, out var slug))
@@ -91,9 +96,15 @@ internal sealed partial class BoardBindings
         }
 
         var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, SpecHash: null) { HasSkills = true });
-        return validated.IsError
-            ? validated.Error
-            : new ResolvedBinding(board.Value, Slug: null, ActiveRevision: 0, SpecHash: null, validated.Value.Column, validated.Value.Event, OutcomeDestination: null, skills);
+        if (validated.IsError)
+        {
+            return validated.Error;
+        }
+
+        var routes = ColumnOutcomes.Routes(board.Value, validated.Value.Column, request.OutcomeRoutes);
+        return routes.IsError
+            ? routes.Error
+            : new ResolvedBinding(board.Value, Slug: null, ActiveRevision: 0, SpecHash: null, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination, skills) { OutcomeRoutes = routes.Value };
     }
 
     private static bool Usable(BoardColumnSkill? skill) =>

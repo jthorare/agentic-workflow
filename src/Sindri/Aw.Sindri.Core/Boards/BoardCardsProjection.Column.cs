@@ -17,7 +17,7 @@ internal sealed partial class BoardCardsProjection
         var held = await fold.Card(payload.Value.Card).ConfigureAwait(false);
         return held.IsError || held.Value is not { } card
             ? held.IsError ? held.Error : Unit.Value
-            : await ColumnLine(fold, card, new ColumnSequence(payload.Value.Entry, payload.Value.Skills) { Request = payload.Value.Request }).ConfigureAwait(false);
+            : await ColumnLine(fold, card, new ColumnSequence(payload.Value.Entry, payload.Value.Skills, payload.Value.Position ?? 1) { Request = payload.Value.Request }).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<Unit>> ColumnReported(Fold fold)
@@ -38,6 +38,6 @@ internal sealed partial class BoardCardsProjection
     private static ValueTask<Result<Unit>> ColumnLine(Fold fold, BoardCardRow card, ColumnSequence run)
     {
         var text = run.Line();
-        return fold.Put(card with { ColumnRun = run, AutoMove = new BoardCardAutoMove("column-skill", text, fold.At, Run: null) }, fold.Line(card, BoardCardChange.AutoMove) with { Reason = text });
+        return fold.Put(card with { ColumnRun = run, AutoMove = new BoardCardAutoMove(BoardAutoMoveReasons.ColumnSkill, text, fold.At, Run: null) }, fold.Line(card, BoardCardChange.AutoMove) with { Reason = text });
     }
 }

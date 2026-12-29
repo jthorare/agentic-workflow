@@ -72,6 +72,12 @@ public static class BoardAutoMoveReasons
     /// <summary>A column's skill was refused; the decision's detail says why.</summary>
     public const string SkillNotSent = "skill-not-sent";
 
+    /// <summary>Not a decision: where the card stands in its column's skills.</summary>
+    public const string ColumnSkill = "column-skill";
+
+    /// <summary>The agent's word on its column's skill leads to no other column, so the card waits; the decision's detail says why.</summary>
+    public const string OutcomeStays = "column-outcome";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>
@@ -96,6 +102,7 @@ public static class BoardAutoMoveReasons
         RuleStopped => $"Not started: this column's rule was paused or changed while the card waited. When the rule is on, move this card out of {column} and back.",
         WorkflowBusy => $"Not started: this column's workflow is busy with another card. When it is done, move this card out of {column} and back.",
         SkillNotSent => detail is null ? null : $"The column's skill was not sent. {detail}",
+        OutcomeStays => detail,
         _ => null,
     };
 

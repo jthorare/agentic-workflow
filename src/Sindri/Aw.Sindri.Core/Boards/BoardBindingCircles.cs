@@ -56,8 +56,9 @@ public static class BoardBindingCircles
 
     private static List<Step> Steps(IEnumerable<BoardBindingRow> bindings) =>
         [.. bindings
-            .Where(static b => b is { Paused: false, Disabled: false, OutcomeDestination.Length: > 0 } && !string.Equals(b.Event, BoardBindingRules.EventAction, StringComparison.Ordinal))
-            .Select(static b => new Step(b.Id.Value, b.Workflow?.Value ?? string.Empty, b.Column, IsExit(b.Event), b.OutcomeDestination ?? string.Empty))];
+            .Where(static b => b is { Paused: false, Disabled: false } && !string.Equals(b.Event, BoardBindingRules.EventAction, StringComparison.Ordinal))
+            .SelectMany(static b => ColumnOutcomes.Destinations(b.OutcomeDestination, b.OutcomeRoutes)
+                .Select(to => new Step(b.Id.Value, b.Workflow?.Value ?? string.Join(", ", (b.Skills ?? []).Select(static s => s.Skill)), b.Column, IsExit(b.Event), to)))];
 
     // the shortest circle through 'self'; an exit binding can send the card on from any column that another binding sends it to
     private static Circle? Round(Step self, List<Step> steps) =>

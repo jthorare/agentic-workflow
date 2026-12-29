@@ -85,10 +85,14 @@ internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, 
         }
 
         var line = await skillLine.Of(card, skill, cancellationToken).ConfigureAwait(false);
-        return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, line.Value + Ask(skill.Skill)));
+        return line.IsError ? line.Error : New(card, skill, request, (stamp.Value, line.Value + Ask(skill)));
     }
 
-    private static string Ask(string skill) => $" When this skill has ended, call board_card_finish with skill {skill} and outcome done, blocked or needs-answer.";
+    private static string Ask(ColumnSkill skill)
+    {
+        var words = skill.Outcomes ?? ["done", "blocked", "needs-answer"];
+        return $" When this skill has ended, call board_card_finish with skill {skill.Skill} and outcome {string.Join(", ", words.SkipLast(1))} or {words[^1]}.";
+    }
 
     // a line that was kept and not typed: dropped when the card moved on, else the same line again
     private async ValueTask<Result<NewCardWake?>> Waiting(BoardCardDetail card, ColumnSkill skill, CardWake known, CancellationToken cancellationToken)

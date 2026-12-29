@@ -20,8 +20,8 @@ public sealed partial class BoardColumnBindingTests
     [Fact, Trait("Lane", "unit")]
     public async Task The_cards_agent_reports_once_and_the_card_says_so()
     {
-        var (rig, card) = await Sent(_two);
-        Assert.Equal("1 of 2: rootCause", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
+        var (rig, card) = await Sent(_two[0]);
+        Assert.Equal("1 of 1: rootCause", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
         var agent = Finisher(rig, card, _agent);
 
         var done = await agent(new FinishColumnSkillRequest("/rootCause", ColumnReport.Done));
@@ -29,18 +29,18 @@ public sealed partial class BoardColumnBindingTests
         var again = await agent(new FinishColumnSkillRequest("rootCause", ColumnReport.Blocked));
         var same = await agent(new FinishColumnSkillRequest("rootCause", ColumnReport.Done));
 
-        Assert.Equal("1 of 2: rootCause - done", done.Value.Line);
-        Assert.Equal("1 of 2: rootCause - done", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
+        Assert.Equal("1 of 1: rootCause - done", done.Value.Line);
+        Assert.Equal("rootCause ended with done. This column names no next column for that. Move the card by hand.", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
         Assert.Contains("already", again.Error.Message, StringComparison.Ordinal);
         Assert.Contains("already", same.Error.Message, StringComparison.Ordinal);
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData(ColumnReport.NeedsAnswer, ColumnReport.Done, "1 of 2: rootCause - done")]
-    [InlineData(ColumnReport.Blocked, ColumnReport.Done, "1 of 2: rootCause - done")]
-    [InlineData(ColumnReport.NeedsAnswer, ColumnReport.Blocked, "1 of 2: rootCause - blocked")]
-    [InlineData(ColumnReport.Blocked, ColumnReport.NeedsAnswer, "1 of 2: rootCause - needs your answer")]
-    public async Task A_later_report_replaces_one_that_is_not_done(ColumnReport first, ColumnReport later, string line)
+    [InlineData(ColumnReport.NeedsAnswer, ColumnReport.Done, "1 of 2: rootCause - done", "2 of 2: review")]
+    [InlineData(ColumnReport.Blocked, ColumnReport.Done, "1 of 2: rootCause - done", "2 of 2: review")]
+    [InlineData(ColumnReport.NeedsAnswer, ColumnReport.Blocked, "1 of 2: rootCause - blocked", "rootCause ended with blocked. The agent can't go on.")]
+    [InlineData(ColumnReport.Blocked, ColumnReport.NeedsAnswer, "1 of 2: rootCause - needs your answer", "rootCause ended with needs-answer. The agent waits for your answer.")]
+    public async Task A_later_report_replaces_one_that_is_not_done(ColumnReport first, ColumnReport later, string line, string shown)
     {
         var (rig, card) = await Sent(_two);
         var agent = Finisher(rig, card, _agent);
@@ -51,7 +51,7 @@ public sealed partial class BoardColumnBindingTests
         await rig.CatchUp();
 
         Assert.Equal(line, replaced.Value.Line);
-        Assert.Equal(line, (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
+        Assert.Equal(shown, (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -69,7 +69,7 @@ public sealed partial class BoardColumnBindingTests
 
         Assert.True(old.IsError);
         Assert.Equal("1 of 2: rootCause - done", done.Value.Line);
-        Assert.Equal("1 of 2: rootCause - done", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
+        Assert.Equal("2 of 2: review", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -144,7 +144,7 @@ public sealed partial class BoardColumnBindingTests
         _ = (await Finisher(rig, card, _agent)(new FinishColumnSkillRequest("rootCause", ColumnReport.Done))).Value;
         await rig.CatchUp();
 
-        Assert.Equal("1 of 1: rootCause - done", (await rig.Harness.Detail(card)).Card.AutoMove?.Text);
+        Assert.StartsWith("rootCause ended with done.", (await rig.Harness.Detail(card)).Card.AutoMove?.Text, StringComparison.Ordinal);
     }
 
     // why: a line sent by a build before this one has nothing to report about, and the card says nothing wrong
@@ -187,7 +187,8 @@ public sealed partial class BoardColumnBindingTests
     private static Func<FinishColumnSkillRequest, ValueTask<Result<FinishColumnSkillResponse>>> Reports(Rig rig, NoWakes wakes, LaunchId? caller, IViewReader? launches = null, ITextScrubber? scrubber = null)
     {
         var session = A.Caller().Human().Build() with { Class = CallerClass.Session, Actor = "session:cli", Launch = caller };
-        var service = new FinishColumnSkillService(rig.Bindings, rig.Cards, new CardHistoryEntries(), wakes, rig.Gate, new CardCallerAgent(new FixedCallerContextAccessor(session), launches ?? new ConversationViews()), scrubber ?? new PassThroughScrubber());
+        var service = new FinishColumnSkillService(rig.Bindings, rig.Cards, new CardHistoryEntries(), wakes, rig.Gate, new CardCallerAgent(new FixedCallerContextAccessor(session), launches ?? new ConversationViews()),
+            new ColumnOutcomeRouter(rig.Bindings, rig.Cards, rig.Gate, new CardHistoryEntries(), rig.Dispatcher, rig.Harness.Boards.Slice.Callers, scrubber ?? new PassThroughScrubber()));
         return asked => service.Handle(asked, Token);
     }
 

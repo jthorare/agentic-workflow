@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
@@ -58,6 +59,32 @@ public sealed class AgentAsksRowsTests
         var row = Assert.Single((await Query()).Rows);
 
         Assert.Equal((words, "agent · " + words["The agent ".Length..^1]), (row.Reason, row.Label));
+    }
+
+    [Theory]
+    [InlineData(BoardAutoMoveReasons.OutcomeStays, true)]
+    [InlineData(BoardAutoMoveReasons.ChainStopped, true)]
+    [InlineData(BoardAutoMoveReasons.MovedByPerson, false)]
+    public async Task A_card_that_no_outcome_moves_on_asks_the_person_and_no_session(string reason, bool asks)
+    {
+        await Card("crd-1", "Print the delivery list");
+        await _views.Fold(EventTypes.BoardBindingSettled, new BoardBindingSettled(BoardCardId.From("crd-1"), Moved: false, reason, "In Review") { Detail = "review ended with blocked." });
+
+        var rows = (await Query()).Rows;
+
+        Assert.Equal(asks ? ["agent-asks:crd-1"] : [], rows.Select(static r => r.Id.Value), StringComparer.Ordinal);
+        Assert.Equal(asks ? "card/brd-1/crd-1" : null, rows.SingleOrDefault()?.Open.Route);
+        Assert.Empty((await Query(caller: A.Caller().Session().InRepo("demo").Build())).Rows);
+    }
+
+    [Fact]
+    public async Task A_stopped_card_whose_agent_asks_has_one_row()
+    {
+        await Card("crd-1", "Print the delivery list");
+        await _views.Fold(EventTypes.BoardBindingSettled, new BoardBindingSettled(BoardCardId.From("crd-1"), Moved: false, BoardAutoMoveReasons.OutcomeStays) { Detail = "review ended with blocked." });
+        await Agent("ses_1", "crd-1", SessionState.Asking);
+
+        Assert.StartsWith("The agent ", Assert.Single((await Query()).Rows).Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -225,7 +252,7 @@ public sealed class AgentAsksRowsTests
         var jobs = new InMemoryJobViews();
         var gate = new McpAutoGate(slice.Profiles, new McpEvents(slice.Held, slice.Store, slice.Events, slice.Callers), new Off(), jobs);
         var setup = new SetupNotices(jobs, slice.Profiles, new PassThroughScrubber(), slice.Clock, gate, new TurnOnMcpSighting());
-        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassThroughScrubber(), new BoardAskingCards(_views.Views, _sessions), slice.Clock);
+        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassThroughScrubber(), new BoardAskingCards(_views.Views, _sessions), slice.Clock, _views.Views);
         using var entered = slice.Callers.Enter(caller ?? A.Caller().Human().Build());
         var result = await new GetNeedsYouService(_views.Views, _views.Progress, slice.Callers, live, SliceHarness.Json, slice.Held).Handle(new GetNeedsYouRequest(tag), Token);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);

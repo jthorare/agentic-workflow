@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.WaitingNotices;
 
 namespace Aw.Sindri.Features.GetNeedsYou;
@@ -13,7 +14,8 @@ namespace Aw.Sindri.Features.GetNeedsYou;
 /// <param name="setup">The setup rows that are computed (the repo step's failure, the 'setup:mcp' need).</param>
 /// <param name="asking">The cards whose agent asks now, by the rule the desk banner uses.</param>
 /// <param name="clock">The time of the look.</param>
-internal sealed class NeedsYouLiveRows(SetupNotices setup, IWorkflowRunStore runs, ITextScrubber scrubber, IAskingCards asking, TimeProvider clock)
+/// <param name="views">The cards that wait for a person to move them on.</param>
+internal sealed class NeedsYouLiveRows(SetupNotices setup, IWorkflowRunStore runs, ITextScrubber scrubber, IAskingCards asking, TimeProvider clock, IViewReader views)
 {
     /// <summary>The rows read now.</summary>
     /// <param name="caller">Who reads.</param>
@@ -22,7 +24,8 @@ internal sealed class NeedsYouLiveRows(SetupNotices setup, IWorkflowRunStore run
     public async ValueTask<(IReadOnlyList<NeedsYouRow> Rows, IReadOnlyList<LaunchId> Asking)> Read(CallerContext caller, CancellationToken cancellationToken)
     {
         var (cards, waiting) = await CardRows(caller, cancellationToken).ConfigureAwait(false);
-        return ([.. await SetupRows(cancellationToken).ConfigureAwait(false), .. await FailedRunRows(runs, scrubber, cancellationToken).ConfigureAwait(false), .. cards], waiting);
+        var stopped = caller.Class == CallerClass.Session ? [] : await StoppedCardRows.Read(views, scrubber, cancellationToken).ConfigureAwait(false);
+        return ([.. await SetupRows(cancellationToken).ConfigureAwait(false), .. await FailedRunRows(runs, scrubber, cancellationToken).ConfigureAwait(false), .. cards, .. stopped.ExceptBy(cards.Select(static r => r.Id), static r => r.Id)], waiting);
     }
 
     // one row per card; a session reads its own repo's only
