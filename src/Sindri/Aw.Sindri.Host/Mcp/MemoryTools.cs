@@ -165,7 +165,7 @@ internal static class MemoryTools
         var name = McpArguments.RequiredString(Write, arguments, "name", "team-notes");
         var text = McpArguments.RequiredString(Write, arguments, "text", "Deploys run from main");
         var expires = McpArguments.OptionalString(Write, arguments, "expiresAt");
-        var tags = Tags(arguments);
+        var tags = McpArguments.OptionalStringArray(Write, arguments, "tags");
         if ((refused ?? name.E() ?? text.E() ?? expires.E() ?? tags.E()) is { } error)
         {
             return McpResults.Failure(services, error);
@@ -207,18 +207,6 @@ internal static class MemoryTools
         var answer = await services.GetRequiredService<IService<ForgetMemoryFactRequest, ForgetMemoryFactResponse>>()
             .Handle(new ForgetMemoryFactRequest(name.Value, fact.Value, tag.Value, expired.Value == true), ct).ConfigureAwait(false);
         return McpResults.From(services, answer, static a => $"forgot {a.Deleted.ToString(CultureInfo.InvariantCulture)} facts");
-    }
-
-    private static Result<IReadOnlyList<string>?> Tags(IDictionary<string, JsonElement>? arguments)
-    {
-        if (arguments is null || !arguments.TryGetValue("tags", out var raw) || raw.ValueKind == JsonValueKind.Null)
-        {
-            return Kernel.Results.Success<IReadOnlyList<string>?>(value: null);
-        }
-
-        return raw.ValueKind == JsonValueKind.Array && raw.EnumerateArray().All(static t => t.ValueKind == JsonValueKind.String)
-            ? Kernel.Results.Success<IReadOnlyList<string>?>(value: [.. raw.EnumerateArray().Select(static t => t.GetString() ?? string.Empty)])
-            : ContextErrors.McpArgumentsInvalid.With("'tags' must be an array of strings (fix: see memory_write's input schema)");
     }
 
     private static Error? E<T>(this Result<T> result) => result.IsError ? result.Error : null;

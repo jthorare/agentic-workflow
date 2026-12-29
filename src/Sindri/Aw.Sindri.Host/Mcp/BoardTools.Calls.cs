@@ -96,17 +96,18 @@ internal static partial class BoardTools
 
     private static async ValueTask<CallToolResult> CallCreate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var refused = McpArguments.Only(Create, arguments, "name", "repo", "projectKey", "assignedToMe");
+        var refused = McpArguments.Only(Create, arguments, "name", "repo", "projectKey", "assignedToMe", "columns");
         var name = McpArguments.RequiredString(Create, arguments, "name", "Release board");
         var repo = McpArguments.OptionalString(Create, arguments, "repo");
         var projectKey = McpArguments.OptionalString(Create, arguments, "projectKey");
         var mine = McpArguments.OptionalBool(Create, arguments, "assignedToMe");
-        if ((refused ?? McpArguments.Failed(name) ?? McpArguments.Failed(repo) ?? McpArguments.Failed(projectKey) ?? McpArguments.Failed(mine)) is { } error)
+        var columns = McpArguments.OptionalStringArray(Create, arguments, "columns");
+        if (McpArguments.FirstError(refused, McpArguments.Failed(name), McpArguments.Failed(repo), McpArguments.Failed(projectKey), McpArguments.Failed(mine), McpArguments.Failed(columns)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
 
-        var made = await services.GetRequiredService<IService<CreateBoardRequest, CreateBoardResponse>>().Handle(new CreateBoardRequest(name.Value, repo.Value, projectKey.Value, mine.Value ?? false), ct).ConfigureAwait(false);
+        var made = await services.GetRequiredService<IService<CreateBoardRequest, CreateBoardResponse>>().Handle(new CreateBoardRequest(name.Value, repo.Value, projectKey.Value, mine.Value ?? false, columns.Value), ct).ConfigureAwait(false);
         if (made.IsSuccess)
         {
             _ = await CatchUp(services, made.Value.Accepted.Sequence, ct).ConfigureAwait(false);

@@ -1187,3 +1187,5 @@ static Aw.Sindri.Core.Graph.Blocks.BoardCardMovedResult.operator ==(Aw.Sindri.Co
 Aw.Sindri.Core.Graph.Blocks.IBoardWritePort.MoveCard(Aw.Sindri.Core.Graph.Blocks.BoardCardToMove! move, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardCardMovedResult!>!>
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.Effect.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardListCardsBlock.Effect.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Columns.init -> void

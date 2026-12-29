@@ -875,7 +875,7 @@
   },
   {
     "name": "board_create",
-    "description": "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
+    "description": "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done) or custom column names. Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -895,6 +895,15 @@
         "assignedToMe": {
           "type": "boolean",
           "description": "True makes a board of the connected Linear user's open assigned issues across projects; not with projectKey"
+        },
+        "columns": {
+          "type": "array",
+          "description": "Optional column names, left to right (2 to 12, each 1 to 40 characters on one line, none twice)",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 12
         }
       },
       "required": [

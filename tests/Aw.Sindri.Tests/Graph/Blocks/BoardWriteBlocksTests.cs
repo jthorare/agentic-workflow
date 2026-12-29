@@ -141,6 +141,24 @@ public sealed class BoardWriteBlocksTests
     }
 
     [Fact]
+    public async Task Board_create_block_makes_a_board_with_its_columns_and_refuses_what_is_no_list()
+    {
+        var h = await BoardCardsHarness.Start();
+        var block = new BoardCreateBlock(Writer(h));
+
+        var made = await block.Execute(BlockFakes.Context(new JsonObject { ["name"] = "Fix bugs", ["columns"] = new JsonArray("Backlog", " Fix", "Done") }), Token);
+        await h.Boards.CatchUp();
+        var text = await block.Execute(BlockFakes.Context(new JsonObject { ["name"] = "Text", ["columns"] = "Backlog, Done" }), Token);
+        var number = await block.Execute(BlockFakes.Context(new JsonObject { ["name"] = "Number", ["columns"] = new JsonArray("Backlog", 2) }), Token);
+        var one = await block.Execute(BlockFakes.Context(new JsonObject { ["name"] = "One", ["columns"] = new JsonArray("Backlog") }), Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.ToString() : null);
+        Assert.Equal(["Backlog", "Fix", "Done"], h.Boards.Created()[^1].Columns, StringComparer.Ordinal);
+        Assert.All([text, number, one], static r => Assert.True(r.IsError));
+        Assert.Equal((SindriErrors.GraphBlockFailed.Code, SindriErrors.GraphBlockFailed.Code, SindriErrors.InvalidInput.Code), (text.Error.Code, number.Error.Code, one.Error.Code));
+    }
+
+    [Fact]
     public async Task Graph_fence_records_would_have_and_never_calls_the_real_port_in_test_mode()
     {
         var real = new FakeBoardWritePort();
