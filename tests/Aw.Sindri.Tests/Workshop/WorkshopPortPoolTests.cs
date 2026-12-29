@@ -29,6 +29,7 @@ public sealed class WorkshopPortPoolTests
             using (var v4 = new TcpListener(IPAddress.Loopback, port))
             {
                 v4.Start();
+                Assert.False(WorkshopPortPool.IsFree(port, WorkshopPortPool.ActivePorts()));
                 Assert.False(WorkshopPortPool.IsFree(port, active: null));
             }
 
@@ -36,6 +37,7 @@ public sealed class WorkshopPortPoolTests
             {
                 using var v6 = new TcpListener(IPAddress.IPv6Loopback, port);
                 v6.Start();
+                Assert.False(WorkshopPortPool.IsFree(port, WorkshopPortPool.ActivePorts()));
                 Assert.False(WorkshopPortPool.IsFree(port, active: null));
             }
 

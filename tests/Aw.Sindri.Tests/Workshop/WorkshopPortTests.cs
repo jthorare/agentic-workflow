@@ -101,7 +101,8 @@ public sealed class WorkshopPortTests
             Assert.EndsWith(_me, shared.Detail, StringComparison.Ordinal);
         }
 
-        Assert.Equal((WorkshopRunState.Ready, ready.Url, null), (Assert.Single(runner.List()).State, Assert.Single(runner.List()).Url, Assert.Single(runner.List()).Detail));
+        var back = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+        Assert.Equal((ready.Url, null), (back.Url, back.Detail));
     }
 
     [Fact]

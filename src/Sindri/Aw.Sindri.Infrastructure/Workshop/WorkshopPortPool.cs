@@ -7,7 +7,8 @@ namespace Aw.Sindri.Infrastructure.Workshop;
 
 /// <summary>
 /// Free loopback ports for workshop servers. Ports come from below the OS ephemeral range (Linux 32768, macOS 49152) and above Fetch's restricted ports (10080),
-/// and each probe binds without listening: a listening socket lives on in any child process between fork and exec and causes the port-free check or server bind to fail (#6572, #7386).
+/// and availability is checked from the OS TCP table without opening a socket (falling back to bind-only probes if unreadable): any socket held in this process lives on
+/// in a child between fork and exec and causes the port-free check or server bind to fail (#6572, #7386).
 /// </summary>
 internal sealed class WorkshopPortPool
 {
@@ -24,9 +25,9 @@ internal sealed class WorkshopPortPool
     /// <returns>The port.</returns>
     internal int Take()
     {
-        var active = ActiveListeners();
         lock (_gate)
         {
+            var active = ActivePorts();
             for (var attempt = 0; attempt < Count; attempt++)
             {
                 var port = First + _next;
@@ -59,20 +60,29 @@ internal sealed class WorkshopPortPool
         }
     }
 
-    /// <summary>Whether nothing listens on or holds <paramref name="port"/> on loopback.</summary>
+    /// <summary>Whether nothing listens on or holds <paramref name="port"/>.</summary>
     /// <param name="port">The port.</param>
-    /// <param name="active">Currently active TCP listener ports, or null when the OS table couldn't be read.</param>
+    /// <param name="active">Active TCP ports from the OS table, or null to fall back to bind-only loopback probes.</param>
     /// <returns>True when free.</returns>
     internal static bool IsFree(int port, IReadOnlySet<int>? active) =>
-        (active is null || !active.Contains(port))
-        && CanBind(IPAddress.Loopback, port)
-        && (!Socket.OSSupportsIPv6 || CanBind(IPAddress.IPv6Loopback, port, allowUnavailable: true));
+        active is not null
+            ? !active.Contains(port)
+            : CanBind(IPAddress.Loopback, port) && (!Socket.OSSupportsIPv6 || CanBind(IPAddress.IPv6Loopback, port, allowUnavailable: true));
 
-    private static HashSet<int>? ActiveListeners()
+    /// <summary>Reads every TCP port currently listening or bound to a local connection without opening a socket, or null when unreadable.</summary>
+    /// <returns>The active TCP ports, or null.</returns>
+    internal static HashSet<int>? ActivePorts()
     {
         try
         {
-            return [.. IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(static l => l.Port)];
+            var tcp = IPGlobalProperties.GetIPGlobalProperties();
+            HashSet<int> ports = [.. tcp.GetActiveTcpListeners().Select(static l => l.Port)];
+            foreach (var connection in tcp.GetActiveTcpConnections())
+            {
+                _ = ports.Add(connection.LocalEndPoint.Port);
+            }
+
+            return ports;
         }
         catch (NetworkInformationException)
         {

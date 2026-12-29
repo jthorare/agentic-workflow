@@ -75,8 +75,18 @@ public sealed class WorkshopMacToolTests
             ["socket:[200]"] = IPAddress.IPv6Loopback,
         };
 
-        var found = ProcPortListeners.Resolve(sockets, holders, () => stillOpen, static pid => pid == 42 ? "node" : null);
+        var rechecks = 0;
+        var found = ProcPortListeners.Resolve(
+            sockets,
+            holders,
+            () =>
+            {
+                rechecks++;
+                return stillOpen;
+            },
+            static pid => pid == 42 ? "node" : null);
 
+        Assert.Equal(1, rechecks);
         Assert.Equal(2, found.Count);
         var untold = Assert.Single(found, static l => l.Pids.Count == 0);
         Assert.Equal(IPAddress.IPv6Loopback, untold.Address);
