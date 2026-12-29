@@ -108,7 +108,7 @@ internal sealed partial class PhoneScreens
     internal void Open(ObservableObject screen)
     {
         _opened = screen;
-        Listener?.Invoke();
+        Changed();
     }
 
     /// <summary>The app left: a password that is typed or under way is gone. A sign-in that was using it is stopped, and its form waits with the other fields filled.</summary>
@@ -190,6 +190,13 @@ internal sealed partial class PhoneScreens
     {
         _link.Follow(Listener);
         ShowTapped();
+        Changed();
+    }
+
+    // why: a page that was opened over the computer's tabs hides them, and they read on until they are told
+    private void Changed()
+    {
+        _link.Cover(_opened is not null);
         Listener?.Invoke();
     }
 
