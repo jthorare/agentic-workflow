@@ -10,7 +10,7 @@
 #   busy <seconds>   (1 to 3600) the turn stays open that long and then ends, so a text sent meanwhile waits and is delivered then
 #   limit            (the line 'limit', claude only) the turn ends on a usage limit, as Claude Code reports it: an API error entry in the transcript,
 #                    and the StopFailure hook in place of Stop. The next line starts a turn again.
-# A claude that Sindri launched also runs the turn hooks of its launch's --settings file, when that file is in the folder.
+# A claude that Sindri launched also runs the start and turn hooks of its launch's --settings file, when that file is in the folder.
 #
 # All of it is in one folder: IOS_TEST_DIR (default ~/.agentic-workflow/teams/mac/test-computer). Ports: IOS_TEST_PORT 7520,
 # IOS_TEST_REMOTE_PORT 7521, IOS_TEST_SSH_PORT 7522. The build: IOS_TEST_SINDRI (default this checkout's debug build).
@@ -235,10 +235,12 @@ PERL
   # Runs the hook commands of a launch's settings file for one event, with the payload Claude Code gives them on stdin.
   cat > "$DIR/bin/stand-in-hook" <<'PERL'
 #!/usr/bin/perl
-# stand-in-hook <settings file> <event> <session id> <working folder> <transcript> <your line>
+# stand-in-hook <settings file> <event> <session id> <working folder> <transcript> <your line> [resume]
+# A group whose matcher is 'resume' runs only with the last argument, as Claude Code runs it only for a resumed session.
 use strict; use warnings;
 use Encode qw(decode); use JSON::PP;
 my ($settings, $event, @texts) = @ARGV;
+my $resumed = ($texts[4] // '') eq 'resume';
 my ($id, $cwd, $transcript, $line) = map { decode('UTF-8', $_) } @texts;
 open my $in, '<', $settings or die "$settings: $!\n";
 my $config = JSON::PP->new->utf8->decode(do { local $/; <$in> });
@@ -248,6 +250,7 @@ $payload{error} = 'rate_limit' if $event eq 'StopFailure';
 # Without spaces: Sindri's StopFailure hook looks for the bare field.
 my $payload = JSON::PP->new->utf8->canonical->encode(\%payload);
 for my $group (@{ $config->{hooks}{$event} || [] }) {
+  next if ($group->{matcher} // '') eq 'resume' && !$resumed;
   for my $hook (@{ $group->{hooks} || [] }) {
     open my $run, '|-', '/bin/sh', '-c', "exec >/dev/null 2>&1\n$hook->{command}" or die "sh: $!\n";
     print $run $payload;
@@ -267,13 +270,14 @@ if [ -t 0 ]; then
   [ "\${AW_STAND_IN:-}" = 1 ] || AW_STAND_IN=1 exec -a $p /bin/bash "\$0" "\$@"
   # The test folder by name, never the caller's HOME: started by hand, it writes nothing into that person's files.
   home=${home# }
-  id="stand-in-\$\$" transcript="\$home/stand-in-\$\$.jsonl" settings="" line=""
+  id="stand-in-\$\$" transcript="\$home/stand-in-\$\$.jsonl" settings="" line="" resumed=""
   if [ $p = claude ]; then
     # The Mate names its conversation. Sindri finds the transcript by that name under .claude/projects.
     flag=""
     for arg in "\$@"; do
       case "\$flag" in --session-id | --resume) case "\$arg" in "" | *[!A-Za-z0-9-]*) ;; *) id="\$arg" ;; esac ;; esac
       [ "\$flag" != --settings ] || settings="\$arg"
+      [ "\$arg" != --resume ] || resumed=resume
       flag="\$arg"
     done
     mkdir -p "\$home/.claude/projects/stand-in"
@@ -284,14 +288,14 @@ if [ -t 0 ]; then
   case "\$settings" in */../*) settings="" ;; $(quoted <<< "$DIR" | sed 's/^ //')/*) ;; *) settings="" ;; esac
   launch() {
     [ -z "\$settings" ] || [ ! -f "\$settings" ] ||
-      HOME="\$home" AW_SINDRI_HOME=$(quoted <<< "$DIR/s" | sed 's/^ //') $(quoted <<< "$DIR/bin/stand-in-hook") "\$settings" "\$1" "\$id" "\$PWD" "\$transcript" "\$line"
+      HOME="\$home" AW_SINDRI_HOME=$(quoted <<< "$DIR/s" | sed 's/^ //') $(quoted <<< "$DIR/bin/stand-in-hook") "\$settings" "\$1" "\$id" "\$PWD" "\$transcript" "\$line" "\$resumed"
   }
   report() {
     printf '{"session_id":"%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$id" "\$1" "\$PWD" "\$transcript" |
       HOME="\$home" AW_FLEET_DIR=${state# } AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
   }
   # It answers nothing on its own, so it stops at once and waits for a line. Without a stop, the Mate reads "Working..." for ever.
-  report SessionStart; report UserPromptSubmit; report Stop; launch Stop
+  report SessionStart; launch SessionStart; report UserPromptSubmit; report Stop; launch Stop
 else
   report() { :; }
   launch() { :; }
