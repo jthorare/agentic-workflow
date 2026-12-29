@@ -61,7 +61,7 @@ public sealed class WorkshopFileTests
             step with { Settings = ".env.local" },
         ];
 
-        var hashes = changed.Prepend(step).Select(static s => WorkshopPlan.HashOf([s])).ToList();
+        var hashes = changed.Prepend(step).Select(static s => WorkshopPlan.HashOf([s], [])).ToList();
 
         Assert.Equal(hashes.Count, hashes.Distinct(StringComparer.Ordinal).Count());
     }

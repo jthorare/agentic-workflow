@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.NetworkInformation;
 using Aw.Sindri.Ui.Phone.Platform;
 using CoreFoundation;
 using Network;
@@ -46,9 +48,35 @@ internal sealed class PhoneSystem : IPhoneSystem
             interfaces.Add($"{one.Name}/{one.InterfaceType}");
             return true; // go on to the next one
         });
-        if (_shape.Changed(path.Status == NWPathStatus.Satisfied, interfaces))
+        var gateways = new List<string>();
+        path.EnumerateGateways(one =>
+        {
+            if (one.Address is { } address)
+            {
+                gateways.Add(address);
+            }
+
+            return true;
+        });
+        if (_shape.Changed(path.Status == NWPathStatus.Satisfied, interfaces, Addresses(NetworkShape.InUse(interfaces)), gateways))
         {
             NetworkChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // The path names no addresses, so they are read from the interfaces in use. Reading them asks for no permission.
+    private static List<IPAddress>? Addresses(IReadOnlyList<string> names)
+    {
+        try
+        {
+            return [.. NetworkInterface.GetAllNetworkInterfaces()
+                .Where(one => names.Contains(one.Name, StringComparer.Ordinal))
+                .SelectMany(one => one.GetIPProperties().UnicastAddresses)
+                .Select(one => one.Address)];
+        }
+        catch (NetworkInformationException)
+        {
+            return null; // not read is not gone
         }
     }
 }
