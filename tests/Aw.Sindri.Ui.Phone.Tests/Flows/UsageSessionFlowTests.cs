@@ -37,9 +37,9 @@ public sealed class UsageSessionFlowTests : IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    private void Home(string source) => _sindri.On(
+    private void Home(string source, string rows = "") => _sindri.On(
         "GET /sindri/home",
-        $$$"""{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{{{source}}}]}""");
+        $$$"""{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{rows}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{{{source}}}]}""");
 
     private void Sessions(params string[] rows) => _sindri.On(
         Route,
@@ -175,5 +175,31 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         Assert.Null(_tab.Problem);
         Assert.Empty(_tab.Stops);
+    }
+
+    [Fact]
+    public async Task With_Home_unread_a_stopped_session_still_shows_under_the_error()
+    {
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+        _sindri.Drop("GET /sindri/home");
+
+        await _tab.Load();
+
+        Assert.Equal("Retry: Codex stopped at its usage limit", Assert.Single(_tab.Stops).Title);
+        Assert.NotNull(_tab.Problem);
+        Assert.False(_tab.IsEmpty);
+    }
+
+    [Fact]
+    public async Task A_Home_read_that_fails_keeps_the_lanes_read_before_beside_the_sessions_read_now()
+    {
+        Home(Lanes, """{"id":"lane-1","version":1,"kind":"agent-limited","group":"needs-you","title":"api is out of usage","facts":[],"waitsOn":"you","since":"2026-10-19T20:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-10-19T21:00:00Z","connection":null}}""");
+        await _tab.Load();
+        _sindri.Drop("GET /sindri/home");
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+
+        await _tab.Load();
+
+        Assert.Equal(["Retry: Codex stopped at its usage limit", "api is out of usage"], _tab.Stops.Select(static s => s.Title), StringComparer.Ordinal);
     }
 }
