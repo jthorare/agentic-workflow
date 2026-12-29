@@ -4,7 +4,7 @@ This page is edited by hand: add a row when you add a code. The C# source define
 
 Nothing generates or checks this page, so it isn't complete. Some rows also name codes of the removed TypeScript build, which no C# code returns.
 
-`SND-CONTEXT-060`, `061`, `083`, `090`, `152` and `161` only appear as codes inside a report or an answer. The text beside the code says what happened.
+`SND-CONTEXT-060`, `061`, `083`, `090`, `152` and `161` only appear as codes inside a report or an answer. The text beside the code says what happened. `SND-CONTEXT-242` and `243` never leave Sindri. When Jev can't choose a label, the map build goes on without its choice.
 
 | Code | Meaning | Fix |
 |---|---|---|
@@ -114,8 +114,6 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-CONTEXT-232` | The embedding vectors don't have the same size, or don't fit the search. | Check the embedding model, then run `sindri index embed`. If it repeats, report the message. |
 | `SND-CONTEXT-240` | Every model harness that the call may try is at its usage limit or fails. | Wait and run it again, or add a harness to `context.models`. |
 | `SND-CONTEXT-241` | None of the model harnesses the call may try is installed. | Install one, or name another in `context.models`. |
-| `SND-CONTEXT-242` | Jev refused or timed out on a pack of choice questions, or the pack is over its cap. | Read the reason in the message, then run the build again. |
-| `SND-CONTEXT-243` | Sindri can't ask Jev for choices: it is off, has no API key, or its call failed. | Read the reason in the message. Check Jev's settings and key, then run the build again. |
 | `SND-CONTEXT-250` | A page action names a concept that the map doesn't have. | Use a concept that the message suggests, or leave it out. |
 | `SND-CONTEXT-251` | A page names a surface or action key that the current map doesn't have. | Run `sindri context page list --suggested` and use a key from it. |
 | `SND-CONTEXT-252` | The page's repo is unknown, differs from the stored one, or the page is in several repos. | Pass `--repo` with a repo that the message names. To move a page, remove it and set it again. |
