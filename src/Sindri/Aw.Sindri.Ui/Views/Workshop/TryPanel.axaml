@@ -46,6 +46,7 @@
 
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
         <Button x:Name="TryAskAgentButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.RecipeAsk}" Click="OnAskAgent" IsVisible="{Binding CanAskAgent}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.RecipeAsk}" />
+        <Button x:Name="TryOpenWorkButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.RecipeOpenWork}" Click="OnOpenWork" IsVisible="{Binding CanOpenWork}" AutomationProperties.Name="{x:Static vm:Labels.RecipeOpenWork}" />
         <Button x:Name="TryOpenCardButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.RecipeOpenCard}" Click="OnOpenCard" IsVisible="{Binding CanOpenSetupCard}" AutomationProperties.Name="{x:Static vm:Labels.RecipeOpenCard}" />
         <Button x:Name="TryApproveButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryApprove}" Click="OnApprove" IsVisible="{Binding CanApprove}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryApprove}" />
         <Button x:Name="TryCancelButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.TryCancel}" Click="OnStop" IsVisible="{Binding CanCancel}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryCancel}" />
@@ -53,7 +54,6 @@
         <Button x:Name="TryStartAgainButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryStartAgain}" Click="OnStartAgain" IsVisible="{Binding CanStartAgain}" AutomationProperties.Name="{x:Static vm:Labels.TryStartAgain}" />
         <Button x:Name="TryLookAgainButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.TryLookAgain}" Click="OnStartAgain" IsVisible="{Binding CanLookAgain}" AutomationProperties.Name="{x:Static vm:Labels.TryLookAgain}" />
         <Button x:Name="TryRetryButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.WorkshopTryAgain}" Click="OnStartAgain" IsVisible="{Binding CanRetry}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopTryAgain}" />
-        <Button x:Name="TryAskFixButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.RecipeFix}" Click="OnAskFix" IsVisible="{Binding CanAskFix}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.RecipeFix}" />
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

@@ -14,7 +14,6 @@ internal sealed partial class TryItViewModel
         _target = target;
         _run = null;
         _workshop = null;
-        _isFileBad = false;
         _repo = string.Empty;
         _stopWanted = false;
         IsBusy = false;
@@ -88,11 +87,10 @@ internal sealed partial class TryItViewModel
     {
         if (Is(error, NoFileCode))
         {
-            Show(TryStage.NoFile, Labels.TryNoFileTitle, Labels.TryNoFileText);
+            ShowNoFile();
         }
         else
         {
-            _isFileBad = Is(error, BadFileCode);
             Fail(error.Message);
         }
     }

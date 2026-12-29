@@ -61,9 +61,11 @@ Without `--repo` and `--worktree` the command takes the checkout of the current 
 
 Press `Try it` on a card whose repo has no workshop file. The page shows four steps.
 
-1. Press `Set it up with an agent`. Sindri makes one card for the repo, `Set up how <repo> starts`, and starts its agent. The card's notes say what the agent is told. The repo needs a board.
-2. The agent writes the file on the card's branch. It doesn't run the steps.
-3. Open that card and press `Try it`. Read the steps and approve them.
+1. Press `Set it up with an agent`. Sindri makes a setup card for the repo and starts its agent. The card's notes say what the agent is told. The repo needs a board.
+2. The agent writes the file on the card's branch. It doesn't run the steps. Another card of the repo now says `An agent is setting this up`.
+3. Open the setup card and press `Try it`. Read the steps and approve them.
 4. Sindri starts the app. It is ready when the server's own process answers on its port.
 
-After a failed start, or for a file that isn't valid, `Ask the agent to fix it` sends the card's agent the reason and the last lines of the step.
+Then merge the setup card's pull request. New cards of the repo have the file.
+
+A setup card that is done or removed is not used again: the next press makes a new one.

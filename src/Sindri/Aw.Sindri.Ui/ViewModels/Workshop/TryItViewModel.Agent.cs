@@ -4,10 +4,13 @@ using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Workshop;
 
-/// <summary>"Try it" (continued): an agent writes or repairs the workshop file (issue 6114). The agent starts nothing; a person approves as before.</summary>
+/// <summary>"Try it" (continued): an agent writes the workshop file (issue 6114). The agent starts nothing; a person approves as before.</summary>
 internal sealed partial class TryItViewModel
 {
     private (string Board, string Card)? _setupCard;
+    private bool _isSetupCard;
+    private bool _isBeingSetUp;
+    private CardWakeBody? _wake;
 
     /// <summary>Opens a card of a board in the app.</summary>
     internal Action<string, string>? OpenCard { get; set; }
@@ -17,17 +20,20 @@ internal sealed partial class TryItViewModel
 
     public bool HasGuide => GuideStep is not null;
 
-    // why: a repo whose file a person wrote needs no guide, so the later steps show it only on the card that was made to write one
+    /// <summary>What is left after the setup card's app started; empty otherwise.</summary>
+    public string Left => IsLive && _isSetupCard ? Labels.RecipeWorks(_repo) : string.Empty;
+
+    public bool HasLeft => Left.Length > 0;
+
+    // why: a repo whose file a person wrote needs no guide, so the later steps show it only on a setup card
     private int? GuideStep => Stage switch
     {
         TryStage.NoFile => 0,
         TryStage.Asked => 1,
-        TryStage.Ask when IsSetupCard => 2,
-        TryStage.Starting when IsSetupCard => 3,
+        TryStage.Ask when _isSetupCard => 2,
+        TryStage.Starting when _isSetupCard => 3,
         _ => null,
     };
-
-    private bool IsSetupCard => string.Equals(_target?.Title, Labels.RecipeCardTitle(_repo), StringComparison.Ordinal);
 
     /// <summary>Makes the repo's setup card, or finds it again, and starts its agent.</summary>
     internal async Task AskAgent()
@@ -40,7 +46,7 @@ internal sealed partial class TryItViewModel
         var token = _asked.Token;
         Busy(busy: true);
         SetNote(string.Empty);
-        var problem = await MakeSetupCard(address, _repo, token).ConfigureAwait(true);
+        var problem = await MakeSetupCard(address, token).ConfigureAwait(true);
         if (token.IsCancellationRequested)
         {
             return;
@@ -50,6 +56,7 @@ internal sealed partial class TryItViewModel
         if (problem.Length > 0)
         {
             SetNote(problem);
+            ShowAll();
         }
     }
 
@@ -62,30 +69,65 @@ internal sealed partial class TryItViewModel
         }
     }
 
-    /// <summary>Tells the card's agent why the app didn't start.</summary>
-    internal async Task AskFix()
+    // What the boards say about this repo's setup card. A read that fails says nothing; the button's press reports it.
+    private async Task ReadSetup(Uri address, CancellationToken token)
     {
-        if (!CanAskFix || IsBusy || _target is not { } target || url() is not { } address)
+        (_isSetupCard, _isBeingSetUp, _hasNoBoard) = (false, false, false);
+        var (board, view, _) = await ReadBoard(address, token).ConfigureAwait(true);
+        if (view is null || token.IsCancellationRequested)
         {
             return;
         }
 
-        var token = _asked.Token;
-        Busy(busy: true);
-        var woke = await Wake(address, target.Card, RecipeAsk.Fix(Text, Lines), token).ConfigureAwait(true);
-        if (token.IsCancellationRequested)
+        _isSetupCard = _target is { } target && SetupCards.Is(board, _repo, target.Card);
+        if (SetupCards.Open(view, _repo) is { } open && SetupCards.HasAgent(open))
         {
-            return;
+            _setupCard = (board, open.Card.Id);
+            _isBeingSetUp = true;
         }
-
-        Busy(busy: false);
-        SetNote(woke.IsError ? Labels.CardStartFailed(woke.Error, resumes: false) : Labels.RecipeFixAsked + " " + Labels.CardStartOutcome(woke.Value.Outcome));
     }
 
-    // Says why the agent isn't at work, or nothing when it is and the state says so.
-    private async Task<string> MakeSetupCard(Uri address, string repo, CancellationToken token)
+    private void ShowNoFile()
     {
-        var (board, card, problem) = await FindSetupCard(address, repo, token).ConfigureAwait(true);
+        if (_isBeingSetUp)
+        {
+            Show(TryStage.Asked, Labels.RecipeAskedTitle, Labels.RecipeAskedText);
+        }
+        else
+        {
+            Show(TryStage.NoFile, Labels.TryNoFileTitle, Labels.TryNoFileText);
+        }
+    }
+
+    private async Task<(string Board, ComposedBoardView? View, string Problem)> ReadBoard(Uri address, CancellationToken token)
+    {
+        var boards = await api.ListBoards(address, token).ConfigureAwait(true);
+        if (boards.IsError)
+        {
+            return (string.Empty, null, boards.Error.Message);
+        }
+
+        var board = (boards.Value.Boards ?? []).FirstOrDefault(b => string.Equals(b.Repo, _repo, StringComparison.Ordinal));
+        if (board is null || token.IsCancellationRequested)
+        {
+            return (string.Empty, null, Labels.RecipeNoBoard);
+        }
+
+        var read = await api.GetBoard(address, board.Id, token).ConfigureAwait(true);
+        return read.IsError ? (board.Id, null, read.Error.Message) : (board.Id, read.Value.Board, read.Value.Board is null ? Labels.RecipeNoBoard : string.Empty);
+    }
+
+    // Says why the agent isn't at work, or nothing when the state says what happened.
+    private async Task<string> MakeSetupCard(Uri address, CancellationToken token)
+    {
+        var (board, view, unread) = await ReadBoard(address, token).ConfigureAwait(true);
+        if (view is null || token.IsCancellationRequested)
+        {
+            _hasNoBoard = string.Equals(unread, Labels.RecipeNoBoard, StringComparison.Ordinal);
+            return unread;
+        }
+
+        var (card, problem) = await FindSetupCard(address, view, token).ConfigureAwait(true);
         if (card is null || token.IsCancellationRequested)
         {
             return problem;
@@ -96,40 +138,51 @@ internal sealed partial class TryItViewModel
             return unsaved.Message;
         }
 
-        var woke = await Wake(address, card.Id, string.Empty, token).ConfigureAwait(true);
+        _setupCard = (board, card.Id);
+        var woke = await Wake(address, card.Id, token).ConfigureAwait(true);
+        if (token.IsCancellationRequested)
+        {
+            return string.Empty;
+        }
+
         if (woke.IsError)
         {
-            return Labels.CardStartFailed(woke.Error, resumes: false);
+            return Labels.RecipeNotStarted(woke.Error);
         }
 
-        if (!token.IsCancellationRequested)
-        {
-            _setupCard = (board, card.Id);
-            Show(TryStage.Asked, Labels.RecipeAskedTitle, Labels.RecipeAskedText + " " + Labels.CardStartOutcome(woke.Value.Outcome));
-        }
-
+        Show(TryStage.Asked, Labels.RecipeAskedTitle, Labels.RecipeAsked(woke.Value.Outcome));
         return string.Empty;
     }
 
-    // One card for each repo: a second press finds it by its key.
-    private async Task<(string Board, BoardCardRowView? Card, string Problem)> FindSetupCard(Uri address, string repo, CancellationToken token)
+    private async Task<(BoardCardRowView? Card, string Problem)> FindSetupCard(Uri address, ComposedBoardView view, CancellationToken token)
     {
-        var boards = await api.ListBoards(address, token).ConfigureAwait(true);
-        if (boards.IsError)
+        if (SetupCards.Open(view, _repo) is { } open)
         {
-            return (string.Empty, null, boards.Error.Message);
+            return (open.Card, string.Empty);
         }
 
-        var board = (boards.Value.Boards ?? []).FirstOrDefault(b => string.Equals(b.Repo, repo, StringComparison.Ordinal));
-        if (board is null || token.IsCancellationRequested)
+        for (var number = 1; number <= SetupCards.Most && !token.IsCancellationRequested; number++)
         {
-            return (string.Empty, null, Labels.RecipeNoBoard);
+            var key = SetupCards.Key(_repo, number);
+            if (SetupCards.IsClosed(view, SetupCards.Id(view.Board.Id, key)))
+            {
+                continue;
+            }
+
+            var added = await api.AddBoardCard(address, new AddBoardCardBody(view.Board.Id, Labels.RecipeCardTitle(_repo), LocalKey: key), token).ConfigureAwait(true);
+            if (added.IsError || added.Value.Card is not { } card)
+            {
+                return (null, added.IsError ? added.Error.Message : SindriUiErrors.BadAnswer.With("the answer names no card").Message);
+            }
+
+            // why: a card that was there already and that the board no longer shows is one it archived
+            if (added.Value.Changed)
+            {
+                return (card, string.Empty);
+            }
         }
 
-        var added = await api.AddBoardCard(address, new AddBoardCardBody(board.Id, Labels.RecipeCardTitle(repo), LocalKey: "workshop-setup:" + repo), token).ConfigureAwait(true);
-        return added.IsError ? (board.Id, null, added.Error.Message)
-            : added.Value.Card is { } card ? (board.Id, card, string.Empty)
-            : (board.Id, null, SindriUiErrors.BadAnswer.With("the answer names no card").Message);
+        return (null, Labels.RecipeTooMany);
     }
 
     // why: the notes are a new agent's first message. A card that has them already keeps what a person wrote there
@@ -145,6 +198,19 @@ internal sealed partial class TryItViewModel
         return saved.IsError ? saved.Error : null;
     }
 
-    private Task<Result<CardWakeResult>> Wake(Uri address, string card, string text, CancellationToken token) =>
-        api.WakeCardAgent(address, new CardWakeBody(Guid.NewGuid().ToString("D"), card, text, "owner"), token);
+    // why: a lost answer keeps the request id, so a second press never starts or tells an agent twice
+    private async Task<Result<CardWakeResult>> Wake(Uri address, string card, CancellationToken token)
+    {
+        var body = _wake is { } before && string.Equals(before.Card, card, StringComparison.Ordinal)
+            ? before
+            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, string.Empty, "owner");
+        _wake = body;
+        var woke = await api.WakeCardAgent(address, body, token).ConfigureAwait(true);
+        if (!woke.IsError || KeptRefusal.Of(woke.Error) == false)
+        {
+            _wake = null;
+        }
+
+        return woke;
+    }
 }

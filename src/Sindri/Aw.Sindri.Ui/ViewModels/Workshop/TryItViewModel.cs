@@ -14,7 +14,6 @@ namespace Aw.Sindri.Ui.ViewModels.Workshop;
 internal sealed partial class TryItViewModel(ISindriApi api, Func<Uri?> url, TimeProvider clock) : ObservableObject
 {
     private const string NoFileCode = "SND-WORKSHOP-001";
-    private const string BadFileCode = "SND-WORKSHOP-002";
     private const string ChangedCode = "SND-WORKSHOP-003";
     private const string NotApprovedCode = "SND-WORKSHOP-005";
     private const string RunsCode = "SND-WORKSHOP-006";
@@ -29,7 +28,7 @@ internal sealed partial class TryItViewModel(ISindriApi api, Func<Uri?> url, Tim
     private string? _run;
     private bool _stopWanted;
     private string _repo = string.Empty;
-    private bool _isFileBad;
+    private bool _hasNoBoard;
 
     /// <summary>Opens the page of a ready app.</summary>
     internal Action<string>? ShowPage { get; set; }
@@ -90,11 +89,12 @@ internal sealed partial class TryItViewModel(ISindriApi api, Func<Uri?> url, Tim
     public bool HasLines => Lines.Length > 0;
 
     /// <summary>True when an agent can be asked to write the workshop file.</summary>
-    public bool CanAskAgent => Stage == TryStage.NoFile;
+    public bool CanAskAgent => Stage == TryStage.NoFile && !_hasNoBoard;
 
     public bool CanOpenSetupCard => Stage == TryStage.Asked && OpenCard is not null;
 
-    public bool CanAskFix => Stage == TryStage.Failed || (Stage == TryStage.Error && _isFileBad);
+    /// <summary>True when there is no board to put the setup card on.</summary>
+    public bool CanOpenWork => Stage == TryStage.NoFile && _hasNoBoard;
 
     public bool CanApprove => Stage == TryStage.Ask;
 

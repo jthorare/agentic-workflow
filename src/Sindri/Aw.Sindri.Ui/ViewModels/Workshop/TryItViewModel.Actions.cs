@@ -25,6 +25,12 @@ internal sealed partial class TryItViewModel
         }
 
         _worktree = worktree;
+        await ReadSetup(address, token).ConfigureAwait(true);
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
         await Look(address, start: true, token).ConfigureAwait(true);
     }
 
