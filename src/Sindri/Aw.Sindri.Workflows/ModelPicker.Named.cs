@@ -10,38 +10,48 @@ internal sealed partial class ModelPicker
     // A model the step names: nothing to choose, but the limits a pick has hold for it too (issue 5696). A workflow file can be written by an agent; the cap and the pin were set by a person.
     private async Task<ModelPickOutcome> PickNamed(PickContext context, ModelPickSettings config, ModelTier floor, string named, CancellationToken cancellationToken)
     {
-        var broken = config.Pin is { } pin && !string.Equals(pin, named, StringComparison.Ordinal)
-            ? $"the profile pins this agent to '{pin}' (workflow.agent.pin)"
-            : await BrokenLimit(context, config, floor, named, cancellationToken).ConfigureAwait(false);
-        return broken is null
-            ? await Record(context, Picked(context, named, ModelPickedBy.Constraint, [named], "named"), cancellationToken).ConfigureAwait(false)
-            : new ModelPickOutcome(Model: null, NamedRefusal(context, named, broken));
+        var limits = Limits(config, floor, named);
+        if (limits.Count > 0)
+        {
+            var ladder = ModelBands.Rank(config.Models ?? await catalog.ModelsOf(context.Agent, cancellationToken).ConfigureAwait(false));
+            var allowed = ModelCandidates.For(ladder, new ModelConstraints(floor, config.Cap, config.Pin)).Candidates.Select(static c => c.Model.Slug).ToList();
+            if (!allowed.Contains(named, StringComparer.Ordinal))
+            {
+                var listed = ladder.Any(m => string.Equals(m.Model.Slug, named, StringComparison.Ordinal));
+                return new ModelPickOutcome(Model: null, NamedRefusal(context, (named, listed), limits, allowed));
+            }
+        }
+
+        return await Record(context, Picked(context, named, ModelPickedBy.Constraint, [named], "named"), cancellationToken).ConfigureAwait(false);
     }
 
-    // Why the floor or the cap keeps the named model out, or null. A name the agent doesn't list has no place among its models, so it can't be shown to be inside either.
-    private async Task<string?> BrokenLimit(PickContext context, ModelPickSettings config, ModelTier floor, string named, CancellationToken cancellationToken)
+    // Every limit in force when the name alone does not meet them all; none when it does: no risky work, and the cap and the pin are absent or are this very model.
+    private static List<string> Limits(ModelPickSettings config, ModelTier floor, string named)
     {
-        var cap = string.Equals(config.Cap, named, StringComparison.Ordinal) ? null : config.Cap;
-        if (floor == ModelTier.None && cap is null)
+        var risky = floor != ModelTier.None;
+        if (!risky && Meets(config.Cap, named) && Meets(config.Pin, named))
         {
-            return null;
+            return [];
         }
 
-        var ladder = ModelBands.Rank(config.Models ?? await catalog.ModelsOf(context.Agent, cancellationToken).ConfigureAwait(false));
-        var selection = ModelCandidates.For(ladder, new ModelConstraints(floor, config.Cap));
-        if (selection.Candidates.Any(c => string.Equals(c.Model.Slug, named, StringComparison.Ordinal)))
-        {
-            return null;
-        }
-
-        var rule = selection.Removed.FirstOrDefault(r => string.Equals(r.Model.Model.Slug, named, StringComparison.Ordinal))?.Constraint;
-        var limit = floor != ModelTier.None && rule is not ModelConstraint.Cap
-            ? "its text names risky work, which needs a strong model"
-            : $"the profile's cap is '{config.Cap}' (workflow.agent.cap)";
-        var unknown = rule is null ? $", and {context.Agent.Value} doesn't list '{named}', so Sindri can't compare it" : string.Empty;
-        return $"{limit}{unknown}. Allowed: {(selection.Candidates.Count == 0 ? "none" : string.Join(", ", selection.Candidates.Select(static c => c.Model.Slug)))}";
+        string?[] limits =
+        [
+            risky ? "risky work in the step's text needs a strong model" : null,
+            config.Cap is { } cap ? $"the profile's cap is '{cap}' (workflow.agent.cap)" : null,
+            config.Pin is { } pin ? $"the profile's pin is '{pin}' (workflow.agent.pin)" : null,
+        ];
+        return [.. limits.OfType<string>()];
     }
 
-    private static Error NamedRefusal(PickContext context, string named, string why) =>
-        SindriErrors.ModelNoneAllowed.With($"Step '{context.State}' names the model '{named}', but {why}. Fix: change the step's model or leave it empty, then run the step again.");
+    private static bool Meets(string? limit, string named) => limit is null || string.Equals(limit, named, StringComparison.Ordinal);
+
+    // SND-MODEL-003 with every limit, so the fix it offers holds for all of them at once.
+    private static Error NamedRefusal(PickContext context, (string Name, bool Listed) model, List<string> limits, List<string> allowed)
+    {
+        var unlisted = model.Listed ? string.Empty : $" {context.Agent.Value} doesn't list '{model.Name}', so Sindri can't compare it with them.";
+        var fix = allowed.Count > 0
+            ? $"name one of these: {string.Join(", ", allowed)}"
+            : $"no model that {context.Agent.Value} lists meets the limits, so change a limit in the profile or the step's text";
+        return SindriErrors.ModelNoneAllowed.With($"Step '{context.State}' names the model '{model.Name}', which is outside its limits: {string.Join("; ", limits)}.{unlisted} Fix: {fix}; then run the step again.");
+    }
 }

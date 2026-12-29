@@ -97,6 +97,31 @@ public sealed class NamedStepModelTests
         Assert.Empty(_judge.Asks);
     }
 
+    [Theory]
+    [InlineData(Middle, null, Middle)]
+    [InlineData(Strong, null, Middle)]
+    [InlineData(Cheap, Middle, null)]
+    public async Task Limits_that_no_model_meets_together_are_all_named_and_no_model_is_offered(string model, string? cap, string? pin)
+    {
+        var launched = await Start(model, Risky, new ModelPickSettings(PickOn: true, pin, cap));
+
+        var message = Assert.IsType<AgentLaunchFailure>(launched.Failure).Message;
+        Assert.Contains("strong model", message, StringComparison.Ordinal);
+        Assert.Contains(cap is null ? "workflow.agent.pin" : "workflow.agent.cap", message, StringComparison.Ordinal);
+        Assert.Contains("no model that antigravity lists meets the limits", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("name one of these", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unlisted_model_under_a_limit_is_refused_with_the_models_that_meet_it()
+    {
+        var launched = await Start("a-model-of-another-computer", Risky, ModelPickSettings.Off);
+
+        var message = Assert.IsType<AgentLaunchFailure>(launched.Failure).Message;
+        Assert.Contains("doesn't list 'a-model-of-another-computer'", message, StringComparison.Ordinal);
+        Assert.Contains("name one of these: " + Strong, message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task An_agent_that_lists_no_models_cannot_show_that_a_named_one_is_strong()
     {
