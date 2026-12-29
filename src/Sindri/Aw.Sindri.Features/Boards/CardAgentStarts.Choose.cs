@@ -1,0 +1,33 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+
+namespace Aw.Sindri.Features.Boards;
+
+internal sealed partial class CardAgentStarts
+{
+    // switches the card's own agent, or allows a person's bare Start press to pick another agent when handing off an unresumable step (issue 5696)
+    private async ValueTask<Result<CardAgentTold?>?> Choose(BoardCardDetail card, NewCardWake message, string agent, CancellationToken cancellationToken)
+    {
+        var decided = await TakeChoice(card, message, agent, cancellationToken).ConfigureAwait(false);
+        if (decided is not { IsError: true } || first is null || !CardWakeSentences.IsPress(message) || !string.Equals(decided.Value.Error.Code, SindriErrors.WakeNotBuilt.Code, StringComparison.Ordinal))
+        {
+            return decided;
+        }
+
+        var handoff = await resume.StepHandoff(card, gate, cancellationToken).ConfigureAwait(false);
+        return handoff.IsError ? handoff.Error
+            : handoff.Value && (await first.Choosable(card, agent, cancellationToken, pressed: true).ConfigureAwait(false)).IsSuccess ? null
+            : decided;
+    }
+
+    private async ValueTask<Result<CardAgentTold?>?> TakeChoice(BoardCardDetail card, NewCardWake message, string agent, CancellationToken cancellationToken)
+    {
+        if (swap is not null)
+        {
+            return await swap.Take(card, message, agent, scrubber.Scrub, cancellationToken).ConfigureAwait(false);
+        }
+
+        return first is not null && await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false) is { IsError: true } refused ? refused.Error : null;
+    }
+}

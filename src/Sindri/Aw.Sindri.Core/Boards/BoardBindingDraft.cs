@@ -10,4 +10,7 @@ public sealed record BoardBindingDraft(string? Column, string? Event, string? Ac
 {
     /// <summary>The rule holds a column's skills and no workflow.</summary>
     public bool HasSkills { get; init; }
+
+    /// <summary>How many times a card may enter the column on its own (1 to 5); null is once.</summary>
+    public int? MaxAutoEntries { get; init; }
 }

@@ -180,7 +180,11 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, why.Message, string.Empty)) with { Occupant = Step };
         }
 
-        return await Absent(card, stopped.Value?.Launch.Value, cancellationToken).ConfigureAwait(false);
+        // why: the old agent of a switch has ended, and it is not the one that comes
+        var arriving = first is null ? Results.Success<LaunchId?>(value: null) : await first.Arriving(card.Card.Id, cancellationToken).ConfigureAwait(false);
+        return arriving.IsError ? arriving.Error
+            : arriving.Value is { } next ? Coming(next)
+            : await Absent(card, stopped.Value?.Launch.Value, cancellationToken).ConfigureAwait(false);
     }
 
     // nobody runs: the ended agent can go on, the card gets one of its own, or neither is built

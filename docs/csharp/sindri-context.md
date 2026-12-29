@@ -504,7 +504,7 @@ Sindri used to read Slack and Linear text through Onyx; it now keeps its own rec
 - `Aw.Context.Infrastructure.Sources.ContextRecordFeedCatalog`: the feeds in a stable order: repo docs over the repos in scope, then Linear issues and projects when the profile names `context.sources.linear`, then the feeds the Host adds (GitHub issues and PRs, Slack threads). No repo in scope gives none.
 - `Aw.Context.Core.Engine.SourcesReader` reads `context.sources` (`linear.teams`, `github.repos` and `host`, `slack.channels` and `workspace`) for `SettingsReader`. A `token` key is a secret pointer; `sindri index connect github|slack` writes it. `context.index.windowDays` (default 183) bounds what a first sync reads.
 - Records land in the one SQLite store under `$AW_SINDRI_HOME`, keyed `github:...`, `slack:<channel>/<thread_ts>` and `linear:issue/<uuid>`; fusion deduplicates on the canonical key, and an issue key such as `ENG-482` is an alias of its record. A session searches the index like a human, for the repos of the approved profile, and its untrusted text is fenced.
-- Sindri: `Composition` passes `ContextEnvironment(environment)` to `AddContextInfrastructure`, which resolves a name that is a secret pointer through `ISecretPointers` (`SecretPointerEnvironment`); every other name reads the real environment.
+- Sindri: `Composition` passes `ContextEnvironment(environment)` to `AddContextInfrastructure`, which resolves a name that is a secret pointer through `ISecretPointers` (`SecretPointerEnvironment`); every other name reads the real environment. It is the same resolver that the rest of Sindri uses (#5742): it keeps a `keychain:` answer for 60 s, and `Forget()` clears it after a write, a delete or a refused token.
 
 ### Pulls are bounded chunks
 

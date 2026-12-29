@@ -1002,6 +1002,10 @@ override Aw.Sindri.Core.Reviews.ReviewPullFound.GetHashCode() -> int
 override Aw.Sindri.Core.Reviews.ReviewPullFound.ToString() -> string!
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator !=(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator ==(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
+Aw.Sindri.Core.Boards.ColumnSkill.Args.get -> string?
+Aw.Sindri.Core.Boards.ColumnSkill.Args.init -> void
+Aw.Sindri.Core.Events.BoardColumnSkill.Args.get -> string?
+Aw.Sindri.Core.Events.BoardColumnSkill.Args.init -> void
 Aw.Sindri.Core.Boards.CardColumnBrief
 Aw.Sindri.Core.Boards.CardColumnBrief.<Clone>$() -> Aw.Sindri.Core.Boards.CardColumnBrief!
 Aw.Sindri.Core.Boards.CardColumnBrief.CardColumnBrief(string! Column, long Entry, bool HasSkill, string? Guidance, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.ColumnWorkflow!>! Workflows) -> void
@@ -1091,6 +1095,41 @@ Aw.Sindri.Core.Launch.LaunchRequest.ColumnBrief.init -> void
 Aw.Sindri.Core.Boards.ICardLiveAgent.Number(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
+static Aw.Sindri.Core.Boards.BoardAutoChain.Stops(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! history, string! column, bool entered, int maxEntries) -> bool
+Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.init -> void
+const Aw.Sindri.Core.Boards.BoardAutoChain.MostEntries = 5 -> int
+static Aw.Sindri.Core.Boards.BoardAutoChain.MaxEntries(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardBindingRow!>! bindings, string! column) -> int
+Aw.Sindri.Core.Boards.BoardBindingDraft.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Boards.BoardBindingDraft.MaxAutoEntries.init -> void
+Aw.Sindri.Core.NeedsYou.NeedsYouKind.CardStopped = 12 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.CardStopped(Aw.Sindri.Core.Ids.BoardCardId card) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+static Aw.Sindri.Core.NeedsYou.NeedsYouRows.ForCardStopped(Aw.Sindri.Core.Boards.BoardCardRow! card, string! why, System.DateTimeOffset since, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!
+Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.init -> void
+Aw.Sindri.Core.Forge.IBranchTips.Pushed(string! checkout, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+static readonly Aw.Sindri.Core.SindriErrors.WakeAgentBusy -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Launches.ILaunchTakeovers
+Aw.Sindri.Core.Launches.ILaunchTakeovers.Of(Aw.Sindri.Core.Launch.LaunchId from, Aw.Sindri.Core.Ids.BoardCardId? card, Aw.Sindri.Core.Ids.ItemId item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launches.LaunchTakeover!>!>
+Aw.Sindri.Core.Launches.LaunchTakeover
+Aw.Sindri.Core.Launches.LaunchTakeover.<Clone>$() -> Aw.Sindri.Core.Launches.LaunchTakeover!
+Aw.Sindri.Core.Launches.LaunchTakeover.Deconstruct(out Aw.Sindri.Core.Launches.LaunchRow! Old, out string! RepoPath, out string! Folder) -> void
+Aw.Sindri.Core.Launches.LaunchTakeover.Equals(Aw.Sindri.Core.Launches.LaunchTakeover? other) -> bool
+Aw.Sindri.Core.Launches.LaunchTakeover.Folder.get -> string!
+Aw.Sindri.Core.Launches.LaunchTakeover.Folder.init -> void
+Aw.Sindri.Core.Launches.LaunchTakeover.LaunchTakeover(Aw.Sindri.Core.Launches.LaunchRow! Old, string! RepoPath, string! Folder) -> void
+Aw.Sindri.Core.Launches.LaunchTakeover.Old.get -> Aw.Sindri.Core.Launches.LaunchRow!
+Aw.Sindri.Core.Launches.LaunchTakeover.Old.init -> void
+Aw.Sindri.Core.Launches.LaunchTakeover.RepoPath.get -> string!
+Aw.Sindri.Core.Launches.LaunchTakeover.RepoPath.init -> void
+override Aw.Sindri.Core.Launches.LaunchTakeover.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Launches.LaunchTakeover.GetHashCode() -> int
+override Aw.Sindri.Core.Launches.LaunchTakeover.ToString() -> string!
+static Aw.Sindri.Core.Launches.LaunchTakeover.operator !=(Aw.Sindri.Core.Launches.LaunchTakeover? left, Aw.Sindri.Core.Launches.LaunchTakeover? right) -> bool
+static Aw.Sindri.Core.Launches.LaunchTakeover.operator ==(Aw.Sindri.Core.Launches.LaunchTakeover? left, Aw.Sindri.Core.Launches.LaunchTakeover? right) -> bool
+Aw.Sindri.Core.Secrets.ISecretPointers.Forget() -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.BoardCardMoveBlock(Aw.Sindri.Core.Graph.Blocks.IBoardWritePort! boards) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.CheckConfig(System.Text.Json.Nodes.JsonObject! config) -> System.Collections.Generic.IReadOnlyList<(string! Field, string! Problem)>!
