@@ -30,6 +30,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, CreateBoard, AddBoardCard, MoveBoardCard, SetBoardCardHandsOff, SaveBoardBinding, SetBoardBindingState and SetBoardSettings answer this refusal.</summary>
     public Error? BoardWriteError { get; set; }
 
+    /// <summary>The columns whose SaveBoardBinding answers a refusal, with that refusal.</summary>
+    public Dictionary<string, Error> RefusedBindings { get; } = new(StringComparer.Ordinal);
+
     /// <summary>When set, SetBoardCardDetails alone answers this refusal.</summary>
     public Error? DetailsError { get; set; }
 
@@ -228,9 +231,11 @@ internal sealed partial class FakeSindriApi
                 : SyncWallResult ?? new SyncRexWallResult(board, board + "-wall", ["claude-code/s1"], [], []));
     }
 
-    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken)
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, CreateBoardBody body, CancellationToken cancellationToken)
     {
-        var call = projectKey is { Length: > 0 } ? $"create-board {name}|{projectKey}" : "create-board " + name;
+        ArgumentNullException.ThrowIfNull(body);
+        var call = body.ProjectKey is { Length: > 0 } ? $"create-board {body.Name}|{body.ProjectKey}" : "create-board " + body.Name;
+        call += body.Columns is null ? string.Empty : "|" + string.Join(',', body.Columns);
         lock (_gate)
         {
             _boardCalls.Add(call);
@@ -250,7 +255,7 @@ internal sealed partial class FakeSindriApi
         lock (_gate)
         {
             var id = string.Create(CultureInfo.InvariantCulture, $"brd_new_{++_createdBoards}");
-            row = new BoardRowView(id, name, ["Backlog", "To Do", "In Progress", "In Review", "Done"], repo, projectKey);
+            row = new BoardRowView(id, body.Name, body.Columns ?? ["Backlog", "To Do", "In Progress", "In Review", "Done"], body.Repo, body.ProjectKey);
             _boards.Add(new ComposedBoardView(row, [], [], LeftBehind: 0, Github: new BoardSourceView("github", Usable: true, LastSync: null, LastCode: null)));
         }
 
@@ -667,6 +672,11 @@ internal sealed partial class FakeSindriApi
         if (BoardWriteError is { } refused)
         {
             return Held<BoardBindingResult>(call, refused);
+        }
+
+        if (RefusedBindings.TryGetValue(body.Column, out var refusal))
+        {
+            return Held<BoardBindingResult>(call, refusal);
         }
 
         lock (_gate)

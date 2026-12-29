@@ -43,13 +43,16 @@ internal sealed class ListAgentChoicesService(IAgentCatalog catalog, IStartCheck
             agent.Name,
             CanStart: agent.Missing is null,
             agent.Missing,
-            [.. ModelBands.Rank(listed).Select(static m => new AgentChoiceModel(m.Model.Slug, m.Model.DisplayName))],
+            [.. ModelBands.Rank(listed).Select(static m => new AgentChoiceModel(m.Model.Slug, m.Model.DisplayName, EffortOf(m.Model)))],
             installed && listed.Count == 0 ? Unread : null,
             room.ObservedAt ?? clock.GetUtcNow(),
             room.Room,
             room.ResetsAt,
             room.PercentLeft);
     }
+
+    private static AgentChoiceEffort? EffortOf(ModelFacts model) =>
+        model.Efforts is { Count: > 0 } values ? new AgentChoiceEffort(values, model.DefaultEffort) : null;
 
     // why: when Cursor's own list can't be read, the catalog gives the documented one, and nobody checked that those models are there
     private static IReadOnlyList<ModelFacts> Read(AgentId agent, IReadOnlyList<ModelFacts> listed) =>

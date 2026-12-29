@@ -59,6 +59,10 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Model { get; init; }
 
+    /// <summary>The effort the session starts with (issue 5696), or null when none was chosen.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Effort { get; init; }
+
     /// <summary>True when no window opens for a tmux session: a card asked for it and shows its terminal itself.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NoViewer { get; init; }

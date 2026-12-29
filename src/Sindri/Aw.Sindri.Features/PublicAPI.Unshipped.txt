@@ -7010,8 +7010,8 @@ static Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.operator !=(Aw.Sindri.F
 static Aw.Sindri.Features.Boards.ArchiveBoardCardRequest.operator ==(Aw.Sindri.Features.Boards.ArchiveBoardCardRequest? left, Aw.Sindri.Features.Boards.ArchiveBoardCardRequest? right) -> bool
 Aw.Sindri.Features.Boards.CreateBoardRequest.AssignedToMe.get -> bool
 Aw.Sindri.Features.Boards.CreateBoardRequest.AssignedToMe.init -> void
-Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null, string? ProjectKey = null, bool AssignedToMe = false) -> void
-Aw.Sindri.Features.Boards.CreateBoardRequest.Deconstruct(out string! Name, out string? Repo, out string? ProjectKey, out bool AssignedToMe) -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.CreateBoardRequest(string! Name, string? Repo = null, string? ProjectKey = null, bool AssignedToMe = false, System.Collections.Generic.IReadOnlyList<string!>? Columns = null) -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.Deconstruct(out string! Name, out string? Repo, out string? ProjectKey, out bool AssignedToMe, out System.Collections.Generic.IReadOnlyList<string!>? Columns) -> void
 Aw.Sindri.Features.Boards.SetBoardAssigneeRequest.<Clone>$() -> Aw.Sindri.Features.Boards.SetBoardAssigneeRequest!
 Aw.Sindri.Features.Boards.SetBoardAssigneeRequest.Deconstruct(out string! Board) -> void
 Aw.Sindri.Features.Boards.SetBoardAssigneeRequest.Equals(Aw.Sindri.Features.Boards.SetBoardAssigneeRequest? other) -> bool

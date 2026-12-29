@@ -805,7 +805,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards",
-      "cli": "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]",
+      "cli": "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--columns <names>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

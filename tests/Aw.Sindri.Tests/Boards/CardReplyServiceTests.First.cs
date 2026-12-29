@@ -767,9 +767,16 @@ public sealed partial class CardReplyServiceTests
         public FakeModelCatalog Models { get; } = DefaultModels();
 
         private static FakeModelCatalog DefaultModels() => new FakeModelCatalog()
-            .With(AgentId.From("claude-code"), new ModelFacts("haiku", "Haiku", ModelSource.Catalog, 0), new ModelFacts("sonnet", "Sonnet", ModelSource.Catalog, 1), new ModelFacts("opus", "Opus", ModelSource.Catalog, 2))
-            .With(AgentId.From("codex"), new ModelFacts("gpt-5.4-mini", "GPT-5.4 Mini", ModelSource.Discovered, 0), new ModelFacts("gpt-5.4", "GPT-5.4", ModelSource.Discovered, 1))
-            .With(AgentId.From("antigravity"), new ModelFacts("gemini-flash", "Gemini Flash", ModelSource.Discovered, 0), new ModelFacts("gemini-pro", "Gemini Pro", ModelSource.Discovered, 1));
+            .With(AgentId.From("claude-code"),
+                new ModelFacts("haiku", "Haiku", ModelSource.Catalog, 0) { Efforts = EffortLevels.Claude },
+                new ModelFacts("sonnet", "Sonnet", ModelSource.Catalog, 1) { Efforts = EffortLevels.Claude },
+                new ModelFacts("opus", "Opus", ModelSource.Catalog, 2) { Efforts = EffortLevels.Claude })
+            .With(AgentId.From("codex"),
+                new ModelFacts("gpt-5.4-mini", "GPT-5.4 Mini", ModelSource.Discovered, 0) { Efforts = ["low", "medium", "high"], DefaultEffort = "medium" },
+                new ModelFacts("gpt-5.4", "GPT-5.4", ModelSource.Discovered, 1) { Efforts = ["low", "medium", "high", "xhigh"], DefaultEffort = "medium" })
+            .With(AgentId.From("antigravity"),
+                new ModelFacts("gemini-flash", "Gemini Flash", ModelSource.Discovered, 0) { Efforts = EffortLevels.Antigravity },
+                new ModelFacts("gemini-pro", "Gemini Pro", ModelSource.Discovered, 1) { Efforts = EffortLevels.Antigravity });
 
         /// <summary>The outputs the card's skills reported.</summary>
         public Dictionary<string, string> Outputs { get; } = new(StringComparer.Ordinal);

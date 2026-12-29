@@ -81,6 +81,25 @@ public sealed class BoardToolsTests
         await AssertAllBoardEventsAreSessionAttributed(world, ct);
     }
 
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task Board_create_takes_the_columns_and_refuses_what_is_no_list_of_text()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+
+        var made = await mcp.Call("board_create", """{"name":"Bugs","columns":["Backlog","Fix","Done"]}""", ct);
+        var text = await mcp.Call("board_create", """{"name":"Text","columns":"Backlog,Done"}""", ct);
+        var number = await mcp.Call("board_create", """{"name":"Number","columns":["Backlog",2]}""", ct);
+        var one = await mcp.Call("board_create", """{"name":"One","columns":["Backlog"]}""", ct);
+
+        Assert.NotEqual(true, made.IsError);
+        var board = made.StructuredContent!.Value.GetProperty("board");
+        Assert.Equal(["Backlog", "Fix", "Done"], board.GetProperty("columns").EnumerateArray().Select(static c => c.GetString()!), StringComparer.Ordinal);
+        Assert.Equal(("SND-CONTEXT-022", "SND-CONTEXT-022"), (Code(text), Code(number)));
+        Assert.True(one.IsError);
+    }
+
     private static async Task AssertAllBoardEventsAreSessionAttributed(McpWorld world, CancellationToken ct)
     {
         var ledger = world.Host.App.Services.GetRequiredService<ILedgerStore>();

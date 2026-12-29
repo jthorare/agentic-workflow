@@ -3218,6 +3218,13 @@
               "required": false,
               "caption": "Linear project",
               "advanced": false
+            },
+            {
+              "name": "columns",
+              "type": "text list",
+              "required": false,
+              "caption": "Columns",
+              "advanced": false
             }
           ],
           "outputs": {

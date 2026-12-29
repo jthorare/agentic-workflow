@@ -39,9 +39,21 @@ public sealed class LauncherModelArgvTests : IDisposable
         var argv = await Launch(AgentEntries.Codex, model: null);
 
         Assert.DoesNotContain("-m", argv, StringComparer.Ordinal);
+        Assert.DoesNotContain("-c", argv, StringComparer.Ordinal);
     }
 
-    private async Task<IReadOnlyList<string>> Launch(AgentEntry entry, string? model)
+    [Fact]
+    public async Task Attended_launch_with_an_effort_passes_it_to_the_agent_argv()
+    {
+        var argv = await Launch(AgentEntries.Codex, model: "gpt-5.4", effort: "high");
+
+        var at = argv.ToList().IndexOf("-c");
+        Assert.True(at >= 0 && at + 1 < argv.Count, string.Join(' ', argv));
+        Assert.Equal("model_reasoning_effort=\"high\"", argv[at + 1]);
+        Assert.DoesNotContain("--effort", argv, StringComparer.Ordinal);
+    }
+
+    private async Task<IReadOnlyList<string>> Launch(AgentEntry entry, string? model, string? effort = null)
     {
         _repo = await TempGitRepo.Create();
         _ = await _repo.Git("config", "core.hooksPath", Path.Combine(_repo.Path, ".git", "hooks"));
@@ -50,7 +62,7 @@ public sealed class LauncherModelArgvTests : IDisposable
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             McpFor = static (_, _) => ValueTask.FromResult<McpTarget?>(null),
         });
-        var request = A.LaunchRequest().WithAgent(entry.Id).InDirectory(_repo.Path).Build() with { Model = model };
+        var request = A.LaunchRequest().WithAgent(entry.Id).InDirectory(_repo.Path).Build() with { Model = model, Effort = effort };
         var result = await launcher.Launch(request, TestContext.Current.CancellationToken);
         Assert.True(result is StartedLaunch, result.ToString());
         return [.. Assert.Single(_host.Started).Argv.SkipWhile(a => !string.Equals(a, entry.Bin, StringComparison.Ordinal))];

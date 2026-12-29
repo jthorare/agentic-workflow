@@ -52,12 +52,24 @@
                        AutomationProperties.Name="{Binding NewBoardNamePrompt}" />
               <TextBox x:Name="BoardNewRepoBox" Text="{Binding NewBoardRepo, Mode=TwoWay}" PlaceholderText="{Binding NewBoardRepoPrompt}" KeyDown="OnNewBoardKey"
                        AutomationProperties.Name="{Binding NewBoardRepoPrompt}" />
+              <ComboBox x:Name="BoardNewKindBox" ItemsSource="{Binding BoardKinds}" SelectedItem="{Binding SelectedBoardKind, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding NewBoardKindPrompt}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="board:BoardKindChoice">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBox x:Name="BoardNewColumnsBox" Text="{Binding NewBoardColumns, Mode=TwoWay}" PlaceholderText="{Binding NewBoardColumnsPrompt}" TextWrapping="Wrap" KeyDown="OnNewBoardKey"
+                       AutomationProperties.Name="{Binding NewBoardColumnsPrompt}" />
+              <TextBlock x:Name="BoardNewRunsText" Classes="caption subtle" Text="{Binding NewBoardRuns}" IsVisible="{Binding HasNewBoardRuns}" TextWrapping="Wrap" />
               <TextBlock Classes="caption error" Text="{Binding AddBoardError}" IsVisible="{Binding HasAddBoardError}" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button Classes="board-btn-primary" Content="{Binding CreateBoardText}" Click="OnSubmitAddBoard" AutomationProperties.Name="{Binding CreateBoardText}" />
                 <Button Content="{Binding PeekCloseText}" Click="OnCancelAddBoard" AutomationProperties.Name="{Binding PeekCloseText}" />
               </StackPanel>
             </StackPanel>
+            <TextBlock x:Name="BoardAddNote" Classes="caption error" Text="{Binding AddBoardNote}" IsVisible="{Binding HasAddBoardNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
           </StackPanel>
 
           <!-- Live Agents (Rex) Section -->

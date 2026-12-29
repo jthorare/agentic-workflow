@@ -35,9 +35,12 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
             : await Start(card, message with { Launch = first.Launch.Value }, scrub, first, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Refuses a chosen agent or model where another one holds the card (issue 6916), so no choice is dropped without a word.</summary>
-    internal ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string? agent, string? model, CancellationToken cancellationToken, bool pressed = false) =>
-        look.Choosable(card, agent, model, cancellationToken, pressed);
+    /// <summary>Refuses a chosen agent, model or effort where another one holds the card (issue 6916), so no choice is dropped without a word.</summary>
+    internal ValueTask<Result<Unit>> Choosable(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken, bool pressed = false) =>
+        look.Choosable(card, message, cancellationToken, pressed);
+
+    /// <summary>The effort recorded for <paramref name="launch"/>, or null when none was chosen.</summary>
+    internal ValueTask<Result<string?>> EffortOf(LaunchId launch, CancellationToken cancellationToken) => look.EffortOf(launch, cancellationToken);
 
     /// <summary>Whether the card never had an agent and none starts: an agent session may start one then, on a card that is not its own.</summary>
     internal async ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken)
@@ -135,7 +138,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         var (say, data, held) = Words(card, message, open.Value, first, scrub);
         var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
         var (agent, instructions) = brief.Value;
-        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, Chosen(card, message, agent), From: null, message.Model), (say, Brief(card, instructions, data), message.Request, held, data, message.Hash), scrub, cancellationToken).ConfigureAwait(false);
+        var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, Chosen(card, message, agent), From: null, message.Model, message.Effort), (say, Brief(card, instructions, data), message.Request, held, data, message.Hash), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError
             ? sent.Error
             : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = held.Contains(message.Request, StringComparer.Ordinal) };
@@ -144,7 +147,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     /// <summary>All that a switch needs (issue 5696), or why the card can't have the chosen agent. It writes nothing.</summary>
     internal async ValueTask<Result<CardSwitchPlan>> Plan(BoardCardDetail card, NewCardWake message, LaunchRow old, CancellationToken cancellationToken)
     {
-        var brief = await readiness.Successor(card, message, old.Target.Value, cancellationToken).ConfigureAwait(false);
+        var brief = await readiness.Successor(card, message, old, cancellationToken).ConfigureAwait(false);
         var place = brief.IsError ? brief.Error : await places.After(card, old, cancellationToken).ConfigureAwait(false);
         var found = place.IsError ? place.Error : await look.After(card, old, brief.Value.Agent, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
@@ -177,7 +180,8 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
 
         var held = CardOpeningWords.Of(open.Value, message, first.Ids, CardSessionLinks.Of(card));
         var say = scrub(CardOpening.Switched(card, held.Typed, plan.Handoff));
-        var sent = await requests.Send(card, (plan.Place, first.Launch, plan.Agent, Chosen(card, message, plan.Agent), plan.Old.Id, message.Model), (say, plan.Brief, message.Request, held.Requests, null, message.Hash), scrub, cancellationToken).ConfigureAwait(false);
+        var model = message.Model ?? (string.Equals(plan.Agent, plan.Old.Target.Value, StringComparison.Ordinal) ? plan.Old.Model : null);
+        var sent = await requests.Send(card, (plan.Place, first.Launch, plan.Agent, Chosen(card, message, plan.Agent), plan.Old.Id, model, message.Effort), (say, plan.Brief, message.Request, held.Requests, null, message.Hash), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError ? sent.Error : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, Note: null) { Started = true };
     }
 
