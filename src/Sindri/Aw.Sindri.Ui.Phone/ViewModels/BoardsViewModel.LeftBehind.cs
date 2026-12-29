@@ -49,7 +49,7 @@ internal sealed partial class BoardsViewModel
 
     private void ToggleRadar()
     {
-        _radar = !_radar;
+        (_radar, MovingLine) = (!_radar, null);
         Panes.Forget();
         Show();
     }
