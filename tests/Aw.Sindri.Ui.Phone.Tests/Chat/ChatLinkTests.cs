@@ -54,8 +54,16 @@ public sealed class ChatLinkTests
     }
 
     [Fact]
+    public void Files_push_no_page_out()
+    {
+        var links = ChatWords.LinksIn("file:///a file:///b file:///c https://example.com/p");
+
+        Assert.Equal(["https://example.com/p", "file:///a", "file:///b"], links.Select(static l => l.Address.AbsoluteUri), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void No_other_scheme_and_no_plain_page_of_the_web_is_a_link() =>
-        Assert.Empty(ChatWords.LinksIn("javascript:alert(1) ssh://studio mailto:dev@example.com http://example.com http://localhost.example.com tel:123"));
+        Assert.Empty(ChatWords.LinksIn("javascript:alert(1) ssh://studio profile://x mailto:dev@example.com http://example.com http://localhost.example.com tel:123"));
 
     private Task<bool> Opens(Uri address, CancellationToken cancellationToken)
     {

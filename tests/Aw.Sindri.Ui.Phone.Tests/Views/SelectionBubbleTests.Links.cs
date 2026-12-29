@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -11,7 +12,7 @@ public sealed partial class SelectionBubbleTests
     [Theory]
     [InlineData(381, 678)]
     [InlineData(866, 669)]
-    public Task A_long_press_on_a_link_offers_Copy_and_a_tap_still_opens(double width, double height) => OnUi(() =>
+    public Task A_long_press_on_a_link_offers_Copy_and_a_tap_still_opens(double width, double height) => WallScreen.OnUi(1, async () =>
     {
         var (window, _) = Open("9v-mate-link-on-computer", width, height);
         var link = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.DataContext is CardLink { Address.IsFile: true });
@@ -22,6 +23,7 @@ public sealed partial class SelectionBubbleTests
 
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text?.EndsWith("build.log", StringComparison.Ordinal) == true && t.Text.StartsWith("This only", StringComparison.Ordinal));
         Press(window, "Copy");
+        Assert.Equal("file:///Users/dev/shop/build.log", await window.Clipboard!.TryGetTextAsync());
 
         Touch(window, Fingers.Middle(window, link));
 
