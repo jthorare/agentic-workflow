@@ -67,6 +67,7 @@ internal static partial class LauncherServiceCollectionExtensions
     private static IServiceCollection AddUsage(IServiceCollection services, Func<string, string?> environment, SindriSettings settings) => services
             .AddSingleton<IReadOnlyDictionary<string, IUsageReader>>(UsageReaders(environment, settings))
             .AddSingleton<ICodexLimits>(new CodexLimits(CodexSessionRoots(environment, settings)))
+            .AddSingleton<IClaudeLimits>(new ClaudeLimits(ClaudeProjectRoots(environment, settings)))
             .AddSingleton<Core.Usage.IUsageLimitReader>(sp => new CodexUsageLeft(CodexSessionRoots(environment, settings)[0], sp.GetRequiredService<TimeProvider>()))
             .AddSingleton(sp => new UsageSpend(sp.GetRequiredService<ReloadingAgentCatalog>(), sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ILaunchSpend>(static sp => sp.GetRequiredService<UsageSpend>())
@@ -284,9 +285,16 @@ internal static partial class LauncherServiceCollectionExtensions
     private static Dictionary<string, IUsageReader> UsageReaders(Func<string, string?> environment, SindriSettings settings)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var claude = LauncherStartup.NonEmpty(environment("CLAUDE_CONFIG_DIR")) ?? Path.Combine(home, ".claude");
-        IUsageReader[] readers = [new ClaudeCodeUsage(Path.Combine(claude, "projects"), [$"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/projects"], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))), new CodexUsage(CodexSessionRoots(environment, settings)[0], [CodexSessionRoots(environment, settings)[1]]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
+        var claude = ClaudeProjectRoots(environment, settings);
+        IUsageReader[] readers = [new ClaudeCodeUsage(claude[0], [claude[1]], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))), new CodexUsage(CodexSessionRoots(environment, settings)[0], [CodexSessionRoots(environment, settings)[1]]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
         return readers.ToDictionary(static r => r.Name, StringComparer.Ordinal);
+    }
+
+    /// <summary>The Claude Code transcript folders: the owner's, then the separate agent home's.</summary>
+    private static string[] ClaudeProjectRoots(Func<string, string?> environment, SindriSettings settings)
+    {
+        var owner = LauncherStartup.NonEmpty(environment("CLAUDE_CONFIG_DIR")) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+        return [Path.Combine(owner, "projects"), $"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/projects"];
     }
 
     private static WarpViewerOptions WarpOptions(Func<string, string?> environment)

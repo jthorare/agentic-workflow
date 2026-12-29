@@ -39,7 +39,7 @@ public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandbox
     /// <param name="sessions">The observed sessions the rows were made from.</param>
     /// <returns>The rows, in their order.</returns>
     public IReadOnlyList<SessionRow> WithOneOffLimits(IReadOnlyList<SessionRow> rows, IReadOnlyList<ObservedSession> sessions) =>
-        claude is null && sessions.Count == 0 ? rows : throw new NotSupportedException("one-off limits are not read yet");
+        OneOffLimits.Add(rows, sessions, claude, codex);
 
     // why: a session at work has started a turn since any limit, and its records are not worth reading
     private Dictionary<LaunchId, LaunchSessionNote> CodexNotes(IReadOnlyList<SessionRow> rows)
