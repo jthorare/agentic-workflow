@@ -92,8 +92,18 @@ public sealed class MateStartReportTests : IDisposable
         using var settings = JsonDocument.Parse(await File.ReadAllTextAsync(arguments[1], TestContext.Current.CancellationToken));
         var command = settings.RootElement.GetProperty("hooks").GetProperty(hook)[0].GetProperty("hooks")[0].GetProperty("command").GetString();
         using var shell = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/bin/sh", ["-c", command!]) { RedirectStandardInput = true, UseShellExecute = false })!;
-        await shell.StandardInput.WriteAsync(input);
-        shell.StandardInput.Close();
+        try
+        {
+            await using var stdin = shell.StandardInput;
+            if (input.Length > 0)
+            {
+                await stdin.WriteAsync(input.AsMemory(), TestContext.Current.CancellationToken);
+            }
+        }
+        catch (IOException)
+        {
+            // a hook that ignores stdin may exit before it reads
+        }
         await shell.WaitForExitAsync(TestContext.Current.CancellationToken);
         Assert.Equal(0, shell.ExitCode);
     }
