@@ -47,6 +47,8 @@ internal static class CardLabels
     internal const string CopyLink = "Copy link";
     internal const string OnlyOnComputer = "This only opens on the computer, not on this phone.";
 
+    internal const string StillMoving = "A card is still moving. Tap again in a moment.";
+
     internal const string Gone = "This card left the column. Pick another from the list.";
 
     // why: without brackets, as the columns beside it; the desktop keeps its own words

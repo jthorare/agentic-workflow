@@ -260,40 +260,4 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
             card.ShowWaiting(_doors.NeedsYou.Find(says.Run, says.Decisions));
         }
     }
-
-    private Task Pick(string board)
-    {
-        (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
-        Panes.Forget();
-        return Load();
-    }
-
-    private void Turn(string column)
-    {
-        (_column, _radar, Gone) = (column, false, CardLabels.Gone);
-        Panes.Forget();
-        Show();
-    }
-
-    private async Task Move(PhoneBoardCard shown, string column)
-    {
-        if (_moving || shown.Facts.Stored is not { } card)
-        {
-            return;
-        }
-
-        _moving = true;
-        Refused.Text = null;
-        try
-        {
-            var moved = await _api.MoveBoardCard(_address(), card.Id, column, card.Version, CancellationToken.None).ConfigureAwait(true);
-            Refused.Text = moved.IsError ? moved.Error.Message : null;
-            Gone = moved.IsError ? GoneNow : CardLabels.Moved(column);
-            await Load().ConfigureAwait(true);
-        }
-        finally
-        {
-            _moving = false;
-        }
-    }
 }
