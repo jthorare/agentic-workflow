@@ -57,6 +57,8 @@ internal partial interface ISindriApi
     /// <param name="send">The finding.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Where the task went (a half-done send says so in the answer), or SND-UI-002/003.</returns>
+    public Task<Result<ReviewRerunSent>> RerunReviewChecks(Uri api, string repo, int number, ReviewRerunSend send, CancellationToken cancellationToken);
+
     public Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/action (#5525 R3): runs a custom shell action on one PR; Sindri quotes the PR's values into the script. For a person or an agent session.</summary>

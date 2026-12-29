@@ -242,6 +242,32 @@ internal sealed partial class FakeSindriApi
     /// <summary>What a post answers.</summary>
     public RouteAnswer ReviewFindingAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"already":false}""");
 
+    /// <summary>The "run failed checks again" presses, in order.</summary>
+    public IReadOnlyList<ReviewRerunSend> RerunSends
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _rerunSends];
+            }
+        }
+    }
+
+    private readonly List<ReviewRerunSend> _rerunSends = [];
+
+    public RouteAnswer ReviewRerunAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"rerun":1}""");
+
+    public Task<Result<ReviewRerunSent>> RerunReviewChecks(Uri api, string repo, int number, ReviewRerunSend send, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _rerunSends.Add(send);
+        }
+
+        return Task.FromResult(Answer<ReviewRerunSent>(api, ReviewRoutes.RerunChecks(repo, number), ReviewRerunAnswer));
+    }
+
     public async Task<Result<ReviewFindingPosted>> PostReviewFinding(Uri api, string repo, int number, ReviewFindingSend send, CancellationToken cancellationToken)
     {
         lock (_gate)

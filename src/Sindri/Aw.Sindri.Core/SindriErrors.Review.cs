@@ -25,6 +25,9 @@ public static partial class SindriErrors
     /// <summary>SND-REVIEW-010: a finding wasn't posted on its line.</summary>
     public static readonly ErrorDefinition ReviewCommentNotPosted = new("SND-REVIEW-010", ErrorKind.Conflict, "The comment wasn't posted");
 
+    /// <summary>SND-REVIEW-011: the forge refused to run failed checks again.</summary>
+    public static readonly ErrorDefinition ReviewChecksNotRerun = new("SND-REVIEW-011", ErrorKind.Conflict, "The checks weren't run again");
+
     /// <summary>SND-REVIEW-007: a review route before 'review.login' is set.</summary>
     public static readonly ErrorDefinition ReviewNoLogin = new("SND-REVIEW-007", ErrorKind.Conflict, "Set your GitHub login on the Reviews tab first.");
 

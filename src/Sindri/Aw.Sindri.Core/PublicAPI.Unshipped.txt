@@ -10639,7 +10639,7 @@ Aw.Sindri.Core.Forge.IPullRequests.Find(Aw.Sindri.Core.Forge.FindPull! query, Sy
 Aw.Sindri.Core.Forge.IPullRequests.Get(string! link, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullView!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Open(Aw.Sindri.Core.Forge.OpenPull! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.OpenedPull!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Push(Aw.Sindri.Core.Forge.PullPush! push, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullPushOutcome>!>
-Aw.Sindri.Core.Forge.IPullRequests.RerunChecks(string! link, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
+Aw.Sindri.Core.Forge.IPullRequests.RerunChecks(string! link, string! sha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Forge.PullRerun!>!>
 Aw.Sindri.Core.Forge.IPullRequests.Update(string! link, string? title, string? body, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 static readonly Aw.Sindri.Core.SindriErrors.NoForge -> Aw.Kernel.ErrorDefinition!
 static readonly Aw.Sindri.Core.SindriErrors.ForgeRefused -> Aw.Kernel.ErrorDefinition!
@@ -34107,3 +34107,31 @@ Aw.Sindri.Core.Sessions.ChatAgents
 static Aw.Sindri.Core.Sessions.ChatAgents.HasChat(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Sessions.IProcessTable! processes) -> bool
 static Aw.Sindri.Core.Sessions.ChatAgents.Doing(Aw.Sindri.Core.Sessions.SessionState state) -> string!
 static Aw.Sindri.Core.Sessions.ChatAgents.OpensHelp(Aw.Sindri.Core.Sessions.SessionRef session, string! text) -> bool
+Aw.Sindri.Core.Forge.PullRerun
+Aw.Sindri.Core.Forge.PullRerun.<Clone>$() -> Aw.Sindri.Core.Forge.PullRerun!
+Aw.Sindri.Core.Forge.PullRerun.Taken.get -> int
+Aw.Sindri.Core.Forge.PullRerun.Taken.init -> void
+Aw.Sindri.Core.Forge.PullRerun.Refused.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullRefusedCheck!>!
+Aw.Sindri.Core.Forge.PullRerun.Refused.init -> void
+Aw.Sindri.Core.Forge.PullRerun.Deconstruct(out int Taken, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullRefusedCheck!>! Refused) -> void
+Aw.Sindri.Core.Forge.PullRerun.Equals(Aw.Sindri.Core.Forge.PullRerun? other) -> bool
+Aw.Sindri.Core.Forge.PullRerun.PullRerun(int Taken, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullRefusedCheck!>! Refused) -> void
+override Aw.Sindri.Core.Forge.PullRerun.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.PullRerun.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.PullRerun.ToString() -> string!
+static Aw.Sindri.Core.Forge.PullRerun.operator !=(Aw.Sindri.Core.Forge.PullRerun? left, Aw.Sindri.Core.Forge.PullRerun? right) -> bool
+static Aw.Sindri.Core.Forge.PullRerun.operator ==(Aw.Sindri.Core.Forge.PullRerun? left, Aw.Sindri.Core.Forge.PullRerun? right) -> bool
+Aw.Sindri.Core.Forge.PullRefusedCheck
+Aw.Sindri.Core.Forge.PullRefusedCheck.<Clone>$() -> Aw.Sindri.Core.Forge.PullRefusedCheck!
+Aw.Sindri.Core.Forge.PullRefusedCheck.Name.get -> string!
+Aw.Sindri.Core.Forge.PullRefusedCheck.Name.init -> void
+Aw.Sindri.Core.Forge.PullRefusedCheck.Why.get -> string!
+Aw.Sindri.Core.Forge.PullRefusedCheck.Why.init -> void
+Aw.Sindri.Core.Forge.PullRefusedCheck.Deconstruct(out string! Name, out string! Why) -> void
+Aw.Sindri.Core.Forge.PullRefusedCheck.Equals(Aw.Sindri.Core.Forge.PullRefusedCheck? other) -> bool
+Aw.Sindri.Core.Forge.PullRefusedCheck.PullRefusedCheck(string! Name, string! Why) -> void
+override Aw.Sindri.Core.Forge.PullRefusedCheck.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Forge.PullRefusedCheck.GetHashCode() -> int
+override Aw.Sindri.Core.Forge.PullRefusedCheck.ToString() -> string!
+static Aw.Sindri.Core.Forge.PullRefusedCheck.operator !=(Aw.Sindri.Core.Forge.PullRefusedCheck? left, Aw.Sindri.Core.Forge.PullRefusedCheck? right) -> bool
+static Aw.Sindri.Core.Forge.PullRefusedCheck.operator ==(Aw.Sindri.Core.Forge.PullRefusedCheck? left, Aw.Sindri.Core.Forge.PullRefusedCheck? right) -> bool

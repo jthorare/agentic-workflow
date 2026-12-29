@@ -172,7 +172,7 @@ public abstract partial class ForgeContract : ForgeObserveContract
 
         Expect.That(failing.State == ChecksState.Failing && failing.Failing.Contains("build", StringComparer.Ordinal) && failing.Sha == Sha('a'), "the failing check shows with its commit");
         Expect.That(excerpt.Lines.Length <= ForgeLimits.LogExcerptCharacters && excerpt.Lines.EndsWith("TAIL", StringComparison.Ordinal), "the log is the capped tail");
-        Expect.That(stale == 0 && rerun == 1, "only the failed checks of that commit are re-run");
+        Expect.That(stale.Taken == 0 && rerun.Taken == 1, "only the failed checks of that commit are re-run");
         Expect.That(after.State == ChecksState.Pending && after.Failing.Count == 0, "re-run checks are pending");
     }
 

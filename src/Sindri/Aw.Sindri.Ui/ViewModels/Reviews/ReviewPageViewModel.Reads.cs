@@ -140,6 +140,7 @@ internal sealed partial class ReviewPageViewModel
         (ApproveEnabled, RequestChangesEnabled) = (false, false);
         FixTarget = null;
         Hold(held: true);
+        OnChanged(nameof(CanRerun));
     }
 
     // The refusals that say this PR isn't the viewer's to see any more.

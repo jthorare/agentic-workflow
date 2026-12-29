@@ -141,6 +141,7 @@ internal static partial class Labels
         ["CancelWorkflowRun"] = "Cancel workflow run",
         ["ArmWorkflowTimer"] = "Arm an agent timer",
         ["RerunWorkflowRun"] = "Re-run workflow run from a step",
+        ["RerunReviewChecks"] = "Run failed checks again",
         ["MarkWorkflowRunSeen"] = "Mark run seen",
         ["ConnectMessages"] = "Connect Slack messages",
         ["MarkAllRead:read"] = "Mark all read",

@@ -41,7 +41,7 @@ public interface IPullRequests
     /// <param name="sha">The commit whose failed checks run again.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>How many checks were asked to run again, or the error.</returns>
-    public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken);
+    public ValueTask<Result<PullRerun>> RerunChecks(string link, string sha, CancellationToken cancellationToken);
 
     /// <summary>Reads the newest commits of a branch of the pull request's repository with their checks.</summary>
     /// <param name="link">The pull request's link, which names the repository.</param>

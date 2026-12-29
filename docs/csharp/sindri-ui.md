@@ -1081,6 +1081,15 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 
 **Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.
 
+### Reviews: run failed checks again (#2980)
+
+A pull request with a failed check has the button **Run failed checks again**. It posts `POST /sindri/reviews/{owner}/{repo}/{number}/rerun-checks` with the head commit on the page. Only a press in the app runs it: an agent session, a service, a paired phone and a terminal are refused (`SND-AUTH-*`), because a run costs CI minutes.
+
+- A newer commit than the one on the page starts nothing (`SND-REVIEW-011`: press Reload).
+- Two presses, or a press after a lost answer, ask GitHub once: the answer is kept for 60 seconds. A refusal is not kept.
+- When GitHub takes only some of the checks, the page names the others and why.
+- The page then reads the pull request again after 3, 10, 30 and 60 seconds until the new run shows.
+
 ### The Workshop: a local app's page inside Sindri (#7046)
 
 The palette and System's Workshop link open the page. You type an address, and the app's page shows under it.

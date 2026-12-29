@@ -118,7 +118,7 @@ A tool's name is written without the `clawban_` in front.
 | 93 | Read a diff, and tick files as viewed | Clawban: `rust/apps/mac/src/screens/pr_review/files.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui/ViewModels/Reviews/ReviewDiffFileViewModel.cs:60` |
 | 94 | Comment on lines, approve, ask for changes | Opens GitHub today. Clawban: `rust/apps/mac/src/screens/pr_review/act.rs` at `aba9edb` | planned W17 |  |
 | 95 | Reply to a review thread and resolve it | Clawban: `rust/apps/mac/src/screens/pr_review/threads.rs` at `aba9edb` | missing #2980 |  |
-| 96 | Run failed checks again | The server call exists and has no button. Clawban: `rust/crates/clawban-integrations/src/github/review/writing.rs` at `aba9edb` | planned W17 |  |
+| 96 | Run failed checks again | A button on the page, for a person's press only; GitHub's refusal of a check shows with its words. Clawban: `rust/crates/clawban-integrations/src/github/review/writing.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Features/RerunReviewChecks/RerunReviewChecksService.cs:18` |
 | 97 | Merge from the page, by method | Clawban: `rust/apps/mac/src/screens/pr_review/bar.rs` at `aba9edb` | planned W11 |  |
 | 98 | Merge past the rules as an admin | Clawban: `rust/apps/mac/src/screens/pr_review/bar.rs` at `aba9edb` | missing #2980 |  |
 | 99 | Buttons of my own on the review page | Clawban: `rust/apps/mac/src/screens/pr_review/bar.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui/Views/Reviews/ReviewPageView.axaml:279` |

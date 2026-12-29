@@ -25,7 +25,7 @@
 | `FindPull`, `OpenPull`, `UpdatePull`, `Retarget` | Open, find (by head branch, author and marker), edit and re-point a pull request |
 | `Merge` | `Merged`, `Blocked` (with the forge's reason) or `HeadMoved` when the head is not the expected sha |
 | `ListOpenHeads` | A repository's open pull requests with their head branch, head repository, draft flag and opening time, so a caller with many branches asks once. The GitHub adapter reads 100 a page and 20 pages at most, and says nothing when more are left |
-| `RerunChecks`, `DefaultBranch` | Re-run failed checks of a commit; a repository's default branch |
+| `RerunChecks`, `DefaultBranch` | Re-run failed checks of a commit: the answer says how many it took and names each one the forge refused, with its words; all refused is an error. A repository's default branch |
 
 `IForgeSeed` (file adapter and `FakeForge` only) seeds a world for tests and proofs: threads, check states and out-of-band head moves.
 

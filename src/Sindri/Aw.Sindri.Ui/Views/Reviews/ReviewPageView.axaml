@@ -112,6 +112,16 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
+      <!-- Failed checks of this head (issue 2980): one press asks GitHub to run them again. -->
+      <WrapPanel x:Name="ReviewRerunRow" IsVisible="{Binding ShowsRerun}">
+        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,8,4" IsVisible="{Binding ShowsRerunButton}">
+          <icons:StateIcon Glyph="Down" VerticalAlignment="Center" />
+          <TextBlock x:Name="ReviewRerunSummary" Classes="caption" VerticalAlignment="Center" Text="{Binding RerunSummary}" />
+        </StackPanel>
+        <Button x:Name="ReviewRerun" Click="OnRerunChecks" Margin="0,0,8,4" IsVisible="{Binding ShowsRerunButton}" IsEnabled="{Binding CanRerun}" Content="Run failed checks again" AutomationProperties.Name="Run failed checks again" />
+        <TextBlock x:Name="ReviewRerunNote" Classes="caption muted" VerticalAlignment="Center" Text="{Binding RerunNote}" TextWrapping="Wrap" />
+      </WrapPanel>
+
       <Grid x:Name="ReviewBody">
         <StackPanel x:Name="ReviewPanelColumn" Spacing="{StaticResource Space.SM}" HorizontalAlignment="Stretch">
           <Border x:Name="ReviewGuidePanel" IsVisible="{Binding HasGuide}" BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="6" Margin="0,0,0,8" Padding="12,8">
