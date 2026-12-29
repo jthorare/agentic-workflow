@@ -121,7 +121,7 @@ public sealed class BoardCardNotesTests : IDisposable
     public Task Only_https_addresses_in_the_notes_have_a_button() => OnUi(async () =>
     {
         // why: the second address stands past the start, and the chat offers such a one too
-        Card("See http://plain.example and https://example.com/runbook\\n" + _long + " https://docs.example.org/x");
+        Card("See http://plain.example, https://localhost:5173/ and https://example.com/runbook\\n" + _long + " https://docs.example.org/x");
 
         var window = await Open();
 
