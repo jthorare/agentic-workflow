@@ -78,6 +78,8 @@ The phone then shows these steps under **Connecting…**: `Reaching studio-mac.l
 3. On the computer, Sindri writes a notice with the phone's name and the command that removes it. A Mac also shows a banner when `terminal-notifier` is installed.
 4. `sindri remote status` lists the phone under its paired devices.
 
+Next: [Use your phone](use-your-phone.md).
+
 ## What the form says
 
 | The phone says | Do this |
