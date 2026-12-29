@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Board;
@@ -163,7 +162,14 @@ internal sealed partial class CardTalk
 
         if (text is not null || Is(Note, CardLabels.ReleaseNoAnswer))
         {
-            Note = note;
+            if (ReleaseTap.Said is null)
+            {
+                Note = note;
+            }
+            else
+            {
+                SayAt(ReleaseTap, note);
+            }
         }
     }
 
@@ -174,22 +180,6 @@ internal sealed partial class CardTalk
         return all.Select((line, at) => all.Count(l => Is(l.Text ?? string.Empty, line.Text ?? string.Empty)) is > 1
             ? line with { Number = all.Take(at + 1).Count(l => Is(l.Text ?? string.Empty, line.Text ?? string.Empty)) }
             : line);
-    }
-
-    // why: a row that stays is not drawn again, so VoiceOver reads each sentence once
-    private void Draw()
-    {
-        var now = _clock.GetUtcNow();
-        _ = _answered.RemoveAll(a => a.Until <= now && !StaysListed(a.Entry.ReplyId));
-        var before = _waiting.Count;
-        var listed = Listed.ToList();
-        _waiting.Follow(
-            [.. Numbered(listed.Select(Line))],
-            static l => string.Create(CultureInfo.InvariantCulture, $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}\n{l.Since}\n{l.Number}"));
-        if (_waiting.Count != before)
-        {
-            OnChanged(nameof(Waiting));
-        }
     }
 
     // What was typed since is another reply, and stays.
@@ -207,20 +197,21 @@ internal sealed partial class CardTalk
             return;
         }
 
-        var freed = await Saying(CardLabels.Releasing, () => _api.ReleaseCardReply(_address(), _card, new CardReplyReleaseBody(reply), CancellationToken.None)).ConfigureAwait(true);
+        var freed = await Saying(ReleaseTap, CardLabels.Releasing, () => _api.ReleaseCardReply(_address(), _card, new CardReplyReleaseBody(reply), CancellationToken.None)).ConfigureAwait(true);
         Ask(reply: null);
         if (freed.IsError)
         {
-            Note = IsLost(freed.Error) ? CardLabels.ReleaseNoAnswer : CardLabels.NotReleased(BoardText.Clean(freed.Error.Message));
+            SayAt(ReleaseTap, IsLost(freed.Error) ? CardLabels.ReleaseNoAnswer : CardLabels.NotReleased(BoardText.Clean(freed.Error.Message)));
         }
         else
         {
+            SayAt(ReleaseTap, CardLabels.Released);   // why: first, so that no second line says it
             Freed(reply, CardLabels.Released);
             Forget(reply);
             NoDoubt(reply);
-            Note = CardLabels.Released;
         }
 
         await Read().ConfigureAwait(true);
+        ReleaseTap.Show();   // why: the read can move the line
     }
 }

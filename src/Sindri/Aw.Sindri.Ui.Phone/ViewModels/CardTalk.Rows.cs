@@ -21,7 +21,8 @@ internal sealed partial class CardTalk
         var seated = Seat.Waiting.FirstOrDefault(w => Is(w.RequestId, waiting.ReplyId));
         var note = BoardText.Clean(seated?.Note) is { Length: > 0 } why ? why : BoardText.Clean(waiting.Note);
         return new(waiting.ReplyId, CardLabels.Waits(note), TextOf(waiting), SenderOf(waiting.From), IsPhone(waiting.From) || Is(waiting.From, "owner"),
-            new PhoneCommand(() => TakeBack(waiting.ReplyId)), SinceOf(seated?.At));
+            new PhoneCommand(() => TakeBack(waiting.ReplyId)), SinceOf(seated?.At))
+        { Tap = Mark(waiting.ReplyId) };
     }
 
     // why: a Sindri that lost the time writes the start of 1970

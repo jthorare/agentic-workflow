@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -17,7 +18,7 @@ internal static partial class PhoneFixtures
         ["6a-card-reply-releasing"] = Releasing,
         ["6h-boards-card-moving"] = Moving,
         ["6i-card-reply-taking-back"] = static () => Picked(
-            new Sample(Replies: PhoneCardFixtures.WaitingOthers, Slow: "/sindri/agents/wake/cancel"), "card_1", PhoneCardFixtures.TakeBackFirst),
+            new Sample(Replies: PhoneCardFixtures.WaitingOthers, Slow: "/sindri/agents/wake/cancel"), "card_1", then: null),
         ["6t-card-reply-cut"] = static () => Make("6c-card"),
         ["7j-needs-you-sending"] = Sending,
         ["9x-start-cut-text"] = static () => Make("9-start"),
@@ -25,11 +26,23 @@ internal static partial class PhoneFixtures
         ["12n-session-cut-text"] = static () => Make("12-session-chat"),
     };
 
-    /// <summary>What a page needs from its view once that shows: a full box gets one more letter, which it cuts and says so.</summary>
+    /// <summary>What a page needs from its view once that shows: a button is tapped, or a full box gets one more letter, which it cuts and says so.</summary>
     /// <param name="name">The page's name.</param>
     /// <param name="view">The view that shows it.</param>
     internal static void Act(string name, Control view)
     {
+        var tapped = name switch
+        {
+            "6a-card-reply-releasing" => "Yes, release",
+            "6i-card-reply-taking-back" => "Take back",
+            _ => null,
+        };
+        if (tapped is not null)
+        {
+            Tap(view, tapped);
+            return;
+        }
+
         var (box, most) = name switch
         {
             "6t-card-reply-cut" => ("Reply", 4000),
@@ -48,6 +61,16 @@ internal static partial class PhoneFixtures
         full.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = "y" });
     }
 
+    // why: the line stands where the finger is, so the button has to be on the screen first, as it is for a finger
+    private static void Tap(Control view, string says)
+    {
+        var button = view.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && string.Equals(b.Content as string, says, StringComparison.Ordinal));
+        button.BringIntoView();
+        view.UpdateLayout();
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        button.Command!.Execute(button.CommandParameter);
+    }
+
     private static FailureViewModel StepsCopied()
     {
         var page = Failure(LinkFailure.SindriNotInstalled);
@@ -58,11 +81,7 @@ internal static partial class PhoneFixtures
     private static HomeViewModel Releasing() => Picked(
         new Sample(Replies: PhoneCardFixtures.Uncertain, Slow: "/sindri/boards/cards/card_1/reply/release"),
         "card_1",
-        static talk =>
-        {
-            talk.AskRelease.Execute(parameter: null);
-            talk.Release.Execute(parameter: null);
-        });
+        static talk => talk.AskRelease.Execute(parameter: null));
 
     private static HomeViewModel Moving()
     {

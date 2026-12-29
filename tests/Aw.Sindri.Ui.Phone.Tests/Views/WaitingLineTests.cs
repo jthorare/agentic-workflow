@@ -20,18 +20,18 @@ public sealed class WaitingLineTests
     // docked under the board's page, so it shows without a scroll at every size
     private const string Docked = "6h-boards-card-moving";
 
-    // each page's line, the box where a person types to bring it, and the button whose tap brought it
-    private static readonly Dictionary<string, (string Words, string? Box, string? Tapped)> _pages = new(StringComparer.Ordinal)
+    // each page's line, the box where a person types to bring it, and whether a tap on a button brought it
+    private static readonly Dictionary<string, (string Words, string? Box, bool Tapped)> _pages = new(StringComparer.Ordinal)
     {
-        ["5b-install-steps-copied"] = (PhoneLabels.Copied, null, null),
-        ["6a-card-reply-releasing"] = (CardLabels.Releasing, null, "Yes, release"),
-        [Docked] = (CardLabels.Moving, null, null),
-        ["6i-card-reply-taking-back"] = (CardLabels.TakingBack, null, "Take back"),
-        ["6t-card-reply-cut"] = ("The text was cut at 4,000 characters.", "Reply", null),
-        ["7j-needs-you-sending"] = (PhoneLabels.SendingAnswer, null, null),
-        ["9x-start-cut-text"] = ("The text was cut at 8,000 characters.", "PromptBox", null),
-        ["10e-usage-stopped-home-waits"] = ("Retry the order export: Codex stopped at its usage limit", null, null),
-        ["12n-session-cut-text"] = ("The text was cut at 4,000 characters.", "Message", null),
+        ["5b-install-steps-copied"] = (PhoneLabels.Copied, null, false),
+        ["6a-card-reply-releasing"] = (CardLabels.Releasing, null, true),
+        [Docked] = (CardLabels.Moving, null, false),
+        ["6i-card-reply-taking-back"] = (CardLabels.TakingBack, null, true),
+        ["6t-card-reply-cut"] = ("The text was cut at 4,000 characters.", "Reply", false),
+        ["7j-needs-you-sending"] = (PhoneLabels.SendingAnswer, null, false),
+        ["9x-start-cut-text"] = ("The text was cut at 8,000 characters.", "PromptBox", false),
+        ["10e-usage-stopped-home-waits"] = ("Retry the order export: Codex stopped at its usage limit", null, false),
+        ["12n-session-cut-text"] = ("The text was cut at 4,000 characters.", "Message", false),
     };
 
     public static MatrixTheoryData<string, bool, bool> Pages => new(_pages.Keys, [false, true], [false, true]);
@@ -65,12 +65,8 @@ public sealed class WaitingLineTests
         var line = window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.Ordinal));
         Assert.NotNull(line);
 
-        // why: at normal text the line shows where the person stands after the tap. At the largest they scroll to it, unless it is docked, or the app has to bring it up over the keyboard.
-        if (!largest && tapped is not null)
-        {
-            window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && string.Equals(b.Content as string, tapped, StringComparison.Ordinal)).BringIntoView();
-        }
-        else if (largest && box is null && !string.Equals(name, Docked, StringComparison.Ordinal))
+        // why: after a tap the line shows where the person stands. At the largest text they scroll to the others, unless it is docked, or the app has to bring it up over the keyboard.
+        if (largest && !tapped && box is null && !string.Equals(name, Docked, StringComparison.Ordinal))
         {
             line.BringIntoView();
         }
