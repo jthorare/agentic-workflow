@@ -7,12 +7,13 @@ public static class UnavailableReasons
 {
     /// <summary>The fixed text of <paramref name="reason"/>.</summary>
     /// <param name="reason">The reason.</param>
-    /// <returns>'unsupported-platform', 'proc-unreadable' or 'disabled'.</returns>
+    /// <returns>'unsupported-platform', 'proc-unreadable', 'disabled' or 'the agent list is not read yet'.</returns>
     public static string Text(UnavailableReason reason) => reason switch
     {
         UnavailableReason.UnsupportedPlatform => "unsupported-platform",
         UnavailableReason.ProcUnreadable => "proc-unreadable",
         UnavailableReason.Disabled => "disabled",
+        UnavailableReason.NotReadYet => "the agent list is not read yet",
         _ => throw new ArgumentOutOfRangeException(nameof(reason)),
     };
 

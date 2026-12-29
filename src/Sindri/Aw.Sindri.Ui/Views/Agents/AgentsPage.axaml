@@ -96,7 +96,7 @@
         <Border x:Name="AgentsReadingName" Margin="24,8" IsVisible="{Binding IsReading}" AutomationProperties.Name="{Binding ReadingText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="caption quiet" Text="{Binding ReadingText}" AutomationProperties.AccessibilityView="Raw" />
         </Border>
-        <StackPanel x:Name="AgentsSkeleton" IsVisible="{Binding IsReading}" AutomationProperties.AccessibilityView="Raw">
+        <StackPanel x:Name="AgentsSkeleton" IsVisible="{Binding ShowsSkeleton}" AutomationProperties.AccessibilityView="Raw">
           <Grid Classes="skrow" ColumnDefinitions="150,2*,1.2*,56" Margin="24,0"><Border Classes="skeleton" Width="90" /><Border Grid.Column="1" Classes="skeleton" Width="240" /><Border Grid.Column="2" Classes="skeleton" Width="120" /><Border Grid.Column="3" Classes="skeleton" Width="32" /></Grid>
           <Grid Classes="skrow" ColumnDefinitions="150,2*,1.2*,56" Margin="24,0"><Border Classes="skeleton" Width="90" /><Border Grid.Column="1" Classes="skeleton" Width="200" /><Border Grid.Column="2" Classes="skeleton" Width="150" /><Border Grid.Column="3" Classes="skeleton" Width="32" /></Grid>
           <Grid Classes="skrow" ColumnDefinitions="150,2*,1.2*,56" Margin="24,0"><Border Classes="skeleton" Width="90" /><Border Grid.Column="1" Classes="skeleton" Width="260" /><Border Grid.Column="2" Classes="skeleton" Width="100" /><Border Grid.Column="3" Classes="skeleton" Width="32" /></Grid>

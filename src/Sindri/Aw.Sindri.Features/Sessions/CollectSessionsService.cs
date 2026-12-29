@@ -129,15 +129,27 @@ internal sealed partial class CollectSessionsService(SessionDiscovery discovery,
         [.. sessions.Select(s => unknown.Contains((s.Pid, s.StartTicks)) ? s with { State = SessionState.Unknown, Source = StateSource.None, Reason = null, Tool = null, Estimated = false } : s)];
 
     /// <summary>The overrun row; from the third overrun in a row it says how old the kept list is, since nothing else shows its age (#4244).</summary>
-    private SessionProblem OverrunRow(DateTimeOffset now) =>
-        memory.OverrunsInARow < SessionProblems.StaleAfter ? SessionProblems.Overrun : SessionProblems.Stale(memory.OverrunsInARow, now - memory.ListedAt);
+    private SessionProblem OverrunRow(DateTimeOffset now)
+    {
+        var row = memory.OverrunsInARow < SessionProblems.StaleAfter ? SessionProblems.Overrun : SessionProblems.Stale(memory.OverrunsInARow, now - memory.ListedAt);
+
+        // why: with no list yet nothing has been seen, and the row's source is how a terminal knows that a session it can't find may still run
+        return memory.ListedAt is null ? row with { Source = "processes" } : row;
+    }
 
     private void KeepPrevious(List<SessionProblem> problems, DateTimeOffset now)
     {
         var last = snapshot.Current;
-        Publish(last?.Sessions ?? [], last?.RecentlyEnded ?? [], problems, last?.ObservedAt ?? now);
+        // why: before the first good pass there is no list to keep, and an empty one would read as "nothing runs"
+        var none = memory.ListedAt is null ? UnavailableReasons.ToError(UnavailableReason.NotReadYet) : null;
+        Publish(last?.Sessions ?? [], last?.RecentlyEnded ?? [], problems, last?.ObservedAt ?? now, none);
     }
 
-    private void Publish(IReadOnlyList<ObservedSession> sessions, IReadOnlyList<EndedSession> ended, IReadOnlyList<SessionProblem> problems, DateTimeOffset at) =>
-        snapshot.Publish(new SessionSnapshot(sessions, ended, [.. discovery.StaticProblems(), .. problems], at) { History = memory.History });
+    private void Publish(IReadOnlyList<ObservedSession> sessions, IReadOnlyList<EndedSession> ended, IReadOnlyList<SessionProblem> problems, DateTimeOffset at, Error? none = null)
+    {
+        // why: with no list, the first row names the fault, and that is the scan's, not one that every pass carries
+        var fixedRows = discovery.StaticProblems();
+        List<SessionProblem> rows = none is null ? [.. fixedRows, .. problems] : [.. problems, .. fixedRows];
+        snapshot.Publish(new SessionSnapshot(sessions, ended, rows, at) { History = memory.History, NoListYet = none });
+    }
 }
