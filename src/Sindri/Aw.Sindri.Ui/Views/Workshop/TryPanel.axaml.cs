@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -26,9 +27,22 @@ internal sealed partial class TryPanel : UserControl
         _followed?.PropertyChanged -= OnChanged;
         _followed = Trying;
         _followed?.PropertyChanged += OnChanged;
+        _focused = TryStage.None;
+        FocusOnce();
     }
 
-    private void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _focused = TryStage.None;   // the page was built after the state was set, or shows again
+        FocusOnce();
+    }
+
+    private void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => FocusOnce();
+
+    // one move of the keyboard for each new state, never while the same one is redrawn
+    private void FocusOnce()
     {
         if (_followed is { } trying && trying.Stage != _focused)
         {
