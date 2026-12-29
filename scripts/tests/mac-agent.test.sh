@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
 command -v tmux >/dev/null || { echo "SUITE SKIPPED: tmux not installed"; exit 0; }
-unset TMUX AW_MACBOX_AGENT
+unset TMUX AW_MACBOX_AGENT AW_MACBOX_HOME
 WAIT=""; LOOP=""
 tm() { tmux -S "$A/tmux.sock" "$@" 2>/dev/null; }
 box() { mac_run "$MAC_BASH" "$B/bin/macbox.sh" "$@"; }
@@ -61,6 +61,64 @@ not_scrolling() { [ "$(tm display-message -p -t agent '#{pane_in_mode}')" != 1 ]
 has_sent() { [ "$(sent)" != 0 ]; }
 red_run() { mkdir -p "$B/runs/$1"; echo fail >"$B/runs/$1/verdict"; }
 
+# A loaded Mac: the pane takes long to become Claude. A stand-in tmux holds the pane's command until the test makes a file, or ends it.
+part_slowstart() {
+echo "== a slow start"
+local real first
+real=$(command -v tmux)
+mac_stub tmux <<S
+a=("\$@"); n=\$((\${#a[@]} - 1))
+case " \$* " in *" new-session "*) [ ! -f "$C/die" ] || a[n]="exit 1"; [ ! -f "$C/hold" ] || a[n]="while [ ! -f '$C/go' ]; do sleep 0.2; done; \${a[n]}" ;; esac
+exec "$real" "\${a[@]}"
+S
+touch "$C/hold"
+# 600: the first start must not give up while a loaded computer runs the two commands below, which do not see the variable
+(mac_run env AW_MAC_START_WAIT=600 "$MAC_BASH" "$B/bin/macbox.sh" agent start; printf '%s\n' "$OUT"; exit "$CODE") >"$T/first" 2>&1 & first=$!
+until_ok tm has-session -t =agent
+box agent start; expect "a second start during the wait finds the first" 0 "already starting"
+tick; check "a tick during the wait restarts nothing" test ! -e "$A/restarts"
+box agent status; expect "status during a start" 0 "agent: starting"
+touch "$C/go"; CODE=0; wait "$first" || CODE=$?; OUT=$(cat "$T/first"); expect "the first one waits until Claude is up" 0 "started"
+wait_for_launch 1; check "one Claude" test "$(wc -l <"$C/args")" -eq 1
+check "the log says how long it took" grep -qE "agent: started, Claude was up after [0-9]+ s" "$B/events.log"
+box agent stop; rm "$C/go"
+mac_run env AW_MAC_START_WAIT=2 "$MAC_BASH" "$B/bin/macbox.sh" agent start; expect "past the limit start gives up and says so" 1 "not up after 2 s"
+echo "$(($(date +%s) + 100000)) 2" >"$A/start_by"; tick; check "a deadline further off than the wait is none: the clock jumped" test -e "$A/restarts"
+box agent stop
+# The pane writes its pid while a start or a tick is looking. The first read of the pid file, or the first question for the tmux
+# session, lets the held pane go and returns when the pid is there.
+local release="if [ -f '$C/race' ] && [ ! -f '$A/pid' ]; then rm '$C/race'; touch '$C/go'; for i in \$(seq 600); do [ -f '$A/pid' ] && break; sleep 0.1; done; /bin/cat '$A/pid' >'$C/came'; fi"
+mac_stub cat <<S
+if [ "\$*" = "$A/pid" ] && [ -f '$C/race' ]; then $release; exit 1; fi
+exec /bin/cat "\$@"
+S
+mac_stub tmux <<S
+a=("\$@"); n=\$((\${#a[@]} - 1))
+case " \$* " in *" new-session "*) [ ! -f "$C/hold" ] || a[n]="while [ ! -f '$C/go' ]; do sleep 0.2; done; \${a[n]}" ;; *" has-session "*) $release ;; esac
+exec "$real" "\${a[@]}"
+S
+for by in start tick; do
+  rm -f "$C/go" "$C/came" "$A/restarts"
+  mac_run env AW_MAC_START_WAIT=1 "$MAC_BASH" "$B/bin/macbox.sh" agent start; expect "$by race: a start that is still held" 1 "not up after 1 s"
+  echo "$(($(date +%s) + 500)) 600" >"$A/start_by"; touch "$C/race"
+  if [ $by = start ]; then box agent start; expect "a start as the pid arrives finds the start" 0 "already starting"; else tick; fi
+  check "$by race: the pane came up during it" test -s "$C/came"
+  check "$by race: and that Claude is left alone" test "$(cat "$A/pid" 2>/dev/null)" = "$(cat "$C/came")"
+  check "$by race: no restart" test ! -e "$A/restarts"
+  box agent stop
+done
+rm "$MAC/bin/cat" "$C/hold"; touch "$C/die"
+mac_stub tmux <<S
+a=("\$@"); n=\$((\${#a[@]} - 1))
+case " \$* " in *" new-session "*) [ ! -f "$C/die" ] || a[n]="exit 1" ;; esac
+exec "$real" "\${a[@]}"
+S
+box agent start; expect "a session that ended is said at once, not at the limit" 1 "ended before Claude was up"
+for bad in 0 abc -3 10000; do
+  mac_run env AW_MAC_START_WAIT="$bad" "$MAC_BASH" "$B/bin/macbox.sh" agent status; expect "a wait of '$bad' is said and 60 is used" 0 "AW_MAC_START_WAIT" "60"
+done
+}
+
 # Each part below gets a box, a stand-in Claude and a tmux server of its own, so the parts run side by side.
 # A part starts from a box that was just set up: it takes nothing from another part. MAC_AGENT_SERIAL=1 runs them one by one.
 run_part() {
@@ -69,7 +127,7 @@ run_part() {
   T="$(cd "$T" && pwd -P)" || exit 1
   mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox; A=$B/agent; C=$T/claude
   # shellcheck disable=SC2154
-  trap 'tm kill-server; for p in $WAIT $LOOP; do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
+  trap 'tm kill-server; for p in $(jobs -pr); do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
   mkdir -p "$C" "$T/work" "$H/.claude"; echo '{"mine":true}' >"$H/.claude/settings.json"
   mac_stub claude <<S
 exec python3 -I "$ROOT/scripts/tests/fake-claude.py" "$C" "\$@"
@@ -267,7 +325,7 @@ check "no restart after stop" test ! -e "$A/ticked"
 check "the tick released the lock" test ! -e "$A/lock"
 }
 
-PARTS="start turns limits supervisor usage crash"
+PARTS="start turns limits supervisor usage crash slowstart"
 LOGS="$(mktemp -d)" && [ -n "$LOGS" ] || exit 1
 # only children that still run: a pid that was waited for can be another process by now
 trap 'for p in $(jobs -pr); do kill "$p" 2>/dev/null; done; wait; find "$LOGS" -delete' EXIT
