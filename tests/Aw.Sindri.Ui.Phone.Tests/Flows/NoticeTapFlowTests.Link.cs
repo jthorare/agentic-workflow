@@ -113,6 +113,51 @@ public sealed partial class NoticeTapFlowTests
     });
 
     [Fact]
+    public void A_tap_after_a_new_name_shows_it_and_dials_nothing() => _rig.Run(async () =>
+    {
+        var note = await ConnectedThenRenamed();
+        var opens = _rig.Transport.Opens;
+
+        await _rig.App.Tapped(note);
+
+        var home = await OnNeedsYou();
+        Assert.Equal(("den mac", opens), (home.Name, _rig.Transport.Opens));
+    });
+
+    [Fact]
+    public void A_password_entered_after_a_new_name_and_a_lost_key_keeps_that_name() => _rig.Run(async () =>
+    {
+        var note = await ConnectedThenRenamed();
+        await _rig.App.Tapped(note);
+        _ = await OnNeedsYou();
+        _rig.Machine.AuthorizedKeys = string.Empty;
+        _rig.Transport.Drop();
+        var failure = await _rig.Until<FailureViewModel>(clock: true);
+
+        await failure.Buttons[0].Tap.Run();
+        var form = _rig.On<ComputerFormViewModel>();
+        _rig.TypePassword(form);
+        await form.Submit.Run();
+
+        Assert.Equal("den mac", Assert.Single(_rig.Store.Data.Computers).Computer.Name);
+    });
+
+    private async Task<string> ConnectedThenRenamed()
+    {
+        var note = await Install();
+        await _rig.Tap();
+        var home = await _rig.Until<HomeViewModel>();
+        await _rig.Until(() => home.IsLive);
+        await home.OpenComputers.Run();
+        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await _rig.Tap();
+        var form = _rig.On<ComputerFormViewModel>();
+        form.Name = "den mac";
+        await form.Submit.Run();
+        return note;
+    }
+
+    [Fact]
     public void Text_not_sent_to_one_computer_is_not_dropped_for_another() => _rig.Run(async () =>
     {
         _rig.Store.Data = _rig.Store.Data with { Computers = [new SavedComputer(PhoneRig.Studio, HasKey: true), new SavedComputer(PhoneRig.Work, HasKey: true)] };

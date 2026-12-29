@@ -139,6 +139,19 @@ public sealed class FailureFlowTests
         await failure.Buttons.Single(static b => b.Button.Action == FailureAction.CopyInstallSteps).Tap.Run();
         Assert.Contains("./setup.sh", _rig.Clipboard.Text, StringComparison.Ordinal);
         Assert.Same(failure, _rig.App.Screen);
+        Assert.Equal(PhoneLabels.Copied, failure.Note);
+        Assert.Contains((PhoneLabels.Copied, false), _rig.System.Announced);
+    });
+
+    [Fact]
+    public void Install_steps_that_cannot_be_copied_say_so() => Flow(async () =>
+    {
+        (_rig.Machine.SindriInstalled, _rig.Clipboard.Refuse) = (false, true);
+        var failure = await Fails("Sindri isn't installed on studio-mac");
+        await failure.Buttons.Single(static b => b.Button.Action == FailureAction.CopyInstallSteps).Tap.Run();
+        Assert.Equal(PhoneLabels.StepsNotCopied, failure.Note);
+        Assert.Contains((PhoneLabels.StepsNotCopied, true), _rig.System.Announced);
+        Assert.Null(_rig.Clipboard.Text);
     });
 
     [Fact]
