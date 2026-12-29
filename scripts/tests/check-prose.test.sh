@@ -32,6 +32,29 @@ lacks() {   # <label> <regex>: no line of the output matches
   if printf '%s\n' "$OUT" | has -E -- "$2"; then fail "$1: output has /$2/"; printf '%s\n' "$OUT" | sed 's/^/      | /'; else ok "$1"; fi
 }
 
+echo "check-prose processes"
+
+# Vale is most of a full run's time and reads one file after the other. A fake vale logs what each call was given.
+FAKE="$TMPROOT/fake-vale"; CALLS="$TMPROOT/calls"
+cat >"$FAKE" <<'EOF'
+#!/usr/bin/env bash
+shift 5   # --config <ini> --no-exit --output JSON
+printf '%s\n' "$@" >"$(mktemp "$CALLS.XXXXXX")"
+echo '{}'
+EOF
+chmod +x "$FAKE"
+fake_run() { rm -f "$CALLS".*; set +e; OUT="$(cd "$REPO" && CALLS="$CALLS" AW_VALE_BIN="$FAKE" bash "$SCRIPT" "$@" 2>&1)"; RC=$?; set -e; }
+calls() { ls "$CALLS".* | wc -l | tr -d ' '; }
+
+fake_run
+n="$(printf '%s\n' "$OUT" | sed -n 's/^check-prose: \([0-9]*\) files.*/\1/p')"
+given="$(cat "$CALLS".* | wc -l | tr -d ' ')"; once="$(sort -u "$CALLS".* | wc -l | tr -d ' ')"
+if [ "$RC" = 0 ] && [ "$(calls)" = 4 ] && [ "$given" = "$n" ] && [ "$once" = "$n" ]; then ok "a full run splits its files over 4 vale calls, each file once"
+else fail "a full run splits its files over 4 vale calls, each file once: exit $RC, $(calls) call(s), $given given, $once different, of $n files"; fi
+fake_run "$FIX/clean.md"
+if [ "$RC" = 0 ] && [ "$(calls)" = 1 ]; then ok "a short list takes one vale call"
+else fail "a short list takes one vale call: exit $RC, $(calls) call(s)"; fi
+
 echo "check-prose refusals"
 
 run --bogus
