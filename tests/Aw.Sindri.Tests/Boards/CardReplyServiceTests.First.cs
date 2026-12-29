@@ -11,6 +11,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Usage;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.WakeCardAgent;
@@ -758,6 +759,12 @@ public sealed partial class CardReplyServiceTests
         internal FakeCardAutomationGate Gate { get; } = new();
 
         public CardWakeDelivery Delivery { get; private set; } = null!;
+
+        /// <summary>What the transcripts say, by the agent's session id.</summary>
+        public Dictionary<string, AgentConversation> Said { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The figures of what is left of each agent.</summary>
+        public List<ProviderUsageLimit> Left { get; } = [];
 
         public CardSeatChoices Seats { get; private set; } = null!;
 

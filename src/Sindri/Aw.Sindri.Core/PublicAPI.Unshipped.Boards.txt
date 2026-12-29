@@ -985,3 +985,7 @@ static Aw.Sindri.Core.Reviews.ReviewPullFound.operator ==(Aw.Sindri.Core.Reviews
 Aw.Sindri.Core.Boards.ICardLiveAgent.Number(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
+Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.get -> Aw.Sindri.Core.Launch.LaunchId?
+Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.init -> void
+Aw.Sindri.Core.Forge.IBranchTips.Pushed(string! checkout, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+static readonly Aw.Sindri.Core.SindriErrors.WakeAgentBusy -> Aw.Kernel.ErrorDefinition!

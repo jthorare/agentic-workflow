@@ -52,6 +52,8 @@ internal sealed class LauncherRig
 
     public FakeStepResumes Steps { get; } = new();
 
+    public FakeRepoCheckouts Folders { get; } = new();
+
     public FakeRepoLocator Repos { get; } = new();
 
     public HookedStatus Status { get; }
