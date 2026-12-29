@@ -203,10 +203,13 @@ public sealed class UsageLimitFlowTests : IDisposable
         Assert.All(_tab.Providers, static p => Assert.Equal("Sindri doesn't know how much is left.", p.Unknown));
     }
 
-    [Fact]
-    public async Task A_Sindri_with_no_such_route_is_not_known_and_not_an_error()
+    // why: a phone is refused a route that the computer's Sindri doesn't have yet, and a bare 404 comes from one asked directly
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, "{}")]
+    [InlineData(HttpStatusCode.Forbidden, """{"title":"SND-AUTH-002","detail":"made-up detail"}""")]
+    public async Task A_Sindri_with_no_such_route_is_not_known_and_not_an_error(HttpStatusCode status, string body)
     {
-        _sindri.On(Route, "{}", HttpStatusCode.NotFound);
+        _sindri.On(Route, body, status);
 
         await _tab.Load();
 

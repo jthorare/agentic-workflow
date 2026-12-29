@@ -43,6 +43,7 @@ public sealed class CardMateRefusalTests : IDisposable
     [InlineData("SND-WAKE-099", HttpStatusCode.ServiceUnavailable, "Nothing was sent, because the Sindri on this computer can't wake a card's agent yet.")]
     [InlineData("SND-BOARD-003", HttpStatusCode.Forbidden, "Nothing was sent, because the card is hands-off or was removed.")]
     [InlineData("SND-API-010", HttpStatusCode.ServiceUnavailable, "Nothing was sent, because Sindri is catching up. Try again in a moment.")]
+    [InlineData("SND-AUTH-002", HttpStatusCode.Forbidden, "Nothing was sent, because Sindri on the computer is too old. Update Sindri on it.")]
     [InlineData("SND-WAKE-777", HttpStatusCode.Conflict, "Nothing was sent: made-up detail (fix: made-up fix)")]
     public async Task Every_wake_refusal_has_its_words(string code, HttpStatusCode status, string words)
     {

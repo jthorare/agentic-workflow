@@ -183,9 +183,9 @@ public sealed class StartFormTests
     [Theory]
     [InlineData("SND-AGENT-012", "The computer no longer has that repo. Pick another one.")]
     [InlineData("SND-AGENT-013", "Codex isn't ready on the computer. Sign in there, then start again.")]
-    [InlineData("SND-AGENT-014", "The computer couldn't start it. Check tmux and the repo there, then try again.")]
+    [InlineData("SND-AGENT-014", "The computer couldn't start it. Look at Sindri on the computer, then try again.")]
     [InlineData("SND-AGENT-017", "The prompt is longer than 8,000 characters. Shorten it.")]
-    [InlineData("SND-AUTH-002", "Sindri on the computer doesn't let this phone start agents.")]
+    [InlineData("SND-AUTH-002", "Update Sindri on the computer to start agents from here.")]
     [InlineData("SND-SINDRI-001", "The computer didn't start it: the reason")]
     public void A_refusal_says_why_in_plain_words_and_keeps_the_text(string code, string words)
     {
@@ -200,6 +200,35 @@ public sealed class StartFormTests
         Assert.Equal("fix it", form.Prompt);
         Assert.True(form.CanEdit);
         Assert.Empty(_started);
+    }
+
+    [Theory]
+    [InlineData("the worktree was not made within 60 s", "The computer couldn't make the worktree in 60 seconds. Try again, or turn Worktree off.")]
+    [InlineData("the worktree could not be made: made-up git line", "The computer couldn't make the worktree. Check the repo there, or turn Worktree off.")]
+    [InlineData("tmux is installed, but it did not answer in time.", "The computer couldn't start it. Check tmux there, then try again.")]
+    [InlineData("the session could not be started; see Sindri on the computer", "The computer couldn't start it. Look at Sindri on the computer, then try again.")]
+    [InlineData("", "The computer couldn't start it. Look at Sindri on the computer, then try again.")]
+    public void A_start_that_failed_names_the_next_step_for_its_reason(string reason, string words)
+    {
+        var form = Form();
+        form.Go.Execute(parameter: null);
+
+        _answer.SetResult(new Error("SND-AGENT-014", ErrorKind.Unavailable, reason));
+
+        Assert.Equal(words, form.Status);
+    }
+
+    // why: a Sindri from before the start route refuses it to a phone like any route it doesn't list
+    [Fact]
+    public void An_older_Sindri_that_refuses_the_lists_asks_for_an_update()
+    {
+        _read = No("SND-AUTH-002");
+
+        var form = Form();
+
+        Assert.Equal("Update Sindri on the computer to start agents from here.", form.NoForm);
+        Assert.False(form.HasStart);
+        Assert.True(form.Unread);
     }
 
     [Fact]

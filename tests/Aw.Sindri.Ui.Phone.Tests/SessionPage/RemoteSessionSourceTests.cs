@@ -85,7 +85,7 @@ public sealed class RemoteSessionSourceTests : IDisposable
 
         var read = (await _source.Read(after: null, conversation: null, TestContext.Current.CancellationToken)).Value;
 
-        Assert.Equal("Sindri on the computer doesn't give this phone the chat yet. Use the terminal.", read.Closed);
+        Assert.Equal("Update Sindri on the computer to chat from here. Use the terminal.", read.Closed);
         Assert.Equal((false, null), (read.CanSend, read.Chat.Conversation));
     }
 

@@ -38,6 +38,17 @@ public sealed class MateChatTests
     }
 
     [Fact]
+    public void A_Sindri_too_old_for_the_chat_asks_for_an_update() => UiPump.Run(async () =>
+    {
+        _view = new Error("SND-AUTH-002", ErrorKind.Forbidden, "made-up detail");
+
+        await Open();
+
+        Assert.Equal("Update Sindri on the computer to chat from here.", _chat.Status);
+        _chat.Shown(on: false);
+    });
+
+    [Fact]
     public void It_shows_both_sides_and_asks_only_for_what_is_new() => UiPump.Run(async () =>
     {
         _view = View("a", You(1, "what is blocked?"), Mate(2, "Two things."));

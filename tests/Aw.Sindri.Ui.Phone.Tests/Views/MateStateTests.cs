@@ -221,6 +221,16 @@ public sealed class MateStateTests
         window.Close();
     });
 
+    [Fact]
+    public Task A_Sindri_too_old_for_the_Mate_asks_for_an_update() => OnUi(() =>
+    {
+        _statusFails = new Error("SND-AUTH-002", ErrorKind.Forbidden, "made-up detail");
+        var (window, _) = Show();
+
+        Assert.Equal([Unknown, "Update Sindri on the computer to use the Mate from here."], Texts(window), StringComparer.Ordinal);
+        window.Close();
+    });
+
     // why: a failed read says nothing about the Mate, so the page offers only to read again
     [Fact]
     public Task A_Mate_that_could_not_be_read_has_a_centred_page_and_Try_again_reads_it() => OnUi(() =>
