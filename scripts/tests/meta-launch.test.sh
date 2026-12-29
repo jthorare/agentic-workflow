@@ -18,8 +18,6 @@ PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '[^A-Za-z0-9_/.,:=@%+-]' | p
 # send these calls to the box's own server, whatever TMUX_TMPDIR says), makes a temp TMUX_TMPDIR, and puts a `tmux` shim first on PATH
 # that adds `-L t1` and refuses to run with TMUX set. The team under test is t1, and meta-launch.sh runs `tmux -L t1` itself, so the
 # preset socket name makes this file's own calls and the launcher's one server.
-AW_TEST_TMUX=t1
-. "$DIR/test-tmux.sh" || exit 2
 # golden_transcript <scripts-dir>: what scripts/meta-launch.sh and scripts/meta-lane.sh do with NO launcher.json, as one
 # normalized transcript: the dry-run, the Warp YAML, every tmux command the launcher issues (a recording shim in front of
 # tmux), and the claude command lines meta-lane.sh runs (fresh with a multi-line prompt, resumed, no prompt, with
@@ -72,18 +70,15 @@ golden_transcript() {
   ) 2>&1 | sed -E -e "s#$(printf '%s' "$G/shim:$PATH" | sed 's/[][\.*^$+?(){}|#]/\\&/g')#@PATH@#g" -e "s#$G#@WORK@#g" -e "s#$S#@SCRIPTS@#g" -e 's/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/@ID@/g'
   rm -r "$G"
 }
-if [ "${1:-}" = "--print-golden" ]; then golden_transcript "${2:?--print-golden <scripts dir>}"; exit 0; fi
-
-# The golden: with no launcher.json the Warp layout, every tmux command and every claude command line are unchanged.
-GOLDEN="$DIR/tests/fixtures/meta-launch/no-launcher.golden.txt"
-golden_transcript "$DIR" > "${TMPDIR:-/tmp}/meta-launch-golden.$$"
-if diff -u "$GOLDEN" "${TMPDIR:-/tmp}/meta-launch-golden.$$" > "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"; then
-  echo "ok - no launcher.json: dry-run, Warp YAML, tmux commands and claude command lines match the committed golden"
-else
-  echo "not ok - no launcher.json: output differs from the committed golden"; sed 's/^/  /' "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"; fail=1
+if [ "${1:-}" = "--print-golden" ]; then
+AW_TEST_TMUX=t1
+. "$DIR/test-tmux.sh" || exit 2
+  golden_transcript "${2:?--print-golden <scripts dir>}"; exit 0
 fi
-unlink "${TMPDIR:-/tmp}/meta-launch-golden.$$"; unlink "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"
 
+# The cases run in parts, side by side. A part has its own tmux server (test-tmux.sh), its own $WORK with HOME, state and stubs,
+# and takes nothing from another part. META_LAUNCH_SERIAL=1 runs the parts one by one.
+setup_part() {
 WORK="$(mktemp -d)"
 trap 'tmux -L t1-legacy kill-server 2> /dev/null; ttmux_cleanup; rm -r "$WORK"' EXIT
 for v in $(compgen -e | grep '^AW_META_'); do unset "$v"; done   # the caller may be a meta session: its team config, bin and claude must not reach the stubs
@@ -120,6 +115,41 @@ else SLEEPBIN="$(command -v sleep)"; fi
 mkdir -p "$WORK/procs"
 sleeper() { [ -x "$WORK/procs/$1" ] || cp "$SLEEPBIN" "$WORK/procs/$1"; echo "$WORK/procs/$1"; }   # sleeper <name>: its path
 
+FIX="$DIR/../tests/fixtures/launcher"
+LCFG="$WORK/launcher.json"
+ids="$AW_STATE_DIR/meta/lane-sessions"
+yaml="$AW_WARP_LAUNCH_DIR/t1-team.yaml"
+# stop_server [-L <name>]: end that server and wait until it is gone: a new-session that reaches a dying server makes nothing (#5600).
+stop_server() {
+  local p; p="$(tmux "$@" display-message -p '#{pid}' 2> /dev/null)"
+  tmux "$@" kill-server 2> /dev/null   # tmux-isolation: ok (the test-tmux.sh shim gives -L, and a name given here overrides it)
+  case "$p" in ''|*[!0-9]*) return 0 ;; esac
+  for _ in $(seq 600); do kill -0 "$p" 2> /dev/null || return 0; sleep 0.05; done
+}
+reset() { # a fresh tmux server and lane state
+  stop_server
+  find "$AW_STATE_DIR/meta/lane-sessions" -mindepth 1 -delete 2> /dev/null   # files and the start-lock directory alike
+  tmux new-session -d -s keepalive "sleep 600"
+}
+waitfor() { for _ in $(seq 600); do eval "$1" && return 0; sleep 0.1; done; return 1; }
+
+}
+
+part_golden() {
+
+# The golden: with no launcher.json the Warp layout, every tmux command and every claude command line are unchanged.
+GOLDEN="$DIR/tests/fixtures/meta-launch/no-launcher.golden.txt"
+golden_transcript "$DIR" > "${TMPDIR:-/tmp}/meta-launch-golden.$$"
+if diff -u "$GOLDEN" "${TMPDIR:-/tmp}/meta-launch-golden.$$" > "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"; then
+  echo "ok - no launcher.json: dry-run, Warp YAML, tmux commands and claude command lines match the committed golden"
+else
+  echo "not ok - no launcher.json: output differs from the committed golden"; sed 's/^/  /' "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"; fail=1
+fi
+unlink "${TMPDIR:-/tmp}/meta-launch-golden.$$"; unlink "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"
+}
+
+part_base() {
+setup_part
 # meta-lane.sh: fresh start with a prompt, then resume once a transcript exists.
 cat > "$WORK/claude-env" <<'EOF2'
 #!/usr/bin/env bash
@@ -156,7 +186,6 @@ tmux new-session -d -s keepalive "sleep 600"
 OUT="$(bash "$DIR/meta-launch.sh" --no-open)"; RC=$?
 check "launch: exit 0" "$RC" "0"
 check "launch: three sessions started" "$(printf '%s\n' "$OUT" | grep -c ': started')" "3"
-yaml="$AW_WARP_LAUNCH_DIR/t1-team.yaml"
 check "launch: warp yaml written" "$(test -s "$yaml" && echo yes)" "yes"
 check "launch: one attach per lane" "$(grep -c 'exec: tmux -L t1 new -A -s t1-' "$yaml")" "3"
 check "launch: a pane that creates its session runs the lane, not a shell" "$(grep -c "exec: tmux -L t1 new -A -s t1-api -c $WORK/repo -e AW_META_CONFIG=$cfg .*'exec env SHELL=[^ ]* [^ ]* -lc .*$DIR/meta-lane.sh t1 api" "$yaml")" "1"
@@ -218,7 +247,7 @@ OUT="$(AW_META_CONFIG="$WORK/dup.json" bash "$DIR/meta-launch.sh" --no-open --dr
 check "meta lane listed in lanes: one pane, not two" "$(printf '%s\n' "$OUT" | grep -c 'exec: tmux -L t1 new -A -s t1-meta')" "1"
 
 # The switch to the team's own socket: lanes still running on the legacy (default) socket stop a launch.
-tmux kill-server 2> /dev/null; tmux -L t1-legacy kill-server 2> /dev/null; sleep 0.3
+stop_server; stop_server -L t1-legacy
 tmux -L t1-legacy new-session -d -s t1-api "sleep 600"
 OUT="$(bash "$DIR/meta-launch.sh" --no-open 2>&1)"; RC=$?
 check "legacy-socket session present: refused, naming it, exit 1" "$RC:$(grep -c 't1-api' <<< "$OUT"):$(grep -c 'still runs on tmux' <<< "$OUT")" "1:1:1"
@@ -234,27 +263,21 @@ tmux -L t1-legacy kill-session -t t1-extra 2> /dev/null
 echo '{"schema":1,"viewer":{"kind":"print"}}' > "$WORK/print.json"
 OUT="$(AW_LAUNCHER_CONFIG="$WORK/print.json" bash "$DIR/meta-launch.sh" --no-open --lanes ui 2>&1)"; RC=$?
 check "print viewer, legacy t1-api, --lanes ui: proceeds (it only attaches the lanes of the run)" "$RC:$(grep -c 'tmux t1-ui: started' <<< "$OUT")" "0:1"
-tmux kill-server 2> /dev/null; sleep 0.3
+stop_server
 OUT="$(bash "$DIR/meta-launch.sh" --no-open --allow-legacy 2>&1)"; RC=$?
 check "legacy-socket session present, --allow-legacy: proceeds" "$RC:$(grep -c 'tmux t1-api: started' <<< "$OUT")" "0:1"
-tmux kill-server 2> /dev/null; sleep 0.3
+stop_server
 OUT="$(AW_META_ALLOW_LEGACY=1 bash "$DIR/meta-launch.sh" --no-open 2>&1)"; RC=$?
 check "legacy-socket session present, AW_META_ALLOW_LEGACY=1: proceeds" "$RC:$(grep -c 'tmux t1-api: started' <<< "$OUT")" "0:1"
-tmux kill-server 2> /dev/null; tmux -L t1-legacy kill-server 2> /dev/null; sleep 0.3
+stop_server; stop_server -L t1-legacy
 OUT="$(bash "$DIR/meta-launch.sh" --no-open 2>&1)"; RC=$?
 check "no legacy-socket session: proceeds" "$RC:$(grep -c 'tmux t1-api: started' <<< "$OUT")" "0:1"
-tmux kill-server 2> /dev/null; sleep 0.3
-
-# ---- launcher.json (SL-1; docs/csharp/sindri-launcher.md) ----
-FIX="$DIR/../tests/fixtures/launcher"
-LCFG="$WORK/launcher.json"
-reset() { # a fresh tmux server and lane state
-  tmux kill-server 2> /dev/null; sleep 0.3
-  find "$AW_STATE_DIR/meta/lane-sessions" -mindepth 1 -delete 2> /dev/null   # files and the start-lock directory alike
-  tmux new-session -d -s keepalive "sleep 600"
+stop_server
 }
-waitfor() { for _ in $(seq 100); do eval "$1" && return 0; sleep 0.1; done; return 1; }
 
+part_launcher() {
+setup_part
+# ---- launcher.json (SL-1; docs/csharp/sindri-launcher.md) ----
 # Every shared fixture against its bash: tag (the reader accepts the file or refuses it with SND-LAUNCH-011).
 ( . "$DIR/launcher-lib.sh"
   bad=""; n=0
@@ -490,7 +513,10 @@ jq -n --arg v "$WORK/viewer" '{schema:1, viewer:{kind:"exec-template", name:"rec
 jq '.viewer.argv[1] = "{cmd...}x"' "$LCFG" > "$WORK/l2.json"
 OUT2="$(AW_LAUNCHER_CONFIG="$WORK/l2.json" bash "$DIR/meta-launch.sh" --dry-run 2>&1)"; RC=$?
 check "a {cmd...} inside an argument is refused" "$RC:$(grep -c 'SND-LAUNCH-011' <<< "$OUT2")" "1:1"
+}
 
+part_agents() {
+setup_part
 # Lane agents from the catalog: a non-Claude lane, and ids reported one lane at a time.
 cat > "$WORK/codex" <<'EOF'
 #!/usr/bin/env bash
@@ -511,7 +537,6 @@ jq -n --arg c "$WORK/codex" '{schema:1, agents:{codex:{override:true, bin:$c, mo
 reset; : > "$CALLS.events"; : > "$CALLS.codex"
 OUT="$(AW_LAUNCHER_CONFIG="$LCFG" bash "$DIR/meta-launch.sh" --no-open 2>&1)"; RC=$?
 check "codex lanes: the launch notes that they take part through their hooks" "$RC:$(grep -c -x 'lane api: codex, takes part in the obligations through its hooks (scripts/install-meta.sh installs them)' <<< "$OUT"):$(grep -c '^lane meta' <<< "$OUT")" "0:1:0"
-ids="$AW_STATE_DIR/meta/lane-sessions"
 waitfor '[ -s "$ids/api" ] && [ -s "$ids/ui" ] && [ -s "$ids/meta" ] && [ "$(wc -l < "$CALLS.codex")" -ge 3 ]'
 check "codex lanes: started one at a time, the meta lane first (each id is reported before the next lane starts)" "$(awk '{print $1" "$2}' "$CALLS.events" | tr '\n' ';')" "start meta;wrote meta;start api;wrote api;start ui;wrote ui;"
 a="$(tr -d '[:space:]' < "$ids/api")"; u="$(tr -d '[:space:]' < "$ids/ui")"
@@ -548,7 +573,7 @@ if command -v script > /dev/null 2>&1; then
   printf '#!/usr/bin/env bash\nexec -a codex %s 60\n' "$(sleeper codex)" > "$WORK/codex-quiet"; chmod +x "$WORK/codex-quiet"
   jq --arg c "$WORK/codex-quiet" '.agents.codex.bin = $c' "$LCFG" > "$WORK/l5.json"
   find "$AW_STATE_DIR/meta/lane-sessions" -mindepth 1 -delete 2> /dev/null
-  pty_cmd="env AW_LAUNCHER_CONFIG=$WORK/l5.json AW_META_NO_SHELL=1 AW_META_ID_WAIT=20 AW_META_ID_GRACE=1 bash $DIR/meta-lane.sh t1 api"
+  pty_cmd="env AW_LAUNCHER_CONFIG=$WORK/l5.json AW_META_NO_SHELL=1 AW_META_ID_WAIT=20 AW_META_ID_GRACE=1 bash $DIR/meta-lane.sh t1 pty"
   # why: a suite started under `setsid nohup` hands script(1) SIGHUP ignored, and the lane inherits it, so the pty's hangup
   # can't end the lane (#2566). A signal ignored on entry can't be reset from bash: this python exec puts HUP, INT and TERM
   # back to the default (the #2377 way). It execs, so `$!` is still script's pid.
@@ -561,12 +586,12 @@ os.execvp(sys.argv[1], sys.argv[1:])')
   if grep -q util-linux <<< "$script_version"; then "${dfl[@]}" script -qfec "$pty_cmd" /dev/null < /dev/null > /dev/null 2>&1 &   # util-linux
   else "${dfl[@]}" script -q /dev/null bash -c "$pty_cmd" < /dev/null > /dev/null 2>&1 & fi   # BSD (macOS)
   sp=$!
-  waitfor '[ "$(pgrep -f "^bash $DIR/meta-lane.sh t1 api$" | wc -l | tr -d " ")" -ge 2 ] && pgrep -f "^codex 60$" > /dev/null'
-  lane_pids="$(pgrep -f "^bash $DIR/meta-lane.sh t1 api$")"; agent_pid="$(pgrep -f '^codex 60$' | head -1)"
+  waitfor '[ "$(pgrep -f "^bash $DIR/meta-lane.sh t1 pty$" | wc -l | tr -d " ")" -ge 2 ] && pgrep -f "^codex 60$" > /dev/null'
+  lane_pids="$(pgrep -f "^bash $DIR/meta-lane.sh t1 pty$")"; agent_pid="$(pgrep -f '^codex 60$' | head -1)"
   check "a lane under a pty runs its script, its agent and an id watcher" "$([ "$(echo "$lane_pids" | wc -l | tr -d ' ')" -ge 2 ] && kill -0 "$agent_pid" 2> /dev/null && echo yes)" "yes"
   kill -KILL "$sp" 2> /dev/null; wait "$sp" 2> /dev/null
-  waitfor '! pgrep -f "^bash $DIR/meta-lane.sh t1 api$" > /dev/null && ! kill -0 "$agent_pid" 2> /dev/null'
-  check "after the pty closes the agent, the lane script and the id watcher are all gone" "$(pgrep -f "^bash $DIR/meta-lane.sh t1 api$" | wc -l | tr -d ' '):$(kill -0 "$agent_pid" 2> /dev/null && echo alive || echo gone)" "0:gone"
+  waitfor '! pgrep -f "^bash $DIR/meta-lane.sh t1 pty$" > /dev/null && ! kill -0 "$agent_pid" 2> /dev/null'
+  check "after the pty closes the agent, the lane script and the id watcher are all gone" "$(pgrep -f "^bash $DIR/meta-lane.sh t1 pty$" | wc -l | tr -d ' '):$(kill -0 "$agent_pid" 2> /dev/null && echo alive || echo gone)" "0:gone"
 check "no snapshot file is left behind by the watcher" "$(ls -A "$AW_STATE_DIR/meta/lane-sessions" | grep -c '\.snap\.')" "0"
 else
   echo "ok - skipped: script(1) is not installed (the pty hangup case)"
@@ -677,7 +702,7 @@ EOF2
 chmod +x "$WORK/codex-two"
 jq -n --arg c "$WORK/codex-two" '{schema:1, agents:{codex:{override:true, bin:$c}}, meta:{lanesAgent:"codex", lanes:{meta:"codex"}}}' > "$WORK/two.json"
 jq -n --arg r "$WORK/repo" '{team:"t1", repo:$r, metaLane:"meta", lanes:["amb","idle"]}' > "$WORK/team2.json"
-tmux kill-server 2> /dev/null; sleep 0.3; tmux new-session -d -s keepalive "sleep 600"; rm -f "$ids/amb" "$ids/amb.ambiguous" "$ids/amb.settled"
+stop_server; tmux new-session -d -s keepalive "sleep 600"; rm -f "$ids/amb" "$ids/amb.ambiguous" "$ids/amb.settled"
 OUT="$(AW_META_CONFIG="$WORK/team2.json" AW_LAUNCHER_CONFIG="$WORK/two.json" AW_META_ID_WAIT=5 bash "$DIR/meta-launch.sh" --no-open --lanes amb 2>&1)"; RC=$?
 check "two unclaimed new session files: no id recorded, .ambiguous left" "$(test -s "$ids/amb" && echo id || echo none):$(test -e "$ids/amb.ambiguous" && echo marker || echo none)" "none:marker"
 check "the launcher reports the ambiguous id and still exits 0" "$RC:$(grep -c 'lane amb: ambiguous session id' <<< "$OUT")" "0:1"
@@ -787,7 +812,10 @@ for bad in 0 -1 not-a-pid 12x; do
   check "takeover: an owner of '$bad' is stale and taken over" "$rc:$(readlink "$lk")" "0:4242"
 done
 reset_lock; kill "$live_b" "$live_c" 2> /dev/null; wait "$live_b" "$live_c" 2> /dev/null
+}
 
+part_misc() {
+setup_part
 # The launcher scripts run on macOS's bash 3.2 and BSD tools: no flock, fd-number redirections, BASHPID, mapfile or associative arrays.
 check "the launcher scripts use no flock, exec {fd}, BASHPID, mapfile, readarray or declare -A" "$(grep -n -E 'flock|exec \{[a-z_]+\}|BASHPID|mapfile|readarray|declare -A|\$\{[A-Za-z_]+(,,|\^\^)\}' "$DIR/meta-lane.sh" "$DIR/meta-start-lock.sh" "$DIR/meta-launch.sh" "$DIR/launcher-lib.sh" "$DIR/meta-team-lib.sh" | grep -v -E '^[^:]+:[0-9]+:[[:space:]]*#' | wc -l | tr -d ' ')" "0"
 
@@ -922,7 +950,7 @@ login_lane() { # <env words for the launcher...>: relaunch lane api through meta
   env "$@" bash "$DIR/meta-launch.sh" --no-open --lanes api > /dev/null 2>&1
   waitfor '[ -s "$WORK/lane-env" ]'; cat "$WORK/lane-env" 2> /dev/null
 }
-fresh_server() { tmux kill-server 2> /dev/null; sleep 0.3; PATH="$ORIG_PATH" tmux new-session -d -s keepalive "sleep 600"; tmux set-environment -g AW_META_CLAUDE "$WORK/envclaude"; tmux set-environment -g AW_META_NO_SHELL 1; }
+fresh_server() { stop_server; PATH="$ORIG_PATH" tmux new-session -d -s keepalive "sleep 600"; tmux set-environment -g AW_META_CLAUDE "$WORK/envclaude"; tmux set-environment -g AW_META_NO_SHELL 1; }
 ORIG_PATH="$PATH"
 fresh_server
 GOT="$(login_lane PATH="$WORK/callerbin:$ORIG_PATH" SHELL=/bin/bash)"
@@ -1088,4 +1116,30 @@ if command -v zsh > /dev/null; then
   check "the Warp line run by zsh reaches meta-lane.sh with the odd PATH first" "$(cut -d: -f1-2 "$WORK/lane-env" 2> /dev/null)" "$SPQ:$QQ"
 else echo "ok - SKIP zsh not installed"; fi
 tmux kill-server 2> /dev/null
+}
+
+run_part() {
+  AW_TEST_TMUX=t1
+  . "$DIR/test-tmux.sh" || exit 2
+  trap ttmux_cleanup EXIT
+  "part_$1"
+  echo "@end@"
+  exit "$fail"
+}
+
+PARTS="golden base launcher agents misc"
+LOGS="$(mktemp -d)"; PIDS=""
+trap 'for p in $PIDS; do kill "$p" 2> /dev/null; done; wait; find "$LOGS" -delete' EXIT
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
+# Three lanes, not one per part: some cases are about what a loaded computer does to the launcher, so the load stays low.
+for lane in "golden base misc" "launcher" "agents"; do
+  (rc=0; for part in $lane; do (run_part "$part") > "$LOGS/$part" 2>&1 < /dev/null || rc=1; done; exit "$rc") &
+  PIDS="$PIDS $!"
+  [ "${META_LAUNCH_SERIAL:-}" != 1 ] || wait "$!" || fail=1
+done
+for p in $PIDS; do wait "$p" || fail=1; done
+for part in $PARTS; do
+  grep -vx '@end@' "$LOGS/$part"
+  [ "$(tail -n 1 "$LOGS/$part")" = "@end@" ] || { echo "not ok - part $part ended before its last case"; fail=1; }
+done
 exit $fail
