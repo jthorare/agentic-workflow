@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -14,6 +15,18 @@ namespace Aw.Sindri.Ui.Views.Controls;
 /// </summary>
 internal sealed partial class ModelPickerButton : UserControl
 {
+    /// <summary>The maximum width of the button's label text.</summary>
+    public static readonly StyledProperty<double> TextMaxWidthProperty = AvaloniaProperty.Register<ModelPickerButton, double>(nameof(TextMaxWidth), 130);
+
+    /// <summary>Where the flyout opens relative to the button.</summary>
+    public static readonly StyledProperty<PlacementMode> FlyoutPlacementProperty = AvaloniaProperty.Register<ModelPickerButton, PlacementMode>(nameof(FlyoutPlacement), PlacementMode.BottomEdgeAlignedRight);
+
+    static ModelPickerButton()
+    {
+        _ = TextMaxWidthProperty.Changed.AddClassHandler<ModelPickerButton>(static (button, _) => button.PickerText.MaxWidth = button.TextMaxWidth);
+        _ = FlyoutPlacementProperty.Changed.AddClassHandler<ModelPickerButton>(static (button, _) => button.List.Placement = button.FlyoutPlacement);
+    }
+
     public ModelPickerButton()
     {
         InitializeComponent();
@@ -36,9 +49,23 @@ internal sealed partial class ModelPickerButton : UserControl
         WireHide();
     }
 
-    private FlyoutBase List => PickerButton.Flyout!;   // why: the XAML declares it
+    private PopupFlyoutBase List => (PopupFlyoutBase)PickerButton.Flyout!;   // why: the XAML declares a Flyout
 
     private ModelPickerViewModel? Model => DataContext as ModelPickerViewModel;
+
+    /// <summary>Gets or sets the maximum width of the button's label text.</summary>
+    internal double TextMaxWidth
+    {
+        get => GetValue(TextMaxWidthProperty);
+        set => SetValue(TextMaxWidthProperty, value);
+    }
+
+    /// <summary>Gets or sets where the flyout opens relative to the button.</summary>
+    internal PlacementMode FlyoutPlacement
+    {
+        get => GetValue(FlyoutPlacementProperty);
+        set => SetValue(FlyoutPlacementProperty, value);
+    }
 
     private void WireHide()
     {

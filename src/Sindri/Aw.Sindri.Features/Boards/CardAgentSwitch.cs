@@ -1,6 +1,8 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 
@@ -10,8 +12,21 @@ namespace Aw.Sindri.Features.Boards;
 /// Puts the agent a person chose in the place of the card's own one, in the same worktree (issue 5696), under the card's lock. What can refuse is asked
 /// first, then the old agent is stopped, then the new one is asked for: one worktree never has two agents.
 /// </summary>
-internal sealed class CardAgentSwitch(CardSwitchSeat seat, CardSwitchStop stop, ILaunchTakeovers takeovers, CardFirstAgent first, CardHandoff handoff)
+internal sealed partial class CardAgentSwitch(CardSwitchSeat seat, CardSwitchStop stop, ILaunchTakeovers takeovers, CardFirstAgent first, CardHandoff handoff, CardSwitchAuto? auto = null)
 {
+    /// <summary>Recovers failed switches and hands over card agents that hit a usage limit (issue 5696).</summary>
+    internal async ValueTask<Result<Unit>> Pass(CancellationToken cancellationToken)
+    {
+        if (auto is null)
+        {
+            return Unit.Value;
+        }
+
+        var fallback = await FallbackPass(auto, cancellationToken).ConfigureAwait(false);
+        var limited = await LimitPass(auto, cancellationToken).ConfigureAwait(false);
+        return fallback.IsError ? fallback : limited;
+    }
+
     /// <summary>What became of a message that chooses an agent, model or effort: the switch or a refusal; null when the choice changes nothing on the card.</summary>
     internal ValueTask<Result<CardAgentTold?>?> Take(BoardCardDetail card, NewCardWake message, Func<string, string> scrub, CancellationToken cancellationToken) =>
         message.Agent is null && message.Model is null && message.Effort is null ? ValueTask.FromResult<Result<CardAgentTold?>?>(null) : Decide(card, message, scrub, cancellationToken);
@@ -107,5 +122,82 @@ internal sealed class CardAgentSwitch(CardSwitchSeat seat, CardSwitchStop stop, 
         return string.Equals(plan.Agent, old.Target.Value, StringComparison.Ordinal)
             ? $"{next} takes over in the same worktree."
             : $"{next} takes over from {CardAgents.Name(old.Target.Value)} in the same worktree.";
+    }
+
+    private static async ValueTask<Result<HashSet<string>>> TriedChain(
+        CardSwitchAuto ctx, BoardCardDetail card, LaunchRow current, ItemOpenRequested request, CancellationToken cancellationToken)
+    {
+        var tried = new HashSet<string>(StringComparer.Ordinal) { current.Target.Value };
+        var anchors = new HashSet<LaunchId> { current.Id };
+        var cur = request;
+        for (var hop = 0; hop < MaxChainHops; hop++)
+        {
+            var step = await PreviousInChain(ctx, card.Card.Id, cur, cancellationToken).ConfigureAwait(false);
+            if (step.IsError || step.Value.Previous is not { } prev)
+            {
+                return step.IsError ? step.Error : await WithFailedAttempts(ctx, card, anchors, tried, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (step.Value.Limited)
+            {
+                _ = tried.Add(prev.Target.Value);
+                _ = anchors.Add(prev.Launch);
+            }
+
+            cur = prev;
+        }
+
+        return await WithFailedAttempts(ctx, card, anchors, tried, cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: a failed auto-limit takeover from any launch in this chain already proved that target cannot start here
+    private static async ValueTask<Result<HashSet<string>>> WithFailedAttempts(
+        CardSwitchAuto ctx, BoardCardDetail card, HashSet<LaunchId> anchors, HashSet<string> tried, CancellationToken cancellationToken)
+    {
+        var own = await ctx.Own.Of(card, cancellationToken).ConfigureAwait(false);
+        if (own.IsError)
+        {
+            return own.Error;
+        }
+
+        foreach (var (_, row) in own.Value.Where(static o => o.Row is { State: LaunchState.Failed, Mode: LaunchMode.Open }))
+        {
+            var req = await ReadRequest(ctx, row!.Id, cancellationToken).ConfigureAwait(false);   // why: filtered to non-null Row
+            if (req.IsError)
+            {
+                return req.Error;
+            }
+
+            if (req.Value is { TakesOverFrom: { } from } && anchors.Contains(from))
+            {
+                _ = tried.Add(row.Target.Value);
+            }
+        }
+
+        return tried;
+    }
+
+    private static async ValueTask<Result<(ItemOpenRequested? Previous, bool Limited)>> PreviousInChain(
+        CardSwitchAuto ctx, BoardCardId card, ItemOpenRequested cur, CancellationToken cancellationToken)
+    {
+        if (cur.Resumes is { } resumed)
+        {
+            var prev = await ReadRequest(ctx, resumed, cancellationToken).ConfigureAwait(false);
+            return prev.IsError ? prev.Error : (prev.Value, false);
+        }
+
+        if (cur.TakesOverFrom is not { } from)
+        {
+            return (null, false);
+        }
+
+        var limited = await AlreadyNoted(ctx, card, LimitNoteId(from), cancellationToken).ConfigureAwait(false);
+        if (limited.IsError || !limited.Value)
+        {
+            return limited.IsError ? limited.Error : (null, false);
+        }
+
+        var prevReq = await ReadRequest(ctx, from, cancellationToken).ConfigureAwait(false);
+        return prevReq.IsError ? prevReq.Error : (prevReq.Value, true);
     }
 }

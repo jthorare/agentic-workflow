@@ -23,6 +23,9 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
         return await usage.Refusal(ready.Value.Agent, cancellationToken).ConfigureAwait(false) is { } refused ? refused : ready;
     }
 
+    /// <summary>When a usage figure on this computer says <paramref name="agent"/> is out of usage, or null.</summary>
+    internal DateTimeOffset? UsedUpUntil(string agent) => usage.UsedUpUntil(agent);
+
     /// <summary>The agent and its instructions, or SND-WAKE-009 / model / effort refusal.</summary>
     /// <param name="card">The card.</param>
     /// <param name="message">The message that starts the agent.</param>
