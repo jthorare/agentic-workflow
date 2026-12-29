@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
-/// <summary>Reads the input box off a captured Claude Code or Codex screen: the last prompt-mark row right under a rule, or the rows under a scrolled `↑ N more` rule, down to the next rule.</summary>
+/// <summary>Reads the input box off a captured Claude Code, Codex or Antigravity screen: the last prompt-mark row right under a rule, or the rows under a scrolled `↑ N more` rule, down to the next rule.</summary>
 internal static partial class AgentInputBox
 {
     private const int ProbeLength = 30;
@@ -31,6 +31,11 @@ internal static partial class AgentInputBox
             if (IsBoxStart(rows, start, command))
             {
                 var end = Array.FindIndex(rows, start, static row => row.StartsWith(Rule));
+                if (!IsScrolledRule(rows[start - 1]) && IsAntigravityPrompt(rows[start]) && HasPromptBelow(rows, end))
+                {
+                    continue;
+                }
+
                 return (start, end < 0 ? rows.Length : end);
             }
         }
@@ -88,7 +93,7 @@ internal static partial class AgentInputBox
     internal static bool MarksBox(string screen)
     {
         var rows = screen.Split('\n');
-        return Find(rows) is { } box && box.Start == LowestMark(rows);
+        return Find(rows) is { } box && !IsScrolledRule(rows[box.Start - 1]) && LowestMark(rows) <= box.Start;
     }
 
     private static bool HoldsBox(string[] rows, (int Start, int End) found, string line, bool command)
@@ -118,8 +123,14 @@ internal static partial class AgentInputBox
             return !row.StartsWith(Rule);
         }
 
-        return above.StartsWith(Rule) && (IsPrompt(row) || (command && row.StartsWith(Command)));
+        return above.StartsWith(Rule) && (IsPrompt(row) || (IsAntigravityPrompt(row) && HasRuleBelow(rows, start)) || (command && row.StartsWith(Command)));
     }
+
+    private static bool HasRuleBelow(string[] rows, int start) =>
+        Array.FindIndex(rows, start, static row => row.StartsWith(Rule)) >= 0;
+
+    private static bool HasPromptBelow(string[] rows, int end) =>
+        Array.FindIndex(rows, end + 1, static row => IsPrompt(row.TrimStart(' ', '\u2502'))) >= 0;
 
     private static int LowestMark(string[] rows) => Array.FindLastIndex(rows, static row => IsPrompt(row.TrimStart(' ', '\u2502')));
 
@@ -149,6 +160,9 @@ internal static partial class AgentInputBox
 
     // Claude Code draws '❯', Codex '›'.
     private static bool IsPrompt(string row) => row.StartsWith('❯') || row.StartsWith('›');
+
+    // Antigravity draws '>' (bare when trailing space is stripped, or followed by a space) inside horizontal rules.
+    internal static bool IsAntigravityPrompt(string row) => row.StartsWith('>') && (row.Length == 1 || row[1] is ' ' or '\u00a0');
 
     private static string Squeeze(string text) => new([.. text.Where(static c => !char.IsWhiteSpace(c))]);
 }
