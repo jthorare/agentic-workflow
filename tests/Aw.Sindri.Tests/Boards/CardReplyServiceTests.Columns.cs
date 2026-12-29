@@ -703,6 +703,36 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(0, await Project(w, card));
     }
 
+    // why: each change is one more event on the same line, so a skill that comes back must not count as already written
+    [Fact]
+    public async Task A_line_whose_skill_is_changed_there_and_back_names_the_last_one_each_time()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        const string key = "column:Doing:1:1:2";
+        Rule(card, "review");
+        _ = await columns.Send(Review(key), Token);
+        await Ran(card, key, "review");
+
+        var changes = 0;
+        foreach (var skill in (string[])["prChampion", "review", "prChampion"])
+        {
+            w.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+            Rule(card, skill);
+            _ = await columns.Send(Review(key), Token);
+
+            Assert.Equal(++changes, await Project(w, card));
+            Assert.Equal(skill, Assert.Single(card.Cards.Card.ColumnRun!.Skills).Skill);
+        }
+
+        w.Files.EndTurn(launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Contains("skill prChampion", Assert.Single(w.Terminal.Sent), StringComparison.Ordinal);
+        await Reports(w, card, launch);
+    }
+
     private static ColumnSkill Review(string key) => new(_card, "review", ColumnSkillInput.None, key);
 
     // what the dispatcher writes for a line that went out or waits, as the card reads it
@@ -717,10 +747,14 @@ public sealed partial class CardReplyServiceTests
     {
         var written = (await w.Ledger.ReadAfter(0, 1000, Token)).Value
             .Where(static e => string.Equals(e.Envelope.Type, EventTypes.BoardColumnStarted, StringComparison.Ordinal))
-            .Select(e => w.Slice.Events.Payload<BoardColumnStarted>(e).Value).ToList();
-        foreach (var started in written)
+            .Select(e => (Started: w.Slice.Events.Payload<BoardColumnStarted>(e).Value, At: e.Envelope.OccurredAt)).ToList();
+        foreach (var (started, at) in written)
         {
-            card.Cards.Card = card.Cards.Card with { ColumnRun = new ColumnSequence(started.Entry, started.Skills) { Request = started.Request } };
+            card.Cards.Card = card.Cards.Card with
+            {
+                ColumnRun = new ColumnSequence(started.Entry, started.Skills) { Request = started.Request },
+                AutoMove = new BoardCardAutoMove("column-skill", string.Empty, at, Run: null),
+            };
         }
 
         return written.Count;
