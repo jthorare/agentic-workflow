@@ -30,6 +30,15 @@ internal static partial class Labels
     /// <summary>A column with no card.</summary>
     internal const string BoardColumnEmpty = "No cards";
 
+    /// <summary>A column whose cards are all hidden by the live filter.</summary>
+    internal const string BoardColumnNoMatch = "No cards match";
+
+    /// <summary>The button that clears the live filter.</summary>
+    public const string BoardFilterClear = "Clear";
+
+    /// <summary>Accessible name of the button that clears the live filter.</summary>
+    public const string BoardFilterClearName = "Clear the filter";
+
     /// <summary>A column whose name has nothing visible in it.</summary>
     internal const string BoardColumnUnnamed = "Unnamed column";
 
@@ -151,6 +160,20 @@ internal static partial class Labels
     /// <param name="count">How many cards it shows.</param>
     /// <returns>The words.</returns>
     internal static string BoardColumnName(string column, int count) => column + ", " + BoardCards(count);
+
+    /// <summary>A filtered column's count: "1 of 2".</summary>
+    /// <param name="shown">How many cards match the filter.</param>
+    /// <param name="total">How many cards the column holds.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardColumnFilteredCount(int shown, int total) => string.Create(CultureInfo.InvariantCulture, $"{shown} of {total}");
+
+    /// <summary>A filtered column's accessible name: "In Review, 1 of 2 cards".</summary>
+    /// <param name="column">The column.</param>
+    /// <param name="shown">How many cards match the filter.</param>
+    /// <param name="total">How many cards the column holds.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardColumnFilteredName(string column, int shown, int total) =>
+        string.Create(CultureInfo.InvariantCulture, $"{column}, {shown} of {BoardCards(total)}");
 
     /// <summary>A card's sessions: "2 sessions".</summary>
     /// <param name="count">How many sessions are linked.</param>
