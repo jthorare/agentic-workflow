@@ -117,6 +117,7 @@ internal sealed class GraphTestBlocks
     {
         public override ValueTask<Result<BlockResult>> Execute(BlockContext context, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();   // as a real block does at its first wait
             owner._log.Enqueue($"{context.RunId.Value}/{context.Node.Value}");
             return ValueTask.FromResult(Ok(context));
         }

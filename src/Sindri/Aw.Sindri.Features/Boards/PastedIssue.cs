@@ -143,7 +143,7 @@ internal sealed partial class PastedIssue(IViewReader views, IClosedIssueIndex i
     [GeneratedRegex(@"^(#|GH-)(?<number>\d{1,9})$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Number { get; }
 
-    [GeneratedRegex(@"^https://linear\.app/[\w-]+/issue/(?<key>[A-Za-z][A-Za-z0-9]{1,9}-\d{1,9})(/\S*)?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^https://linear\.app/[\w-]+/issue/(?<key>[A-Za-z][A-Za-z0-9]{1,9}-\d{1,9})([/?#]\S*)?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex LinearLink { get; }
 
     /// <summary>The card the pasted text stands for.</summary>

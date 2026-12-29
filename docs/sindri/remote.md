@@ -19,12 +19,12 @@ Off means that nothing listens on the port. `sindri remote off` answers once the
 
 ## Connect a phone
 
-1. Open Sindri on the computer.
-2. In the Sindri mobile app, add the computer with its ssh details: host, user and port.
+The steps, and what each refusal means, are in [Pair your phone](../ios/pair-your-phone.md). In short:
 
-The mobile app opens the ssh connection, reads `sindri remote status --json`, pairs through `sindri remote pair --json` and forwards the port. Nobody types a pair code.
+1. Open Sindri on the computer, and turn on Remote Login (macOS) or `sshd` (Linux).
+2. In the Sindri iPhone app, add the computer: a name, the ssh host, user and port, and the login password or the phone's key.
 
-The mobile app has not shipped yet. Until it does, a client that can open an ssh tunnel follows "What a client reads over ssh" below.
+The app opens the ssh connection, reads `sindri remote status --json`, pairs through `sindri remote pair --json` and forwards the port. Nobody types a pair code.
 
 ## What a client reads over ssh
 
@@ -145,12 +145,21 @@ A device that makes no request for 30 days has to pair again. Its credential the
 
 `sindri remote revoke <device>` writes the revoke, then ends every connection the device has open: requests, event streams and WebSockets. A connection first registers itself with the device's list, then reads the revoke mark again. So a revoke either sees the connection and ends it, or the connection sees the revoke and answers 401. The TLA+ model in `specs/tla/RemotePairing/` checks both orders, and its `gaps/CheckThenRegister.cfg` shows the opposite order failing.
 
-## A lost or stolen laptop
+A revoke stops new starts of an agent only. A start that is already under way still finishes. An agent that the device started keeps running, without permission prompts. End it on the computer, in its terminal.
 
-Revoking ends the device's access. It does not end the laptop's ssh access. A computer that can still log in to this account over ssh can pair again: it runs `sindri remote pair --json` over ssh and gets a new code. So do both:
+## A lost or stolen laptop or phone
 
-1. Run `sindri remote revoke <device>`.
-2. Remove the laptop's key from `~/.ssh/authorized_keys` on this host.
+Revoking ends the device's access. It does not end its ssh access. A device that can still log in to this account over ssh can pair again: it runs `sindri remote pair --json` over ssh and gets a new code. So do all of these, in this order:
+
+1. Run `sindri remote status` to find the id of the device. Then run `sindri remote revoke <device>` with that id.
+2. Remove the device's key from `~/.ssh/authorized_keys` on this host. A phone's line ends in `sindri-phone:` and an id.
+   This is not the id from step 1. If you can't tell which line is the lost phone's, remove every `sindri-phone:` line
+   and add your other phones again.
+3. Restart the computer. Removing a key does not end an ssh connection that is already open.
+4. Open Sindri. Run `sindri remote status` again and revoke any device you don't know. Remove any line in
+   `~/.ssh/authorized_keys` that you don't know.
+
+The app never saves the password, so changing it after a password sign-in is only a precaution. To remove a phone that you still have, remove the computer in the app too. Open **Computers**, tap **Edit**, tap the computer, then tap **Remove computer**. Leave **Also remove this phone's key from the computer** on, then tap **Remove computer** again. The computer must be reachable. That takes the phone's key off the computer but does not revoke the pairing.
 
 A revoked device never pairs again by itself. It pairs again only when a person asks for it on that device.
 
@@ -158,16 +167,21 @@ A revoked device never pairs again by itself. It pairs again only when a person 
 
 A paired device is the owner on another machine, with a short list of rights. The list is an allow list in `RemoteScope` (`src/Sindri/Aw.Sindri.Core/Remote/RemoteScope.cs`). The test golden `tests/Aw.Sindri.Tests/Golden/Remote/allowed-routes.txt` holds every open route.
 
-- Boards: read them, move, reopen, add and link cards.
+- Boards: read them, move, reopen, add and link cards. Turn a card's hands-off on or off; on cancels its automated runs.
+- Home and decisions: read the list, act on a row, answer a decision.
+- A card's agent: see it, wake it, or reply to it. A device can also take a wake back. If no agent runs, a wake can start one or resume the last one.
+- Also: sync a board with Linear, put a board on the Rex wall, focus a Rex block, and read projects and usage limits.
 - What needs you: read it, settle a decision, answer a question. Your yes from a paired device also approves a high-risk command, as your yes at the keyboard does (see "High-risk questions").
 - The wall: the sessions and each session's terminal.
 - The Mate: whether it runs and which session to open, and start or restart it. The phone asks "are you sure" before it replaces a Mate. The answer holds no port, tmux socket or attach command. `GET /sindri/mate/events` stays closed.
 - The chat with the Mate: read what you and the Mate said, and send it a message. These routes refuse every agent session.
+- The chat with any other agent: read what you and a Claude Code or Codex agent said, and send it one message (`GET` and `POST /sindri/sessions/{provider}/{id}/messages`). The agent may run without permission prompts, so a message can make it do anything it can do. A revoke stops new reads and sends; it does not undo a message that was sent. These routes refuse every agent session.
 - The open-PR radar: the review list and one review.
 - Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
+- Start an agent: pick a repo of the profile and an agent, and send its first prompt (`POST /sindri/sessions`). The agent runs without permission prompts. The route takes any agent of the catalog. The answer holds no tmux socket or pane, and a start error holds no folder. `GET /sindri/sessions/last-start` names the repos and agents, with no folders.
 - The app's shell: ping, status, the event stream, the command catalog.
 
-Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, session launch, workflows, todos and messages. The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.
+Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, workflows, todos and the Messages page (`/sindri/messages`, its conversations and their connection). The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.
 
 ### High-risk questions
 
@@ -178,13 +192,13 @@ A workflow can ask before it pushes, merges, deploys, deletes or spends extra us
 - Sindri looks the device up again right before the command runs. If you revoked it after its yes, the command doesn't run.
 - **The board's plan step doesn't look the device up.** In `board-plan-build`, a yes from a phone still starts the local build when you revoke the phone before the next step runs. After that yes an agent builds and commits on this machine, another agent reviews, and you get a report. No later step pushes, merges or runs a command by itself. But if your profile gives agents a GitHub push token, the build agent can push its own branch and open a PR. [Issue 5654](https://github.com/jthorare/agentic-workflow/issues/5654) closes this.
 
-**What a stolen phone can do until you revoke it.** It can do everything in this section: approve a push, a merge, a deploy or a delete that a workflow asks about, and type into a session's terminal. Face ID on the phone is the phone's own lock, not Sindri's. So revoke a lost phone first: `sindri remote revoke <device>`.
+**What a stolen phone can do until you revoke it.** It can do everything in this section: approve a push, a merge, a deploy or a delete that a workflow asks about, type into a session's terminal, and start agents. Those agents run without permission prompts, in any repo of your profile, and they cost usage. A revoke does not end those agents, and a start already under way still finishes. End them on the computer. Face ID on the phone is the phone's own lock, not Sindri's. So revoke a lost phone first: `sindri remote revoke <device>`. Then take its key off the computer (see "A lost or stolen laptop or phone").
 
 To stop a paired device from approving, change `PairedDevicesCount` in `src/Sindri/Aw.Sindri.Core/Commands/OwnerApproval.cs`. Both routes that answer a question read it, and so does the step that runs the command.
 
 **A paired device can type into a session's terminal.** That is a shell on the host, as the host's user. Treat a paired device like an ssh key for this machine: pair only devices you own, and revoke one you lose.
 
-That includes the Mate's terminal. The Mate has the owner's full rights, so a paired device that types to it can get done what the list above refuses directly, such as launching an agent or running a workflow.
+That includes the Mate's terminal. The Mate has the owner's full rights, so a paired device that types to it can get done what the list above refuses directly, such as running a workflow.
 
 The ledger records each command with the actor `remote:<device id>`.
 

@@ -1,5 +1,7 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
+using Aw.Transcripts.Core;
+using Aw.Transcripts.Core.Messages;
 using Aw.Transcripts.Infrastructure;
 using Aw.Transcripts.Tests.Fixtures;
 using Microsoft.Extensions.Time.Testing;
@@ -111,6 +113,60 @@ public sealed class ManySessionMessagesTests : IDisposable
         Assert.Equal(["hello"], await Texts(messages, 1), StringComparer.Ordinal);
     }
 
+    // why: a chat that was dropped still holds its last place, and must get what came after it and nothing twice
+    [Fact]
+    public async Task A_dropped_session_reads_on_after_its_old_place()
+    {
+        var messages = _roots.Messages();
+        Start(1, "first");
+        var before = await Read(messages, 1, after: null);
+        for (var i = 2; i <= Kept + 1; i++)
+        {
+            Start(i, "other");
+            _ = await Texts(messages, i);
+        }
+
+        _roots.Append(Claude(1), ClaudeLines.Assistant(_t, "since") + "\n");
+
+        var next = await Read(messages, 1, before.Messages[^1].Seq);
+
+        Assert.Equal(["since"], next.Messages.Select(static m => m.Text), StringComparer.Ordinal);
+        Assert.Equal((false, TranscriptProvider.ClaudeCode), (next.Earlier, next.Provider));
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task A_file_that_cant_be_read_drops_no_other_session()
+    {
+        var messages = _roots.Messages();
+        for (var i = 1; i <= Kept; i++)
+        {
+            Start(i, "first");
+            _ = await Texts(messages, i);
+        }
+
+        Start(Kept + 1, "closed");
+        File.SetUnixFileMode(Path.Combine(_roots.Root, Claude(Kept + 1)), UnixFileMode.None);
+        Assert.Null(await messages.Read(Id(Kept + 1), after: null, most: 50, Token));
+        NewerCopy(1);
+
+        Assert.Equal(["first"], await Texts(messages, 1), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Many_sessions_without_a_file_are_not_searched_again_at_once()
+    {
+        var messages = _roots.Messages(new FakeTimeProvider(_t));
+        for (var i = 1; i <= Kept + 1; i++)
+        {
+            Assert.Null(await messages.Read(Id(i), after: null, most: 50, Token));
+        }
+
+        Start(1, "hello");
+
+        Assert.Null(await messages.Read(Id(1), after: null, most: 50, Token));
+    }
+
     public void Dispose() => _roots.Dispose();
 
     private static string Id(int session) => string.Create(CultureInfo.InvariantCulture, $"3970893f-0000-4000-8000-{session:d12}");
@@ -121,10 +177,13 @@ public sealed class ManySessionMessagesTests : IDisposable
 
     private void NewerCopy(int session) => _ = _roots.Write("claude/projects/-home-acme-copy/" + Id(session) + ".jsonl", _t.AddHours(1), ClaudeLines.User("newer", _t));
 
-    private static async Task<IReadOnlyList<string>> Texts(FileSessionMessages messages, int session)
+    private static async Task<IReadOnlyList<string>> Texts(FileSessionMessages messages, int session) =>
+        [.. (await Read(messages, session, after: null)).Messages.Select(static m => m.Text)];
+
+    private static async Task<SessionMessages> Read(FileSessionMessages messages, int session, long? after)
     {
-        var read = await messages.Read(Id(session), after: null, most: 50, Token);
+        var read = await messages.Read(Id(session), after, most: 50, Token);
         Assert.NotNull(read);
-        return [.. read.Messages.Select(static m => m.Text)];
+        return read;
     }
 }

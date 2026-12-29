@@ -81,6 +81,24 @@ public sealed class BoardAddCardTests
         Assert.Equal(notes, Assert.Single(_server.DetailSaves).Notes);
     });
 
+    // issue 7070: the title is the issue's bare link, and the notes keep the full one, because it names the comment
+    [Theory]
+    [InlineData("https://github.com/acme/app/issues/12#issuecomment-345 Change only the read.", "https://github.com/acme/app/issues/12")]
+    [InlineData("https://github.com/acme/app/issues/12?notification=1#issuecomment-345\nChange only the read.", "https://github.com/acme/app/issues/12")]
+    [InlineData("https://github.com/acme/app/issues/12#issuecomment-345", "https://github.com/acme/app/issues/12")]
+    [InlineData("https://linear.app/acme/issue/AW-12/fix-the-login#comment-1a2b Change only the read.", "https://linear.app/acme/issue/AW-12/fix-the-login")]
+    [InlineData("https://linear.app/acme/issue/AW-12#comment-1a2b", "https://linear.app/acme/issue/AW-12")]
+    public Task An_issue_link_with_a_comment_anchor_or_a_query_is_that_issue_and_stays_whole_in_the_notes(string text, string title) => OnBoard(async (window, hub) =>
+    {
+        _ = Draft(window, hub, text);
+
+        AddAndStart(window);
+        await Until(window, () => _server.Woken.Count == 1);
+
+        Assert.Equal(title, Assert.Single(_server.AddedCards).Title);
+        Assert.Equal(text, Assert.Single(_server.DetailSaves).Notes);
+    });
+
     [Fact]
     public Task An_issue_link_and_a_sentence_added_without_a_start_is_the_same_card_and_notes() => OnBoard(async (window, hub) =>
     {
@@ -137,6 +155,7 @@ public sealed class BoardAddCardTests
     [Theory]
     [InlineData("Look at https://github.com/acme/app/issues/12 again")]
     [InlineData("https://github.com/acme/lib/issues/12 Change only the read.")]
+    [InlineData("https://github.com/acme/lib/issues/12#issuecomment-345 Change only the read.")]
     [InlineData("https://github.com/acme/app/pull/12 Change only the read.")]
     [InlineData("https://github.com/acme/app/issues/12")]
     public Task Any_other_line_with_a_link_stays_the_title(string text) => OnBoard(async (window, hub) =>

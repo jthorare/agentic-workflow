@@ -22,11 +22,26 @@ internal static class CardWakeSentences
 
     internal const string GivenUp = "Not sent after 5 tries: the agent's terminal took no input. Look there for a question or a draft, then take the message back and send it again.";
 
+    internal const string NotReady = "Open the terminal, the agent isn't ready. Your message waits.";
+    internal const string Removed = "Not sent, removed in the terminal.";
+    internal const string Twice = "Sent twice, and Sindri saw it arrive neither time.";
+
+    private const string Earlier = "An earlier message to this card may not have arrived.";
+
+    /// <summary>What is known about an uncertain message, or null when nobody knows more than that.</summary>
+    internal static string? Known(CardWakeTyped? typed) => typed switch
+    {
+        { Removed: true } => Removed,
+        { Twice: true } => Twice,
+        _ => null,
+    };
+
     /// <summary>Why nothing more goes to the card while an earlier message may not have arrived (SND-WAKE-008), or null. The opened card and the column both read it.</summary>
-    internal static CardSeatRefusal? Held(BoardCardId card, IReadOnlyList<CardWake> open) =>
+    internal static CardSeatRefusal? Held(BoardCardId card, IReadOnlyList<CardWake> open, CardWakeTurns? turns = null) =>
         open.FirstOrDefault(static w => w.State == CardWakeState.Uncertain) is { } lost
-            ? new CardSeatRefusal(SindriErrors.WakeUncertainEarlier.Code, "An earlier message to this card may not have arrived.",
-                $"Look at the agent's terminal, then release it: sindri board card reply {card.Value} --release {lost.Request}")
+            ? new CardSeatRefusal(SindriErrors.WakeUncertainEarlier.Code, Known(turns?.Typed(lost.Request)) ?? Earlier,
+                (Known(turns?.Typed(lost.Request)) is null ? "Look at the agent's terminal, then release it" : "Release it to drop it, or release it and send it again")
+                + $": sindri board card reply {card.Value} --release {lost.Request}")
             : null;
 
     /// <summary>Whether a person sent it: their words go only to the agent they saw.</summary>
@@ -53,11 +68,19 @@ internal static class CardWakeSentences
     // why: the seat knows what keeps the agent away, such as a missing folder, and a person must read it before a press (issue 7026);
     // while a reply is outstanding or the card refuses more, that repair alone brings no agent back, so the row promises nothing
     internal static CardReplyState WithReasons(CardReplyState state, CardAgentSeat? seat) =>
+        state.PendingReplyId is { } pending && seat?.Refusal is { } known && IsKnown(known.Detail) && known.Fix.EndsWith(pending.Value, StringComparison.Ordinal)
+            ? state with { Reason = known.Detail + " Release it to drop it, or release it and send it again." }
+            : WithNotes(state, seat);
+
+    private static bool IsKnown(string detail) => string.Equals(detail, Removed, StringComparison.Ordinal) || string.Equals(detail, Twice, StringComparison.Ordinal);
+
+    private static CardReplyState WithNotes(CardReplyState state, CardAgentSeat? seat) =>
         state is { Waiting: { } waiting, PendingReplyId: null } && seat is { Refusal: null } ? state with { Waiting = [.. waiting.Select(row => row with { Note = Reason(row, seat) })] } : state;
 
     private static string Reason(CardReplyWaiting row, CardAgentSeat seat) =>
-        string.Equals(row.Note, NoAgent, StringComparison.Ordinal)
-            ? seat.Waiting.FirstOrDefault(w => string.Equals(w.Request, row.ReplyId.Value, StringComparison.Ordinal))?.Note ?? row.Note
+        seat.Waiting.FirstOrDefault(w => string.Equals(w.Request, row.ReplyId.Value, StringComparison.Ordinal))?.Note is { } note
+            && (string.Equals(row.Note, NoAgent, StringComparison.Ordinal) || string.Equals(note, NotReady, StringComparison.Ordinal))
+            ? note
             : row.Note;
 
     // the start of a message, never half of a surrogate pair

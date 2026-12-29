@@ -26,4 +26,7 @@ public enum MateSend
 
     /// <summary>Nothing was typed: the prompt reads letters as commands (vim keys), and it did not go back to text.</summary>
     NoLetters,
+
+    /// <summary>Nothing was typed: the screen can't be read (the chat with any other session, issue 7040).</summary>
+    Unreadable,
 }

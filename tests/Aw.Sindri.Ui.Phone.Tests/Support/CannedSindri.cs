@@ -17,6 +17,9 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     internal List<string> Tokens { get; } = [];
 
+    /// <summary>The query of each call that had one.</summary>
+    internal List<string> Queries { get; } = [];
+
     internal List<string> Bodies { get; } = [];
 
     /// <summary>What each POST carried.</summary>
@@ -39,6 +42,11 @@ internal sealed class CannedSindri : HttpMessageHandler
     {
         var route = request.Method.Method + " " + request.RequestUri!.AbsolutePath;
         Calls.Add(route);
+        if (request.RequestUri.Query.Length > 0)
+        {
+            Queries.Add(request.RequestUri.Query);
+        }
+
         Tokens.AddRange(request.Headers.TryGetValues("X-Sindri-Token", out var sent) ? sent : []);
         if (request.Content is { } content)
         {
