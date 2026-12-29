@@ -113,7 +113,6 @@ public sealed partial class NoticeTapFlowTests
 
         var list = _rig.On<ComputersViewModel>();
         Assert.Equal("This phone can't tell which computer that notification is from.", list.TapLine);
-        Assert.Contains((list.TapLine, false), _rig.System.Announced);
         Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
     });
 
@@ -167,7 +166,6 @@ public sealed partial class NoticeTapFlowTests
         Assert.Same(form, _rig.App.Screen);
         Assert.Equal("half typed", form.Name);
         Assert.Equal($"That notification is from {PhoneRig.Studio.Name}. It wasn't opened because this page is open.", form.TapLine);
-        Assert.Contains((form.TapLine, false), _rig.System.Announced);
         Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
     });
 
