@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -246,6 +247,32 @@ public sealed class StartFormTests
     }
 
     [Fact]
+    public void An_open_form_hears_that_the_link_dropped_and_reads_again_when_it_is_back()
+    {
+        var form = Form();
+        Action<PhonePage>? show = null;
+        var home = new HomeViewModel(
+            new Computer(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev"),
+            static () => Task.CompletedTask,
+            static () => { },
+            open =>
+            {
+                show = open;
+                return [];
+            });
+        home.Follow(LinkState.Connected(7415));
+        show!(new PhonePage("Start", form, static () => new object()));
+        _read = No("SND-UI-002");
+
+        home.Follow(LinkState.Idle);
+        Assert.False(form.CanStart);
+        home.Follow(LinkState.Connected(7415));
+
+        Assert.False(form.CanStart);
+        Assert.True(form.Unread);
+    }
+
+    [Fact]
     public void After_a_lost_link_there_is_no_start_until_the_lists_were_read_again()
     {
         var form = Form();
@@ -253,7 +280,7 @@ public sealed class StartFormTests
         Assert.True(form.CanStart);
         _read = No("SND-UI-002");
 
-        ((IPhoneTab)form).Keep(picture: true);
+        ((IPhoneTab)form).LinkLost();
         Assert.False(form.CanStart);
         ((IPhoneTab)form).Shown(on: true);
 

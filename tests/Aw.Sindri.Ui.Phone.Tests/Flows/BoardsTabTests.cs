@@ -56,7 +56,7 @@ public sealed class BoardsTabTests
         await tab.Load();
         Assert.Null(tab.Old);
 
-        ((IPhoneTab)tab).Keep(picture: true);
+        ((IPhoneTab)tab).LinkLost();
         Assert.StartsWith("Last read ", tab.Old, StringComparison.Ordinal);
         await tab.Load();
         Assert.Null(tab.Old);
