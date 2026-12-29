@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -241,7 +242,69 @@ public sealed class StartFormTests
 
         Assert.Equal(("Reading what the computer can start...", false), (form.NoForm, form.Unread));
         _reading.SetResult(No("SND-UI-002"));
-        Assert.Equal((none, true), (form.NoForm, form.Unread));   // what was read before comes back
+        Assert.Equal(("Couldn't read what the computer can start: the reason", true), (form.NoForm, form.Unread));
+        Assert.NotEqual(none, form.NoForm);
+    }
+
+    [Fact]
+    public void A_read_again_that_fails_says_so_over_what_was_read_before()
+    {
+        var form = Form();
+        _read = No("SND-UI-002");
+
+        form.Reload.Execute(parameter: null);
+
+        Assert.Equal(("Couldn't read what the computer can start: the reason", true), (form.NoForm, form.Unread));
+        Assert.True(form.HasChoices);
+        Assert.True(form.CanStart);   // no link was lost in between
+    }
+
+    [Fact]
+    public void An_open_form_hears_that_the_link_dropped_and_reads_again_when_it_is_back()
+    {
+        var form = Form();
+        Action<PhonePage>? show = null;
+        var home = new HomeViewModel(
+            new Computer(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev"),
+            static () => Task.CompletedTask,
+            static () => { },
+            open =>
+            {
+                show = open;
+                return [];
+            });
+        home.Follow(LinkState.Connected(7415));
+        show!(new PhonePage("Start", form, static () => new object()));
+        _read = No("SND-UI-002");
+
+        home.Follow(LinkState.Idle);
+        Assert.False(form.CanStart);
+        home.Follow(LinkState.Connected(7415));
+
+        Assert.False(form.CanStart);
+        Assert.True(form.Unread);
+    }
+
+    [Fact]
+    public void After_a_lost_link_there_is_no_start_until_the_lists_were_read_again()
+    {
+        var form = Form();
+        form.Prompt = "fix the login";
+        Assert.True(form.CanStart);
+        _read = No("SND-UI-002");
+
+        ((IPhoneTab)form).LinkLost();
+        Assert.False(form.CanStart);
+        ((IPhoneTab)form).Shown(on: true);
+
+        Assert.False(form.CanStart);
+        Assert.Equal(("Couldn't read what the computer can start: the reason", true), (form.NoForm, form.Unread));
+        Assert.Equal("fix the login", form.Prompt);
+
+        _read = Choices();
+        form.Reload.Execute(parameter: null);
+        Assert.True(form.CanStart);
+        Assert.Null(form.NoForm);
     }
 
     [Fact]
@@ -428,6 +491,50 @@ public sealed class StartFormTests
         Assert.False(form.CanStart);
         form.Repos[0].Open.Execute(parameter: null);
         Assert.True(form.CanStart);
+    }
+
+    [Fact]
+    public void A_read_still_running_when_the_link_is_back_is_followed_by_one_more()
+    {
+        var form = Form();
+        var old = _reading = new();
+        form.Reload.Execute(parameter: null);
+        ((IPhoneTab)form).LinkLost();
+        _reading = null;
+        ((IPhoneTab)form).Shown(on: true);
+
+        old.SetResult(No("SND-UI-002"));
+
+        Assert.True(form.CanStart);
+        Assert.Null(form.NoForm);
+    }
+
+    [Fact]
+    public void A_form_whose_first_read_was_cut_reads_again_when_the_link_is_back()
+    {
+        var first = _reading = new();
+        var form = Form();
+        ((IPhoneTab)form).LinkLost();
+        _reading = null;
+        first.SetResult(No("SND-UI-002"));
+
+        ((IPhoneTab)form).Shown(on: true);
+
+        Assert.True(form.CanStart);
+        Assert.Null(form.NoForm);
+    }
+
+    [Fact]
+    public void After_a_lost_link_the_form_says_why_there_is_no_start()
+    {
+        var form = Form();
+        var told = new List<string?>();
+        form.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+
+        ((IPhoneTab)form).LinkLost();
+
+        Assert.Equal("Reading what the computer can start...", form.NoForm);
+        Assert.Contains(nameof(StartViewModel.NoForm), told);
     }
 
     [Fact]

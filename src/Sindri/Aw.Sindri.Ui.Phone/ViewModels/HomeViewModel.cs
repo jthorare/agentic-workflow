@@ -251,6 +251,8 @@ internal sealed partial class HomeViewModel : ObservableObject
             {
                 page.Model.LinkLost();
             }
+
+            Sheet?.Model.LinkLost();
         }
     }
 }

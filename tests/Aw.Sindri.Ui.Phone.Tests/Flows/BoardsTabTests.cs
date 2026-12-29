@@ -39,4 +39,35 @@ public sealed class BoardsTabTests
         Assert.Equal("Fix the thing", page.Label);
         _ = Assert.IsType<TerminalSheet>(page.Model);
     }
+
+    [Fact]
+    public async Task A_board_says_from_when_it_is_after_a_lost_link_or_a_failed_read()
+    {
+        const string Row = """{"id":"brd_1","name":"Sprint","columns":["In Progress"],"autoMove":false}""";
+        const string Board = $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[],"prOnly":[],"leftBehind":0}}""";
+        using var sindri = new CannedSindri();
+        sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}}]}""");
+        sindri.On("GET /sindri/boards/brd_1", Board);
+        using var http = new HttpClient(sindri);
+        var secrets = new InMemoryLinkSecrets(new FakeStepGate());
+        var computer = ComputerId.Create("studio").Value;
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var tab = new BoardsViewModel(RemoteSindri.Client(http, secrets, computer, clock), static () => RemoteSindri.Address(5000), clock: clock);
+        await tab.Load();
+        Assert.Null(tab.Old);
+
+        ((IPhoneTab)tab).LinkLost();
+        Assert.StartsWith("Last read ", tab.Old, StringComparison.Ordinal);
+        await tab.Load();
+        Assert.Null(tab.Old);
+
+        sindri.Drop("GET /sindri/boards/brd_1");
+        await tab.Load();
+        Assert.NotNull(tab.Problem);
+        Assert.StartsWith("Last read ", tab.Old, StringComparison.Ordinal);
+
+        sindri.On("GET /sindri/boards/brd_1", Board);
+        await tab.Load();
+        Assert.Null(tab.Old);
+    }
 }

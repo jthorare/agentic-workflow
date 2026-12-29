@@ -64,6 +64,7 @@
     <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
       <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
       <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
+      <TextBlock Classes="phone-caption" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <Border Classes="phone-card alarm" Padding="{DynamicResource Phone.Card.Inset}" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text once" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
@@ -83,6 +84,16 @@
     <Button DockPanel.Dock="Top" Classes="phone nav" Margin="8,0,16,0" Content="{Binding BackLabel}" Command="{Binding Panes.Back}" IsVisible="{Binding Panes.IsPage}" />
     <ScrollViewer x:Name="Side">
       <StackPanel Margin="{Binding Panes.IsPage, Converter={x:Static v:BoardsView.Edges}}">
+        <!-- A card's own page covers the list, so it says for itself how old it is and that a read failed. -->
+        <StackPanel Spacing="8" IsVisible="{Binding Panes.IsPage}">
+          <TextBlock Classes="phone-caption" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Border Classes="phone-card alarm" Margin="0,0,0,8" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="phone-text" Text="{Binding Problem}" />
+              <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
         <TextBlock Classes="phone-text" Margin="12" Text="{Binding Gone}" TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
         <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" />
       </StackPanel>

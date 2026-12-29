@@ -25,7 +25,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     private bool _picked;   // by hand, since the last start: the last start's choices no longer lead
     private string? _wantedRepo;
     private string? _wantedAgent;
-    private bool _read;
+    private bool _stale;   // the link was lost since the lists were last read
     private string _prompt;
     private bool _open;
 
@@ -132,7 +132,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     public bool CanEdit => !IsStarting && !IsUnsure;
 
     /// <summary>Gets a value indicating whether a tap on the button does something.</summary>
-    public bool CanStart => !IsStarting && !_ended && (IsUnsure || (HasChoices && _repo is not null && _agent is { Installed: true, SignedIn: true }));
+    public bool CanStart => !IsStarting && !_ended && (IsUnsure || (!_stale && HasChoices && _repo is not null && _agent is { Installed: true, SignedIn: true }));
 
     /// <summary>Gets the button's words.</summary>
     public string ButtonLabel => IsUnsure ? StartWords.CheckAgain : StartWords.Start;
@@ -152,9 +152,24 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         _ports.Prompt.Flush();
     }
 
+    void IPhoneTab.LinkLost()
+    {
+        _stale = true;   // a first read that the loss cuts is made again too
+        NoForm = StartWords.Reading;
+        Changed();
+    }
+
+    // why: nothing else reads an open form again when the link is back
+    void IPhoneTab.Shown(bool on)
+    {
+        if (on && _stale)
+        {
+            _ = Reload.Fresh();   // why: the read from before the loss may still run, and it ends with no answer
+        }
+    }
+
     private async Task Read()
     {
-        var before = NoForm;
         if (Unread)
         {
             (NoForm, Unread) = (StartWords.Reading, false);   // a tap on "Try again" shows that it reads
@@ -164,20 +179,20 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
         var read = await _ports.Read(CancellationToken.None).ConfigureAwait(true);
         if (read.IsError)
         {
-            NoForm = _read ? before : StartWords.Unread(read.Error);   // what was read before stays
+            NoForm = StartWords.Unread(read.Error);   // what was read before stays picked, under this line
         }
         else
         {
+            _stale = false;
             Take(read.Value);
         }
 
-        Unread = (read.IsError && !_read) || string.Equals(NoForm, StartWords.NoRepo, StringComparison.Ordinal);
+        Unread = read.IsError || string.Equals(NoForm, StartWords.NoRepo, StringComparison.Ordinal);
         Changed();
     }
 
     private void Take(AgentLastStartView view)
     {
-        _read = true;
         (_repos, _agents) = (view.Repos ?? [], view.Agents ?? []);
         NoForm = WhyNoForm(view);
         PickRepo(_picked ? _wantedRepo : view.Repo);
