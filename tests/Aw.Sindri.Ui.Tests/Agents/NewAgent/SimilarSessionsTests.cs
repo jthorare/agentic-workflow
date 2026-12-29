@@ -161,6 +161,7 @@ public sealed class SimilarSessionsTests
     [InlineData("#12", "", "#12")]
     [InlineData("", "fix o/sindri#12", "#12")]
     [InlineData("abc-7", "", "ABC-7: again")]
+    [InlineData("login bug", "fix o/sindri#12", "#12")]
     public async Task A_session_this_form_started_is_named_when_the_same_work_is_typed_again(string ticket, string prompt, string again)
     {
         var form = NewForm();

@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.Views.Agents;
@@ -9,15 +11,22 @@ namespace Aw.Sindri.Ui.Views.Agents;
 /// <summary>The New agent form inside the shell's sheet: Ctrl+Enter starts, Ctrl+Shift+Enter starts in the background and Esc closes, from any field.</summary>
 internal sealed partial class NewAgentFormView : UserControl
 {
+    private readonly SettledRows _rows;
+
     public NewAgentFormView()
     {
         InitializeComponent();
+        _rows = new SettledRows(this);
+        var warning = this.FindControl<StackPanel>("NewAgentSimilar")!; // why: the view's own XAML names it
+        LayoutUpdated += (_, _) => _rows.Note(warning);
+        AddHandler(PointerPressedEvent, OnPointer, RoutingStrategies.Tunnel);   // the pointer only: a key press is aimed at the focused row
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) =>
         {
             if (DataContext is NewAgentFormViewModel form)
             {
                 form.FocusRequested += (_, e) => FocusField(e.Field);
+                form.Similar.FocusedRowEnded += (_, _) => FocusField(NewAgentField.Ticket);   // the box that names the work: Enter there starts nothing
                 form.PropertyChanged += (_, e) =>
                 {
                     if (string.Equals(e.PropertyName, nameof(NewAgentFormViewModel.IsOpen), StringComparison.Ordinal) && form.IsOpen)
@@ -28,6 +37,12 @@ internal sealed partial class NewAgentFormView : UserControl
             }
         };
     }
+
+    /// <summary>The clock a warning row's age under the pointer is told by.</summary>
+    internal TimeProvider Clock { get => _rows.Clock; set => _rows.Clock = value; }
+
+    private void OnPointer(object? sender, PointerPressedEventArgs e) =>
+        e.Handled |= (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true)?.DataContext is SimilarSessionRow row && !_rows.IsSettled(row);
 
     private void FocusField(NewAgentField field) =>
         (field switch
@@ -71,6 +86,24 @@ internal sealed partial class NewAgentFormView : UserControl
     private void OnCopyCommand(object? sender, RoutedEventArgs e) => Run(f => f.CopySignInCommand(CancellationToken.None));
 
     private void OnShowIt(object? sender, RoutedEventArgs e) => (DataContext as NewAgentFormViewModel)?.ShowIt();
+
+    private void OnTyped(object? sender, RoutedEventArgs e) => (DataContext as NewAgentFormViewModel)?.Similar.SayAll();
+
+    private void OnSimilarFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SimilarSessionRow row } && DataContext is NewAgentFormViewModel form)
+        {
+            form.Similar.Focused = row;
+        }
+    }
+
+    private void OnSimilarBlur(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SimilarSessionRow row } && DataContext is NewAgentFormViewModel form && ReferenceEquals(form.Similar.Focused, row))
+        {
+            form.Similar.Focused = null;
+        }
+    }
 
     private void OnSimilar(object? sender, RoutedEventArgs e)
     {

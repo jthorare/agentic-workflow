@@ -11,9 +11,9 @@ internal sealed partial class NewAgentFormViewModel
     {
         var started = new AgentStartedViewRef(view.Id, view.ActId);
         _lastStarted = started;
-        // the ticket says what the session is on; without one, the prompt does. 'sindri-' + actId is its tmux session's name
-        var work = Ticket.Trim();
-        Similar.Started(work.Length > 0 ? TicketWords(work) : Prompt, repo.Name, "sindri-" + view.ActId);
+        // the ticket says what the session is on; when it names no work, the prompt does. 'sindri-' + actId is its tmux session's name
+        var ticket = TicketWords(Ticket.Trim());
+        Similar.Started(TicketRefs.Find(ticket).Count > 0 ? ticket : Prompt, repo.Name, "sindri-" + view.ActId);
         Prompt = string.Empty;
         Ticket = string.Empty;
         ActId = _newActId();
@@ -73,9 +73,12 @@ internal sealed partial class NewAgentFormViewModel
         FocusRequested?.Invoke(this, new NewAgentFocusEventArgs(target));
     }
 
+    // a box's last word may still be typed ('#1' on the way to '#12'), so it is not said yet
+    private static string Finished(string box) => box[..(box.AsSpan().LastIndexOfAny(' ', '\n', '\t') + 1)];
+
     private void Changed()
     {
-        Similar.Check(SentPrompt, Repo?.Name);
+        Similar.Check(SentPrompt, Repo?.Name, Finished(Ticket) + " " + Finished(Prompt));
         foreach (var name in _derived)
         {
             OnChanged(name);
