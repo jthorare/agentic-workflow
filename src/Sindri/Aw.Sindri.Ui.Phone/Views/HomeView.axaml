@@ -75,7 +75,7 @@
       </ItemsControl>
     </Border>
     </Panel>
-    <Panel Classes="screen">
+    <Panel x:Name="ScreenArea" Classes="screen">
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <!-- The page's name (first, for a screen reader), the computer, what the page puts on its row (the Mate's terminal has "Type" and "Fit to phone"), then what
            the tab that shows puts beside the computer. Those last buttons are always on the second row, so they never move. -->

@@ -28,6 +28,9 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
     /// </summary>
     internal bool Late { get; private set; }
 
+    /// <summary>Gets the clock it counts with.</summary>
+    internal TimeProvider Clock => _clock;
+
     internal Task TryNow() => tryNow?.Invoke() ?? Task.CompletedTask;
 
     /// <summary>Follows the link.</summary>
