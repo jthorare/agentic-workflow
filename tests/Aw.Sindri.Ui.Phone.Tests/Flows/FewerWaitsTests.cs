@@ -28,8 +28,8 @@ public sealed class FewerWaitsTests : IDisposable
     {
         _http = new HttpClient(_sindri);
         _api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, _clock);
-        _sindri.On(Rows, $$"""{"rows":[],"empty":null,"asOf":{{AsOf(1)}}}""");
-        _sindri.On(Decisions, $$"""{"decisions":[],"empty":null,"asOf":{{AsOf(1)}}}""");
+        _sindri.On(Rows, $$"""{"rows":[],"empty":null,"asOf":{{AsOf("1")}}}""");
+        _sindri.On(Decisions, $$"""{"decisions":[],"empty":null,"asOf":{{AsOf("1")}}}""");
         _sindri.On(List, $$"""{"boards":[{{Row("brd_1")}}]}""");
         _sindri.On(First, Board("brd_1", "First card"));
         _sindri.On(Second, Board("brd_2", "Second card"));
@@ -57,7 +57,7 @@ public sealed class FewerWaitsTests : IDisposable
     [Fact]
     public async Task Decisions_of_an_earlier_moment_than_the_questions_are_read_again()
     {
-        _sindri.On(Rows, $$"""{"rows":[],"empty":null,"asOf":{{AsOf(2)}}}""");
+        _sindri.On(Rows, $$"""{"rows":[],"empty":null,"asOf":{{AsOf("2")}}}""");
 
         await NeedsYou().Load();
 
@@ -109,7 +109,7 @@ public sealed class FewerWaitsTests : IDisposable
         Assert.Equal("Second card", Assert.Single(boards.Cards).Title);
     }
 
-    private static string AsOf(int cursor) => $$"""{"cursor":{{cursor}},"ledgerHead":{{cursor}},"projectedAt":null,"rebuilding":false,"stalled":false}""";
+    private static string AsOf(string cursor) => $$"""{"cursor":{{cursor}},"ledgerHead":{{cursor}},"projectedAt":null,"rebuilding":false,"stalled":false}""";
 
     private static string Row(string id) => $$"""{"id":"{{id}}","name":"Sprint","columns":["In Progress"],"autoMove":false}""";
 
