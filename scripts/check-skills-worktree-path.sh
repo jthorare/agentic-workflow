@@ -17,6 +17,12 @@ SELF_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="${1:-$SELF_ROOT}"
 [ -d "$ROOT" ] || { echo "check-skills-worktree-path: not a directory: $ROOT" >&2; exit 2; }
 
+# The .md and .sh files under $1 that hold $2, in name order. A few greps over all files, so that the greps and awk
+# below start only for the files that can have a finding.
+candidates() {
+  find "$1" \( -name '*.md' -o -name '*.sh' \) -type f | sort | tr '\n' '\0' | xargs -0 grep -lE -- "$2" /dev/null
+}
+
 CMD='git( +-C +[^ ]+)? +worktree +add'
 rc=0
 for top in skills bootstrap; do
@@ -37,7 +43,7 @@ for top in skills bootstrap; do
       echo "$f:$n: git worktree add without worktree-path.sh in the same file (take the path from skills/_shared/worktree-path.sh)" >&2
       rc=1
     done
-  done < <(find "$ROOT/$top" \( -name '*.md' -o -name '*.sh' \) -type f | sort)
+  done < <(candidates "$ROOT/$top" 'worktree +add')
 done
 
 # git, its global options (quoted or not), "worktree remove", then the rest of that one command.
@@ -54,6 +60,6 @@ for top in skills bootstrap scripts; do
       echo "$f:$n: plain git worktree remove deletes untracked files (write git -c status.showUntrackedFiles=all worktree remove <path>)" >&2
       rc=1
     done < <(grep -noE "$REMOVE" "$f")
-  done < <(find "$ROOT/$top" \( -name '*.md' -o -name '*.sh' \) -type f | sort)
+  done < <(candidates "$ROOT/$top" 'worktree +remove')
 done
 exit "$rc"
