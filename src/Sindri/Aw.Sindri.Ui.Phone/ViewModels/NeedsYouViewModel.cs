@@ -114,8 +114,11 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         var generation = ++_generation;
         var losses = _losses;
         IsLoading = !WasRead;
-        var rows = await _api.NeedsYou(_address(), CancellationToken.None).ConfigureAwait(true);
-        var decisions = await _api.Decisions(_address(), pending: true, item: null, CancellationToken.None).ConfigureAwait(true);
+        // asked at once: each is a round trip to the computer, and the page waits for both
+        var listing = _api.NeedsYou(_address(), CancellationToken.None);
+        var deciding = Deciding();
+        var rows = await listing.ConfigureAwait(true);
+        var decisions = await NoOlder(rows, deciding).ConfigureAwait(true);
         if (generation != _generation)
         {
             // A read that began later says what is true now.
@@ -142,6 +145,17 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         Problem = null;   // why: after the cards are in, or an empty list would be claimed for a moment
         Claim();
         OnChanged(nameof(Badge));
+    }
+
+    private Task<Result<DecisionList>> Deciding() => _api.Decisions(_address(), pending: true, item: null, CancellationToken.None);
+
+    // why: asked beside the rows, the decisions can be of an earlier moment, and then a new row would stand without its buttons
+    private async Task<Result<DecisionList>> NoOlder(Result<NeedsYouList> rows, Task<Result<DecisionList>> deciding)
+    {
+        var decisions = await deciding.ConfigureAwait(true);
+        return rows.IsError || decisions.IsError || decisions.Value.AsOf.Cursor >= rows.Value.AsOf.Cursor
+            ? decisions
+            : await Deciding().ConfigureAwait(true);
     }
 
     // The one note of a row, for every card that row has had.
