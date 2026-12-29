@@ -169,17 +169,26 @@ internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCar
 
     private async ValueTask<Result<bool>> StillHere(ColumnOutcome outcome, BoardCardDetail detail, CancellationToken cancellationToken)
     {
-        if (detail.Card is not { Archived: false, Removed: false, ColumnRun: { } current }
-            || current.Entry != outcome.Run.Entry
-            || current.Position != outcome.Run.Position
-            || current.Reported != outcome.Report)
+        if (!SameRun(outcome, detail.Card))
         {
             return false;
+        }
+
+        var board = await store.Views.Get<BoardRow>(ViewNames.Boards, detail.Card.Board.Value, cancellationToken).ConfigureAwait(false);
+        if (board.IsError || board.Value is not { Archived: false })
+        {
+            return board.IsError ? board.Error : false;
         }
 
         var entry = await entries.Current(detail, cancellationToken).ConfigureAwait(false);
         return entry.IsError ? entry.Error : entry.Value.Entry == outcome.Run.Entry;
     }
+
+    private static bool SameRun(ColumnOutcome outcome, BoardCardRow card) =>
+        card is { Archived: false, Removed: false, ColumnRun: { } current }
+        && current.Entry == outcome.Run.Entry
+        && current.Position == outcome.Run.Position
+        && current.Reported == outcome.Report;
 
     private async ValueTask<Result<Step>> Move(ColumnOutcome outcome, BoardBindingRow rule, (BoardCardRow Card, string Column, int MaxEntries) to, CancellationToken cancellationToken)
     {

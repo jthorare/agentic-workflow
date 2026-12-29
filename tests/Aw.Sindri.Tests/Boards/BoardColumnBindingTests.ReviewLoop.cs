@@ -101,16 +101,17 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData(1, 0)]
-    [InlineData(2, 1)]
-    public async Task Only_a_report_about_the_cards_own_stay_takes_the_row_away(long reported, int left)
+    [InlineData(1, 2, 0)]
+    [InlineData(2, 2, 1)]
+    [InlineData(1, 1, 1)]
+    public async Task Only_a_report_about_the_cards_own_stay_takes_the_row_away(long reported, int position, int left)
     {
         var (rig, card) = await ReviewLoop(reviewing: 3, addressing: 3);
-        await Record(rig, EventTypes.BoardColumnStarted, new BoardColumnStarted(card, 1, [new BoardColumnSkill("review")], "req-1"));
+        await Record(rig, EventTypes.BoardColumnStarted, new BoardColumnStarted(card, 1, [new BoardColumnSkill("review"), new BoardColumnSkill("prChampion")], "req-1") { Position = 2 });
         await Record(rig, EventTypes.BoardBindingSettled, new BoardBindingSettled(card, Moved: false, BoardAutoMoveReasons.ChainStopped, Reviewing));
         _ = Assert.Single(await NeedsYou(rig));
 
-        await Record(rig, EventTypes.BoardColumnReported, new BoardColumnReported(card, reported, 1, ColumnReport.Done));
+        await Record(rig, EventTypes.BoardColumnReported, new BoardColumnReported(card, reported, position, ColumnReport.Done));
 
         Assert.Equal(left, (await NeedsYou(rig)).Count);
     }

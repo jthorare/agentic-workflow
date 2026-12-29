@@ -143,6 +143,20 @@ public sealed partial class BoardColumnBindingTests
         Assert.Contains("hands-off", shown.AutoMove?.Text, StringComparison.Ordinal);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task An_archived_board_moves_nothing_and_sends_no_next_skill()
+    {
+        var (routedRig, routedCard) = await Routed(done: null, ("clean", Review));
+        await Record(routedRig, EventTypes.BoardArchived, new BoardArchived(BoardCardsHarness.Bugs));
+        await Says(routedRig, routedCard, ColumnReport.Clean);
+        Assert.Equal((Doing, BoardAutoMoveReasons.ColumnSkill), ((await routedRig.Harness.Detail(routedCard)).Card.Column, (await routedRig.Harness.Detail(routedCard)).Card.AutoMove?.Reason));
+
+        var (multiRig, multiCard) = await Sent(_two);
+        await Record(multiRig, EventTypes.BoardArchived, new BoardArchived(BoardCardsHarness.Bugs));
+        await Says(multiRig, multiCard, ColumnReport.Done);
+        _ = Assert.Single(multiRig.Columns.Sent);
+    }
+
     // why: Sindri may stop between the record and the move; the agent's call failed then, and it calls again
     [Fact, Trait("Lane", "unit")]
     public async Task A_word_that_was_recorded_and_not_followed_can_be_said_again()
