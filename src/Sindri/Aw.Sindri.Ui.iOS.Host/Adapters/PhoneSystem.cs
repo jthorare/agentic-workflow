@@ -35,6 +35,17 @@ internal sealed class PhoneSystem : IPhoneSystem
     public bool Uses24HourClock => NSDateFormatter.GetDateFormatFromTemplate("j", 0, NSLocale.CurrentLocale).AsSpan().IndexOfAny('H', 'k') >= 0;
 
     /// <inheritdoc />
+    /// <remarks>'M' and 'L' are both the month.</remarks>
+    public bool DayBeforeMonth
+    {
+        get
+        {
+            var order = NSDateFormatter.GetDateFormatFromTemplate("dMMM", 0, NSLocale.CurrentLocale).AsSpan();
+            return order.IndexOf('d') < order.IndexOfAny('M', 'L');
+        }
+    }
+
+    /// <inheritdoc />
     public event EventHandler? NetworkChanged;
 
     /// <inheritdoc />

@@ -61,7 +61,7 @@ public sealed class UsageSessionFlowTests : IDisposable
         await _tab.Load();
 
         Assert.Equal(
-            [new UsageStop("Retry the export: Codex stopped at its usage limit") { Detail = "Since 2:05 PM. 5 hours: 100% used, resets today at 4:00 PM" }],
+            [new UsageStop("Retry the export: Codex stopped at its usage limit") { Detail = "Since 2:05\u00a0PM. 5 hours: 100% used, resets today at 4:00\u00a0PM" }],
             _tab.Stops);
         Assert.False(_tab.IsEmpty);
         Assert.Null(_tab.Problem);
@@ -74,7 +74,7 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Equal([new UsageStop("shop, export: Claude Code stopped at its usage limit") { Detail = "Since yesterday 2:05 PM" }], _tab.Stops);
+        Assert.Equal([new UsageStop("shop, export: Claude Code stopped at its usage limit") { Detail = "Since yesterday 2:05\u00a0PM" }], _tab.Stops);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.EndsWith("resets today at 4:00 PM (as of 12:00 PM)", Assert.Single(_tab.Stops).Detail, StringComparison.Ordinal);
+        Assert.EndsWith("resets today at 4:00\u00a0PM (as of 12:00\u00a0PM)", Assert.Single(_tab.Stops).Detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Equal("Since 2:05 PM. 5 hours: Reset at 2:08 PM. Not read since.", Assert.Single(_tab.Stops).Detail);
+        Assert.Equal("Since 2:05\u00a0PM. 5 hours: Reset at 2:08\u00a0PM. Not read since.", Assert.Single(_tab.Stops).Detail);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Equal("Since 2:05 PM. Week: 100% used, resets Thu at 9:00 AM", Assert.Single(_tab.Stops).Detail);
+        Assert.Equal("Since 2:05\u00a0PM. Week: 100% used, resets Thu at 9:00\u00a0AM", Assert.Single(_tab.Stops).Detail);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Equal("Since 2:05 PM. There is usage left again", Assert.Single(_tab.Stops).Detail);
+        Assert.Equal("Since 2:05\u00a0PM. There is usage left again", Assert.Single(_tab.Stops).Detail);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Equal("Since 2:05 PM", Assert.Single(_tab.Stops).Detail);
+        Assert.Equal("Since 2:05\u00a0PM", Assert.Single(_tab.Stops).Detail);
     }
 
     [Fact]

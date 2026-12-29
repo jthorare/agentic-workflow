@@ -13,7 +13,7 @@ internal sealed partial class NeedsYouViewModel
 
     /// <summary>Gets when Sindri was last read, while nothing is listed and that read may be old; else null.</summary>
     public string? Old => !IsLoading && !IsEmpty && Cards.Count == 0 && _lastRead is { } at
-        ? CardLabels.LastRead(new PhoneTime(_clock.GetUtcNow(), _clock.LocalTimeZone, TwentyFour: true).Past(at))
+        ? CardLabels.LastRead(PhoneTime.Of(_clock).Past(at))
         : null;
 
     /// <inheritdoc />

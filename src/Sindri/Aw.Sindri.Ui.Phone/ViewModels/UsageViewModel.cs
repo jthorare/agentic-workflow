@@ -111,7 +111,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null);
     }
 
-    private PhoneTime Time() => new(Clock.GetUtcNow(), Clock.LocalTimeZone, _twentyFour());
+    private PhoneTime Time() => PhoneTime.Of(Clock) with { TwentyFour = _twentyFour() };
 
     // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error
     private string? ReadLimits(Result<UsageLimitsView> read)

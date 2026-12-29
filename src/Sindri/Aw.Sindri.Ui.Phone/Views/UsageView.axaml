@@ -37,7 +37,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Classes="phone-caption" Text="{Binding AsOf}" IsVisible="{Binding AsOf, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="phone-caption" Text="{Binding AsOf}" TextWrapping="Wrap" IsVisible="{Binding AsOf, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
           </DataTemplate>

@@ -15,6 +15,8 @@ internal sealed class FakePhoneSystem : IPhoneSystem
 
     public bool LessMotion { get; set; }
 
+    public bool DayBeforeMonth { get; set; }
+
     public event EventHandler? NetworkChanged;
 
     public event EventHandler? LookChanged;
