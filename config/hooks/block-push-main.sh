@@ -64,11 +64,12 @@ fi
 #   - `git -C $VAR push`: the literal text is not a directory, so there is no branch and the bare push is allowed. The
 #     hook fails open here, as it does for any directory that does not exist or is not a git repo.
 # A deny prints its reason on stderr: Claude Code shows only stderr on exit 2 (the adapters join stdout and stderr).
-# flatten <arith>: the command as step 1 reads it. With arith 0 every `<<word` starts a heredoc. With arith 1 a `<<`
-# inside `$(( ))` or `(( ))` is a shift, and a `$( )` or backticks inside them hold commands again. The scan can be wrong
-# about what `((` opens, so both readings are judged below: the second one can only add a block.
+# flatten <second>: the command as step 1 reads it. With second 0 every `<<word` starts a heredoc, and the end word is
+# letters, digits and `_`. With second 1 a `<<` inside `$(( ))` or `(( ))` is a shift (a `$( )` or backticks inside them
+# hold commands again), and the end word runs to a space, a quote or an operator: `END-X` is one word. The scan can be
+# wrong about what `((` opens, so both readings are judged below: the second one can only add a block.
 flatten() {
-  printf '%s\n' "$COMMAND" | LC_ALL=C awk -v arith="$1" '
+  printf '%s\n' "$COMMAND" | LC_ALL=C awk -v second="$1" '
 # Byte by byte (C locale): the macOS awk stops on half a UTF-8 character. Only ASCII is looked for.
 # An empty quoted word (a pair of quotes with nothing between) becomes the byte 0x1d, so `cd` with it is not a bare cd (review of #5084).
 # The text is printed as it is read: olen is its length so far and last its last character. substr in a loop and
@@ -118,7 +119,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
       i += 2; continue
     }
     if (c == sq || c == dquote) { st = (c == sq) ? "s" : "d"; qlen = olen; qprev = last; i++; continue }
-    if (arith) {
+    if (second) {
       # `((` opens arithmetic, except after `<` or `>` (a process substitution of a subshell).
       if (c == "(" && ch[i + 1] == "(" && last !~ /^[<>]$/) { frames = frames "aa"; emit("(("); i += 2; continue }
       if (c == "(") frames = frames ((top() == "a" && last != "$") ? "a" : "c")
@@ -136,7 +137,8 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
       if (ch[j] == sq || ch[j] == dquote || ch[j] == "\\") j++
       if (ch[j] ~ /^[A-Za-z_]$/) {
         from = j
-        while (ch[j] ~ /^[A-Za-z0-9_]$/) j++
+        if (second) while (j <= n && ch[j] !~ /[ \t;&|()<>\047"\\`]/) j++
+        else while (ch[j] ~ /^[A-Za-z0-9_]$/) j++
         len = j - from
         hdtab = tab
       }
@@ -466,13 +468,13 @@ judge_checks() {
 }
 CHECKS=$(checks "$FLAT")
 judge_checks "$CHECKS"
-# The second reading, only when a `<<` comes after a `((` and it reads something else. It runs after the first one is
-# judged, so its time never costs a block of the first.
+# The second reading, only when there is a `<<` and it reads something else. It runs after the first one is judged, so
+# its time never costs a block of the first.
 case "$COMMAND" in
-  *'(('*'<<'*)
-    SHIFTED=$(flatten 1) || SHIFTED=""
-    if [ -n "$SHIFTED" ] && [ "$SHIFTED" != "$FLAT" ]; then
-      MORE=$(checks "$SHIFTED") || MORE=""
+  *'<<'*)
+    SECOND=$(flatten 1) || SECOND=""
+    if [ -n "$SECOND" ] && [ "$SECOND" != "$FLAT" ]; then
+      MORE=$(checks "$SECOND") || MORE=""
       judge_checks "$MORE"
     fi
     ;;
