@@ -160,7 +160,7 @@ public sealed class StartViewTests
     });
 
     [Fact]
-    public Task When_the_keyboard_closes_Start_and_its_line_stand_under_the_page_again() => OnUi(() => WithLargestText(() =>
+    public Task When_the_keyboard_closes_Start_stands_under_the_page_again() => OnUi(() => WithLargestText(() =>
     {
         var (window, view, _) = Open("9-start", 381, 678);
         view.Fit(default, 678 * 0.4);
@@ -172,7 +172,7 @@ public sealed class StartViewTests
 
         Assert.Null(StartButton(view).FindAncestorOfType<ScrollViewer>());
         var line = view.GetVisualDescendants().OfType<TextBlock>().Single(static t => string.Equals(t.Name, "WhereLine", StringComparison.Ordinal));
-        Assert.Null(line.FindAncestorOfType<ScrollViewer>());
+        Assert.NotNull(line.FindAncestorOfType<ScrollViewer>());   // at the largest text the line is read in the form
         window.Close();
     }));
 
