@@ -3,6 +3,7 @@ using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Embedding;
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Ports;
 using Aw.CodeIndex.Core.Values;
 using Aw.CodeIndex.Features.EmbedCodeIndex;
 using Aw.CodeIndex.Infrastructure.Store;
@@ -14,7 +15,7 @@ namespace Aw.CodeIndex.Tests.Build;
 
 /// <summary>What an embed run does to the index files (issue 6335): the whole index is copied and checked once per run, not once per batch.</summary>
 [Lane(TestLane.Integration)]
-public sealed class EmbedRunFilesTests : IDisposable
+public sealed partial class EmbedRunFilesTests : IDisposable
 {
     private const int SymbolsPerFile = 512;
 
@@ -36,7 +37,7 @@ public sealed class EmbedRunFilesTests : IDisposable
         var copies = 0;
         store.BuildFileCopied = _ => copies++;
 
-        var response = await Embed(store, new FakeEmbedder());
+        var response = await Embed(store, new FakeEmbedder(), Token);
 
         Assert.Equal((9_000, LayerState.Ok), (response.Embedded, response.Embeddings));
         Assert.Equal(1, copies);
@@ -44,10 +45,10 @@ public sealed class EmbedRunFilesTests : IDisposable
 
     private SqliteIndexStore Store() => new(_root, _time, new InProcessRepoIndexLock());
 
-    private async Task<EmbedCodeIndexResponse> Embed(SqliteIndexStore store, FakeEmbedder embedder)
+    private async Task<EmbedCodeIndexResponse> Embed(SqliteIndexStore store, IEmbedder embedder, CancellationToken cancellationToken)
     {
         var service = new EmbedCodeIndexService(store, new EmbeddingsLayer(embedder, _time), _time);
-        return (await service.Handle(new EmbedCodeIndexRequest(new CodeIndexRepo(_repo, _root, CodeIndexSettings.Default), new Progress<string>()), Token)).Value;
+        return (await service.Handle(new EmbedCodeIndexRequest(new CodeIndexRepo(_repo, _root, CodeIndexSettings.Default), new Progress<string>()), cancellationToken)).Value;
     }
 
     private static async Task PublishPending(SqliteIndexStore store, int count)

@@ -108,4 +108,16 @@ internal sealed class FakeIndexData
 
     internal static SymbolHit ToHit(FileRecord file, SymbolRecord symbol)
         => new(symbol.Ref, symbol.Kind, symbol.Name, file.Path, symbol.StartLine, symbol.EndLine, symbol.Signature, symbol.Exported);
+
+    /// <summary>The symbols with a stored text and no vector, in ref order.</summary>
+    internal IReadOnlyList<EmbedCandidate> Pending(SymbolRef? after, int limit)
+        => [.. Symbols
+            .Where(x => x.Symbol.Body is not null && !Embeddings.ContainsKey(x.Symbol.Ref) && string.CompareOrdinal(x.Symbol.Ref.Value, after?.Value) > 0)
+            .OrderBy(x => x.Symbol.Ref.Value, StringComparer.Ordinal)
+            .Take(limit)
+            .Select(x => new EmbedCandidate(x.Symbol.Ref, x.Symbol.Name, x.Symbol.Signature, x.Symbol.Body!))];
+
+    /// <summary>How many symbols have a vector and how many should.</summary>
+    internal EmbeddingProgress Progress()
+        => new(Embeddings.Values.Count(static e => e.Vector.Length > 0), Symbols.Count(x => x.Symbol.Body is not null || Embeddings.ContainsKey(x.Symbol.Ref))) { Refused = Embeddings.Values.Count(static e => e.Vector.Length == 0) };
 }

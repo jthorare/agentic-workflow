@@ -133,12 +133,8 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
     public ValueTask<Result<IReadOnlySet<string>>> FilesWithoutBodiesOrVectors(CancellationToken cancellationToken)
         => Ok<IReadOnlySet<string>>(data.Symbols.Where(x => x.Symbol.Body is null && !data.Embeddings.ContainsKey(x.Symbol.Ref)).Select(x => x.File.Path).ToHashSet(StringComparer.Ordinal));
 
-    public ValueTask<Result<IReadOnlyList<EmbedCandidate>>> EmbedCandidates(int limit, CancellationToken cancellationToken)
-        => Ok<IReadOnlyList<EmbedCandidate>>([.. data.Symbols
-            .Where(x => x.Symbol.Body is not null && !data.Embeddings.ContainsKey(x.Symbol.Ref))
-            .OrderBy(x => x.Symbol.Ref.Value, StringComparer.Ordinal)
-            .Take(limit)
-            .Select(x => new EmbedCandidate(x.Symbol.Ref, x.Symbol.Name, x.Symbol.Signature, x.Symbol.Body!))]);
+    public ValueTask<Result<IReadOnlyList<EmbedCandidate>>> EmbedCandidates(SymbolRef? after, int limit, CancellationToken cancellationToken)
+        => Ok(data.Pending(after, limit));
 
     public ValueTask<Result<Unit>> WriteEmbeddings(IReadOnlyList<EmbeddingRecord> vectors, CancellationToken cancellationToken)
     {
@@ -162,7 +158,7 @@ internal sealed class FakeIndexBuild(FakeIndexData data, IndexHeader? previous, 
     }
 
     public ValueTask<Result<EmbeddingProgress>> CountEmbeddings(CancellationToken cancellationToken)
-        => Ok(new EmbeddingProgress(data.Embeddings.Values.Count(static e => e.Vector.Length > 0), data.Symbols.Count(x => x.Symbol.Body is not null || data.Embeddings.ContainsKey(x.Symbol.Ref))) { Refused = data.Embeddings.Values.Count(static e => e.Vector.Length == 0) });
+        => Ok(data.Progress());
 
     public ValueTask<Result<Unit>> SetLayer(LayerRecord layer, CancellationToken cancellationToken)
     {
