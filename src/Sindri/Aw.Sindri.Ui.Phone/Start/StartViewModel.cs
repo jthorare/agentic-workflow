@@ -25,7 +25,6 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     private bool _picked;   // by hand, since the last start: the last start's choices no longer lead
     private string? _wantedRepo;
     private string? _wantedAgent;
-    private bool _read;
     private bool _stale;   // the link was lost since the lists were last read
     private string _prompt;
     private bool _open;
@@ -151,8 +150,9 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     void IPhoneTab.LinkLost()
     {
-        _stale |= _read;
-        OnChanged(nameof(CanStart));
+        _stale = true;   // a first read that the loss cuts is made again too
+        NoForm = StartWords.Reading;
+        Changed();
     }
 
     // why: nothing else reads an open form again when the link is back
@@ -160,7 +160,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     {
         if (on && _stale)
         {
-            Reload.Execute(parameter: null);
+            _ = Reload.Fresh();   // why: the read from before the loss may still run, and it ends with no answer
         }
     }
 
@@ -189,7 +189,6 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     private void Take(AgentLastStartView view)
     {
-        _read = true;
         (_repos, _agents) = (view.Repos ?? [], view.Agents ?? []);
         NoForm = WhyNoForm(view);
         PickRepo(_picked ? _wantedRepo : view.Repo);
