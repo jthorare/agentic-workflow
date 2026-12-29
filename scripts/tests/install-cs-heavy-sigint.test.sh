@@ -45,7 +45,7 @@ lacks() {
   esac
 }
 
-WORK_RAW="$(mktemp -d)"
+WORK_RAW="$(mktemp -d)" && [ -n "$WORK_RAW" ] || exit 1
 WORK="$(cd "$WORK_RAW" && pwd -P)"
 bgpids=()
 bggroups=()

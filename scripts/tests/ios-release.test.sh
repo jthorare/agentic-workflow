@@ -8,7 +8,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
 . "$ROOT/scripts/mac/common.sh"   # the project's path has one home
-T="$(cd "$(mktemp -d)" && pwd -P)"; ASC=""; HOLD=""
+T="$(mktemp -d)" && T="$(cd "$T" && pwd -P)" && [ -n "$T" ] || exit 1; ASC=""; HOLD=""
 # shellcheck disable=SC2154
 trap 'for p in $ASC $HOLD; do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT
 mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; R=$H/.aw-ios-release; U=src/Sindri/Aw.Sindri.Ui; P=$IOS_PROJECT_DEFAULT

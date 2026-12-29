@@ -13,7 +13,7 @@ check() {
 has() { case "$2" in *"$3"*) echo "ok - $1" ;; *) echo "not ok - $1"; echo "  missing: $3"; echo "  in:      $2"; fail=1 ;; esac; }
 lacks() { case "$2" in *"$3"*) echo "not ok - $1"; echo "  unexpected: $3"; fail=1 ;; *) echo "ok - $1" ;; esac; }
 
-TMP="$(cd "$(mktemp -d)" && pwd -P)"
+TMP="$(mktemp -d)" && TMP="$(cd "$TMP" && pwd -P)" && [ -n "$TMP" ] || exit 1
 trap 'find "$TMP" -delete 2> /dev/null' EXIT
 export TMPDIR="$TMP"
 cd "$TMP" || exit 2

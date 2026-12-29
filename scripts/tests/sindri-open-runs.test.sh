@@ -15,7 +15,7 @@ check() {
 has() { # $1 = name, $2 = text, $3 = needle
   case "$2" in *"$3"*) echo "ok - $1" ;; *) echo "not ok - $1"; echo "  missing: $3"; echo "  in:      $2"; fail=1 ;; esac
 }
-WORK="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/sindri-open-runs.XXXXXX")" && pwd -P)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/sindri-open-runs.XXXXXX")" && WORK="$(cd "$WORK" && pwd -P)" && [ -n "$WORK" ] || exit 1
 trap 'rm -rf "$WORK"' EXIT
 unset TMUX AW_SINDRI_STOP_OK AW_SINDRI_OPEN_RUNS_POLL
 for v in $(compgen -v | grep '^AW_META_LANE' || true); do unset "$v"; done

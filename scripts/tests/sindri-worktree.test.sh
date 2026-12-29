@@ -7,7 +7,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HELPER="$ROOT/skills/_shared/sindri-worktree.sh"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)" && [ -n "$TMP" ] || exit 1
 trap 'rm -r "$TMP"' EXIT
 TMP="$(cd "$TMP" && pwd -P)"
 

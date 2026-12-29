@@ -28,7 +28,7 @@ check() {
 has() {
   case "$2" in *"$3"*) echo "ok - $1" ;; *) echo "not ok - $1"; echo "  expected to hold: $3"; echo "  actual:           $2"; fail=1 ;; esac
 }
-WORK="$(mktemp -d)"
+WORK="$(mktemp -d)" && [ -n "$WORK" ] || exit 1
 WORK="$(cd "$WORK" && pwd -P)"
 # An abort (an unset variable) keeps its own exit code: with a bare `exit $fail` it ended 0.
 trap 'rc=$?; find "$WORK" -delete 2> /dev/null; [ "$fail" -eq 0 ] || rc=1; exit "$rc"' EXIT

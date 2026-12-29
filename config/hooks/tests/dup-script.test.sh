@@ -23,7 +23,7 @@ check() {
 has() { case "$2" in *"$3"*) echo "ok - $1" ;; *) echo "not ok - $1"; echo "  expected to contain: $3"; echo "  actual: $2"; fail=1 ;; esac; }
 hasnt() { case "$2" in *"$3"*) echo "not ok - $1"; echo "  expected not to contain: $3"; echo "  actual: $2"; fail=1 ;; *) echo "ok - $1" ;; esac; }
 
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
+WORK="$(mktemp -d)" && WORK="$(cd "$WORK" && pwd -P)" && [ -n "$WORK" ] || exit 1
 trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"; mkdir -p "$HOME"
 export AW_STATE_DIR="$WORK/state"

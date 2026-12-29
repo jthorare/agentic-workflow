@@ -22,7 +22,7 @@ check() {
 has() { case "$2" in *"$3"*) echo "ok - $1" ;; *) echo "not ok - $1"; echo "  missing: $3"; echo "  in: $2"; fail=1 ;; esac; }
 lacks() { case "$2" in *"$3"*) echo "not ok - $1"; echo "  unexpected: $3"; echo "  in: $2"; fail=1 ;; *) echo "ok - $1" ;; esac; }
 
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
+WORK="$(mktemp -d)" && WORK="$(cd "$WORK" && pwd -P)" && [ -n "$WORK" ] || exit 1
 cleanup() { find "$WORK" -delete 2> /dev/null; }
 trap cleanup EXIT
 

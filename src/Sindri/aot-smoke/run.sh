@@ -123,7 +123,7 @@ trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 129' HUP
 # The physical path: macOS's $TMPDIR is under /var, a link to /private/var, and restore given both spellings of one
 # project writes its props twice ("…nuget.g.props already exists").
-scratch="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/aot-sindri-smoke.XXXXXX")" && pwd -P)"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/aot-sindri-smoke.XXXXXX")" && scratch="$(cd "$scratch" && pwd -P)" && [ -n "$scratch" ] || exit 1
 tree="$scratch/tree"
 work="$scratch/run"
 printf '%s\n%s\n' "$$" "$(started $$)" >"$scratch/owner"

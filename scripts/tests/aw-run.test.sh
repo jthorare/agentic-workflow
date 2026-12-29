@@ -29,7 +29,7 @@ perm() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1"; }
 size() { wc -c < "$1" | tr -d ' '; }
 artifacts() { sed -n 's/^artifacts: \([^ ]*\).*$/\1/p' <<< "$1"; }
 
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
+WORK="$(mktemp -d)" && WORK="$(cd "$WORK" && pwd -P)" && [ -n "$WORK" ] || exit 1
 pids=()   # the escape case's perl parent and sleep, stopped by recorded pid at exit
 cleanup() { local p; for p in "${pids[@]+"${pids[@]}"}"; do kill -KILL "$p" 2> /dev/null; done; find "$WORK" -delete 2> /dev/null; }
 trap cleanup EXIT

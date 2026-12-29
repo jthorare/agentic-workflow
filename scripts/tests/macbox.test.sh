@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
 . "$ROOT/scripts/mac/common.sh"   # the project's path has one home
-T="$(cd "$(mktemp -d)" && pwd -P)"
+T="$(mktemp -d)" && T="$(cd "$T" && pwd -P)" && [ -n "$T" ] || exit 1
 LOOP=""
 trap '[ -z "$LOOP" ] || kill "$LOOP" 2>/dev/null; rm -rf "$T"' EXIT
 mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox

@@ -10,10 +10,10 @@ REAL="$(cd "$(dirname "$0")/../.." && pwd)"
 PASS=0
 FAIL=0
 # pwd -P: on macOS mktemp -d gives /var/folders/..., a symlink to /private/var, and repo-slug.sh (git rev-parse) resolves it (#2584)
-TMPROOT="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/skill-evals-test.XXXXXX")" && pwd -P)"
+TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/skill-evals-test.XXXXXX")" && TMPROOT="$(cd "$TMPROOT" && pwd -P)" && [ -n "$TMPROOT" ] || exit 1
 # why: the state dirs sit in /tmp, not under TMPDIR: the script refuses an eval temp dir too long for claude's sandbox socket (#1931)
 # pwd -P: macOS /tmp is a symlink to /private/tmp, and the stub claude (env -i) records the physical cwd (#2757)
-SHORT="$(cd "$(mktemp -d /tmp/se.XXXXXX)" && pwd -P)"
+SHORT="$(mktemp -d /tmp/se.XXXXXX)" && SHORT="$(cd "$SHORT" && pwd -P)" && [ -n "$SHORT" ] || exit 1
 LIVE_PID=""
 cleanup() { [ -z "$LIVE_PID" ] || kill "$LIVE_PID" 2>/dev/null || true; find "$TMPROOT" "$SHORT" -delete 2>/dev/null || true; }
 trap cleanup EXIT

@@ -6,7 +6,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPT="$ROOT/scripts/format-touched.sh"
-TMP="$(cd "$(mktemp -d)" && pwd -P)"
+TMP="$(mktemp -d)" && TMP="$(cd "$TMP" && pwd -P)" && [ -n "$TMP" ] || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 fails=0

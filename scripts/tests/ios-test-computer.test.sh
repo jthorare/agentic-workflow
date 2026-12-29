@@ -10,7 +10,7 @@ ok() { if [ "$2" = "$3" ]; then PASS=$((PASS + 1)); echo "  ok   $1"; else FAIL=
 has() { case "$3" in *"$2"*) ok "$1" yes yes ;; *) ok "$1" "text with '$2'" "$3" ;; esac; }
 
 # Short, because the tmux socket path below it has to stay under 104 characters.
-TMP="$(cd "$(mktemp -d /tmp/aw-itc.XXXXXX)" && pwd -P)" || exit 2
+TMP="$(mktemp -d /tmp/aw-itc.XXXXXX)" && TMP="$(cd "$TMP" && pwd -P)" && [ -n "$TMP" ] || exit 2
 BYSTANDERS=""
 cleanup() {
   [ ! -d "$TMP/c" ] || run stop > /dev/null 2>&1

@@ -45,7 +45,7 @@ if [ -z "${AW_META_SMOKE_BIN:-}" ] && ! ls "$out/bin" | grep -qE '^libe_sqlite3\
   exit 1
 fi
 
-work="$(cd "$(mktemp -d "$out/run.XXXXXX")" && pwd -P)"
+work="$(mktemp -d "$out/run.XXXXXX")" && work="$(cd "$work" && pwd -P)" && [ -n "$work" ] || exit 1
 trap 'find "$work" -delete' EXIT
 state="$work/state"
 mkdir -p "$state/meta" "$work/sessions" "$work/repo"

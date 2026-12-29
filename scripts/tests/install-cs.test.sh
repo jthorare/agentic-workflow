@@ -26,7 +26,7 @@ has() { # has <name> <text> <fixed string>
 # the box was slow enough for grep to exit between two writes. 100 KB of lines after the needle makes it happen every time.
 needle_first="$(printf 'AW_SINDRI_STOP_OK=1: going on\n'; head -c 100000 /dev/zero | tr '\0' x | fold -w 80)"
 has "has finds a needle on the first line of a 100 KB output" "$needle_first" "AW_SINDRI_STOP_OK=1: going on"
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
+WORK="$(mktemp -d)" && WORK="$(cd "$WORK" && pwd -P)" && [ -n "$WORK" ] || exit 1
 serve_pid=""
 cleanup() { if [ -n "$serve_pid" ]; then kill "$serve_pid" 2> /dev/null; fi; find "$WORK" -delete 2> /dev/null; }   # by recorded pid only
 trap cleanup EXIT

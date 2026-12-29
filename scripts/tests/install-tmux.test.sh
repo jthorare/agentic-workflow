@@ -23,7 +23,7 @@ if ! command -v tmux >/dev/null 2>&1; then echo "ok - # SKIP tmux is not install
 
 # The physical path: tmux reports a pane's folder with symlinks resolved (on macOS /var is /private/var), and the config
 # only writes ~ when that starts with $HOME.
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
+WORK="$(mktemp -d)" && WORK="$(cd "$WORK" && pwd -P)" && [ -n "$WORK" ] || exit 1
 SOCK="$WORK/t.sock"   # a full path: tmux never falls back to /tmp (#7062)
 cleanup() { tmux -S "$SOCK" kill-server 2>/dev/null; rm -rf "$WORK"; }
 trap cleanup EXIT

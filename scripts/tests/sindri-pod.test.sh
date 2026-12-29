@@ -16,7 +16,7 @@ check() {
     echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1
   fi
 }
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
+WORK="$(mktemp -d)" && WORK="$(cd "$WORK" && pwd -P)" && [ -n "$WORK" ] || exit 1
 descendants() {   # <pid>: every process below it, by ps parent links (no pattern matching)
   ps -eo pid=,ppid= | awk -v root="$1" '{ kid[$2] = kid[$2] " " $1 } END {
     n = split(root, todo, " "); while (n > 0) { p = todo[n--]; m = split(kid[p], k, " ")

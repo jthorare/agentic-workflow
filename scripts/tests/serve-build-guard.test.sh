@@ -20,7 +20,7 @@ check() { if [ "$2" == "$3" ]; then ok "$1"; else bad "$1"; echo "  expected: $3
 has() { case "$2" in *"$3"*) ok "$1" ;; *) bad "$1"; echo "  missing: $3"; echo "  in: $2" | head -20 ;; esac; }
 exists() { if [ -e "$2" ]; then ok "$1"; else bad "$1"; echo "  missing path: $2"; fi; }
 
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
+WORK="$(mktemp -d)" && WORK="$(cd "$WORK" && pwd -P)" && [ -n "$WORK" ] || exit 1
 PIDS=()
 stop_all() {
   local p

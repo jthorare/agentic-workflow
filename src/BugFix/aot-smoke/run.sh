@@ -30,7 +30,7 @@ if grep -qE 'IL[23][0-9]{3}' "$out/publish.log"; then
   exit 1
 fi
 
-work="$(cd "$(mktemp -d "$out/run.XXXXXX")" && pwd -P)"
+work="$(mktemp -d "$out/run.XXXXXX")" && work="$(cd "$work" && pwd -P)" && [ -n "$work" ] || exit 1
 trap 'find "$work" -delete' EXIT
 repo="$work/repo"
 git_() { git -C "$1" -c user.name=smoke -c user.email=smoke@example.invalid "${@:2}"; }
