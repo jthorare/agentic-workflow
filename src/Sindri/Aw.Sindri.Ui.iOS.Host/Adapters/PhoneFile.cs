@@ -35,7 +35,12 @@ internal sealed class PhoneFile : IPhoneStore
     public void ForgetChats(string computer) => ChatFile.Forget(ChatFolder, computer);
 
     /// <inheritdoc />
-    public PhoneData Load() => PhoneStorage.Load(_path, TimeProvider.System);
+    public PhoneData Load()
+    {
+        var data = PhoneStorage.Load(_path, TimeProvider.System);
+        LeaveOutOfBackups();   // why: a file that was read in part is written again, and that write carries no such mark
+        return data;
+    }
 
     /// <inheritdoc />
     public void Save(PhoneData data)
@@ -49,6 +54,12 @@ internal sealed class PhoneFile : IPhoneStore
             throw new IOException($"the computers weren't saved: {error?.LocalizedDescription}");
         }
 
+        LeaveOutOfBackups();
+    }
+
+    // Without a file there is nothing to mark, and iOS says so by returning false.
+    private static void LeaveOutOfBackups()
+    {
         using var file = NSUrl.FromFilename(_path);
         _ = file.SetResource(NSUrl.IsExcludedFromBackupKey, NSNumber.FromBoolean(value: true));
     }

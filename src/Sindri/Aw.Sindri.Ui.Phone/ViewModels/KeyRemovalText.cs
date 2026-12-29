@@ -7,6 +7,9 @@ internal static class KeyRemovalText
 {
     internal const string Stopped = "It was stopped before the computer answered. Try again.";
 
+    /// <summary>The phone couldn't write something while it took the key off.</summary>
+    internal const string NotSaved = "This phone couldn't save, so the key may still be on the computer. Free some space and try again.";
+
     /// <summary>The screen while the key is taken off a computer that answers under a saved one's name.</summary>
     /// <param name="computer">The saved computer.</param>
     /// <returns>The screen.</returns>

@@ -16,6 +16,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
     private readonly Lock _lock = new();   // held for what is in memory
     private PhoneData _data = store.Load();
     private bool _unsaved;   // a write failed, so the disk is behind what is held here
+    private bool _placeUnsaved;   // one of those was a computer's own entry, so the disk may name another place
 
     /// <summary>Gets the writes that wait, or null when every change is written at once.</summary>
     internal LateWrites? Writes => writes;
@@ -67,6 +68,8 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
                 PinnedHost = saved.Computer.Host == computer.Host ? saved.PinnedHost : KeyHost(saved),
             });
         }
+
+        _placeUnsaved = _unsaved;
     }
 
     /// <summary>This phone's key is about to be written to the computer, or its line is about to be shown: saved before that happens. Any thread.</summary>
@@ -221,8 +224,9 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
         using var held = _lock.EnterScope();
         if (Find(id) is { } saved && change(saved) is var next && (next != saved || _unsaved))
         {
-            // why: a mark that already holds was on the disk when it was set, so a write that only catches the disk up may fail
-            Save(Holding(id, next), mustHold && next != saved);
+            // why: a mark that already holds was on the disk when it was set, so a write that only catches the disk up may fail. Not after an edit
+            // that never reached it: the mark there stands for the old place
+            Save(Holding(id, next), mustHold && (next != saved || _placeUnsaved));
         }
     }
 
@@ -256,6 +260,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
         lock (_lock)
         {
             _unsaved = !ReferenceEquals(_data, data);   // a key may have been pressed meanwhile
+            _placeUnsaved = false;   // an edit waits for _disk, so this write had the last one
         }
     }
 
@@ -266,7 +271,7 @@ internal sealed class PhoneBook(IPhoneStore store, LateWrites? writes = null)
         try
         {
             store.Save(data);
-            _unsaved = false;
+            (_unsaved, _placeUnsaved) = (false, false);
         }
         catch (Exception failed) when (!mustHold && failed is IOException or UnauthorizedAccessException)
         {

@@ -78,10 +78,22 @@ internal static class PhoneStorage
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
         {
             // why: the app must start. The kept file still holds everything, and half a copy only takes room
-            File.Delete(next);
+            Drop(next);
         }
 
         return data;
+    }
+
+    private static void Drop(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            // why: it stays; the next write of the file takes its place
+        }
     }
 
     // The file that was kept aside last, or null. A rename keeps the time the file was written.
