@@ -75,6 +75,15 @@ public sealed class EdgeStateTests
         Assert.False(copy.IsEffectivelyVisible);
     });
 
+    [Fact]
+    public Task A_chat_link_to_the_computer_says_that_it_only_opens_there() => OnUi("9v-mate-link-on-computer", 1, static window =>
+    {
+        var why = Text(window, "This only opens on the computer, not on this phone. http://localhost:3000/orders");
+
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(why));
+        _ = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && b.Content is "Copy link");
+    });
+
     private static TextBlock Text(Window window, string words) =>
         Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.Ordinal));
 

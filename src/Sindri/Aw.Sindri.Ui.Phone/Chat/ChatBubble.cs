@@ -67,6 +67,9 @@ internal sealed class ChatBubble : ObservableObject
 
     public bool HasLinks => Links.Count > 0;
 
+    /// <summary>Gets what stands under a link of this message that didn't open.</summary>
+    public LinkNote Link { get; } = new();
+
     /// <summary>Gets when it was said, and what became of it.</summary>
     public string Caption { get; private set => Set(ref field, value); }
 
