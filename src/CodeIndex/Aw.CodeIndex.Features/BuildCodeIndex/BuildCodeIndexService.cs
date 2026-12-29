@@ -55,7 +55,7 @@ public sealed partial class BuildCodeIndexService(IRepoHeads heads, IRepoSnapsho
             return inventory.Error;
         }
 
-        var stamp = StructureStamp.Compute(structure.ParserVersion, repo.Settings.UtilityGlobs, []);
+        var stamp = layers.Embeddings.StampWithModel(StructureStamp.Compute(structure.ParserVersion, repo.Settings.UtilityGlobs, []), repo.Settings.Embeddings);
         var begun = await store.ResumeOrBegin(repo.Name, stamp, cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
