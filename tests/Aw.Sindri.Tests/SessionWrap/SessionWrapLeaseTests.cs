@@ -72,9 +72,10 @@ public sealed class SessionWrapLeaseTests : IDisposable
         var run = Start();
 
         // why: a hung beat and the pause after it each arm this timer; stepping second by second runs ahead of a busy computer and ends before the lease does
-        await _clock.RunUntil(run, LaunchRules.HeartbeatEvery, TimeSpan.FromMinutes(32), TestContext.Current.CancellationToken);
+        var stepping = _clock.RunUntil(run, LaunchRules.HeartbeatEvery, TimeSpan.FromMinutes(32), TestContext.Current.CancellationToken);
 
-        Expect.Equal(137, await Ended(run));
+        Expect.Equal(137, await Ended(run));   // its real deadline also ends a run where no such timer is ever armed
+        await stepping;
         Expect.True(File.Exists(EndFile));
     }
 
