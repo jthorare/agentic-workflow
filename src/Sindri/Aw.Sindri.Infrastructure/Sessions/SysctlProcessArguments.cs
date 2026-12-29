@@ -19,16 +19,24 @@ internal sealed partial class SysctlProcessArguments : IMacProcessArguments
             return null;
         }
 
-        var buffer = ArrayPool<byte>.Shared.Rent(limit);   // why: one block per process of the table, each up to ARG_MAX: rented, not allocated, and cleared before it goes back so no other process's environment waits in the pool
+        var buffer = ArrayPool<byte>.Shared.Rent(limit);   // why: one block per process of the table, each up to ARG_MAX: rented, not allocated, and what was written is cleared before it goes back so no other process's environment waits in the pool
+        var written = limit;   // all of it, unless the kernel says how much it wrote: clearing 1 MB for each process of the box cost more than the reads
         try
         {
             int[] request = [KernelControl, ProcessArguments, pid];
             var length = (nuint)limit;
-            return Sysctl(ref request[0], 3, ref buffer[0], ref length, IntPtr.Zero, 0) == 0 ? MacArgumentBlock.Parse(buffer.AsSpan(0, (int)length)) : null;
+            if (Sysctl(ref request[0], 3, ref buffer[0], ref length, IntPtr.Zero, 0) != 0)
+            {
+                return null;
+            }
+
+            written = (int)length;
+            return MacArgumentBlock.Parse(buffer.AsSpan(0, written));
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+            buffer.AsSpan(0, written).Clear();
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
