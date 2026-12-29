@@ -96,10 +96,10 @@ internal sealed partial class CardWakeVerbs(ControlPlaneClient client, Output ou
     private async Task<int> Woken(ApiAnswer<WakeCardAgentResponse> sent, BoardCardArgs parsed)
     {
         var woken = sent.Value;
-        var code = string.Equals(woken.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
+        var code = string.Equals(woken.Text ?? woken.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
         return parsed.Has("--json")
             ? await output.Raw(sent.Body, code).ConfigureAwait(false)
-            : await output.Text($"{woken.Outcome} {woken.Card.Value} {woken.Request}{(woken.Note is null ? string.Empty : "  " + woken.Note)}\n", code).ConfigureAwait(false);
+            : await output.Text($"{woken.Outcome} {woken.Card.Value} {woken.Request}{(woken.Text is null ? string.Empty : "  text " + woken.Text)}{(woken.Note is null ? string.Empty : "  " + woken.Note)}\n", code).ConfigureAwait(false);
     }
 
     private async Task<int> Cancel(string requestId, BoardCardArgs parsed, CancellationToken ct)

@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Terminal;
@@ -507,15 +508,15 @@ public sealed class AwayKeepsPlaceTests
             $$$"""{"card":{"id":"card_{{{i.ToString(CultureInfo.InvariantCulture)}}}","column":"In Progress","title":"Card {{{i.ToString(CultureInfo.InvariantCulture)}}} {{{string.Concat(Enumerable.Repeat("with a long name ", i == 1 ? 60 : 1))}}}","version":1}}"""));
         _rig.Sindri.On("GET /sindri/boards/brd_1", $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{cards}}}],"prOnly":[],"leftBehind":0}}""");
         Waits.Decisions(_rig.Sindri, risky: false, [.. Enumerable.Range(1, 20).Select(static i => string.Create(CultureInfo.InvariantCulture, $"DEC-{i}"))]);
-        var chat = new MateChat(
+        var chat = new ChatTalk(
             (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", [.. Enumerable.Range(1, 40).Select(static i => new MateMessageView(i, "mate", DateTimeOffset.UnixEpoch, string.Create(CultureInfo.InvariantCulture, $"message {i}")))])),
             static (sent, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(sent.Id, "delivered")),
-            _rig.Clock);
+            _rig.Clock, MateChatWords.Subject);
         chat.Shown(on: true);
         _rig.Tabs =
         [
             .. PhoneTabs.All.Where(static t => string.Equals(t.Label, "Boards", StringComparison.Ordinal) || string.Equals(t.Label, "Needs You", StringComparison.Ordinal)),
-            new("Chat", _ => new Spy(), () => new Border { Child = new MateChatView { DataContext = chat } }, PhoneIcons.Mate),
+            new("Chat", _ => new Spy(), () => new Border { Child = new ChatView { DataContext = chat } }, PhoneIcons.Mate),
             new("Spy", _ => _spy, static () => new Border(), PhoneIcons.Usage),
             new("Terminal", _ => new TerminalSheet(Opened), static () => new TerminalSheetView(), PhoneIcons.Usage),
         ];

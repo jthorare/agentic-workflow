@@ -1,12 +1,134 @@
 # Sindri error codes
 
-Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit by hand.
+This page is edited by hand: add a row when you add a code. The C# source defines the codes, mostly as `ErrorDefinition` entries such as those in `src/Sindri/Aw.Sindri.Core/SindriErrors*.cs`.
+
+Nothing generates this page. `scripts/check-error-codes.sh` compares it with `src/`, and CI shows a warning when they differ. The codes that `scripts/check-error-codes.known` lists aren't settled yet, so the page isn't complete. Some rows also name codes of the removed TypeScript build, which no C# code returns.
+
+`SND-CONTEXT-060`, `061`, `083`, `090`, `152` and `161` only appear as codes inside a report or an answer. The text beside the code says what happened. `SND-CONTEXT-242` and `243` never leave Sindri. When Jev can't choose a label, the map build goes on without its choice.
 
 | Code | Meaning | Fix |
 |---|---|---|
+| `SND-AGENT-012` | A new session names a repo that the profile does not list, or whose folder is gone. | Add the repo with `sindri repo add <path>`, or put its folder back, then start again. |
+| `SND-AGENT-013` | The agent for a new session is unknown, not installed or not signed in. | Pick an agent from the catalog, or on the computer do what the refusal names, then start again. |
+| `SND-AGENT-014` | The new session could not be started: tmux has a problem, or the worktree was not made. | Read the reason in the message, or on the computer when the phone shows none. Fix it and start again. |
+| `SND-AGENT-015` | The session has no terminal to attach to: it does not run in tmux or Rex, or `rex` is not installed. | Use the terminal the session runs in. For a Rex session, install the Rex app and its CLI. |
+| `SND-AGENT-016` | The tmux server, the session or the Rex block is gone. | Run `sindri agents` to see the live sessions. |
+| `SND-AGENT-017` | The first prompt of a new session is over 8,000 characters. | Shorten the prompt. |
+| `SND-AGENT-018` | The worktree of a started session was not removed. It has changes, its session still runs, tmux did not answer, it is being removed already, or the start made none. | End the session, or commit or remove the changes. Then run `sindri agents worktree remove <actId>` again. |
+| `SND-AGENT-019` | 12 live terminal views are open already. | Close one, then open the terminal again. |
+| `SND-AGENT-020` | Sindri can't tell yet whether the session is there: tmux or Rex did not answer, or no scan has read it. | Wait and open the terminal again. |
+| `SND-API-001` | Sindri is not running, or this process doesn't hold its lease. | Run `sindri`. |
+| `SND-API-002` | Sindri didn't answer in time. | `sindri status`, then try again. Check first whether the command took effect. |
+| `SND-API-003` | `serve` chose no port or can't use its port, so it doesn't start. | `sindri doctor`; free the port or set `AW_SINDRI_PORT`. |
+| `SND-API-004` | The API answered with an HTTP error and no error code. | `sindri doctor`; `sindri restart` if the running build differs from the installed one. |
+| `SND-API-005` | Internal error in the control plane. | Try again. If it repeats, report it with the message. |
+| `SND-API-007` | A caller header is wrong: `X-Sindri-Caller` is neither `human` nor `session`, or the repo or launch header is malformed. | Correct the header the message names, or leave it out. |
+| `SND-API-008` | A command carried an `Origin` header, which Sindri refuses. | Use the CLI or the app, not a web page. |
+| `SND-API-009` | Another command held Sindri for 5 s. | Try again in a moment. |
+| `SND-API-010` | The views are rebuilding, so the command didn't run. | Try again in a moment. |
+| `SND-API-011` | The views didn't catch up with the last change in time. | Try again. If it stays, `sindri doctor`. |
+| `SND-API-012` | Too many event streams are open. | Close a follower such as `--follow`, or ask again every 5 s. |
+| `SND-API-013` | A query parameter has a value the route doesn't take. | Read the message and pass an allowed value. |
+| `SND-API-014` | The route was removed. | For a profile: nothing to approve, an edit applies on save. |
+| `SND-API-015` | A handoff body is over 65,536 bytes. | Send a shorter handoff. |
+| `SND-API-016` | Too many handoffs in a minute. | Try again shortly. |
+| `SND-AUTH-001` | A call as a person came without the token of this start of Sindri, or with an old one. | Restart the app, or run the command again. |
+| `SND-AUTH-002` | This caller may not do this. Some actions are only for the owner, and a paired phone or an agent session has fewer rights. | Do it on the computer, in the Sindri app or your own terminal. The message says what was refused. |
+| `SND-AUTH-003` | The launch secret or `X-Sindri-Launch` header does not match an open launch: it is wrong or missing, or the launch has ended. | Call from the session that Sindri launched, or leave the header out; for the Mate, run `sindri mate restart`. |
+| `SND-CHAT-003` | The agent shows a list to pick from, so nothing was typed. | Answer in the agent's terminal. |
+| `SND-CHAT-004` | The message id was used for another message, or is too old to tell whether it was typed, so nothing was typed. | Look at the conversation first, then send with a new id. |
+| `SND-CHAT-006` | The place to read older messages before isn't in the session's transcript, or the transcript can't be read. | Ask without `before`. |
+| `SND-CHAT-007` | Sindri can't read the agent's screen, so it can't tell what Enter would do and typed nothing. | Try again. |
 | `SND-CLI-001` | Unknown command. | sindri help |
 | `SND-CLI-002` | Invalid arguments for this command. | Run `sindri help` and check the command's flags. |
 | `SND-CLI-900` | Unexpected internal error (a bug). | rerun with SINDRI_DEBUG=1 and report the output |
+| `SND-CONTEXT-001` | The profile's `context:` section is wrong, or a repo it names can't be used. A request with a bad model name gets this too. | Fix the key that the message names. An edit of the profile applies on save. |
+| `SND-CONTEXT-002` | A source isn't configured, or a token in the profile isn't a secret pointer. | Set the key that the message names to `env:`, `file:`, `keychain:` or `op:`. Rotate a token that you wrote into the profile. |
+| `SND-CONTEXT-003` | Sindri finds nothing for the name, path, key or item you asked about, or the session's repo may not see it. | Follow the message. `sindri context search <words>` prints keys that the map has. |
+| `SND-CONTEXT-004` | The context store or one of its files can't be opened, read, written or removed, or a save stopped. | Read the message. Check the free disk space and the rights of Sindri's home, then run the command again. |
+| `SND-CONTEXT-005` | A map, probe, review or export file, or Sindri's context home, is inside a git worktree. | Move the file, or point `AW_SINDRI_HOME`, outside every repo, as the message says. |
+| `SND-CONTEXT-006` | The question is wrong: a value is missing, out of range or badly written, or two options exclude each other. | Correct what the message names and ask again. |
+| `SND-CONTEXT-010` | A source didn't answer, so the answer is incomplete. Linear, git, the library or Ollama can cause this. | Read the cause in the message, then run `sindri context sources status`. |
+| `SND-CONTEXT-011` | No source answered, or the backtest can't read its source of briefs. | Run `sindri context sources status`. |
+| `SND-CONTEXT-020` | Context reads from agent sessions are off, or a session asked for something only the owner may do. | Run it in your own terminal or in the app. `context.sessions.enabled: true` turns session reads on. |
+| `SND-CONTEXT-021` | An MCP or HTTP call doesn't say which repo it is for. | Send `X-Sindri-Repo`, or run `sindri mcp register --apply` in the work repo. `sindri_request` also takes an `itemId`. |
+| `SND-CONTEXT-022` | An MCP tool call has a missing, unknown or wrong argument, or arguments that exclude each other. | Correct what the message names. The tool's input schema lists the arguments. |
+| `SND-CONTEXT-023` | An MCP call names a tool that Sindri doesn't have. | Ask for `tools/list` and use a name from it. |
+| `SND-CONTEXT-024` | `sindri mcp register` found no repo of the profile: the name or the folder isn't listed. | Run it in the work repo or pass `--repo NAME`. Add a missing repo with `sindri repo add <path>`. |
+| `SND-CONTEXT-025` | `sindri mcp register --apply` could not register Sindri with one of the agents. | Do the fix that the message names for that agent, then run the command again. |
+| `SND-CONTEXT-026` | An agent's user-wide config has a `sindri` MCP entry, so every session on the computer reaches work context. | Remove the entry as `sindri doctor` says, then run `sindri mcp register --apply` in the work repo. |
+| `SND-CONTEXT-030` | No map yet. | `sindri context map import <file>` |
+| `SND-CONTEXT-031` | A map file or review file can't be used: bad path, too large, unreadable, a bad entry or an unlisted repo. Nothing changed. | Correct what the message names, then import or apply the file again. |
+| `SND-CONTEXT-032` | The map file refers to a node that it doesn't define. Nothing was written. | Add the node or drop the reference, then import again. |
+| `SND-CONTEXT-033` | The export path can't be used, or it is outside Sindri's exports folder. | Leave the path out, or give a plain name under the folder that the message names. |
+| `SND-CONTEXT-034` | The map file changed after you confirmed its hash. Nothing was written. | Run `sindri context map import <file>` again and confirm the new hash. |
+| `SND-CONTEXT-035` | The probe file is invalid: bad path, too large, bad JSON or a bad probe. Nothing ran. | Fix the entry that the message names. |
+| `SND-CONTEXT-036` | There is no probe file, or Sindri can't read it. | Pass `--file <path>` to `sindri context eval probes`, or put the file where the message says. |
+| `SND-CONTEXT-037` | The name matches several nodes of the map. | Ask again with one of the keys that the message lists. |
+| `SND-CONTEXT-040` | Another heavy job held the lock too long, or the lock can't be used, so the backtest or the map check didn't run. | Wait for the job that the message names, then run the same command again. `sindri doctor` shows the holder. |
+| `SND-CONTEXT-042` | Labeling is off or over its token cap, or no agent CLI gave an answer it can use. | Read the message. Turn on `context.labeling.enabled`, raise `maxTokens` or `maxTokensPerSync` there, or check the agent CLI. |
+| `SND-CONTEXT-043` | A review file has no decided entry for the latest draft, names an item not in its queue, or has a disallowed verdict. | Export the queue again with `sindri context map review --export` and decide in the new file. |
+| `SND-CONTEXT-044` | There is no draft map. | Run `sindri context map build` or `sindri context map propose <file>`, or leave out `--draft`. |
+| `SND-CONTEXT-045` | The repo isn't one that this caller can read. | Name a repo of the profile. A session names its own repo. |
+| `SND-CONTEXT-046` | The draft can't become the current map: there is none, it has undecided items, or it changed meanwhile. | Run `sindri context map review` and decide the items, then run `sindri context map promote` again. |
+| `SND-CONTEXT-047` | A review decision or an undo names something that isn't there, is already undone or doesn't fit. | List again with `sindri context map review --list`, or `--history` for an undo. |
+| `SND-CONTEXT-048` | Git can't read the repo: a commit, a file, the history, the search, the default branch or the origin. | Check the checkout in the profile and that the commit exists. |
+| `SND-CONTEXT-056` | A sync of that source is running, so Sindri didn't start another one or change the source. | Wait for it to end. `sindri context sources status` shows it. |
+| `SND-CONTEXT-058` | The source name isn't one that this profile syncs. | Pick a name from `sindri context sources status` or `sindri index status`. |
+| `SND-CONTEXT-059` | A sync reached its time cap and stopped partway. It keeps what it read. | Nothing to do: the next run continues. `sindri context sources sync` starts one now. |
+| `SND-CONTEXT-070` | The profile's Linear address is malformed or not allowed, or a loopback address has a token that isn't `env:` or `file:`. | Correct what the message names under `context.sources.linear`, or remove `url` to use Linear's own address. |
+| `SND-CONTEXT-071` | Linear refused the key: it is missing, revoked or lacks read access. | Create a read-only personal API key and store it behind `context.sources.linear.token`. |
+| `SND-CONTEXT-072` | Linear's answer was incomplete or had a shape that this build doesn't know. | Sync again. If it repeats, report the message. |
+| `SND-CONTEXT-073` | Linear has no such record, or it changed since it was cited. | Run `sindri context sources sync`, then ask again. |
+| `SND-CONTEXT-080` | The backtest found no issue that it can use or score. | Read the counts in the message. Widen `--since` and `--until`, or fix the source that it names. |
+| `SND-CONTEXT-081` | No source can give the backtest its issue briefs. | Set `context.sources.linear.teams` in the profile and run it from Sindri. |
+| `SND-CONTEXT-082` | The backtest arm name is unknown. | Use an arm that the message lists, or `all`. |
+| `SND-CONTEXT-102` | No pin has that name. | Use a name that the message suggests, or run `sindri context pin list`. |
+| `SND-CONTEXT-103` | The profile has no pins. | Add one with `sindri context pin set <name>`. |
+| `SND-CONTEXT-104` | The pin is newer than the map. | Run `sindri context map build`, then ask again. |
+| `SND-CONTEXT-105` | You asked for a concept, and no map is built. | Run `sindri context map build`, then ask again. |
+| `SND-CONTEXT-110` | The repo's checkout doesn't hold that commit, or the short sha is ambiguous or also a ref name. | Fetch the commit into the profile repo's checkout, or pass the full sha. |
+| `SND-CONTEXT-111` | The two commits share no history. | Pass a base that is on the head's history. |
+| `SND-CONTEXT-120` | Sindri no longer holds that map version. | Read the current map, or name a version in the range that the message gives. |
+| `SND-CONTEXT-130` | A recognizer in the profile is empty or has a wrong `kind`, `glob`, `pattern` or `keyFrom`. | Fix the entry that the message names. An edit applies on save. |
+| `SND-CONTEXT-131` | The profile has too many recognizers, or one pattern is too long. | Remove entries or shorten the pattern, as the message says. |
+| `SND-CONTEXT-133` | A graphify limit in the profile isn't a whole number in its range. | Set the key that the message names. 0 means no limit. |
+| `SND-CONTEXT-134` | A profile pattern ran out of time while Sindri cleaned a draft map. | Simplify the pattern that the message names. |
+| `SND-CONTEXT-140` | `hops` isn't a comma list of `state`, `flow`, `dependency` and `component`. | Pass only those words. |
+| `SND-CONTEXT-150` | A glob under `context.code` in the profile isn't a repo-relative glob. | Fix the entry that the message names. |
+| `SND-CONTEXT-151` | A list under `context.code` in the profile has too many globs. | Remove globs until the list fits the limit in the message. |
+| `SND-CONTEXT-154` | A scoping step's session asked about a node outside its run's graph and gave no reason. | Pass `outside: true` and a reason. |
+| `SND-CONTEXT-171` | A pin isn't valid, or the request has no pin to set or remove. | Correct what the message names and run `sindri context pin set` again. |
+| `SND-CONTEXT-172` | A pin names a feature that the map doesn't have, or no map is built to check it. | Build the map first, or pin without `--feature`. |
+| `SND-CONTEXT-173` | Two pins would get the same id, or one request sets and removes the same pin. | Pass `--id`, give one pin an `id:` in the profile, or do one change at a time. |
+| `SND-CONTEXT-174` | No pin has that id. | Run `sindri context pin list` and use an id from it. |
+| `SND-CONTEXT-175` | The pin has folder rules that were written outside the app, so it wasn't removed. | `sindri context pin remove <id> --with-folder-rules` removes the rules too. |
+| `SND-CONTEXT-176` | The pin is set in a repo's own profile. | Edit it in that repo's profile. |
+| `SND-CONTEXT-177` | The pin list file can't be read, or a block in it has no name. | Fix the file at the line that the message names. |
+| `SND-CONTEXT-179` | A pin suggestion request is wrong: not exactly one of concept, search or line, or a bad or too long value. | Send what the message asks for. |
+| `SND-CONTEXT-190` | The draft map changed: a rebuild replaced it, or someone promoted it. | Run `sindri context map review` on the current draft, then repeat your step. |
+| `SND-CONTEXT-191` | A map names a commit that isn't 7 to 40 hex characters, or names a repo twice. | Run `sindri context map build` again. If it repeats, report the message. |
+| `SND-CONTEXT-200` | That area or concept isn't in this map, or the area holds nothing of the concept. | Open the concept again, or list the areas with `sindri context map whole`. |
+| `SND-CONTEXT-230` | A sync made a page of records that the store refuses. | Report the message. |
+| `SND-CONTEXT-231` | The embedding model didn't answer, or its vectors can't be used. | Check that Ollama runs and has the model, then run `sindri index embed`. |
+| `SND-CONTEXT-232` | The embedding vectors don't have the same size, or don't fit the search. | Check the embedding model, then run `sindri index embed`. If it repeats, report the message. |
+| `SND-CONTEXT-240` | Every model harness that the call may try is at its usage limit or fails. | Wait and run it again, or add a harness to `context.models`. |
+| `SND-CONTEXT-241` | None of the model harnesses the call may try is installed. | Install one, or name another in `context.models`. |
+| `SND-CONTEXT-250` | A page action names a concept that the map doesn't have. | Use a concept that the message suggests, or leave it out. |
+| `SND-CONTEXT-251` | A page names a surface or action key that the current map doesn't have. | Run `sindri context page list --suggested` and use a key from it. |
+| `SND-CONTEXT-252` | The page's repo is unknown, differs from the stored one, or the page is in several repos. | Pass `--repo` with a repo that the message names. To move a page, remove it and set it again. |
+| `SND-CONTEXT-253` | A page list has too many pages, actions on a page or concepts on an action. | Remove entries until it fits the limit in the message. |
+| `SND-CONTEXT-254` | A page or action id repeats, a request sets and removes a page or removes it twice, or a page has no `id:`. | Pass `--id`, rename one, or give the page an `id:` in the profile, as the message says. |
+| `SND-CONTEXT-255` | A page or action name is empty, too long, or starts or ends with a space. | Correct the name. |
+| `SND-CONTEXT-256` | A `--action` value is badly written, or the request has no page to set or remove. | Write it as `--action "Name=action:Key->concept-a,concept-b"`, or name a page. |
+| `SND-CONTEXT-257` | No page has that name. | `sindri context page list` shows the named pages. |
+| `SND-CONTEXT-258` | `context_pages` names a concept or repo that doesn't exist. | Use a name that the message suggests, or a repo of the profile. |
+| `SND-CONTEXT-259` | The pasted page list is empty or too large. | Paste one page per block: its name, then one action per line. |
+| `SND-CONTEXT-260` | The map build ahead of yours wrote nothing for 30 minutes, so yours gave up waiting. | Run `sindri jobs`, look at that job with `sindri jobs show <id>`, cancel it if it hangs, then build again. |
+| `SND-CONTEXT-262` | A key or another field in the map file looks like a secret. Nothing was written. | Rename the key, or take the secret out of the field, then import again. |
+| `SND-ENGINE-001` | The Temporal server didn't answer. | `sindri doctor`; `sindri serve` starts the dev server. |
+| `SND-ENGINE-004` | An agent run ended its turn and has not reported. | Open Needs you. |
+| `SND-ENGINE-005` | An agent sat idle with no report. Its session was ended and the step has not run again. | `sindri doctor` names it. |
 | `SND-EVOLVE-001` | The toolkit repo couldn't be read as a git repository. | check the ring-0 repo's path in repos/&lt;name&gt;.yaml |
 | `SND-EVOLVE-002` | No offline comparison exists for that artifact yet. | only the scope.draft prompt can be compared in this release (spec amendment 4) |
 | `SND-EVOLVE-003` | A pull request couldn't be read with gh. | check the PR number and `gh auth status` |
@@ -26,6 +148,10 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-EVOLVE-017` | A private repo has no usable built code index (none, unbuilt or damaged), so publish can't check proposals for its identifiers. | sindri index build --repo &lt;name&gt; (remove a damaged index file first), then rerun sindri evolve publish |
 | `SND-EVOLVE-018` | The English word list publish uses to tell private identifiers from ordinary words is missing. | install a word list at /usr/share/dict/words (or point SINDRI_WORDS at one), then rerun sindri evolve publish |
 | `SND-EVOLVE-019` | Publish couldn't list a private repo's tracked files, so it can't check proposals for their names. | check that the repo file's path is that repo's git checkout on this machine, then rerun sindri evolve publish |
+| `SND-FORGE-001` | No forge is configured. | Set `workflow.forge.adapter` in the profile, or run `git remote add origin <url>`. |
+| `SND-GW-001` | The MCP gateway got a line that isn't a JSON-RPC request. | Send one JSON-RPC message per line. |
+| `SND-GW-002` | Sindri didn't answer the MCP gateway in time. | `sindri status`; the gateway reconnects on its own once Sindri is back. |
+| `SND-GW-003` | Sindri's answer to the MCP gateway wasn't a JSON-RPC reply. | `sindri doctor`; check that the repo header names a profiled repo. |
 | `SND-HEAL-001` | `sindri self-heal draft` could not write the draft under `$AW_STATE_DIR/self-heal/drafts/`. | Check that the state dir is yours and writable (the details name the path), then run the self-heal again. |
 | `SND-INDEX-001` | All heavy-job slots are busy. | wait for the holder to finish; `sindri doctor` shows it |
 | `SND-INDEX-002` | The repo path is not a git repo. | check repos/&lt;name&gt;.yaml path |
@@ -42,7 +168,13 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-INDEX-404` | No index has been built for this repo. | sindri index build --repo &lt;name&gt; |
 | `SND-BOARD-003` | The card is hands-off, so Sindri does not start a run on it or move it on its own. | Work on the card yourself, or turn automation back on with `sindri board card hands-off <card> --off`. |
 | `SND-BOARD-005` | Rex can't focus the session: `rex` isn't on the PATH, the Rex server doesn't answer `rex version`, the block is unknown, or Rex gave no session id. | Open the Rex app, or use the card's `>_ Peek` terminal. |
+| `SND-BOARD-006` | A warning from `sindri board wall`: some Rex blocks outside tmux stay where they are, because they have no window of their own or share one. | Look at those blocks in Rex. Nothing else failed. |
+| `SND-BOARD-007` | The pull request commenter is not in `boards.babysitter.allowedReviewers`, so the babysitter ignores the comment. | Add the login to that list in the profile when you trust it. |
 | `SND-BOARD-008` | The column's workflow binding closes a circle: the board's "on enter" and "on exit" bindings would move a card round on their own. The message names the columns. Saving, previewing and switching the binding back on are refused. | Change the outcome column of one binding in the circle, or switch that binding off. |
+| `SND-BOARD-009` | A column's binding pins a workflow revision that is not active, or another repo than the board's. A workflow with no active revision can't be bound. | Activate a revision (`sindri wf activate <slug>`), then save the binding again. |
+| `SND-BOARD-010` | The board has no binding with that id. | Read the board's bindings again. |
+| `SND-BOARD-012` | That part of the boards is not built yet, so nothing was done. | There is nothing to run again. |
+| `SND-BOARD-013` | The earlier reply with this id was refused or released. | If it was released, check the card or the agent's terminal first. Then send the text as a new reply. With the CLI, leave `--reply-id` out or give a new one. |
 | `SND-BOARD-404` | No board has that id. | Run `sindri board list` to list the boards. |
 | `SND-BOARD-409` | A board with that name already reads that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
 | `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. |
@@ -53,9 +185,62 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-GATEWAY-003` | `/sindri/gateway/mcp` got no bearer token, an unknown one or an expired one (HTTP 401). | Mint a new token with `sindri gateway token` and send it as `Authorization: Bearer <token>`. |
 | `SND-GATEWAY-004` | A tool call through `/sindri/gateway/mcp` named a `repo` other than the one its token is scoped to. | Drop the `repo` argument (the token's repo is the default), or mint a token from the other repo's checkout. |
 | `SND-ITEM-404` | No such item in the ledger. | Run `sindri observe` to list items. |
+| `SND-ITEM-409` | The item or decision changed since you looked, or is already closed or decided. | Read it again (`sindri items`), then act on what it says now. |
+| `SND-JOB-001` | The job was interrupted: its process stopped while it ran. | `sindri jobs show <id>`, then start the work again if it didn't start itself. |
+| `SND-JOB-002` | Too many jobs are running. | Wait for one to end, or `sindri jobs cancel <id>`. |
+| `SND-JOB-003` | The job is not waiting for a model harness, so it can't be resumed. | `sindri jobs show <id>` |
+| `SND-JOB-004` | A context map refresh wrote no progress line for 30 minutes and was stopped. | Read `sindri jobs show <id>`, then refresh again. |
+| `SND-JOB-404` | No job has that id. | `sindri jobs` |
+| `SND-JOB-409` | A job of that kind already runs for the same thing, or this job already ended. | `sindri jobs show <id>`, or wait for the running job. |
+| `SND-LAUNCH-026` | The launcher's host is T3 and no T3 Code project contains the repo, so nothing starts. | `t3 project add <repo>` |
 | `SND-LEDGER-001` | The ledger was written by a newer sindri. | Upgrade sindri (`git pull` then `scripts/install-cs.sh`), then rerun. |
+| `SND-LEDGER-002` | The ledger can't be written or read. | `sindri doctor` |
+| `SND-LEASE-001` | Another Sindri process holds the lease, so this one doesn't start. | Use the running one (`sindri status`), or `sindri stop` first. |
+| `SND-LEASE-002` | This process lost the lease. | `sindri restart` |
+| `SND-LEASE-003` | The work started under an older lease, so nothing was done. | Run it again. |
+| `SND-LEASE-004` | Load on this computer stops Sindri from saving right now. | Wait. Sindri keeps trying and goes on by itself. |
+| `SND-SKILL-001` | A skill step waits on you: its result file isn't a valid result. | Open the row in Needs you, then ask the agent in its session to write the result file again. |
+| `SND-SKILL-002` | A skill step waits on you: its result file names another skill. | Open its session and ask the agent to write this skill's result. |
+| `SND-SKILL-003` | The step failed: the skill gave a verdict that its `block.yaml` doesn't map. | Map the verdict in the skill's `block.yaml`, or fix the skill. Check what the run already did, then rerun it. |
+| `SND-SKILL-004` | The step failed: the result lacks a declared output, or names a path that is missing or not allowed. | Read the detail. Check what the run already did, then run `sindri wf rerun <run> --from <node>`. |
+| `SND-SKILL-005` | The skill needs a program, MCP server, skill or agent that this computer lacks, or its `requires.yaml` is bad. | Install what the message lists (`./setup.sh`, or `./setup.sh --install-agents`), then rerun the step. |
+| `SND-SKILL-006` | The `pr` input isn't a PR number or link, or it names another repo than the checkout's `origin`. | Give `42`, `owner/repo#42` or the PR's link, and check the step's repo. |
+| `SND-SKILL-007` | The agent's copy of `SKILL.md` is missing or differs from the one Sindri loaded. | Run `./setup.sh` in the toolkit checkout, or point `AW_SINDRI_SKILLS_DIR` at the folder the agent reads. |
+| `SND-SKILL-008` | Sindri couldn't fetch the pull request's head from `origin`. | Do what the message says about access, the ref or the network, then rerun the step. |
+| `SND-VIEW-001` | The views can't be read or stopped at an event. | `sindri views rebuild` |
+| `SND-BUILD-001` | The running Sindri is not the installed build. | `sindri restart` |
+| `SND-SCHED-001` | A background service or a part of a workflow step failed. | Read the message; `sindri doctor`. |
+| `SND-SVC-404` | The profile names no service with that name, or this build doesn't have it. | `sindri services` |
+| `SND-CODE-001` | A workflow's code step doesn't compile. | Fix the line the message names. |
+| `SND-CODE-002` | A code step ran past its timeout. | Make the code faster or do less in one step. |
+| `SND-CODE-003` | A code step used more memory than its limit. | Read less at once in the code. |
+| `SND-CODE-004` | A code step failed while running, or its result isn't JSON or is over 1 MiB. | Read the message and fix the step's code. |
+| `SND-CODE-005` | Sindri can't start the code runner. | Run `scripts/install-cs.sh`, then check with `sindri doctor`. |
+| `SND-HOME-002` | No Home row has that id. | Open Home and pick a row again. |
+| `SND-HOME-004` | That action doesn't apply to this Home row. | Open the row. |
+| `SND-HOME-013` | The answer text is empty or too long. | Write a shorter answer in one paragraph. |
+| `SND-HOME-016` | The evidence or head commit changed since you read the decision. | Read it again, then act. |
+| `SND-HOME-017` | That decision is already closed or answered. | Open the run to see the answer. |
+| `SND-HOME-018` | A newer question took this one's place, so nothing was sent. | Read the decision again. |
+| `SND-HOME-019` | The card changed since you read it. | Read it again, then act. |
 | `SND-LOCK-001` | Another sindri run holds the lock. | wait a moment and rerun; `sindri doctor` shows the holder |
 | `SND-LOCK-003` | This run's fencing epoch is stale; another run took over. | Nothing to do; the newer run continues. Check `sindri doctor` if this repeats. |
+| `SND-MATE-001` | A request reached the Mate's forwarder while no Mate launch is open. | `sindri mate restart` |
+| `SND-MATE-002` | The Mate didn't start: no agent for it, its files can't be read or written, Rex or tmux refused, or a restart took too long. | Fix what the message names, then run `sindri mate restart`. |
+| `SND-MATE-003` | The Mate's connection to Sindri is down, Sindri didn't answer, or a request is over 1 MiB. | Check whether the request took effect. Then run `sindri mate restart`, or send less. |
+| `SND-MATE-004` | The Mate watch couldn't read the changes: its scratch store fails or is full, or a record is unknown to this build. | Check the free disk space. `sindri restart` if the running build differs from the installed one. |
+| `SND-MATE-005` | A Mate watch already runs. One home has one watch. | Keep the running watch. |
+| `SND-MATE-006` | The `--after` cursor isn't one that the watch can accept. | Run `sindri mate watch --until-event` without `--after`. |
+| `SND-MATE-007` | The saved progress of the Mate watch can't be read or written, or doesn't fit this ledger. Sindri never resets it. | Check the rights of `mate/cursor.json` in Sindri's home. If you move it away, the watch skips to the newest event. |
+| `SND-MATE-008` | Rex or tmux didn't say whether the Mate runs, so Sindri started and stopped nothing. | Try again. |
+| `SND-MATE-009` | The Mate can't take or show messages: it isn't running or ready, or its input box holds a draft or takes no letters. | Follow the message. `sindri mate status` shows how to reach its terminal. Send again after that. |
+| `SND-MATE-010` | The Mate has a new conversation since this request was written. Nothing was typed. | Read the messages again without `before`, then send again if you still want to. |
+| `SND-MATE-011` | The Mate shows a list to pick from, so nothing was typed. | Answer in the Mate's terminal. |
+| `SND-MATE-012` | The message id was used for another text, or is too old to tell whether it was typed, so nothing was typed. | Look at the conversation first, then send with a new id. |
+| `SND-MATE-013` | The record of messages typed to the Mate is damaged or can't be read or written. Nothing was typed. | If damaged, run `sindri mate restart`, then move `mate/messages.json` away. Otherwise check its rights and the disk. |
+| `SND-MATE-014` | The place to read older messages before isn't in the Mate's transcript, or the transcript can't be read. | Ask without `before`. |
+| `SND-MATE-015` | No question to the Mate has that id. A restart of Sindri forgets the open questions. | Look at the Mate's conversation first. Then ask again with `sindri mate ask <card> <question>`. |
+| `SND-MATE-016` | The question id belongs to another question or is too old, the card has an open question, or another answer exists. | Wait under the open id. For an old id, look at the Mate's conversation before you ask under a new one. |
 | `SND-PROFILE-001` | No profile was found. | Run `sindri profile init`, then `sindri repo add <path>`. |
 | `SND-PROFILE-002` | The profile is invalid (doesn't parse, doesn't match the schema, or has a layout Sindri won't edit). | Run `sindri profile validate` and fix each listed key. |
 | `SND-PROFILE-003` | The `--if-hash` you passed isn't the live profile's: the file changed since you read it. | Read the profile again and retry with the new hash. |
@@ -72,6 +257,9 @@ Generated from `sindri/src/errors.ts` by `cd sindri && npm run gen`. Do not edit
 | `SND-PROFILE-014` | That repo name is not valid. | use lowercase letters, digits and dashes (max 39) |
 | `SND-PROFILE-015` | Removed (#2258): the live profile is what Sindri reads. | nothing to do |
 | `SND-PROFILE-016` | This worktree has no main checkout to add (a bare repo, a separate git dir or a submodule). | pass the main checkout's path; a bare repo has no checkout to index |
+| `SND-PROP-001` | No such proposal. | `sindri proposals` |
+| `SND-QUOTA-001` | The daily cap leaves no room for this stream. | Wait for a running stream to settle, or raise `AW_SINDRI_PROXY_DAILY_USD` and restart Sindri. |
+| `SND-QUOTA-002` | The model proxy has a bad budget or connection setting, no provider credential, or can't use `telemetry.db`. | Check `AW_SINDRI_PROXY_DAILY_USD` and the `AW_SINDRI_PROXY_ANTHROPIC` / `_OPENAI` pointers, then restart Sindri. |
 | `SND-SCOPE-001` | No allowed provider can run scoping. | add anthropic to providers.allowed |
 | `SND-SCOPE-002` | A model job failed, timed out or returned junk. | rerun; the message carries the CLI's own error. If it repeats, run `claude -p hello` to check the CLI and its login |
 | `SND-SCOPE-004` | The model's answer didn't match the required shape. | rerun; the next round gets the reasons. Persistent: try another models.scoping |
@@ -186,6 +374,10 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-002` | The workshop file breaks a rule, or a path leads out of the repo. The message names the step. | Correct that step. |
 | `SND-WORKSHOP-003` | The steps changed since the person read them. | `sindri workshop show`, then approve the new hash. |
 | `SND-WORKSHOP-004` | The file with the approvals can't be read or written. Nothing counts as approved. | Check `$AW_SINDRI_HOME/workshop/approvals.json`. |
+| `SND-WORKSHOP-005` | No person approved these steps, so nothing starts. | `sindri workshop show`, then approve the hash. |
+| `SND-WORKSHOP-006` | The app of this worktree already runs. | `sindri workshop stop <run>` first. |
+| `SND-WORKSHOP-007` | Sindri knows no run with this id since it started. | `sindri workshop status` |
+| `SND-WORKSHOP-008` | The run couldn't begin, so nothing started. | The message names the reason. |
 
 ## Retired (reserved, never reused)
 
@@ -212,6 +404,10 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 
 | Code | Meaning | Fix |
 |---|---|---|
+| `SND-SETUP-001` | That folder can't be added as a repo. | Pick the repo's top folder. |
+| `SND-SETUP-002` | That repo is already in the profile, or its name is taken. | Pick another folder, or give a different name. |
+| `SND-SETUP-003` | The confirmation wasn't given. | For a held one, hold the button for the full time or type the text; for a typed one, type the text exactly. |
+| `SND-SETUP-004` | The profile doesn't name that repo. | Add the repo, then try again. |
 | `SND-SETUP-008` | The scan root is missing, unreadable or outside the home folder. | `sindri setup scan --root DIR` |
 | `SND-SETUP-009` | Restart refused: workflow runs or jobs are open, or agent sessions that a stop of Sindri ends (in a sandbox, or with `launch.keepOnStop: false`). | `sindri restart --wait`; `sindri wf run-show <run>` for each run |
 | `SND-SETUP-010` | `sindri setup --apply` named no repo and none here is one you worked on in GitHub lately. | `sindri setup --apply --repo <path>` |
@@ -250,6 +446,7 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-109` | A run of this workflow can't start the workflow again |
 | `SND-GRAPH-110` | The run is not waiting on an agent at that node, so there is nothing to take over |
 | `SND-GRAPH-111` | That agent node is not taken over, so there is nothing to hand back |
+| `SND-GRAPH-112` | A `replace_node` edit named a step that isn't the trigger. Only the trigger can be replaced. | Use other edit operations, or send the whole spec with `sindri wf edit <slug> --base <n> --file <spec.json>`. |
 | `SND-GRAPH-114` | This workflow is active; pause it first, then delete it |
 | `SND-GRAPH-115` | A run of this workflow is still going; delete it after the run ends or cancel the run. The message names the oldest run that is queued, running or waiting (test runs count), and the `runId` member carries its id |
 | `SND-GRAPH-113` | A prompt field came out empty |
@@ -268,6 +465,19 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-133` | A prompt step's answer said `couldNotAnswer: true`; the message carries the model's `couldNotAnswerWhy` |
 | `SND-GRAPH-134` | A runs read's filter can't be read: a status that is not running, ended, succeeded, failed, cancelled, queued or waiting; a `since` or `until` that is not an ISO-8601 instant; `since` after `until`; or a `before` run of another workflow (#4334) |
 | `SND-GRAPH-135` | A `prompt`, `run_agent` or `run_skill` node did not start: the run used its whole token budget (`budget.tokens`, else `workflow.budget.tokens`); the message names the tokens used and the budget |
+| `SND-GRAPH-136` | That step can't be continued: it isn't an agent step, it didn't stop early, another run continues it, its session can't take more, or it waits for an answer. | `sindri wf rerun <run> --from <node>` without `--continue`. If the step waits for an answer, use `--continue --input '{"answer":"..."}'`. |
+| `SND-GRAPH-140` | The question changed since you read it. | Reload and answer again. |
+| `SND-GRAPH-141` | The question expired, so nothing was sent. Earlier evidence is kept. | Open the run; rerun it from that step if the work is still needed. |
+| `SND-GRAPH-142` | The branch changed, or its worktree is gone, since the question was asked. Nothing was sent. | If only the branch changed, switch the worktree back to that branch and answer again. Otherwise open the run and rerun it from that step. |
+| `SND-GRAPH-143` | The board card is paused or changed, or the run belongs to another card. | Unpause or reload the card, then answer again. |
+| `SND-GRAPH-144` | The workflow was archived, paused or replaced, the run attempt changed, or the step no longer waits. Nothing was sent. | Open the run to see its state. If the workflow is paused, activate it; if it was replaced, open the newest run. |
+| `SND-GRAPH-145` | The question already has a recorded answer, or too many resume attempts stopped. Nothing else was sent. | Open the run to see what happened. |
+| `SND-GRAPH-146` | `AW_SINDRI_NO_WORKFLOW_RESUME=1` turns workflow resume off. | Unset it and restart Sindri. |
+| `SND-GRAPH-147` | That `requestId` already started another call, so nothing was started. | Use a new `requestId`. |
+| `SND-GRAPH-148` | The inputs don't match what the workflow takes. | `sindri wf show <slug>`, then pass an object of those named values. |
+| `SND-GRAPH-149` | The workflow runs one at a time and a run is going, so nothing was started. | Call again later with the same `requestId`. |
+| `SND-WF-010` | An old run's step stopped because it had no runtime. New runs don't report this. | Start the workflow again. |
+| `SND-WF-015` | An effect of a step failed: a git command, a repo command, or no free heavy slot. | Read the message, fix the cause and rerun the step. |
 
 ## SND-REMOTE (remote access)
 
