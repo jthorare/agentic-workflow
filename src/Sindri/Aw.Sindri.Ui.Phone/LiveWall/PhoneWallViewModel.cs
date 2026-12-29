@@ -34,6 +34,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private readonly TimeProvider _clock;
     private readonly Action<string, WallTarget>? _chat;
     private CancellationTokenSource? _reading;
+    private int _asked;   // counts the reads, so that only the newest one's answer counts
     private readonly ObservableCollection<WallPill> _pills = [];
     private int _columns = 1;
     private bool _shown;
@@ -170,12 +171,21 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         Sync();
     }
 
-    /// <summary>Reads the sessions again. A failed read keeps what shows; one that fails while the wall is off the screen says nothing.</summary>
+    /// <summary>
+    /// Reads the sessions again. A failed read keeps what shows; one that fails while the wall is off the screen says nothing, and nor does one that
+    /// a newer read overtook.
+    /// </summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>When the list is in.</returns>
     internal async Task Refresh(CancellationToken cancellationToken)
     {
+        var asked = ++_asked;
         var read = await _list(cancellationToken).ConfigureAwait(true);
+        if (asked != _asked)
+        {
+            return;
+        }
+
         if (read.IsError)
         {
             // why: a read that ran when the link went fails too, and its line would push the pictures down
