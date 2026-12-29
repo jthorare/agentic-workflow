@@ -290,7 +290,7 @@ public sealed class EmbeddedTerminalPaneTests
     [Fact]
     public async Task Pointer_wheel_accumulates_trackpad_deltas_and_ignores_horizontal_swipes_and_cards()
     {
-        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(async () =>
         {
             var f = new TerminalFixture().Attached(TerminalFixture.Lane());
             var pane = new EmbeddedTerminalPane { DataContext = f.View };
@@ -308,6 +308,10 @@ public sealed class EmbeddedTerminalPaneTests
                 window.MouseWheel(center, new Vector(0, 0.2));
                 window.MouseWheel(center, new Vector(0, -1.0));
                 window.MouseWheel(center, new Vector(1.0, 0));
+                for (var i = 0; i < 200 && scrolled.Count < 2; i++)
+                {
+                    await Task.Delay(10, TestContext.Current.CancellationToken);
+                }
 
                 f.View.Open(TerminalFixture.Warp(), TerminalOpenIntent.Look);
                 Settle(window);

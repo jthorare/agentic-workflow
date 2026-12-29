@@ -29,6 +29,7 @@ public sealed class TerminalScrollTests
         f.View.Open(TerminalFixture.Lane("ideas"), TerminalOpenIntent.Look);
         var socket = new FakeTerminalConnector { Script = [ReadyJson, .. frames] };
         var drawn = new List<TerminalGrid>();
+        var shown = socket.WaitForEachDraw();
         TerminalSession? session = null;
         session = new TerminalSession(socket, f.View, grid =>
         {
@@ -37,6 +38,8 @@ public sealed class TerminalScrollTests
             {
                 steps[drawn.Count - 1](session!);
             }
+
+            shown();
         });
         await session.Run(new TerminalOpen(_api, "claude-code", "ideas", 120, 36), Token);
         return (f, socket, session, drawn);

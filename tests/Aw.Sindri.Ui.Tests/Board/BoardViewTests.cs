@@ -515,6 +515,11 @@ public sealed class BoardViewTests
                     ?? throw new InvalidOperationException("ChatTerminal is not laid out");
                 window.MouseWheel(origin, new Vector(0, 1));
                 window.MouseWheel(origin, new Vector(0, -1));
+                for (var i = 0; i < 200 && !connector.Sent.Where(static m => m.Contains("\"scroll\"", StringComparison.Ordinal) || m.Contains("\"wheel\"", StringComparison.Ordinal)).Skip(1).Any(); i++)
+                {
+                    await Task.Delay(10, Token);   // the second tick waits for the end of the wheel's 16 ms window
+                }
+
                 Settle(window);
                 AssertDetailWheelMessages(connector.Sent, altScreen);
             }

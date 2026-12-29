@@ -15,7 +15,7 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>Monotonic counter incremented whenever the pane opens or switches to a target: guards async clipboard pastes from landing in a later session (#5449).</summary>
     internal long TargetVersion { get; private set; }
 
-    /// <summary>The rows of the screen as drawn.</summary>
+    /// <summary>The rows of the screen as drawn. A frame on a live screen changes them without a change event: the pane is drawn by the session, not by a binding.</summary>
     public IReadOnlyList<string> Rows { get; private set; } = [];
 
     public int CachedScreenCount => _cache.Count;
@@ -41,8 +41,7 @@ internal sealed partial class TerminalViewViewModel
 
         if (!IsDimmed)
         {
-            OnChanged(nameof(Rows));   // the screen was live already, so a frame changes nothing else (issue 5997)
-            return;
+            return;   // the screen was live already: nothing binds to Rows, and a change raised here made every listener work once a frame (issues 5997, 5742)
         }
 
         IsDimmed = false;

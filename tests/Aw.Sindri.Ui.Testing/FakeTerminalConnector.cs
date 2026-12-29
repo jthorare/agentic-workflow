@@ -61,6 +61,15 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
     /// <summary>Runs before each client message is recorded, so a test can act while a send is in flight (a fit landing mid-send).</summary>
     public Func<string, Task>? BeforeSend { get; set; }
 
+    /// <summary>Holds the script after each frame until the test says that frame was drawn, so a test that looks at every frame gets every frame.</summary>
+    /// <returns>Call it once for each drawn frame.</returns>
+    public Action WaitForEachDraw()
+    {
+        var drawn = new SemaphoreSlim(0);
+        AfterMessage = message => message.Kind == TerminalServerKind.Frame ? drawn.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken) : Task.CompletedTask;
+        return () => drawn.Release();
+    }
+
     /// <summary>Every open request a connect carried, in order (the size a hello opens with).</summary>
     public IReadOnlyList<TerminalOpen> Opens => _opens;
 
@@ -110,13 +119,17 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
         return Task.FromResult<ITerminalLink?>(new Link(this));
     }
 
+    // Plays what the owner held when it connected: a session reads on the pool, so a script set for the next socket must not reach this one.
     private sealed class Link(FakeTerminalConnector owner) : ITerminalLink
     {
+        private readonly IReadOnlyList<string> _script = owner.Script ?? FixtureOut();
+        private readonly (bool StaysOpen, bool Throws, int? EndsWith) _end = (owner.StaysOpen, owner.ThrowsAfterScript, owner.EndsWith);
+
         public int? CloseCode { get; private set; }
 
         public async IAsyncEnumerable<TerminalServerMessage> Read([EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            foreach (var json in owner.Script ?? FixtureOut())
+            foreach (var json in _script)
             {
                 if (!owner.IgnoresCancellation)
                 {
@@ -129,17 +142,17 @@ internal sealed class FakeTerminalConnector : ITerminalConnector, ITerminalAttac
                 await Task.Yield();
             }
 
-            if (owner.StaysOpen)
+            if (_end.StaysOpen)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(true);
             }
 
-            if (owner.ThrowsAfterScript)
+            if (_end.Throws)
             {
                 throw new System.Net.WebSockets.WebSocketException("The remote party closed the WebSocket connection without completing the close handshake.");
             }
 
-            CloseCode = owner.EndsWith ?? 1001;
+            CloseCode = _end.EndsWith ?? 1001;
         }
 
         public async Task<bool> Send(string json, CancellationToken cancellationToken)

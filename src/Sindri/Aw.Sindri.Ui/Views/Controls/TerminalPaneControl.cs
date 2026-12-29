@@ -32,6 +32,7 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
         AvaloniaProperty.Register<TerminalPaneControl, int>(nameof(ScrollOffset));
 
     private readonly TerminalBrushCache _brushes = new();
+    private readonly TerminalTextCache _texts = new();
     private TerminalGrid? _grid;
     private (int Columns, int Rows) _fit;
 
@@ -82,7 +83,7 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
     internal int BrushesCreated => _brushes.Created;
 
     /// <summary>Gets how many text runs this control has shaped (a test seam: a row that did not change must shape none).</summary>
-    internal int RunsShaped { get; private set; }
+    internal int RunsShaped => _texts.Created;
 
     /// <summary>Gets the size of one cell in px (0 before the first measure).</summary>
     internal Size CellSize { get; private set; }
@@ -104,9 +105,10 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
 
         EnsureCell();
         using var opacity = context.PushOpacity(Dimmed ? 0.5 : 1);
-        var painter = new TerminalPainter(context, CellSize, Typeface(), TerminalFontSize, Brush("Brush.Terminal.Ink"), Brush("Brush.Terminal.Canvas"), _brushes);
+        var painter = new TerminalPainter(context, CellSize, Brush("Brush.Terminal.Ink"), Brush("Brush.Terminal.Canvas"), _brushes, _texts);
+        _texts.Begin(Typeface().FontFamily, TerminalFontSize);
         painter.Paint(grid, ScrollOffset, HasPaneFocus);
-        RunsShaped += painter.Shaped;
+        _texts.End();
         TerminalLatency.Shared.Painted(grid, Surface);
     }
 
@@ -115,6 +117,13 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
     {
         base.OnAttachedToVisualTree(e);
         Remeasure();   // why: a cell measured before this had the default font, not the mono one of the app's resources
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _texts.Clear();
     }
 
     /// <inheritdoc/>
