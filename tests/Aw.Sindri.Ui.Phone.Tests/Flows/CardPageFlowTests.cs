@@ -18,6 +18,11 @@ public sealed class CardPageFlowTests : IDisposable
     private const string Detail = "GET /sindri/board-cards/card_1";
     private const string Session = """{"ref":"codex/abc","provider":"codex","providerLabel":"Codex","id":"abc","idKnown":true,"state":"running","asking":null,"stateSource":"hook","estimated":false,"repo":null,"worktree":null,"host":{"kind":"tmux","label":"tmux","socketKind":null,"attachedClients":0,"terminal":null,"session":null,"pane":null,"socket":null},"lane":null,"launchId":null,"startedAt":null,"since":"2026-01-01T00:00:00Z","focus":{"method":"none","possible":false,"why":null},"title":null,"pid":null}""";
 
+    private const string IssueRead = "GET /sindri/linear/issues/AW-1";
+    private const string IssuePage = "https://linear.app/acme/issue/AW-1";
+    private const string NotSynced = """{"title":"SND-TEST-001","detail":"No issue with that key."}""";
+    private const string Synced = """{"key":"AW-1","record":"linear:issue/1","url":"https://linear.app/acme/issue/AW-1","title":"Fix the thing","team":{"id":"t","key":"AW"},"state":{"id":"s","name":"Todo","type":"unstarted"},"priority":0,"assignee":null,"project":null,"cycle":null,"labels":[],"updatedAt":"2026-01-01T00:00:00Z","link":null,"pr":null,"viewer":null,"description":"","comments":[],"removed":false}""";
+
     private readonly CannedSindri _sindri = new();
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly HttpClient _http;
@@ -77,6 +82,37 @@ public sealed class CardPageFlowTests : IDisposable
         await _tab.Reading;
 
         Assert.Equal(2, _sindri.Calls.Count(static c => string.Equals(c, Issue, StringComparison.Ordinal)));
+    }
+
+    // why: Sindri says "not found" also for an issue that it hasn't synced yet
+    [Fact]
+    public async Task An_issue_that_was_not_synced_yet_gets_its_button_when_the_card_is_opened_again()
+    {
+        _sindri.On(IssueRead, NotSynced, System.Net.HttpStatusCode.NotFound);
+        var shown = await Open(card: "\"issueKey\":\"AW-1\"");
+        _sindri.On(IssueRead, Synced);
+
+        await _tab.Panes.Back.Run();
+        _tab.Panes.Pick("card_1");
+        await _tab.Reading;
+
+        Assert.Contains(shown.Links, static l => string.Equals(l.Address.AbsoluteUri, IssuePage, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_board_read_asks_again_for_an_issue_that_was_not_synced_and_no_more_once_it_was_found()
+    {
+        _sindri.On(IssueRead, NotSynced, System.Net.HttpStatusCode.NotFound);
+        var shown = await Open(card: "\"issueKey\":\"AW-1\"");
+        _sindri.On(IssueRead, Synced);
+
+        await _tab.Load();
+        await _tab.Reading;
+        await _tab.Load();
+        await _tab.Reading;
+
+        Assert.Contains(shown.Links, static l => string.Equals(l.Address.AbsoluteUri, IssuePage, StringComparison.Ordinal));
+        Assert.Equal(2, _sindri.Calls.Count(static c => string.Equals(c, IssueRead, StringComparison.Ordinal)));
     }
 
     [Theory]
