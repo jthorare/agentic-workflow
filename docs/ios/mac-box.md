@@ -44,7 +44,9 @@ Connect the app:
 3. Tap "Copy line". Add the line to the file that `status` names: `xcrun simctl pbpaste booted >> <that file>; echo >> <that file>`.
 4. Tap "Connect".
 
-The folder is `~/.agentic-workflow/teams/mac/test-computer`. Its `bin/sindri` is the CLI of the test Sindri and of no other. For example, `.../bin/sindri board list`. It has one stand-in terminal to read and type into. A stand-in stops after each answer. So a message to it is delivered at once and never waits. A question for Needs You is a workflow with one `ask_owner` step:
+The folder is `~/.agentic-workflow/teams/mac/test-computer`. Its `bin/sindri` is the CLI of the test Sindri and of no other. For example, `.../bin/sindri board list`. It has one stand-in terminal to read and type into. A stand-in stops after each answer, so a message to it arrives at once.
+
+To make a message wait, type `busy 60` to a stand-in: its turn stays open for 60 seconds. `limit` ends the turn of the stand-in claude on a usage limit, as Claude Code reports it. A question for Needs You is a workflow with one `ask_owner` step:
 
 ```bash
 S=~/.agentic-workflow/teams/mac/test-computer/bin/sindri

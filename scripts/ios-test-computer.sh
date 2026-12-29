@@ -6,6 +6,12 @@
 #   scripts/ios-test-computer.sh status   what runs and how to reach it: exit 0 all of it runs, 1 not
 #   scripts/ios-test-computer.sh stop     end what start started and remove its folder
 #
+# The stand-ins do nothing with a line unless it is one of these, typed in their terminal or sent from the phone:
+#   busy <seconds>   (1 to 3600) the turn stays open that long and then ends, so a text sent meanwhile waits and is delivered then
+#   limit            (the line 'limit', claude only) the turn ends on a usage limit, as Claude Code reports it: an API error entry in the transcript,
+#                    and the StopFailure hook in place of Stop. The next line starts a turn again.
+# A claude that Sindri launched also runs the start and turn hooks of its launch's --settings file, when that file is in the folder.
+#
 # All of it is in one folder: IOS_TEST_DIR (default ~/.agentic-workflow/teams/mac/test-computer). Ports: IOS_TEST_PORT 7520,
 # IOS_TEST_REMOTE_PORT 7521, IOS_TEST_SSH_PORT 7522. The build: IOS_TEST_SINDRI (default this checkout's debug build).
 # It never uses the owner's Sindri home or ports, ~/.ssh, Remote Login or sudo. Every process gets an environment built from
@@ -209,7 +215,8 @@ prepare() {
   # Writes one message and its answer into a transcript, as lines that Sindri reads from Claude Code. The texts are data only.
   cat > "$DIR/bin/stand-in-transcript" <<'PERL'
 #!/usr/bin/perl
-# stand-in-transcript <file> <working folder> <your message> <answer>
+# stand-in-transcript <file> <working folder> <your message> <answer> [limit]
+# An empty message or answer writes no entry for it. With 'limit' the answer is the error entry Claude Code writes at a usage limit.
 use strict; use warnings;
 use Encode qw(decode); use JSON::PP; use POSIX qw(strftime);
 my ($file, @texts) = @ARGV;
@@ -217,11 +224,39 @@ my ($cwd, $you, $answer) = map { decode('UTF-8', $_) } @texts;
 my $json = JSON::PP->new->utf8->canonical;
 my $at = strftime('%Y-%m-%dT%H:%M:%SZ', gmtime);
 open my $out, '>>', $file or die "$file: $!\n";
-for (['user', $you], ['assistant', [{ type => 'text', text => $answer }]]) {
-  my ($role, $content) = @$_;
-  print $out $json->encode({ type => $role, timestamp => $at, cwd => $cwd, message => { role => $role, content => $content } }), "\n";
+my @limit = ($texts[3] // '') eq 'limit' ? (error => 'rate_limit', isApiErrorMessage => JSON::PP::true) : ();
+for (['user', $you, $you], ['assistant', $answer, [{ type => 'text', text => $answer }], @limit]) {
+  my ($role, $text, $content, %more) = @$_;
+  next if $text eq '';
+  print $out $json->encode({ type => $role, timestamp => $at, cwd => $cwd, message => { role => $role, content => $content }, %more }), "\n";
 }
 close $out or die "$file: $!\n";
+PERL
+  # Runs the hook commands of a launch's settings file for one event, with the payload Claude Code gives them on stdin.
+  cat > "$DIR/bin/stand-in-hook" <<'PERL'
+#!/usr/bin/perl
+# stand-in-hook <settings file> <event> <session id> <working folder> <transcript> <your line> [resume]
+# A group whose matcher is 'resume' runs only with the last argument, as Claude Code runs it only for a resumed session.
+use strict; use warnings;
+use Encode qw(decode); use JSON::PP;
+my ($settings, $event, @texts) = @ARGV;
+my $resumed = ($texts[4] // '') eq 'resume';
+my ($id, $cwd, $transcript, $line) = map { decode('UTF-8', $_) } @texts;
+open my $in, '<', $settings or die "$settings: $!\n";
+my $config = JSON::PP->new->utf8->decode(do { local $/; <$in> });
+my %payload = (session_id => $id, hook_event_name => $event, cwd => $cwd, transcript_path => $transcript);
+$payload{prompt} = $line if $event eq 'UserPromptSubmit';
+$payload{error} = 'rate_limit' if $event eq 'StopFailure';
+# Without spaces: Sindri's StopFailure hook looks for the bare field.
+my $payload = JSON::PP->new->utf8->canonical->encode(\%payload);
+for my $group (@{ $config->{hooks}{$event} || [] }) {
+  next if ($group->{matcher} // '') eq 'resume' && !$resumed;
+  for my $hook (@{ $group->{hooks} || [] }) {
+    open my $run, '|-', '/bin/sh', '-c', "exec >/dev/null 2>&1\n$hook->{command}" or die "sh: $!\n";
+    print $run $payload;
+    close $run;
+  }
+}
 PERL
   local home state
   home="$(quoted <<< "$DIR/user")" state="$(quoted <<< "$DIR/state/fleet")"
@@ -235,36 +270,64 @@ if [ -t 0 ]; then
   [ "\${AW_STAND_IN:-}" = 1 ] || AW_STAND_IN=1 exec -a $p /bin/bash "\$0" "\$@"
   # The test folder by name, never the caller's HOME: started by hand, it writes nothing into that person's files.
   home=${home# }
-  id="stand-in-\$\$" transcript="\$home/stand-in-\$\$.jsonl"
+  id="stand-in-\$\$" transcript="\$home/stand-in-\$\$.jsonl" settings="" line="" resumed=""
   if [ $p = claude ]; then
     # The Mate names its conversation. Sindri finds the transcript by that name under .claude/projects.
     flag=""
     for arg in "\$@"; do
       case "\$flag" in --session-id | --resume) case "\$arg" in "" | *[!A-Za-z0-9-]*) ;; *) id="\$arg" ;; esac ;; esac
+      [ "\$flag" != --settings ] || settings="\$arg"
+      [ "\$arg" != --resume ] || resumed=resume
       flag="\$arg"
     done
     mkdir -p "\$home/.claude/projects/stand-in"
     transcript="\$home/.claude/projects/stand-in/\$id.jsonl"
   fi
   : >> "\$transcript"
+  # The turn hooks of a launch, only from a settings file inside the test folder.
+  case "\$settings" in */../*) settings="" ;; $(quoted <<< "$DIR" | sed 's/^ //')/*) ;; *) settings="" ;; esac
+  launch() {
+    [ -z "\$settings" ] || [ ! -f "\$settings" ] ||
+      HOME="\$home" AW_SINDRI_HOME=$(quoted <<< "$DIR/s" | sed 's/^ //') $(quoted <<< "$DIR/bin/stand-in-hook") "\$settings" "\$1" "\$id" "\$PWD" "\$transcript" "\$line" "\$resumed"
+  }
   report() {
     printf '{"session_id":"%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$id" "\$1" "\$PWD" "\$transcript" |
       HOME="\$home" AW_FLEET_DIR=${state# } AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
   }
   # It answers nothing on its own, so it stops at once and waits for a line. Without a stop, the Mate reads "Working..." for ever.
-  report SessionStart; report UserPromptSubmit; report Stop
+  report SessionStart; launch SessionStart; report UserPromptSubmit; report Stop; launch Stop
 else
   report() { :; }
+  launch() { :; }
 fi
 echo "stand-in $p: type a line"
 # For claude in a terminal, read -e takes key by key: else macOS cuts a line at 1024 bytes. It needs the locale for more than ASCII.
 edit=""
 [ $p != claude ] || [ ! -t 0 ] || { edit=-e; export LC_ALL=en_US.UTF-8; }
 while IFS= read -r \$edit line; do
-  [ -z "\$line" ] || report UserPromptSubmit
-  [ $p != claude ] || [ ! -t 0 ] || [ -z "\$line" ] ||
-    $(quoted <<< "$DIR/bin/stand-in-transcript") "\$transcript" "\$PWD" "\$line" "I got your message. I am a stand-in, so I do nothing with it."
-  [ -z "\$line" ] || report Stop
+  you="\$line" answer="I got your message. I am a stand-in, so I do nothing with it." busy=""
+  # The two behaviors a tester picks, both off until the line that asks for one.
+  case "\$line" in "busy "*) busy="\${line#busy }"
+    case "\$busy" in *[!0-9]* | 0* | ?????*) busy="" ;; *) [ "\$busy" -le 3600 ] || busy="" ;; esac ;;
+  esac
+  [ -z "\$line" ] || { report UserPromptSubmit; launch UserPromptSubmit; }
+  if [ -t 0 ] && [ -n "\$busy" ]; then
+    # The message is in the transcript while the turn runs, as with a real agent.
+    [ $p != claude ] || { $(quoted <<< "$DIR/bin/stand-in-transcript") "\$transcript" "\$PWD" "\$line" ""; you=""; }
+    echo "stand-in $p is busy for \$busy seconds"
+    sleep "\$busy"
+  fi
+  if [ $p = claude ] && [ -t 0 ] && [ "\$line" = limit ]; then
+    $(quoted <<< "$DIR/bin/stand-in-transcript") "\$transcript" "\$PWD" "\$line" "You have hit your usage limit (a stand-in's)." limit
+    # StopFailure runs in place of Stop, and the toolkit's state hook isn't called for it.
+    launch StopFailure
+  else
+    [ $p != claude ] || [ ! -t 0 ] || [ -z "\$line" ] ||
+      $(quoted <<< "$DIR/bin/stand-in-transcript") "\$transcript" "\$PWD" "\$you" "\$answer"
+    [ -z "\$line" ] || { report Stop; launch Stop; }
+  fi
+  # A pane that only shows what is typed, for scripts/phone-key-times.sh. Ctrl+D ends it.
+  [ "\$line" != cat ] || /bin/cat
   echo "stand-in $p got: \$line"
 done
 STUB
