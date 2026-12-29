@@ -67,7 +67,7 @@ public sealed class FailureFlowTests
         var home = await _rig.Until<HomeViewModel>();
         await _rig.Until(() => Page(home, "Boards").Problem is not null && Page(home, "Needs You").Problem is not null);
         Assert.Equal(("Boards", false), (home.Tab, Assert.IsType<BoardsViewModel>(Page(home, "Boards")).IsLoading));
-        await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
+        await UiQueue.Drain();
         Assert.DoesNotContain("GET /sindri/events", _rig.Sindri.Calls, StringComparer.Ordinal);
         return home;
     }

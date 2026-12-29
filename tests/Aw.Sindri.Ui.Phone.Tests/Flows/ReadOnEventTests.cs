@@ -22,11 +22,13 @@ public sealed class ReadOnEventTests : IDisposable
 
     private readonly CannedSindri _sindri = new();
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
+    private readonly EventsTaken _events;
     private readonly HttpClient _http;
 
     public ReadOnEventTests()
     {
-        _http = new HttpClient(_sindri);
+        _events = new EventsTaken(_sindri);
+        _http = new HttpClient(_events);
         _sindri.On(Rows, Waiting(1, question: false));
         _sindri.On("GET /sindri/decisions", """{"decisions":[],"empty":null,"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}}""");
         _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}}]}""");
@@ -64,13 +66,13 @@ public sealed class ReadOnEventTests : IDisposable
         _sindri.On(Rows, Waiting(8, question: false));
         stream.SetResult();
         await Until(() => Count(Rows) > before);
-        await Settle();
+        await Until(() => _events.Ends == 1);
         var read = Count(Rows);
 
         for (var i = 0; i < 4; i++)
         {
             _clock.Advance(TimeSpan.FromSeconds(5));
-            await Settle();
+            await UiQueue.Drain();
         }
 
         Assert.Equal(read, Count(Rows));
@@ -108,7 +110,7 @@ public sealed class ReadOnEventTests : IDisposable
         _sindri.Drop(Rows);
         home.Follow(LinkState.Connected(5000));
         await Until(() => Count(Rows) == 1);
-        await Settle();
+        await UiQueue.Drain();
         Assert.Equal(0, Count(Events));
 
         _sindri.On(Rows, Waiting(8, question: true));
@@ -131,7 +133,7 @@ public sealed class ReadOnEventTests : IDisposable
         await Settle();
         older.SetResult();
         await Until(() => needsYou.Cards.Count == 1);
-        await Settle();
+        await Until(() => _events.Ends == 1);   // every one of the ten events was followed
 
         Assert.Equal(before + 2, Count(Rows));
     });
@@ -196,7 +198,7 @@ public sealed class ReadOnEventTests : IDisposable
         for (var i = 0; i < 10; i++)
         {
             _clock.Advance(TimeSpan.FromSeconds(1));
-            await Settle();
+            await UiQueue.Drain();
         }
 
         Assert.Equal(rows, Count(Rows));
