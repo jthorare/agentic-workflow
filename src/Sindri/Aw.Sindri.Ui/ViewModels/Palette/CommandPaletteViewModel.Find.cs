@@ -133,12 +133,7 @@ internal sealed partial class CommandPaletteViewModel
         var query = Squeezed();
         var matching = _all.Select(s => s with { Entries = [.. s.Entries.Where(e => e.Matches(query))] }).Where(s => s.Entries.Count > 0);
         Sections = query.Length == 0 ? [.. matching, .. AgentSection(query)] : Found(matching, query);   // why: last, so the agents arriving moves no row
-        if (Sections.Count == 0)
-        {
-            Sections = [.. NewCardSection(query)];
-        }
-
-        Sections = WithAnotherCard(WithUnread(Sections, query), query);
+        Sections = Issue() is { } issue ? WithIssue(WithUnread(Sections, query), issue, query) : WithCardOffer(Sections, query);
 
         Entries = [.. Sections.SelectMany(s => s.Entries)];
         foreach (var entry in Entries)
@@ -152,6 +147,10 @@ internal sealed partial class CommandPaletteViewModel
         Selected = Entries.FirstOrDefault(e => e is { IsEnabled: true, IsAfterthought: false });
         Announce();
     }
+
+    // the card offered when nothing is found, else another card under the found rows
+    private IReadOnlyList<PaletteSection> WithCardOffer(IReadOnlyList<PaletteSection> found, string query) =>
+        NamesAnotherRepo() ? WithUnread(found, query) : WithAnotherCard(WithUnread(found.Count == 0 ? [.. NewCardSection(query)] : found, query), query);
 
     private string Squeezed() => new([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
 
@@ -203,13 +202,16 @@ internal sealed partial class CommandPaletteViewModel
 
         var (repo, board) = (BoardRepo?.Invoke(), CardBoard?.Invoke());
 
+        // why: a card holds its issue as '#number', so 'owner/name#number' of the board's repository is looked for as that
+        var sought = Issue() is { } issue && !IsLink(query) ? issue.Tag : query;
+
         // ordered before the cut: a number typed whole, then a number holding it, then the title's words
         PaletteEntry[] found =
         [
-            .. Held.Where(card => Finds(card, query, repo))
+            .. Held.Where(card => Finds(card, sought, repo))
                 .Select(static card => (Card: card, Label: PaletteEntry.CardLabel(card)))
-                .OrderBy(match => !Numbered(match.Card, query))
-                .ThenBy(match => PaletteEntry.Grade(match.Label, match.Card, query))
+                .OrderBy(match => !Numbered(match.Card, sought))
+                .ThenBy(match => PaletteEntry.Grade(match.Label, match.Card, sought))
                 .Take(FoundPerKind)
                 .Select(match => CardRow(match.Card, board)),   // why: a row is made only for what is shown
         ];

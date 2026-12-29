@@ -126,6 +126,11 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string PaletteAddNamed(string title) => "Add a card \"" + title + "\"";
 
+    /// <summary>The offer of a card for a typed issue.</summary>
+    /// <param name="issue">The issue as 'owner/name#number'.</param>
+    /// <returns>The words.</returns>
+    internal static string PaletteAddIssue(string issue) => "Add a card for " + issue;
+
     /// <summary>Where that card would go.</summary>
     /// <param name="board">The board's name.</param>
     /// <returns>The words.</returns>

@@ -74,6 +74,20 @@ internal sealed partial class PaletteEntry
             Detail = Labels.PaletteOnBoard(board),
         };
 
+    /// <summary>The offer of a card for an issue no card holds: the board's add box makes the issue's card from its link.</summary>
+    /// <param name="board">The board's name.</param>
+    /// <param name="issue">The issue as 'owner/name#number'.</param>
+    /// <param name="link">The issue's address.</param>
+    /// <param name="unchosen">True while the agents or a source are not known, so Enter alone does not run it.</param>
+    /// <returns>The entry.</returns>
+    internal static PaletteEntry ForIssueCard(string board, string issue, string link, bool unchosen) =>
+        new("newcard:issue", Labels.PaletteAddIssue(issue), key: string.Empty, enabled: true, control: null, page: null)
+        {
+            NewCardTitle = link,
+            IsAfterthought = unchosen,
+            Detail = Labels.PaletteOnBoard(board),
+        };
+
     /// <summary>True for the button shown when nothing has the typed name.</summary>
     public bool IsOffer { get; private init; }
 
