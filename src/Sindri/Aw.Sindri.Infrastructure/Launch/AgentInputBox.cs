@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
-/// <summary>Reads the input box off a captured Claude Code or Codex screen: the last prompt-mark row right under a rule, down to the next rule.</summary>
+/// <summary>Reads the input box off a captured Claude Code or Codex screen: the last prompt-mark row right under a rule, or the rows under a scrolled `↑ N more` rule, down to the next rule.</summary>
 internal static partial class AgentInputBox
 {
     private const int ProbeLength = 30;
@@ -17,20 +17,10 @@ internal static partial class AgentInputBox
     {
         var rows = screen.Split('\n');
         var command = line.StartsWith(Command);
-        if (Find(rows, command) is not { } found)
-        {
-            return null;
-        }
-
-        var box = Squeeze(string.Concat(rows[found.Start..found.End])[1..]);
-        var probe = Squeeze(rows[found.Start][0] == Command ? line[1..] : line);
-
-        // why: an agent folds a long paste into a "[Pasted ...]" stand-in, which is still unsent text
-        return box.Contains("[Pasted", StringComparison.Ordinal) || box.Contains(probe[..Math.Min(ProbeLength, probe.Length)], StringComparison.Ordinal)
-            || box.EndsWith(probe[^Math.Min(ProbeLength, probe.Length)..], StringComparison.Ordinal);   // why: a box shows the end of a line that is too long for it
+        return Find(rows, command) is { } found ? HoldsBox(rows, found, line, command) : null;
     }
 
-    /// <summary>The rows of the input box: the last prompt-mark row right under a rule, down to the next rule.</summary>
+    /// <summary>The rows of the input box: the last prompt-mark row right under a rule, or the rows under a scrolled `↑ N more` rule, down to the next rule.</summary>
     /// <param name="rows">The screen's rows.</param>
     /// <param name="command">Whether the mark can be an exclamation mark too: Claude Code draws it for a line that starts with one, in place of its arrow.</param>
     /// <returns>The first row and the row behind the last one, or null when no box shows.</returns>
@@ -38,7 +28,7 @@ internal static partial class AgentInputBox
     {
         for (var start = rows.Length - 1; start > 0; start--)
         {
-            if ((IsPrompt(rows[start]) || (command && rows[start].StartsWith(Command))) && rows[start - 1].StartsWith(Rule))
+            if (IsBoxStart(rows, start, command))
             {
                 var end = Array.FindIndex(rows, start, static row => row.StartsWith(Rule));
                 return (start, end < 0 ? rows.Length : end);
@@ -48,6 +38,11 @@ internal static partial class AgentInputBox
         return null;
     }
 
+    /// <summary>Whether a rule row shows Claude Code's scrolled-input marker (`↑ N more`).</summary>
+    /// <param name="row">A single screen row.</param>
+    /// <returns>True when the rule starts a scrolled input box.</returns>
+    internal static bool IsScrolledRule(string row) => ScrolledRule.IsMatch(row);
+
     /// <summary>Whether the agent shows a numbered list with its mark on an option, so that Enter would pick it.</summary>
     /// <param name="screen">The captured pane text.</param>
     /// <returns>False also for a list in the transcript above the input box.</returns>
@@ -56,7 +51,7 @@ internal static partial class AgentInputBox
         var rows = screen.Split('\n');
         for (var i = rows.Length - 1; i >= 0; i--)
         {
-            if (i > 0 && IsPrompt(rows[i]) && rows[i - 1].StartsWith(Rule))
+            if (i > 0 && IsBoxStart(rows, i, command: false))
             {
                 return false;
             }
@@ -79,7 +74,7 @@ internal static partial class AgentInputBox
     {
         var rows = screen.Split('\n');
         var at = LowestMark(rows);
-        if (line.StartsWith(Command) && Find(rows, command: true) is { } box && box.Start > at)
+        if (Find(rows, line.StartsWith(Command)) is { } box && box.Start > at)
         {
             return false;
         }
@@ -94,6 +89,36 @@ internal static partial class AgentInputBox
     {
         var rows = screen.Split('\n');
         return Find(rows) is { } box && box.Start == LowestMark(rows);
+    }
+
+    private static bool HoldsBox(string[] rows, (int Start, int End) found, string line, bool command)
+    {
+        var scrolled = IsScrolledRule(rows[found.Start - 1]);
+        var raw = string.Concat(rows[found.Start..found.End]);
+        var box = Squeeze(scrolled ? raw : raw[1..]);
+        var stripCommand = command && (scrolled || rows[found.Start].StartsWith(Command));
+        var probe = Squeeze(stripCommand ? line[1..] : line);
+        var tail = probe[^Math.Min(ProbeLength, probe.Length)..];
+        return scrolled ? HoldsTail(box, tail) : HoldsMarked(box, probe, tail);
+    }
+
+    private static bool HoldsTail(string box, string tail) => tail.Length > 0 && box.EndsWith(tail, StringComparison.Ordinal);
+
+    // why: an agent folds a long paste into a "[Pasted ...]" stand-in, which is still unsent text
+    private static bool HoldsMarked(string box, string probe, string tail) =>
+        box.Contains("[Pasted", StringComparison.Ordinal) || box.Contains(probe[..Math.Min(ProbeLength, probe.Length)], StringComparison.Ordinal)
+        || box.EndsWith(tail, StringComparison.Ordinal);   // why: a box shows the end of a line that is too long for it
+
+    private static bool IsBoxStart(string[] rows, int start, bool command)
+    {
+        var row = rows[start];
+        var above = rows[start - 1];
+        if (IsScrolledRule(above))
+        {
+            return !row.StartsWith(Rule);
+        }
+
+        return above.StartsWith(Rule) && (IsPrompt(row) || (command && row.StartsWith(Command)));
     }
 
     private static int LowestMark(string[] rows) => Array.FindLastIndex(rows, static row => IsPrompt(row.TrimStart(' ', '\u2502')));
@@ -112,6 +137,9 @@ internal static partial class AgentInputBox
     }
 
     private static string Unframed(string text) => Squeeze(text).Replace("\u2502", string.Empty, StringComparison.Ordinal);
+
+    [GeneratedRegex(@"^\u2500+\s+\u2191\s+[0-9]+\s+more(?:\s+\u2500+)?\s*$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ScrolledRule { get; }
 
     [GeneratedRegex(@"^[ \u2502]*[0-9]+\. ", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NumberedRow { get; }
