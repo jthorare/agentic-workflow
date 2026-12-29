@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
@@ -15,13 +16,13 @@ public sealed class MateChatTests
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly List<(long? After, string? Conversation)> _reads = [];
     private readonly List<MateMessageBody> _sent = [];
-    private readonly MateChat _chat;
+    private readonly ChatTalk _chat;
     private Result<MateMessagesView> _view = View("a");
     private Func<MateMessageBody, Task<Result<MateMessageResult>>> _answer = static b => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(b.Id, "delivered"));
 
     public MateChatTests()
     {
-        _chat = new MateChat(
+        _chat = new ChatTalk(
             (after, conversation, _) =>
             {
                 _reads.Add((after, conversation));
@@ -32,7 +33,7 @@ public sealed class MateChatTests
                 _sent.Add(body);
                 return _answer(body);
             },
-            _clock);
+            _clock, MateChatWords.Subject);
     }
 
     [Fact]
@@ -115,7 +116,7 @@ public sealed class MateChatTests
         await Say("push it");
 
         Assert.EndsWith(MateChatWords.LookThere, Bubble().Caption, StringComparison.Ordinal);
-        Assert.False(Bubble().CanRetry);
+        Assert.Equal((false, true), (Bubble().CanRetry, Bubble().CanDismiss));
         _chat.Shown(on: false);
     });
 
@@ -129,6 +130,45 @@ public sealed class MateChatTests
         Assert.Empty(_chat.Lines);
         Assert.Equal("push it", _chat.Draft);
         Assert.Contains("asking a question", _chat.Note, StringComparison.Ordinal);
+        _chat.Shown(on: false);
+    });
+
+    // why: the refusal says that this try typed nothing, and nothing about the first one
+    [Theory]
+    [InlineData("SND-MATE-013")]
+    [InlineData("SND-REMOTE-009")]
+    [InlineData("SND-REMOTE-001")]
+    [InlineData("SND-AUTH-002")]
+    public void A_refused_retry_of_a_lost_text_keeps_its_id(string code) => UiPump.Run(async () =>
+    {
+        await Open();
+        _answer = static _ => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped"));
+        await Say("push it");
+        _answer = _ => Task.FromResult<Result<MateMessageResult>>(new Error(code, ErrorKind.Conflict, "refused this time"));
+
+        await Bubble().Retry.Run();
+
+        Assert.Equal((string.Empty, true), (_chat.Draft, Bubble().CanRetry));
+        Assert.EndsWith(MateChatWords.Lost, Bubble().Caption, StringComparison.Ordinal);
+        Assert.Contains("refused this time", _chat.Note, StringComparison.Ordinal);
+        await Bubble().Retry.Run();
+        Assert.Equal([_sent[0].Id, _sent[0].Id, _sent[0].Id], _sent.Select(static b => b.Id), StringComparer.Ordinal);
+        _chat.Shown(on: false);
+    });
+
+    // why: a new id would type the text a second time
+    [Fact]
+    public void A_retry_with_an_id_the_mate_no_longer_takes_is_given_up() => UiPump.Run(async () =>
+    {
+        await Open();
+        _answer = static _ => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped"));
+        await Say("push it");
+        _answer = static _ => Task.FromResult<Result<MateMessageResult>>(new Error("SND-MATE-012", ErrorKind.Conflict, "This message id can't be used"));
+
+        await Bubble().Retry.Run();
+
+        Assert.EndsWith(MateChatWords.LookThere, Bubble().Caption, StringComparison.Ordinal);
+        Assert.Equal((string.Empty, false, true), (_chat.Draft, Bubble().CanRetry, Bubble().CanDismiss));
         _chat.Shown(on: false);
     });
 
@@ -177,7 +217,7 @@ public sealed class MateChatTests
         _view = View("b", Mate(1, "Hello."));
         await Pass(1);
 
-        Assert.Equal(["mate: Bye.", "you: one", MateChatWords.NewConversation, "mate: Hello."], Said(), StringComparer.Ordinal);
+        Assert.Equal(["mate: Bye.", "you: one", ChatWords.NewConversation, "mate: Hello."], Said(), StringComparer.Ordinal);
         Assert.False(Said(1).CanRetry);
         await _chat.Send.Run();
         Assert.Equal((MateChatWords.TapAgain, 1), (_chat.Note, _sent.Count));
@@ -244,7 +284,7 @@ public sealed class MateChatTests
     [Fact]
     public void Only_https_pages_become_links()
     {
-        var links = MateChatWords.LinksIn("See https://example.com/a?b=1. Not http://example.com, javascript:alert(1), https://you@example.com/x or file:///etc");
+        var links = ChatWords.LinksIn("See https://example.com/a?b=1. Not http://example.com, javascript:alert(1), https://you@example.com/x or file:///etc");
 
         Assert.Equal(["https://example.com/a?b=1"], links.Select(static l => l.Address.AbsoluteUri), StringComparer.Ordinal);
     }
@@ -277,14 +317,14 @@ public sealed class MateChatTests
         }
     }
 
-    private MateBubble Bubble() => Assert.Single(_chat.Lines.OfType<MateBubble>());
+    private ChatBubble Bubble() => Assert.Single(_chat.Lines.OfType<ChatBubble>());
 
-    private MateBubble Said(int at) => Assert.IsType<MateBubble>(_chat.Lines[at]);
+    private ChatBubble Said(int at) => Assert.IsType<ChatBubble>(_chat.Lines[at]);
 
     private IEnumerable<string> Said() => _chat.Lines.Select(static l => l switch
     {
-        MateBubble bubble => (bubble.IsYours ? "you: " : "mate: ") + bubble.Text,
-        MateDivider divider => divider.Text,
+        ChatBubble bubble => (bubble.IsYours ? "you: " : "mate: ") + bubble.Text,
+        ChatDivider divider => divider.Text,
         _ => "?",
     });
 }

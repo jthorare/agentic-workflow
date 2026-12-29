@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -89,10 +90,10 @@ internal static class MateFixtures
         var mate = Mate(sample);
         try
         {
-            var tab = new MateTab(mate, new MateChat(
+            var tab = new MateTab(mate, new ChatTalk(
                 (_, _, _) => Task.FromResult<Result<MateMessagesView>>(reads.Count > 1 ? reads.Dequeue() : reads.Peek()),
                 static (_, _) => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped")),
-                clock)
+                clock, MateChatWords.Subject)
             {
                 ReadOlder = Older(sample),
             });

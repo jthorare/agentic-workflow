@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -177,8 +178,8 @@ public sealed class MateChatViewTests
     public Task Two_dividers_with_the_same_words_are_two_places() => OnUi(() =>
     {
         var (window, chat) = Show(Closed, [.. Enumerable.Range(1, 8).SelectMany(Long)]);
-        chat.Lines.Insert(2, new MateDivider(MateChatWords.NewConversation));
-        var second = new MateDivider(MateChatWords.NewConversation);
+        chat.Lines.Insert(2, new ChatDivider(ChatWords.NewConversation));
+        var second = new ChatDivider(ChatWords.NewConversation);
         chat.Lines.Insert(6, second);
         Dispatcher.UIThread.RunJobs();
         var scroll = Scroll(window);
@@ -244,22 +245,22 @@ public sealed class MateChatViewTests
 
     private static MateMessageView[] Long(int seq) => [new(seq, seq % 2 == 0 ? "you" : "mate", DateTimeOffset.UnixEpoch, string.Join(' ', Enumerable.Repeat("The checks pass and the change is small.", 8)))];
 
-    private static (Window Window, MateChat Chat) Show(double width, MateMessageView[] messages)
+    private static (Window Window, ChatTalk Chat) Show(double width, MateMessageView[] messages)
     {
-        var chat = new MateChat(
+        var chat = new ChatTalk(
             (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", messages)),
             static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-            new StillClock());
+            new StillClock(), MateChatWords.Subject);
         chat.Shown(on: true);
-        var window = new Window { Width = width, Height = 600, Content = new MateChatView { DataContext = chat } };
+        var window = new Window { Width = width, Height = 600, Content = new ChatView { DataContext = chat } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return (window, chat);
     }
 
-    private static void Add(MateChat chat, int seq)
+    private static void Add(ChatTalk chat, int seq)
     {
-        chat.Lines.Add(new MateBubble(Long(seq)[0], new StillClock()));
+        chat.Lines.Add(new ChatBubble(Long(seq)[0], new StillClock()));
         Dispatcher.UIThread.RunJobs();
     }
 
