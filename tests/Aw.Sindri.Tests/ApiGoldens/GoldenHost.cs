@@ -200,6 +200,8 @@ public sealed class GoldenHost : IAsyncDisposable
             _ = services.Replace(ServiceDescriptor.Singleton<Host.Remote.ISleepGuard>(new NoSleepTool()));
             // why: the real one stats this computer's ~/.claude/projects, so a fixture's agent would have a conversation on one machine and none on another
             _ = services.Replace(ServiceDescriptor.Singleton<Core.Sessions.ITranscripts>(new FakeTranscripts()));
+            // why: the real one shells out to `docker ps` / `docker volume ls` with a 60 s timeout; a hung or dirty Docker daemon on this box would stall doctor or leak host leftovers into goldens
+            _ = services.Replace(ServiceDescriptor.Singleton<Core.Leftovers.IPurgeDocker>(new NoPurgeDocker()));
             _extra?.Invoke(services);
             _ = services.Replace(ServiceDescriptor.Singleton<IIdGenerator>(_ids));
             _ = services.Replace(ServiceDescriptor.Singleton<IProcessProbe>(new FakeProcessProbe(Pid)));
@@ -239,5 +241,17 @@ public sealed class GoldenHost : IAsyncDisposable
         public ValueTask<bool> OnPower(CancellationToken cancellationToken) => ValueTask.FromResult(true);
 
         public Host.Remote.ISleepHold? Hold() => null;
+    }
+
+    // no Docker daemon consulted in goldens
+    private sealed class NoPurgeDocker : Core.Leftovers.IPurgeDocker
+    {
+        public Kernel.Result<IReadOnlyList<string>> ContainersOf(string project) => Array.Empty<string>();
+
+        public Kernel.Result<IReadOnlyList<string>> VolumesOf(string project) => Array.Empty<string>();
+
+        public Kernel.Result<Kernel.Unit> RemoveContainers(IReadOnlyList<string> names) => Kernel.Results.Ok();
+
+        public Kernel.Result<Kernel.Unit> RemoveVolumes(IReadOnlyList<string> names) => Kernel.Results.Ok();
     }
 }
