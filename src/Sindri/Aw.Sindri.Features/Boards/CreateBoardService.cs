@@ -13,9 +13,10 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
-/// Makes a board (issue 5044; desk, and an agent session may run it): the name is checked (<see cref="DefaultBoard.Name"/>) and scrubbed, a typed repo must be one of the live
+/// Makes a board (issue 5044, 6105; desk, and an agent session may run it): the name is checked (<see cref="DefaultBoard.Name"/>) and scrubbed, optional custom columns are
+/// trimmed, scrubbed and checked (2 to 12 distinct one-line names, 1 to 40 chars each; default <see cref="DefaultBoard.Columns"/>), a typed repo must be one of the live
 /// profile's (by its profile name or its origin's 'owner/name') with a usable origin, and no board reading the same repo may hold the name already (case ignored): SND-BOARD-409.
-/// It records 'board.created' with the default columns under a new 'brd_' id. Its catalog row reads the views, so the name check sees every board recorded before it.
+/// It records 'board.created' under a new 'brd_' id. Its catalog row reads the views, so the name check sees every board recorded before it.
 /// </summary>
 /// <param name="views">The boards.</param>
 /// <param name="repos">The live profile's repos.</param>
@@ -34,6 +35,10 @@ internal sealed class CreateBoardService(
     BoardLinearProjectSync? linearSync = null)
     : IService<CreateBoardRequest, CreateBoardResponse>
 {
+    private const int MinColumns = 2;
+    private const int MaxColumns = 12;
+    private const int MaxColumnName = 40;
+
     public async ValueTask<Result<CreateBoardResponse>> Handle(CreateBoardRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -66,6 +71,12 @@ internal sealed class CreateBoardService(
             return SindriErrors.InvalidInput.With($"a board name is 1 to {DefaultBoard.MaxName} characters on one line");
         }
 
+        var columns = Columns(request.Columns);
+        if (columns.IsError)
+        {
+            return columns.Error;
+        }
+
         var repo = await Repo(request.Repo, cancellationToken).ConfigureAwait(false);
         if (repo.IsError)
         {
@@ -84,19 +95,59 @@ internal sealed class CreateBoardService(
             return check.Error;
         }
 
-        BoardAssignee? assignee = null;
-        if (request.AssignedToMe)
+        var assignee = await ResolveAssignee(request.AssignedToMe, name, project.Value, cancellationToken).ConfigureAwait(false);
+        if (assignee.IsError)
         {
-            var bound = await Assignee(name, project.Value, cancellationToken).ConfigureAwait(false);
-            if (bound.IsError)
-            {
-                return bound.Error;
-            }
-
-            assignee = bound.Value;
+            return assignee.Error;
         }
 
-        return new BoardCreated(BoardId.From("brd_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), name, DefaultBoard.Columns, repo.Value, project.Value, assignee);
+        return new BoardCreated(BoardId.From("brd_" + ids.NewId().ToString("N", CultureInfo.InvariantCulture)), name, columns.Value, repo.Value, project.Value, assignee.Value);
+    }
+
+    private Result<IReadOnlyList<string>> Columns(IReadOnlyList<string>? requested)
+    {
+        if (requested is null)
+        {
+            return Results.Success(DefaultBoard.Columns);
+        }
+
+        if (requested.Count is < MinColumns or > MaxColumns)
+        {
+            return SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"a board has {MinColumns} to {MaxColumns} columns"));
+        }
+
+        var kept = new List<string>(requested.Count);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in requested)
+        {
+            if (CleanColumn(raw) is not { } column)
+            {
+                return SindriErrors.InvalidInput.With(string.Create(CultureInfo.InvariantCulture, $"each column name is 1 to {MaxColumnName} characters on one line"));
+            }
+
+            if (!seen.Add(column))
+            {
+                return SindriErrors.InvalidInput.With($"column '{column}' is listed twice");
+            }
+
+            kept.Add(column);
+        }
+
+        return kept;
+    }
+
+    private string? CleanColumn(string? raw) =>
+        BoardCardRules.Line(raw, MaxColumnName) is { } typed ? BoardCardRules.Line(scrubber.Scrub(typed), MaxColumnName) : null;
+
+    private async ValueTask<Result<BoardAssignee?>> ResolveAssignee(bool assignedToMe, string name, string? project, CancellationToken cancellationToken)
+    {
+        if (!assignedToMe)
+        {
+            return Results.Success<BoardAssignee?>(value: null);
+        }
+
+        var bound = await Assignee(name, project, cancellationToken).ConfigureAwait(false);
+        return bound.IsError ? bound.Error : Results.Success<BoardAssignee?>(bound.Value);
     }
 
     private async ValueTask<Result<BoardAssignee>> Assignee(string name, string? project, CancellationToken cancellationToken)

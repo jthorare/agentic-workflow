@@ -60,6 +60,30 @@ public sealed class AgentChoicesServiceTests
         Assert.All(agents, static a => Assert.Equal("only", Assert.Single(a.Models).Id));
     }
 
+    [Fact]
+    public async Task Each_model_carries_its_effort_values_and_default_or_null_when_it_has_none()
+    {
+        var catalog = new FakeModelCatalog()
+            .With(AgentEntries.Codex.Id, new ModelFacts("gpt-5.4", "GPT-5.4", ModelSource.Discovered, 0) { Efforts = ["low", "medium", "high"], DefaultEffort = "medium" })
+            .With(AgentEntries.ClaudeCode.Id, [.. ClaudeModels.Catalog])
+            .With(AgentEntries.Antigravity.Id, new ModelFacts("gemini-pro", "Gemini Pro", ModelSource.Discovered, 0) { Efforts = EffortLevels.Antigravity })
+            .With(AgentEntries.Cursor.Id, new ModelFacts("auto", "Auto", ModelSource.Discovered, 0));
+
+        var agents = await List([.. _three, AgentEntries.Cursor], new FakeStartChecks(), catalog, TestContext.Current.CancellationToken);
+
+        var codex = Assert.Single(agents.Single(static a => a.Id.Value == "codex").Models);
+        Assert.Equal(["low", "medium", "high"], codex.Effort?.Values, StringComparer.Ordinal);
+        Assert.Equal("medium", codex.Effort?.Default);
+        var claude = agents.Single(static a => a.Id.Value == "claude-code").Models[0];
+        Assert.Equal(EffortLevels.Claude, claude.Effort?.Values, StringComparer.Ordinal);
+        Assert.Null(claude.Effort?.Default);
+        var agy = Assert.Single(agents.Single(static a => a.Id.Value == "antigravity").Models);
+        Assert.Equal(EffortLevels.Antigravity, agy.Effort?.Values, StringComparer.Ordinal);
+        Assert.Null(agy.Effort?.Default);
+        var cursor = Assert.Single(agents.Single(static a => a.Id.Value == "cursor").Models);
+        Assert.Null(cursor.Effort);
+    }
+
     /// <summary>Answers nobody until every agent was asked, so asking one after the other never ends.</summary>
     private sealed class AnswersWhenAllAsked(int agents) : IModelCatalog
     {

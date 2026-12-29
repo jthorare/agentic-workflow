@@ -60,6 +60,33 @@ public sealed class CliBoardCreateVerbTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Create_posts_the_columns_split_at_their_commas()
+    {
+        var api = new RoutedApi().OnPostRaw(Route, HttpStatusCode.OK, _served);
+
+        var code = await Run(api, "create", "Bugs", "--columns", "Backlog,Address review, Done");
+
+        Assert.Equal((0, string.Empty), (code, Err));
+        using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
+        Assert.Equal(["Backlog", "Address review", " Done"], sent.RootElement.GetProperty("columns").EnumerateArray().Select(static c => c.GetString()!), StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("--columns")]
+    [InlineData("--columns", "--json")]
+    [InlineData("--columns", "A,B", "--columns", "C,D")]
+    public async Task Columns_without_a_value_or_given_twice_is_a_usage_error(params string[] flags)
+    {
+        var api = new RoutedApi().OnPostRaw(Route, HttpStatusCode.OK, _served);
+
+        var code = await Run(api, ["create", "Bugs", .. flags]);
+
+        Assert.Equal(2, code);
+        Assert.Contains("usage: sindri", Err, StringComparison.Ordinal);
+        Assert.Empty(api.Calls);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Create_under_json_prints_the_routes_body()
     {
         var api = new RoutedApi().OnPostRaw(Route, HttpStatusCode.OK, _served);

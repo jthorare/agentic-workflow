@@ -31,7 +31,7 @@ internal sealed class CardSwitchStop(CardAgentRest rest, ILauncher launcher, ILa
         }
 
         var since = files.BackgroundSince(old.Id);
-        return warnings.Confirmed(card, new CardSwitchWarning(message.Agent, message.Model, old.Id, since), message.Request)
+        return warnings.Confirmed(card, new CardSwitchWarning(message.Agent, message.Model, message.Effort, old.Id, since), message.Request)
             ? Unit.Value
             : SindriErrors.WakeAgentBusy.With(Background(old, since));
     }

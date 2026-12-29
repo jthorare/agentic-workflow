@@ -52,4 +52,8 @@ public sealed record LaunchStarted(
     /// <summary>Which item of a 'for_each' body the node run is, from 1; 0 outside a loop and for events recorded before this field, and then left out.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int LoopItem { get; init; }
+
+    /// <summary>The effort level the launch asked for (issue 5696), or null when none was named and for events recorded before this field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Effort { get; init; }
 }

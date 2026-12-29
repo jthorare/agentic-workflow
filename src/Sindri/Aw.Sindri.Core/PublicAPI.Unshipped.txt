@@ -30581,7 +30581,7 @@ Aw.Sindri.Core.Events.BoardCreated.ProjectKey.init -> void
 Aw.Sindri.Core.Graph.Blocks.BoardMade.ProjectKey.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardMade.Deconstruct(out Aw.Sindri.Core.Ids.BoardId BoardId, out string! Name, out string? Repo, out string? ProjectKey) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardMade.ProjectKey.init -> void
-Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Deconstruct(out string! Name, out string? Repo, out string? ProjectKey) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Deconstruct(out string! Name, out string? Repo, out string? ProjectKey, out System.Collections.Generic.IReadOnlyList<string!>? Columns) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.ProjectKey.get -> string?
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.ProjectKey.init -> void
 static Aw.Sindri.Core.Boards.DefaultBoard.TryLinearProjectKey(string? key, out string! suffix) -> bool
@@ -30601,7 +30601,7 @@ override Aw.Sindri.Core.Events.BoardArchived.ToString() -> string!
 static Aw.Sindri.Core.Events.BoardArchived.operator !=(Aw.Sindri.Core.Events.BoardArchived? left, Aw.Sindri.Core.Events.BoardArchived? right) -> bool
 static Aw.Sindri.Core.Events.BoardArchived.operator ==(Aw.Sindri.Core.Events.BoardArchived? left, Aw.Sindri.Core.Events.BoardArchived? right) -> bool
 static Aw.Sindri.Core.Boards.BoardLinearColumnMap.Map(string? stateType, System.Collections.Generic.IReadOnlyList<string!>! columns, bool alreadyOnBoard) -> string?
-Aw.Sindri.Core.Graph.Blocks.BoardToCreate.BoardToCreate(string! Name, string? Repo = null, string? ProjectKey = null) -> void
+Aw.Sindri.Core.Graph.Blocks.BoardToCreate.BoardToCreate(string! Name, string? Repo = null, string? ProjectKey = null, System.Collections.Generic.IReadOnlyList<string!>? Columns = null) -> void
 Aw.Sindri.Core.Graph.Blocks.BoardMade.BoardMade(Aw.Sindri.Core.Ids.BoardId BoardId, string! Name, string? Repo, string? ProjectKey = null) -> void
 Aw.Sindri.Core.Boards.BoardCardMoving.Archive.get -> bool
 Aw.Sindri.Core.Boards.BoardCardMoving.Archive.init -> void
@@ -31763,7 +31763,7 @@ Aw.Sindri.Core.Mate.IMateForwarder
 Aw.Sindri.Core.Mate.IMateForwarder.EnsureStarted(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Sindri.Core.Mate.IMateForwarder.Port.get -> int?
 Aw.Sindri.Core.Mate.IMateStarter
-Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, Aw.Sindri.Core.Mate.MateRecord? resume, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord!>!>
+Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, Aw.Sindri.Core.Mate.MateRecord? resume, Aw.Sindri.Core.Mate.MateChoice? choice, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord!>!>
 Aw.Sindri.Core.Mate.IMateRecordStore
 Aw.Sindri.Core.Mate.IMateRecordStore.Load() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord?>!
 Aw.Sindri.Core.Mate.IMateRecordStore.Save(Aw.Sindri.Core.Mate.MateRecord! record) -> Aw.Kernel.Result<Aw.Kernel.Unit>!

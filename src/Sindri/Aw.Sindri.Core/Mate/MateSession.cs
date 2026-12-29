@@ -20,4 +20,19 @@ public static class MateSession
 
     /// <summary>The first task of a Mate that watches for events and resumes its conversation (issue 5966): the watch ended with the agent that ran it. A chat doesn't show it.</summary>
     public const string WatchAgainTask = "Sindri restarted and resumed this conversation. Start the Sindri event watch again, as your instructions describe.";
+
+    /// <summary>The file in the Mate's folder that tells a new agent what was said before it (issue 5696).</summary>
+    public const string HandoffFile = "handoff.md";
+
+    /// <summary>The first task of an agent that takes over from another one (issue 5696). What was said stands in the file, never on the command line. A chat doesn't show it.</summary>
+    public const string HandoffTask = "You go on as the Mate in place of another agent. Read " + HandoffFile + " in this folder now: it holds what was said before, and the owner's message that still waits for an answer, if there is one. Answer that message. When none waits, say in one line that you have taken over.";
+
+    /// <summary>Whether <paramref name="text"/> is a first task that Sindri gave the Mate, which no chat shows.</summary>
+    /// <param name="text">A line of the conversation.</param>
+    /// <returns>True when Sindri wrote it.</returns>
+    public static bool IsTask(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return string.Equals(text, WatchTask, StringComparison.Ordinal) || string.Equals(text, WatchAgainTask, StringComparison.Ordinal) || text.StartsWith(HandoffTask, StringComparison.Ordinal);
+    }
 }

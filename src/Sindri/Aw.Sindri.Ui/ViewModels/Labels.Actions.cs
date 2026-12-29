@@ -97,6 +97,7 @@ internal static partial class Labels
         ["AskMate"] = "Ask the Mate a question",
         ["AnswerMateAsk"] = "Answer a question to the Mate",
         ["RestartMate"] = "Start or restart the Centralized Mate",
+        ["SwitchMate"] = "Let another agent go on as the Mate",
         ["SyncRexWall"] = "Sync to Rex",
         ["RestoreRexWall"] = "Restore Rex windows",
         ["SendReviewFix"] = "Send review fix",

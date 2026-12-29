@@ -24,7 +24,7 @@ internal static partial class LauncherServiceCollectionExtensions
     {
         var builtinHashes = LauncherConfigFile.Read(LauncherStartup.Builtins(), user: null).Value.Agents.ToDictionary(static a => a.Id.Value, static a => a.ArgvHash, StringComparer.Ordinal);
         string? BuiltinHash(AgentId id) => builtinHashes.GetValueOrDefault(id.Value);
-        return AddUsage(AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment))), environment, settings)
+        return AddUsage(AddMateLaunch(AddTerminalPanes(AddWorktrees(services, environment)), environment, settings), environment, settings)
             .AddSingleton(TmuxHostOptions.ForHome(settings.Home, settings.StateDirectory))   // one socket name for the host, the panes and the locator (issue 5792)
             .AddSingleton(static sp => new TmuxSessionHost(sp.GetRequiredService<TmuxHostOptions>(), warn: SessionEndWarnings(sp.GetService<ILoggerFactory>())))
             .AddSingleton<ISessionHost>(static sp => sp.GetRequiredService<TmuxSessionHost>())   // the launcher service polls it for attached clients (API P10a U9)
@@ -78,13 +78,13 @@ internal static partial class LauncherServiceCollectionExtensions
         .AddSingleton<Core.Worktrees.IHostGitCommit>(static _ => new Worktrees.HostGitCommit());
 
     /// <summary>The Centralized Mate's one launch: its secret's hash goes in the launch secrets folder, where the launch files check it (Boards PR 8).</summary>
-    private static IServiceCollection AddMateLaunch(IServiceCollection services) => services
+    private static IServiceCollection AddMateLaunch(IServiceCollection services, Func<string, string?> environment, SindriSettings settings) => services
         .AddSingleton<Core.Instructions.IStandingInstructions>(static sp => new Instructions.FileStandingInstructions(sp.GetRequiredService<ISindriHome>()))
         .AddSingleton<IMateScanIndexFactory>(static sp => new Mate.SqliteMateScanIndexFactory(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "scan")))   // the watch's scan scratch files (issue 5730)
         .AddSingleton<IMateCursorStore>(static sp => new Mate.FileMateCursorStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "cursor.json")))
         .AddSingleton<IMateReceiptStore>(static sp => new Mate.FileMateReceiptStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "messages.json")))   // which messages of the owner were typed (issue 5668)
         .AddSingleton<ISessionReceiptStore>(static sp => new Mate.FileMateReceiptStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "sessions", "messages.json"), Mate.ReceiptRefusals.Sessions))   // the same for every other session (issue 7040)
-        .AddSingleton<IMateStartReport>(static sp => new MateFolder(sp.GetRequiredService<ISindriHome>()))
+        .AddSingleton<IMateStartReport>(static sp => new MateFolder(sp.GetRequiredService<ISindriHome>())).AddSingleton<IMateLimits>(sp => new MateLimits(new MateFolder(sp.GetRequiredService<ISindriHome>()), sp.GetRequiredService<ICodexLimits>(), new ClaudeLimits(ClaudeLimits.Roots(environment, settings))))
         .AddSingleton<IMateLaunch>(static sp => new MateLaunchRegistry(sp.GetRequiredService<LauncherOptions>()))
         .AddSingleton<IMateRecordStore>(static sp => new Mate.FileMateRecordStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, MateSession.FolderName)))   // issue 5966
         .AddSingleton<IMateStarter>(static sp => new MateStarter(new MateFolder(sp.GetRequiredService<ISindriHome>()), sp.GetRequiredService<IMateLaunch>(), sp.GetRequiredService<IAgentCatalog>(), sp.GetRequiredService<Core.Connections.IEnvironmentReader>(), sp.GetRequiredService<ISessionHost>(), sp.GetRequiredService<IMateRexHost>(), new MateOwnerChoices(sp.GetRequiredService<IProfileSource>(), sp.GetRequiredService<Core.Instructions.IStandingInstructions>())));
@@ -284,8 +284,8 @@ internal static partial class LauncherServiceCollectionExtensions
     private static Dictionary<string, IUsageReader> UsageReaders(Func<string, string?> environment, SindriSettings settings)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var claude = LauncherStartup.NonEmpty(environment("CLAUDE_CONFIG_DIR")) ?? Path.Combine(home, ".claude");
-        IUsageReader[] readers = [new ClaudeCodeUsage(Path.Combine(claude, "projects"), [$"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/projects"], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))), new CodexUsage(CodexSessionRoots(environment, settings)[0], [CodexSessionRoots(environment, settings)[1]]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
+        var claudeProjects = ClaudeLimits.Roots(environment, settings);
+        IUsageReader[] readers = [new ClaudeCodeUsage(claudeProjects[0], [claudeProjects[1]], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))), new CodexUsage(CodexSessionRoots(environment, settings)[0], [CodexSessionRoots(environment, settings)[1]]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
         return readers.ToDictionary(static r => r.Name, StringComparer.Ordinal);
     }
 

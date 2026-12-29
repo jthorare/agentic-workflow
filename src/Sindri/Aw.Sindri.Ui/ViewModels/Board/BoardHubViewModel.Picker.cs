@@ -47,6 +47,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         _board = board;
+        AddBoardNote = string.Empty;
         SyncSelectedBoardChoice();
         ApplyCachedOrReading(board);
         if (_url is { } url)

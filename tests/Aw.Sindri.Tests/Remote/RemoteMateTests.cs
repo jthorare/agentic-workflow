@@ -245,7 +245,7 @@ public sealed class RemoteMateTests : IAsyncLifetime
 
         public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public async ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, CancellationToken cancellationToken)
+        public async ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, MateChoice? choice, CancellationToken cancellationToken)
         {
             _ = Interlocked.Increment(ref _starts);
             _ = Entered.TrySetResult();

@@ -97,6 +97,10 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public string? Model { get; init; }
 
+    /// <summary>The effort an attended launch asks for (issue 5696), or null. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Effort { get; init; }
+
     /// <summary>Null, or the resolved non-protected head branch name of a PR-scoped skill Step (e.g. 'pr-champion', 'address-review'): allowed in the sandbox pre-push hook and exposed as <see cref="PrReference.HeadBranchVariable"/>. Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? PrHeadBranch { get; init; }

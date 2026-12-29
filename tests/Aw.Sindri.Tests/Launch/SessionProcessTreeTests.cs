@@ -124,6 +124,19 @@ public sealed class SessionProcessTreeTests
         Assert.True(FirstKill(processes, 10) - from < TimeSpan.FromSeconds(7));
     }
 
+    [Fact]
+    public async Task Slow_table_reads_still_deliver_SIGKILL_to_a_process_that_ignores_SIGTERM()
+    {
+        var processes = Processes(new(10, 1, 100), new(11, 10, 101));
+        var tree = Tree(processes);
+        processes.EndsOnSignal = true;
+        processes.IgnoresSignal = 15;
+        processes.ReadDuration = TimeSpan.FromSeconds(2.5);
+
+        Expect.True(await Ended(tree.End(_full)));
+        Assert.Contains(processes.Sent, static sent => sent is { Pid: 11, Signal: SigKill });
+    }
+
     private static DateTimeOffset FirstKill(FakeSessionProcesses processes, int pid) =>
         processes.Sent.First(sent => sent.Pid == pid && sent.Signal == SigKill).At;
 
