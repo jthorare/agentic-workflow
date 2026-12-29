@@ -143,7 +143,7 @@ public sealed class WorkshopPortTests
         await using var rig = new RunnerRig();
         var runner = rig.Runner(watch: _often);
         var run = rig.Start(runner, RunnerRig.Server(first: OpensLater));
-        await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+        _ = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
         await File.WriteAllTextAsync(Path.Combine(rig.Worktree, "go"), string.Empty, TestContext.Current.CancellationToken);
 
         await Gone(rig, run.Id);
@@ -160,7 +160,7 @@ public sealed class WorkshopPortTests
         var processes = new OddOnce(rig.Processes);
         var runner = rig.Runner(processes: processes, watch: _often);
         var run = rig.Start(runner, RunnerRig.Server());
-        await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+        _ = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
 
         processes.Arm();
         var watch = Stopwatch.StartNew();
@@ -174,17 +174,16 @@ public sealed class WorkshopPortTests
     }
 
     // a second listener of the same program on the same port, for every address of the other family
-    private const string OpensLater = """
-        import socket, threading
-        def wide():
-            while not os.path.exists('go'): time.sleep(0.05)
-            s = socket.socket(socket.AF_INET6)
-            s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
-            s.bind(('::', int(sys.argv[1])))
-            s.listen()
-            time.sleep(600)
-        threading.Thread(target=wide, daemon=True).start()
-        """;
+    private const string OpensLater =
+        "import socket, threading\n" +
+        "def wide():\n" +
+        "    while not os.path.exists('go'): time.sleep(0.05)\n" +
+        "    s = socket.socket(socket.AF_INET6)\n" +
+        "    s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)\n" +
+        "    s.bind(('::', int(sys.argv[1])))\n" +
+        "    s.listen()\n" +
+        "    time.sleep(600)\n" +
+        "threading.Thread(target=wide, daemon=True).start()\n";
 
     private static readonly TimeSpan _often = TimeSpan.FromMilliseconds(100);
 

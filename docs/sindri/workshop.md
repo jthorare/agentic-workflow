@@ -37,6 +37,10 @@ Sindri reads every settings file once, when the run starts. An earlier step can'
 
 Sindri refuses a field it doesn't know and a character that a reader can't see. A path that leads out of the repo is refused. The file has at most 64 KB. The schema is `schemas/repo-config/workshop.schema.json`.
 
+## While it runs
+
+A ready run looks at its ports every 5 seconds. A server that other computers can reach is ended, and so is a run whose port another program got. The run reads `failed` and says why.
+
 ## The approval
 
 1. Run `sindri workshop show` in the worktree. It prints the steps, what their settings files set, and one hash.
