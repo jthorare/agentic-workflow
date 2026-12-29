@@ -24,7 +24,7 @@
     </StackPanel>
 
     <!-- A destructive control asks first (§8, E-8): its question, Confirm (sends once) and Keep (Esc; nothing sent). -->
-    <StackPanel x:Name="ConfirmRow" Spacing="{StaticResource Space.XXS}" IsVisible="{Binding IsConfirming}">
+    <StackPanel Classes="asks" x:Name="ConfirmRow" Spacing="{StaticResource Space.XXS}" IsVisible="{Binding IsConfirming}">
       <TextBlock x:Name="ConfirmText" Classes="caption" Text="{Binding ConfirmQuestion}" TextWrapping="Wrap"
                  AutomationProperties.AccessibilityView="Raw" />
       <StackPanel Orientation="Horizontal" Spacing="8">
