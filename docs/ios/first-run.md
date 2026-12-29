@@ -1,6 +1,6 @@
 # From nothing to the phone app in a simulator
 
-Do this on your Mac, once. You need no Apple account, and it installs no background job. It works once the phone project is in main.
+Do this on your Mac, once. You need no Apple account, and it installs no background job.
 
 1. Install Xcode from the App Store. Open it once and let it install its iOS parts.
 2. Get the code: `git clone https://github.com/jthorare/agentic-workflow.git && cd agentic-workflow`
@@ -19,4 +19,4 @@ The Mac box runs code from pull requests. In your own account, that code is one 
 ## Before the first TestFlight upload
 
 1. Do the one-time setup in `docs/ios/testflight.md`.
-2. Answer Apple's export compliance question: set `ITSAppUsesNonExemptEncryption=true` or `false` in `~/.aw-ios-release/release.conf`. The release refuses to publish while it is empty.
+2. Answer Apple's export compliance question: set `ITSAppUsesNonExemptEncryption` to `true`, `false` or `ask` in `~/.aw-ios-release/release.conf`. The release refuses to publish while it is empty.

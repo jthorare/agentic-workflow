@@ -34,6 +34,18 @@ public sealed class SindriApiClientSessionsTests
     }
 
     [Fact]
+    public async Task Remove_worktree_deletes_the_worktree_of_the_act_id()
+    {
+        var canned = new Canned(HttpStatusCode.OK, """{"actId":"abcd1234","path":"/wt/oneoff-fix"}""");
+
+        var removed = await Client(canned).RemoveSessionWorktree(_api, "abcd1234", Token);
+
+        Assert.Equal(new RemovedSessionWorktree("abcd1234", "/wt/oneoff-fix"), removed.Value);
+        Assert.Equal("/sindri/sessions/abcd1234/worktree", Assert.Single(canned.Seen).AbsolutePath);
+        Assert.Equal([HttpMethod.Delete], canned.Methods);
+    }
+
+    [Fact]
     public async Task Sessions_sends_each_filter_as_an_escaped_query_parameter_and_none_by_default()
     {
         var canned = new Canned(HttpStatusCode.OK, GoldenFiles.Api("sessions", "empty"));
@@ -82,11 +94,14 @@ public sealed class SindriApiClientSessionsTests
     {
         public List<Uri> Seen { get; } = [];
 
+        public List<HttpMethod> Methods { get; } = [];
+
         public List<(string? Caller, string? Client, string? Token, string? Terminal)> Headers { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string? Header(string name) => request.Headers.TryGetValues(name, out var values) ? values.Single() : null;
+            Methods.Add(request.Method);
             Seen.Add(request.RequestUri!); // why: HttpClient always sets the URI
             Headers.Add((Header("X-Sindri-Caller"), Header("X-Sindri-Client"), Header("X-Sindri-Token"), Header("X-Sindri-Terminal")));
             return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
