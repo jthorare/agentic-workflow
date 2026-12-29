@@ -8,7 +8,7 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 
 /// <summary>
 /// The per-repo index lock inside one process: a one-slot semaphore per repo (async waiters are served in arrival order, so an
-/// embed run that takes the lock chunk after chunk cannot starve a build that is waiting). One Sindri process owns the index
+/// embed run that takes the lock for each of its publishes cannot starve a build that is waiting). One Sindri process owns the index
 /// directory, so no file lock is needed.
 /// </summary>
 internal sealed class InProcessRepoIndexLock : IRepoIndexLock

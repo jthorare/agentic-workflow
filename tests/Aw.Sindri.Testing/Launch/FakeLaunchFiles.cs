@@ -44,6 +44,29 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <inheritdoc/>
     public void SindriTypes(LaunchId launch, string line) => SindriLines.Add((launch, line));
 
+    /// <summary>The texts said to be typed next and their briefs, in order.</summary>
+    public IList<(LaunchId Launch, string Prompt, string? Context)> Briefs { get; } = [];
+
+    /// <summary>Runs at each such call.</summary>
+    public Action? OnBrief { get; set; }
+
+    /// <inheritdoc/>
+    public bool Brief(LaunchId launch, string prompt, string? context)
+    {
+        OnBrief?.Invoke();
+        Briefs.Add((launch, prompt, context));
+        return context is not null && !BriefFails;
+    }
+
+    /// <summary>When true, no brief can be written.</summary>
+    public bool BriefFails { get; set; }
+
+    /// <summary>The launches whose hook has not taken the last brief.</summary>
+    public ISet<LaunchId> BriefsWaiting { get; } = new HashSet<LaunchId>();
+
+    /// <inheritdoc/>
+    public bool BriefWaits(LaunchId launch) => BriefsWaiting.Contains(launch);
+
     /// <summary>The launches whose session reports the end of a turn.</summary>
     public ISet<LaunchId> Reporting { get; } = new HashSet<LaunchId>();
 

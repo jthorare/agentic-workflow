@@ -74,7 +74,7 @@ public sealed class EmbedCodeIndexTests
     public async Task A_repo_larger_than_one_batch_is_fully_embedded_without_a_head_move_or_the_heavy_slot()
     {
         var source = new StringBuilder("namespace Shop;\n\npublic class Big\n{\n");
-        for (var i = 0; i < CodeIndexRules.MaxEmbeddedPerBuild + 100; i++)
+        for (var i = 0; i < CodeIndexRules.EmbedPageSize + 100; i++)
         {
             _ = source.Append(System.Globalization.CultureInfo.InvariantCulture, $"    public int M{i}() {{ return {i}; }}\n");
         }
@@ -90,7 +90,7 @@ public sealed class EmbedCodeIndexTests
         var response = await EmbedToOk(index, repo);
 
         Assert.Equal(LayerState.Ok, response.Embeddings);
-        Assert.True(response.Embeddable > CodeIndexRules.MaxEmbeddedPerBuild);
+        Assert.True(response.Embeddable > CodeIndexRules.EmbedPageSize);
         Assert.Equal(response.Embeddable, response.Embedded);
         Assert.Equal(response.Embeddable, embedder.Batches.Sum(b => b.Count));
         Assert.Equal(commit, git.Head);
