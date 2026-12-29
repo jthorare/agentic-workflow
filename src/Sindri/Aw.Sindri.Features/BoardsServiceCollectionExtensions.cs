@@ -83,7 +83,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<GetCardMergeRequest>, AcceptAllValidator<GetCardMergeRequest>>().AddQuery<GetCardMergeRequest, GetCardMergeResponse, GetCardMergeService>()
             .AddScoped<IValidator<GetBoardNumbersRequest>, AcceptAllValidator<GetBoardNumbersRequest>>().AddQuery<GetBoardNumbersRequest, GetBoardNumbersResponse, GetBoardNumbersService>()
             .AddScoped<IValidator<ListBoardAgentsRequest>, AcceptAllValidator<ListBoardAgentsRequest>>().AddQuery<ListBoardAgentsRequest, ListBoardAgentsResponse, ListBoardAgentsService>()
-            .AddScoped<IValidator<ListAgentChoicesRequest>, AcceptAllValidator<ListAgentChoicesRequest>>().AddQuery<ListAgentChoicesRequest, ListAgentChoicesResponse, ListAgentChoicesService>();
+            .AddScoped<AgentLimitStops>().AddScoped<IValidator<ListAgentChoicesRequest>, AcceptAllValidator<ListAgentChoicesRequest>>().AddQuery<ListAgentChoicesRequest, ListAgentChoicesResponse, ListAgentChoicesService>();
 
     /// <summary>The Mate's reads and its restart.</summary>
     /// <param name="services">The service collection.</param>

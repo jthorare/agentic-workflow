@@ -1,5 +1,7 @@
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Usage;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Boards;
 using Aw.Sindri.Tests.StartSession;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -13,8 +15,12 @@ internal static class AgentChoicesScenarios
     internal const string Slug = "agent-choices";
     internal const string Listed = "listed";
 
-    /// <summary>A host where every agent is installed, Antigravity is not signed in and Codex's model list is empty, whatever this computer has.</summary>
+    /// <summary>A host where every agent is installed, Antigravity is not signed in, Codex's model list is empty and Codex has 7.5 percent left, whatever this computer has.</summary>
     public static Task<GoldenHost> Start(CancellationToken ct) => GoldenHost.Start(temporary: true, ct, extra: static services => services
+        .Replace(ServiceDescriptor.Singleton<IUsageLimitReader>(new FakeUsageLimitReader("codex", new UsageWindow("weekly", 92.5, new DateTimeOffset(2026, 1, 4, 0, 0, 0, TimeSpan.Zero)))
+        {
+            ObservedAt = new DateTimeOffset(2025, 12, 31, 23, 50, 0, TimeSpan.Zero),
+        }))
         .Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks { SignedOut = { "antigravity" } }))
         .Replace(ServiceDescriptor.Singleton<IModelCatalog>(new FakeModelCatalog()
             .With(AgentId.From("antigravity"), new ModelFacts("neon-low", "Neon Low", ModelSource.Discovered))
