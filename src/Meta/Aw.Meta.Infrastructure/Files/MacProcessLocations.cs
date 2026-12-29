@@ -13,7 +13,9 @@ namespace Aw.Meta.Infrastructure.Files;
 /// <param name="selfPid">The scanning process's id.</param>
 internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : IProcessLocations
 {
-    private const int Scans = 3;
+    // why: on a computer full of agents some aw-meta starts or ends all the time, and ps then prints "(aw-meta)" for it; three scans took about a second and met one each time
+    private const int Scans = 10;
+    private const int Listings = 3;   // in each scan, so the two never multiply to more than 30 calls of lsof
 
     // lsof prints control characters as ^A and the like, which a name holding those two characters prints too (\b \f \n \r \t have
     // escapes of their own). Outside ASCII a disk can keep a letter and its accent apart where git writes one, and aw-meta runs with
@@ -56,7 +58,7 @@ internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : I
 
             if (scan == Scans)
             {
-                return MetaErrors.HostUnreadable.With("unavailable on macOS: ps gave no command line for a process that lsof named aw-meta, in 3 scans");
+                return MetaErrors.HostUnreadable.With($"unavailable on macOS: ps gave no command line for a process that lsof named aw-meta, in {Scans} scans");
             }
         }
     }
@@ -102,8 +104,8 @@ internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : I
         return Results.Success<IReadOnlyList<ProcessLocation>>([.. found.Select(e => invokers.Contains(e.Location.Pid) ? e.Location with { IsInvoker = true } : e.Location)]);
     }
 
-    // One lsof listing that could be read. A text lsof puts on a descriptor without a type can be a passing state of a busy process,
-    // so the machine is scanned again before the sweep gives up.
+    // One lsof listing that could be read. A text on a descriptor without a type, and an "info error" on any, can be a passing state
+    // of a busy process, so the machine is listed again before the sweep gives up.
     private async ValueTask<Result<string>> Listing(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
         for (var scan = 1; ; scan++)
@@ -120,7 +122,7 @@ internal sealed class MacProcessLocations(MacHostReader reader, int selfPid) : I
                 return MetaErrors.HostUnreadable.With("unavailable on macOS: " + refusal);
             }
 
-            if (scan == Scans && listing.Unread is { } text)
+            if (scan == Listings && listing.Unread is { } text)
             {
                 return MetaErrors.HostUnreadable.With($"unavailable on macOS: lsof gave a name that is not a path: \"{MacTools.Clip(text)}\"");
             }
