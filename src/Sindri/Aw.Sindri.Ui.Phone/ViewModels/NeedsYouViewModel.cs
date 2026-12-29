@@ -20,7 +20,6 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     private readonly SteadyCards _list;
     private readonly Dictionary<string, TapNote> _why = new(StringComparer.Ordinal);
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
-    private bool _answering;
     private int _generation;
 
     internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock)
@@ -91,6 +90,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         _on = on;
         if (!on)
         {
+            DropWaits();
             Hands.Left();
             Hold(Hands.Any);
         }
@@ -216,6 +216,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
             Id = row.Id,
             Key = key,
             Why = Why(row.Id),
+            Going = Going(row.Id),
             Elsewhere = NeedsYouElsewhere.Words(row.Kind, chat is not null),
             Chat = chat,
         };
@@ -230,12 +231,13 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     // One send at a time, never again by itself.
     private async Task Send(NeedsYouTap tap, Func<Task<Error?>> call)
     {
-        if (_answering)
+        if (_sending is not null)
         {
+            SayWait(tap.Row);
             return;
         }
 
-        _answering = true;
+        SaySending(tap.Row);
         Refused.Text = null;
         foreach (var note in _why.Values)
         {
@@ -266,7 +268,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         {
             // Not simply let go: the person may still be typing.
             Hold(Hands.Any);
-            _answering = false;
+            SendingDone();
         }
     }
 

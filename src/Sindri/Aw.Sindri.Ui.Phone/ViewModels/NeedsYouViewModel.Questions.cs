@@ -44,6 +44,7 @@ internal sealed partial class NeedsYouViewModel
             Key = key,
             Asks = row.Ask is { } ask ? $"ask {ask.ToString(CultureInfo.InvariantCulture)}" : $"title {row.Title}",
             Why = Why(row.Id),
+            Going = Going(row.Id),
             SendReply = offered.Count > 0 && !row.TakesText
                 ? null
                 : new PhoneCommand(() => !card!.Draft.CanSend ? Task.CompletedTask : answer(PhoneLabels.SendAnswer, new AnswerQuestionBodyView(card.Reply))),

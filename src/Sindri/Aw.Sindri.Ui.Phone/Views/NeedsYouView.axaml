@@ -43,6 +43,8 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <!-- Under the buttons: the one under the finger stays where it is. -->
+                <TextBlock Classes="phone-caption on-change" Text="{Binding Going.Text}" TextWrapping="Wrap" IsVisible="{Binding Going.Text, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
               </StackPanel>
             </Border>
           </DataTemplate>
