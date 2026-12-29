@@ -157,12 +157,13 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
     private async ValueTask<Result<(LaunchRow? Step, bool Known, bool Whole)>> Origin(LaunchRow last, CancellationToken cancellationToken)
     {
         // why: an open launch that isn't a step can never trace back to one, and a direct step row needs no launch-table scan
-        if (IsStep(last) && last.ResumableId is not null)
+        var (direct, wholeDirect) = ResumeChain.StepRow(last, []);
+        if (direct is not null && last.ResumableId is not null)
         {
-            return (last, true, true);
+            return (direct, true, true);
         }
 
-        if (!IsStep(last) && last.Mode == LaunchMode.Open && last.Resumes is null)
+        if (direct is null && wholeDirect && last.Mode == LaunchMode.Open)
         {
             return (null, true, true);
         }
@@ -178,8 +179,6 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         var (step, known) = ResumeChain.Origin(last, [.. listed.Value.Where(l => l.Item == last.Item)]);
         return (step, known, whole);
     }
-
-    private static bool IsStep(LaunchRow row) => row.Step.Run is not null || row.Step.State is not null || row.Step.Instance is not null;
 
     // why: a repo the step needs can be put back, so nothing is asked until then and the card says which
     private async ValueTask<Result<CardResumeHold?>> Lacking(LaunchRow last, JsonObject settings, CancellationToken cancellationToken)
