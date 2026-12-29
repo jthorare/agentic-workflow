@@ -4,6 +4,8 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
@@ -11,6 +13,7 @@ namespace Aw.Sindri.Infrastructure.Sandbox;
 /// The owner-copy credential source (sandbox spec SB18, §3.1, §3.4; spike item 2): the session gets the owner's own login as a per-launch 0600 copy in a directory
 /// bound at '~/.claude-run' or '~/.codex-run', and the CLI is pointed at it. The copy is never synced back, and the original stays read-only with its login file masked.
 /// Each copy directory also holds the session's hook file ('settings.json', Codex's 'hooks.json'): the owner's file without the hooks the plan drops (<see cref="SessionHookFiles"/>, #4650, #4712).
+/// The copy goes when the launch is released; what the session wrote beside it (its transcript) stays.
 /// A refresh may rotate the token and kill the owner's login, so a session never refreshes: a login that expires within the run's planned time is -017 'expired'.
 /// </summary>
 internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
@@ -36,13 +39,15 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
     /// <summary>Creates the source.</summary>
     /// <param name="options">Where the logins are and where the copies go.</param>
     /// <param name="clock">The clock the expiry is read against.</param>
-    internal OwnerCopyCredentialSource(OwnerCopyOptions options, TimeProvider clock)
+    /// <param name="log">Where a failed cleanup is logged.</param>
+    internal OwnerCopyCredentialSource(OwnerCopyOptions options, TimeProvider clock, ILogger<OwnerCopyCredentialSource>? log = null)
     {
+        Log = log ?? NullLogger<OwnerCopyCredentialSource>.Instance;
         _options = options;
         _clock = clock;
         _claudeHome = options.Home + "/.claude";
         _codexHome = options.Home + "/.codex";
-        _launches = options.SindriHome + "/launches";
+        _launches = Path.GetFullPath(options.SindriHome + "/launches");
     }
 
     private enum AgentKind
@@ -52,6 +57,9 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         Codex,
         Antigravity,
     }
+
+    /// <summary>Gets where a failed cleanup is logged.</summary>
+    internal ILogger Log { get; }
 
     /// <summary>Gets the names the Claude Code session writes in its own config directory (the owner's copies are not bound).</summary>
     internal static IReadOnlyList<string> ClaudeScratch => _claudeScratch;
@@ -113,51 +121,6 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         }
     }
 
-    /// <inheritdoc />
-    public void Release(LoginHandle handle)
-    {
-        ArgumentNullException.ThrowIfNull(handle);
-        if (!handle.Value.StartsWith(_launches + "/", StringComparison.Ordinal) || !handle.Value.EndsWith("/login", StringComparison.Ordinal) || handle.Value.Contains("..", StringComparison.Ordinal))
-        {
-            return;   // not a copy this source made
-        }
-
-        TryDelete(handle.Value);
-        var parent = Path.GetDirectoryName(handle.Value);
-        if (parent is not null && Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any())
-        {
-            TryDelete(parent);
-        }
-    }
-
-    /// <summary>
-    /// Removes the copies of launches that no longer have a live scope: the crash sweep at serve start and on Check again. A launch is live from <see cref="Prepare"/> until
-    /// <see cref="Release"/>, so a copy younger than <see cref="OwnerCopyOptions.SweepGrace"/> is left alone even when no scope exists yet.
-    /// </summary>
-    /// <param name="isLive">Whether the launch with this id (the directory name) still has a live scope.</param>
-    /// <returns>How many copies were removed.</returns>
-    internal int SweepStale(Func<string, bool> isLive)
-    {
-        ArgumentNullException.ThrowIfNull(isLive);
-        if (!Directory.Exists(_launches))
-        {
-            return 0;
-        }
-
-        var removed = 0;
-        foreach (var launch in Directory.EnumerateDirectories(_launches))
-        {
-            var login = launch + "/login";
-            if (Directory.Exists(login) && !isLive(Path.GetFileName(launch)) && _clock.GetUtcNow() - PreparedAt(login) >= OwnerCopyOptions.SweepGrace)
-            {
-                Release(new LoginHandle(login));
-                removed++;
-            }
-        }
-
-        return removed;
-    }
-
     private static AgentKind Kind(AgentId target) =>
         target.Value switch
         {
@@ -168,9 +131,6 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         };
 
     private static LoginStatus Status(LoginState state, string? detail = null) => new(state, ModelLoginSource.OwnerCopy, detail);
-
-    // The copy directory's last write is stamped when Prepare finishes, with the source's own clock.
-    private static DateTimeOffset PreparedAt(string login) => new(File.GetLastWriteTimeUtc(login + "/" + StaleMark), TimeSpan.Zero);
 
     private static LoginStatus Corrupt(string what) => Status(LoginState.Missing, what + " could not be read");
 
@@ -206,22 +166,6 @@ internal sealed partial class OwnerCopyCredentialSource : IModelCredentialSource
         var mark = directory + "/" + StaleMark;
         File.WriteAllText(mark, string.Empty);
         File.SetLastWriteTimeUtc(mark, _clock.GetUtcNow().UtcDateTime);
-    }
-
-    private static void TryDelete(string directory)
-    {
-        try
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-        catch (IOException)
-        {
-            // already gone, or in use: the crash sweep tries again
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // the sweep tries again
-        }
     }
 
     private static Result<PreparedLogin> Unavailable(string reason, string? detail) =>
