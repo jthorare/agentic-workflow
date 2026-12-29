@@ -63,7 +63,7 @@
           <Button Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Talk.Send}" IsEnabled="{Binding Talk.CanSend, FallbackValue=False}" />
         </v:BoxRow>
         <TextBlock x:Name="TalkNote" Classes="phone-text" Text="{Binding Talk.Note}" IsVisible="{Binding Talk.Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
-        <ItemsControl ItemsSource="{Binding Talk.Waiting}" IsVisible="{Binding !!Talk.Waiting.Count, FallbackValue=False}">
+        <ItemsControl ItemsSource="{Binding Talk.Waiting}" IsEnabled="{Binding Talk.IsIdle, FallbackValue=True}" IsVisible="{Binding !!Talk.Waiting.Count, FallbackValue=False}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:CardWaitingLine">
               <StackPanel Margin="0,0,0,6" Spacing="2">
@@ -84,7 +84,7 @@
           <Button Classes="phone small" Content="{Binding Talk.CopyLabel, FallbackValue=Copy}" Click="OnCopy" />
           <Button Classes="phone small" Content="Dismiss" Command="{Binding Talk.Dismiss}" />
         </StackPanel>
-        <Panel IsVisible="{Binding Talk.CanRelease, FallbackValue=False}">
+        <Panel IsEnabled="{Binding Talk.IsIdle, FallbackValue=True}" IsVisible="{Binding Talk.CanRelease, FallbackValue=False}">
           <Button Classes="phone small" Content="Release" Command="{Binding Talk.AskRelease}" IsVisible="{Binding !Talk.AsksRelease}" />
           <StackPanel Spacing="8" IsVisible="{Binding Talk.AsksRelease, FallbackValue=False}">
             <TextBlock Classes="phone-text" Text="Are you sure? Release only after you looked at the agent's terminal. Then this card takes replies again. Nothing is sent, and if your last reply did arrive, sending it again gives it to the agent twice." />

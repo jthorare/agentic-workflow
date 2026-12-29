@@ -5,6 +5,7 @@ internal sealed partial class NeedsYouViewModel
 {
     private readonly Dictionary<string, TapNote> _going = new(StringComparer.Ordinal);
     private string? _sending;   // the row whose answer is on its way; one at a time
+    private bool _taken;   // that answer was taken, and the list is being read again
 
     // The one line of a row, for every card that row has had. No read sets or clears it.
     private TapNote Going(string row)
@@ -23,10 +24,22 @@ internal sealed partial class NeedsYouViewModel
         Going(row).Text = PhoneLabels.SendingAnswer;
     }
 
+    // why: nothing is on its way once the answer was taken, but the next tap still waits for the new list
+    private void Taken(NeedsYouTap tap)
+    {
+        _list.Answered(tap.Row, tap.Card);
+        _taken = true;
+        DropWaits();
+    }
+
     // why: the card whose own answer is on its way says that already
     private void SayWait(string row)
     {
-        if (!string.Equals(row, _sending, StringComparison.Ordinal))
+        if (_taken)
+        {
+            Going(row).Text = PhoneLabels.ReadingAfterAnswer;
+        }
+        else if (!string.Equals(row, _sending, StringComparison.Ordinal))
         {
             Going(row).Text = PhoneLabels.OtherAnswerGoing;
         }
@@ -37,7 +50,7 @@ internal sealed partial class NeedsYouViewModel
     {
         foreach (var (row, line) in _going)
         {
-            if (!string.Equals(row, _sending, StringComparison.Ordinal))
+            if (_taken || !string.Equals(row, _sending, StringComparison.Ordinal))
             {
                 line.Text = null;
             }
@@ -46,7 +59,7 @@ internal sealed partial class NeedsYouViewModel
 
     private void SendingDone()
     {
-        _sending = null;
+        (_sending, _taken) = (null, false);
         DropWaits();
 
         // why: the cards under a line that goes move up. A tap the moved list refused put its line up and down again before anything was drawn.

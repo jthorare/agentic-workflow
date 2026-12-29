@@ -17,7 +17,18 @@ internal sealed partial class CardTalk
     private readonly Dictionary<string, string> _unsaid = new(StringComparer.Ordinal);
 
     /// <summary>Gets what a tap on "Take back" or "Release" is doing until the computer answers, or null. Only that tap sets it: no read does.</summary>
-    public string? Doing { get; private set => Set(ref field, value); }
+    public string? Doing
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(IsIdle));
+        }
+    }
+
+    /// <summary>Gets a value indicating whether neither runs, so that the buttons that start one take a tap.</summary>
+    public bool IsIdle => Doing is null;
 
     // One of these at a time: the line is up, so a second tap starts nothing.
     private async Task<T> Saying<T>(string doing, Func<Task<T>> call)

@@ -56,6 +56,8 @@ internal static partial class PhoneLabels
 
     internal const string OtherAnswerGoing = "Another answer is still being sent. Wait, then tap again.";
 
+    internal const string ReadingAfterAnswer = "The list is being read again. Wait, then tap again.";
+
     internal const string CardGone = "This one was answered or changed meanwhile, so your answer wasn't sent.";
 
     internal const string NoPasscode = "This phone has no passcode, so it can't confirm a yes. Answer on the computer.";

@@ -254,7 +254,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
             var failed = await call().ConfigureAwait(true);
             if (failed is null)
             {
-                _list.Answered(tap.Row, tap.Card);
+                Taken(tap);
             }
 
             Hold(Hands.Any);
