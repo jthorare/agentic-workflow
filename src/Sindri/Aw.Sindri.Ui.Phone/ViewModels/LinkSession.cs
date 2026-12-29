@@ -23,7 +23,7 @@ internal sealed partial class LinkSession
     /// <param name="ports">The head's ports.</param>
     internal LinkSession(PhonePorts ports)
     {
-        _links = new ComputerLinks(ports.Link, new LinkEnvironment(new LinkRelay { Listener = OnLink, Before = OnStep }, ports.Clock, ports.DeviceName));
+        _links = new ComputerLinks(ports.Link, new LinkEnvironment(new LinkRelay { Listener = OnLink, Before = OnStep }, ports.Clock, ports.DeviceName) { KeepTrying = ports.KeepTrying });
     }
 
     /// <summary>Gets or sets who is told that a computer's link moved.</summary>

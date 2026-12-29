@@ -18,6 +18,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
     private LinkState _state = LinkState.Idle;
     private bool _away;
     private CancellationTokenSource? _counting;
+    private CancellationTokenSource? _countingDown;   // redraws the seconds to the next try
     private LinkFailure? _why;   // the last known reason since the link was last up
 
     /// <summary>Gets or sets who is told that the link has now been away for long.</summary>
@@ -39,6 +40,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         {
             StopCounting();
             (Late, _why) = (false, null);
+            CountDown();
             return;
         }
 
@@ -50,6 +52,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
 
         Late |= state.Phase == LinkPhase.Failed;
         Count();
+        CountDown();
     }
 
     // why: a reconnecting link says what holds now, also when that is nothing; its other states say nothing about the reason
@@ -75,6 +78,8 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         {
             Count();
         }
+
+        CountDown();
     }
 
     /// <summary>Gives the banner's words, or null while the link is up.</summary>
@@ -125,7 +130,39 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         }
 
         // why: a reason is said only once a try has failed with it
-        return PhoneLabels.StillReconnecting(name, _why is { } why ? FailureText.Short(why) : PhoneLabels.NoAnswerYet);
+        var said = PhoneLabels.StillReconnecting(name, _why is { } why ? FailureText.Short(why) : PhoneLabels.NoAnswerYet);
+        return _state.NextTry is null ? said : PhoneLabels.NextTry(said, (int)Math.Ceiling(UntilNextTry.TotalSeconds));
+    }
+
+    private TimeSpan UntilNextTry => _state.NextTry is { } at && at > _clock.GetUtcNow() ? at - _clock.GetUtcNow() : TimeSpan.Zero;
+
+    // Runs while the banner shows a number of seconds: off the screen, before it says why and with the link up there is none.
+    private void CountDown()
+    {
+        _countingDown?.Cancel();
+        _countingDown?.Dispose();
+        _countingDown = null;
+        if (_away || !Late || UntilNextTry == TimeSpan.Zero)
+        {
+            return;
+        }
+
+        _countingDown = new CancellationTokenSource();
+        _ = RedrawEachSecond(_countingDown.Token);
+    }
+
+    private async Task RedrawEachSecond(CancellationToken ended)
+    {
+        while (!ended.IsCancellationRequested && UntilNextTry is var left && left > TimeSpan.Zero)
+        {
+            // why: the wait ends where the shown number changes
+            var part = TimeSpan.FromTicks(left.Ticks % TimeSpan.TicksPerSecond);
+            await Task.Delay(part > TimeSpan.Zero ? part : TimeSpan.FromSeconds(1), _clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            if (!ended.IsCancellationRequested)
+            {
+                Long?.Invoke();
+            }
+        }
     }
 
     private bool NoNetwork => !_hasNetwork();
@@ -155,6 +192,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         if (!ended.IsCancellationRequested)
         {
             Late = true;
+            CountDown();
             Long?.Invoke();
         }
     }

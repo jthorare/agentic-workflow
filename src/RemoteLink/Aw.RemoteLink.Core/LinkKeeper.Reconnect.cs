@@ -61,14 +61,15 @@ internal sealed partial class LinkKeeper
     }
 
     // The loop has a bound: after the tries run out, or the key was refused too often, the link is lost, with the last cause. A later Connect or Resume starts again.
+    // A link that keeps trying has only the second bound, and its Sindri that isn't running never counts as past the tries a restart needs.
     private LinkState? Over(DialOutcome failed)
     {
-        if (!LinkRules.Retries(failed.Failure ?? LinkFailure.Other, _attempt))
+        if (!LinkRules.Retries(failed.Failure ?? LinkFailure.Other, environment.KeepTrying ? 0 : _attempt))
         {
             return failed.ToState();
         }
 
-        return _attempt >= environment.ReconnectTries || _refused >= RefusedTries
+        return (!environment.KeepTrying && _attempt >= environment.ReconnectTries) || _refused >= RefusedTries
             ? LinkState.Failed(LinkFailure.ConnectionLost, failed.Detail) with { LastTry = _refused > 0 ? null : failed.Failure, KeyUnusable = _refused > 0 }
             : null;
     }
@@ -77,11 +78,12 @@ internal sealed partial class LinkKeeper
     private async ValueTask<DialOutcome?> Try(string? why, RaceDial? running, bool atOnce, CancellationToken stop)
     {
         _attempt++;
-        Announce(why);
+        TimeSpan? wait = running is null && !atOnce ? NextWait() : null;
+        Announce(why, wait);
         if (running is null)
         {
             // A return or a changed network ends the wait: what failed before it says nothing about now.
-            if (!atOnce && await Pause(_lastTry == LinkFailure.SindriStarting ? LinkRules.StartingRetry : LinkRules.Backoff(_attempt), stop).ConfigureAwait(false))
+            if (wait is { } pause && await Pause(pause, stop).ConfigureAwait(false))
             {
                 // why: what a try met before a return or a changed network says nothing about now; a person's ask changes nothing about it
                 (_attempt, _fresh) = (1, true);
@@ -100,7 +102,25 @@ internal sealed partial class LinkKeeper
         return await Follow(running, stop).ConfigureAwait(false);
     }
 
-    private void Announce(string? why) => box.Set(LinkState.Reconnecting(_attempt, why, _lastTry) with { KeyUnusable = _refused > 0 });
+    // The wait in front of the try. A link that keeps trying shortens its own by up to a fifth at random.
+    private TimeSpan NextWait()
+    {
+        if (_lastTry == LinkFailure.SindriStarting)
+        {
+            return LinkRules.StartingRetry;
+        }
+
+        return environment.KeepTrying
+            ? LinkRules.KeptPause(_attempt) * (RandomNumberGenerator.GetInt32(800, 1001) / 1000d)
+            : LinkRules.Backoff(_attempt);
+    }
+
+    // why: the state says when the try dials, not how long it is away, so a screen can count down without being told again
+    private void Announce(string? why, TimeSpan? wait = null) => box.Set(LinkState.Reconnecting(_attempt, why, _lastTry) with
+    {
+        KeyUnusable = _refused > 0,
+        NextTry = environment.KeepTrying && wait is { } away ? environment.Clock.GetUtcNow() + away : null,
+    });
 
     // Null: the network changed, or the app came back, while the dial ran, so it was given up.
     private async ValueTask<DialOutcome?> Follow(RaceDial dial, CancellationToken stop)

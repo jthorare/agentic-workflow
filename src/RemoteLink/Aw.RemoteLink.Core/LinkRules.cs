@@ -68,7 +68,12 @@ public static class LinkRules
     /// </summary>
     /// <param name="attempt">The try, from 1.</param>
     /// <returns>The longest wait.</returns>
-    public static TimeSpan KeptPause(int attempt) => throw new NotSupportedException();
+    public static TimeSpan KeptPause(int attempt) => TimeSpan.FromSeconds(attempt switch
+    {
+        <= 4 => Backoff(attempt).TotalSeconds,
+        5 => 16,
+        _ => 30,
+    });
 
     /// <summary>
     /// Whether a reconnect tries again by itself after this failure. Anything a person must fix ends the reconnect. A Sindri that isn't running gets the first
