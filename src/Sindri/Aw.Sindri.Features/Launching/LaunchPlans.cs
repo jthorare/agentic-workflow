@@ -107,11 +107,11 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
     private static Result<LaunchRequest> AsOpened(Core.Events.ItemOpenRequested request, LaunchRow? ended, string path)
     {
         var resume = ResumeFor(request, ended, path);
-        return resume.IsError ? resume.Error : Opened(request, path, resume.Value.Folder, resume.Value.Session);
+        return resume.IsError ? resume.Error : Opened(request, path, resume.Value.Folder, resume.Value.Session, request.Model ?? ended?.Model);
     }
 
-    private static LaunchRequest Opened(Core.Events.ItemOpenRequested request, string path, string? folder, SessionId? session) =>
-        new(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, folder, Step: null, Run: null, session) { Opening = Opening(request), CardFile = request.CardFile, ColumnBrief = request.ColumnBrief, Instructions = Instructions(request), NoViewer = request.NoViewer };
+    private static LaunchRequest Opened(Core.Events.ItemOpenRequested request, string path, string? folder, SessionId? session, string? model = null) =>
+        new(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, folder, Step: null, Run: null, session) { Opening = Opening(request), CardFile = request.CardFile, ColumnBrief = request.ColumnBrief, Instructions = Instructions(request), NoViewer = request.NoViewer, Model = model ?? request.Model };
 
     private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
 

@@ -50,7 +50,26 @@ public static class ArgvBuilder
             return argv;
         }
 
-        return inputs.Step is { } step ? Unattended(argv.Value, entry, step, inputs, resume) : Results.Success(BypassFlags.Apply(argv.Value, entry, step: null));
+        return inputs.Step is { } step ? Unattended(argv.Value, entry, step, inputs, resume) : Attended(argv.Value, entry, inputs.Model);
+    }
+
+    private static Result<IReadOnlyList<string>> Attended(IReadOnlyList<string> argv, AgentEntry entry, string? model)
+    {
+        if (model is null)
+        {
+            return Results.Success(BypassFlags.Apply(argv, entry, step: null));
+        }
+
+        var flags = StepForms.Model(entry, model);
+        if (flags.IsError)
+        {
+            return flags.Error;
+        }
+
+        IReadOnlyList<string> formed = entry.ModelForm == ModelForm.Antigravity
+            ? [argv[0], .. flags.Value, .. argv.Skip(1)]
+            : [.. argv, .. flags.Value];
+        return Results.Success(BypassFlags.Apply(formed, entry, step: null));
     }
 
     private static Result<IReadOnlyList<string>> Unattended(IReadOnlyList<string> argv, AgentEntry entry, StepArgs step, ArgvInputs inputs, bool resume)

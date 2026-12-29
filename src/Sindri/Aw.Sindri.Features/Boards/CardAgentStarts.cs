@@ -20,8 +20,8 @@ internal sealed partial class CardAgentStarts(CardAgentResume resume, ICardWakes
     /// <summary>What a message does while a workflow step's agent is on its way to the card: it waits for that agent; null when none is.</summary>
     internal async ValueTask<Result<CardAgentTold?>> Coming(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
-        // why: a chosen agent takes the place of the card's own one, or is refused, before anything is kept
-        if (message.Agent is { } agent && await Choose(card, message, agent, cancellationToken).ConfigureAwait(false) is { } decided)
+        // why: a chosen agent or model takes the place of the card's own one, or is refused, before anything is kept
+        if ((message.Agent is not null || message.Model is not null) && await Choose(card, message, cancellationToken).ConfigureAwait(false) is { } decided)
         {
             return decided;
         }

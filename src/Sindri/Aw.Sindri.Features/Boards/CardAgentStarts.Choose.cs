@@ -6,10 +6,10 @@ namespace Aw.Sindri.Features.Boards;
 
 internal sealed partial class CardAgentStarts
 {
-    // switches the card's own agent, or allows a person's bare Start press to pick another agent when handing off an unresumable step (issue 5696)
-    private async ValueTask<Result<CardAgentTold?>?> Choose(BoardCardDetail card, NewCardWake message, string agent, CancellationToken cancellationToken)
+    // switches the card's own agent or model, or allows a person's bare Start press to pick another when handing off an unresumable step (issue 5696)
+    private async ValueTask<Result<CardAgentTold?>?> Choose(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
-        var decided = await TakeChoice(card, message, agent, cancellationToken).ConfigureAwait(false);
+        var decided = await TakeChoice(card, message, cancellationToken).ConfigureAwait(false);
         if (decided is not { IsError: true } failed || first is null || !CardWakeSentences.IsPress(message) || !string.Equals(failed.Error.Code, SindriErrors.WakeNotBuilt.Code, StringComparison.Ordinal))
         {
             return decided;
@@ -17,17 +17,17 @@ internal sealed partial class CardAgentStarts
 
         var handoff = await resume.StepHandoff(card, gate, cancellationToken).ConfigureAwait(false);
         return handoff.IsError ? (Result<CardAgentTold?>)handoff.Error
-            : handoff.Value && (await first.Choosable(card, agent, cancellationToken, pressed: true).ConfigureAwait(false)).IsSuccess ? null
+            : handoff.Value && (await first.Choosable(card, message.Agent, message.Model, cancellationToken, pressed: true).ConfigureAwait(false)).IsSuccess ? null
             : decided;
     }
 
-    private async ValueTask<Result<CardAgentTold?>?> TakeChoice(BoardCardDetail card, NewCardWake message, string agent, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardAgentTold?>?> TakeChoice(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
         if (swap is not null)
         {
-            return await swap.Take(card, message, agent, scrubber.Scrub, cancellationToken).ConfigureAwait(false);
+            return await swap.Take(card, message, scrubber.Scrub, cancellationToken).ConfigureAwait(false);
         }
 
-        return first is not null && await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false) is { IsError: true } refused ? (Result<CardAgentTold?>)refused.Error : null;
+        return first is not null && await first.Choosable(card, message.Agent, message.Model, cancellationToken).ConfigureAwait(false) is { IsError: true } refused ? (Result<CardAgentTold?>)refused.Error : null;
     }
 }
