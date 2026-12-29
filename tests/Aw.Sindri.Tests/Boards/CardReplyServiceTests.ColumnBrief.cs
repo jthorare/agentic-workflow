@@ -238,6 +238,23 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(await Recorded(w));
     }
 
+    // issue 7124: the text that never got there goes out once more, and so does its brief
+    [Fact]
+    public async Task ColumnBrief_goes_out_again_with_a_message_that_never_got_there()
+    {
+        var (w, _) = await Talking();
+        _ = w.Views.Unborn.Add(_runLaunch);
+        w.Briefs.Answer = static c => BriefOf(c, skill: false);
+        await Lose(w);
+        _ = w.Files.BriefsWaiting.Add(_launch);
+
+        w.Terminal.Next = CardReplySend.Sent;
+        await Pass(w, seconds: 60);
+
+        Assert.Equal([Line, Line], w.Terminal.Sent);
+        Assert.Equal([true, true], w.Files.Briefs.Select(static b => b.Context is not null));
+    }
+
     [Fact]
     public async Task ColumnBrief_of_a_refused_reply_is_taken_away()
     {

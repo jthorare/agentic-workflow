@@ -54,7 +54,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-CODEIDX-006` | The embedding server failed or gave an answer Sindri can't read. | Start Ollama. Sindri tries the embedding again once it answers. |
 | `SND-CODEIDX-007` | Sindri has no network sandbox to run graphify in, so it did not build the code graph. | Run `scripts/install-deps.sh`, or set `index.graph.enabled: false`. |
 | `SND-CODEIDX-008` | graphify is missing, failed, took too long or wrote a graph Sindri can't use. C#, TypeScript and JavaScript files still have symbols. | Run `scripts/install-deps.sh`. If graphify is installed, `sindri doctor --json` says why it failed. |
-| `SND-CODEIDX-009` | graphify or the embedding model is not the pinned one, or the model is not installed, or the index was made with another model than the profile names. | Start Ollama and run `scripts/install-deps.sh`. If the profile names another model, run `ollama pull <model>`. If the index was made with another model, set the old model back. |
+| `SND-CODEIDX-009` | graphify or the embedding model is not the pinned one, or the model is not installed, or the index was made with another model than the profile names. | Start Ollama and run `scripts/install-deps.sh`. If the profile names another model, run `ollama pull <model>`. If the index was made with another model, wait: Sindri builds the index again and embeds it with the new model. |
 | `SND-CODEIDX-010` | The index file is damaged, or a new one failed its check and was not published. | Nothing to do: Sindri deletes it and builds it again. `sindri jobs` shows the build. |
 | `SND-CODEIDX-011` | The symbol reference names no symbol in the index, or the repo is not one this caller can read. | Find the reference with `sindri code-index symbols <name>`. |
 | `SND-CODEIDX-012` | The query is empty, too long or over a limit, or a git ref is badly written. | Correct what the message names and ask again. |
@@ -515,6 +515,10 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-002` | The workshop file breaks a rule, or a path leads out of the repo. The message names the step. | Correct that step. |
 | `SND-WORKSHOP-003` | The steps changed since the person read them. | `sindri workshop show`, then approve the new hash. |
 | `SND-WORKSHOP-004` | The file with the approvals can't be read or written. Nothing counts as approved. | Check `$AW_SINDRI_HOME/workshop/approvals.json`. |
+| `SND-WORKSHOP-005` | No person approved these steps, so nothing starts. | `sindri workshop show`, then approve the hash. |
+| `SND-WORKSHOP-006` | The app of this worktree already runs. | `sindri workshop stop <run>` first. |
+| `SND-WORKSHOP-007` | Sindri knows no run with this id since it started. | `sindri workshop status` |
+| `SND-WORKSHOP-008` | The run couldn't begin, so nothing started. | The message names the reason. |
 
 ## SND-WF (the old recipe workflow)
 

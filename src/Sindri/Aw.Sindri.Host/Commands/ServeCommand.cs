@@ -38,7 +38,7 @@ internal static class ServeCommand
         }
     }
 
-    internal static async Task<int> Run(Func<string, string?> environment, TimeProvider clock, TextWriter error, Action<IServiceCollection>? configure = null)
+    internal static async Task<int> Run(Func<string, string?> environment, TimeProvider clock, TextWriter error, Action<IServiceCollection>? configure = null, ShutdownDeadline? lastResort = null)
     {
         using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, static c => c.Cancel = true);
         if (environment(LoopbackBinding.PortVariable) is { Length: > 0 } asked && !IsPort(asked))
@@ -63,12 +63,14 @@ internal static class ServeCommand
             }
 
             _ = Pipeline.Configure(app);
-            return await Serve(app, environment, error).ConfigureAwait(false);
+            var code = await Serve(app, environment, error, lastResort).ConfigureAwait(false);
+            lastResort?.Step = "disposing the services";
+            return code;
         }
     }
 
     /// <summary>Picks the port, takes the lease, mints the token, listens and runs until stopped.</summary>
-    private static async Task<int> Serve(WebApplication app, Func<string, string?> environment, TextWriter error)
+    private static async Task<int> Serve(WebApplication app, Func<string, string?> environment, TextWriter error, ShutdownDeadline? lastResort)
     {
         var port = app.Services.GetRequiredService<ServePort>();
         _ = await port.Listen(environment(LoopbackBinding.PortVariable), CancellationToken.None).ConfigureAwait(false);
@@ -91,7 +93,7 @@ internal static class ServeCommand
             return 2;
         }
 
-        return await RunUntilStopped(app, started.Value).ConfigureAwait(false);
+        return await RunUntilStopped(app, started.Value, lastResort).ConfigureAwait(false);
     }
 
     /// <summary>Removes the old approved-snapshot folder once, after its ledger note (#2258 PR 1); best effort, since a leftover folder harms nothing.</summary>
@@ -161,7 +163,7 @@ internal static class ServeCommand
         }
     }
 
-    private static async Task<int> RunUntilStopped(WebApplication app, StartProcessResponse started)
+    private static async Task<int> RunUntilStopped(WebApplication app, StartProcessResponse started, ShutdownDeadline? lastResort)
     {
         var grant = started.Grant;
         var shutdown = app.Services.GetRequiredService<ProcessShutdown>();
@@ -190,10 +192,10 @@ internal static class ServeCommand
             // a stop request, a signal or a lost lease
         }
 
-        return await Shutdown(app, endpoints, grant.Holder.Pid).ConfigureAwait(false);
+        return await Shutdown(app, endpoints, grant.Holder.Pid, lastResort).ConfigureAwait(false);
     }
 
-    private static async Task<int> Shutdown(WebApplication app, IEndpointFile endpoints, int pid)
+    private static async Task<int> Shutdown(WebApplication app, IEndpointFile endpoints, int pid, ShutdownDeadline? lastResort)
     {
         var runtime = app.Services.GetRequiredService<TemporalRuntime>();
         await runtime.WaitForWorker(CancellationToken.None).ConfigureAwait(false);   // bounded, and a worker fault is the worker's to log
@@ -207,6 +209,14 @@ internal static class ServeCommand
         // StopProcess removes the record before releasing the lease; this catches the rest: a lost lease, a stop with no grant, or a stop whose removal failed
         _ = await endpoints.Remove(pid, CancellationToken.None).ConfigureAwait(false);
         await DropToken(app).ConfigureAwait(false);
+        if (lastResort is not null)
+        {
+            lastResort.Step = "stopping the hosted services";
+            // issue 7156. Only here, on the way out: the record and the token are gone and no new client finds this process. A stop request may still be
+            // releasing the lease; a lease that is never released runs out, as after a crash, and every store write is one SQLite transaction
+            lastResort.Arm(app.Services.GetRequiredService<IExitCode>().Code);
+        }
+
         await app.StopAsync(CancellationToken.None).ConfigureAwait(false);
         return app.Services.GetRequiredService<IExitCode>().Code;
     }
