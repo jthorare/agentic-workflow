@@ -23,6 +23,9 @@ internal sealed partial class ConnectorFeed(SourceId source, IConnector connecto
 {
     private int _skipped;
 
+    /// <summary>Gets what to call when the source refuses the token (AW-CONNECTORS-002), so a remembered one isn't sent again; null for nothing.</summary>
+    internal Action? TokenRefused { get; init; }
+
     /// <summary>How many records this feed dropped because their repo isn't in the profile.</summary>
     internal int SkippedNotInProfile => Volatile.Read(ref _skipped);
 
@@ -34,6 +37,11 @@ internal sealed partial class ConnectorFeed(SourceId source, IConnector connecto
         var read = await connector.Pull(after, pull.Limit, pull.Before, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
+            if (string.Equals(read.Error.Code, ConnectorsErrors.Unauthorized.Code, StringComparison.Ordinal))
+            {
+                TokenRefused?.Invoke();
+            }
+
             return read.Error;
         }
 

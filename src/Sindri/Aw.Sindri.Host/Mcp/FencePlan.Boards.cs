@@ -10,7 +10,16 @@ internal sealed partial record FencePlan
     internal static FencePlan BoardBinding { get; } = new("sindri:board",
     [
         new("binding.actionName"), new("binding.filter.issueKeyPrefix"), new("binding.filter.sourceKind"),
-        new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true),
+        new("binding.filter.titleContains"), new("binding.inputMap", EveryString: true), new("binding.skills[].args"),
+    ]);
+
+    /// <summary>GET /sindri/boards/{board}/bindings and board_bindings_list for a fenced caller: action names, filter strings and input templates.</summary>
+    internal static FencePlan BoardBindings { get; } = new("sindri:board",
+    [
+        new("bindings[].actionName"), new("bindings[].filter.issueKeyPrefix"), new("bindings[].filter.sourceKind"),
+        new("bindings[].filter.titleContains"), new("bindings[].inputMap", EveryString: true),
+        new("skillRules[].actionName"), new("skillRules[].filter.issueKeyPrefix"), new("skillRules[].filter.sourceKind"), new("skillRules[].filter.titleContains"),
+        new("skillRules[].skills[].args"),
     ]);
 
     /// <summary>A card agent's question to the home Mate and its answer (issue 6109): both texts are untrusted data.</summary>

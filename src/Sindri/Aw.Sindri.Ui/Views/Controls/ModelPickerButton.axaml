@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels.Controls"
+             x:Class="Aw.Sindri.Ui.Views.Controls.ModelPickerButton"
+             x:DataType="vm:ModelPickerViewModel"
+             IsVisible="{Binding IsShown}">
+  <!-- The agent that answers here, and the list to pick another one from (issue 5696). Off, it says why in its tip and its help text. -->
+  <Button x:Name="PickerButton" Classes="plain" Padding="8,2" MinHeight="24" Margin="0" VerticalAlignment="Center" IsEnabled="{Binding IsOpenable}"
+          ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Tip}">
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <TextBlock x:Name="PickerText" Text="{Binding Text}" MaxWidth="130" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+      <TextBlock Text="▾" AutomationProperties.AccessibilityView="Raw" />
+    </StackPanel>
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedRight">
+        <StackPanel x:Name="PickerBody" Width="300" Spacing="8" Focusable="True" FocusAdorner="{x:Null}" AutomationProperties.Name="Agents">
+          <StackPanel.Styles>
+            <!-- why: the list stands under a plain button, whose rule for its own words would draw a row that is off like the others -->
+            <Style Selector="controls|SelectableTile:unavailable TextBlock">
+              <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+            </Style>
+          </StackPanel.Styles>
+          <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
+            <controls:ListPicker x:Name="PickerList" Heading="Agents" CancelText="" SelectedId="{Binding SelectedId}" Groups="{Binding Groups}" Margin="0,0,12,0" />
+          </ScrollViewer>
+          <TextBlock x:Name="PickerStatus" Classes="caption subtle" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          <Button x:Name="PickerTryAgain" Classes="plain" HorizontalAlignment="Left" Margin="0" Content="Try again" Click="OnTryAgain" IsVisible="{Binding CanTryAgain}"
+                  AutomationProperties.Name="Try again" />
+        </StackPanel>
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

@@ -78,7 +78,7 @@ internal sealed partial class BoardBindingDispatcher
     private async ValueTask<Result<BoardBindingDispatchEntry>> Send(SkillPlan plan, LeaseGrant grant, CancellationToken ct)
     {
         var key = string.Create(CultureInfo.InvariantCulture, $"column:{plan.Binding.Id.Value}:{plan.Entry}:1:1");
-        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry };
+        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Args = plan.Skill.Args, Stay = plan.Entry };
         var sent = await columns.Send(skill, ct).ConfigureAwait(false);
         if (!sent.IsError)
         {
@@ -113,21 +113,18 @@ internal sealed partial class BoardBindingDispatcher
     }
 
     // a card that came back on its own to a column it already entered on its own starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
-    // why: a column's skill moves a card whatever Auto-move says, so its circle stops with Auto-move off too; a workflow rule starts then as before
+    // why: a column's skill moves a card whatever Auto-move says, so its circle stops with Auto-move off too; a workflow rule starts then as before, unless a workflow's step made the move
     private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, bool autoMove, DispatchBatch batch, CancellationToken ct)
     {
-        if (!autoMove && batch.Skills.Count == 0)
-        {
-            return batch;
-        }
-
         var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, ct).ConfigureAwait(false);
         if (history.IsError)
         {
             return history.Error;
         }
 
-        if (!BoardAutoChain.Stops(history.Value, card.Column, entered: true))
+        // why: a workflow's own 'board_card_move' step can close a circle whatever Auto-move says, so its moves start no workflow either
+        var stopsWorkflows = autoMove || MovedByWorkflow(history.Value);
+        if ((!stopsWorkflows && batch.Skills.Count == 0) || !BoardAutoChain.Stops(history.Value, card.Column, entered: true))
         {
             return batch;
         }
@@ -141,8 +138,11 @@ internal sealed partial class BoardBindingDispatcher
         var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, BoardRunOutcomeRules.Key(card)), grant, ct).ConfigureAwait(false);
         return recorded.IsError
             ? recorded.Error
-            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(BoardAutoMoveReasons.ChainStopped, card.Column))], autoMove ? [] : batch.Plans);
+            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(BoardAutoMoveReasons.ChainStopped, card.Column))], stopsWorkflows ? [] : batch.Plans);
     }
+
+    private static bool MovedByWorkflow(IReadOnlyList<BoardCardHistoryRow> history) =>
+        string.Equals(history.Where(static l => l.Change == BoardCardChange.Moved).MaxBy(static l => l.Sequence)?.Actor, WorkflowBoardCardMover.Actor, StringComparison.Ordinal);
 
     // the history line that put the card where it is
     private async ValueTask<Result<long>> LastMove(BoardCardRow card, CancellationToken ct)

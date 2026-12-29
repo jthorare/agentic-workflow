@@ -34,6 +34,8 @@ internal sealed class AgentSkills(ClaudeSkills claude, string home, string codex
         };
     }
 
+    public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => claude.List(projects);
+
     // why: a sandboxed session has the agent home Sindri made for it, and not the person's other folders
     private string[] Codex(bool sandboxed) => sandboxed && sandboxCodex is not null ? [sandboxCodex] : [codex, Path.Combine(home, ".agents")];
 

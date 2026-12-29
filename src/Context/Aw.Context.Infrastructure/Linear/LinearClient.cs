@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using Aw.Context.Core;
@@ -73,7 +74,7 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
             _ = request.Headers.TryAddWithoutValidation("Authorization", key);
             using var response = await parts.Http.SendAsync(request, timeout.Token).ConfigureAwait(false);
             var reply = await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false);
-            return _calls.Read<T>(operation, response.StatusCode, reply);
+            return ReadReply<T>(operation, response.StatusCode, reply);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -122,6 +123,18 @@ internal sealed class LinearClient(LinearSettings settings, LinearSourceParts pa
 
             after = cursor;
         }
+    }
+
+    private Result<T> ReadReply<T>(string operation, HttpStatusCode status, byte[] reply)
+    {
+        var read = _calls.Read<T>(operation, status, reply);
+        if (read.IsError && string.Equals(read.Error.Code, ContextErrors.LinearKeyRefused.Code, StringComparison.Ordinal))
+        {
+            _key.Forget();
+            parts.Credential?.KeyRefused();
+        }
+
+        return read;
     }
 
     private static string Described(string? pointer) => pointer is null ? "no connected Linear connection or token pointer" : $"the {Scheme(pointer)}: secret pointer";

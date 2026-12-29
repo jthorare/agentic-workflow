@@ -31,7 +31,7 @@ internal sealed partial class AgentNodeLaunching : IStepResumes
         ArgumentNullException.ThrowIfNull(node);
         var read = await reading.Read(node, cancellationToken).ConfigureAwait(false);
         var parsed = Parsed(read, node);
-        var run = parsed.IsError || !node.Pivot ? parsed : parsed.Value with { Agent = PivotAgent(node.From) };   // why: a timer resume of the continuation resumes the continuation's agent
+        var run = parsed.IsError || !node.Pivot ? parsed : parsed.Value with { Agent = PivotAgent(node.From), Model = null, Effort = null };   // why: a timer resume of the continuation resumes the continuation's agent
         var again = run.IsError ? run.Error : await Rebuilt(read, node, run.Value, (launch, ended.Session, ended.Model), cancellationToken).ConfigureAwait(false);
         if (again.IsError)
         {

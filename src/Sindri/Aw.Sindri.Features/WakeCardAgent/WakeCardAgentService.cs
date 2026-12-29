@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
@@ -63,7 +64,7 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
         }
 
         var told = await live.Told(first, cancellationToken).ConfigureAwait(false);
-        return told.IsError ? told.Error : Answer(ask, told.Value);
+        return told.IsError ? told.Error : Answer(ask, told.Value, await Number(first.Card, cancellationToken).ConfigureAwait(false));
     }
 
     // why: a start that reached nobody is not an answer: the same call, checked again under the card's lock, asks for the next one
@@ -113,20 +114,50 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
             return own.Error;
         }
 
+        if (await Moved(ask, detail, cancellationToken).ConfigureAwait(false) is { } moved)
+        {
+            return moved;
+        }
+
         var wake = new NewCardWake(ask.Card, ask.Request, ask.Hash, ask.Line, ask.Source, ask.EventKey) { Actor = speaker.Caller.Actor, Agent = ask.Agent, Repo = ask.Repo, MayStart = speaker.MayStart };
         var told = await live.Tell(detail, wake, cancellationToken).ConfigureAwait(false);
-        return told.IsError ? told.Error : Answer(ask, told.Value);
+        return told.IsError ? told.Error : Answer(ask, told.Value, await Number(ask.Card, cancellationToken).ConfigureAwait(false));
+    }
+
+    // why: a request the queue knows is not checked. Its own agent may have raised the number, and a start that reached nobody is asked again
+    private async ValueTask<Error?> Moved(WakeAsk ask, BoardCardDetail card, CancellationToken cancellationToken)
+    {
+        if (ask.Seat is not { } seen)
+        {
+            return null;
+        }
+
+        var known = await wakes.Find(ask.Request, cancellationToken).ConfigureAwait(false);
+        if (known.IsError || known.Value is not null)
+        {
+            return known.IsError ? known.Error : null;
+        }
+
+        var now = await live.Number(card, cancellationToken).ConfigureAwait(false);
+        return now.IsError ? now.Error : now.Value == seen ? null : WakeKept.SeatChanged(now.Value);
+    }
+
+    // why: the message is with the agent already, so a number that can't be read never turns the answer into a refusal; 0 matches no seat that has had an agent
+    private async ValueTask<long> Number(BoardCardId card, CancellationToken cancellationToken)
+    {
+        var read = await cards.Get(card, cancellationToken).ConfigureAwait(false);
+        var number = read is { IsSuccess: true, Value: { } detail } ? await live.Number(detail, cancellationToken).ConfigureAwait(false) : 0;
+        return number.IsError ? 0 : number.Value;
     }
 
     private async ValueTask<bool> MayStart(WakeSpeaker speaker, BoardCardDetail detail, CancellationToken cancellationToken) =>
         speaker.MayStart && await live.Never(detail, cancellationToken).ConfigureAwait(false) is { IsSuccess: true, Value: true };
 
-    // why: no seat row is written before the card's Mate is built, so the seat's number stays 0
-    private static WakeCardAgentResponse Answer(WakeAsk ask, CardAgentTold told)
+    private static WakeCardAgentResponse Answer(WakeAsk ask, CardAgentTold told, long seat)
     {
         var note = ask.Joined ? string.Join(' ', new[] { told.Note, WakeAsk.OneLine }.Where(static n => n is not null)) : told.Note;
         var session = told.Launch is { } launch ? "claude-code/" + LaunchSessionName.For(LaunchId.From(launch)) : null;
-        return new(ask.Request, told.Wake.Card, told.Started ? "started" : told.Resumed ? "resumed" : Outcome(told.Wake.State), Generation: 0, told.Run is { Length: > 0 } ? "step" : "mate", told.Launch, told.Run, told.Node, told.Started ? "new" : "same", note)
+        return new(ask.Request, told.Wake.Card, told.Started ? "started" : told.Resumed ? "resumed" : Outcome(told.Wake.State), seat, told.Run is { Length: > 0 } ? "step" : "mate", told.Launch, told.Run, told.Node, told.Started ? "new" : "same", note)
         {
             Session = session,
             Text = (told.Started || told.Resumed) && told.Wake.Payload.Length > 0 ? Outcome(told.Wake.State) : null,

@@ -32,9 +32,15 @@
         <boardViews:BoardCardLine x:Name="DetailCardLine" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasServedStatus}" />
 
         <!-- Workflow Run Status Chip, One-Click Run Link, and Compact Step Progress Strip -->
-        <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" IsVisible="{Binding HasLatestRun}">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-            <Border x:Name="DetailRunChip" Classes="status-chip"
+        <StackPanel Spacing="6" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
+          <StackPanel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="HasLatestRun" />
+              <Binding Path="$parent[UserControl].((board:BoardHubViewModel)DataContext).CardAgent.IsShown" />
+            </MultiBinding>
+          </StackPanel.IsVisible>
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+            <Border x:Name="DetailRunChip" Classes="status-chip" IsVisible="{Binding HasLatestRun}"
                     Classes.running="{Binding IsRunChipRunning}"
                     Classes.waiting="{Binding IsRunChipWaiting}"
                     Classes.attention="{Binding IsRunChipStale}"
@@ -55,7 +61,9 @@
             </Button>
             <Button x:Name="DetailRunStepsToggle" Grid.Column="2" Classes="accent-link" Content="{Binding StepsToggleText}" Click="OnToggleRunSteps" IsVisible="{Binding HasRunSteps}"
                     Padding="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding StepsToggleName}" />
-            <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="3" Classes="accent-link"
+            <!-- The agent on the card, and its switch (issue 5696): also on a card that never ran a workflow -->
+            <controls:ModelPickerButton x:Name="DetailAgentPicker" DataContext="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).CardAgent}" />
+            <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="4" Classes="accent-link" IsVisible="{Binding HasLatestRun}"
                     Content="{Binding OpenWorkflowRunText}" Click="OnOpenWorkflowRun"
                     IsEnabled="{Binding CanOpenWorkflowRun}" Padding="4,2" VerticalAlignment="Center"
                     ToolTip.Tip="{Binding OpenWorkflowRunTip}"

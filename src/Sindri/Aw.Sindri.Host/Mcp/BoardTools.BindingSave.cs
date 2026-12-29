@@ -32,9 +32,16 @@ internal static partial class BoardTools
                     {
                         ["skill"] = ContextTools.Property("string", "Installed skill name, 'name' or 'plugin:name'"),
                         ["input"] = ContextTools.Property("string", "The card's value typed after the name", bounds: new ContextTools.PropertyBounds(Allowed: ["none", "pull", "ticket", "branch", "path"])),
-                        ["output"] = ContextTools.Property("string", "The output name, when input is 'path'"),
+                        ["output"] = ContextTools.Property("string", "The output name, when input is 'path'. Left out or 'spec': the spec an earlier skill reported, else the card's newest evidence link that is a .md path in the repo, one with 'spec' in it first"),
+                        ["args"] = ContextTools.Property("string", "Fixed arguments typed after the value, at most 200 characters, one space between two, e.g. '--no-champion'. Each starts with a letter or digit, after at most two dashes, and holds only letters, digits and . _ : / = , + -. They are the rule's, never the card's"),
                     },
                 },
+            },
+            ["workflows"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["description"] = "Slugs of active workflows the column offers its card's agent, 20 at most; for a column's own rule, so without 'workflow'. Left out, the list stays; empty, it is cleared. The column's guidance is written by a person only.",
+                ["items"] = new JsonObject { ["type"] = "string" },
             },
             ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
             ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"),
@@ -61,7 +68,7 @@ internal static partial class BoardTools
             if (ReadColumnSkill(item) is not { } skill)
             {
                 return ContextErrors.McpArgumentsInvalid.With(
-                    $"{BindingSave} needs 'skills', a list of {{\"skill\": \"prChampion\", \"input\": \"pull\"}}, where input is none, pull, ticket, branch or path (with 'output')");
+                    $"{BindingSave} needs 'skills', a list of {{\"skill\": \"prChampion\", \"input\": \"pull\"}}, where input is none, pull, ticket, branch or path (with 'output'), and 'args' is a string of fixed arguments");
             }
 
             skills.Add(skill);
@@ -70,10 +77,23 @@ internal static partial class BoardTools
         return skills;
     }
 
+    private static Result<IReadOnlyList<string>?> ReadOffered(IDictionary<string, JsonElement>? arguments)
+    {
+        if (arguments is null || !arguments.TryGetValue("workflows", out var list) || list.ValueKind == JsonValueKind.Null)
+        {
+            return Kernel.Results.Success<IReadOnlyList<string>?>(value: null);
+        }
+
+        // why: a String kind always has a string
+        return list.ValueKind == JsonValueKind.Array && list.EnumerateArray().All(static w => w.ValueKind == JsonValueKind.String)
+            ? Kernel.Results.Success<IReadOnlyList<string>?>([.. list.EnumerateArray().Select(static w => w.GetString()!)])
+            : ContextErrors.McpArgumentsInvalid.With($"{BindingSave} needs 'workflows', a list of workflow slugs such as [\"bug-to-pr\"]");
+    }
+
     private static BoardColumnSkill? ReadColumnSkill(JsonElement item)
     {
         if (item.ValueKind != JsonValueKind.Object
-            || item.EnumerateObject().Any(static p => p.Name is not ("skill" or "input" or "output") || p.Value.ValueKind != JsonValueKind.String)
+            || item.EnumerateObject().Any(static p => p.Name is not ("skill" or "input" or "output" or "args") || p.Value.ValueKind != JsonValueKind.String)
             || !item.TryGetProperty("skill", out var name))
         {
             return null;
@@ -86,8 +106,10 @@ internal static partial class BoardTools
         }
 
         // why: a String kind always has a string
-        return new BoardColumnSkill(name.GetString()!, input) { Output = item.TryGetProperty("output", out var output) ? output.GetString() : null };
+        return new BoardColumnSkill(name.GetString()!, input) { Output = Text(item, "output"), Args = Text(item, "args") };
     }
+
+    private static string? Text(JsonElement item, string name) => item.TryGetProperty(name, out var value) ? value.GetString() : null;
 
     private static bool Named(ColumnSkillInput value, string? word, ref ColumnSkillInput input)
     {

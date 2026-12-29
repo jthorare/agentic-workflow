@@ -181,6 +181,7 @@ internal sealed partial class Launcher
             return built.Error;
         }
 
+        PutBrief(request, entry, seed);
         IReadOnlyList<string> argv = [.. McpLaunchConfig.Join(built.Value, mcpArguments, parts.Warn), .. PersonsHooks(request, entry), .. card.Value.Flags];
         return (argv, session, seed);
     }
@@ -236,15 +237,6 @@ internal sealed partial class Launcher
             return [];   // nothing readable beside it to name
         }
     }
-
-    /// <summary>The launch seed: a graph node has no ledger item in views.db, so it gets the step seed alone; every other launch keeps the item seed first.</summary>
-    private static string SeedFor(LaunchRequest request, StepArgs? step, string? cardNote = null) =>
-        request.CardFile is not null || request.ByPerson ? WithCardNote(request.Opening ?? string.Empty, cardNote)
-        : request.Node is not null && step is not null ? StepSeed(step).TrimStart() : ArgvBuilder.Seed(request.Item) + StepSeed(step) + (request.Opening is { } first ? " " + first : string.Empty);
-
-    /// <summary>What an unattended launch adds to the seed: which Step it is, then the Step's brief when it has one (engine P8 F13).</summary>
-    private static string StepSeed(StepArgs? step) =>
-        step is null ? string.Empty : $" This is the {step.Ref.State} step, block {step.Ref.Block}." + (step.Brief is { Length: > 0 } brief ? " " + brief : string.Empty);
 
     /// <summary>The session id an entry in 'pre-chosen-uuid' mode is told to use, else none (an id reported later is recorded then, launcher L-9).</summary>
     // An agent Step's launch (the request has Step arguments, an instance and a run) tells the endpoint which instance and run it is; a plain session keeps the repo alone.

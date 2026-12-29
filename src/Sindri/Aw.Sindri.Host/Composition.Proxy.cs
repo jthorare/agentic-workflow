@@ -8,6 +8,7 @@ using Aw.Sindri.Host.Proxy;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Launch.Usage;
 using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Infrastructure.Telemetry;
 
 namespace Aw.Sindri.Host;
@@ -37,13 +38,13 @@ internal static partial class Composition
         }
 
         _ = services.AddSingleton(sp => new TelemetryDatabase(Path.Combine(sp.GetRequiredService<LauncherOptions>().Home, "telemetry.db"), cap))
-            .AddSingleton(static _ => new HttpMessageInvoker(new SocketsHttpHandler
+            .AddSingleton(static sp => new HttpMessageInvoker(new TokenRefusalHandler(sp.GetRequiredService<ISecretPointers>(), new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
                 UseProxy = false,
                 UseCookies = false,
                 ConnectTimeout = TimeSpan.FromSeconds(5),
-            }))
+            })))
             .AddSingleton(sp => new LlmProxyService(sp.GetRequiredService<ILaunchFiles>(), sp.GetRequiredService<TelemetryDatabase>(),
                 sp.GetRequiredService<HttpMessageInvoker>(), Reader(pointers, sp.GetRequiredService<ILaunchSecrets>(), sp.GetRequiredService<IConnectionSecrets>()),
                 sp.GetRequiredService<ILogger<LlmProxyService>>(), static events => new ProxyUsage(events)))

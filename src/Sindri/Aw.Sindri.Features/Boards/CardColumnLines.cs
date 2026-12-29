@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A column's waiting line belongs to one stay of its card in one column (issue 6782): it is dropped when that stay is over or the card is hands-off.</summary>
-internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, CardWakePorts ports, IViewReader views, CardColumnStarts? starts = null)
+internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, CardWakePorts ports, IViewReader views, CardColumnRule rule, CardColumnStarts? starts = null)
 {
     /// <summary>The source of a column's message in the card's queue.</summary>
     internal const string Source = "column";
@@ -24,8 +24,11 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     internal async ValueTask<Result<string>> Stamp(BoardCardDetail card, CancellationToken cancellationToken)
     {
         var entry = await entries.Current(card, cancellationToken).ConfigureAwait(false);
-        return entry.IsError ? entry.Error : string.Create(CultureInfo.InvariantCulture, $"column:{entry.Value.Entry}:{entry.Value.Column}");
+        return entry.IsError ? entry.Error : StampOf(entry.Value);
     }
+
+    /// <summary>The stamp of a stay.</summary>
+    internal static string StampOf(CardColumnEntry entry) => string.Create(CultureInfo.InvariantCulture, $"column:{entry.Entry}:{entry.Column}");
 
     /// <summary>Whether <paramref name="stamp"/> is of the stay <paramref name="stay"/>; any stay when none was planned.</summary>
     internal static bool SameStay(string stamp, long? stay) =>
@@ -93,6 +96,43 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
 
         // why: a line that was not carried into the agent's opening message would wait for ever behind an agent that gets messages only in its terminal
         return CardAgents.WaitsInTerminal(last, agent, ports.Files.ReportsTurnEnds(last.Id)) ? TerminalOnly : Results.Success<string?>(value: null);
+    }
+
+    /// <summary>The waiting line as it is to be typed now; null when the card moved on or the column sends nothing any more, and the line was taken back.</summary>
+    internal async ValueTask<Result<CardWake?>> Still(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    {
+        var dropped = await Dropped(card, wake, cancellationToken).ConfigureAwait(false);
+        if (dropped.IsError || dropped.Value)
+        {
+            return dropped.IsError ? dropped.Error : Results.Success<CardWake?>(value: null);
+        }
+
+        return await Current(card, wake, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The waiting line as the column's rule reads now; null when it was taken back because the rule sends nothing.</summary>
+    internal async ValueTask<Result<CardWake?>> Current(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    {
+        var now = await rule.Now(card, wake.Request, cancellationToken).ConfigureAwait(false);
+        if (now.IsError)
+        {
+            // why: only a card without an agent has no repo, so nothing types the line. It waits as it is, for a mended profile or for the start, which takes it back
+            return string.Equals(now.Error.Code, Core.SindriErrors.WakeNoRepo.Code, StringComparison.Ordinal) ? wake : now.Error;
+        }
+
+        if (now.Value.Line is not { } line)
+        {
+            var dropped = await Drop(wake, now.Value.Why, cancellationToken).ConfigureAwait(false);
+            return dropped.IsError ? dropped.Error : Results.Success<CardWake?>(value: null);
+        }
+
+        if (string.Equals(line, wake.Payload, StringComparison.Ordinal))
+        {
+            return wake;
+        }
+
+        var reworded = await ports.Wakes.Reword(wake.Request, line, cancellationToken).ConfigureAwait(false);
+        return reworded.IsError ? reworded.Error : wake with { Payload = line };
     }
 
     /// <summary>Runs <paramref name="type"/> under the card's lock, with the card as it is now, unless the line is dropped first. True when it typed.</summary>
