@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Http;
 
 namespace Aw.Sindri.Ui.Phone.Start;
 
@@ -43,7 +44,7 @@ internal static class StartWords
     // why: a start from the phone runs the agent without asking before it acts; the person must know that before the tap
     internal static string On(string computer) => "Starts on " + computer + ", without permission prompts";
 
-    internal static string Unread(Error error) => "Couldn't read what the computer can start: " + error.Message;
+    internal static string Unread(Error error) => error.LacksRoute() ? Older : "Couldn't read what the computer can start: " + error.Message;
 
     internal static string NotInstalled(string agent) => agent + " isn't installed on the computer.";
 
@@ -67,9 +68,20 @@ internal static class StartWords
     {
         "SND-AGENT-012" => "The computer no longer has that repo. Pick another one.",
         "SND-AGENT-013" => agent + " isn't ready on the computer. Sign in there, then start again.",
-        "SND-AGENT-014" => "The computer couldn't start it. Check tmux and the repo there, then try again.",
+        "SND-AGENT-014" => NotStarted(error.Message),
         "SND-AGENT-017" => "The prompt is longer than 8,000 characters. Shorten it.",
-        "SND-AUTH-002" => "Sindri on the computer doesn't let this phone start agents.",
+        _ when error.LacksRoute() => Older,
         _ => "The computer didn't start it: " + error.Message,
+    };
+
+    // why: the reason is Sindri's own sentence. A phone often gets one without the cause, because it can't be told folders of the computer
+    private static string NotStarted(string reason) => reason switch
+    {
+        _ when reason.StartsWith("the worktree was not made within", StringComparison.Ordinal) =>
+            "The computer couldn't make the worktree in 60 seconds. Try again, or turn Worktree off.",
+        _ when reason.StartsWith("the worktree could not be made", StringComparison.Ordinal) =>
+            "The computer couldn't make the worktree. Check the repo there, or turn Worktree off.",
+        _ when reason.Contains("tmux", StringComparison.Ordinal) => "The computer couldn't start it. Check tmux there, then try again.",
+        _ => "The computer couldn't start it. Look at Sindri on the computer, then try again.",
     };
 }

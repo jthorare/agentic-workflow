@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Http;
 
 namespace Aw.Sindri.Ui.Phone.Mate;
 
@@ -124,7 +125,7 @@ internal sealed partial class PhoneMateViewModel
         {
             // why: a Start drawn from a state that couldn't be read would be a guess
             (_unread, IsAsking) = (true, false);
-            Message = "Couldn't read the Mate: " + answer.Error.Message;
+            Message = answer.Error.LacksRoute() ? MateWords.Older : "Couldn't read the Mate: " + answer.Error.Message;
             Relabel();
             return;
         }

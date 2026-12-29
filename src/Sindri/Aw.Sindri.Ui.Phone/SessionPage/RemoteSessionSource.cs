@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Http;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.SessionPage;
@@ -23,8 +24,7 @@ internal sealed class RemoteSessionSource(SindriApiClient api, Func<Uri> address
             return new SessionRead(Chat(read.Value), read.Value.CanSend);
         }
 
-        // why: a phone is refused a route that the computer's Sindri doesn't list, also one it doesn't have yet
-        return read.Error.IsNotFound() || string.Equals(read.Error.Code, "SND-AUTH-002", StringComparison.Ordinal)
+        return read.Error.IsNotFound() || read.Error.LacksRoute()
             ? new SessionRead(new MateMessagesView(Conversation: null, "unknown", []), CanSend: false, SessionWords.NotOpen)
             : read.Error;
     }

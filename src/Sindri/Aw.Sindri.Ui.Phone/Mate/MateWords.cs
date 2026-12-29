@@ -14,6 +14,7 @@ internal static class MateWords
     internal const string StartToChat = "Start it to chat with it here.";
     internal const string Stale = "The Mate is left from before Sindri restarted and can't reach its tools yet. Sindri brings it back by itself; Restart does it now.";
     internal const string Slow = "This takes longer than usual.";
+    internal const string Older = "Update Sindri on the computer to use the Mate from here.";
     internal const string StillStarting = "Your computer hasn't answered yet. It may still be starting the Mate.";
     internal const string StillRestarting = "Your computer hasn't answered yet. It may still be restarting the Mate.";
     internal const string WaitingTitle = "Waiting for your computer";

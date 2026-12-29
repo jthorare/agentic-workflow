@@ -23,6 +23,7 @@ internal static partial class ChatWords
     internal const string NoOlder = "No older messages";
     internal const string NotSent = "Not sent: ";
     internal const string Nothing = "Nothing said yet.";
+    internal const string OldSindri = "Update Sindri on the computer to chat from here.";
     internal const string TryRefused = "This try was refused: ";
 
     internal const string OnlyThere = "Commands that start with / or ! only work in the terminal.";

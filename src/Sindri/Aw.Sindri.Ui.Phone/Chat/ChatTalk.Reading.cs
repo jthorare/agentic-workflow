@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Http;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Chat;
@@ -19,7 +20,7 @@ internal sealed partial class ChatTalk
 
         if (read.IsError)
         {
-            Status = "Couldn't read the chat: " + UntrustedText.Line(read.Error.Message);
+            Status = read.Error.LacksRoute() ? ChatWords.OldSindri : "Couldn't read the chat: " + UntrustedText.Line(read.Error.Message);
             IsWorking = false;   // why: nobody hears it work; a question it asked may still wait
             Keep();
             return false;

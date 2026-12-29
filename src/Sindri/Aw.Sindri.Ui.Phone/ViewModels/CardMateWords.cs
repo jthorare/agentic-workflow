@@ -85,6 +85,7 @@ internal static class CardMateWords
         "SND-WAKE-009" => ", because the card's agent is not installed or not signed in on the computer.",
         "SND-WAKE-010" => ", because the card's agent is out of usage.",
         "SND-WAKE-011" => ", because three tries on this card failed. Look at the card on the computer.",
+        "SND-AUTH-002" => ", because Sindri on the computer is too old. Update Sindri on it.",
         "SND-WAKE-012" => ", because Sindri doesn't take this phone as the owner's. Pair it again.",
         NotBuilt => ", because the Sindri on this computer can't wake a card's agent yet.",
         NoRoom => ", because the computer is short of memory or disk space.",

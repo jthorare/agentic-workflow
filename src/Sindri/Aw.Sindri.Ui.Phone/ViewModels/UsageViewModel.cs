@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Http;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -121,7 +122,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error
     private string? ReadLimits(Result<UsageLimitsView> read)
     {
-        if (read.IsError && !read.Error.IsNotFound())
+        if (read.IsError && !read.Error.IsNotFound() && !read.Error.LacksRoute())
         {
             Draw(_limits is null ? [] : UsageCards.From(_limits, Time()));
             return read.Error.Message;
