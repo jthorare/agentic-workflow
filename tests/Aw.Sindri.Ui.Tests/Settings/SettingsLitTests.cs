@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -7,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Setup;
 using Aw.Sindri.Ui.Tests.Theme;
 using Aw.Sindri.Ui.ViewModels.Settings;
 using Aw.Sindri.Ui.Views;
@@ -65,6 +67,7 @@ public sealed class SettingsLitTests
     [InlineData("reduce motion", "ReduceMotionSwitch")]
     [InlineData("text size", "TextScaleSlider")]
     [InlineData("theme", "ThemeDarkButton")]
+    [InlineData("ranked list", "HomeAsRowsSwitch")]
     public Task The_lit_settings_own_control_takes_the_focus(string words, string control) => OnSettings((window, _) =>
     {
         Search(window, words);
@@ -72,6 +75,45 @@ public sealed class SettingsLitTests
 
         Assert.Same(Named<Control>(window, control), window.FocusManager?.GetFocusedElement());
     });
+
+    [Fact]
+    public async Task A_lit_step_title_gives_its_own_step_the_focus()
+    {
+        var fixture = new SetupFixture();
+        fixture.Serve("failed");
+        var setup = await fixture.Read(Token);
+        var title = setup.Steps[^1].Title;
+
+        await OnPage(new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), static _ => { }, setup), (window, _) =>
+        {
+            Search(window, title);
+            Enter(window);
+
+            var lit = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Classes.Contains("lit"));
+            var focused = Assert.IsAssignableFrom<Visual>(window.FocusManager?.GetFocusedElement());
+            Assert.Equal(title, lit.Text);
+            Assert.Contains(focused, lit.GetVisualAncestors());
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task A_lit_heading_gives_the_focus_to_the_first_control_after_it()
+    {
+        var server = new FakeSindriApi();
+        server.SeedBoards(StandingInstructionsSamples.Board("brd_1", "Payments"));
+        var card = StandingInstructionsSamples.Card(server);
+        await card.Refresh(Token);
+
+        await OnPage(new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), static _ => { }) { StandingInstructions = card }, (window, _) =>
+        {
+            Search(window, "one board");
+            Enter(window);
+
+            Assert.Same(Named<Control>(window, "StandingBoards"), window.FocusManager?.GetFocusedElement());
+            return Task.CompletedTask;
+        });
+    }
 
     [Fact]
     public Task The_light_ends_by_itself_after_two_seconds() => OnSettings(async (window, _) =>
@@ -138,12 +180,15 @@ public sealed class SettingsLitTests
         return Task.CompletedTask;
     });
 
-    private static async Task OnSettings(Func<Window, SettingsViewModel, Task> body) =>
+    private static Task OnSettings(Func<Window, SettingsViewModel, Task> body) =>
+        OnPage(new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), static _ => { }), body);
+
+    private static async Task OnPage(SettingsViewModel page, Func<Window, SettingsViewModel, Task> body) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SettingsLitTests).Assembly)
             .Dispatch(
                 async () =>
                 {
-                    using var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), static _ => { });
+                    using var settings = page;
                     var window = new Window { Width = 1000, Height = 700, Content = new SettingsView { DataContext = settings } };
                     try
                     {
