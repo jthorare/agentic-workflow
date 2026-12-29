@@ -63,14 +63,45 @@ public sealed partial class CommandPaletteSearchTests
         Assert.Equal(["#12 Retry the upload"], Shown(shell), StringComparer.Ordinal);
     }, Token);
 
-    [Fact]
-    public Task An_issue_of_another_repository_is_not_offered() => UiThread.Run(async () =>
+    [Theory]
+    [InlineData("https://github.com/other/app/issues/1234")]
+    [InlineData("other/app#1234")]
+    public Task An_issue_of_another_repository_is_not_offered(string query) => UiThread.Run(async () =>
     {
         var shell = await Shell();
 
-        await Typed(shell, "https://github.com/other/app/issues/1234");
+        await Typed(shell, query);
 
         Assert.Empty(shell.Palette.Entries);
+    }, Token);
+
+    [Fact]
+    public Task The_issue_row_is_not_selected_while_the_agents_are_read() => UiThread.Run(async () =>
+    {
+        var shell = await Shell();
+        shell.Palette.Close();
+        _server.SessionsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        shell.Palette.Open();
+
+        await Typed(shell, "#1234");
+
+        Assert.Equal(AddIssue, Assert.Single(shell.Palette.Entries).Label);
+        Assert.Null(shell.Palette.Selected);
+
+        _server.SessionsGate.SetResult();
+        await Until(() => shell.Palette.Selected is not null);
+    }, Token);
+
+    [Fact]
+    public Task The_issue_row_is_not_selected_when_the_search_failed() => UiThread.Run(async () =>
+    {
+        _server.SearchFails = true;
+        var shell = await Shell();
+
+        await Typed(shell, "#1234");
+
+        Assert.Equal(AddIssue, Assert.Single(shell.Palette.Entries).Label);
+        Assert.Null(shell.Palette.Selected);
     }, Token);
 
     [Fact]
