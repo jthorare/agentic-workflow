@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Terminal;
@@ -68,12 +69,16 @@ internal static class WallFixtures
     /// <param name="context">What the home screen gives its tabs.</param>
     /// <param name="older">The person swiped back to older lines.</param>
     /// <param name="empty">No session is running.</param>
-    internal static PhoneWallViewModel Tab(PhoneTabContext context, bool older, bool empty = false) => new(
-        _ => Task.FromResult<Result<SessionList>>(new SessionList(
-            empty ? [] : [Session("api", "running"), Session("web", "asking"), Session("docs", "idle")], [], [], new SessionListCounts(3, 1, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+    /// <param name="unread">The list of sessions can't be read.</param>
+    internal static PhoneWallViewModel Tab(PhoneTabContext context, bool older, bool empty = false, bool unread = false) => new(
+        _ => Sessions(empty, unread),
         target => new PhoneTerminal(new CannedTerminals(older), context.Address, target),
         context.Clock,
         static (_, _) => { });
+
+    private static Task<Result<SessionList>> Sessions(bool empty, bool unread) => Task.FromResult(
+        unread ? (Result<SessionList>)SindriUiErrors.Unreachable.With("the link dropped") : new SessionList(
+            empty ? [] : [Session("api", "running"), Session("web", "asking"), Session("docs", "idle")], [], [], new SessionListCounts(3, 1, 0), Empty: null, DateTimeOffset.UnixEpoch));
 
     private static SessionRowView Session(string name, string state) => new(
         "claude-code/" + name, "claude-code", "Claude", name, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,

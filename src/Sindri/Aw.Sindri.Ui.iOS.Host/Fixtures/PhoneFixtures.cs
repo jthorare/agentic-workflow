@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
@@ -15,7 +13,7 @@ internal static partial class PhoneFixtures
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)), StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)).Concat(States()), StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
@@ -150,7 +148,7 @@ internal static partial class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool Icons = false, bool Family = false, bool Details = false);
+    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool Icons = false, bool Family = false, bool Details = false, string? Broken = null, bool Slow = false, bool Many = false, bool Unread = false);
 
     // A page over the Wall.
     private static HomeViewModel Over(PhonePage page)
@@ -176,7 +174,7 @@ internal static partial class PhoneFixtures
     {
         sample ??= new Sample();
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
-        var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies, sample.Lanes, sample.Icons) { Family = sample.Family, Details = sample.Details }), new NoToken(), TimeProvider.System);
+        var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies, sample.Lanes, sample.Icons) { Family = sample.Family, Details = sample.Details, Case = sample }), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
         var home = new HomeViewModel(_studio, Wait, Skip, show =>
@@ -205,7 +203,7 @@ internal static partial class PhoneFixtures
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
     private static IPhoneTab? SampleTab(string label, PhoneTabContext context, Sample sample) => label switch
     {
-        "Wall" => PhoneTabs.Offer(WallFixtures.Tab(context, sample.Older, sample.Empty), context),
+        "Wall" => PhoneTabs.Offer(WallFixtures.Tab(context, sample.Older, sample.Empty, sample.Unread), context),
         "Mate" => MateFixtures.Tab(sample.Mate),
         _ => null,
     };
@@ -236,7 +234,7 @@ internal static partial class PhoneFixtures
     }
 
     // Sindri's answers to the tabs, with made-up cards like the mockups'.
-    private sealed class Canned(bool empty, bool offers, string replies, string lanes, bool icons) : HttpMessageHandler
+    private sealed partial class Canned(bool empty, bool offers, string replies, string lanes, bool icons) : HttpMessageHandler
     {
         private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
@@ -246,9 +244,6 @@ internal static partial class PhoneFixtures
         private static string SessionList(string rows) => $$$"""{"sessions":[{{{rows}}}],"recentlyEnded":[],"problems":[],"counts":{"live":1,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""";
 
         private const string LimitedRow = """{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit","resetsAt":"2099-12-23T17:00:00Z","facts":[],"waitsOn":"you","since":"2026-01-01T00:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-01-01T00:00:00Z","connection":null}}""";
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(request.RequestUri?.AbsolutePath.EndsWith("/reply", StringComparison.Ordinal) == true ? HttpStatusCode.BadRequest : HttpStatusCode.OK) { Content = new StringContent(Answer(request.RequestUri?.AbsolutePath ?? string.Empty), Encoding.UTF8, "application/json") });
 
         // the first card's issue has subtasks and is one itself
         public bool Family { get; init; }
