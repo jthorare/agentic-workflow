@@ -18,10 +18,15 @@ lacks() { case "$2" in *"$3"*) echo "not ok - $1"; echo "  found: $3"; fail=1 ;;
 
 command -v python3 >/dev/null 2>&1 || { echo "not ok - python3 is needed (the stub host)"; exit 1; }
 
-WORK="$(mktemp -d)"
+WORK="$(mktemp -d)" && [ -n "$WORK" ] && [ -d "$WORK" ] || { echo "not ok - mktemp -d failed"; exit 1; }
+stranger=""
 H="$WORK/tmp/slack-fixture"
 S="$H/sindri"
-cleanup() { SLACK_FIXTURE_HOME="$H" bash "$FIXTURE" down >/dev/null 2>&1; rm -r "$WORK"; }
+cleanup() {
+  SLACK_FIXTURE_HOME="$H" bash "$FIXTURE" down >/dev/null 2>&1
+  [ -n "$stranger" ] && kill "$stranger" 2>/dev/null
+  rm -r "$WORK"
+}
 trap cleanup EXIT
 export TMPDIR="$WORK/tmp" AW_STATE_DIR="$WORK/state" AW_HEAVY="$WORK/no-heavy"
 mkdir -p "$TMPDIR" "$AW_STATE_DIR" "$WORK/bin"
@@ -36,6 +41,7 @@ done
 cat >"$WORK/bin/fake-slack-host" <<EOF
 #!/usr/bin/env bash
 echo "\$*" >>"$WORK/host-args.log"
+echo "\$\$" >"$WORK/host.pid"
 port=0; [ "\${1:-}" = --port ] && port="\$2"
 exec python3 -I -c 'import socket, sys, time
 s = socket.socket(); s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen()
@@ -144,6 +150,75 @@ check "down keeps another connection" "$(sql "$S/ledger.db" "SELECT COUNT(*) FRO
 check "down keeps other files of the home" "$(cat "$H/notes.txt")" "keep"
 bash "$FIXTURE" status >/dev/null 2>&1; check "status exits 1 after down" "$?" "1"
 bash "$FIXTURE" down >/dev/null 2>&1; check "a second down exits 0" "$?" "0"
+
+# --- an old pid file must not reach another process: the "stranger" here is a sleep this test starts itself ---
+sleep 600 &
+stranger=$!
+for record in none "Mon Jan  1 00:00:00 2001"; do
+  echo "$stranger" >"$H/fake.pid"; echo "http://127.0.0.1:1/" >"$H/fake.url"
+  rm -f "$H/fake.started"; [ "$record" = none ] || echo "$record" >"$H/fake.started"
+  bash "$FIXTURE" status >/dev/null 2>&1; check "status does not take a stranger for the host (start record: $record)" "$?" "1"
+  out="$(bash "$FIXTURE" down 2>&1)"; check "down with a stranger's pid exits 0 (start record: $record)" "$?" "0"
+  contains "down says it left the process alone (start record: $record)" "$out" "left process $stranger alone"
+  check "the stranger lives (start record: $record)" "$(pid_alive "$stranger" && echo alive || echo killed)" "alive"
+  check "the old pid file is gone (start record: $record)" "$([ -e "$H/fake.pid" ] && echo there || echo gone)" "gone"
+done
+kill "$stranger" 2>/dev/null; stranger=""
+
+# --- a sindri/ that is a link: the fixture neither writes nor removes through it ---
+L="$TMPDIR/linked"; mkdir -p "$L" "$WORK/elsewhere/secrets"
+ln -s "$WORK/elsewhere" "$L/sindri"
+echo keep >"$WORK/elsewhere/.slack-fixture-home"; echo keep >"$WORK/elsewhere/secrets/sindri-connection-slack.messages"
+starts="$(wc -l <"$WORK/host-args.log")"
+out="$(SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down 2>&1)"; check "down refuses a linked sindri/" "$?" "2"
+contains "the refusal names the link" "$out" "sindri is a link"
+check "down removes nothing through the link" "$(cat "$WORK/elsewhere/.slack-fixture-home" "$WORK/elsewhere/secrets/sindri-connection-slack.messages" 2>/dev/null)" $'keep\nkeep'
+out="$(SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" up 2>&1)"; check "up refuses a linked sindri/" "$?" "2"
+check "up writes nothing through the link" "$(cat "$WORK/elsewhere/secrets/sindri-connection-slack.messages" 2>/dev/null)" "keep"
+check "no host starts for a linked sindri/" "$(wc -l <"$WORK/host-args.log")" "$starts"
+SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down >/dev/null 2>&1
+
+# --- a link below sindri/: nothing is written or removed through it ---
+for part in secrets ledger.db ledger.db-wal ledger.db-shm .slack-fixture-home; do
+  L="$TMPDIR/linked-$part"; R="$WORK/real-$part"; mkdir -p "$L/sindri" "$R/secrets"
+  echo keep >"$R/secrets/sindri-connection-slack.messages"
+  case "$part" in
+    secrets) target="$R/secrets" ;;
+    ledger.db)
+      target="$R/ledger.db"
+      sql "$target" "$(cat "$ROOT/src/Sindri/Aw.Sindri.Infrastructure/Ledger/Migrations/0010_connections.sql")
+INSERT INTO connection (name, kind, preset, config_json, secret_pointer, status, status_reason, created_by, created_at, updated_at, last_refreshed_at)
+VALUES ('slack:messages', 'rest', NULL, '{}', 'mine', 'connected', NULL, 'slack-fixture', 'x', 'x', NULL);" ;;
+    *) target="$R/file"; echo keep >"$target" ;;
+  esac
+  ln -s "$target" "$L/sindri/$part"
+  out="$(HOME="$TMPDIR" SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down 2>&1)"; check "down refuses a linked $part" "$?" "2"
+  contains "the refusal names $part with ~ for the home folder" "$out" "~/linked-$part/sindri/$part is a link"
+  out="$(SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" up 2>&1)"; check "up refuses a linked $part" "$?" "2"
+  case "$part" in
+    secrets) check "the linked token file is as it was" "$(cat "$R/secrets/sindri-connection-slack.messages" 2>/dev/null)" "keep" ;;
+    ledger.db) check "the linked ledger keeps its row" "$(sql "$target" "SELECT secret_pointer FROM connection WHERE name = 'slack:messages';")" "mine" ;;
+    *) check "the file behind $part is as it was" "$(cat "$target" 2>/dev/null)" "keep" ;;
+  esac
+  rm -f "$L/sindri/$part"; SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down >/dev/null 2>&1
+done
+
+L="$TMPDIR/linked-tmp"; mkdir -p "$L/sindri/secrets"; echo keep >"$WORK/real-tmp"
+ln -s "$WORK/real-tmp" "$L/sindri/secrets/sindri-connection-slack.messages.tmp"
+out="$(SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" up 2>&1)"; check "up refuses a linked temporary token file" "$?" "2"
+check "the file behind it is as it was" "$(cat "$WORK/real-tmp")" "keep"
+rm -f "$L/sindri/secrets/sindri-connection-slack.messages.tmp"; SLACK_FIXTURE_HOME="$L" bash "$FIXTURE" down >/dev/null 2>&1
+
+# --- no start time from ps: up stops the host it started and says why ---
+mkdir -p "$WORK/nops"; printf '#!/usr/bin/env bash\nsleep 1\nexit 1\n' >"$WORK/nops/ps"; chmod +x "$WORK/nops/ps"
+rm -f "$WORK/host.pid"
+out="$(PATH="$WORK/nops:$PATH" bash "$FIXTURE" up 2>&1)"; check "up without a start time exits 2" "$?" "2"
+contains "it says that ps gave none" "$out" "ps gave no start time"
+hostpid="$(cat "$WORK/host.pid" 2>/dev/null)"
+for _ in 1 2 3 4 5 6 7 8 9 10; do pid_alive "$hostpid" || break; sleep 0.1; done
+check "the host it started is stopped" "$([ -n "$hostpid" ] && { pid_alive "$hostpid" && echo alive || echo gone; })" "gone"
+[ -n "$hostpid" ] && kill "$hostpid" 2>/dev/null
+check "no pid file is left" "$([ -e "$H/fake.pid" ] && echo there || echo gone)" "gone"
 
 # --- Fixture_seed_never_touches_the_keychain (and never builds) ---
 calls="$(cat "$WORK/calls.log" 2>/dev/null)"
