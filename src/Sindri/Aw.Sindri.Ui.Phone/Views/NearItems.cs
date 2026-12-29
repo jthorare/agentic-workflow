@@ -29,6 +29,7 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     private int _size;
     private bool _wanting;
     private bool _changed;
+    private bool _stale;
 
     public NearItems()
     {
@@ -52,6 +53,9 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     /// <summary>Gets or sets how many items are built at a time; the taller they are, the fewer.</summary>
     public int Step { get; set; } = 20;
 
+    /// <summary>Gets how many times the whole list was gone through.</summary>
+    internal int Passes { get; private set; }
+
     /// <summary>Gets or sets what makes two items the same one.</summary>
     internal Func<object, string> KeyOf { get; set; } = static _ => string.Empty;
 
@@ -67,6 +71,8 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     // Builds as far as the picked item and the one being read, which may be further down than what was built.
     internal void Sync()
     {
+        Passes++;
+        DropGone();
         var count = 0;
         var needed = 0;
         foreach (var item in _items ?? [])
@@ -124,6 +130,11 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
     {
         if (!ReferenceEquals(items, _items))
         {
+            if (_stale)
+            {
+                Sync();   // why: what left the old list goes before the new one is compared with what is built
+            }
+
             (_items as INotifyCollectionChanged)?.CollectionChanged -= OnItems;
             _items = items;
             (_items as INotifyCollectionChanged)?.CollectionChanged += OnItems;
@@ -140,15 +151,46 @@ internal sealed class NearItems : ItemsControl, ChatRows.IReader
         {
             // why: taken before the first of a read's changes, while the items are still laid out as the person sees them
             (_changed, _place) = (true, Top());
-            Dispatcher.UIThread.Post(Changed);
+            Dispatcher.UIThread.Post(Changed, DispatcherPriority.BeforeRender);   // why: ahead of the layout, so no frame is drawn with the old items
         }
 
-        Sync();
+        // why: a read changes the list one item at a time, and going through it after each one costs the square of its length
+        _stale = true;
+        if (_items is { Count: 0 })
+        {
+            (_size, _place) = (Step, null);   // why: all items left, so what comes next is another list, also within one read
+        }
+    }
+
+    // why: an item that left and has a new one of the same key must not stand in for it
+    private void DropGone()
+    {
+        if (!_stale)
+        {
+            return;
+        }
+
+        _stale = false;
+        var there = new HashSet<object>(_items ?? [], ReferenceEqualityComparer.Instance);
+        for (var i = _built.Count - 1; i >= 0; i--)
+        {
+            if (!there.Contains(_built[i]))
+            {
+                _built.RemoveAt(i);
+            }
+        }
     }
 
     private void Changed()
     {
         _changed = false;
+        if (_stale)
+        {
+            Sync();
+        }
+
+        // why: the first layout of new items raises a scroll that moves to the place; only the second arranges that move, else Stay moves as far again
+        UpdateLayout();
         UpdateLayout();
         Stay();
         Want();

@@ -94,7 +94,16 @@ internal sealed partial class PickList : UserControl
         }
 
         KeptTyping.Across(view, () => panes.IsWide = width >= Wide);
+        CatchUp(view);   // why: a frame can be drawn before a list's own job, with the left side still empty
         BringUp(view, panes, closed: !panes.IsWide);
+    }
+
+    private static void CatchUp(Control view)
+    {
+        foreach (var list in view.GetVisualDescendants().OfType<NearItems>())
+        {
+            list.Sync();
+        }
     }
 
     // why: the item has its place only after the next layout
