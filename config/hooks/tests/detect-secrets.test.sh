@@ -46,6 +46,7 @@ broken() {
   rc=$?; rm "$stub/$1"
   check "$1 $2: blocked (exit 2)" "$rc" "2"
   check "$1 $2: one BLOCKED line" "$(grep -c '^BLOCKED:' "$WORK/err")" "1"
+  check "$1 $2: names the hook and the tool" "$(grep -c "^BLOCKED: detect-secrets could not check the command: $1 failed\.$" "$WORK/err")" "1"
 }
 for how in 'exit 2' 'exit 127' 'kill -9 $$'; do broken grep "$how"; done
 for tool in sed cat; do for how in 'exit 1' 'kill -9 $$'; do broken "$tool" "$how"; done; done

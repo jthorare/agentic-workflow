@@ -23,15 +23,17 @@ failopen() {
 
 # A tool this hook needs that fails (stopped, killed or missing) blocks the command: only exit 2 blocks, and any other
 # code would let it run unchecked.
+# unreadable <tool>
 unreadable() {
-  echo "BLOCKED: could not read the command (a tool this hook needs failed)." >&2
+  echo "BLOCKED: detect-secrets could not check the command: $1 failed." >&2
+  echo "Suggestion: run \"$1 --version\" in your own terminal, fix PATH or the tool, then try again." >&2
   exit 2
 }
 
 # PreToolUse hook: Aggressive secret detection in bash commands
 # Exit 2 = deny, Exit 0 = allow. A deny prints its reason on stderr: Claude Code shows only stderr on exit 2 (the adapters join stdout and stderr).
 
-INPUT=$(cat) || unreadable
+INPUT=$(cat) || unreadable cat
 COMMAND=$(printf '%s\n' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || true
 # No command to check: log why when the payload itself was unreadable.
 if [ -z "$COMMAND" ]; then
@@ -41,13 +43,13 @@ fi
 
 # In the C locale \s is ASCII only. Make every other space a UTF-8 locale counted (no-break space, U+2000 and so on) a plain one.
 WIDE_SPACE=$'\xc2\xa0|\xe1\x9a\x80|\xe2\x80[\x80-\x8a\xa8\xa9\xaf]|\xe2\x81\x9f|\xe3\x80\x80'
-COMMAND=$(printf '%s\n' "$COMMAND" | sed -E "s/$WIDE_SPACE/ /g") || unreadable
+COMMAND=$(printf '%s\n' "$COMMAND" | sed -E "s/$WIDE_SPACE/ /g") || unreadable sed
 
 # found <grep options> <pattern>: true when the command matches. A grep that fails blocks the command.
 found() {
   local rc=0
   printf '%s\n' "$COMMAND" | grep "$@" > /dev/null || rc=$?
-  [ "$rc" -le 1 ] || unreadable
+  [ "$rc" -le 1 ] || unreadable grep
   return "$rc"
 }
 

@@ -20,8 +20,10 @@ failopen() {
 
 # A tool this hook needs that fails (stopped, killed or missing) blocks the command: only exit 2 blocks, and any other
 # code would let it run unchecked.
+# unreadable <tool>
 unreadable() {
-  echo "BLOCKED: could not read the command (a tool this hook needs failed)." >&2
+  echo "BLOCKED: block-worktree-add could not check the command: $1 failed." >&2
+  echo "Suggestion: run \"$1 --version\" in your own terminal, fix PATH or the tool, then try again." >&2
   exit 2
 }
 
@@ -41,7 +43,7 @@ unreadable() {
 # Codex, Cursor and Antigravity have no EnterWorktree tool and no Agent isolation: they reach this hook through their
 # shell-command adapters only (config/hooks/adapters/), so only the Bash path applies to them.
 
-INPUT=$(cat) || unreadable
+INPUT=$(cat) || unreadable cat
 META=$(printf '%s\n' "$INPUT" | jq -r '[.tool_name // "", .cwd // "", .tool_input.isolation // "", .tool_input.path // ""] | map(tostring) | join("\u001f")' 2>/dev/null) || META=""
 # Fields split on the unit separator (0x1f): a tab is IFS whitespace, and read would merge two empty fields.
 IFS=$'\037' read -r TOOL PAYLOAD_CWD ISOLATION ENTER_PATH <<<"$META" || true
@@ -57,11 +59,21 @@ if [ -n "$PAYLOAD_CWD" ] && [ -d "$PAYLOAD_CWD" ]; then BASE_DIR="$PAYLOAD_CWD";
 
 SINDRI_ROOTS=""
 SINDRI_ROOTS_READ=0
+sindri_profile() {
+  printf '%s' "${AW_SINDRI_PROFILE:-${AW_SINDRI_HOME:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/sindri-app}/profile/profile.yaml}"
+}
+
+# The command was read, the profile was not.
+unreadable_profile() {
+  echo "BLOCKED: block-worktree-add could not check the command: awk failed to read the Sindri profile $(sindri_profile)." >&2
+  echo "Suggestion: check that the file is readable and that \"awk --version\" runs in your own terminal, then try again." >&2
+  exit 2
+}
+
 # Prints the profiled repo roots, one per line, each as written and (when it exists) with symlinks resolved.
 sindri_roots() {
-  local profile home root real raw
-  home="${AW_SINDRI_HOME:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/sindri-app}"
-  profile="${AW_SINDRI_PROFILE:-$home/profile/profile.yaml}"
+  local profile root real raw
+  profile="$(sindri_profile)"
   [ -f "$profile" ] || return 0
   # Top-level `repos:` only (sandbox.repos, launch.repos and projects[].repos are other keys): block list items, as
   # `sindri repo add` writes them, or flow-mapping items (`- { name: x, path: /p }`).
@@ -94,7 +106,7 @@ sindri_roots() {
         next
       }
       if (keycol != "" && match(line, /^ *path:/) && RLENGTH - 5 == keycol) { v = substr(line, RLENGTH + 1); emit(v) }
-    }' "$profile" 2>/dev/null) || return 1
+    }' "$profile") || return 1
   while IFS= read -r root; do
     [ -n "$root" ] || continue
     case "$root" in "~") root="$HOME" ;; "~/"*) root="$HOME/${root#\~/}" ;; esac
@@ -108,7 +120,7 @@ sindri_roots() {
 profiled() {
   local dir="$1" root
   [ "${AW_SINDRI_DISABLE:-0}" = "1" ] && return 1
-  if [ "$SINDRI_ROOTS_READ" = 0 ]; then SINDRI_ROOTS="$(sindri_roots)" || unreadable; SINDRI_ROOTS_READ=1; fi
+  if [ "$SINDRI_ROOTS_READ" = 0 ]; then SINDRI_ROOTS="$(sindri_roots)" || unreadable_profile; SINDRI_ROOTS_READ=1; fi
   [ -n "$SINDRI_ROOTS" ] || return 1
   while IFS= read -r root; do
     [ -n "$root" ] || continue
@@ -210,7 +222,7 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
   print out
   if (pend != "") { hd = pend; st = "h" }
 }
-END { if (acc != "") print acc }') || unreadable
+END { if (acc != "") print acc }') || unreadable awk
 
 TARGETS=$(printf '%s\n' "$FLAT" | LC_ALL=C awk '
 BEGIN { cur_dir = "." }
@@ -285,7 +297,7 @@ function join_path(base, next_p) {
       print "git\t" dir
     }
   }
-}') || unreadable
+}') || unreadable awk
 
 [ -n "$TARGETS" ] || exit 0
 

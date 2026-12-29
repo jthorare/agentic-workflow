@@ -403,7 +403,17 @@ for how in 'exit 1' 'exit 127' 'kill -9 $$'; do
     rc=$?; rm "$WORK/stub/$tool"
     check "$tool $how: blocked" "$rc" "2"
     check "$tool $how: one BLOCKED line" "$(grep -c '^BLOCKED:' "$WORK/err")" "1"
+    check "$tool $how: names the hook and the tool" "$(grep -c "^BLOCKED: block-worktree-add could not check the command: $tool failed\.$" "$WORK/err")" "1"
   done
 done
+
+# The command is read but the Sindri profile is not: the line names the profile, and awk's own error stays on stderr.
+printf 'repos:\n  - path: %s\n' "$MANAGED" > "$WORK/locked.yaml"; chmod 000 "$WORK/locked.yaml"
+printf '%s' "$(jq -nc --arg c 'git worktree add ../wt' --arg d "$MANAGED" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}')" \
+  | AW_SINDRI_PROFILE="$WORK/locked.yaml" bash "$HOOK" > "$WORK/out" 2> "$WORK/err"
+check "unreadable profile: blocked" "$?" "2"
+check "unreadable profile: names it" "$(grep -c "^BLOCKED:.*Sindri profile $WORK/locked.yaml\.$" "$WORK/err")" "1"
+check "unreadable profile: awk's error is shown" "$([ "$(grep -vc '^BLOCKED:\|^Suggestion:' "$WORK/err")" -gt 0 ] && echo yes || echo no)" "yes"
+chmod 600 "$WORK/locked.yaml"
 
 exit "$fail"

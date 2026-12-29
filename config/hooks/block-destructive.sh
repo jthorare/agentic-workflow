@@ -23,15 +23,17 @@ failopen() {
 
 # A tool this hook needs that fails (stopped, killed or missing) blocks the command: only exit 2 blocks, and any other
 # code would let it run unchecked.
+# unreadable <tool>
 unreadable() {
-  echo "BLOCKED: could not read the command (a tool this hook needs failed)." >&2
+  echo "BLOCKED: block-destructive could not check the command: $1 failed." >&2
+  echo "Suggestion: run \"$1 --version\" in your own terminal, fix PATH or the tool, then try again." >&2
   exit 2
 }
 
 # PreToolUse hook: Block destructive commands
 # Reads tool input JSON from stdin. Exit 2 = deny, Exit 0 = allow.
 
-INPUT=$(cat) || unreadable
+INPUT=$(cat) || unreadable cat
 COMMAND=$(printf '%s\n' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || true
 # No command to check: log why when the payload itself was unreadable.
 if [ -z "$COMMAND" ]; then
@@ -44,7 +46,7 @@ fi
 # heredoc whose end never comes, which hides every line after it.
 WIDE_SPACE=$'\xc2\xa0|\xe1\x9a\x80|\xe2\x80[\x80-\x8a\xa8\xa9\xaf]|\xe2\x81\x9f|\xe3\x80\x80'
 plain_spaces() { printf '%s\n' "$1" | sed -E "s/$WIDE_SPACE/ /g"; }
-SPACED=$(plain_spaces "$COMMAND") || unreadable
+SPACED=$(plain_spaces "$COMMAND") || unreadable sed
 
 # pick <grep options> <pattern>: the lines of stdin that match, none when none does. Fails when grep itself fails.
 pick() {
@@ -120,25 +122,26 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
 }
 
 SHELL_STRING='(^|[^[:alnum:]_])(ba|z|da|k)?sh[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*-[a-zA-Z]*c\b|(^|[^[:alnum:]_])eval\b'
-FOUND=$(printf '%s\n' "$SPACED" | pick -E "$SHELL_STRING") || unreadable
+FOUND=$(printf '%s\n' "$SPACED" | pick -E "$SHELL_STRING") || unreadable grep
 if [ -n "$FOUND" ]; then
   SANITIZED="$SPACED"
 else
-  SANITIZED=$(read_command 1) || unreadable
+  SANITIZED=$(read_command 1) || unreadable awk
   # Inside `"$(...)"`, `${...}`, backticks, `((` and `$'...'` this reader can take a # for a comment that the shell does
   # not. There the command is also judged with its comments kept, so dropping one never lets a command through.
   case "$COMMAND" in
     *'$('* | *'${'* | *"\$'"* | *'`'* | *'(('*)
-      KEPT=$(read_command 0) || unreadable
+      KEPT=$(read_command 0) || unreadable awk
       SANITIZED+=$'\n'"$KEPT" ;;
   esac
-  SANITIZED=$(plain_spaces "$SANITIZED") || unreadable
+  SANITIZED=$(plain_spaces "$SANITIZED") || unreadable sed
 fi
 
 # One pass per pattern over all the simple commands at once: a grep per command and pattern took over 60 s on a few
 # thousand of them. Each rule keeps the lines that match every one of its patterns.
-SEGMENTS=$(printf '%s\n' "$SANITIZED" | sed -E $'s/&&|\\|\\||;|\\|/\\\n/g' |
-  pick -E '\brm\b|\bgit\s+(reset|push|checkout|restore|clean)\b') || unreadable
+SPLIT=$(printf '%s\n' "$SANITIZED" | sed -E $'s/&&|\\|\\||;|\\|/\\\n/g') || unreadable sed
+SEGMENTS=$(printf '%s\n' "$SPLIT" |
+  pick -E '\brm\b|\bgit\s+(reset|push|checkout|restore|clean)\b') || unreadable grep
 [ -n "$SEGMENTS" ] || exit 0
 segments() { printf '%s\n' "$SEGMENTS"; }
 
@@ -153,33 +156,33 @@ deny() {
 # rm with recursive and force flags in any combination
 # Catches: rm -rf, rm -r -f, rm -r --force, rm --recursive -f, rm -rfd, etc.
 HITS=$(segments | pick -E '\brm\b' | pick -E '(\s-[a-zA-Z]*r|\s--recursive)' |
-  pick -E '(\s-[a-zA-Z]*f|\s--force)') || unreadable
+  pick -E '(\s-[a-zA-Z]*f|\s--force)') || unreadable grep
 deny "$HITS" "rm -rf is destructive and irreversible." "Use 'trash' or 'mv' to a backup location instead."
 
 # git reset --hard
-HITS=$(segments | pick -E '\bgit\s+reset\s+--hard\b') || unreadable
+HITS=$(segments | pick -E '\bgit\s+reset\s+--hard\b') || unreadable grep
 deny "$HITS" "git reset --hard discards all uncommitted changes." \
   "Use 'git stash' to save changes, or 'git reset --soft' to unstage."
 
 # git push --force (but NOT --force-with-lease)
 # Match --force followed by whitespace or end-of-string to avoid matching --force-with-lease
 HITS=$(segments | pick -E '\bgit\s+push\s+.*--force(\s|$)' |
-  pick -vE '\bgit\s+push\s+.*--force-with-lease\b') || unreadable
+  pick -vE '\bgit\s+push\s+.*--force-with-lease\b') || unreadable grep
 deny "$HITS" "git push --force can overwrite remote history." \
   "Use 'git push --force-with-lease' for safer force pushes, or create a PR."
 
 # git checkout . (anchored to end of command to avoid false positive on .gitignore etc.)
-HITS=$(segments | pick -E '\bgit\s+checkout\s+(--\s+)?\.\s*$') || unreadable
+HITS=$(segments | pick -E '\bgit\s+checkout\s+(--\s+)?\.\s*$') || unreadable grep
 deny "$HITS" "git checkout . discards all unstaged changes." \
   "Use 'git stash' to save changes, or checkout specific files."
 
 # git restore . (modern equivalent of git checkout -- .)
-HITS=$(segments | pick -E '\bgit\s+restore\s+(--\s+)?\.\s*$') || unreadable
+HITS=$(segments | pick -E '\bgit\s+restore\s+(--\s+)?\.\s*$') || unreadable grep
 deny "$HITS" "git restore . discards all unstaged changes." \
   "Use 'git stash' to save changes, or restore specific files."
 
 # git clean -f (any flag combo containing f, or --force long form)
-HITS=$(segments | pick -E '\bgit\s+clean\b' | pick -E '(\s-[a-zA-Z]*f|\s--force)') || unreadable
+HITS=$(segments | pick -E '\bgit\s+clean\b' | pick -E '(\s-[a-zA-Z]*f|\s--force)') || unreadable grep
 deny "$HITS" "git clean -f permanently deletes untracked files." \
   "Use 'git clean -n' (dry run) first to preview what would be deleted."
 
