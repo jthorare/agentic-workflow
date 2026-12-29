@@ -71,10 +71,9 @@ internal static class SessionScenarios
     public static async Task<string> Body(GoldenHost host, string slug, string scenario, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var (sessions, ended, problems) = Snapshot(scenario);
         if (scenario != "not-read-yet")
         {
-            host.App.Services.GetRequiredService<ISessionSnapshot>().Publish(new SessionSnapshot(sessions, ended, problems, SessionData.T0.AddMinutes(5)) { History = History() });
+            Publish(host, scenario);
         }
 
         var human = Human(host.Token.Value);
@@ -110,6 +109,12 @@ internal static class SessionScenarios
             _ => ("/sindri/sessions", human),
         };
         return (await host.Http.Ask(Get(path, [.. headers]))).Body;
+    }
+
+    private static void Publish(GoldenHost host, string scenario)
+    {
+        var (sessions, ended, problems) = Snapshot(scenario);
+        host.App.Services.GetRequiredService<ISessionSnapshot>().Publish(new SessionSnapshot(sessions, ended, problems, SessionData.T0.AddMinutes(5)) { History = History() });
     }
 
     // Claude went idle, then asked for approval, then was approved: pins the entry shape and its oldest-first order for U11a's sheet.
