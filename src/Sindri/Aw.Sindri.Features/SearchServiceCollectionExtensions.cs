@@ -1,4 +1,5 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.Search;
 using Microsoft.Extensions.DependencyInjection;
 

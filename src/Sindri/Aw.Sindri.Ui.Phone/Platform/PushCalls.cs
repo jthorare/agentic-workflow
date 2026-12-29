@@ -3,9 +3,9 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using Aw.Kernel.Json;
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Http;
 
-namespace Aw.Sindri.Ui.Phone.Http;
+namespace Aw.Sindri.Ui.Phone.Platform;
 
 /// <summary>Gives a paired computer this phone's address for notifications, or takes it back. Nothing here logs or repeats the address.</summary>
 internal static class PushCalls

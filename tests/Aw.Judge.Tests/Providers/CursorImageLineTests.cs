@@ -1,5 +1,4 @@
 using Aw.Judge.Core.Images;
-using Aw.Judge.Core.Providers;
 using Aw.Judge.Infrastructure.Providers;
 using Aw.Judge.Testing;
 using Aw.Judge.Tests.Questions;
