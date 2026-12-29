@@ -124,6 +124,23 @@ public sealed class MateTabTests
         Assert.Equal((false, false), (tab.Chat.IsWorking, tab.Chat.IsAsking));
     });
 
+    [Theory]
+    [InlineData("working")]
+    [InlineData("asking")]
+    public Task A_failed_read_takes_back_that_the_Mate_works_and_keeps_that_it_asks(string state) => OnUi(async () =>
+    {
+        _chatState = state;
+        using var tab = await Open();
+        await tab.OpenTerminal.Run();
+        _unanswered = new();
+        _unanswered.SetResult(new ErrorDefinition("SND-UI-002", ErrorKind.Unavailable, "no").With("the reason"));
+
+        // back to the chat reads at once
+        await tab.Back.Run();
+
+        Assert.Equal((false, string.Equals(state, "asking", StringComparison.Ordinal)), (tab.Chat.IsWorking, tab.Chat.IsAsking));
+    });
+
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MateTabTests).Assembly).Dispatch(
         async () =>
         {

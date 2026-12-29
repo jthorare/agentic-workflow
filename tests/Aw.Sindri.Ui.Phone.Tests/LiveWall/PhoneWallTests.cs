@@ -63,6 +63,7 @@ public sealed partial class PhoneWallTests
         wall.Show();
         await wall.Refresh(Cancel);
 
+        wall.LinkLost();
         wall.Keep(picture: true);
         wall.Hide();
         wall.Show();
