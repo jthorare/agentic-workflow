@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
@@ -10,21 +8,23 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 /// <summary>Every screen of the app with made-up data, by the name of its mockup. Debug builds show one with AW_PHONE_FIXTURE=name; the screen tests draw all of them.</summary>
-internal static class PhoneFixtures
+internal static partial class PhoneFixtures
 {
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)), StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)).Concat(States()), StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
             new ComputerRow("devbox", "dev@192.168.1.20 · last connected yesterday", PhoneTone.Neutral, Nothing()),
             new ComputerRow("work laptop", "dev@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing())),
         ["1b-computers-empty"] = () => List(),
+        ["1c-computers-tap-note"] = () => TapNoted((ComputersViewModel)Make("1-computers")),
         ["2-add-computer"] = () => Form(FormMode.Add, "studio-mac.local"),
         ["2r-add-computer-pasted"] = () => Form(FormMode.Add, "ssh dev@studio-mac.local -p 2222"),
         ["2c-edit-computer"] = () => Form(FormMode.Edit, "studio-mac.local"),
+        ["2t-edit-computer-tapped"] = static () => Tapped(Form(FormMode.Edit, "studio-mac.local")),
         ["2b-use-a-key"] = () => new KeyLineViewModel(
             _studio, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBQx7k= sindri-phone:studio", new NoClipboard(), Wait, Skip),
         ["3-fingerprint"] = () => new FingerprintViewModel(_studio, _first, Wait, Wait),
@@ -38,9 +38,14 @@ internal static class PhoneFixtures
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["6b-boards-left-behind"] = () => PhoneCardFixtures.LeftBehind(Home(LinkState.Connected(7415))),
+        ["6c-boards-icons"] = () => Home(LinkState.Connected(7415), sample: new Sample(Icons: true)),
+        ["6d-boards-family"] = () => Home(LinkState.Connected(7415), sample: new Sample(Family: true)),
+        ["6e-boards-details"] = () => Home(LinkState.Connected(7415), sample: new Sample(Details: true, Replies: PhoneCardFixtures.Terminal)),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
+        ["7f-needs-you-unread"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Unread: true)),
         ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)),
         ["7d-needs-you-refused"] = () => PhoneQuestionFixtures.Refused(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)), "That question has changed. Read it again, then answer."),
+        ["7h-needs-you-not-read-again"] = () => NotReadAgain(Home(LinkState.Connected(7415), "Needs You")),
         ["7e-needs-you-changed"] = () => PhoneQuestionFixtures.Changed(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true))),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),
@@ -79,7 +84,9 @@ internal static class PhoneFixtures
         ["5.14-remote-off"] = () => Failure(LinkFailure.RemoteOff),
         ["5.15-other"] = () => Failure(LinkFailure.Other),
         ["5.16-still-starting"] = () => Failure(LinkFailure.SindriStarting),
+        ["5.17-port-closed"] = () => Failure(LinkFailure.PortClosed),
         ["11-remove"] = () => Remove(problem: null),
+        ["11f-remove-tapped"] = static () => Tapped(Remove(problem: null)),
         ["11b-remove-failed"] = () => Remove(KeyRemovalText.WhyNot(_studio, LinkState.Failed(LinkFailure.Other, "removing the key failed: can't read /Users/dev/.ssh/authorized_keys"))),
         ["11c-remove-key-elsewhere"] = () => Remove(PhoneLabels.KeysElsewhere(_studio, [new KeyLeft("dev", "studio-mac.local", "fedcba9876543210fedcba9876543210")]), elsewhere: true),
         ["11d-other-install-key-off"] = () => Told(KeyRemovalText.OffOther(_studio)),
@@ -88,6 +95,8 @@ internal static class PhoneFixtures
         ["L1b-locked-passcode-only"] = () => new LockViewModel(IAppLock.Passcode, asks: true, static _ => Task.CompletedTask),
         ["L2-cover"] = () => new LockViewModel("Touch ID", asks: false, static _ => Task.CompletedTask),
         ["L3-lock-settings"] = () => new LockSettingsViewModel(on: true, TimeSpan.FromMinutes(5), static (_, _) => Task.FromResult<string?>(null), Skip),
+        ["L4-notifications"] = static () => Notices(refused: false),
+        ["L4b-notifications-refused"] = static () => Notices(refused: true),
     };
 
     internal static IEnumerable<string> Names => _all.Keys;
@@ -106,7 +115,7 @@ internal static class PhoneFixtures
 
     private static ComputersViewModel List(params ComputerRow[] rows)
     {
-        var list = new ComputersViewModel(Skip, Skip, Skip, Skip);
+        var list = new ComputersViewModel(Skip, Skip, Skip, Skip, Wait);
         list.Show(rows, "After 5 minutes", setAside: null);
         return list;
     }
@@ -143,7 +152,7 @@ internal static class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up");
+    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool Icons = false, bool Family = false, bool Details = false, string? Broken = null, bool Slow = false, bool Many = false, bool Unread = false, bool WallUnread = false);
 
     // A page over the Wall.
     private static HomeViewModel Over(PhonePage page)
@@ -169,9 +178,9 @@ internal static class PhoneFixtures
     {
         sample ??= new Sample();
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
-        var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies, sample.Lanes)), new NoToken(), TimeProvider.System);
+        var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies, sample.Lanes, sample.Icons) { Family = sample.Family, Details = sample.Details, Case = sample }), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
-        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
+        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, sample.Details ? new StillClock() : TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
         var home = new HomeViewModel(_studio, Wait, Skip, show =>
         {
             shows?.Invoke(show);
@@ -198,7 +207,7 @@ internal static class PhoneFixtures
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
     private static IPhoneTab? SampleTab(string label, PhoneTabContext context, Sample sample) => label switch
     {
-        "Wall" => PhoneTabs.Offer(WallFixtures.Tab(context, sample.Older, sample.Empty), context),
+        "Wall" => PhoneTabs.Offer(WallFixtures.Tab(context, sample.Older, sample.Empty, sample.WallUnread), context),
         "Mate" => MateFixtures.Tab(sample.Mate),
         _ => null,
     };
@@ -227,64 +236,6 @@ internal static class PhoneFixtures
 
         public ValueTask<string?> Read(CancellationToken cancellationToken) => new("made-up");
     }
-
-    // Sindri's answers to the tabs, with made-up cards like the mockups'.
-    private sealed class Canned(bool empty, bool offers, string replies, string lanes) : HttpMessageHandler
-    {
-        private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
-        private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
-
-        private const string LimitedRow = """{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit, resets Dec 23 17:00 UTC","facts":[],"waitsOn":"you","since":"2026-01-01T00:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-01-01T00:00:00Z","connection":null}}""";
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(request.RequestUri?.AbsolutePath.EndsWith("/reply", StringComparison.Ordinal) == true ? HttpStatusCode.BadRequest : HttpStatusCode.OK) { Content = new StringContent(Answer(request.RequestUri?.AbsolutePath ?? string.Empty), Encoding.UTF8, "application/json") });
-
-        private string Answer(string path) => (empty, path) switch
-        {
-            (true, "/sindri/boards/brd_1") => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[],"prOnly":[],"leftBehind":0}}""",
-            (true, "/sindri/needs-you") => $$$"""{"rows":[],"empty":null,"asOf":{{{AsOf}}}}""",
-            (true, "/sindri/decisions") => $$$"""{"decisions":[],"empty":null,"asOf":{{{AsOf}}}}""",
-            (true, "/sindri/usage-limits") => """{"providers":[{"provider":"codex","state":"missing","observedAt":null,"windows":[]}]}""",
-            (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"{{{lanes}}}","lastGoodRead":null,"reason":"{{{(string.Equals(lanes, "not-set-up", StringComparison.Ordinal) ? "aw-meta has no team on this box" : "not read yet since Sindri started")}}}"}]}""",
-            (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
-            (_, "/sindri/agents/wake/cancel") => PhoneCardFixtures.Cancelled,
-            (_, "/sindri/agents/wake") => PhoneSeatFixtures.Woke,
-            _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
-            (_, "/sindri/needs-you") when offers => PhoneQuestionFixtures.Offers(AsOf),
-            _ => Body(path),
-        };
-
-        private static string Card(string id, string title, string key, string pr, string ci) =>
-            $$$"""{"card":{"id":"{{{id}}}","column":"In Progress","title":"{{{title}}}","issueKey":"{{{key}}}","version":1},{{{PhoneCardFixtures.RunOf(id)}}}"pr":{"pr":"{{{pr}}}","title":"x","author":null,"url":null,"draft":false,"review":null,"ci":"{{{ci}}}","radar":{{{(string.Equals(id, "card_1", StringComparison.Ordinal) ? "\"ready_merge\"" : "null")}}},"conflict":null,"updatedAt":"2026-01-01T00:00:00Z"}}""";
-
-        private static string Body(string path) => path switch
-        {
-            "/sindri/usage-limits" => PhoneCardFixtures.Limits(TimeProvider.System.GetUtcNow()),
-            "/sindri/boards" => $$$"""{"boards":[{{{Row}}}]}""",
-            "/sindri/boards/brd_1" => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{Card("card_1", "Retry the order export when the bucket is slow", "AW-412", "acme/shop#88", "pass")}}},{{{Card("card_2", "Dark mode for the settings page", "AW-398", "acme/shop#85", "fail")}}},{{{PhoneCardFixtures.LongCard}}},{{{PhoneCardFixtures.LongestTitle}}}],"prOnly":[],"leftBehind":1}}""",
-            "/sindri/home" => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":1,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{LimitedRow}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"ok","lastGoodRead":"2026-01-01T00:00:00Z"}]}""",
-            "/sindri/needs-you" => $$$"""{"rows":[{"id":"decision:DEC-1","kind":"decision","label":"decision","subject":{"kind":"decision","id":"DEC-1"},"item":null,"title":"Approve push to main?","reason":"asked by a session in acme/shop","repo":"shop","urgency":"pulse","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":"Decide","actions":["Decide"],"cli":"x","highRisk":true}],"empty":null,"asOf":{{{AsOf}}}}""",
-            "/sindri/decisions" => $$$"""{"decisions":[{"id":"DEC-1","kind":"accept-request","class":"decision","label":"decision","item":null,"itemVersion":0,"repo":"shop","question":"The fix is committed and the checks pass. Push it?","options":[{"id":"accept","label":"Approve","rejectLike":false,"cli":"x"},{"id":"decline","label":"Decline","rejectLike":true,"cli":"y"}],"recommended":"accept","state":"pending","filedBy":"session:cli","filedAt":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"actions":["Decide"],"cli":"x"}],"empty":null,"asOf":{{{AsOf}}}}""",
-            _ => "{}",
-        };
-    }
-
-    private static RemoveComputerViewModel Remove(string? problem, bool elsewhere = false)
-    {
-        var told = problem is null || elsewhere ? problem : PhoneLabels.KeyNotConfirmed(_studio, problem);
-        var view = new RemoveComputerViewModel(_studio, hasKey: true, _ => Task.FromResult(told), static () => Task.FromResult<string?>(null), Wait);
-        if (told is not null)
-        {
-            view.Remove.Execute(parameter: null);
-        }
-
-        return view;
-    }
-
-    private static FailureViewModel Told(FailureCard card) => new("studio-mac", card, static _ => Task.CompletedTask, Skip);
-
-    private static FailureViewModel Failure(LinkFailure failure, bool asksForLocalNetwork = false, PasswordTrace sent = PasswordTrace.None) =>
-        new("studio-mac", FailureText.For(failure, _studio, detail: null, asksForLocalNetwork, sent), static _ => Task.CompletedTask, Skip);
 
     private sealed class NoClipboard : IClipboard
     {

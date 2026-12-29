@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Agents.Page;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Ui.Tests.Agents.NewAgent;
 
 /// <summary>The New agent form in the shell (agents spec §15.4, §15.6; #3384): N opens it with the profile's repos and the last start, Esc keeps the text, and a 2xx selects the new row and asks for its pane.</summary>
 [Lane(TestLane.Unit)]
-public sealed class NewAgentShellTests
+public sealed partial class NewAgentShellTests
 {
     private readonly InMemoryEndpointRecords _records = new();
     private readonly FakeSindriApi _server = new() { NeedsYouView = RouteAnswer.Api("needs-you", "empty"), SetupAnswer = RouteAnswer.SpecShaped("setup", "extra-priority-mix") };
@@ -107,6 +108,44 @@ public sealed class NewAgentShellTests
         await shell.Agents.Refresh(url, Token);
 
         Assert.Equal(($"claude-code/sindri-{act}", "claude-code/cccccccc-0000-4000-8000-000000000009"), (before, shell.Agents.SelectedKey));
+    }, Token);
+
+    [Fact]
+    public Task Opening_the_form_reads_the_boards_and_sessions_and_one_press_opens_the_running_sessions_sheet_6113() => UiThread.Run(async () =>
+    {
+        var shell = await OnAgents();
+        var running = shell.Agents.Groups.SelectMany(g => g.Rows).First();
+        _server.SeedBoards(new ComposedBoardView(
+            new BoardRowView("repo:o:sindri", "sindri", [], Repo: "o/sindri"),
+            [new BoardCardView(new BoardCardRowView("c1", "In Progress", "one", IssueKey: "ABC-7"), Sessions: [running.Row.Id])],
+            [],
+            LeftBehind: 0));
+
+        await shell.OpenNewAgent(Token);
+        shell.NewAgent.Prompt = "take ABC-7";
+        await ShellWait.Until(shell, () => shell.NewAgent.Similar.HasRows, Token);
+        shell.NewAgent.GoToSession(Assert.Single(shell.NewAgent.Similar.Rows).Ref);
+
+        Assert.Equal((false, new DeepLink(DeepLinkKind.Session, running.Ref)), (shell.NewAgent.IsOpen, shell.SheetLink));
+    }, Token);
+
+    [Fact]
+    public Task A_failed_setup_read_still_reads_the_running_sessions_6113() => UiThread.Run(async () =>
+    {
+        var shell = await OnAgents();
+        var running = shell.Agents.Groups.SelectMany(g => g.Rows).First();
+        _server.SeedBoards(new ComposedBoardView(
+            new BoardRowView("repo:o:sindri", "sindri", [], Repo: "o/sindri"),
+            [new BoardCardView(new BoardCardRowView("c1", "In Progress", "one", IssueKey: "ABC-7"), Sessions: [running.Row.Id])],
+            [],
+            LeftBehind: 0));
+        _server.SetupAnswer = RouteAnswer.Problem(System.Net.HttpStatusCode.InternalServerError, "SND-SETUP-001", "the setup read failed");
+        shell.NewAgent.Prompt = "take ABC-7";
+
+        await shell.OpenNewAgent(Token);
+        await ShellWait.Until(shell, () => shell.NewAgent.Similar.HasRows, Token);
+
+        Assert.Equal(running.Ref, Assert.Single(shell.NewAgent.Similar.Rows).Ref);
     }, Token);
 
     // The first row becomes the started session: its address, id and tmux session name.

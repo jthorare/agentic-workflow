@@ -20,6 +20,7 @@ internal sealed partial class PickList : UserControl
     public PickList()
     {
         InitializeComponent();
+        (RowList.KeyOf, RowList.IsPicked) = (static r => ((ListRow)r).Id, static r => ((ListRow)r).IsOn);
     }
 
     /// <summary>Tells a tab's list how wide its view is, and picks the item a person works in, so that opening the phone shows that one.</summary>
@@ -93,13 +94,29 @@ internal sealed partial class PickList : UserControl
         }
 
         KeptTyping.Across(view, () => panes.IsWide = width >= Wide);
+        CatchUp(view);   // why: a frame can be drawn before a list's own job, with the left side still empty
         BringUp(view, panes, closed: !panes.IsWide);
+    }
+
+    private static void CatchUp(Control view)
+    {
+        foreach (var list in view.GetVisualDescendants().OfType<NearItems>())
+        {
+            list.Sync();
+        }
     }
 
     // why: the item has its place only after the next layout
     private static void BringUp(Control view, ListDetail? panes, bool closed) => Dispatcher.UIThread.Post(
         () =>
         {
+            // why: an item picked from elsewhere may not be built yet
+            foreach (var list in view.GetVisualDescendants().OfType<NearItems>())
+            {
+                list.Sync();
+                list.UpdateLayout();
+            }
+
             if (panes is not null && Place(view, panes) is { } place)
             {
                 Bring(view, place, closed);

@@ -41,7 +41,7 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
     }
 
     /// <summary>The fields in Tab order.</summary>
-    internal static IReadOnlyList<NewAgentField> FocusOrder { get; } = [NewAgentField.Prompt, NewAgentField.Repo, NewAgentField.Agent, NewAgentField.Worktree, NewAgentField.Start];
+    internal static IReadOnlyList<NewAgentField> FocusOrder { get; } = [NewAgentField.Prompt, NewAgentField.Ticket, NewAgentField.Repo, NewAgentField.Agent, NewAgentField.Worktree, NewAgentField.Start];
 
     /// <summary>Raised when the page should open a session's terminal view.</summary>
     internal event EventHandler<AgentOpenRequestedEventArgs>? OpenRequested;
@@ -57,6 +57,18 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
 
     /// <summary>The prompt as typed. Typing clears a refusal under it.</summary>
     public string Prompt
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            _serverPromptRefusal = false;
+            Changed();
+        }
+    } = string.Empty;
+
+    /// <summary>The ticket the agent is to work on ('#12', 'ABC-7' or a link); empty for none.</summary>
+    public string Ticket
     {
         get;
         set
@@ -143,7 +155,7 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
     public bool IsStarting { get; private set; }
 
     /// <summary>True when Start can be pressed.</summary>
-    public bool CanStart => IsOpen && !IsStarting && Repo is not null && Prompt.Length <= Labels.NewAgentPromptLimit;
+    public bool CanStart => IsOpen && !IsStarting && Repo is not null && SentPrompt.Length <= Labels.NewAgentPromptLimit;
 
     /// <summary>The Start button's words.</summary>
     public string StartText => IsStarting ? Labels.NewAgentStarting : Labels.NewAgentStart;
@@ -155,7 +167,7 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
     public string RepoNote => Repo is { Onboarded: false } ? Labels.NewAgentNotOnboarded : string.Empty;
 
     /// <summary>The prompt's counter: "37 / 8,000".</summary>
-    public string PromptCount => Labels.NewAgentCount(Prompt.Length);
+    public string PromptCount => Labels.NewAgentCount(SentPrompt.Length);
 
     /// <summary>True when the Agent error has a sign-in command to copy.</summary>
     public bool HasSignInCommand => SignInCommand.Length > 0;
@@ -188,7 +200,7 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
     public string SignInCommand { get; private set; } = string.Empty;
 
     /// <summary>The error under Prompt: live over the limit, or after the server refused the length.</summary>
-    public string PromptError => Prompt.Length > Labels.NewAgentPromptLimit || _serverPromptRefusal ? Labels.NewAgentPromptTooLong(Prompt.Length) : string.Empty;
+    public string PromptError => SentPrompt.Length > Labels.NewAgentPromptLimit || _serverPromptRefusal ? Labels.NewAgentPromptTooLong(SentPrompt.Length) : string.Empty;
 
     /// <summary>The error at the foot of the form.</summary>
     public string FootError { get; private set; } = string.Empty;
@@ -209,6 +221,7 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
         IsOpen = true;   // an error of a finished start stays until the person changes a field or starts again
         Focus(NewAgentField.Prompt);
         Changed();
+        ForgetSimilar();
     }
 
     /// <summary>Closes the sheet and keeps what was typed.</summary>

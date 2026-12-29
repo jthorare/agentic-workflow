@@ -1,10 +1,11 @@
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The phone app: which screen shows. The screens follow the link; the person's taps only start calls and pick where to be. The lock stands before all of them.</summary>
-internal sealed class PhoneViewModel : ObservableObject
+internal sealed partial class PhoneViewModel : ObservableObject
 {
     private readonly PhonePorts _ports;
     private readonly PhoneBook _book;
@@ -19,10 +20,11 @@ internal sealed class PhoneViewModel : ObservableObject
     /// <param name="tabs">The tabs of a connected computer.</param>
     internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs)
     {
-        (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
+        (_ports, _book, Session) = (ports, new PhoneBook(ports.Store, new LateWrites(ports.Clock)), new LinkSession(ports));
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
-        _screens = new PhoneScreens(ports, _book, Session, OpenLock, tabs) { Listener = Changed };
+        Voice = new PhoneVoice(ports.System.Announce, ports.Clock);
+        _screens = new PhoneScreens(ports, _book, Session, OpenLock, tabs) { Listener = Changed, Voice = Voice, InFront = () => OnScreenAndOpen };
         ports.System.NetworkChanged += (_, _) =>
         {
             Session.NetworkChanged();
@@ -49,6 +51,12 @@ internal sealed class PhoneViewModel : ObservableObject
     /// <summary>Gets what lies over the <see cref="Page"/> while the app is away, or null. The phone's app switcher shows it.</summary>
     public ObservableObject? Cover => _gate.IsAway ? _cover : null;
 
+    /// <summary>Gets what keeps the computers in step with the notifications switch.</summary>
+    internal NoticeSender Notices => _screens.Notices;
+
+    /// <summary>Gets what speaks to a person who uses VoiceOver: one for the app, so that nothing is said twice.</summary>
+    internal PhoneVoice Voice { get; }
+
     /// <summary>Gets the link the screens follow.</summary>
     internal LinkSession Session { get; }
 
@@ -62,6 +70,8 @@ internal sealed class PhoneViewModel : ObservableObject
     /// <returns>Ends when nothing secret is held any more.</returns>
     internal Task Leave()
     {
+        _book.Flush();   // first: iOS may stop the app at any time from here on
+        _tap = null;   // a tap counts for the visit it was made in
         _gate.Leave(_ports.Clock.GetUtcNow());
         Changed();
         Session.Suspend();
@@ -74,6 +84,7 @@ internal sealed class PhoneViewModel : ObservableObject
     /// <returns>Ends when the link was told, and closed if the app locked.</returns>
     internal async Task Return()
     {
+        TimeZoneInfo.ClearCachedData();   // why: the phone may be in another zone now, and .NET keeps the first one it read
         var locked = _gate.Return(_ports.Clock.GetUtcNow(), LockOn, _book.Data.LockAfter);
         if (locked)
         {
@@ -96,6 +107,7 @@ internal sealed class PhoneViewModel : ObservableObject
         if (OnScreenAndOpen)
         {
             Session.Resume();
+            await FollowTap().ConfigureAwait(true);
         }
     }
 
@@ -126,11 +138,29 @@ internal sealed class PhoneViewModel : ObservableObject
                 Changed();
                 _screens.Returned();
                 Session.Resume();
+                await FollowTap().ConfigureAwait(true);
             }
         }
     }
 
-    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLock, _screens.ShowComputers));
+    private void OpenLock()
+    {
+        LockSettingsViewModel? page = null;
+        page = new LockSettingsViewModel(LockOn, _book.Data.LockAfter, (on, after) => ChangeLockAndSay(page, on, after), _screens.ShowComputers);
+        _screens.Open(page);
+    }
+
+    // why: a press that is refused again shows the same words, and its mark alone would leave the second press silent
+    private async Task<string?> ChangeLockAndSay(ObservableObject? page, bool on, TimeSpan after)
+    {
+        var why = await ChangeLock(on, after).ConfigureAwait(true);
+        if (why is not null)
+        {
+            _screens.SayRefused(page, why);
+        }
+
+        return why;
+    }
 
     private async Task<string?> ChangeLock(bool on, TimeSpan after)
     {
@@ -148,7 +178,15 @@ internal sealed class PhoneViewModel : ObservableObject
             }
         }
 
-        _book.SetLock(on, after);
+        try
+        {
+            _book.SetLock(on, after);
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            return PhoneLabels.LockNotSaved;
+        }
+
         return null;
     }
 

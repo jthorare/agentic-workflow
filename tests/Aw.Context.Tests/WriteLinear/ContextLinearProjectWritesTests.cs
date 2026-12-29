@@ -40,6 +40,17 @@ public sealed class ContextLinearProjectWritesTests
     private static LinearProjectUpdateDraft Fine => new("onTrack", "Fine", _clientId);
 
     [Fact]
+    public async Task A_team_projects_name_and_lead_name_are_cleaned()
+    {
+        _reads.Team = new LinearTeamProjects([new LinearTeamProject(_projectId, "Retry  budget", "started", Url: null, "Ada <!-- note --> Fixture")], More: false);
+
+        var listed = await Facade().TeamProjects("ENG", Human(), Ct);
+
+        var project = Assert.Single(listed.Value.Projects);
+        Assert.Equal(("Retry budget", "Ada Fixture"), (project.Name, project.LeadName));
+    }
+
+    [Fact]
     public async Task A_profile_without_linear_is_SND_CONTEXT_002_and_nothing_is_read_or_sent()
     {
         var result = await Facade().ChangeProject(_projectId, Rename("New"), Human(_noLinear), Ct);
@@ -171,6 +182,10 @@ public sealed class ContextLinearProjectWritesTests
             Calls.Add(projectId.Value);
             return ValueTask.FromResult(Projects.Dequeue());
         }
+
+        public LinearTeamProjects? Team { get; set; }
+
+        public ValueTask<Result<LinearTeamProjects?>> TeamProjects(LinearSettings settings, string team, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(Team));
 
         public ValueTask<Result<LinearProjectUpdateRow?>> ProjectUpdate(LinearSettings settings, ExternalId updateId, CancellationToken cancellationToken)
         {

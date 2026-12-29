@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -136,6 +137,7 @@ public sealed class ReturnOnOneLineTests
     {
         box.BringIntoView();
         Dispatcher.UIThread.RunJobs();
+        Fingers.Draw(window);
         var middle = box.TranslatePoint(new Point(box.Bounds.Width / 2, box.Bounds.Height / 2), window)!.Value;
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);

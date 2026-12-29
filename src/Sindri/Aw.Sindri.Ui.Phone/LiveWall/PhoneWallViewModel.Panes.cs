@@ -1,13 +1,14 @@
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.LiveWall;
 
 // What shows of the sessions: the pills and the panes.
 internal sealed partial class PhoneWallViewModel
 {
-    // why: new pill buttons every few seconds would throw away how far the row is scrolled
+    // why: a new button for a pill would take a finger's tap and VoiceOver's place with it, so a pill lives as long as its session and only its words change
     private void Label(List<SessionRowView> wanted)
     {
         // lit: the panes on the screen, or the picked one while the tab is away
@@ -15,18 +16,11 @@ internal sealed partial class PhoneWallViewModel
             ? wanted.Exists(w => string.Equals(w.Ref, s.Ref, StringComparison.Ordinal))
             : string.Equals(s.Ref, _selected, StringComparison.Ordinal);
 
-        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, ToneOf(s.State), Lit(s) ? "on" : string.Empty)));
-        if (string.Equals(pilled, _pilled, StringComparison.Ordinal))
+        _pills.Follow([.. _sessions.Select(s => new WallPill(s.Ref, new PhoneCommand(() => Select(s.Ref))))], static p => p.Session);
+        foreach (var (pill, session) in _pills.Zip(_sessions))
         {
-            return;
+            pill.Say(NameOf(session), Said(session.State), ToneOf(session.State), Lit(session));
         }
-
-        _pilled = pilled;
-        Pills = [.. _sessions.Select(s => new WallPill(
-            NameOf(s),
-            ToneOf(s.State),
-            Lit(s),
-            new PhoneCommand(() => Select(s.Ref))))];
     }
 
     private void Sync()
@@ -58,8 +52,7 @@ internal sealed partial class PhoneWallViewModel
 
         for (var i = 0; i < wanted.Count; i++)
         {
-            // why: no word claims anything about a session nobody is hearing from
-            Panes[i].Say(NameOf(wanted[i]), _shown ? WordOf(wanted[i].State) : string.Empty, ToneOf(wanted[i].State));
+            Panes[i].Say(NameOf(wanted[i]), Said(wanted[i].State), ToneOf(wanted[i].State), Hears ? PaneAsk.Of(wanted[i]) : PaneAsk.None);
         }
 
         Mark();
@@ -108,6 +101,22 @@ internal sealed partial class PhoneWallViewModel
         return [.. _sessions.Skip(first).Take(_columns)];
     }
 
+    // why: a session that ends on screen stays where it was, so another one's terminal doesn't slide under the owner's finger
+    private List<SessionRowView> KeepingEnded(IReadOnlyList<SessionRowView> read)
+    {
+        var rows = read.ToList();
+        for (var i = 0; i < _sessions.Count; i++)
+        {
+            var old = _sessions[i];
+            if (_terminals.Exists(t => string.Equals(t.Ref, old.Ref, StringComparison.Ordinal)) && !rows.Exists(r => string.Equals(r.Ref, old.Ref, StringComparison.Ordinal)))
+            {
+                rows.Insert(Math.Min(i, rows.Count), old with { State = Ended });
+            }
+        }
+
+        return rows;
+    }
+
     // the pictures that have room, the picked one among them; a closed pane is never opened again here
     private List<SessionRowView> KeptShown()
     {
@@ -115,14 +124,48 @@ internal sealed partial class PhoneWallViewModel
         return kept.Count <= _columns ? kept : kept.FindAll(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal));
     }
 
+    /// <inheritdoc />
+    public void Keep(bool picture)
+    {
+        _keep = picture;
+        if (!picture && _kept)
+        {
+            Close();
+        }
+    }
+
+    /// <inheritdoc />
+    public void LinkLost()
+    {
+        _old = true;
+        if (string.Equals(Message, NoSessions, StringComparison.Ordinal))
+        {
+            Message = Loading;
+        }
+    }
+
+    /// <inheritdoc />
+    public void LinkGaveUp()
+    {
+        if (string.Equals(Message, Loading, StringComparison.Ordinal) || string.Equals(Message, Labels.ReadingAgentList, StringComparison.Ordinal))
+        {
+            Message = string.Empty;
+        }
+    }
+
+    private bool Hears => _shown && !_old;
+
     // no dot says "live" while the wall hears nothing
     private PhoneTone ToneOf(string state) => state switch
     {
-        _ when !_shown => PhoneTone.Neutral,
+        _ when !Hears => PhoneTone.Neutral,
         "running" => PhoneTone.Ok,
         "asking" => PhoneTone.Warning,
         _ => PhoneTone.Neutral,
     };
+
+    // why: no word claims anything about a session nobody is hearing from
+    private string Said(string state) => Hears ? WordOf(state) : string.Empty;
 
     private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
 

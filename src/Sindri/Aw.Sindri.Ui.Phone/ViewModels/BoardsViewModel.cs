@@ -3,6 +3,7 @@ using System.Globalization;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -10,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// The Boards tab: one board, one column at a time. What was read stays on the screen while the link is gone. Nothing is kept on disk. A move is sent once per
 /// tap, and the board is read again whatever came back. A card opens as its own page, beside the list on the open phone.
 /// </summary>
-internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
+internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDisposable
 {
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
@@ -21,6 +22,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     private string? _column;
     private int _generation;
     private bool _moving;
+    private bool _gone;
 
     /// <summary>The boards of one computer.</summary>
     /// <param name="api">Sindri on it.</param>
@@ -73,6 +75,19 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _gone = true;
+        ((IPhoneTab)this).Shown(on: false);
+        foreach (var card in _known.Values)
+        {
+            card.Talk?.LetGo();
+        }
+    }
+
+    bool IPhoneTab.HoldsText => _known.Values.Any(static c => c.Talk is { Draft.Length: > 0 });
 
     /// <summary>Reads the boards and the shown one.</summary>
     /// <returns>The task.</returns>
@@ -130,7 +145,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 
     private void Show()
     {
-        Boards = _all.Count < 2 ? [] : [.. _all.Select(b => new PhoneChoice(b.Name, string.Equals(b.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(b.Id))))];
+        Boards = _all.Count < 2 ? [] : [.. _all.Select(BoardChoiceOf)];
         if (_board is null)
         {
             _cards.Clear();
@@ -143,12 +158,32 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         ShowPill(_board);
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
         Columns = [.. columns.Select(c => new PhoneChoice(
-            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+            string.Create(CultureInfo.InvariantCulture, $"{c} {CountIn(c)}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
         Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
         ShowCards(Listed());
         Panes.Update();
         ShowWords();
     }
+
+    // The icon stands before the name. Where two names look the same, the repo follows the name, as on the desktop, and the icon is spoken too.
+    private PhoneChoice BoardChoiceOf(BoardRowView row)
+    {
+        var icon = BoardText.CleanIcon(row.Icon);
+        var name = NameOf(row);
+        var shared = _all.Count(b => string.Equals(NameOf(b), name, StringComparison.Ordinal)) > 1;
+        if (shared && BoardText.Clean(row.Repo) is { Length: > 0 } repo)
+        {
+            name += " · " + repo;
+        }
+
+        return new PhoneChoice(icon.Length > 0 ? $"{icon} {name}" : name, string.Equals(row.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(row.Id)))
+        {
+            Spoken = shared && icon.Length > 0 ? $"{name}, {icon}" : name,
+        };
+    }
+
+    // The board's name as it may be drawn, or its id when nothing in the name can be seen.
+    private static string NameOf(BoardRowView row) => BoardText.Clean(row.Name) is { Length: > 0 } clean ? clean : row.Id;
 
     // What the page and an empty list say. They follow the list that shows now.
     private void ShowWords()

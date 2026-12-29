@@ -125,6 +125,21 @@ public abstract class TrayContract
     }
 
     [Fact]
+    public void Add_card_follows_open_and_picking_it_raises_AddCardRequested()
+    {
+        var tray = Create();
+        var (added, opened) = (0, 0);
+        tray.AddCardRequested += (_, _) => added++;
+        tray.OpenRequested += (_, _) => opened++;
+
+        tray.Show(_neutral with { AddCardLabel = "Add card", RunningLabel = "Running: 3" });
+        Pick(tray, 1);
+
+        Expect.Sequence(["Open Sindri", "Add card", "Running: 3", "Quit"], MenuLabels(tray));
+        Expect.Equal((1, 0), (added, opened));
+    }
+
+    [Fact]
     public void Picking_a_row_raises_RowRequested_with_its_id_and_runs_nothing()
     {
         var tray = Create();

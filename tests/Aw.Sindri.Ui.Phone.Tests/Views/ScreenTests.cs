@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -37,8 +38,6 @@ public sealed class ScreenTests
         ["duo-open-upright"] = new(585, 951),
     };
 
-    public static TheoryData<string> Names => [.. PhoneFixtures.Names];
-
     public static MatrixTheoryData<string, string> Screens => new(PhoneFixtures.Names, _poses.Keys);
 
     [Theory]
@@ -47,6 +46,14 @@ public sealed class ScreenTests
     {
         var window = Open(name, pose);
         Check(window);
+        AssertClosedTitles(window, pose, text: 1);
+        if (string.Equals(pose, "duo-open", StringComparison.Ordinal))
+        {
+            // an open Duo shows a column, and only home takes the whole width
+            var screen = window.GetVisualDescendants().OfType<UserControl>().Single(static c => c.FindAncestorOfType<UserControl>() is PhoneView);
+            Assert.Equal(screen is HomeView ? _poses[pose].Width : Column, screen.Bounds.Width);
+        }
+
         Settle();
         FrameFile.Save(window, $"phone-{pose}-{name}");
         window.Close();
@@ -63,6 +70,7 @@ public sealed class ScreenTests
         {
             var window = Open(name, pose);
             Check(window);
+            AssertClosedTitles(window, pose, text: 1.5);
             Settle();
             FrameFile.Save(window, $"phone-large-{pose}-{name}");
             window.Close();
@@ -71,6 +79,19 @@ public sealed class ScreenTests
         {
             PhoneTextScale.Apply(resources, 1);
         }
+    });
+
+    // why: the headless phone is in the light look, so the dark one is asked for here
+    [Fact]
+    public Task A_screen_in_the_dark_look_stands_on_the_dark_canvas() => OnUi(static () =>
+    {
+        var window = Open("6-home");
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Color.Parse("#08090a"), Assert.IsType<ISolidColorBrush>(window.Background, exactMatch: false).Color);
+        Check(window);
+        window.Close();
     });
 
     [Theory]
@@ -118,16 +139,6 @@ public sealed class ScreenTests
         Assert.Equal(2, answers.Count);
         Assert.Equal(first, answers[0].Content);
         Assert.Equal([true, false], answers.Select(static b => b.Classes.Contains("primary")));
-        window.Close();
-    });
-
-    [Theory]
-    [MemberData(nameof(Names))]
-    public Task An_open_duo_shows_a_column_and_only_home_takes_the_whole_width(string name) => OnUi(() =>
-    {
-        var window = Open(name, "duo-open");
-        var screen = window.GetVisualDescendants().OfType<UserControl>().Single(static c => c.FindAncestorOfType<UserControl>() is PhoneView);
-        Assert.Equal(screen is HomeView ? _poses["duo-open"].Width : Column, screen.Bounds.Width);
         window.Close();
     });
 
@@ -199,6 +210,14 @@ public sealed class ScreenTests
         window.Close();
     });
 
+    private static void AssertClosedTitles(Window window, string pose, double text)
+    {
+        if (string.Equals(pose, "duo-closed", StringComparison.Ordinal))
+        {
+            MateLargestTextTests.AssertTitles(window, text);
+        }
+    }
+
     private static Color? Colour(IBrush? brush) => (brush as ISolidColorBrush)?.Color;
 
     private static (Window Window, PhoneView View) OpenForm(double width, double height)
@@ -264,7 +283,7 @@ public sealed class ScreenTests
         {
             var at = control.TranslatePoint(default, window) ?? default;
             Assert.True(Swiped(control) || (at.X >= 0 && at.X + control.Bounds.Width <= window.Width + 0.5), $"{control} is cut at the side: {at} {control.Bounds}");
-            Assert.True(control.Bounds.Height >= Finger || control is ToggleSwitch, string.Create(CultureInfo.InvariantCulture, $"{control} is {control.Bounds.Height} tall"));
+            Assert.True(control.Bounds.Height >= Finger, string.Create(CultureInfo.InvariantCulture, $"{control} is {control.Bounds.Height} tall"));
             Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()), $"{control} has no name");
         }
     }

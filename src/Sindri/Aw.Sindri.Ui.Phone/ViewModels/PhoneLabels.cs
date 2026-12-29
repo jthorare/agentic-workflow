@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Phone.Platform;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The phone app's own words. The failures have theirs in <see cref="FailureText"/>.</summary>
-internal static class PhoneLabels
+internal static partial class PhoneLabels
 {
     internal const string Computers = "Computers";
     internal const string AddComputer = "Add computer";
@@ -29,6 +29,7 @@ internal static class PhoneLabels
     internal const string PasswordMissing = "Type the computer's password.";
     internal const string LockUnavailable = "This phone has no passcode, so Sindri can't lock. Set a passcode in the phone's Settings first.";
     internal const string LockUnchanged = "The check didn't pass, so nothing changed.";
+    internal const string LockNotSaved = "This phone couldn't save, so nothing changed. Free some space and try again.";
     internal const string NotConnected = "Not connected.";
 
     /// <summary>The banner when the phone itself has no network.</summary>

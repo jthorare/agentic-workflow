@@ -90,7 +90,7 @@
     </Border>
 
     <!-- The remove confirm, naming the node. -->
-    <Border x:Name="EditConfirm" Classes="panel" IsVisible="{Binding IsConfirmingRemove}" AutomationProperties.Name="{Binding ConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+    <Border x:Name="EditConfirm" Classes="asks panel" IsVisible="{Binding IsConfirmingRemove}" AutomationProperties.Name="{Binding ConfirmText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
       <StackPanel Spacing="8" Margin="16,8">
         <TextBlock Classes="body" Text="{Binding ConfirmText}" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" Spacing="8">

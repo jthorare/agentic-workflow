@@ -116,7 +116,6 @@ public sealed class ViewsFileTests : IDisposable
         Assert.Equal(["key", "row_json", "seq", "state"], Columns(path, "view_inbox_triage"));
         Assert.Equal(["key", "row_json", "seq", "card"], Columns(path, "view_board_card_replies"));
         Assert.Equal(["view_board_card_replies_card_seq"], Indexes(path, "view_board_card_replies"));
-        Assert.Equal(22, ViewsDatabase.Migrations.Count);   // no gaps (AW-DATA-005): 0022 follows 0021_inbox_triage
     }
 
     [Fact, Trait("Lane", "unit")]

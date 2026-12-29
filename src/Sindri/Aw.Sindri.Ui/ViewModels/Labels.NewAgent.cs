@@ -23,6 +23,10 @@ internal static partial class Labels
 
     internal const string NewAgentPromptLabel = "Prompt";
 
+    internal const string NewAgentTicketLabel = "Ticket (optional)";
+
+    internal const string NewAgentTicketHint = "#12, ABC-7 or a link";
+
     internal const string NewAgentRepoLabel = "Repo";
 
     internal const string NewAgentAgentLabel = "Agent";
@@ -39,6 +43,22 @@ internal static partial class Labels
     internal const string NewAgentAgentFallback = "That agent isn't installed or isn't signed in.";
 
     internal const string NewAgentFootFallback = "Couldn't start the agent. Nothing was left behind.";
+
+    internal const string NewAgentSimilarHeading = "Already running on this";
+
+    internal static string NewAgentSimilarDetail(string work, string agent, string state) => $"{work} · {agent} · {NewAgentSimilarState(state)}";
+
+    internal static string NewAgentSimilarMore(int count) => string.Create(CultureInfo.InvariantCulture, $"and {count} more");
+
+    private static string NewAgentSimilarState(string state) => state switch
+    {
+        "running" => "Working",
+        "asking" => "Waiting on you",
+        "idle" => "Idle",
+        _ => state,
+    };
+
+    internal static string NewAgentTicketLine(string ticket) => "Ticket: " + ticket;
 
     internal static string NewAgentStarted(string agent, string repo) => $"Started {agent} in {repo}.";
 

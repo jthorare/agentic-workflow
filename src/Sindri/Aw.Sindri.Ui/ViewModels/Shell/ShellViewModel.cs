@@ -63,7 +63,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         CommandOutcome = new CommandOutcomeRegion(control => Health.Banner.HasRebuild && ReferenceEquals(Health.Banner.Rebuild, control));
         Create = new CreateItemViewModel(Health.Catalog, () => Health.ApiUrl(), api);
         QuickAdd = new QuickAddViewModel(api, () => Health.ApiUrl(), clock);
-        Palette = new CommandPaletteViewModel(Health.Catalog, GoTo, RememberRun, CommandOutcome, () => Create.Open(), openTodo: OpenTodo, newTodo: () => OpenQuickAdd()) { OpenSetting = OpenSettingFilter, StartTour = OpenTour, AddProject = () => Projects?.RequestAdd(), Cards = HeldCards, BoardRepo = HeldBoardRepo, OpenCard = OpenHeldCard, Agents = ReadPaletteAgents, OpenLink = Navigate };
+        Palette = new CommandPaletteViewModel(Health.Catalog, GoTo, RememberRun, CommandOutcome, () => Create.Open(), openTodo: OpenTodo, newTodo: () => OpenQuickAdd()) { OpenSetting = OpenSettingFilter, StartTour = OpenTour, AddProject = () => Projects?.RequestAdd(), Cards = HeldCards, BoardRepo = HeldBoardRepo, OpenCard = OpenHeldCard, Agents = ReadPaletteAgents, OpenLink = Navigate, Search = SearchPalette, CardBoard = CardBoard, BoardIsCurrent = () => Board is { IsActive: true, IsStale: false }, AddCard = title => _ = AddPaletteCard(title), Clock = clock };
         Shortcuts = new ShortcutsViewModel(Health.Catalog);
         Tour = new FirstTourViewModel(RememberTourDone);
         Queue = new QueueViewModel(api, Health.Catalog, clock);
@@ -102,7 +102,9 @@ internal sealed partial class ShellViewModel : ObservableObject
         WireQuickAddToasts();
         InitLinear();
         Health.Follow(ReadQueue);
-        Health.Follow(ReadHomeRows);
+        Health.FollowOnBeat(ReadHomeRows, IsHomeRowsBehind);
+        HomeRows.MovingExpandedChanged += (_, _) => Remember(p => p with { HomeMovingExpanded = HomeRows.MovingExpanded });
+        HomeRows.AgentsRequested += (_, _) => GoTo(PageId.Agents);
         Health.Follow(RefreshOpenSheet);
         FollowSystemCards();
     }
@@ -247,6 +249,7 @@ internal sealed partial class ShellViewModel : ObservableObject
             Setup.RevealChecklist();   // Settings starts at its top, or at the checklist or a step when the way in asked for it
             ReadLinearConnection();   // after the checklist's reveal, so a Connect that asked for the Linear card is the last scroll
             ReadTodoNoteCard(library);
+            _ = StandingInstructions.Refresh(CancellationToken.None);
             _ = Banners.Refresh(CancellationToken.None);
             _ = Banners.Watch(() => CurrentPage == PageId.Settings, CancellationToken.None);
             _ = RemoteAccess.Refresh(CancellationToken.None);

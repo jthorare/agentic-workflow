@@ -7,7 +7,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HELPER="$DIR/scripts/test-tmux.sh"
 fail=0
 check() { if [ "$2" == "$3" ]; then echo "ok - $1"; else echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; fi; }
-command -v tmux > /dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
+command -v tmux > /dev/null || { echo "SUITE SKIPPED: tmux not installed"; exit 0; }
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 
 # 1. Sourced from inside a tmux client (TMUX set), the helper unsets it and works in its own temp dir.

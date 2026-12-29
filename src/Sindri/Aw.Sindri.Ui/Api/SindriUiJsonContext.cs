@@ -206,6 +206,9 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Reviews.ReviewLoginSaved))]
 [JsonSerializable(typeof(Reviews.ReadPullsSend))]
 [JsonSerializable(typeof(Reviews.ReadPullsSaved))]
+[JsonSerializable(typeof(Instructions.StandingTextsView))]   // GET /sindri/instructions
+[JsonSerializable(typeof(Instructions.StandingTextBody))]
+[JsonSerializable(typeof(Instructions.StandingTextSaved))]
 [JsonSerializable(typeof(Reviews.LibraryView))]
 [JsonSerializable(typeof(Reviews.LibraryRootAdd))]
 [JsonSerializable(typeof(Reviews.LibraryAwSwitch))]
@@ -284,5 +287,6 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.SyncRexWallBody)), JsonSerializable(typeof(Boards.SyncRexWallResult)), JsonSerializable(typeof(Boards.RestoreRexWallResult))]
 [JsonSerializable(typeof(RemoteStatusView)), JsonSerializable(typeof(RemoteRevokedView)), JsonSerializable(typeof(BannersView))]
 [JsonSerializable(typeof(Boards.BoardAgentsView))]
-[JsonSerializable(typeof(Boards.BoardBindingFilterView)), JsonSerializable(typeof(Boards.BoardBindingRowView)), JsonSerializable(typeof(Boards.BoardBindingsListView)), JsonSerializable(typeof(Boards.SaveBoardBindingBody)), JsonSerializable(typeof(Boards.SetBoardBindingStateBody)), JsonSerializable(typeof(Boards.SetBoardSettingsBody)), JsonSerializable(typeof(Boards.BoardBindingResult)), JsonSerializable(typeof(Boards.BoardSettingsResult)), JsonSerializable(typeof(Boards.ArchiveBoardBody)), JsonSerializable(typeof(Boards.ArchiveBoardResult))]
+[JsonSerializable(typeof(Boards.BoardBindingFilterView)), JsonSerializable(typeof(Boards.BoardBindingRowView)), JsonSerializable(typeof(Boards.BoardBindingsListView)), JsonSerializable(typeof(Boards.SaveBoardBindingBody)), JsonSerializable(typeof(Boards.SetBoardBindingStateBody)), JsonSerializable(typeof(Boards.SetBoardSettingsBody)), JsonSerializable(typeof(Boards.SetBoardLayoutBody)), JsonSerializable(typeof(Boards.BoardBindingResult)), JsonSerializable(typeof(Boards.BoardSettingsResult)), JsonSerializable(typeof(Boards.ArchiveBoardBody)), JsonSerializable(typeof(Boards.ArchiveBoardResult))]
+[JsonSerializable(typeof(Search.SearchAnswer))]
 internal sealed partial class SindriUiJsonContext : JsonSerializerContext;

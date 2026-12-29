@@ -200,6 +200,7 @@ Aw.RemoteLink.Core.LinkFailure.KeyRejectedAfterInstall = 3 -> Aw.RemoteLink.Core
 Aw.RemoteLink.Core.LinkFailure.KnownHostsRefused = 16 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.Other = 15 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.PasswordsNotAllowed = 1 -> Aw.RemoteLink.Core.LinkFailure
+Aw.RemoteLink.Core.LinkFailure.PortClosed = 20 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.RemoteOff = 8 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.SindriNotInstalled = 6 -> Aw.RemoteLink.Core.LinkFailure
 Aw.RemoteLink.Core.LinkFailure.SindriNotRunning = 7 -> Aw.RemoteLink.Core.LinkFailure
@@ -591,3 +592,4 @@ Aw.RemoteLink.Core.ComputerLink.HadCredential.get -> bool
 Aw.RemoteLink.Core.ComputerLinks.DisconnectAll() -> System.Threading.Tasks.Task!
 Aw.RemoteLink.Core.ComputerLinks.Resume(Aw.RemoteLink.Core.ComputerId? dial) -> void
 Aw.RemoteLink.Core.ComputerLinks.Suspend() -> void
+Aw.RemoteLink.Core.ComputerLink.IsDialPending.get -> bool

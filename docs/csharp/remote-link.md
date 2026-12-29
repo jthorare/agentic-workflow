@@ -76,6 +76,7 @@ The phone app tells `Suspend` to every link (`ComputerLinks.Suspend`), so nothin
 | `SindriNotInstalled` | No `sindri` command on the computer. | No |
 | `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it. | For the first 5 tries (30 seconds), because `sindri restart` takes it away for a moment |
 | `RemoteOff` | A person ran `sindri remote off`. | No |
+| `PortClosed` | Remote access is on and its port is not open, or `remote pair` answered `SND-REMOTE-004`. `sindri remote status` on the computer says why. | Yes |
 | `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | For the first 5 tries, like `SindriNotRunning` |
 | `HostKeyChanged` | The computer shows another host key than the pin. | No |
 | `KnownHostsRefused` | This computer's own ssh doesn't trust the host key: it is new to `known_hosts`, or it changed. It never happens on a phone. | No |

@@ -40,10 +40,12 @@ internal sealed partial class CardTalk : ObservableObject
     /// <param name="address">Where it answers.</param>
     /// <param name="card">The card's id.</param>
     /// <param name="clock">Tells which replies are from today.</param>
-    internal CardTalk(ISindriApi api, Func<Uri> address, string card, TimeProvider clock)
+    /// <param name="memory">What the box keeps over a restart, or null.</param>
+    internal CardTalk(ISindriApi api, Func<Uri> address, string card, TimeProvider clock, ICardMemory? memory = null)
     {
         (_api, _address, _card, _clock) = (api, address, card, clock);
         Send = new PhoneCommand(Press);
+        Reload = new PhoneCommand(Read);
         AskRelease = new PhoneCommand(() => Ask(Place.Pending));
         KeepWaiting = new PhoneCommand(() => Ask(reply: null));
         Release = new PhoneCommand(Free);
@@ -53,6 +55,7 @@ internal sealed partial class CardTalk : ObservableObject
             _whole = true;
             ShowSaid();
         });
+        Restore(memory);
     }
 
     /// <summary>Gets or sets the text being typed.</summary>
@@ -67,6 +70,7 @@ internal sealed partial class CardTalk : ObservableObject
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
             Note = Draft.Length > 0 && (Is(Note, CardLabels.Delivered) || Is(Note, CardLabels.Sent)) ? null : Note;
             OnChanged(nameof(CanSend));
+            Store();
         }
     } = string.Empty;
 
@@ -84,6 +88,12 @@ internal sealed partial class CardTalk : ObservableObject
 
     /// <summary>Gets where a reply goes, or why none can be sent.</summary>
     public string Status { get; private set => Set(ref field, value); } = CardLabels.Checking;
+
+    /// <summary>Gets a value indicating whether the last read failed.</summary>
+    public bool ReadFailed { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets what reads the replies again.</summary>
+    public PhoneCommand Reload { get; }
 
     /// <summary>Gets what became of the last send or release, or null.</summary>
     public string? Note { get; private set => Set(ref field, value); }
@@ -153,10 +163,12 @@ internal sealed partial class CardTalk : ObservableObject
             return;
         }
 
+        ReadFailed = read.IsError;
         if (read.IsError)
         {
             Status = CardLabels.NotRead(BoardText.Clean(read.Error.Message));
             Draw();
+            Store();
             return;
         }
 
@@ -175,6 +187,7 @@ internal sealed partial class CardTalk : ObservableObject
         _aim.Shows(Aimed, Draft.Length > 0);
         DropStaleAsk();
         Show();
+        Store();
         await Confirm(_read).ConfigureAwait(true);
     }
 
@@ -243,6 +256,7 @@ internal sealed partial class CardTalk : ObservableObject
         var id = _try.For(text, target);
         var body = First(new CardReplyBody(id, text, card.Version, target, CardReplyTry.Accepts));
         (Note, IsSending) = (null, true);
+        Store();
         try
         {
             var sent = await _api.ReplyToCard(_address(), _card, body, CancellationToken.None).ConfigureAwait(true);
@@ -260,6 +274,7 @@ internal sealed partial class CardTalk : ObservableObject
         finally
         {
             IsSending = false;
+            Store();
         }
     }
 

@@ -17,6 +17,7 @@ internal sealed partial class NeedsYouView : UserControl
     public NeedsYouView()
     {
         InitializeComponent();
+        (Stacked.KeyOf, Stacked.IsPicked) = (static c => ((NeedsYouCard)c).Key, c => ReferenceEquals(c, Tab?.Panes.Picked));
         PickList.Follow(this, Stacked, Side, Beside, () => Tab?.Panes);
         // why: opening or closing the phone takes the box being typed in off the screen, and it can't tell that itself any more
         SizeChanged += (_, _) => Later(static _ => { });

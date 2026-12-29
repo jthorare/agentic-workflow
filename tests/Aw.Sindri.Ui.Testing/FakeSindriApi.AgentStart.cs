@@ -15,6 +15,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>Every start body received, in order.</summary>
     public IReadOnlyList<StartAgentRequest> Starts { get { lock (_gate) { return [.. _starts]; } } }
 
+    /// <summary>When set, a start is recorded at once and answers only when this task ends.</summary>
+    public Task? StartHeld { get; set; }
+
     /// <summary>Answers the next start with this instead of a Starting session.</summary>
     /// <param name="answer">The answer.</param>
     public void QueueStart(Result<AgentStartedView> answer)
@@ -25,12 +28,21 @@ internal sealed partial class FakeSindriApi
         }
     }
 
-    public Task<Result<AgentStartedView>> Start(Uri api, StartAgentRequest request, CancellationToken cancellationToken)
+    public async Task<Result<AgentStartedView>> Start(Uri api, StartAgentRequest request, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _starts.Add(request);
-            return Task.FromResult(_startAnswers.Count > 0
+        }
+
+        if (StartHeld is { } held)
+        {
+            await held.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        lock (_gate)
+        {
+            return _startAnswers.Count > 0
                 ? _startAnswers.Dequeue()
                 : new AgentStartedView("sindri-" + request.ActId, request.ActId, "starting", new AgentStartedHost("/tmp/tmux-1/sindri-launch", "sindri-" + request.ActId, "%1")));
         }

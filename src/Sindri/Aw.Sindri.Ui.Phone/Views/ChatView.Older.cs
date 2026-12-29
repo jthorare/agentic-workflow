@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Chat;
 
@@ -93,4 +95,16 @@ internal sealed partial class ChatView
     }
 
     private void OnOlderFound(object? sender, EventArgs e) => Want();
+
+    // why: not through Older(), which reads only near the top, and the read may have failed after the person scrolled on
+    private void OnOlderAgain(object? sender, RoutedEventArgs e)
+    {
+        _ = _chat?.LoadAsked();
+    }
+
+    private void OnOlderDragged(object? sender, ScrollGestureEventArgs e)
+    {
+        Scroll.Offset += e.Delta;
+        e.Handled = true;
+    }
 }

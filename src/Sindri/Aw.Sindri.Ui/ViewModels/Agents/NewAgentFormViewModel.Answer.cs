@@ -12,11 +12,13 @@ internal sealed partial class NewAgentFormViewModel
         var started = new AgentStartedViewRef(view.Id, view.ActId);
         _lastStarted = started;
         Prompt = string.Empty;
+        Ticket = string.Empty;
         ActId = _newActId();
         if (background)
         {
             FootLine = Labels.NewAgentStarted(Agent.Short, repo.Name);
             Focus(NewAgentField.Prompt);   // the next Ctrl+Enter starts the next one from here
+            ForgetSimilar();
             return;
         }
 
@@ -27,6 +29,11 @@ internal sealed partial class NewAgentFormViewModel
     private void Refuse(Error error)
     {
         var words = string.IsNullOrWhiteSpace(error.Message) ? null : error.Message;
+        if (string.Equals(error.Code, "SND-AGENT-021", StringComparison.Ordinal))
+        {
+            ActId = _newActId();   // why: this id's agent has ended, so the next press is a new start
+        }
+
         switch (error.Code)
         {
             case "SND-AGENT-012":
@@ -68,8 +75,12 @@ internal sealed partial class NewAgentFormViewModel
         FocusRequested?.Invoke(this, new NewAgentFocusEventArgs(target));
     }
 
+    // a box's last word may still be typed ('#1' on the way to '#12'), so it is not said yet
+    private static string Finished(string box) => box[..(box.AsSpan().LastIndexOfAny(' ', '\n', '\t') + 1)];
+
     private void Changed()
     {
+        Similar.Check(SentPrompt, Repo?.Name, Finished(Ticket) + " " + Finished(Prompt));
         foreach (var name in _derived)
         {
             OnChanged(name);

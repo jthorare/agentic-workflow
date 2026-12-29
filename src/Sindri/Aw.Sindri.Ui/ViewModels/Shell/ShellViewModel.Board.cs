@@ -45,6 +45,10 @@ internal sealed partial class ShellViewModel
             {
                 BoardShownChanged();
             }
+            else if (string.Equals(e.PropertyName, nameof(BoardHubViewModel.IsEnabled), StringComparison.Ordinal))
+            {
+                Reattend();   // the tray's "Add card" follows the board's switch
+            }
         };
         PropertyChanged += (_, e) =>
         {
@@ -74,6 +78,15 @@ internal sealed partial class ShellViewModel
         return true;
     }
 
+    // The menu bar's "Add card" (issue 6105). Nothing with the board hub's flag off.
+    private void OpenBoardAddCard()
+    {
+        if (OpenBoard())
+        {
+            Board.BeginAddCardFromMenu();
+        }
+    }
+
     // A banner's click. The board may not be read yet (the app was just started); the hub opens the card once it is.
     private void OpenLinkedCard(string board, string card)
     {
@@ -92,6 +105,41 @@ internal sealed partial class ShellViewModel
 
     // The palette's cards (issue 6445): the ones the board has read, those its filter hides too.
     private List<BoardCardViewModel> HeldCards() => [.. Board.Columns.SelectMany(static column => column.All)];
+
+    private string? CardBoard() => Board.IsEnabled && Board.HasBoard && Board.Columns.Count > 0 ? Board.BoardName : null;
+
+    // The palette's "Add a card", sent from a form of its own so a draft in the column's form keeps its words and its agent.
+    private async Task AddPaletteCard(string title)
+    {
+        if (!OpenBoard() || Board.Columns.Count == 0)
+        {
+            return;
+        }
+
+        var sent = new BoardColumnViewModel(Board.Columns[0].Key) { NewCardTitle = title };
+        await Board.SubmitAddCard(sent, CancellationToken.None).ConfigureAwait(true);
+
+        if (sent.NewCardTitle.Length > 0 && Board.Columns.Count > 0)
+        {
+            KeepRefused(sent, Board.Columns[0]);
+        }
+    }
+
+    // why: a refused card's title must not be lost: it goes to the column's form when that one is free, and is named under a draft when not
+    private void KeepRefused(BoardColumnViewModel sent, BoardColumnViewModel column)
+    {
+        if (column.IsAddingCard)
+        {
+            // why: a stored card whose notes failed is on the board: only its notes are missing
+            column.AddProblem = sent.Unfinished is { } stored
+                ? Labels.PaletteCardAddedWithoutNotes(stored.Title, sent.AddProblem)
+                : Labels.PaletteCardNotAdded(sent.NewCardTitle, sent.AddProblem.Length > 0 ? sent.AddProblem : Board.FailedText);
+            return;
+        }
+
+        column.BeginAddCard();
+        (column.NewCardTitle, column.AddProblem, column.Unfinished) = (sent.NewCardTitle, sent.AddProblem, sent.Unfinished);
+    }
 
     private void OpenHeldCard(BoardCardViewModel card)
     {

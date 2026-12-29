@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
@@ -90,7 +91,7 @@ public sealed partial class LargestTextScrollTests
 
     [Fact]
     public Task Take_back_of_a_reply_without_text_is_called_plainly() => OnUi(1, static () =>
-        Assert.Equal("Take back", new CardWaitingLine("w1", "Waiting.", Text: null, From: null, CanTakeBack: true, new PhoneCommand(static () => { })).Spoken));
+        Assert.Equal("Take back", new CardWaitingLine("w1", "Waiting.", Text: null, From: null, CanTakeBack: true, new PhoneCommand(static () => { }), Since: null).Spoken));
 
     [Fact]
     public Task The_answer_is_in_view_after_the_card_was_drawn_again_before_it_came() => OnUi(Largest, () =>
@@ -139,6 +140,7 @@ public sealed partial class LargestTextScrollTests
 
     private static void Click(Window window, Control control)
     {
+        Fingers.Draw(window);
         var at = Seen(control, window).Center;
         Assert.True(Finds(window, at, control), $"a finger at {at} finds {window.InputHitTest(at)} and not the button at {Area(control, window)}");
         window.MouseDown(at, MouseButton.Left);

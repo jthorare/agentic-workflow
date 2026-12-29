@@ -44,6 +44,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/remote/devices/{id}/revoke"] = "only the command.handled audit row names the caller (RemoteSessionTests proves a session's)",
         ["POST /app/pair"] = "a paired device's, on the remote port only: on Sindri's own port it is refused for every caller (RemotePortIsolationAndAuthTests); on the remote port its only event is the command.handled row with the actor remote:pairing (RemotePairingExchangeTests)",
         ["POST /app/ticket"] = "a paired device's, on the remote port only: on Sindri's own port it is refused for every caller (RegisterBeforeRecheckRevokeTests), and it writes no ledger event",
+        ["PUT /app/push"] = "a paired device's, for itself only: on Sindri's own port it is refused for every caller, and its only event is the command.handled row (RemotePushAddressTests)",
+        ["DELETE /app/push"] = "a paired device's, for itself only: on Sindri's own port it is refused for every caller, and its only event is the command.handled row (RemotePushAddressTests)",
         ["POST /sindri/views/rebuild"] = "replays the ledger into views.db: it appends no event",
         ["POST /sindri/todos/note/check"] = "a dry check: writes nothing to the vault, the profile or the ledger (CheckTodoNoteService.cs:16)",
         ["POST /sindri/todos/note/set"] = "edits the live profile file through TodoNoteProfileEdit (SetTodoNoteService.cs:9): writes no ledger event",
@@ -116,6 +118,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/handoff"] = "the golden scenarios send it as the human; a launched session's handoff is proven by HandoffEndpointTests.A_launched_session_hands_off_without_the_human_token_and_keeps_its_actor (item.handoff's actor is session:launch:<id>)",
         ["POST /sindri/boards/{board}/assignee"] = "a launched session's opt-in is proven by BoardAssigneeSyncTests.A_launched_sessions_opt_in_is_recorded_under_that_session (board.assignee.set actor is session:launch:<id>)",
         ["POST /sindri/board-cards"] = "a launched session's card upsert is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.added actor is session:launch:<id>)",
+        ["POST /sindri/board-cards/many"] = "a launched session's call that adds several cards is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.added actor is session:launch:<id>)",
         ["POST /sindri/board-cards/finish-skill"] = "a launched session's report is proven by BoardCardAttributionTests.A_launched_session_reports_its_columns_skill_and_keeps_its_actor (board.column.reported actor is session:launch:<id>)",
         ["POST /sindri/board-cards/link"] = "a launched session's card link is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.linked actor is session:launch:<id>)",
         ["POST /sindri/board-cards/reopen"] = "a launched session's card reopen is proven by BoardCardAttributionTests.A_launched_session_writes_every_board_card_route_and_keeps_its_actor (board.card.reopened actor is session:launch:<id>)",
@@ -127,6 +130,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/boards/{board}/bindings"] = "a launched session's binding save is proven by BoardCardAttributionTests.A_launched_session_writes_board_bindings_and_settings_and_keeps_its_actor (board.binding.saved actor is session:launch:<id>)",
         ["POST /sindri/boards/{board}/bindings/{binding}/state"] = "a launched session's binding state change is proven by BoardCardAttributionTests.A_launched_session_writes_board_bindings_and_settings_and_keeps_its_actor (board.binding.state.set actor is session:launch:<id>)",
         ["POST /sindri/boards/{board}/settings"] = "a launched session's board settings update is proven by BoardCardAttributionTests.A_launched_session_writes_board_bindings_and_settings_and_keeps_its_actor (board.settings.updated actor is session:launch:<id>)",
+        ["POST /sindri/boards/{board}/layout"] = "a launched session's board icon write is proven by BoardIconTests.Http_sets_a_board_icon_fenced_for_a_session_and_keeps_its_actor (board.layout.updated actor is session:launch:<id>)",
     };
 
     private const string AuditOnlyReason = "only the command.handled audit row carries the caller; the store keeps no actor";

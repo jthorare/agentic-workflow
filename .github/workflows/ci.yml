@@ -99,6 +99,13 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: Install tmux
+        # The launcher and tmux suites skip themselves without it, and an unlisted skip fails the next step (#6749).
+        if: env.CHANGED == 'true'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: command -v tmux || brew install tmux || brew install tmux
       - name: Run every tracked bash test suite
         if: env.CHANGED == 'true'
         # The leak check fails the step when the run leaves a new aw-* or tmp.* entry in $TMPDIR (#3262); it deletes nothing.
@@ -133,6 +140,9 @@ jobs:
       - name: C# using blocks are in dotnet format's order
         # Seconds, on every PR: the format job says the same only after the build (issue 6904).
         run: scripts/check-cs-imports.sh
+      - name: C# size limits hold (CA1502, MA0051, AW1005, AW1006)
+        # Seconds, on every PR, for the same reason: the build says it only after it compiles.
+        run: scripts/check-cs-limits.sh
       - name: deps.yaml matches the code
         run: |
           if [ -f scripts/check-deps.mjs ]; then

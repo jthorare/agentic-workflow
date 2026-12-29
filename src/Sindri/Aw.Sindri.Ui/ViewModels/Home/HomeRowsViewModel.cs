@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.ViewModels.Rows;
@@ -8,17 +9,24 @@ namespace Aw.Sindri.Ui.ViewModels.Home;
 /// The Home page as rows (home spec §7.1, U1; issue 5250): the tabs with their counts, the filters, the line that names a source Sindri could not read, and the groups
 /// of the selected split in the order the API ranked them. The filters run here, over the rows the page holds (it holds every page of the read), so a pick shows at once.
 /// </summary>
-internal sealed class HomeRowsViewModel : ObservableObject
+internal sealed partial class HomeRowsViewModel : ObservableObject
 {
     private readonly HomeRowFilter _repo = new(Labels.AllRepos, "repo", static r => Known(r.Row.Repo), static v => v);
     private readonly HomeRowFilter _project = new(Labels.HomeAllProjects, "project", static r => Known(r.Row.Decision?.Project), static v => v);
     private readonly HomeRowFilter _urgency = new(Labels.HomeAnyUrgency, "urgency", static r => r.Urgency, Labels.HomeUrgency, HomeRowItem.Urgencies);
+    private readonly Dictionary<HomeSplit, HomeTab> _tabs = HomeSplits.InOrder.ToDictionary(static s => s, static s => new HomeTab(s));
+    private readonly HomeRowGroup _needsYou = new(Labels.HomeNeedsYouGroup);
+    private readonly HomeRowGroup _minion = new(Labels.HomeMinionGroup);
+    private readonly HomeRowGroup _moving = new(Labels.HomeMovingGroup);
     private List<HomeRowItem> _open = [];
+    private bool _lanesPending;
 
     /// <summary>Initializes a new instance of the <see cref="HomeRowsViewModel"/> class.</summary>
     public HomeRowsViewModel()
     {
         Filters = [_repo, _project, _urgency];
+        ShowMoving(expanded: false);
+        _moving.PropertyChanged += OnMovingChanged;
         foreach (var filter in Filters)
         {
             filter.Picked += (_, _) => Fill();
@@ -41,11 +49,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
     public static string Title => Labels.HomeTitle;
 
     /// <summary>The header's tabs, each with its open count; a filter does not change them.</summary>
-    public IReadOnlyList<HomeTab> Tabs
-    {
-        get;
-        private set => Set(ref field, value);
-    } = [];
+    public ObservableCollection<HomeTab> Tabs { get; } = [];
 
     /// <summary>The filters: repo, project and urgency.</summary>
     public IReadOnlyList<HomeRowFilter> Filters { get; }
@@ -79,11 +83,7 @@ internal sealed class HomeRowsViewModel : ObservableObject
     }
 
     /// <summary>The groups that hold a row under the selected split and the filters.</summary>
-    public IReadOnlyList<HomeRowGroup> Groups
-    {
-        get;
-        private set => Set(ref field, value);
-    } = [];
+    public ObservableCollection<HomeRowGroup> Groups { get; } = [];
 
     /// <summary>The one plain line a list with no rows shows, or null while it has rows.</summary>
     public string? EmptyLine
@@ -99,6 +99,12 @@ internal sealed class HomeRowsViewModel : ObservableObject
         private set => Set(ref field, value);
     }
 
+    /// <summary>The row with the keyboard focus, as the page says it: a new order moves the other rows around it, so its control is not built again.</summary>
+    internal HomeRowItem? Held { get; set; }
+
+    /// <summary>Raised before the Minion tab leaves, so the page can hand keyboard focus off first.</summary>
+    internal event EventHandler? MinionTabLeaving;
+
     /// <summary>Raised when `/` asks for the filters: the page focuses the first one.</summary>
     internal event EventHandler? FiltersFocusRequested;
 
@@ -108,6 +114,15 @@ internal sealed class HomeRowsViewModel : ObservableObject
     /// <summary>Raised before filters or Clear filters hide, carrying the filters that will stay offered so the page can hand keyboard focus off first.</summary>
     internal event EventHandler<HomeFiltersHidingEventArgs>? FiltersHiding;
 
+    /// <summary>
+    /// Whether the rows are behind with no event to say so: a limited row has no reset time and the lanes were not read yet, or a reset line says other words
+    /// <paramref name="now"/> than the ones shown (the reset passed, or a new day began).
+    /// </summary>
+    internal bool IsResetBehind(DateTimeOffset now, TimeZoneInfo zone) =>
+        _open.Exists(r => r.Row.ResetsAt is null
+            ? _lanesPending && string.Equals(r.Row.Kind, "agent-limited", StringComparison.Ordinal)
+            : !string.Equals(HomeRowItem.Of(r.Row, now, zone).SubLine, r.SubLine, StringComparison.Ordinal));
+
     /// <summary>Shows one read of Home in place of what the page held; the split and the filters stay. A row in two pages is listed once.</summary>
     /// <param name="pages">Every page of the read, in order.</param>
     /// <param name="now">The time the ages count to, in the owner's time zone.</param>
@@ -116,8 +131,10 @@ internal sealed class HomeRowsViewModel : ObservableObject
     internal void Show(IReadOnlyList<HomeView> pages, DateTimeOffset now, TimeZoneInfo? zone = null, IReadOnlyList<HomeView>? minion = null)
     {
         ArgumentNullException.ThrowIfNull(pages);
-        _open = [.. pages.Concat(minion ?? []).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now))];
+        var waiting = Waiting();
+        _open = Kept(pages.Concat(minion ?? []).SelectMany(static p => p.NeedsYou.Concat(p.Moving)).DistinctBy(static r => r.Id, StringComparer.Ordinal).Where(static r => string.Equals(r.State, "open", StringComparison.Ordinal)).Select(r => HomeRowItem.Of(r, now, zone)));
         SourceLine = Behind(pages.Count == 0 ? [] : pages[^1].Sources ?? [], now, zone);
+        _lanesPending = LanesPending(pages);
         if (Filters.Any(f => f.IsOffered && !f.WouldOffer(_open)))
         {
             FiltersHiding?.Invoke(this, new HomeFiltersHidingEventArgs([.. Filters.Where(f => f.WouldOffer(_open))], clearing: false));
@@ -128,15 +145,27 @@ internal sealed class HomeRowsViewModel : ObservableObject
             filter.Offer(_open);
         }
 
+        UnfoldNew(waiting);
         Fill();
     }
 
-    /// <summary>Selects a split: its rows show, the counts and the filters stay.</summary>
+    private static bool LanesPending(IReadOnlyList<HomeView> pages) =>
+        pages.Count > 0 && (pages[^1].Sources ?? []).Any(static s => string.Equals(s.Name, "home-lanes", StringComparison.Ordinal) && s.State is not ("ok" or "not-set-up"));
+
+    /// <summary>Selects a split: its rows show, the counts and the filters stay. Another split unfolds the group of its first row.</summary>
     /// <param name="split">The split to show.</param>
     internal void Select(HomeSplit split)
     {
+        if (split == Split)
+        {
+            return;
+        }
+
         Split = split;
+        Open();
+        ShowMoving(_movingExpanded);
         Fill();
+        UnfoldFirstMoving();
     }
 
     /// <summary>Turns every filter off (the Clear filters button, Esc).</summary>
@@ -204,13 +233,10 @@ internal sealed class HomeRowsViewModel : ObservableObject
             Split = HomeSplit.All;
         }
 
-        Tabs = [.. HomeSplits.InOrder.Select(s => new HomeTab(s, HomeSplits.Label(s), _open.Count(r => HomeSplits.Holds(s, r)), s == Split)).Where(static t => t.Split != HomeSplit.Minion || t.Count > 0)];
+        ShowTabs();
         var inTab = _open.Where(r => HomeSplits.Holds(Split, r)).ToList();
         var shown = inTab.Where(r => Filters.All(f => f.Passes(r))).ToList();
-        // An empty tab keeps the Needs you head with its 0 (#3733 frame tab-messages-empty): the tab's one line sits under it.
-        Groups = shown.Count == 0
-            ? [new HomeRowGroup(Labels.HomeNeedsYouGroup, [])]
-            : [.. new[] { Group(Split == HomeSplit.Minion ? Labels.HomeMinionGroup : Labels.HomeNeedsYouGroup, shown, "needs-you"), Group(Labels.HomeMovingGroup, shown, "moving") }.OfType<HomeRowGroup>()];
+        ShowGroups(shown);
         HasFilters = Filters.Any(static f => f.IsOffered);
         IsFiltered = Filters.Any(static f => f.Value is not null);
         ShownLine = IsFiltered && inTab.Count > 0 ? Labels.HomeShownOf(shown.Count, inTab.Count) : null;
@@ -228,10 +254,36 @@ internal sealed class HomeRowsViewModel : ObservableObject
         return SourceLine is not null && Split != HomeSplit.Messages ? Labels.HomeNothingRead : HomeSplits.EmptyLine(Split);   // why: the Messages line claims nothing about what was read
     }
 
-    // On a tab that holds rows, a group with no row under the split is not listed.
-    private static HomeRowGroup? Group(string heading, List<HomeRowItem> shown, string group)
+    // A row that was on the page stays the same object and takes the new values.
+    private List<HomeRowItem> Kept(IEnumerable<HomeRowItem> read)
     {
-        var rows = shown.Where(r => string.Equals(r.Row.Group, group, StringComparison.Ordinal)).ToList();
-        return rows.Count == 0 ? null : new HomeRowGroup(heading, rows);
+        var held = _open.ToDictionary(static r => r.Key, StringComparer.Ordinal);
+        return [.. read.Select(fresh =>
+        {
+            if (!held.TryGetValue(fresh.Key, out var row))
+            {
+                return fresh;
+            }
+
+            row.Take(fresh);
+            return row;
+        })];
+    }
+
+    private void ShowTabs()
+    {
+        foreach (var (split, tab) in _tabs)
+        {
+            // why: All is New plus Needs you (spec §7.1), so no owner tab counts a Moving line; the Minion tab counts all it holds, or it could not be offered
+            tab.Show(_open.Count(r => HomeSplits.Holds(split, r) && (split == HomeSplit.Minion || IsWaiting(r))), split == Split);
+        }
+
+        List<HomeTab> offered = [.. HomeSplits.InOrder.Select(s => _tabs[s]).Where(static t => t.Split != HomeSplit.Minion || t.Count > 0)];
+        if (Tabs.Contains(_tabs[HomeSplit.Minion]) && !offered.Contains(_tabs[HomeSplit.Minion]))
+        {
+            MinionTabLeaving?.Invoke(this, EventArgs.Empty);
+        }
+
+        Patch.To(Tabs, offered);
     }
 }

@@ -146,7 +146,7 @@ public sealed class PhoneTerminalFitTests
         window.Close();
     });
 
-    // why: "Retry" starts a new stream, which must not offer the button before the computer has spoken again
+    // why: "Try again" starts a new stream, which must not offer the button before the computer has spoken again
     [Fact]
     public Task Fit_stays_hidden_when_a_person_asks_for_the_session_again() => OnUi(async () =>
     {
@@ -156,7 +156,7 @@ public sealed class PhoneTerminalFitTests
         link.Say("""{"t":"ready","resizable":false}""");
         var (window, _, _) = await Drawn(terminal, link, 678);
         link.Close(4016);
-        var retry = terminal.View.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Content as string, "Retry", StringComparison.Ordinal));
+        var retry = terminal.View.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Content as string, "Try again", StringComparison.Ordinal));
         await Until(() => retry.IsVisible);
 
         retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

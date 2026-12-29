@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
@@ -194,7 +195,7 @@ public sealed class CardPageTests : IDisposable
 
             Assert.Contains("POST /sindri/agents/wake/cancel", _sindri.Calls, StringComparer.Ordinal);
             _ = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, CardLabels.TookBack, StringComparison.Ordinal));
-            _ = Button(window, "Copy it");
+            _ = Button(window, "Copy");
             window.Close();
         }
         finally
@@ -205,7 +206,7 @@ public sealed class CardPageTests : IDisposable
 
     private static void CopiesAndDismisses(Window window, double width, string typed)
     {
-        foreach (var label in (string[])["Copy it", "Dismiss"])
+        foreach (var label in (string[])["Copy", "Dismiss"])
         {
             var button = Button(window, label);
             Assert.True(button.Bounds.Height >= 44);
@@ -214,7 +215,7 @@ public sealed class CardPageTests : IDisposable
         }
 
         Assert.Contains(typed, Shown<TextBlock>(window).Select(static t => t.Text), StringComparer.Ordinal);
-        Button(window, "Copy it").RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Button(window, "Copy").RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         var copied = Button(window, "Copied");
         Tap(Button(window, "Dismiss"));
@@ -239,6 +240,21 @@ public sealed class CardPageTests : IDisposable
         where T : Control => [.. window.GetVisualDescendants().OfType<T>().Where(static c => c.IsEffectivelyVisible)];
 
     private static List<Button> Rows(Window window) => [.. Shown<Button>(window).Where(static b => b.Classes.Contains("row"))];
+
+    [Fact]
+    public Task Two_waiting_replies_of_the_same_words_have_buttons_of_their_own() => OnUi(async () =>
+    {
+        _sindri.On("GET /sindri/board-cards/card_1", """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","waiting":[{"replyId":"a","note":"Waiting.","text":"Rebase on main first","from":"owner"},{"replyId":"b","note":"Waiting.","text":"Rebase on main first","from":"owner"}]}}""");
+        var window = await Show(Closed);
+        Tap(Rows(window)[0]);
+        await _tab.Reading;
+        Dispatcher.UIThread.RunJobs();
+
+        var said = Shown<Button>(window).Where(static b => string.Equals(b.Content as string, "Take back", StringComparison.Ordinal)).Select(static b => AutomationProperties.GetName(b));
+
+        Assert.Equal(["Take back: Rebase on main first, 1", "Take back: Rebase on main first, 2"], said, StringComparer.Ordinal);
+        window.Close();
+    });
 
     private static Button Button(Window window, string says) => Assert.Single(Shown<Button>(window), b => string.Equals(b.Content as string, says, StringComparison.Ordinal));
 

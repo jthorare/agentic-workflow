@@ -2,6 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- The phone's type sizes at iOS's default text size (17 is its body). PhoneTextScale multiplies them for the size the person chose in
        the phone's Settings. Colours, fonts and radii are the desktop's tokens (Aw.Sindri.Ui/Theme/Tokens.axaml). -->
+  <!-- True while the phone reads the screen aloud (VoiceOver): a list then builds every row. PhoneApp.ReadAloud sets it. -->
+  <x:Boolean x:Key="Phone.ReadsAloud">False</x:Boolean>
   <x:Double x:Key="Phone.Size.Large">28</x:Double>
   <x:Double x:Key="Phone.Size.Heading">22</x:Double>
   <x:Double x:Key="Phone.Size.Body">17</x:Double>
@@ -21,6 +23,13 @@
   <!-- What keeps a button at a row's end off the edge. -->
   <Thickness x:Key="Phone.Row.End">0,0,8,0</Thickness>
   <x:Double x:Key="Phone.Form.Gap">8</x:Double>
+  <!-- The arrow at the end of a row that leads on. -->
+  <StreamGeometry x:Key="Phone.Chevron">M1,1 L6,6 L1,11</StreamGeometry>
+  <!-- A page of cards: where the cards start and end, and the gap between them. A card that holds words keeps them this far in;
+       a card of rows leaves that to its rows. A row in a card has Phone.Form.Inset. -->
+  <Thickness x:Key="Phone.Page.Inset">16,0,16,16</Thickness>
+  <x:Double x:Key="Phone.Page.Gap">12</x:Double>
+  <Thickness x:Key="Phone.Card.Inset">12</Thickness>
   <Thickness x:Key="Phone.Form.Notice">0,8</Thickness>
   <Thickness x:Key="Phone.Form.Inset">16,8</Thickness>
   <!-- A switch with no words still keeps their gap at its end; this takes it back, so that it ends where a row's arrow ends. -->
@@ -29,8 +38,15 @@
   <Thickness x:Key="Phone.Head.Inset">16,0,0,0</Thickness>
   <!-- A box for a few lines of prose, and the main button of an empty page. -->
   <x:Double x:Key="Phone.Prose.MinHeight">88</x:Double>
-  <x:Double x:Key="Phone.Prose.MaxHeight">220</x:Double>
+  <x:Double x:Key="Phone.Prose.MaxHeight">196</x:Double>
   <x:Double x:Key="Phone.Button.MinWidth">240</x:Double>
+  <!-- The smallest size of a live terminal's own text. -->
+  <x:Double x:Key="Phone.Size.Terminal">11</x:Double>
+  <!-- The most a typed answer grows before it scrolls. -->
+  <x:Double x:Key="Phone.Size.AnswerBox">120</x:Double>
+  <!-- A switch's pill is 20 high: this much over and under it makes the switch 44, what a finger needs, with the pill in its middle. -->
+  <GridLength x:Key="ToggleSwitchPreContentMargin">12</GridLength>
+  <GridLength x:Key="ToggleSwitchPostContentMargin">12</GridLength>
   <!-- How far Home's banner and tab bar reach over the safe area; PhoneView.Fit sets them. -->
   <Thickness x:Key="Edge.Banner.Bleed">0</Thickness>
   <Thickness x:Key="Edge.Banner.Inset">0</Thickness>

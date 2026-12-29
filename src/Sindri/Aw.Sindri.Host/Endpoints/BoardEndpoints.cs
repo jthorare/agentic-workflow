@@ -76,6 +76,8 @@ internal static class BoardEndpoints
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
         });
+        _ = group.MapPost("/board-cards/many", static async (AddBoardCardsRequest request, IService<AddBoardCardsRequest, AddBoardCardsResponse> service, CancellationToken ct)
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/board-cards/finish-skill", static async (FinishColumnSkillRequest request, IService<FinishColumnSkillRequest, FinishColumnSkillResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/board-cards/link", static async Task<IResult> (LinkBoardCardRequest request, string? fence, IService<LinkBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
@@ -110,6 +112,11 @@ internal static class BoardEndpoints
         _ = group.MapPost("/boards/{board}/settings", static async Task<IResult> (string board, SetBoardSettingsBody body, string? fence, IService<SetBoardSettingsRequest, BoardSettingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove), ct).ConfigureAwait(false);
+            return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
+        });
+        _ = group.MapPost("/boards/{board}/layout", static async Task<IResult> (string board, SetBoardLayoutBody body, string? fence, IService<SetBoardLayoutRequest, BoardSettingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var written = await service.Handle(new SetBoardLayoutRequest(board, body.Icon, body.SetIcon, body.Name), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
         });
         return MapBoardArchiveWrites(group);
@@ -185,6 +192,8 @@ internal static class BoardEndpoints
     internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
 
     internal sealed record SetBoardSettingsBody(bool AutoMove);
+
+    internal sealed record SetBoardLayoutBody(string? Icon = null, bool SetIcon = false, string? Name = null);
 
     internal sealed record ArchiveBoardBody(bool Archived = true);
 

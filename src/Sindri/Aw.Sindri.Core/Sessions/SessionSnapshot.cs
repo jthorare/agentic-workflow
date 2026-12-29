@@ -8,6 +8,9 @@ namespace Aw.Sindri.Core.Sessions;
 public sealed record SessionSnapshot(
     IReadOnlyList<ObservedSession> Sessions, IReadOnlyList<EndedSession> RecentlyEnded, IReadOnlyList<SessionProblem> Problems, DateTimeOffset ObservedAt)
 {
+    /// <summary>Why no list can be served yet: no scan has succeeded since the start. Null once one has.</summary>
+    public Aw.Kernel.Error? NoListYet { get; init; }
+
     /// <summary>The last 20 state changes of each live session in this Sindri run, oldest first (collector spec CA-2).</summary>
     public IReadOnlyDictionary<SessionRef, IReadOnlyList<SessionStateEntry>> History { get; init; } = new Dictionary<SessionRef, IReadOnlyList<SessionStateEntry>>();
 }

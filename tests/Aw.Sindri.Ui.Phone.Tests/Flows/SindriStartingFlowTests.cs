@@ -81,6 +81,7 @@ public sealed class SindriStartingFlowTests
         var failure = await _rig.Until<FailureViewModel>();
 
         Assert.DoesNotContain("starting", failure.Title + string.Join(' ', failure.Lines), StringComparison.Ordinal);
+        Assert.Contains("'sindri remote status'", string.Join(' ', failure.Lines), StringComparison.Ordinal);
     });
 
     // why: the tap ends only when its connect does, and that waits on the clock: a test holds it and awaits it at its end

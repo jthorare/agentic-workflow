@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -14,11 +15,28 @@ internal sealed partial class PhoneScreens
     private void ShowForm(FormMode mode, Computer computer)
     {
         _session.Password.Clear();
-        Open(new ComputerFormViewModel(mode, computer, _session.Password, new FormActions(
+        ComputerFormViewModel? form = null;
+        form = new ComputerFormViewModel(mode, computer, _session.Password, new FormActions(
             mode == FormMode.Edit ? Keep : SignIn,
             UseKey,
             () => ShowRemove(computer),
-            ShowComputers)));
+            ShowComputers))
+        {
+            Say = why => SayRefused(form, why),
+        };
+        Open(form);
+    }
+
+    /// <summary>Speaks why a press was refused, when its page is still the open one and the app is in front.</summary>
+    /// <param name="page">The page of the press.</param>
+    /// <param name="why">The words.</param>
+    // why: a removal or an owner check can end after its page was left, or under the lock, and a removal's problem names the computer
+    internal void SayRefused(ObservableObject? page, string why)
+    {
+        if (InFront() && ReferenceEquals(_opened, page))
+        {
+            Voice.Say(why, urgent: true);
+        }
     }
 
     private async Task Keep(Computer computer)
@@ -43,7 +61,16 @@ internal sealed partial class PhoneScreens
     {
         _session.Password.Clear();
         _book.Put(computer);
-        _book.NoteKeyMayBeThere(computer.Id);
+        try
+        {
+            _book.NoteKeyMayBeThere(computer.Id);
+        }
+        catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+        {
+            ShowNotSaved(computer, () => UseKey(computer));
+            return;
+        }
+
         IKeySigner signer;
         try
         {
@@ -56,19 +83,38 @@ internal sealed partial class PhoneScreens
         }
 
         var line = AuthorizedKeyLine.Render(signer, computer.Id.Value).Value;
-        Open(new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers));
+        KeyLineViewModel? page = null;
+        page = new KeyLineViewModel(computer, line, _ports.Clipboard, () => Start(computer, _session.Connect), ShowComputers) { Say = why => SayRefused(page, why) };
+        Open(page);
     }
 
-    private void ShowRemove(Computer computer) => Open(new RemoveComputerViewModel(
-        computer,
-        _book.Find(computer.Id)?.KeyMayBeThere == true,
-        alsoKey => Remove(computer, alsoKey),
-        () => Drop(computer),
-        () =>
+    private void ShowRemove(Computer computer)
+    {
+        // Stands for what this screen removes: a removal that doesn't happen puts back the switch it turned off.
+        var removal = new object();
+        RemoveComputerViewModel? screen = null;
+        screen = new RemoveComputerViewModel(
+            computer,
+            _book.Find(computer.Id)?.KeyMayBeThere == true,
+            alsoKey => Remove(computer, alsoKey, removal),
+            () => Kept(computer, removal, Drop(computer, removal)),
+            () =>
+            {
+                // One that ended and left the computer there. One still running does this itself when it ends.
+                if (screen?.Problem is not null)
+                {
+                    Notices.Restore(computer.Id, removal);
+                }
+
+                ShowComputers();
+                return _session.StopRemoval();
+            })
         {
-            ShowComputers();
-            return _session.StopRemoval();
-        }));
+            Say = why => SayRefused(screen, why),
+            AddressNote = _book.Find(computer.Id)?.MayHoldAddress == true && _session.StateOf(computer.Id).Phase != LinkPhase.Connected ? PhoneLabels.MayStillHold(computer) : null,
+        };
+        Open(screen);
+    }
 
     private Task Act(FailureAction action)
     {

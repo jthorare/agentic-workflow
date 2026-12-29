@@ -4,6 +4,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
@@ -79,6 +81,7 @@ public sealed class PhoneTerminalStripTests
         var window = await Told(terminal, link);
         var words = Words(window, Full)!;
 
+        Fingers.Draw(window);
         var hit = (Visual?)window.InputHitTest(words.TranslatePoint(new Point(20, words.Bounds.Height / 2), window)!.Value);
 
         Assert.Same(Screen(window), hit?.GetSelfAndVisualAncestors().OfType<ScrollViewer>().FirstOrDefault());
@@ -121,7 +124,7 @@ public sealed class PhoneTerminalStripTests
         Pane(window).GetVisualAncestors().OfType<ScrollViewer>().First();
 
     private static Button? Retry(Window window) => window.GetVisualDescendants().OfType<Button>()
-        .SingleOrDefault(static b => b.IsEffectivelyVisible && b.Bounds.Height > 0 && (string.Equals(b.Content as string, "Retry", StringComparison.Ordinal) || string.Equals(b.Content as string, "Try again", StringComparison.Ordinal)));
+        .SingleOrDefault(static b => b.IsEffectivelyVisible && b.Bounds.Height > 0 && string.Equals(b.Content as string, "Try again", StringComparison.Ordinal));
 
     private static Point Place(Window window, string name) => window.GetVisualDescendants().OfType<Button>()
         .Single(b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal))
@@ -162,6 +165,20 @@ public sealed class PhoneTerminalStripTests
         Assert.True(Says(window, Full));
         return window;
     }
+
+    [Fact]
+    public Task The_ground_round_the_picture_stays_dark_in_the_light_look() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Terminal();
+        var window = await Told(terminal, link);
+        window.RequestedThemeVariant = ThemeVariant.Light;
+        Dispatcher.UIThread.RunJobs();
+
+        var screen = window.GetVisualDescendants().OfType<TerminalPaneControl>().Single().FindAncestorOfType<ScrollViewer>()!.GetVisualParent<Panel>()!; // why: the pane lies in the screen's scroller
+        Assert.Equal(Color.Parse("#08090a"), Assert.IsType<ISolidColorBrush>(screen.Background, exactMatch: false).Color);
+        window.Close();
+    });
 
     private PhoneTerminal Terminal() => new(_terminals, static () => RemoteSindri.Address(5000), new WallTarget("claude-code", "s1"), _clock);
 

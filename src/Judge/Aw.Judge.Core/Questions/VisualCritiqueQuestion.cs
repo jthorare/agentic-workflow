@@ -41,6 +41,7 @@ public static class VisualCritiqueQuestion
         ReasonedOutputs = new HashSet<string>(StringComparer.Ordinal) { LooksOff, Sloppy },
         JevMaySettle = true,
         Prompt = Prompt,
+        RedactsBeforePrompt = true,
         InputProblem = InputProblem,
         Images = Screenshots,
     };
@@ -77,7 +78,7 @@ public static class VisualCritiqueQuestion
     [
         $"Look at the screenshot {UntrustedText.OneLine(input.AfterScreenshot)}.",
         input.BaselineScreenshot is { } baseline
-            ? $"Then look at {UntrustedText.OneLine(baseline)}, a screenshot of the same page on the base branch before this change, and compare them."
+            ? $"Then look at {UntrustedText.OneLine(baseline)}, a screenshot of the same page on the base branch before this change, and compare them. The first image is the page after the change, the second is the base branch."
             : "There is no base-branch screenshot to compare against: judge it on its own.",
         "Rate alignment, spacing, typographic hierarchy, visual weight, and consistency with the reference (when given).",
         "Reply {\"decision\":\"looks-right\",\"reasons\":[]} if it looks right, or {\"decision\":\"looks-off\",\"reasons\":[\"...\"]} or {\"decision\":\"sloppy\",\"reasons\":[\"...\"]} listing the specific problems. Never guess \"looks-right\" if anything looks wrong.",

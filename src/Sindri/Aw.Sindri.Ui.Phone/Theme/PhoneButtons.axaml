@@ -44,6 +44,8 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.phone:pressed"><Setter Property="Opacity" Value="0.7" /></Style>
+  <!-- The buttons on a session's row are not phone buttons; they fade like one when pressed. -->
+  <Style Selector=":is(Panel).terminal-tools.beside :is(Button):pressed"><Setter Property="Opacity" Value="0.7" /></Style>
   <Style Selector="Button.phone:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
   <Style Selector="Button.phone.primary">
     <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
@@ -63,12 +65,12 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
-  <!-- A button that is looking still has something to say: the theme's disabled ink on a surface, not half of a filled button. -->
+  <!-- A button that is looking still has something to say: a quiet ink that can be read on a surface, not half of a filled button. -->
   <Style Selector="Button.phone.looking:disabled">
     <Setter Property="Opacity" Value="1" />
     <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.InkTertiary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
   </Style>
   <Style Selector="Button.phone.small">
     <Setter Property="MinHeight" Value="44" />
@@ -93,9 +95,10 @@
   <Style Selector="Button.phone.row TextBlock"><Setter Property="TextAlignment" Value="Left" /></Style>
   <Style Selector="Button.phone.pill">
     <Setter Property="MinHeight" Value="44" />
-    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="Padding" Value="14,6" />
     <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+    <!-- Half of the 44 of one line. A fixed radius: with Radius.Pill the border of a pill of several lines crosses its words. -->
+    <Setter Property="CornerRadius" Value="22" />
     <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
   </Style>

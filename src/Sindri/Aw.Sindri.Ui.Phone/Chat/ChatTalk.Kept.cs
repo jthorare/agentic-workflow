@@ -3,6 +3,12 @@ namespace Aw.Sindri.Ui.Phone.Chat;
 /// <content>What of the chat is kept, also after the app ends, and what a page reads off it.</content>
 internal sealed partial class ChatTalk
 {
+    // how long a delivered message waits for its line, also over restarts
+    private static readonly TimeSpan _letGo = TimeSpan.FromDays(1);
+
+    // true from a load of kept messages until the first complete read
+    private bool _sheds;
+
     // why: the reason of a doubted message's last try stands under the box only while that message is in doubt
     private (ChatBubble Bubble, string Words)? _refusedTry;
 
@@ -48,6 +54,7 @@ internal sealed partial class ChatTalk
             }
 
             Draft = kept.Draft;
+            _sheds = true;
         }
 
         _memory = memory;
@@ -64,8 +71,30 @@ internal sealed partial class ChatTalk
         }
     }
 
+    // why: a delivered one whose line lies before what is read, or never comes, would stay for good. Only after the read: let go sooner, its line could settle a
+    // lost one with the same words. So one stays while a doubted one has its words: an older page may still bring its line, and it has Dismiss
+    private void Shed()
+    {
+        if (!_sheds)
+        {
+            return;
+        }
+
+        _sheds = false;
+        var old = _clock.GetUtcNow() - _letGo;
+        var doubted = _lines.Open.Where(static b => b.IsDoubtful).Select(static b => b.Text).ToHashSet(StringComparer.Ordinal);
+        foreach (var bubble in _lines.Open.Where(b => b.IsDelivered && b.Tried < old && !doubted.Contains(b.Text)).ToArray())
+        {
+            _lines.Drop(bubble);
+        }
+    }
+
     /// <summary>Stops keeping: the page is gone, and another one of the same chat may write now.</summary>
-    internal void LetGo() => _memory = null;
+    internal void LetGo()
+    {
+        _memory?.Flush();
+        _memory = null;
+    }
 
     // Takes the reason of a try away once its message is no longer in doubt: it arrived, was dismissed or stayed in another conversation.
     private void DropStaleReason()
@@ -77,9 +106,19 @@ internal sealed partial class ChatTalk
         }
     }
 
-    private void Keep()
+    // soon is for a key in the box: everything else, a send first of all, is kept before the next step
+    private void Keep(bool soon = false)
     {
-        _memory?.Save(new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Where(static b => b.IsUnsettled).Select(static b => b.ToKeep())]));
+        var kept = new KeptChat(Draft, _typedFor, _conversation, [.. _lines.Open.Select(static b => b.ToKeep())]);
+        if (soon)
+        {
+            _memory?.SaveSoon(kept);
+        }
+        else
+        {
+            _memory?.Save(kept);
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

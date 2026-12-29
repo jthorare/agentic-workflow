@@ -99,6 +99,7 @@ public sealed class CardSendFocusTests
         Dispatcher.UIThread.RunJobs();
         var stood = page.Offset;
 
+        Fingers.Draw(window);
         var at = box.TranslatePoint(new Point(40, 20), window)!.Value;
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);

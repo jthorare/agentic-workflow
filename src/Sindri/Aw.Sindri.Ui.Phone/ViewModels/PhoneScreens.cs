@@ -2,6 +2,7 @@ using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -30,9 +31,12 @@ internal sealed partial class PhoneScreens
     {
         (_ports, _book, _session, _tabs) = (ports, book, session, tabs);
         _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, () => _ports.System.HasNetwork, Sent, Pages, Live, ports.Clock));
-        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
+        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside, OpenNotices);
+        Notices = new NoticeSender(ports, book, session) { Listener = NoticesMoved };
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
+        _session.NotSaved = computer => ShowNotSaved(computer, () => TryAgain(computer));
         ShowComputers();
+        _ = ShowNotices();
     }
 
     private LiveReads Live(Computer computer, Func<Uri> address, Func<Task<long>> readAll) =>
@@ -47,10 +51,15 @@ internal sealed partial class PhoneScreens
     internal void NetworkChanged() => _link.NetworkChanged();
 
     /// <summary>The app is back on the screen.</summary>
-    internal void Returned() => _link.Away(away: false);
+    internal void Returned()
+    {
+        _link.Away(away: false);
+        _ = ShowNotices();
+    }
 
     private List<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
     {
+        var writes = _book.Writes ?? new LateWrites(_ports.Clock);
         var context = new PhoneTabContext(
             computer, Sindri(computer), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show)
         {
@@ -58,14 +67,26 @@ internal sealed partial class PhoneScreens
                 () => _book.Find(computer.Id)?.StartPrompt ?? string.Empty,
                 text => _book.NoteStartPrompt(computer.Id, text),
                 () => _book.Find(computer.Id)?.StartSent,
-                sent => _book.NoteStartSent(computer.Id, sent)),
+                sent => _book.NoteStartSent(computer.Id, sent))
+            {
+                Flush = _book.Flush,
+            },
+            Writes = writes,
             ChatFolder = _ports.Store.ChatFolder,
+            Uses24HourClock = () => _ports.System.Uses24HourClock,
+            Announce = words => Voice.Say(words, urgent: false),
         };
         List<PhonePage> pages = [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon, Beside = kind.Beside })];
         context.BringUp = model => pages.Where(p => ReferenceEquals(p.Model, model)).ToList().ForEach(show);
         context.NeedsYou.Show = () => pages.Where(p => ReferenceEquals(p.Model, context.NeedsYou.Tab)).ToList().ForEach(show);
         return pages;
     }
+
+    /// <summary>Gets what speaks to a person who uses VoiceOver.</summary>
+    internal required PhoneVoice Voice { get; init; }
+
+    /// <summary>Gets what says whether the app is on the screen and unlocked.</summary>
+    internal required Func<bool> InFront { get; init; }
 
     /// <summary>Gets or sets who is told that another screen shows.</summary>
     internal Action? Listener { get; set; }
@@ -77,6 +98,7 @@ internal sealed partial class PhoneScreens
     internal void ShowComputers()
     {
         _session.Password.Clear();
+        (_toNeedsYou, _computers.TapLine) = (null, string.Empty);
         Fill();
         Open(_computers);
     }
@@ -93,6 +115,7 @@ internal sealed partial class PhoneScreens
     /// <returns>Ends when the sign-in stopped.</returns>
     internal async Task Leave()
     {
+        _toNeedsYou = null;   // a tap counts for the visit it was made in
         _link.Away(away: true);
         _session.Password.Clear();
         if (_session is { IsSigningInWithPassword: true, Current: { } computer })
@@ -111,7 +134,7 @@ internal sealed partial class PhoneScreens
         }
     }
 
-    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter), _book.Data.SetAside);
+    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter), _book.Data.SetAside, NoticesLine());
 
     private void SeenSetAside()
     {
@@ -144,6 +167,7 @@ internal sealed partial class PhoneScreens
 
     private Task Start(Computer computer, Func<Task> call)
     {
+        _computers.TapLine = string.Empty;
         _session.Pick(computer);
         return Go(call);
     }
@@ -165,6 +189,7 @@ internal sealed partial class PhoneScreens
     private void Follow()
     {
         _link.Follow();
+        ShowTapped();
         Listener?.Invoke();
     }
 
@@ -191,6 +216,7 @@ internal sealed partial class PhoneScreens
             }
         }
 
+        Notices.Follow(id, state.Phase);
         Fill();
         Follow();
     }
@@ -207,7 +233,7 @@ internal sealed partial class PhoneScreens
     {
         { Phase: LinkPhase.CheckingSindri or LinkPhase.OpeningPort or LinkPhase.Pairing } => true,
         { Failure: LinkFailure.KeyRejected } => false,
-        { Failure: LinkFailure.KeyRejectedAfterInstall or LinkFailure.SindriNotInstalled or LinkFailure.SindriNotRunning or LinkFailure.RemoteOff or LinkFailure.SindriStarting } => true,
+        { Failure: LinkFailure.KeyRejectedAfterInstall or LinkFailure.SindriNotInstalled or LinkFailure.SindriNotRunning or LinkFailure.RemoteOff or LinkFailure.PortClosed or LinkFailure.SindriStarting } => true,
         { Failure: LinkFailure.ComputerChanged or LinkFailure.AccessEnded or LinkFailure.ForwardingRefused } => true,
         _ => null,
     };

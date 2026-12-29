@@ -56,7 +56,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<IValidator<ListBoardBindingsRequest>, AcceptAllValidator<ListBoardBindingsRequest>>().AddQuery<ListBoardBindingsRequest, ListBoardBindingsResponse, ListBoardBindingsService>()
             .AddScoped<ColumnSkillCheck>().AddScoped<IValidator<SaveBoardBindingRequest>, AcceptAllValidator<SaveBoardBindingRequest>>().AddCommand<SaveBoardBindingRequest, BoardBindingResponse, SaveBoardBindingService>()
             .AddScoped<IValidator<SetBoardBindingStateRequest>, AcceptAllValidator<SetBoardBindingStateRequest>>().AddCommand<SetBoardBindingStateRequest, BoardBindingResponse, SetBoardBindingStateService>()
-            .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>().AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>().AddScoped<IValidator<ArchiveBoardRequest>, AcceptAllValidator<ArchiveBoardRequest>>().AddCommand<ArchiveBoardRequest, ArchiveBoardResponse, ArchiveBoardService>()
+            .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>().AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>().AddScoped<IValidator<SetBoardLayoutRequest>, AcceptAllValidator<SetBoardLayoutRequest>>().AddCommand<SetBoardLayoutRequest, BoardSettingsResponse, SetBoardLayoutService>().AddScoped<IValidator<ArchiveBoardRequest>, AcceptAllValidator<ArchiveBoardRequest>>().AddCommand<ArchiveBoardRequest, ArchiveBoardResponse, ArchiveBoardService>()
             .AddScoped<IValidator<AnswerForOwnerRequest>, AcceptAllValidator<AnswerForOwnerRequest>>().AddCommand<AnswerForOwnerRequest, AnswerForOwnerResponse, AnswerForOwnerService>().AddScoped<IValidator<ListBoardDefinitionsRequest>, AcceptAllValidator<ListBoardDefinitionsRequest>>().AddQuery<ListBoardDefinitionsRequest, ListBoardDefinitionsResponse, ListBoardDefinitionsService>().AddScoped<IValidator<ApplyBoardDefinitionRequest>, AcceptAllValidator<ApplyBoardDefinitionRequest>>().AddCommand<ApplyBoardDefinitionRequest, ApplyBoardDefinitionResponse, ApplyBoardDefinitionService>()
             .AddScoped<IValidator<SetBoardMergePermissionRequest>, AcceptAllValidator<SetBoardMergePermissionRequest>>().AddCommand<SetBoardMergePermissionRequest, SetBoardMergePermissionResponse, SetBoardMergePermissionService>().AddScoped<IValidator<SetCardMergePermissionRequest>, AcceptAllValidator<SetCardMergePermissionRequest>>().AddCommand<SetCardMergePermissionRequest, SetCardMergePermissionResponse, SetCardMergePermissionService>().AddScoped<IValidator<MergeCardRequest>, AcceptAllValidator<MergeCardRequest>>().AddCommand<MergeCardRequest, MergeCardResponse, MergeCardService>()
             .AddScoped<IValidator<MoveBoardCardRequest>, AcceptAllValidator<MoveBoardCardRequest>>().AddUngatedCommand<MoveBoardCardRequest, BoardCardResponse, MoveBoardCardService>().AddScoped<IValidator<FinishColumnSkillRequest>, AcceptAllValidator<FinishColumnSkillRequest>>().AddCommand<FinishColumnSkillRequest, FinishColumnSkillResponse, FinishColumnSkillService>()
@@ -69,12 +69,15 @@ internal static class BoardsServiceCollectionExtensions
             .AddBoardReads()
             .AddTrackerPorts()
             .AddMateSlices()
-            .AddCollisionRadarAndSweep();
+            .AddCollisionRadarAndSweep().AddCardBatches();
     }
 
     /// <summary>A board's PR radar, one card in full, and the board's numbers.</summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
+    private static IServiceCollection AddCardBatches(this IServiceCollection services) =>
+        services.AddScoped<IBoardCardBatches, BoardCards>().AddScoped<IValidator<AddBoardCardsRequest>, AcceptAllValidator<AddBoardCardsRequest>>().AddUngatedCommand<AddBoardCardsRequest, AddBoardCardsResponse, AddBoardCardsService>()   // up to 50 writes of the one card writer, keyed as for an add;
+
     private static IServiceCollection AddBoardReads(this IServiceCollection services) =>
         services
             .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()

@@ -1,5 +1,8 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
@@ -8,6 +11,7 @@ using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
@@ -21,6 +25,8 @@ public sealed class MateTabTests
     private int _streams;
     private int _reads;
     private string _state = "running";
+    private string _chatState = "idle";
+    private TaskCompletionSource<Result<MateMessagesView>>? _unanswered;
 
     [Fact]
     public Task Each_tab_with_a_terminal_hands_its_buttons_to_the_frame() => OnUi(async () =>
@@ -55,6 +61,33 @@ public sealed class MateTabTests
         Assert.Equal((true, true, 1), (tab.ShowsChat, tab.ShowsTerminal, _streams));
         tab.IsWide = false;
         Assert.Equal((false, true, 1), (tab.ShowsChat, tab.ShowsTerminal, _streams));
+    });
+
+    [Fact]
+    public Task Closing_the_phone_while_typing_to_the_Mate_keeps_the_box_and_opening_brings_the_terminal_back() => OnUi(async () =>
+    {
+        using var tab = await Open();
+        var view = new PhoneMateView { DataContext = tab };
+        var window = new Window { Width = 866, Height = 669, Content = view };
+        window.Show();
+        await tab.OpenTerminal.Run();
+        Dispatcher.UIThread.RunJobs();
+        var box = view.GetVisualDescendants().OfType<TextBox>()
+            .Single(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Message Mate", StringComparison.Ordinal));
+        Assert.True(box.Focus());
+        Dispatcher.UIThread.RunJobs();
+
+        window.Width = 381;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((true, false, true), (tab.ShowsChat, tab.ShowsTerminal, tab.OffersTerminal));
+        Assert.Equal((true, 0), (box.IsFocused, _streams));
+
+        window.Width = 866;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((true, true, 1), (tab.ShowsChat, tab.ShowsTerminal, _streams));
+        window.Close();
     });
 
     [Fact]
@@ -104,6 +137,41 @@ public sealed class MateTabTests
         Assert.Equal(0, _streams);
     });
 
+    [Theory]
+    [InlineData("working")]
+    [InlineData("asking")]
+    public Task A_Mate_that_is_not_seen_live_is_not_said_to_work_or_ask(string state) => OnUi(async () =>
+    {
+        _chatState = state;
+        using var tab = await Open();
+        Assert.True(tab.Chat.IsWorking || tab.Chat.IsAsking);
+
+        tab.Shown(on: false);
+        Assert.Equal((false, false), (tab.Chat.IsWorking, tab.Chat.IsAsking));
+
+        // back again, and the first read hasn't answered
+        _unanswered = new();
+        tab.Shown(on: true);
+        Assert.Equal((false, false), (tab.Chat.IsWorking, tab.Chat.IsAsking));
+    });
+
+    [Theory]
+    [InlineData("working")]
+    [InlineData("asking")]
+    public Task A_failed_read_takes_back_that_the_Mate_works_and_keeps_that_it_asks(string state) => OnUi(async () =>
+    {
+        _chatState = state;
+        using var tab = await Open();
+        await tab.OpenTerminal.Run();
+        _unanswered = new();
+        _unanswered.SetResult(new ErrorDefinition("SND-UI-002", ErrorKind.Unavailable, "no").With("the reason"));
+
+        // back to the chat reads at once
+        await tab.Back.Run();
+
+        Assert.Equal((false, string.Equals(state, "asking", StringComparison.Ordinal)), (tab.Chat.IsWorking, tab.Chat.IsAsking));
+    });
+
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MateTabTests).Assembly).Dispatch(
         async () =>
         {
@@ -121,7 +189,7 @@ public sealed class MateTabTests
                 (_, _, _) =>
                 {
                     _reads++;
-                    return Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", []));
+                    return _unanswered?.Task ?? Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", _chatState, []));
                 },
                 static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
                 _clock, MateChatWords.Subject));

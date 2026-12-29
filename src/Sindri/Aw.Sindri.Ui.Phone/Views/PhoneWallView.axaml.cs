@@ -17,6 +17,7 @@ internal sealed partial class PhoneWallView : UserControl
     private Point? _from;
     private bool _moreLeft;
     private bool _moreRight;
+    private HomeView? _home;
 
     public PhoneWallView()
     {
@@ -32,6 +33,16 @@ internal sealed partial class PhoneWallView : UserControl
     public static IValueConverter IsOk { get; } = new FuncValueConverter<object, bool>(static tone => tone is PhoneTone.Ok);
 
     public static IValueConverter IsWarning { get; } = new FuncValueConverter<object, bool>(static tone => tone is PhoneTone.Warning);
+
+    // why: a hidden tab is not measured, so a fold made on another tab is heard from the home screen. Else the wall comes back with the old
+    // count of panes and dials a second terminal only to close it.
+    private void OnHomeSized(object? sender, SizeChangedEventArgs e)
+    {
+        if (!IsEffectivelyVisible && DataContext is PhoneWallViewModel wall && e.NewSize.Width > 0)
+        {
+            wall.SetWidth(e.NewSize.Width);
+        }
+    }
 
     private void Measured()
     {

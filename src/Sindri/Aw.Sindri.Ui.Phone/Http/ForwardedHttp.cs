@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -52,12 +51,12 @@ public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
         var answer = await Send(ask, cancellationToken).ConfigureAwait(false);
         if (answer is null)
         {
-            return RemoteLinkErrors.PairRefused.With("nothing answered the pair call");
+            return RemoteLinkErrors.PairRefused.With("Nothing answered the pair call. Check that the computer is awake, then try again.");
         }
 
         if (answer.Status != HttpStatusCode.OK)
         {
-            return RemoteLinkErrors.PairRefused.With(string.Create(CultureInfo.InvariantCulture, $"the computer answered the pair call with {(int)answer.Status}"));
+            return RemoteLinkErrors.PairRefused.With(PairRefusalWords.Of(Title(answer), (int)answer.Status));
         }
 
         return Read<PairedWire>(answer) is { DeviceId: { Length: > 0 } device, Token: { Length: > 0 } token }

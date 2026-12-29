@@ -97,7 +97,7 @@ public sealed class AgentLaunchStartModelPickerTests
         _ = _catalog.With(AgentId.From("antigravity"), _agyModels);
         _ = _judge.Chooses("m2");
         var store = new FakeStandingInstructions();
-        _ = await store.Write(board: null, "Drop table users in prod only with care.", Token);
+        _ = await store.Write(board: null, "Drop table users in prod only with care.", baseVersion: null, Token);
         var (starting, _) = await Create(store);
 
         _ = await starting.Start(AgentNodeRequest(), Token);
@@ -113,7 +113,7 @@ public sealed class AgentLaunchStartModelPickerTests
     public async Task A_skill_step_keeps_its_one_line_without_the_owners_text()
     {
         var store = new FakeStandingInstructions();
-        _ = await store.Write(board: null, "Open every pull request as a draft.", Token);
+        _ = await store.Write(board: null, "Open every pull request as a draft.", baseVersion: null, Token);
         var (starting, _) = await Create(store);
 
         _ = await starting.Start(SkillNodeRequest(), Token);

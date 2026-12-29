@@ -170,7 +170,7 @@
           <Button x:Name="DetailMergeButton" Classes="plain" HorizontalAlignment="Left" Margin="0" Content="Merge" Click="OnMergeAsk" IsVisible="{Binding ShowMergeButton}" AutomationProperties.Name="Merge the pull request" />
           <TextBlock x:Name="DetailMergeUnread" Classes="caption" Text="{Binding MergeUnreadNote}" IsVisible="{Binding HasMergeUnreadNote}" TextWrapping="Wrap" />
           <StackPanel Spacing="{StaticResource Space.XSM}" IsVisible="{Binding IsAskingMerge}">
-            <TextBlock x:Name="DetailMergeQuestion" Classes="caption" Text="{Binding MergeQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="DetailMergeQuestion" Classes="asks caption" Text="{Binding MergeQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <WrapPanel ItemSpacing="{StaticResource Space.XSM}" LineSpacing="{StaticResource Space.XSM}">
               <Button x:Name="DetailMergeConfirm" Classes="main" Margin="0" Content="Merge" Click="OnMergeConfirm" IsEnabled="{Binding CanConfirmMerge}" AutomationProperties.Name="Merge now" />
               <Button x:Name="DetailMergeKeep" Classes="plain" Margin="0" Content="Keep" Click="OnMergeKeep" AutomationProperties.Name="Do not merge" />
@@ -233,9 +233,17 @@
           <!-- The subtasks of its issue: here, where they scroll, so a long list never pushes the terminal out of the panel -->
           <boardViews:BoardCardSubtasks x:Name="DetailSubtasks" IsVisible="{Binding Family.HasRows}" />
 
-          <!-- Properties Card: Status, Priority, Due, Labels -->
+          <!-- Properties Card: Title, Status, Priority, Due, Labels -->
           <Border Classes="board-detail-section">
             <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="68,*" ColumnSpacing="8" IsVisible="{Binding CanRename}">
+                <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailTitleLabel}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Spacing="4">
+                  <TextBox x:Name="DetailTitleBox" LostFocus="OnDetailEdited" KeyDown="OnTitleKeyDown" Text="{Binding TitleText, Mode=TwoWay}" TextWrapping="Wrap" MaxHeight="120" MaxLength="300"
+                           IsReadOnly="{Binding IsTitleFromIssue}" AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailTitleLabel}" />
+                  <TextBlock Classes="caption subtle" Text="{Binding TitleFromIssueText}" IsVisible="{Binding IsTitleFromIssue}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
               <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
                 <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailStatusLabel}" VerticalAlignment="Center" />
                 <ComboBox x:Name="DetailStatusPicker" Grid.Column="1" HorizontalAlignment="Stretch"

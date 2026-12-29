@@ -69,7 +69,7 @@ Open. Try this:
  5. Type in each field: the keyboard never covers the field or the button.
  6. Open the app switcher: the app's card must not show your data.
  7. Leave the app, come back: it says it is connecting and never shows old data as live.
- 8. Quit Sindri on the computer: the phone gives the reason and a Retry.
+ 8. Quit Sindri on the computer: the phone gives the reason and a "Try again".
  9. Open and close the phone in Device Hub with the app running: the layout follows and nothing is lost.
 Run it again after a change; the app keeps its data. Delete the app in the simulator to start over.
 LIST

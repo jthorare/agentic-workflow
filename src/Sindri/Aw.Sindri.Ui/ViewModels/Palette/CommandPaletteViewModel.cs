@@ -56,10 +56,10 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     public string Title { get; } = Labels.Palette;
 
     /// <summary>The query field's placeholder.</summary>
-    public string Placeholder { get; } = Labels.Search;
+    public string Placeholder { get; } = Labels.PalettePlaceholder;
 
     /// <summary>The line shown when nothing matches.</summary>
-    public string NoMatches { get; } = Labels.NoMatches;
+    public string NoMatches => Squeezed().Length > LongestSearch ? Labels.PaletteTooLong : Labels.NoMatches;
 
     /// <summary>What Enter does with a ready command: the one place the palette's run policy is decided (U1 finding F2).</summary>
     internal PaletteRunPolicy RunPolicy { get; set; } = PaletteRunPolicy.StayOpen;
@@ -81,6 +81,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
         {
             Set(ref field, value ?? string.Empty);
             Filter();
+            _ = AskSearch();   // the actions show at once; what Sindri keeps follows
         }
     } = string.Empty;
 
@@ -97,7 +98,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     public bool IsAnnouncing { get; private set => Set(ref field, value); } = true;
 
     /// <summary>True when nothing matches the query.</summary>
-    public bool IsEmpty => Entries.Count == 0;
+    public bool IsEmpty => Entries.Count == 0 && !Waiting(Squeezed()) && !AwaitsAgents(Squeezed());
 
     /// <summary>The selected entry (Enter runs it), or null when nothing that runs matches.</summary>
     public PaletteEntry? Selected
@@ -108,6 +109,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
             field?.IsSelected = false;
             Set(ref field, value);
             field?.IsSelected = true;
+            Notice = string.Empty;
         }
     }
 
@@ -115,7 +117,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     internal void Open()
     {
         _all ??= Build();
-        _agents = [];   // those of the last open may be gone
+        (_agents, _agentsFailed, _found, _answered) = ([], false, null, string.Empty);   // those of the last open may be gone
         Query = string.Empty;
         IsOpen = true;
         _ = ReadAgents();   // the actions show at once; the agents follow
@@ -142,7 +144,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
         var at = Selected is { } selected ? runs.IndexOf(selected) : -1;
         FollowsSelection = true;
         Selected = runs[Math.Clamp(at + by, 0, runs.Count - 1)];
-        Announce();
+        Announce(moved: true);
     }
 
     /// <summary>
@@ -252,14 +254,15 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
 
     // The live region says the selected entry (its name carries the status) and where it is among the entries that run;
     // "Nothing matches" when empty; never "" (Avalonia #22312 crashes VoiceOver on an empty live region).
-    private void Announce() => Announcement = Describe();
+    private void Announce(bool moved = false) => Announcement = Describe(moved);
 
-    private string Describe()
+    // why: the words of a source that failed are said when the rows change, not again at each arrow press
+    private string Describe(bool moved = false)
     {
         var runs = Counted();
-        return Entries.Count == 0 ? Labels.NoMatches
-            : Selected is { } selected ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{selected.Name}, {runs.IndexOf(selected) + 1} of {runs.Count}")
-            : Labels.Palette;
+        return IsEmpty ? NoMatches + Unheard()
+            : Selected is { } selected ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{selected.Name}, {runs.IndexOf(selected) + 1} of {runs.Count}") + (moved ? string.Empty : Unchosen() + Unheard())
+            : Labels.Palette + Unchosen() + Unheard();
     }
 
     // A catalog read while it is open (a reconnect) replaces its entries.

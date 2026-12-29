@@ -25,10 +25,11 @@ internal static partial class BoardTools
     private static Tool CardDetailsTool => new()
     {
         Name = CardDetails,
-        Description = "Set a board card's notes, priority, due date and labels. A field left out stays as it is; an empty text clears it. They move no card and keep its version. Reads fence them as untrusted.",
+        Description = "Set a board card's title, notes, priority, due date and labels. A field left out stays as it is; an empty text clears it, but a card always keeps a title, and a card from Linear keeps its issue's. They move no card and keep its version. Reads fence them as untrusted.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["card"] = CardIdProp,
+            ["title"] = ContextTools.Property("string", "A new title, one line of at most 300 characters"),
             ["notes"] = ContextTools.Property("string", "The card's notes, at most 8000 characters"),
             ["priority"] = ContextTools.Property("string", "A priority word, at most 300 characters"),
             ["due"] = ContextTools.Property("string", "A due date, at most 300 characters"),
@@ -55,19 +56,20 @@ internal static partial class BoardTools
 
     private static async ValueTask<CallToolResult> CallCardDetails(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var refused = McpArguments.Only(CardDetails, arguments, "card", "notes", "priority", "due", "labels");
+        var refused = McpArguments.Only(CardDetails, arguments, "card", "title", "notes", "priority", "due", "labels");
         var card = McpArguments.RequiredString(CardDetails, arguments, "card", "crd_0123456789abcdef");
+        var title = McpArguments.OptionalString(CardDetails, arguments, "title");
         var notes = McpArguments.OptionalString(CardDetails, arguments, "notes");
         var priority = McpArguments.OptionalString(CardDetails, arguments, "priority");
         var due = McpArguments.OptionalString(CardDetails, arguments, "due");
         var labels = McpArguments.OptionalString(CardDetails, arguments, "labels");
-        if (McpArguments.FirstError(refused, McpArguments.Failed(card), McpArguments.Failed(notes), McpArguments.Failed(priority), McpArguments.Failed(due), McpArguments.Failed(labels)) is { } error)
+        if (McpArguments.FirstError(refused, McpArguments.Failed(card), McpArguments.Failed(title), McpArguments.Failed(notes), McpArguments.Failed(priority), McpArguments.Failed(due), McpArguments.Failed(labels)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
 
         var set = await services.GetRequiredService<IService<SetBoardCardDetailsRequest, BoardCardResponse>>()
-            .Handle(new SetBoardCardDetailsRequest(card.Value, notes.Value, priority.Value, due.Value, labels.Value), ct).ConfigureAwait(false);
+            .Handle(new SetBoardCardDetailsRequest(card.Value, notes.Value, priority.Value, due.Value, labels.Value, Title: title.Value), ct).ConfigureAwait(false);
         return await CardResult(services, set, ct).ConfigureAwait(false);
     }
 

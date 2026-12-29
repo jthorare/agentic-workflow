@@ -30,4 +30,7 @@ public sealed record HostSession(string Name, string WorkDir, IReadOnlyList<stri
 
     /// <summary>True runs the command in a clean environment: only <see cref="Env"/> plus TERM reaches it ('env -i'), so nothing the tmux server inherited from Sindri's own process (every AW_ variable, GH_TOKEN) does (agents spec §15.4).</summary>
     public bool CleanEnvironment { get; init; }
+
+    /// <summary>A line a tmux host keeps on the session, so a later process can tell what a one-off start left behind; null keeps none.</summary>
+    public string? StartMark { get; init; }
 }

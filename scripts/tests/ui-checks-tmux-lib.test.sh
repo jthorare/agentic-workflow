@@ -7,7 +7,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LIB="$DIR/tests/ui-checks/tmux-lib.sh"
 fail=0
 check() { if [ "$2" == "$3" ]; then echo "ok - $1"; else echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; fi; }
-command -v tmux > /dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
+command -v tmux > /dev/null || { echo "SUITE SKIPPED: tmux not installed"; exit 0; }
 W="$(cd "$(mktemp -d /tmp/ptmux-test-XXXXXX)" && pwd -P)"   # short on macOS too: sockets are made in it
 other() { tmux -S "$W/other.sock" -f /dev/null "$@"; }
 trap 'other kill-server 2> /dev/null; rm -rf "$W"' EXIT   # tmux-isolation: ok (other gives -S "$W/other.sock")
@@ -20,12 +20,12 @@ out="$(TMUX="$W/other.sock,1,0" TMUX_TMPDIR="$W/missing" bash -c '
   private_tmux new-session -d -s mine "sleep 60"
   echo "mine=$(private_tmux list-sessions -F "#S")"
   echo "path=$([ "$(private_tmux display-message -p "#{socket_path}")" = "$PRIVATE_TMUX_SOCKET" ] && echo full)"
-  echo "inside=$(case "$PRIVATE_TMUX_SOCKET" in "$2"/*) echo yes ;; esac)"
+  echo "inside=$(case "$PRIVATE_TMUX_SOCKET" in ("$2"/*) echo yes ;; esac)"
   echo "tmux=${TMUX:-unset}"
   # what a scratch Sindri does: a server by name, in the folder that TMUX_TMPDIR names
   tmux -L invented-name -f /dev/null new-session -d -s named "sleep 60"
   named="$(tmux -L invented-name display-message -p "#{socket_path}")"
-  echo "named=$(case "$named" in "$PRIVATE_TMUX_DIR"/*) echo inside ;; *) echo "$named" ;; esac)"
+  echo "named=$(case "$named" in ("$PRIVATE_TMUX_DIR"/*) echo inside ;; (*) echo "$named" ;; esac)"
   pids="$(private_tmux display-message -p "#{pid}") $(tmux -L invented-name display-message -p "#{pid}")"
   dir="$PRIVATE_TMUX_DIR"
   private_tmux_stop > "$2/stop.log"; echo "stop=$?"

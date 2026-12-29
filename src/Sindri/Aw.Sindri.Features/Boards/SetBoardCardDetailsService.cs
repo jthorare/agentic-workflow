@@ -34,7 +34,7 @@ internal sealed class SetBoardCardDetailsService(IBoardCardDetails details, ICal
             return refused.Error;
         }
 
-        return BoardCardCalls.Answer(caller.Value, await details.SetDetails(new BoardCardDetailing(card.Value, request.Notes, request.Priority, request.Due, request.Labels, request.Agent), cancellationToken).ConfigureAwait(false));
+        return BoardCardCalls.Answer(caller.Value, await details.SetDetails(new BoardCardDetailing(card.Value, request.Notes, request.Priority, request.Due, request.Labels, request.Agent, request.Title), cancellationToken).ConfigureAwait(false));
     }
 
     // why: an agent of another kind on a card with a conversation would keep that conversation from coming back, so only a line of the card's own list is taken

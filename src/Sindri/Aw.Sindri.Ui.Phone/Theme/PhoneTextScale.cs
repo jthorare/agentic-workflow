@@ -22,8 +22,11 @@ internal static class PhoneTextScale
     // why: each point of the buttons' words is three off the name
     private const double BesideButtonMost = 1.45;
 
+    // why: from 11 to 17, the sizes the terminal's text has anyway; larger letters would leave too few columns and lines
+    private const double TerminalMost = 17d / 11;
+
     private static readonly Dictionary<string, double> _sizes =
-        new(StringComparer.Ordinal) { ["Large"] = 28, ["Heading"] = 22, ["Body"] = 17, ["Text"] = 16, ["Caption"] = 13.5, ["Tab"] = 11, ["Beside"] = 17, ["BesideButton"] = 14, ["Banner"] = 13.5, ["BannerButton"] = 16, ["Notice"] = 14 };
+        new(StringComparer.Ordinal) { ["Large"] = 28, ["Heading"] = 22, ["Body"] = 17, ["Text"] = 16, ["Caption"] = 13.5, ["Tab"] = 11, ["Beside"] = 17, ["BesideButton"] = 14, ["Banner"] = 13.5, ["BannerButton"] = 16, ["Notice"] = 14, ["Terminal"] = 11 };
 
     /// <summary>Puts the sizes in.</summary>
     /// <param name="resources">The app's resources.</param>
@@ -32,8 +35,11 @@ internal static class PhoneTextScale
     {
         foreach (var (name, size) in _sizes)
         {
-            var most = name switch { "Tab" => TabMost, "Large" => LargeMost, "Beside" => BesideMost, "BesideButton" => BesideButtonMost, "Banner" or "BannerButton" or "Notice" => NoticeMost, _ => double.MaxValue };
+            var most = name switch { "Tab" => TabMost, "Large" => LargeMost, "Beside" => BesideMost, "BesideButton" => BesideButtonMost, "Banner" or "BannerButton" or "Notice" => NoticeMost, "Terminal" => TerminalMost, _ => double.MaxValue };
             resources[Prefix + name] = size * Math.Clamp(scale, 1, most);
         }
+
+        // why: 120 holds one whole line of the largest text. Three lines' height of the body text holds two with the box's padding
+        resources[Prefix + "AnswerBox"] = Math.Max(120, 3 * _sizes["Body"] * scale);
     }
 }

@@ -11,6 +11,28 @@ namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
 [Trait("Lane", "integration")]
 public sealed class PhoneWallTypedPaneTests
 {
+    [Fact]
+    public Task A_fold_while_typing_in_the_right_pane_keeps_the_keyboard_there_and_dials_it_once() => WallScreen.OnUi(1, async () =>
+    {
+        using var wall = await WallScreen.Show(40, 866);
+        Tap(wall, wall.Buttons("Type")[1]);
+        var box = wall.Window.FocusManager!.GetFocusedElement();
+        _ = Assert.IsType<TextBox>(box, exactMatch: false);
+
+        foreach (var width in (int[])[381, 866])
+        {
+            await wall.Resize(width);
+            Assert.Same(box, wall.Window.FocusManager.GetFocusedElement());
+        }
+
+        wall.Window.KeyTextInput("x");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(wall.Computers["a"].Sent);
+        Assert.Equal(["""{"t":"key","text":"x"}"""], wall.Computers["b"].Sent, StringComparer.Ordinal);
+        _ = Assert.Single(wall.Computers["b"].Opened);
+    });
+
     // why: VoiceOver presses a pill without a touch, so the pill takes no focus
     [Fact]
     public Task A_pane_picked_without_a_touch_leaves_the_keyboard_on_no_other_pane() => WallScreen.OnUi(1, async () =>
@@ -78,6 +100,7 @@ public sealed class PhoneWallTypedPaneTests
 
     private static void Tap(WallScreen wall, Control control)
     {
+        Fingers.Draw(wall.Window);
         var at = wall.Area(control).Center;
         wall.Window.TouchEnd(wall.Window.TouchBegin(at), at);
         Dispatcher.UIThread.RunJobs();

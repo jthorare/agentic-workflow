@@ -13,7 +13,8 @@ namespace Aw.Sindri.Features.GetHomeRow;
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="asks">What a decision row asks, read from its source.</param>
-internal sealed class GetHomeRowService(IHomeViewReader view, IProjectorStatus status, ICallerContextAccessor callers, IHomeAskReader asks) : IService<GetHomeRowRequest, GetHomeRowResponse>
+/// <param name="board">What each source's last read was.</param>
+internal sealed class GetHomeRowService(IHomeViewReader view, IProjectorStatus status, ICallerContextAccessor callers, IHomeAskReader asks, HomeSourceBoard board) : IService<GetHomeRowRequest, GetHomeRowResponse>
 {
     public async ValueTask<Result<GetHomeRowResponse>> Handle(GetHomeRowRequest request, CancellationToken cancellationToken)
     {
@@ -37,6 +38,6 @@ internal sealed class GetHomeRowService(IHomeViewReader view, IProjectorStatus s
         // why: the ask is built from the cut row, so a caller who may not read the decision gets no ask either
         var shown = HomeSessionCut.For(caller, found);
         var ask = await asks.Read(shown, cancellationToken).ConfigureAwait(false);
-        return ask.IsError ? ask.Error : new GetHomeRowResponse(status.Current.AsOf, HomeServedRow.Of(shown)) { Ask = ask.Value };
+        return ask.IsError ? ask.Error : new GetHomeRowResponse(status.Current.AsOf, HomeServedRow.Of(shown) with { ResetsAt = caller.Class == CallerClass.Session ? null : board.ResetsAt(shown.Id) }) { Ask = ask.Value };
     }
 }

@@ -25,6 +25,7 @@ public sealed partial class FakeContextLinearProjectWrites : IContextLinearProje
     private readonly List<FakeLinearProjectWriteCall> _calls = [];
     private readonly Queue<Result<LinearProjectWriteOutcome>> _scripts = new();
     private readonly Dictionary<ExternalId, LinearProjectView> _live = [];
+    private readonly List<(string Team, LinearTeamProject Project)> _teamProjects = [];
 
     /// <summary>Who posts the status updates.</summary>
     public static ExternalId AuthorId => ExternalId.From("fake-user-owner");
@@ -74,6 +75,39 @@ public sealed partial class FakeContextLinearProjectWrites : IContextLinearProje
         lock (_gate)
         {
             _live[project.Id] = project;
+        }
+    }
+
+    /// <summary>Adds a project to a team's live list.</summary>
+    /// <param name="team">The team's key.</param>
+    /// <param name="project">The project.</param>
+    public void SetTeamProject(string team, LinearTeamProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        lock (_gate)
+        {
+            _teamProjects.Add((team, project));
+        }
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result<LinearTeamProjects>> TeamProjects(string team, ContextScope scope, CancellationToken cancellationToken)
+    {
+        if (Refuse(scope) is { } refused)
+        {
+            return ValueTask.FromResult<Result<LinearTeamProjects>>(refused);
+        }
+
+        lock (_gate)
+        {
+            _calls.Add(new FakeLinearProjectWriteCall("TeamProjects"));
+            var made = _live.Values.Where(p => p.TeamKeys.Contains(team, StringComparer.Ordinal)).Select(static p => new LinearTeamProject(p.Id, Clean(p.Name, singleLine: true).Text, p.State, p.Url, LeadName: null));
+            LinearTeamProject[] listed = [.. _teamProjects.Where(p => string.Equals(p.Team, team, StringComparison.Ordinal)).Select(static p => p.Project), .. made];
+
+            // why: the one team the fake's writes make projects in is 'ENG'; a team with nothing is one the profile doesn't name
+            return ValueTask.FromResult(listed.Length > 0 || string.Equals(team, "ENG", StringComparison.Ordinal)
+                ? new LinearTeamProjects(listed, More: false)
+                : (Result<LinearTeamProjects>)LinearHubErrors.IssueNotFound.With($"{team} isn't one of your Linear teams."));
         }
     }
 

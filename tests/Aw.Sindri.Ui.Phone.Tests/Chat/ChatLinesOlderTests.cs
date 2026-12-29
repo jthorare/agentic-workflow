@@ -22,7 +22,7 @@ public sealed class ChatLinesOlderTests
         mine.After = 1;
         lines.Hold(mine);
 
-        lines.Prepend([new MateMessageView(1, "you", KnownInstants.Epoch.AddHours(-1), "go on")]);
+        lines.Prepend([new MateMessageView(1, "you", KnownInstants.Epoch.AddMinutes(-1), "go on")]);
         _ = Assert.Single(lines.Open);
 
         lines.Prepend([new MateMessageView(2, "you", KnownInstants.Epoch, "go on")]);

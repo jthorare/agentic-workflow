@@ -3,7 +3,11 @@
              xmlns:ag="using:Aw.Sindri.Ui.ViewModels.Agents"
              x:Class="Aw.Sindri.Ui.Views.Agents.NewAgentFormView"
              x:DataType="ag:NewAgentFormViewModel">
-  <!-- The New agent form (agents spec §15.4, DG2 frames f1 to f10): Prompt, Repo, Agent and the New worktree switch, then Start. An error sits under the field it belongs to,
+  <UserControl.Styles>
+    <!-- A warning row that does not take a press yet (SettledRows): dimmed as the session sheet dims, in place. -->
+    <Style Selector="Button.fresh"><Setter Property="Opacity" Value="0.5" /></Style>
+  </UserControl.Styles>
+  <!-- The New agent form (agents spec §15.4, DG2 frames f1 to f10): Prompt, Ticket (issue 6113), Repo, Agent and the New worktree switch, then Start. An error sits under the field it belongs to,
        in words; the foot error has Retry; the line after a background start has Show it. Esc closes and keeps the text; there is no Cancel button. -->
   <Grid RowDefinitions="Auto,*,Auto" x:Name="NewAgentForm">
     <Grid ColumnDefinitions="*,Auto" Margin="16,14">
@@ -19,7 +23,7 @@
       <StackPanel Spacing="{StaticResource Space.MD}" Margin="16,0" IsEnabled="{Binding !IsStarting}">
         <StackPanel Spacing="4">
           <TextBlock Classes="caption muted" Text="{Binding PromptLabel}" AutomationProperties.AccessibilityView="Raw" />
-          <TextBox x:Name="NewAgentPrompt" Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="112" MaxHeight="240"
+          <TextBox x:Name="NewAgentPrompt" LostFocus="OnTyped" Text="{Binding Prompt, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="112" MaxHeight="240"
                    AutomationProperties.Name="{Binding PromptLabel}" />
           <Border HorizontalAlignment="Right" AutomationProperties.Name="{Binding PromptCount}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption subtle" Text="{Binding PromptCount}" AutomationProperties.AccessibilityView="Raw" />
@@ -28,6 +32,11 @@
                   AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption" Text="{Binding PromptError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
           </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Classes="caption muted" Text="{Binding TicketLabel}" AutomationProperties.AccessibilityView="Raw" />
+          <TextBox x:Name="NewAgentTicket" LostFocus="OnTyped" Text="{Binding Ticket, Mode=TwoWay}" PlaceholderText="{Binding TicketHint}" AutomationProperties.Name="{Binding TicketLabel}" />
         </StackPanel>
 
         <StackPanel Spacing="4">
@@ -75,6 +84,26 @@
     </ScrollViewer>
 
     <StackPanel Grid.Row="2" Spacing="8" Margin="16,12">
+      <!-- Sessions already on the work the text names (issue 6113): one press goes to that session; the text stays in the form.
+           First in this bottom-anchored block, so it grows upward and Show it, Retry and Start stay where they are. -->
+      <StackPanel x:Name="NewAgentSimilar" Spacing="4" IsVisible="{Binding Similar.HasRows}">
+        <Border AutomationProperties.Name="{Binding Similar.Heading}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock Classes="caption muted" Text="{Binding Similar.Heading}" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
+        <ItemsControl ItemsSource="{Binding Similar.Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ag:SimilarSessionRow">
+              <Button Classes="accent-link" GotFocus="OnSimilarFocus" LostFocus="OnSimilarBlur" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnSimilar" AutomationProperties.Name="{Binding Spoken}">
+                <StackPanel>
+                  <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Classes="caption subtle" Text="{Binding Title}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="caption subtle" Text="{Binding Similar.MoreText}" IsVisible="{Binding Similar.HasMore}" />
+      </StackPanel>
       <Border x:Name="NewAgentStatus" IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding StatusText}"
               AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
         <TextBlock Classes="caption muted" Text="{Binding StatusText}" AutomationProperties.AccessibilityView="Raw" />
@@ -95,9 +124,14 @@
           <TextBlock Classes="button" Text="{Binding RetryText}" AutomationProperties.AccessibilityView="Raw" />
         </Button>
       </Grid>
-      <Button x:Name="NewAgentStart" Classes="command-control primary" HorizontalAlignment="Right" IsEnabled="{Binding CanStart}" Click="OnStart" AutomationProperties.Name="{Binding StartText}">
-        <TextBlock Classes="button" Text="{Binding StartText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-      </Button>
+      <Panel>
+        <!-- One polite region, outside the warning that hides: a session is said once, when the warning first names it. -->
+        <TextBlock x:Name="NewAgentSimilarAnnouncement" Classes="caption live-region" Classes.live="{Binding Similar.Voice.IsAnnouncing}" Width="0" Opacity="0" HorizontalAlignment="Left"
+                   IsHitTestVisible="False" Text="{Binding Similar.Voice.Announcement}" />
+        <Button x:Name="NewAgentStart" Classes="command-control primary" HorizontalAlignment="Right" IsEnabled="{Binding CanStart}" Click="OnStart" AutomationProperties.Name="{Binding StartText}">
+          <TextBlock Classes="button" Text="{Binding StartText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+        </Button>
+      </Panel>
     </StackPanel>
   </Grid>
 </UserControl>

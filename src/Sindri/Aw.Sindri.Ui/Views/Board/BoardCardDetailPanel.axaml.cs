@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
@@ -9,7 +8,7 @@ using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Board;
 
-/// <summary>The right Card Detail &amp; Live Chat side rail (Clawban parity): live interactive terminal chat + waiting prompt banner, editable Status, Priority, Due, Labels, Hands-off switch, Notes, and Agent · Rex section.</summary>
+/// <summary>The right Card Detail &amp; Live Chat side rail (Clawban parity): live interactive terminal chat + waiting prompt banner, editable Title, Status, Priority, Due, Labels, Hands-off switch, Notes, and Agent · Rex section.</summary>
 internal sealed partial class BoardCardDetailPanel : UserControl
 {
     private readonly TerminalTyping _typing;
@@ -135,43 +134,6 @@ internal sealed partial class BoardCardDetailPanel : UserControl
             : hub.SendDetailKey(name, symbol);
     }
 
-    private async Task AttachOrKeyAsync(BoardHubViewModel hub, string name, string? symbol)
-    {
-        var version = hub.DetailTerminal.TargetVersion;
-        if (!await TerminalFiles.TryAttach(hub.DetailTerminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && hub.DetailTerminal.TargetVersion == version)
-        {
-            _ = await hub.SendDetailKey(name, symbol).ConfigureAwait(true);
-        }
-    }
-
-    private async Task PasteIntoChatAsync(BoardHubViewModel hub)
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
-        {
-            return;
-        }
-
-        if (await TerminalFiles.TryAttach(hub.DetailTerminal, clipboard).ConfigureAwait(true))
-        {
-            return;
-        }
-
-        string? text;
-        try
-        {
-            text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
-        }
-        catch (Exception ex) when (ex is TimeoutException or System.Runtime.InteropServices.ExternalException or IOException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
-        {
-            return;
-        }
-
-        if (!string.IsNullOrEmpty(text))
-        {
-            _ = await hub.SendDetailPaste(text).ConfigureAwait(true);
-        }
-    }
-
     /// <summary>The embedded live agent chat terminal inside the side rail.</summary>
     internal EmbeddedTerminalPane ChatTerminal => DetailChatTerminal;
 
@@ -216,6 +178,20 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     }
 
     private void OnDetailEdited(object? sender, RoutedEventArgs e) => SaveDetails();
+
+    private void OnTitleKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            SaveDetails();
+        }
+        else if (e.Key == Key.Escape && CurrentCard is { HasTypedTitle: true } card)
+        { // why: Escape would close the panel, and closing saves what is in the box
+            e.Handled = true;
+            card.RestoreTitle();
+        }
+    }
 
     private void OnPriorityChanged(object? sender, SelectionChangedEventArgs e) => SaveDetails();
 

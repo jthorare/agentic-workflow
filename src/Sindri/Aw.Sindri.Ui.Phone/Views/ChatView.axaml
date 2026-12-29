@@ -51,14 +51,10 @@
     <Style Selector="Border.asking TextBlock.phone-strong">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
     </Style>
-    <!-- Loading stands where the messages will come. A failure stays, so it stands low, where a short chat has nothing and a long one can be scrolled. -->
+    <!-- Loading stands where the messages will come. -->
     <Style Selector="Border.older">
       <Setter Property="VerticalAlignment" Value="Top" />
       <Setter Property="Margin" Value="0,4,0,0" />
-    </Style>
-    <Style Selector="Border.older.failed">
-      <Setter Property="VerticalAlignment" Value="Bottom" />
-      <Setter Property="Margin" Value="0,0,0,60" />
     </Style>
     <!-- The old words are dimmed; their links still open, so they keep their full strength. -->
     <Style Selector="ScrollViewer.off SelectableTextBlock, ScrollViewer.off TextBlock.phone-caption">
@@ -80,7 +76,7 @@
               </MultiBinding>
             </TextBlock.IsVisible>
           </TextBlock>
-          <Border Classes="phone-card asking" Padding="12" IsVisible="{Binding IsAsking}">
+          <Border Classes="phone-card asking" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding IsAsking}">
             <StackPanel Spacing="8">
               <TextBlock Classes="phone-strong" Text="{Binding Subject.Asks}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
               <Button Classes="phone small" Classes.primary="{Binding $parent[v:ChatView].Host.AskingIsMain, FallbackValue=False}" HorizontalAlignment="Left" Content="Open terminal" Command="{Binding $parent[v:ChatView].Host.OpenTerminal}" IsVisible="{Binding $parent[v:ChatView].Host.OffersTerminal, FallbackValue=False}" />
@@ -101,7 +97,8 @@
             <ItemsControl x:Name="Talk">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <v:ChatRows RowWidth="{DynamicResource Chat.BubbleWidth}" />
+                  <v:ChatRows RowWidth="{DynamicResource Chat.BubbleWidth}" BodySize="{DynamicResource Phone.Size.Body}"
+                              TextSize="{DynamicResource Phone.Size.Text}" CaptionSize="{DynamicResource Phone.Size.Caption}" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.DataTemplates>
@@ -114,7 +111,7 @@
                       <StackPanel Spacing="6">
                         <TextBlock Classes="phone-caption" Text="The start of this message is left out." TextWrapping="Wrap" IsVisible="{Binding IsCut}" />
                         <SelectableTextBlock Text="{Binding Shown}" TextWrapping="Wrap" FontSize="{DynamicResource Phone.Size.Body}" Foreground="{DynamicResource Brush.Ink}" />
-                        <Button Classes="phone small" HorizontalAlignment="Left" Content="Show all" Click="OnShowAll" IsVisible="{Binding IsLong}" />
+                        <Button Classes="phone small" HorizontalAlignment="Left" Content="Show all" Click="OnShowAll" IsVisible="{Binding IsLong}" AutomationProperties.Name="{Binding ShowAllName}" />
                         <ItemsControl ItemsSource="{Binding Links}" IsVisible="{Binding HasLinks}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:CardLink">
@@ -126,10 +123,10 @@
                         </ItemsControl>
                       </StackPanel>
                     </Border>
-                    <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" />
-                    <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}"
+                    <v:SpokenText Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" IsYours="{Binding IsYours}" Text="{Binding Caption}" TextWrapping="Wrap" />
+                    <Button Classes="phone small" Content="Try again" Command="{Binding Retry}" IsVisible="{Binding CanRetry}" AutomationProperties.Name="{Binding RetryName}"
                             IsEnabled="{Binding $parent[v:ChatView].((c:ChatTalk)DataContext).CanRetry}" />
-                    <Button Classes="phone small" Content="Dismiss" AutomationProperties.Name="Dismiss this message" Command="{Binding Dismiss}" IsVisible="{Binding CanDismiss}" />
+                    <Button Classes="phone small" Content="Dismiss" AutomationProperties.Name="{Binding DismissName}" Command="{Binding Dismiss}" IsVisible="{Binding CanDismiss}" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.DataTemplates>
@@ -137,12 +134,30 @@
           </StackPanel>
         </ScrollViewer>
         <!-- Over the chat, so that it moves nothing; a finger goes through it. -->
-        <Border Classes="phone-card older" Classes.failed="{Binding HasOlderFailed}" HorizontalAlignment="Center" Padding="12,8" IsHitTestVisible="False"
-                IsVisible="{Binding OlderNote, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <TextBlock Classes="phone-caption" Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        <!-- No live region, here or on the button: a scroll reads by itself and that is not spoken; the chat speaks what a press brought. -->
+        <Border Classes="phone-card older" HorizontalAlignment="Center" Padding="12,8" IsHitTestVisible="False">
+          <Border.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="OlderNote" Converter="{x:Static ObjectConverters.IsNotNull}" />
+              <Binding Path="!HasOlderFailed" />
+            </MultiBinding>
+          </Border.IsVisible>
+          <TextBlock Classes="phone-caption" Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" />
         </Border>
-        <!-- Not filled: Send below may be. -->
-        <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
+        <!-- Low, one above the other, so that neither covers the other at any text size. -->
+        <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,8" Spacing="8">
+          <!-- A failure stays, so it stands low, where a short chat has nothing and a long one can be scrolled. A button: VoiceOver can't scroll up from the top.
+               It takes no focus, so a press leaves the keyboard open and hides nothing that has the focus. It lies over the chat, so a drag on it scrolls the chat. -->
+          <Button x:Name="OlderAgain" Classes="phone small" HorizontalAlignment="Center" Focusable="False" Click="OnOlderAgain" IsVisible="{Binding HasOlderFailed}"
+                  AutomationProperties.Name="{Binding OlderNote}">
+            <Button.GestureRecognizers>
+              <ScrollGestureRecognizer CanVerticallyScroll="True" IsScrollInertiaEnabled="False" />
+            </Button.GestureRecognizers>
+            <TextBlock Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" />
+          </Button>
+          <!-- Not filled: Send below may be. -->
+          <Button Classes="phone small" HorizontalAlignment="Center" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />
+        </StackPanel>
       </Panel>
       <!-- First in line for the room that a keyboard leaves. Send stands beside the box, or under it at large text, and the keyboard never covers it while the box shows. -->
       <DockPanel IsVisible="{Binding $parent[v:ChatView].Host.ShowsFoot, FallbackValue=True}">

@@ -115,6 +115,42 @@ public sealed class NeedsYouFoldTests
         window.Close();
     });
 
+    [Fact]
+    public Task Why_a_row_waits_for_the_computer_is_whole_at_the_largest_text_on_the_closed_phone() => OnUi(async () =>
+    {
+        var sindri = new CannedSindri();
+        using var http = new HttpClient(sindri);
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        var api = RemoteSindri.Client(http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
+        var tab = new NeedsYouViewModel(api, static () => RemoteSindri.Address(5000), new FakeAppLock(), clock);
+        sindri.On("GET /sindri/decisions", $$"""{"decisions":[],"empty":null,"asOf":{{AsOf}}}""");
+        sindri.On(
+            "GET /sindri/needs-you",
+            $$"""{"rows":[{"id":"agent-asks:crd-1","kind":"agent-asks","label":"agent","subject":null,"item":null,"title":"Print the list","reason":"The agent asked you a question.","repo":null,"urgency":"colour","since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":null,"primaryAction":null,"actions":[],"cli":"x"}],"empty":null,"asOf":{{AsOf}}}""");
+        await tab.Load();
+        var resources = Application.Current!.Resources;
+
+        // iOS's largest text size draws body text at 53 points where the default is 17
+        PhoneTextScale.Apply(resources, 53d / 17);
+        try
+        {
+            var view = new PhoneView();
+            view.Slot.Content = new NeedsYouView { DataContext = tab };
+            var window = new Window { Width = Closed, Height = 678, Content = view };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var words = window.GetVisualDescendants().OfType<TextBlock>()
+                .Single(static t => t.IsEffectivelyVisible && t.Text?.StartsWith("Only the agent's terminal", StringComparison.Ordinal) == true);
+            Assert.True(words.TextLayout.Width <= words.Bounds.Width + 0.5 && words.Bounds.Width <= Closed, $"{words.TextLayout.Width} in {words.Bounds.Width}");
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
     private static void Waiting(CannedSindri sindri, params string[] keys) => sindri.On(
         "GET /sindri/needs-you",
         $$"""{"rows":[{{string.Join(',', keys.Select(Asked))}}],"empty":null,"asOf":{{AsOf}}}""");

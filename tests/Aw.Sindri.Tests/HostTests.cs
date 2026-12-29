@@ -12,6 +12,7 @@ using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Host;
+using Aw.Sindri.Host.Executor;
 using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
@@ -28,6 +29,43 @@ namespace Aw.Sindri.Tests;
 
 public sealed class HostTests : IDisposable
 {
+    private static readonly string[] _hostedServices =
+    [
+        nameof(AnswerRerunHost),
+        nameof(BoardRunOutcomesHost),
+        nameof(CardWakeDeliveryHost),
+        nameof(ContextWarmHost),
+        nameof(ExecutorService),
+        nameof(GraphRunRecoveryHost),
+        nameof(InboxTriageDispatchHost),
+        nameof(JobRecoveryHost),
+        nameof(LauncherHost),
+        nameof(LeaseRenewer),
+        nameof(LostSessionsHost),
+        nameof(MateForwarderService),
+        nameof(MateHost),
+        nameof(ProfileWatch),
+        nameof(ProjectorHost),
+        nameof(QueuedClockStart),
+        nameof(RemoteStart),
+        nameof(ReviewHeadHost),
+        nameof(RunItemRepairHost),
+        nameof(SchedulerHost),
+        nameof(ServeListenerCheck),
+        nameof(SessionCollectorHost),
+        nameof(SessionUsageHost),
+        nameof(SourceSyncClockStart),
+        nameof(SpendWarmHost),
+        nameof(StayAwakeHost),
+        nameof(TodoNoteWatch),
+        nameof(ToolkitAdoptionHost),
+        nameof(ToolkitRecoveryHost),
+        nameof(WaitingNoticeHost),
+        nameof(WorkflowResumeRecoveryHost),
+        nameof(WorktreeSizeHost),
+        nameof(WorktreeStateHost),
+    ];
+
     private readonly string _stateRoot = Directory.CreateTempSubdirectory("aw-sindri-di-test-").FullName;
     public void Dispose()
     {
@@ -91,38 +129,8 @@ public sealed class HostTests : IDisposable
 
         var hosted = provider.GetServices<IHostedService>().ToList();
 
-        Assert.Equal(33, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, ExecutorService (#5510) the 25th, RemoteStart (issue 5561) the 26th, StayAwakeHost the 27th, ReviewHeadHost (#5996) the 28th, MateHost (issue 5966) the 29th, WaitingNoticeHost (#3026) the 30th, AnswerRerunHost (#6370) the 31st, CardWakeDeliveryHost (issue 6030) the 32nd, WorktreeStateHost (issue 6005) the 33rd
-        _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
-        _ = Assert.Single(hosted.OfType<StayAwakeHost>());
-        _ = Assert.Single(hosted.OfType<MateHost>());
-        _ = Assert.Single(hosted.OfType<CardWakeDeliveryHost>());
-        _ = Assert.Single(hosted.OfType<QueuedClockStart>());
-        _ = Assert.Single(hosted.OfType<SourceSyncClockStart>());
-        _ = Assert.Single(hosted.OfType<SchedulerHost>());
-        _ = Assert.Single(hosted.OfType<ProjectorHost>());
-        _ = Assert.Single(hosted.OfType<LostSessionsHost>());
-        _ = Assert.Single(hosted.OfType<SessionUsageHost>());
-        _ = Assert.Single(hosted.OfType<WorktreeSizeHost>());
-        _ = Assert.Single(hosted.OfType<WorktreeStateHost>());
-        _ = Assert.Single(hosted.OfType<ReviewHeadHost>());
-        _ = Assert.Single(hosted.OfType<ProfileWatch>());
-        _ = Assert.Single(hosted.OfType<TodoNoteWatch>());
-        _ = Assert.Single(hosted.OfType<SessionCollectorHost>());
-        _ = Assert.Single(hosted.OfType<LauncherHost>());
-        _ = Assert.Single(hosted.OfType<LeaseRenewer>());
-        _ = Assert.Single(hosted.OfType<JobRecoveryHost>());
-        _ = Assert.Single(hosted.OfType<ToolkitRecoveryHost>());
-        _ = Assert.Single(hosted.OfType<ToolkitAdoptionHost>());
-        _ = Assert.Single(hosted.OfType<InboxTriageDispatchHost>());
-        _ = Assert.Single(hosted.OfType<GraphRunRecoveryHost>());
-        _ = Assert.Single(hosted.OfType<WorkflowResumeRecoveryHost>());
-        _ = Assert.Single(hosted.OfType<ContextWarmHost>());
-        _ = Assert.Single(hosted.OfType<SpendWarmHost>());
-        _ = Assert.Single(hosted.OfType<RunItemRepairHost>());
-        _ = Assert.Single(hosted.OfType<RemoteStart>());
-        _ = Assert.Single(hosted.OfType<BoardRunOutcomesHost>());
-        _ = Assert.Single(hosted.OfType<WaitingNoticeHost>());
-        _ = Assert.Single(hosted.OfType<AnswerRerunHost>());
+        // why: names, not a count, so two changes that each add a service cannot merge into a red main; one per line, A to Z
+        Assert.Equal(_hostedServices, hosted.Select(static h => h.GetType().Name).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

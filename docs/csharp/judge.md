@@ -60,7 +60,8 @@ Everything the judge reads or writes as JSON goes through the Kernel `AwJson` pr
   repeats a key, an escape that isn't valid UTF-16 (a lone surrogate such as `\ud800`, in a value, an unknown field
   or a key), or a required text that is blank, is the `invalid-input` escalation, recorded like any other (text that
   can't be read and written back as JSON, `InputJson.TryParse`, is stored as one JSON string). The row of an
-  escalation that comes after the input validated (`below-threshold`, `no-provider-decided`, `rule-timeout`) stores
+  escalation that comes after the input validated (`below-threshold`, `no-provider-decided`, `rule-timeout`,
+  `redacted-copy-unreadable`) stores
   the input record, its declared fields only, as a decided row does; before that (`question-disabled`,
   `invalid-input`) it stores what the caller sent. Either way the stored input is redacted: every string and key is
   scrubbed, and a field whose name says it holds a secret (`IRedactor.IsSecretName`: `client_secret`, `apiKey`,
@@ -212,7 +213,7 @@ no arguments, and prints one envelope on stdout:
 | Outcome | Exit | Stdout |
 |---|---|---|
 | Decided | 0 | `{"decision", "confidence", "model", "reasonCode", "id"}` plus the question's declared extra fields (`chosenIndex`, `reasons`) when the deciding provider sent them; a provider's undeclared fields are dropped |
-| Escalated | 2 | `{"escalated": true, "reasonCode"}`, reason `question-disabled`, `invalid-input`, `rule-timeout`, `below-threshold` or `no-provider-decided` |
+| Escalated | 2 | `{"escalated": true, "reasonCode"}`, reason `question-disabled`, `invalid-input`, `rule-timeout`, `redacted-copy-unreadable`, `below-threshold` or `no-provider-decided` |
 
 `choose` is the one exception to these two shapes (the hook questions' envelopes never change): its decided envelope adds `probabilities` (option → probability) when the deciding provider sent them, and its escalated envelope is `{"escalated": true, "reasonCode", "id", "probabilities"?}`, the `id` of the decision row the escalation wrote (for `why`) and the probabilities a provider sent before the call fell below threshold. Both keys are left out, not null, when absent. Pinned by `Hook_question_envelopes_are_unchanged` and the `AskQuestion/Golden/choose-*.json` goldens.
 
@@ -318,7 +319,7 @@ fields (capped and with their delimiter tags defused, `UntrustedText`), so the r
 and codex read the prompt on standard input, so no input size can hit the system's argument limit; cursor-agent takes
 it as an argument (its `-p` has no documented standard-input mode, and the TS provider passed it the same way),
 redacted first like Jev's prompt (argv is readable by any local user through `ps` and `/proc/<pid>/cmdline`, and
-process auditing records it), then capped at 30,000 characters (under Linux's 128 KiB per argument; for an image
+process auditing records it), then capped at 30,000 characters (cut as under "Cutting a prompt" below; under Linux's 128 KiB per argument; for an image
 question that includes the screenshot paths, each one line, which get at most 4,000). The answer schema is the question's outputs as the decision's enum, plus
 its extra properties. All three read images, so all three cover every content class.
 
@@ -327,6 +328,19 @@ its extra properties. All three read images, so all three cover every content cl
 | `claude-cli` | `claude -p --model haiku --effort low` | `--no-session-persistence`, no MCP servers, `--setting-sources ""` (no settings files or CLAUDE.md), hooks and slash commands off, thinking off (`MAX_THINKING_TOKENS=0`); text: no tools, a fixed one-line `--system-prompt`, the prompt as the message on stdin; image: the prompt on stdin, only `Read`, scoped to the evidence directory, which is the working directory | `--json-schema`; the envelope's `structured_output`, else its `result` text parsed as JSON |
 | `codex-cli` | `codex exec --model gpt-6-luna -c model_reasoning_effort="low"` | `-C` the workspace, `--ephemeral`, `--ignore-user-config`, `--ignore-rules`, read-only sandbox, the `hooks` feature (and tool-list features) disabled; images as `--image` absolute paths; `-- -`, the prompt on stdin | `--output-schema schema.json` (in the workspace) in OpenAI strict mode: every property required, extras nullable, no others; the last `agent_message` of the `--json` event lines |
 | `cursor-cli` | `cursor-agent -p --model gpt-5.6-luna-none-fast` | `--mode ask`, `--sandbox enabled`, `--trust` (a fresh workspace needs it), `--workspace` the temp directory (the evidence directory for images, named by absolute path); the prompt as the last argument, capped | no schema flag: the schema is stated in the prompt; the last JSON object in the envelope's `result` text |
+
+**Cutting a prompt.** Cursor's argument and Jev's instructions are the two places a finished prompt is shortened
+(`UntrustedText.CappedPrompt`). The text inside its `<brief>`, `<diff>`, `<problem>`, `<check-source>` and
+`<baseline-failure>` blocks can be cut, the longest first, each cut marked `[truncated N chars]`, so the closing tags, the
+question and the reply line stay. `choose`'s options are a `<brief>` block under `Options:`: they are cut only when
+emptying the fact blocks is not enough. A prompt whose blocks can't make room (ask-check, rule-check, wake-gate,
+brief-scope and ui-element-repair fence nothing) loses its middle: the start and the last 2,000 characters (half the cap
+when that is less) stay. turn-progress also caps its problem at `UntrustedText.BriefCap` for every provider.
+turn-progress, resolution-check, choose, model-pick and visual-critique shorten fields while they build the prompt, so they build a second prompt from
+a redacted copy of the input, for Cursor and Jev; claude and codex get the one built from the input as sent, and the stored
+input digest is of the input as sent. A redacted copy that doesn't read back as the input escalates as
+`redacted-copy-unreadable`, with a failure row, and asks no provider. When redaction makes two of Jev's criteria the same, Jev is not asked
+(`redacted-criteria-alike`) and the chain goes on.
 
 The answer object is read the same way for all three: a string `decision` among the outputs; a `confidence` 0–1 when
 present, else **1.0** (the CLIs answer under a schema with no confidence field, so a well-formed answer is taken as
@@ -340,7 +354,7 @@ undeclared fields dropped.
 `Authorization: Bearer <key>`; every class (`JevProvider.Classes` is `ContentClasses.All`). `jev-1.16.0` is TypeSafe's first LTSafe model (24-month guaranteed support through December 2028) and supports `choice`, `noul`, `score`, and `box` batched questions plus 262k-token long context (`TypeSafe-Danger-Zone-Long-Context: true`, sent automatically when the serialized request exceeds `ProvidersConfig.LongContextThresholdChars` = 180,000 chars; `providers.inputCapChars` accepts up to 640,000). The key comes from `ISecretSource` (`TYPESAFE_API_KEY`, else the
 keychain), read inside the question's budget: a keychain that sits on its unlock prompt ends as `timeout`, not as
 latency added in front of the call. Jev is the one provider that sends the input to a third party on the judge's own key, so `JevProvider`
-redacts (then caps at the question's own `InputCapChars` (`model-pick` sends a whole pack), else at `providers.inputCapChars`, else at 160,000 characters) both the state and the prompt, which embeds input fields word for word
+redacts (then caps at the question's own `InputCapChars` (`model-pick` sends a whole pack), else at `providers.inputCapChars`, else at 160,000 characters) each criterion, the state and the prompt, which embeds input fields word for word
 (ask-check's transcript tail, a rule-check hunk, a brief's proof command). claude and codex get the prompt as built,
 on standard input: they run on the user's own model logins, the same place the agent's session already sends that
 text. cursor-agent gets it redacted, because its prompt is an argument (The agent CLIs above).
@@ -371,6 +385,7 @@ failure row with the code.
 | unavailable | `timeout` | agent CLIs, Jev | past the question's budget; a CLI is killed with its whole process tree |
 | unavailable | `not-installed` | agent CLIs | the binary isn't on `PATH` |
 | unavailable | `no-api-key` | Jev | no key in the environment or the keychain |
+| unavailable | `redacted-criteria-alike` | Jev | redaction made two options' criteria the same |
 | unavailable | `network-error` | Jev | the API can't be reached (offline, DNS, refused) |
 | errored | `spawn-failed` | agent CLIs | the binary is there but the system refused to start it (argument list too long, not a program, no permission) |
 | errored | `exit-N` | agent CLIs | the CLI exited non-zero |

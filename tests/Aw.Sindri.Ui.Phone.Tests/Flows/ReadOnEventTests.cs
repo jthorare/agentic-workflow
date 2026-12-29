@@ -13,7 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
 /// <summary>What an event announces reaches the screen, whatever reads are under way or fail.</summary>
 [Trait("Lane", "unit")]
-public sealed class ReadOnEventTests : IDisposable
+public sealed partial class ReadOnEventTests : IDisposable
 {
     private const string Rows = "GET /sindri/needs-you";
     private const string Events = "GET /sindri/events";
@@ -23,6 +23,7 @@ public sealed class ReadOnEventTests : IDisposable
     private readonly CannedSindri _sindri = new();
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly HttpClient _http;
+    private Action<PhonePage>? _show;
 
     public ReadOnEventTests()
     {
@@ -260,7 +261,11 @@ public sealed class ReadOnEventTests : IDisposable
             new Computer(computer, "studio-mac", "studio-mac.local", "dev"),
             static () => Task.CompletedTask,
             static () => { },
-            _ => [new PhonePage("Needs You", needsYou, static () => new object()), new PhonePage("Boards", boards, static () => new object())],
+            show =>
+            {
+                _show = show;
+                return [new PhonePage("Needs You", needsYou, static () => new object()), new PhonePage("Boards", boards, static () => new object())];
+            },
             readAll => new LiveReads(api, Address, _clock, readAll));
         return (home, needsYou, boards);
     }

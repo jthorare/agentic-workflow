@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.ViewModels.Instructions;
 using Aw.Sindri.Ui.ViewModels.Linear;
 using Aw.Sindri.Ui.ViewModels.Remote;
 using Aw.Sindri.Ui.ViewModels.Reviews;
@@ -64,6 +65,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>The Sandbox section, below the product-surface-choice line; null when this host has none.</summary>
     public SandboxSettingsViewModel? Sandbox { get; }
 
+    /// <summary>The standing instructions, below the model lines; null when this host has none.</summary>
+    public StandingInstructionsViewModel? StandingInstructions { get; init; }
+
     /// <summary>The Library card, below the Sandbox section; null when this host has none.</summary>
     public LibraryRootsViewModel? Library { get; init; }
 
@@ -86,7 +90,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable
         init
         {
             field = value;
-            value?.PropertyChanged += (_, _) => OnChanged(nameof(ShowsRemoteAccess));
+            value?.PropertyChanged += (_, _) => NotifyShown();
         }
     }
 

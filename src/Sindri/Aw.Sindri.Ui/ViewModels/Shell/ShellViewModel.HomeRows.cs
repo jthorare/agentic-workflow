@@ -13,6 +13,9 @@ internal sealed partial class ShellViewModel
     // A read stops after this many pages: the API pages by 60, and a cursor that never ends must not hold the follower.
     private const int MaxHomePages = 40;
 
+    private bool _homeRowsWereShown;
+    private bool _homeRowsWereChosen;
+
     /// <summary>Home's rows.</summary>
     public HomeRowsViewModel HomeRows { get; } = new();
 
@@ -38,6 +41,29 @@ internal sealed partial class ShellViewModel
         if (rows && Health.ApiUrl() is { } url)
         {
             await ReadHomeRows(url, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    // why: a lane's reset time comes with no event, and its words change with the time (issue 5962); a page not shown is read when it is opened
+    private bool IsHomeRowsBehind() => IsHomeRowsShown && HomeRows.IsResetBehind(_clock.GetLocalNow(), _clock.LocalTimeZone);
+
+    private void ReadHomeRowsOnOpen()
+    {
+        var opened = IsHomeRowsShown && !_homeRowsWereShown;
+        _homeRowsWereShown = IsHomeRowsShown;
+
+        // why: Sindri stopping and coming back hides and shows the same page, which keeps the person's folds
+        var chosen = IsHome && IsHomeRows && !IsNeedsYouInbox;
+        if (chosen && !_homeRowsWereChosen)
+        {
+            HomeRows.Open();
+        }
+
+        _homeRowsWereChosen = chosen;
+
+        if (opened && IsHomeRowsBehind() && Health.ApiUrl() is { } url)
+        {
+            _ = ReadHomeRows(url, CancellationToken.None);
         }
     }
 
@@ -90,6 +116,9 @@ internal sealed partial class ShellViewModel
 
         return pages;
     }
+
+    // [, ] and 1 to 5 switch Home's splits (spec §7.4).
+    private bool HomeSplitKeyPressed(string key, bool inSheet) => !inSheet && IsHomeRowsShown && HomeRows.PressSplitKey(key);
 
     // While Home shows as rows its keys are the page's own: / focuses the filters and J or K enters the list. A, X, Y and Enter outside the list do
     // nothing, so a row selected on the hidden panels is never approved or opened unseen.

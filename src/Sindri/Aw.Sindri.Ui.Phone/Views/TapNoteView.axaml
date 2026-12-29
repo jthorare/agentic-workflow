@@ -4,7 +4,7 @@
              xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.TapNoteView"
              x:DataType="vm:TapNote">
-  <Border Classes="phone-card" Padding="12" Margin="16,8,16,0" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}">
+  <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" Margin="16,8,16,0" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}">
     <!-- At large text Close goes under the words, which then have the whole width. -->
     <l:BesideOrUnder Spacing="8">
       <TextBlock Classes="phone-text" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Text}" AutomationProperties.LiveSetting="Assertive" />

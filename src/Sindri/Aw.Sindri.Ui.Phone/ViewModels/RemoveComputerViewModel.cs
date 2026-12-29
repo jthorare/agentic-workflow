@@ -17,21 +17,19 @@ internal sealed class RemoveComputerViewModel : ObservableObject
     internal RemoveComputerViewModel(Computer computer, bool hasKey, Func<bool, Task<string?>> remove, Func<Task<string?>> hereOnly, Func<Task> cancel)
     {
         (Name, HasKey, KeyPlace, _alsoKey) = (computer.Name, hasKey, PhoneLabels.KeyPlace(computer), hasKey);
-        Remove = new PhoneCommand(async () =>
-        {
-            Problem = null;
-            Problem = await remove(AlsoKey).ConfigureAwait(true);
-        });
-        RemoveHereOnly = new PhoneCommand(async () =>
-        {
-            Problem = null;
-            Problem = await hereOnly().ConfigureAwait(true);
-        });
+        Remove = new PhoneCommand(() => Try(() => remove(AlsoKey)));
+        RemoveHereOnly = new PhoneCommand(() => Try(hereOnly));
         Cancel = new PhoneCommand(cancel);
     }
 
+    /// <summary>Gets what speaks the problem of a press: the same words again change nothing on the screen.</summary>
+    internal Action<string> Say { get; init; } = static _ => { };
+
     /// <summary>Gets the computer's name.</summary>
     public string Name { get; }
+
+    /// <summary>Gets what is said about notifications that may still come from it, or null.</summary>
+    public string? AddressNote { get; init; }
 
     /// <summary>Gets the title.</summary>
     public string Title => $"Remove {Name}?";
@@ -49,6 +47,20 @@ internal sealed class RemoveComputerViewModel : ObservableObject
             OnChanged(nameof(LeavesKey));
         }
     }
+
+    /// <summary>Gets what a tapped notification says while this page is up, else empty.</summary>
+    public string TapLine
+    {
+        get;
+        internal set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasTapLine));
+        }
+    } = string.Empty;
+
+    /// <summary>Gets a value indicating whether there is such a line.</summary>
+    public bool HasTapLine => TapLine.Length > 0;
 
     /// <summary>Gets what went wrong, or null.</summary>
     public string? Problem
@@ -75,4 +87,14 @@ internal sealed class RemoveComputerViewModel : ObservableObject
 
     /// <summary>Gets what Cancel does.</summary>
     public PhoneCommand Cancel { get; }
+
+    private async Task Try(Func<Task<string?>> removal)
+    {
+        Problem = null;
+        Problem = await removal().ConfigureAwait(true);
+        if (Problem is { } why)
+        {
+            Say(why);
+        }
+    }
 }

@@ -41,20 +41,24 @@ internal sealed class HomeLanesService(IMetaTeamReader team, IForgeRepos repos, 
     {
         ArgumentNullException.ThrowIfNull(run);
         var read = await team.Read(cancellationToken).ConfigureAwait(false);
-        board.Record(new HomeSourceRead(HomeLaneRows.SourceName, read.Unavailable is null, read.Unavailable is { } reason ? scrubber.Scrub(reason) : null) { NotSetUp = read.NotSetUp });
         if (read.Unavailable is { } why)
         {
+            board.Record(new HomeSourceRead(HomeLaneRows.SourceName, Ok: false, scrubber.Scrub(why)) { NotSetUp = read.NotSetUp });
             return new ScheduledResult(Idle: true, $"ok: {Unavailable}: {scrubber.Scrub(why)}");
         }
 
+        var repo = await RepoOf(read.RepoDirectory, cancellationToken).ConfigureAwait(false);
+        var rows = HomeLaneRows.From(read, repo, clock.GetUtcNow(), scrubber);
+        // why: the reset times first, so that a Home read that sees this source 'ok' sees them too
+        board.NoteResets(rows);
+        board.Record(new HomeSourceRead(HomeLaneRows.SourceName, Ok: true, Reason: null));
         var held = await HomeHeldRows.Of(view, HomeLaneRows.SourceName, HomeLaneRows.Kinds, cancellationToken).ConfigureAwait(false);
         if (held.IsError)
         {
             return held.Error;
         }
 
-        var repo = await RepoOf(read.RepoDirectory, cancellationToken).ConfigureAwait(false);
-        var plan = HomeReconcile.Plan(HomeLaneRows.From(read, repo, clock.GetUtcNow(), scrubber), held.Value);
+        var plan = HomeReconcile.Plan(rows, held.Value);
         if (plan.IsEmpty)
         {
             return ScheduledResult.Quiet;

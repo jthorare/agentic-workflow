@@ -17,10 +17,12 @@ namespace Aw.Judge.Infrastructure.Providers;
 /// Jev, the TypeSafe API (POST https://api.typesafe.ai/v1/systemone), for the text classes: one 'choice' question per
 /// call whose options are the question's outputs, each with its criterion (or its own name). The API key comes from
 /// the secret source; without one Jev is unavailable ('no-api-key'), which is not a failure. Everything taken from the
-/// input leaves the machine for a third party, so both the request's state and its instructions (the question's prompt,
+/// input leaves the machine for a third party, so the request's criteria are redacted, and both its state and its instructions (the question's prompt,
 /// which embeds input fields word for word) are redacted, then capped at the question's own cap (QuestionRef.InputCapChars), else at
 /// config.json's providers.inputCapChars (the catalog sets it on the question), else at ProvidersConfig.DefaultInputCapChars; over the cap
-/// only the longest strings are cut (InputCap). A non-success status is
+/// only the longest strings are cut (InputCap), and in the
+/// instructions only the text inside the prompt's fenced blocks (UntrustedText.CappedPrompt), or the middle of a prompt with none. When
+/// redaction makes two criteria the same, Jev is not asked ('redacted-criteria-alike'). A non-success status is
 /// errored ('http-NNN'); past the budget, the key read included, it is unavailable ('timeout'); unreachable is unavailable ('network-error').
 /// </summary>
 /// <param name="http">Sends the request (owned: disposed with the provider).</param>
@@ -72,6 +74,12 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
             return refused;
         }
 
+        // Two options Jev would see alike once redacted are the CLIs' to tell apart.
+        if (RedactionMergesCriteria(question))
+        {
+            return new ProviderUnavailable(ProviderReasons.RedactedCriteriaAlike);
+        }
+
         // An image too big for Jev is shrunk first (once per image per call); one that still can't be sent is the CLIs' to read.
         if (Fitted(question.Images) is not { } sent)
         {
@@ -80,6 +88,11 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
 
         question = question with { Images = sent };
 
+        return await Ask(question, input, sent, budget, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<ProviderResult> Ask(QuestionRef question, JsonNode? input, List<ImageAttachment> sent, TimeSpan budget, CancellationToken cancellationToken)
+    {
         // The key read is inside the budget: with no key in the environment it asks the keychain, which can sit on its
         // unlock prompt, and that wait must end at the budget like the call itself.
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -114,6 +127,10 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
         : question.JevMaySettle || question.ExtraProperties is not { Count: > 0 } extra ? null
         : extra.ContainsKey(ResolutionCheckQuestion.Reasons) ? new ProviderUnavailable(ProviderReasons.CannotExplain)
         : new ProviderUnavailable(ProviderReasons.NeedsExtraProperties);
+
+    private bool RedactionMergesCriteria(QuestionRef question) =>
+        Criteria(question).Values.Distinct(StringComparer.Ordinal).Count()
+        < question.Outputs.Select(option => question.Criteria?.GetValueOrDefault(option) ?? option).Distinct(StringComparer.Ordinal).Count();
 
     // The answer, with the sizes of the images that were sent when the call had any.
     private static async ValueTask<ProviderResult> Answer(HttpResponseMessage response, QuestionRef question, List<ImageAttachment> sent, CancellationToken cancellationToken)
@@ -161,15 +178,23 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
     private JsonNode? CappedState(JsonNode? input, int cap) => JsonNode.Parse(InputCap.Write(redactor.Redact(input), cap, WireJson.Options));
 
     // The prompt carries the input's text too (ask-check's transcript tail, a rule-check hunk): redacted, then capped.
-    private string CappedInstructions(string prompt, int cap) =>
-        InputCap.Truncate(redactor.Redact(JsonValue.Create(prompt))?.GetValue<string>() ?? "", cap);
+    private string CappedInstructions(string prompt, int cap, bool fences = false) =>
+        fences ? UntrustedText.CappedPrompt(Redacted(prompt), cap) : UntrustedText.CappedMiddle(Redacted(prompt), cap);
+
+    private string Redacted(string text) => redactor.Redact(JsonValue.Create(text))?.GetValue<string>() ?? "";
+
+    // Each output with what it means, redacted: choose's criteria are the caller's text. The keys stay as they are, the answer is matched on them.
+    private Dictionary<string, string> Criteria(QuestionRef question) => question.Outputs.ToDictionary(
+        option => option,
+        option => Redacted(question.Criteria?.GetValueOrDefault(option) ?? option),
+        StringComparer.Ordinal);
 
     // State and instructions together fit the cap: the instructions take at most half of it, the state the rest less the
     // criteria and the JSON around them. Choose's instructions leave its facts out (they are in the state once).
     private HttpRequestMessage Request(QuestionRef question, JsonNode? input, int cap, string key)
     {
-        var instructions = CappedInstructions(question.PromptWithoutInput ?? question.Prompt, cap / 2);
-        var criteriaChars = question.Outputs.Sum(option => option.Length + (question.Criteria?.GetValueOrDefault(option) ?? option).Length + 8);
+        var instructions = CappedInstructions(question.PromptWithoutInput ?? question.RedactedPrompt ?? question.Prompt, cap / 2, question.Fences);
+        var criteriaChars = Criteria(question).Sum(static pair => pair.Key.Length + pair.Value.Length + 8);
         var stateCap = Math.Max(MinStateChars, cap - instructions.Length - criteriaChars - EnvelopeChars);
         return Request(question, CappedState(input, stateCap), instructions, key);
     }
@@ -184,14 +209,10 @@ internal sealed partial class JevProvider(HttpClient http, ISecretSource secrets
             input = JevImageReferences.Replace(input, images, references);
         }
 
-        var criteria = question.Outputs.ToDictionary(
-            option => option,
-            option => question.Criteria?.GetValueOrDefault(option) ?? option,
-            StringComparer.Ordinal);
         var body = new JevRequest(
             input,
             Model,
-            new Dictionary<string, JevChoiceQuestion>(StringComparer.Ordinal) { [QuestionId] = new("choice", instructions, criteria) })
+            new Dictionary<string, JevChoiceQuestion>(StringComparer.Ordinal) { [QuestionId] = new("choice", instructions, Criteria(question)) })
         {
             Assets = images.Count == 0 ? null : references.ToDictionary(reference => reference, reference => new JevAsset("image", reference), StringComparer.Ordinal),
         };

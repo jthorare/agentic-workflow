@@ -10,11 +10,11 @@
       <TextBlock Classes="phone-title" Text="Lock" />
     </v:NavPanel>
     <ScrollViewer>
-      <StackPanel Margin="16,0,16,16" Spacing="12">
+      <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
         <Border Classes="phone-card">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="{DynamicResource Phone.Form.Inset}">
             <TextBlock Classes="phone-strong" VerticalAlignment="Center" Text="Lock Sindri" />
-            <ToggleSwitch x:Name="LockSwitch" Grid.Column="1" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Toggle}" AutomationProperties.Name="Lock Sindri" />
+            <ToggleSwitch x:Name="LockSwitch" Grid.Column="1" MinWidth="44" Background="Transparent" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Toggle}" AutomationProperties.Name="Lock Sindri" />
           </Grid>
         </Border>
         <TextBlock Classes="phone-caption" Text="Sindri asks for you when it opens, and after it was in the background for the time below." />

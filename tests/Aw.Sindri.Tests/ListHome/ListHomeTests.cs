@@ -61,6 +61,20 @@ public sealed class ListHomeTests
         Assert.Null(second.Cursor);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_reset_time_goes_to_the_owner_and_to_no_session(bool asSession)
+    {
+        var at = _slice.Clock.GetUtcNow();
+        _board.NoteResets([new HomeRaise(HomeFixture.Row(HomeFixture.Dm, position: 1), Edges: []) { ResetsAt = at }]);
+        using var caller = _slice.Callers.Enter(asSession ? A.Caller().Session().Build() : A.Caller().Human().Build());
+
+        var page = (await Service().Handle(new ListHomeRequest(), Token)).Value;
+
+        Assert.Equal(asSession ? default(DateTimeOffset?) : at, page.NeedsYou.Single(static r => r.Id.Value == HomeFixture.Dm).ResetsAt);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Split_keeps_one_group()
     {

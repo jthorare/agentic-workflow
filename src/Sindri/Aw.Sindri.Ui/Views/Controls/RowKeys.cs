@@ -211,13 +211,19 @@ internal static partial class RowKeys
         return otherwise;
     }
 
-    private static bool IsRow(ItemsControl list, int index) => list is not IRowKeyTarget target || target.IsRowIndex(index);
+    private static bool IsRow(ItemsControl list, int index) => list is not IRowKeyTarget target || target.IsStop(index);
 
     // Space, Enter and Esc on a RowList. A button in a row keeps its own Space and Enter.
     private static void OnListKey(ItemsControl list, int current, KeyEventArgs e)
     {
         if (e.Key is Key.Space or Key.Enter && (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
         {
+            return;
+        }
+
+        if (ToggleHead(list, current, e.Key))
+        {
+            e.Handled = true;   // a head has no peek and nothing to open
             return;
         }
 
@@ -257,7 +263,7 @@ internal static partial class RowKeys
         return -1;
     }
 
-    // Where a Space press stands on one list.
+    // Where a Space press, or the press that toggled a head, stands on one list.
     private sealed class SpaceState
     {
         internal long? Start { get; set; }
@@ -265,5 +271,7 @@ internal static partial class RowKeys
         internal int Index { get; set; }
 
         internal bool HoldRaised { get; set; }
+
+        internal Key? Toggled { get; set; }
     }
 }

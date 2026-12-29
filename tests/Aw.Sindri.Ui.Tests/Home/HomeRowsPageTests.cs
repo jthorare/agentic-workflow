@@ -20,7 +20,7 @@ namespace Aw.Sindri.Ui.Tests.Home;
 
 /// <summary>Home as rows under the headless platform (home spec §7.1, §7.3, U1): the five tabs with their counts, the rows of the selected tab, and an empty tab's one line.</summary>
 [Lane(TestLane.Integration)]
-public sealed class HomeRowsPageTests
+public sealed partial class HomeRowsPageTests
 {
     private static readonly DateTimeOffset _now = new(2026, 11, 12, 9, 10, 0, TimeSpan.Zero);
 
@@ -331,5 +331,140 @@ public sealed class HomeRowsPageTests
         var at = line.TranslatePoint(default, page)!.Value;
         var headEnd = head.TranslatePoint(new Point(0, head.Bounds.Height), page)!.Value.Y;
         Assert.True(Math.Abs(at.X - 52) <= 0.5 && at.Y >= headEnd - 0.5, string.Create(CultureInfo.InvariantCulture, $"the line is at {at.X},{at.Y}; the head ends at {headEnd}"));
+    });
+
+    private static Aw.Sindri.Ui.Api.Home.HomeRowView Moving(string id) => HomePages.Row(id) with { Group = "moving", WaitsOn = "CI" };
+
+    private static RowGroupHeader Head(HomeRowsPage page, string heading) =>
+        page.GetVisualDescendants().OfType<RowGroupHeader>().Single(h => h.IsEffectivelyVisible && h.Group is HomeRowGroup g && g.Heading.StartsWith(heading, StringComparison.Ordinal));
+
+    private void ExpandMoving(HomeRowsViewModel home)
+    {
+        home.MovingExpanded = true;
+        Settle(_windows[0]);
+    }
+
+    private void Read(HomeRowsViewModel home, params Aw.Sindri.Ui.Api.Home.HomeRowView[] rows)
+    {
+        home.Show([HomePages.Of(rows)], HomePages.Now);
+        Settle(_windows[0]);
+    }
+
+    [Fact]
+    public Task Two_reads_keep_the_focused_tab_and_the_folded_group() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        home.Groups[1].IsCollapsed = true;
+        var tab = Tabs(page)[1];
+        _ = tab.Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+
+        Read(home, HomePages.Row("a"), HomePages.Row("b"), Moving("m"));
+        Read(home, HomePages.Row("b"), Moving("m"), Moving("n"));
+
+        Assert.Same(tab, Focused());
+        Assert.Equal("Reviews, 1", Avalonia.Automation.AutomationProperties.GetName(tab));
+        Assert.True(home.Groups[1].IsCollapsed);
+        Assert.Equal(1, page.GetVisualDescendants().OfType<RowList>().Single().RealizedRowCount);
+    });
+
+    [Fact]
+    public Task A_read_that_reorders_the_list_never_focuses_the_cursor_row_again() => OnUi(() =>
+    {
+        var (_, home) = Show(Filterable("a", "b", "c"), HomePages.Now);
+        home.FocusRows();
+        Settle(_windows[0]);
+        Press(Key.End, PhysicalKey.End);
+        Assert.Equal("c", FocusedKey());
+        var row = Assert.IsType<Row>(Focused());
+        var again = 0;
+        row.GotFocus += (_, _) => again++;
+
+        home.Show([Filterable("c", "a", "b")], HomePages.Now);
+        Settle(_windows[0]);
+
+        Assert.Same(row, Focused());
+        Assert.Equal(("c", 0), (FocusedKey(), again));
+    });
+
+    [Fact]
+    public Task A_focused_head_whose_group_leaves_gives_focus_to_what_is_now_at_its_place() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        _ = Head(page, "Moving").Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+
+        Read(home, HomePages.Row("a"));
+
+        Assert.Equal("a", FocusedKey());
+    });
+
+    [Fact]
+    public Task A_read_keeps_a_focused_head() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        var head = Head(page, "Moving");
+        _ = head.Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+
+        Read(home, HomePages.Row("a"), HomePages.Row("b"), Moving("m"));
+
+        Assert.Same(head, Focused());
+    });
+
+    [Fact]
+    public Task A_focused_row_that_moves_to_Needs_you_keeps_the_focus() => OnUi(() =>
+    {
+        var (_, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        ExpandMoving(home);
+        home.FocusRows();
+        Settle(_windows[0]);
+        Press(Key.End, PhysicalKey.End);
+
+        Read(home, HomePages.Row("a"), HomePages.Row("m"));
+
+        Assert.Equal("m", FocusedKey());
+    });
+
+    [Fact]
+    public Task A_focused_Minion_tab_that_leaves_gives_focus_to_All() => OnUi(() =>
+    {
+        var (page, home) = Show(HomePages.Of(HomePages.Row("a")), HomePages.Now);
+        home.Show([HomePages.Of(HomePages.Row("a"))], HomePages.Now, minion: [HomePages.Of(HomePages.Row("z") with { Channel = "minion" })]);
+        Settle(_windows[0]);
+        _ = Tabs(page)[^1].Focus(NavigationMethod.Tab);
+        Settle(_windows[0]);
+
+        Read(home, HomePages.Row("a"));
+
+        Assert.Same(Tabs(page)[0], Focused());
+    });
+
+    [Fact]
+    public Task The_first_row_key_skips_a_folded_group() => OnUi(() =>
+    {
+        var (_, home) = Show(HomePages.Of(HomePages.Row("a"), Moving("m")), HomePages.Now);
+        ExpandMoving(home);
+        home.Groups[0].IsCollapsed = true;
+        Settle(_windows[0]);
+
+        home.FocusRows();
+        Settle(_windows[0]);
+
+        Assert.Equal("m", FocusedKey());
+    });
+
+    [Fact]
+    public Task A_read_keeps_the_scroll_place() => OnUi(() =>
+    {
+        Aw.Sindri.Ui.Api.Home.HomeRowView[] rows = [.. Enumerable.Range(0, 60).Select(static n => HomePages.Row("r" + n.ToString(CultureInfo.InvariantCulture)))];
+        var (page, home) = Show(HomePages.Of(rows), HomePages.Now);
+        var list = page.GetVisualDescendants().OfType<RowList>().Single();
+        list.ScrollTo(400);
+        Settle(_windows[0]);
+
+        Read(home, rows);
+
+        Assert.Equal(400, list.GetVisualDescendants().OfType<ScrollViewer>().First().Offset.Y, 0.5);
     });
 }

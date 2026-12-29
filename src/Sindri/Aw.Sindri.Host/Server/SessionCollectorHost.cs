@@ -18,6 +18,8 @@ internal sealed partial class SessionCollectorHost(
 {
     private static readonly TimeSpan _idle = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _budget = TimeSpan.FromMilliseconds(500);
+    private const int PassesBeforeFault = 5;
+    private int _passesWithoutList;
     private bool _restored;
     private string? _problem;
     private string? _problemCodes;
@@ -56,6 +58,23 @@ internal sealed partial class SessionCollectorHost(
         }
 
         ReportProblems();
+        SayWhyThereIsNoList();
+    }
+
+    // why: "not read yet" is for a start. When the passes keep failing, the list's refusal names the fault; the time stays unset, so no reader takes it for a fresh pass
+    private void SayWhyThereIsNoList()
+    {
+        var last = snapshot.Current;
+        if (last is { NoListYet: null } || ++_passesWithoutList < PassesBeforeFault)
+        {
+            return;
+        }
+
+        var why = _problem ?? last?.Problems.Select(static p => p.Text).FirstOrDefault() ?? "no scan finished";
+        var fault = Core.SindriErrors.SessionSourceFailed.With($"no agent list since the start: {why}");
+        // why: an empty list with no row reads as "everything was looked at", and a terminal would be told its session is gone
+        var unseen = new SessionSnapshot([], [], [new SessionProblem("processes", Core.SindriErrors.SessionSourceFailed.Code, "No scan of the sessions has run since the start")], DateTimeOffset.MinValue);
+        snapshot.Publish((last ?? unseen) with { NoListYet = fault });
     }
 
     /// <summary>Logs the snapshot's problem codes (codes only, never text from a process) when they change, so a run's log shows what the snapshot says.</summary>

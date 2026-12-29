@@ -32,6 +32,26 @@ out=$(PATH="$FAKE_BIN:$PATH" JUDGE_HEALTH_FIXTURE="$JUDGE_HEALTH_FIXTURE" bash "
 check "degraded: warns" "$out" "judge: degraded — 7 failures in the last 24h. Run: judge health"
 check "degraded: still exits 0 (fails open)" "$code" "0"
 
+run() {
+  echo "$1" > "$JUDGE_HEALTH_FIXTURE"
+  PATH="$FAKE_BIN:$PATH" JUDGE_HEALTH_FIXTURE="$JUDGE_HEALTH_FIXTURE" bash "$HOOK" </dev/null
+}
+BASE="judge: degraded — 2 failures in the last 24h"
+AT='"at":"2026-12-28T02:58:27.9656150Z"'
+
+out=$(run '{"status":"degraded","failures24h":2,"lastFailure":{"provider":"jev","reasonCode":"timeout",'"$AT"'}}'); code=$?
+check "degraded: names the last failure" "$out" "$BASE, last: jev timeout at 02:58 UTC; the hooks carried on without it. Run: judge health"
+check "degraded with a last failure: exits 0" "$code" "0"
+
+out=$(run '{"status":"degraded","failures24h":2,"lastFailure":{"provider":"jev",'"$AT"'}}')
+check "a missing field: the short line" "$out" "$BASE. Run: judge health"
+
+out=$(run '{"status":"degraded","failures24h":2,"lastFailure":{"provider":"jev","reasonCode":"two words\nfrom elsewhere",'"$AT"'}}')
+check "a reason that is no code is not printed" "$out" "$BASE. Run: judge health"
+
+out=$(run '{"status":"degraded","failures24h":2,"lastFailure":{"provider":"jev","reasonCode":"decision-write-failed",'"$AT"'}}')
+check "a row that was not saved: the answer came, so no 'without it'" "$out" "$BASE, last: jev decision-write-failed at 02:58 UTC. Run: judge health"
+
 BASH_BIN="$(command -v bash)"
 out=$(PATH="/nonexistent" "$BASH_BIN" "$HOOK" </dev/null); code=$?
 check "judge missing: warns down" "$out" "judge: not found on PATH"

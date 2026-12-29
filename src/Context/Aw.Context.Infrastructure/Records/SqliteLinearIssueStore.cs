@@ -16,6 +16,7 @@ namespace Aw.Context.Infrastructure.Records;
 internal sealed class SqliteLinearIssueStore(ContextDatabase database) : ILinearIssueStore
 {
     private const int MentionCandidates = 1000;
+    private const int MostTitles = 1000;
 
     public async ValueTask<Result<LinearIssuePage>> List(LinearIssueFilter filter, LinearIssueCursor? after, RecordAudience audience, CancellationToken cancellationToken)
     {
@@ -35,6 +36,13 @@ internal sealed class SqliteLinearIssueStore(ContextDatabase database) : ILinear
         var page = rows.Value.Take(limit).ToList();   // one more than the limit was asked for: its presence says there is a next page
         var more = rows.Value.Count > limit;
         return new LinearIssuePage(page, more ? new LinearIssueCursor(page[^1].Fields.UpdatedAt, page[^1].Key) : null);
+    }
+
+    public async ValueTask<Result<IReadOnlyList<LinearIssueTitle>>> Titles(int limit, RecordAudience audience, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(audience);
+        var statement = new SqlStatement(LinearSql.ListTitles, c => Audience(c, audience).Bind("@limit", Math.Clamp(limit, 1, MostTitles)));
+        return await Read(statement, TitleMapper, cancellationToken).ConfigureAwait(false);
     }
 
     public async ValueTask<Result<LinearIssueRow?>> Get(RecordKey key, RecordAudience audience, CancellationToken cancellationToken)
@@ -148,6 +156,9 @@ internal sealed class SqliteLinearIssueStore(ContextDatabase database) : ILinear
         TeamOf(LinearRowReads.Text(r, 7)), LinearRowReads.ReadFields(r, 8), LinearRowReads.Text(r, 22)));
 
     private static IRowMapper<(LinearIssueRow Issue, bool Removed)> DetailMapper { get; } = new Mapper<(LinearIssueRow Issue, bool Removed)>(r => (IssueMapper.Map(r), r.GetInt64(23) == 1));
+
+    private static IRowMapper<LinearIssueTitle> TitleMapper { get; } = new Mapper<LinearIssueTitle>(r => new LinearIssueTitle(
+        r.GetString(0), r.GetString(1), LinearRowReads.Text(r, 2), LinearRowReads.Text(r, 3), LinearRowReads.Text(r, 4)));
 
     private static IRowMapper<LinearSubtask> SubtaskMapper { get; } = new Mapper<LinearSubtask>(r => new LinearSubtask(
         r.GetString(0), r.GetString(1), r.GetString(2), LinearRowReads.Text(r, 3), LinearRowReads.Text(r, 4)));

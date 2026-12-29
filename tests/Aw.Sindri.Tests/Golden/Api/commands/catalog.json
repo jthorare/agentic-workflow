@@ -56,6 +56,24 @@
       "confirm": null
     },
     {
+      "action": "AddBoardCards",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/many",
+      "cli": "sindri",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AddConnection",
       "class": "desk",
       "allowedCallers": [
@@ -650,6 +668,24 @@
       "method": "POST",
       "route": "/sindri/needs-you/notices/clear",
       "cli": "sindri wf clear-notes",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ClearPushAddress",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "DELETE",
+      "route": "/app/push",
+      "cli": "sindri remote status",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -3151,7 +3187,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/board-cards/details",
-      "cli": "sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]",
+      "cli": "sindri board card details <card> [--title <text>] [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -3170,6 +3206,24 @@
       "method": "POST",
       "route": "/sindri/board-cards/hands-off",
       "cli": "sindri board card hands-off <card> [--on] [--off] [--version <n>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetBoardLayout",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/layout",
+      "cli": "sindri board layout <board> [--name <name>] [--icon <icon>] [--clear-icon]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -3292,6 +3346,24 @@
       "route": null,
       "cli": "sindri profile set <key> <value> [--json]",
       "ui": "cli-only:local",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetPushAddress",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "PUT",
+      "route": "/app/push",
+      "cli": "sindri remote status",
+      "ui": "ready",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,

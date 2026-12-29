@@ -12,6 +12,12 @@ internal sealed partial class NewAgentFormViewModel
     /// <summary>The Prompt field's label.</summary>
     public string PromptLabel => Labels.NewAgentPromptLabel;
 
+    /// <summary>The Ticket field's label.</summary>
+    public string TicketLabel => Labels.NewAgentTicketLabel;
+
+    /// <summary>What the empty Ticket field says.</summary>
+    public string TicketHint => Labels.NewAgentTicketHint;
+
     /// <summary>The Repo field's label.</summary>
     public string RepoLabel => Labels.NewAgentRepoLabel;
 

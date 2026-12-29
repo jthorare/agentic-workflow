@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The frame of a connected computer: its tabs, and the banner that dims them whenever the link isn't up. Old content is never shown as live.</summary>
-internal sealed class HomeViewModel : ObservableObject
+internal sealed partial class HomeViewModel : ObservableObject
 {
     private readonly LiveReads? _live;
     private readonly AwayBanner _banner;
@@ -13,7 +13,7 @@ internal sealed class HomeViewModel : ObservableObject
 
     /// <summary>The frame.</summary>
     /// <param name="computer">Which computer.</param>
-    /// <param name="retry">What Retry does.</param>
+    /// <param name="retry">What "Try again" does.</param>
     /// <param name="computers">Goes to the computers.</param>
     /// <param name="pages">Makes the tabs, from what puts a sheet over them. Null in a screen with no link.</param>
     /// <param name="live">Makes what keeps the tabs current, from what reads them all.</param>
@@ -42,7 +42,7 @@ internal sealed class HomeViewModel : ObservableObject
         }
 
         Tab = Pages.Count > 0 ? Pages[0].Label : string.Empty;
-        (Computer, OpenComputers, CloseSheet) = (computer, new PhoneCommand(computers), new PhoneCommand(() => Sheet = null));
+        (Computer, OpenComputers, CloseSheet) = (computer, new PhoneCommand(computers), new PhoneCommand(Uncover));
         Retry = new PhoneCommand(() =>
         {
             // why: a link that is being made again has its own loop; a second call beside it would be refused, so it is told to try now
@@ -153,7 +153,7 @@ internal sealed class HomeViewModel : ObservableObject
     public bool OffersRetry => CanRetry || (_banner.Late && !IsLive);
 
     /// <summary>Gets the button's words.</summary>
-    public string RetryLabel => IsTrying ? PhoneLabels.Trying : CanRetry ? "Retry" : "Try again";
+    public string RetryLabel => IsTrying ? PhoneLabels.Trying : "Try again";
 
     /// <summary>Gets a value indicating whether a tap's try, or a call of the link, is running: the button waits for it.</summary>
     public bool IsTrying => !Retry.CanExecute(parameter: null)
@@ -179,6 +179,14 @@ internal sealed class HomeViewModel : ObservableObject
             Listen();
         }
 
+        if (state.Phase == LinkPhase.Failed)
+        {
+            foreach (var page in Pages)
+            {
+                page.Model.LinkGaveUp();
+            }
+        }
+
         Tell();   // why: a link that closed for good takes the kept pictures, and IsLive doesn't move then
     }
 
@@ -187,6 +195,12 @@ internal sealed class HomeViewModel : ObservableObject
     {
         Away(away: true);
         Sheet = null;
+
+        // why: a page that is gone must not write what it keeps again
+        foreach (var page in Pages)
+        {
+            (page.Model as IDisposable)?.Dispose();
+        }
     }
 
     /// <summary>The app left the screen, or came back.</summary>
@@ -233,52 +247,10 @@ internal sealed class HomeViewModel : ObservableObject
         else
         {
             _live?.Stop();
-        }
-    }
-
-    // How far the page the live reads follow holds. It is read whichever tab shows: its badge counts it. The tab that shows is read with it; when only that read
-    // fails, it is made again alone, so a board that can't be read holds up no question.
-    private async Task<long> ReadAll()
-    {
-        if (Pages.FirstOrDefault(static p => p.Model.Head is not null) is not { } followed)
-        {
-            return 0;
-        }
-
-        await followed.Model.Reload.Fresh().ConfigureAwait(true);
-        if (Shown != followed)
-        {
-            await ReadShown().ConfigureAwait(true);
-            if (followed.Model.Problem is null && Shown?.Model.Problem is not null)
+            foreach (var page in Pages)
             {
-                _live?.Retry(RetryShown);
+                page.Model.LinkLost();
             }
-        }
-
-        return followed.Model.Head ?? 0;
-    }
-
-    private PhonePage? Shown => Pages.FirstOrDefault(static p => p.IsShown);
-
-    private Task ReadShown() => Shown?.Model.Reload.Fresh() ?? Task.CompletedTask;
-
-    // Someone may have read it meanwhile, or gone to another tab.
-    private async Task<bool> RetryShown()
-    {
-        if (Shown?.Model.Problem is not null)
-        {
-            await ReadShown().ConfigureAwait(true);
-        }
-
-        return Shown?.Model.Problem is null;
-    }
-
-    // A tab also reads when it comes up.
-    private void Refresh()
-    {
-        if (IsLive)
-        {
-            Shown?.Model.Reload.Execute(parameter: null);
         }
     }
 }

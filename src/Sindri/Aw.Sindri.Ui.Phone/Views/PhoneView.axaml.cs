@@ -31,8 +31,10 @@ internal sealed partial class PhoneView : UserControl
         // why: a long press that began before the app left is still timed and would open its menu over the cover
         AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, OnFocus);
-        AddHandler(LostFocusEvent, (_, _) => Composing());
+        AddHandler(LostFocusEvent, OnLostFocus);
         AddHandler(LosingFocusEvent, OnLosingFocus);
+        AddHandler(HoldingEvent, OnHeld, handledEventsToo: true);
+        AddHandler(ScrollGestureEvent, OnScrolled, handledEventsToo: true);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a lift gives the focus to what the finger is on, which for a box's own rolling text is the box
@@ -79,6 +81,7 @@ internal sealed partial class PhoneView : UserControl
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(PointerPressedEvent, OnBubblePressed, RoutingStrategies.Tunnel);
         Fit();
+        Speak();
     }
 
     /// <inheritdoc />
@@ -87,6 +90,7 @@ internal sealed partial class PhoneView : UserControl
         _insets?.SafeAreaChanged -= OnEdges;
         _keyboard?.StateChanged -= OnKeyboard;
         _finger.Stop();
+        Hush();
         _top?.RemoveHandler(PointerPressedEvent, OnBubblePressed);
         base.OnDetachedFromVisualTree(e);
     }
@@ -98,6 +102,7 @@ internal sealed partial class PhoneView : UserControl
 
         // why: folding the phone changes the height that the keyboard's place is measured against
         Fit();
+        CloseBubble();
     }
 
     // why: with the keyboard already up, a box that takes the focus raises no keyboard event, and its button can be behind the keyboard. A tap
@@ -118,17 +123,6 @@ internal sealed partial class PhoneView : UserControl
         if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Source: TextBox { AcceptsReturn: false } })
         {
             _ = TopLevel.GetTopLevel(this)?.FocusManager?.Focus(element: null);
-        }
-    }
-
-    // why: a box that loses its focus keeps its handles and its Cut/Copy/Paste bubble while the bubble is open, so that the bubble's buttons can
-    // take the focus. The keyboard's Done key takes it with no touch that would close the bubble, so both stayed over the text.
-    private static void OnLosingFocus(object? sender, FocusChangingEventArgs e)
-    {
-        // why: all boxes share one bubble, which a long press may already have opened on the box that gets the focus
-        if (e is { Source: TextBox { ContextFlyout: { } bubble } box, NewFocusedElement: not MenuItem } && bubble.Target == box)
-        {
-            bubble.Hide();
         }
     }
 
@@ -165,12 +159,15 @@ internal sealed partial class PhoneView : UserControl
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
         // why: handled, so that nothing on the way to the list lights up, clicks or takes the focus
-        if (CoastGuard.Stops(e) || (_closed && e.ClickCount > 1))
+        var nobodys = CoastGuard.Stops(e);
+        if (nobodys || (_closed && e.ClickCount > 1))
         {
             e.Handled = true;
         }
 
-        _closed = false;
+        // why: a press that is made again comes by here once more, and must still find that the keyboard went
+        _closed &= nobodys;
+        _held = null;
         _away?.Dispose();
     }
 

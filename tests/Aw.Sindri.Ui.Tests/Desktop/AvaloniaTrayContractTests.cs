@@ -38,6 +38,12 @@ public sealed class AvaloniaTrayContractTests : TrayContract
             remove => tray.OpenRequested -= value;
         }
 
+        public event EventHandler? AddCardRequested
+        {
+            add => tray.AddCardRequested += value;
+            remove => tray.AddCardRequested -= value;
+        }
+
         public event EventHandler<TrayRowEventArgs>? RowRequested
         {
             add => tray.RowRequested += value;

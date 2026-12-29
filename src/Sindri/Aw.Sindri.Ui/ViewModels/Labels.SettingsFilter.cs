@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.ViewModels.Settings;
+
 namespace Aw.Sindri.Ui.ViewModels;
 
 internal static partial class Labels
@@ -31,4 +33,27 @@ internal static partial class Labels
 
     /// <summary>The second line of the no-match state: how to get the sections back.</summary>
     internal const string SettingsNoMatchHint = "Esc clears the filter.";
+
+    /// <summary>The accessible name of Settings' list of sections.</summary>
+    internal const string SettingsSectionList = "Settings sections";
+
+    /// <summary>A section's row in Settings' list.</summary>
+    /// <param name="section">The section.</param>
+    /// <returns>The words.</returns>
+    internal static string SettingsSectionName(SettingsSection section) => section switch
+    {
+        SettingsSection.Setup => "Setup",
+        SettingsSection.Choices => "Models",
+        SettingsSection.Instructions => InstructionsSection,
+        SettingsSection.Sandbox => "Sandbox",
+        SettingsSection.Library => "Library",
+        SettingsSection.Connections => "Connections",
+        SettingsSection.RemoteAccess => "Remote access",
+        _ => ThisApp,
+    };
+
+    /// <summary>The line naming the sections the Settings filter found.</summary>
+    /// <param name="names">Their names.</param>
+    /// <returns>The words.</returns>
+    internal static string SettingsFoundIn(string names) => "Found in: " + names;
 }

@@ -38,7 +38,7 @@ internal sealed partial class ShellViewModel
 
     // The keys of the pages that have their own (Home as rows, Needs you, Agents, Projects).
     private bool PageKeyPressed(string key, bool inSheet) =>
-        HomeRowsKeyPressed(key, inSheet) || NeedsYouKeyPressed(key, inSheet) || AgentsKeyPressed(key, inSheet) || ProjectsKeyPressed(key, inSheet);
+        HomeSplitKeyPressed(key, inSheet) || HomeRowsKeyPressed(key, inSheet) || NeedsYouKeyPressed(key, inSheet) || AgentsKeyPressed(key, inSheet) || ProjectsKeyPressed(key, inSheet);
 
     // Y copies the selected row's CLI (§8); / opens the Queue page's filter.
     private bool RowKey(string key, bool inSheet)

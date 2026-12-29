@@ -172,7 +172,6 @@ public sealed partial class ComputerLink
             return Finish(opened.Stop ?? DialOutcome.Stop(LinkFailure.Other));
         }
 
-        _box.Set(LinkState.InstallingKey);
         var ran = await RunAndRelease(session, command.Value, cancellationToken).ConfigureAwait(false);
         if (!AuthorizedKeysCommands.Installed(ran))
         {
@@ -262,7 +261,6 @@ public sealed partial class ComputerLink
             return Finish(opened.Stop ?? DialOutcome.Stop(LinkFailure.Other));
         }
 
-        _box.Set(LinkState.InstallingKey);
         var ran = await RunAndRelease(session, command.Value, cancellationToken).ConfigureAwait(false);
         if (AuthorizedKeysCommands.Removed(ran))
         {
@@ -274,10 +272,12 @@ public sealed partial class ComputerLink
             : $"removing the key failed: {LinkRules.LastLine(ran.Stderr)}");
     }
 
-    private static async ValueTask<SshRun> RunAndRelease(ISshSession session, string command, CancellationToken cancellationToken)
+    // why: whoever is told of this step may throw, as the phone does when its disk is full, and the session is released then too
+    private async ValueTask<SshRun> RunAndRelease(ISshSession session, string command, CancellationToken cancellationToken)
     {
         try
         {
+            _box.Set(LinkState.InstallingKey);
             return await session.Run(command, LinkRules.CommandWithin, cancellationToken).ConfigureAwait(false);
         }
         finally

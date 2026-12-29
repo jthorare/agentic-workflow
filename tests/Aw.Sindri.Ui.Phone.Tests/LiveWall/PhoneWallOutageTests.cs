@@ -18,6 +18,7 @@ public sealed class PhoneWallOutageTests : IDisposable
     private readonly List<FakeTerminal> _opened = [];
     private readonly PhoneWallViewModel _wall;
     private bool _made;
+    private TaskCompletionSource<Result<SessionList>>? _unanswered;
 
     public PhoneWallOutageTests()
     {
@@ -36,8 +37,10 @@ public sealed class PhoneWallOutageTests : IDisposable
         return _wall;
     }
 
+    private static SessionList Two() => new([Session("a"), Session("b")], [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch);
+
     private PhoneWallViewModel Wall() => new(
-        static _ => Task.FromResult<Result<SessionList>>(new SessionList([Session("a"), Session("b")], [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+        _ => _unanswered?.Task ?? Task.FromResult<Result<SessionList>>(Two()),
         _ =>
         {
             var terminal = new FakeTerminal();
@@ -72,7 +75,8 @@ public sealed class PhoneWallOutageTests : IDisposable
             Assert.Equal((1, 0), (_wall.Panes.Count, Streaming));
             await Back(home);
             Assert.Equal((1, 1), (_wall.Panes.Count, Streaming));
-            Assert.Equal(PhoneTone.Ok, _wall.Panes[0].Tone);
+            // why: a state is claimed again only once a read has answered; this rig has no tab that reads at once
+            await _rig.Until(() => _wall.Panes[0].Tone == PhoneTone.Ok, clock: true);
         }
 
         Assert.Equal(5, _opened.Count);
@@ -119,6 +123,22 @@ public sealed class PhoneWallOutageTests : IDisposable
 
         await Back(home);
         Assert.Equal((1, 2), (Streaming, _opened.Count));
+    });
+
+    [Fact]
+    public void A_drop_behind_another_tab_leaves_no_state_claimed_until_the_wall_was_read() => Flow(async home =>
+    {
+        home.Tab = "Other";
+        await Drop(home);
+        await Back(home);
+        _unanswered = new();
+
+        home.Tab = "Wall";
+
+        Assert.Equal((PhoneTone.Neutral, string.Empty), (_wall.Panes[0].Tone, _wall.Panes[0].State));
+        NoDotSaysLive();
+        _unanswered.SetResult(Two());
+        await _rig.Until(() => _wall.Panes[0].Tone == PhoneTone.Ok, clock: true);
     });
 
     [Fact]

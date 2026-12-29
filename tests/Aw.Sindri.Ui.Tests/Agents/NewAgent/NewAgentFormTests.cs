@@ -30,12 +30,12 @@ public sealed class NewAgentFormTests
     }
 
     [Fact]
-    public void Open_puts_focus_on_Prompt_and_Tab_walks_Prompt_Repo_Agent_Worktree_Start_and_wraps()
+    public void Open_puts_focus_on_Prompt_and_Tab_walks_Prompt_Ticket_Repo_Agent_Worktree_Start_and_wraps()
     {
         var form = Form();
         var seen = new List<NewAgentField> { form.Focused };
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 6; i++)
         {
             form.MoveFocus(back: false);
             seen.Add(form.Focused);
@@ -44,7 +44,7 @@ public sealed class NewAgentFormTests
         form.MoveFocus(back: true);
 
         Assert.Equal(
-            [NewAgentField.Prompt, NewAgentField.Repo, NewAgentField.Agent, NewAgentField.Worktree, NewAgentField.Start, NewAgentField.Prompt],
+            [NewAgentField.Prompt, NewAgentField.Ticket, NewAgentField.Repo, NewAgentField.Agent, NewAgentField.Worktree, NewAgentField.Start, NewAgentField.Prompt],
             seen);
         Assert.Equal(NewAgentField.Start, form.Focused);
     }
@@ -238,6 +238,21 @@ public sealed class NewAgentFormTests
         Assert.Equal(("tmux is not installed. Run: sudo apt install tmux", true, true), shown);
         Assert.Equal(["act000001", "act000001"], _route.Sent.Select(r => r.ActId), StringComparer.Ordinal);
         Assert.Equal((string.Empty, false, false), (form.FootError, form.CanRetry, form.IsOpen));
+    }
+
+    [Fact]
+    public async Task Error_021_keeps_the_prompt_and_the_next_press_sends_a_new_actId()
+    {
+        var form = Form();
+        form.Prompt = "go";
+        _route.Refuse("SND-AGENT-021", "the agent this start made has ended");
+
+        await form.Start(background: false, Token);
+        var shown = (form.FootError, form.IsOpen, form.Prompt);
+        await form.Retry(Token);
+
+        Assert.Equal(("the agent this start made has ended", true, "go"), shown);
+        Assert.Equal(["act000001", "act000002"], _route.Sent.Select(r => r.ActId), StringComparer.Ordinal);
     }
 
     [Fact]

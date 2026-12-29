@@ -120,7 +120,7 @@ public sealed class ChainRegistrationTests : IDisposable
     // The Linear project sync pulls Linear issues over HTTPS and moves cards under the same per-card gate, so it is ungated too (issue 5524). Board hands-off, move, link and reopen wait on per-card ICardAutomationGate.Owner (which LinearStateMover and BoardSettler hold across Linear HTTPS / git worktree writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
     [Fact, Trait("Lane", "unit")]
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
-        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 10);
+        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 11);
 
     // Whoever types 'sindri remote off' or 'revoke' may have just lost a phone: neither waits behind another command, the one that phone started included (issue 5561).
     [Fact, Trait("Lane", "unit")]
@@ -186,7 +186,10 @@ public sealed class ChainRegistrationTests : IDisposable
         || service.GenericTypeArguments[0] == typeof(Features.Boards.ReplyToCardRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.ReleaseCardReplyRequest)
         || service.GenericTypeArguments[0] == typeof(Features.Boards.SyncBoardLinearRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.UpsertBoardCardRequest);
+        || IsCardUpsert(service);
+
+    private static bool IsCardUpsert(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.UpsertBoardCardRequest)
+        || service.GenericTypeArguments[0] == typeof(Features.Boards.AddBoardCardsRequest);
 
     private static bool IsRemoteOff(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.TurnRemoteOffRequest)
         || service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.RevokeDeviceRequest);

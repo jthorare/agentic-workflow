@@ -20,10 +20,11 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
     private int _generation;
+    private readonly TimeProvider _clock;
 
     internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock)
     {
-        (_api, _address, _owner) = (api, address, owner);
+        (_api, _address, _owner, _clock) = (api, address, owner, clock);
         _list = new SteadyCards(clock);
         Panes = new ListDetail(_list.Shown);
         Reload = new PhoneCommand(Load);
@@ -41,6 +42,8 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     /// <inheritdoc />
     long? IPhoneTab.Head => Head;
 
+    bool IPhoneTab.HoldsText => Cards.Any(static c => c.Draft.Text.Length > 0);
+
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
     public bool IsLoading
     {
@@ -48,18 +51,19 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         private set
         {
             Set(ref field, value);
-            OnChanged(nameof(IsEmpty));
+            Claim();
         }
     }
-
-    /// <summary>Gets a value indicating whether Sindri was read and nothing waits.</summary>
-    public bool IsEmpty => !IsLoading && WasRead && Cards.Count == 0;
 
     /// <summary>Gets why the last read failed, or null.</summary>
     public string? Problem
     {
         get;
-        private set => Set(ref field, value);
+        internal set
+        {
+            Set(ref field, value);
+            Claim();
+        }
     }
 
     /// <summary>Gets why the last answer didn't count.</summary>
@@ -83,11 +87,14 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     /// <inheritdoc />
     void IPhoneTab.Shown(bool on)
     {
+        _on = on;
         if (!on)
         {
             Hands.Left();
             Hold(Hands.Any);
         }
+
+        Claim();
     }
 
     /// <summary>A person touches a card or types in one, or is done.</summary>
@@ -95,8 +102,9 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     internal void Hold(bool on)
     {
         _list.Hold(on);
+        CardName.Tell(_list.Shown);   // a card that took another's place was drawn without its number
         Panes.Update();
-        OnChanged(nameof(IsEmpty));
+        Claim();
     }
 
     /// <summary>Reads what waits.</summary>
@@ -104,6 +112,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     internal async Task Load()
     {
         var generation = ++_generation;
+        var losses = _losses;
         IsLoading = !WasRead;
         var rows = await _api.NeedsYou(_address(), CancellationToken.None).ConfigureAwait(true);
         var decisions = await _api.Decisions(_address(), pending: true, item: null, CancellationToken.None).ConfigureAwait(true);
@@ -122,14 +131,16 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
 
         var open = decisions.Value.Decisions.ToDictionary(static d => d.Id, StringComparer.Ordinal);
         WasRead = true;
+        (_readAfter, _lastRead) = (losses, _clock.GetUtcNow());
         Head = rows.Value.AsOf.Cursor;
-        Problem = null;
         var previous = _questions;
         _questions = new(StringComparer.Ordinal);
         _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))]);
+        CardName.Tell(_list.Shown);
         Unseat(rows.Value.Rows);
         Panes.Update();
-        OnChanged(nameof(IsEmpty));
+        Problem = null;   // why: after the cards are in, or an empty list would be claimed for a moment
+        Claim();
         OnChanged(nameof(Badge));
     }
 
@@ -190,6 +201,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
             Id = row.Id,
             Key = key,
             Why = Why(row.Id),
+            Elsewhere = NeedsYouElsewhere.Words(row.Kind),
         };
     }
 

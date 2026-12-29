@@ -231,6 +231,7 @@ public sealed partial class SindriApp : Application, IDisposable
             shell.ApplyAppearance(appearance); // the lists' caps follow the text scale (screens §4.1)
         }, shell.Setup, shell.Health.ModelChoice, new ViewModels.Sandbox.SandboxSettingsViewModel(shell.Health.Sandbox), new PickLines(shell.Health.LabelChoice, shell.Health.SurfaceChoice))
         {
+            StandingInstructions = shell.StandingInstructions,
             Library = shell.LibraryRoots,
             LinearConnection = shell.LinearConnection,
             TodoNoteCard = shell.TodoNoteCard,

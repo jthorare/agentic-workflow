@@ -46,6 +46,20 @@ public sealed partial class BoardCardUsageTests
         Assert.Equal(_verbs, HelpForms().Select(Verb).Distinct(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void The_usage_and_the_help_name_every_flag_a_verb_takes()
+    {
+        foreach (var verb in _verbs)
+        {
+            foreach (var forms in new[] { UsageForms(), HelpForms() })
+            {
+                var named = forms.Where(f => string.Equals(Verb(f), verb, StringComparison.Ordinal)).SelectMany(static f => Flags.Matches(f).Select(static m => m.Value)).ToHashSet(StringComparer.Ordinal);
+
+                Assert.Empty(BoardCardVerbs.Taken(verb).Where(flag => !named.Contains(flag)).Select(flag => verb + " " + flag));
+            }
+        }
+    }
+
     private static string[] UsageForms() => BoardCardVerbs.Usage[Prefix.Length..].Split(" | " + Prefix);
 
     // a help line is the form, three spaces, then what it does; 'wake' is another class's verb (CardWakeVerbs), with its own usage

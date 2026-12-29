@@ -81,6 +81,7 @@ public sealed partial class PhoneTerminalTypingTests
 
     private static void Touch(Window window, Point spot)
     {
+        Fingers.Draw(window);
         var finger = window.TouchBegin(spot);
         Dispatcher.UIThread.RunJobs();
         window.TouchEnd(finger, spot);

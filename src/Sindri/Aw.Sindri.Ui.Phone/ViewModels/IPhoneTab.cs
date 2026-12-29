@@ -26,6 +26,16 @@ internal interface IPhoneTab : INotifyPropertyChanged
     {
     }
 
+    /// <summary>The link went, or the app left: what was read may be old until the next read.</summary>
+    public void LinkLost()
+    {
+    }
+
+    /// <summary>The link is no longer being made again: a page says nothing that promises a read soon.</summary>
+    public void LinkGaveUp()
+    {
+    }
+
     /// <summary>Gets the buttons that stand on the row of the page's name, or null. Raise a change of 'Tools' when they change.</summary>
     public object? Tools => null;
 
@@ -37,4 +47,7 @@ internal interface IPhoneTab : INotifyPropertyChanged
 
     /// <summary>Gets how far into Sindri's history the last read reaches, for the one tab that the live reads follow. Null on every other.</summary>
     public long? Head => null;
+
+    /// <summary>Gets a value indicating whether the person typed something here that is not sent and goes when another computer takes over.</summary>
+    public bool HoldsText => false;
 }

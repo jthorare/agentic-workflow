@@ -10,16 +10,20 @@
       <TextBlock Classes="phone-title" Text="{Binding Title}" />
     </v:NavPanel>
     <ScrollViewer>
-      <StackPanel Margin="16,0,16,16" Spacing="12">
+      <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
+        <v:RevealCard Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding HasTapLine}">
+          <TextBlock Classes="phone-text" Text="{Binding TapLine}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </v:RevealCard>
         <Border Classes="phone-card" IsVisible="{Binding HasKey}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,12">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="{DynamicResource Phone.Form.Inset}">
             <StackPanel Spacing="4">
               <TextBlock Classes="phone-strong" Text="Also remove this phone's key from the computer" />
               <TextBlock Classes="phone-caption" Text="Deletes one line in ~/.ssh/authorized_keys. Needs the computer to be reachable." />
             </StackPanel>
-            <ToggleSwitch x:Name="KeySwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding AlsoKey}" AutomationProperties.Name="Also remove this phone's key from the computer" />
+            <ToggleSwitch x:Name="KeySwitch" Grid.Column="1" Background="Transparent" VerticalAlignment="Center" IsChecked="{Binding AlsoKey}" AutomationProperties.Name="Also remove this phone's key from the computer" />
           </Grid>
         </Border>
+        <TextBlock Classes="phone-caption" Text="{Binding AddressNote}" IsVisible="{Binding AddressNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Classes="phone-caption" Text="{Binding KeyPlace}" IsVisible="{Binding LeavesKey}" />
         <Button Classes="phone danger" Content="Remove computer" Command="{Binding Remove}" />

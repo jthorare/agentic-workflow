@@ -31,6 +31,7 @@ internal sealed class RowGroupHeader : Border
     private readonly TextBlock _count = Caption(FontWeight.Normal);
     private readonly TextBlock _summary = Caption(FontWeight.Normal);
     private bool _ringOn;
+    private (IRowGroup? Group, bool Collapsed) _named;
     private INotifyPropertyChanged? _watchedGroup;
     private INotifyCollectionChanged? _watchedItems;
 
@@ -41,6 +42,12 @@ internal sealed class RowGroupHeader : Border
         AddHandler(PointerPressedEvent, OnHeaderPressed, RoutingStrategies.Bubble, handledEventsToo: true);
         _ = SetValue(BackgroundProperty, Brushes.Transparent, Avalonia.Data.BindingPriority.Style);   // a border with no fill is not hit-testable: the padding left of the chevron would swallow the click. Style priority, so the sticky copy's template fill (Canvas) wins
         Focusable = true;   // the cursor can stand on a header: Left folds, Right unfolds
+        AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);   // macOS announces a new name only of a live element
+        foreach (var part in (TextBlock[])[_chevron, _heading, _count])
+        {
+            AutomationProperties.SetAccessibilityView(part, AccessibilityView.Raw);   // the header's name says them
+        }
+
         _chevron.HorizontalAlignment = HorizontalAlignment.Center;
         // #3733 frames: the 28 px box hangs 9 px into the inset, so the chevron centres on x 29 and the heading starts at x 42.
         _chevronBox = new Border { Margin = new Thickness(-9, 0, -1, 0), Name = "PART_Chevron", Width = ChevronBox, Height = ChevronBox, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = _chevron };
@@ -69,6 +76,9 @@ internal sealed class RowGroupHeader : Border
 
         Update();
     }
+
+    /// <inheritdoc />
+    protected override AutomationPeer OnCreateAutomationPeer() => new RowGroupHeaderAutomationPeer(this);
 
     /// <inheritdoc />
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -177,12 +187,25 @@ internal sealed class RowGroupHeader : Border
         var collapsed = heading?.IsCollapsed == true;
         _heading.Text = heading?.Heading ?? group?.ToString() ?? string.Empty;
         _summary.Text = heading?.Summary;
-        _count.Text = group is null ? string.Empty : Count(group.Items).ToString(CultureInfo.InvariantCulture);
+        _count.Text = CountText(group);
         _chevron.Text = collapsed ? "▸" : "▾";
         _chevronBox.IsVisible = heading is not null;
         NameChevron(heading, collapsed);
+        var before = AutomationProperties.GetName(this);
         NameHeader(group, heading, collapsed);
+        TellFold(before, group, collapsed);
         Classes.Set("collapsed", collapsed);
+    }
+
+    // only a fold under the focus is told: a header that gets the focus is read anyway, and a recycled one shows another group
+    private void TellFold(string? before, IRowGroup? group, bool collapsed)
+    {
+        var folded = ReferenceEquals(_named.Group, group) && _named.Collapsed != collapsed;
+        _named = (group, collapsed);
+        if (folded && IsKeyboardFocusWithin && ControlAutomationPeer.FromElement(this) is RowGroupHeaderAutomationPeer peer)
+        {
+            peer.Folded(before, AutomationProperties.GetName(this));
+        }
     }
 
     private void NameChevron(IRowGroupHeading? heading, bool collapsed) =>
@@ -192,10 +215,14 @@ internal sealed class RowGroupHeader : Border
     private void NameHeader(IRowGroup? group, IRowGroupHeading? heading, bool collapsed)
     {
         AutomationProperties.SetControlTypeOverride(this, AutomationControlType.Group);
-        AutomationProperties.SetName(this, group is null ? string.Empty : (heading?.Heading ?? group.ToString()) + ", " + RowSpeech.Rows(Count(group.Items)) + (heading is null ? string.Empty : collapsed ? ", collapsed" : ", expanded"));
+        AutomationProperties.SetName(this, group is null ? string.Empty : (heading?.Heading ?? group.ToString()) + ", " + RowSpeech.Rows(Count(group)) + (heading is null ? string.Empty : collapsed ? ", collapsed" : ", expanded"));
     }
 
-    private static int Count(IEnumerable items) => items is ICollection collection ? collection.Count : items.Cast<object>().Count();
+    // A heading that names what the group holds says it without a number.
+    private static string CountText(IRowGroup? group) =>
+        group is null || (group as IRowGroupHeading)?.NamesItsRows == true ? string.Empty : Count(group).ToString(CultureInfo.InvariantCulture);
+
+    private static int Count(IRowGroup group) => (group as IRowGroupHeading)?.Total ?? (group.Items is ICollection collection ? collection.Count : group.Items.Cast<object>().Count());
 
     private static TextBlock Caption(FontWeight weight)
     {

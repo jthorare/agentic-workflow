@@ -11,4 +11,7 @@ public enum UnavailableReason
 
     /// <summary>launcher.json turned the collector off.</summary>
     Disabled,
+
+    /// <summary>No pass has finished since the start, so the list is not read yet.</summary>
+    NotReadYet,
 }

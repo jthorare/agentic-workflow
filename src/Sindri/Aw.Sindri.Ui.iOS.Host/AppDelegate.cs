@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.iOS;
+using Avalonia.Styling;
 using Aw.Sindri.Ui.iOS.Host.Adapters;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
+using UserNotifications;
 
 namespace Aw.Sindri.Ui.iOS.Host;
 
@@ -13,15 +15,29 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     private const double BodySize = 17;
 
     private readonly List<NSObject> _watches = [];
+    private readonly PhoneNotices _notices = new();
     private PhoneApp? _app;
+    private NoticeTaps? _taps;
     private SwitcherCover? _cover;
+
+    /// <summary>iOS answers the registration with this phone's address.</summary>
+    [Export("application:didRegisterForRemoteNotificationsWithDeviceToken:")]
+    public void Registered(UIApplication application, NSData deviceToken) => _notices.Registered(deviceToken);
+
+    /// <summary>iOS could not get an address. Its reason is not kept.</summary>
+    [Export("application:didFailToRegisterForRemoteNotificationsWithError:")]
+    public void NotRegistered(UIApplication application, NSError error) => _notices.Registered(token: null);
 
     /// <inheritdoc />
     protected override AppBuilder CreateAppBuilder()
     {
-        var app = new PhoneApp(Composition.Ports());
+        var app = new PhoneApp(Composition.Ports(_notices));
         _app = app;
-        _cover = new SwitcherCover(new CoverViews(() => app.Canvas), app.Drawn);
+
+        // Set before the launch ends, so that a tap that started the app arrives.
+        _taps = new NoticeTaps(app);
+        UNUserNotificationCenter.Current.Delegate = _taps;
+        _cover = new SwitcherCover(new CoverViews(() => (app.CanvasOf(ThemeVariant.Light), app.CanvasOf(ThemeVariant.Dark))), app.Drawn);
         Watch();
         return AppBuilder.Configure(() => app).UseiOS();
     }
@@ -45,11 +61,13 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         _watches.Add(center.AddObserver(UIApplication.DidEnterBackgroundNotification, _ => Leave(UIApplication.SharedApplication)));
         _watches.Add(center.AddObserver(UIApplication.WillEnterForegroundNotification, _ => Return()));
         _watches.Add(center.AddObserver(UIApplication.ContentSizeCategoryChangedNotification, _ => ScaleText()));
+        _watches.Add(center.AddObserver(UIView.VoiceOverStatusDidChangeNotification, _ => ReadAloud()));
     }
 
     private void Started()
     {
         ScaleText();
+        ReadAloud();
 #if DEBUG
         Fixtures.DebugStart.Show(_app);
 #endif
@@ -94,6 +112,8 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         }
     }
 #pragma warning restore MA0155
+
+    private void ReadAloud() => _app?.ReadAloud(UIAccessibility.IsVoiceOverRunning);
 
     private void ScaleText() => _app?.ScaleText(UIFontMetrics.DefaultMetrics.GetScaledValue((nfloat)BodySize) / BodySize);
 }

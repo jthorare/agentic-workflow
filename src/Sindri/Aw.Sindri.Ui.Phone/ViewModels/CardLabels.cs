@@ -7,6 +7,8 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>The words of a card's page.</summary>
 internal static class CardLabels
 {
+    internal static string LastRead(string time) => "Last read " + time;
+
     internal const string Checking = "Checking where a reply goes…";
 
     internal const string ToTerminal = "Goes to the agent's terminal, as one line.";
@@ -37,7 +39,7 @@ internal static class CardLabels
 
     internal const string Unknown = "Sindri answered something this app doesn't know, so your text is still here. Look at the agent's terminal before you send it again.";
 
-    internal const string Copy = "Copy it";
+    internal const string Copy = "Copy";
 
     internal const string Copied = "Copied";
 
@@ -97,6 +99,11 @@ internal static class CardLabels
     /// <param name="note">Sindri's words, cleaned.</param>
     /// <returns>Them, or our own when it sent none.</returns>
     internal static string Waits(string note) => note.Length == 0 ? Held : note;
+
+    /// <summary>The line about how long a reply waits.</summary>
+    /// <param name="when">The moment it was sent.</param>
+    /// <returns>The line.</returns>
+    internal static string WaitingSince(string when) => "Waiting since " + when;
 
     /// <summary>Whether a refusal says that Sindri never takes this reply id again.</summary>
     /// <param name="code">Sindri's code.</param>

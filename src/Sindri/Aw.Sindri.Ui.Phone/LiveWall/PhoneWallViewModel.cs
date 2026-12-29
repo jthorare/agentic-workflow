@@ -20,6 +20,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
+    /// <summary>What the wall says until the first read has ended.</summary>
+    internal const string Loading = "Loading…";
+
     private const string Ended = "ended";
 
     private readonly Func<CancellationToken, Task<Result<SessionList>>> _list;
@@ -31,11 +34,12 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private readonly TimeProvider _clock;
     private readonly Action<string, WallTarget>? _chat;
     private CancellationTokenSource? _reading;
-    private string _pilled = string.Empty;
+    private readonly ObservableCollection<WallPill> _pills = [];
     private int _columns = 1;
     private bool _shown;
     private bool _keep;   // the next Hide leaves the pictures
     private bool _kept;   // the panes are pictures: their terminals are closed
+    private bool _old;    // the link was lost or the last read failed: no state of a session is claimed until a read answers
 
     /// <summary>The wall of the connected computer.</summary>
     /// <param name="context">What a tab of that computer gets.</param>
@@ -59,7 +63,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     public PhoneCommand Reload { get; }
 
     /// <summary>Gets one pill per session.</summary>
-    public IReadOnlyList<WallPill> Pills { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<WallPill> Pills => _pills;
 
     /// <summary>Gets the terminals that show, left to right. A pane that stays keeps its control, so its scroll position stays too.</summary>
     public ObservableCollection<WallPane> Panes { get; } = [];
@@ -74,7 +78,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             OnChanged(nameof(OffersStart));
             OnChanged(nameof(OffersPlus));
         }
-    } = string.Empty;
+    } = Loading;
+
+    /// <summary>Gets a value indicating whether the last read failed, so that a person can ask again.</summary>
+    public bool CanRetry { get; private set => Set(ref field, value); }
 
     /// <inheritdoc />
     public void Shown(bool on)
@@ -86,16 +93,6 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         else
         {
             Hide();
-        }
-    }
-
-    /// <inheritdoc />
-    public void Keep(bool picture)
-    {
-        _keep = picture;
-        if (!picture && _kept)
-        {
-            Close();
         }
     }
 
@@ -160,6 +157,11 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
         // nobody sees an ended session's last screen any more, and Show must not open a terminal for it
         _ = _sessions.RemoveAll(static s => string.Equals(s.State, Ended, StringComparison.Ordinal));
+        if (_sessions.Count == 0 && Message.Length == 0)
+        {
+            Message = Loading;   // no pane is left, and the next read has not answered
+        }
+
         if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
         {
             _selected = _sessions.Count > 0 ? _sessions[0].Ref : null;
@@ -177,13 +179,21 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         if (read.IsError)
         {
             // why: a read that ran when the link went fails too, and its line would push the pictures down
-            Message = _shown ? "Couldn't read the sessions: " + read.Error.Message : Message;
+            if (_shown)
+            {
+                var reading = SessionRefusals.IsNotReadYet(read.Error);
+                (Message, CanRetry, _old) = (reading ? Labels.ReadingAgentList : "Couldn't read the sessions: " + read.Error.Message, !reading, true);
+            }
+
+            _sessions = [.. _sessions.Select(static s => s with { Asking = null })];   // the question may be answered by now
+            Sync();
             return;
         }
 
+        _old &= !_shown;
         FollowStarted(read.Value.Sessions);
         _sessions = KeepingEnded(read.Value.Sessions);
-        Message = _sessions.Count == 0 ? NoSessions : string.Empty;
+        (Message, CanRetry) = (_sessions.Count == 0 ? NoSessions : string.Empty, false);
         if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
         {
             _selected = _sessions.Count > 0 ? _sessions[0].Ref : null;
@@ -264,21 +274,5 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         {
             // the tab left the screen
         }
-    }
-
-    // why: a session that ends on screen stays where it was, so another one's terminal doesn't slide under the owner's finger
-    private List<SessionRowView> KeepingEnded(IReadOnlyList<SessionRowView> read)
-    {
-        var rows = read.ToList();
-        for (var i = 0; i < _sessions.Count; i++)
-        {
-            var old = _sessions[i];
-            if (_terminals.Exists(t => string.Equals(t.Ref, old.Ref, StringComparison.Ordinal)) && !rows.Exists(r => string.Equals(r.Ref, old.Ref, StringComparison.Ordinal)))
-            {
-                rows.Insert(Math.Min(i, rows.Count), old with { State = Ended });
-            }
-        }
-
-        return rows;
     }
 }

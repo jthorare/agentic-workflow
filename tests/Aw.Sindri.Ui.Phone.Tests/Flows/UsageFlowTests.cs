@@ -4,6 +4,7 @@ using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 #pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
@@ -19,13 +20,15 @@ public sealed class UsageFlowTests : IDisposable
     private readonly HttpClient _http;
     private readonly UsageViewModel _tab;
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
+    private bool _twentyFour;
 
     public UsageFlowTests()
     {
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
-        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _clock);
+        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _clock, () => _twentyFour);
+        _sindri.On("GET /sindri/sessions", """{"sessions":[],"recentlyEnded":[],"problems":[],"counts":{"live":0,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""");
     }
 
     public void Dispose() => _http.Dispose();
@@ -44,22 +47,22 @@ public sealed class UsageFlowTests : IDisposable
     [InlineData(
         NoTeam,
         "No agent team found",
-        "The list of stopped agents comes from an aw\u2011meta team. Sindri says: aw-meta is not on the PATH")]
+        "Stopped lanes come from an aw\u2011meta team. Sindri says: aw-meta is not on the PATH")]
     [InlineData(
         """{"name":"home-lanes","state":"not-set-up","lastGoodRead":null}""",
         "No agent team found",
-        "The list of stopped agents comes from an aw\u2011meta team, and Sindri found none on this computer.")]
+        "Stopped lanes come from an aw\u2011meta team, and Sindri found none on this computer.")]
     [InlineData(
         """{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"aw-meta did not answer"}""",
-        "Sindri can't see which agents are stopped on this computer: aw-meta did not answer",
+        "Sindri can't see which lanes are stopped on this computer: aw-meta did not answer",
         "Just after Sindri starts, this comes by itself. If it stays, the read failed, and aw\u2011meta status on the computer says more.")]
     [InlineData(
         """{"name":"home-lanes","state":"paused","lastGoodRead":null,"reason":"paused by you"}""",
-        "No word on stopped agents: paused by you",
+        "No word on stopped lanes: paused by you",
         "Sindri sent a state this app doesn't know. A newer app may say more.")]
     [InlineData(
         """{"name":"github","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}""",
-        "Sindri can't see which agents are stopped on this computer",
+        "Sindri can't see which lanes are stopped on this computer",
         "The Sindri on it doesn't send this. Updating Sindri there may add it.")]
     public async Task A_computer_Sindri_cannot_see_usage_on_says_why_and_not_that_nobody_is_out(string source, string said, string next)
     {
@@ -92,17 +95,17 @@ public sealed class UsageFlowTests : IDisposable
         await _tab.Load();
 
         _ = Assert.Single(_tab.Stops);
-        Assert.Equal((null, null, "Sindri found no agent team on this computer, so these may be old."), (_tab.Unseen, _tab.UnseenNext, _tab.Old));
+        Assert.Equal((null, null, "Sindri found no agent team on this computer, so the lanes may be old."), (_tab.Unseen, _tab.UnseenNext, _tab.Old));
         Assert.False(_tab.IsEmpty);
     }
 
     [Theory]
     [InlineData(
         """{"name":"home-lanes","state":"unavailable","lastGoodRead":null,"reason":"not read yet since Sindri started"}""",
-        "Sindri has no fresh read of the agents, so these may be old: not read yet since Sindri started")]
+        "Sindri has no fresh read of the lanes, so these may be old: not read yet since Sindri started")]
     [InlineData(
         """{"name":"github","state":"ok","lastGoodRead":"2026-01-01T09:30:00Z"}""",
-        "Sindri doesn't say when these were read, so they may be old.")]
+        "Sindri doesn't say when the lanes were read, so they may be old.")]
     public async Task Rows_without_a_current_read_are_said_to_be_old_under_no_headline(string source, string said)
     {
         HomeFrom(source, Row("lane:limited:api", "agent-limited", "api: stopped"));
@@ -126,9 +129,9 @@ public sealed class UsageFlowTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2026-01-01T09:30:00Z", "Not read lately. This is from 11:30 AM.")]
-    [InlineData("2025-12-31T09:30:00Z", "Not read lately. This is from yesterday 11:30 AM.")]
-    [InlineData("2025-12-29T09:30:00Z", "Not read lately. This is from Dec 29 11:30 AM.")]
+    [InlineData("2026-01-01T09:30:00Z", "Lanes not read lately. This is from 11:30 AM.")]
+    [InlineData("2025-12-31T09:30:00Z", "Lanes not read lately. This is from yesterday 11:30 AM.")]
+    [InlineData("2025-12-29T09:30:00Z", "Lanes not read lately. This is from Dec 29 11:30 AM.")]
     public async Task A_stale_read_is_dated_in_the_phones_zone_as_the_bars_are(string read, string said)
     {
         _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(2), "phone", "phone"));
@@ -164,6 +167,25 @@ public sealed class UsageFlowTests : IDisposable
         Assert.False(_tab.IsEmpty);
     }
 
+    [Theory]
+    [InlineData("2026-01-01T18:00:00Z", false, "Resets today at 8:00 PM")]
+    [InlineData("2026-01-01T18:00:00Z", true, "Resets today at 20:00")]
+    [InlineData("2026-01-02T18:00:00Z", true, "Resets tomorrow at 20:00")]
+    [InlineData("2026-01-12T18:00:00Z", true, "Resets Jan 12 at 20:00")]
+    [InlineData("2025-12-31T18:00:00Z", true, "Reset Dec 31 at 20:00. Not resumed yet.")]
+    [InlineData("2026-01-01T09:50:00Z", false, "Reset at 11:50 AM. Not resumed yet.")]
+    public async Task A_lanes_reset_is_said_in_the_phones_zone_and_clock(string resetsAt, bool twentyFour, string said)
+    {
+        _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(2), "phone", "phone"));
+        _clock.SetUtcNow(new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.Zero));
+        _twentyFour = twentyFour;
+        Home(Row("lane:limited:api", "agent-limited", "api: stopped at its weekly limit")[..^1] + ",\"resetsAt\":\"" + resetsAt + "\"}");
+
+        await _tab.Load();
+
+        Assert.Equal([new UsageStop("api: stopped at its weekly limit") { Detail = said }], _tab.Stops);
+    }
+
     [Fact]
     public async Task With_no_lane_out_it_says_so_only_after_a_read()
     {
@@ -173,6 +195,38 @@ public sealed class UsageFlowTests : IDisposable
         await _tab.Load();
 
         Assert.True(_tab.IsEmpty);
+    }
+
+    [Fact]
+    public async Task A_lost_link_takes_back_that_nobody_is_out_until_a_read_has_answered()
+    {
+        Home();
+        await _tab.Load();
+
+        ((IPhoneTab)_tab).LinkLost();
+        Assert.False(_tab.IsEmpty);
+
+        await _tab.Load();
+        Assert.True(_tab.IsEmpty);
+    }
+
+    [Fact]
+    public async Task A_drop_behind_another_tab_takes_back_that_nobody_is_out()
+    {
+        Home();
+        await _tab.Load();
+        var home = new HomeViewModel(
+            new Computer(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev"),
+            static () => Task.CompletedTask,
+            static () => { },
+            _ => [new PhonePage("Needs You", new Idle(), static () => new object()), new PhonePage("Usage", _tab, static () => new object())]);
+        home.Follow(LinkState.Connected(7415));
+        Assert.True(_tab.IsEmpty);
+
+        home.Follow(LinkState.Idle);
+        home.Follow(LinkState.Connected(7415));
+
+        Assert.False(_tab.IsEmpty);
     }
 
     [Fact]
@@ -229,7 +283,7 @@ public sealed class UsageFlowTests : IDisposable
 
         Assert.Equal(5, _sindri.Calls.Count(static c => string.Equals(c, "GET /sindri/home", StringComparison.Ordinal)));
         Assert.False(_tab.IsEmpty);
-        Assert.Equal("Only the first five pages of Home were checked. More agents may be out of usage.", _tab.Partial);
+        Assert.Equal("Only the first five pages of Home were checked. More lanes may be out of usage.", _tab.Partial);
     }
 
     [Fact]
@@ -240,5 +294,10 @@ public sealed class UsageFlowTests : IDisposable
         await _tab.Load();
 
         Assert.All(_sindri.Calls, static c => Assert.StartsWith("GET ", c, StringComparison.Ordinal));
+    }
+
+    private sealed class Idle : ObservableObject, IPhoneTab
+    {
+        public PhoneCommand Reload { get; } = new(static () => Task.CompletedTask);
     }
 }

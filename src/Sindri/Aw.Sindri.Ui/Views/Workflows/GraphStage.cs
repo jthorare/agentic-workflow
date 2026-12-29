@@ -41,7 +41,7 @@ internal sealed class GraphStage : Grid
         var top = new Grid();
         top.Children.Add(Canvas);
         MapPanel.Child = Map;
-        ActualThemeVariantChanged += (_, _) => PaintMapPanel();
+        ActualThemeVariantChanged += (_, _) => Refresh();   // the mini-map's cards hold their brush
         top.Children.Add(MapPanel);
         SetRow(top, 0);
         top.ClipToBounds = true;

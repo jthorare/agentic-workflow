@@ -17,10 +17,11 @@ internal static partial class ChatWords
     internal const string OlderGone = "Older messages aren't shown here";
     internal const string LeftOut = "Some messages are left out";
     internal const string LoadingOlder = "Loading older messages…";
-    internal const string OlderFailed = "Couldn't load older messages. Scroll up to try again.";
+    internal const string OlderFailed = "Couldn't load older messages. Try again";
 
-    /// <summary>After many empty answers in a row the next scroll reads on.</summary>
-    internal const string OlderPaused = "Scroll up to load more.";
+    /// <summary>After many empty answers in a row a press or the next scroll reads on.</summary>
+    internal const string OlderPaused = "Load older messages";
+    internal const string NoOlder = "No older messages";
     internal const string NotSent = "Not sent: ";
     internal const string Nothing = "Nothing said yet.";
     internal const string TryRefused = "This try was refused: ";
@@ -35,6 +36,12 @@ internal static partial class ChatWords
 
     // more buttons than this would bury the message
     private const int MostLinks = 3;
+
+    /// <summary>What is spoken after a pressed read that brought messages.</summary>
+    /// <param name="count">How many.</param>
+    /// <returns>The words.</returns>
+    internal static string Loaded(int count) =>
+        count == 1 ? "1 older message loaded" : string.Create(CultureInfo.InvariantCulture, $"{count} older messages loaded");
 
     /// <summary>A typed or pasted text as one line: each break becomes a space that a person sees before sending.</summary>
     /// <param name="text">The text.</param>

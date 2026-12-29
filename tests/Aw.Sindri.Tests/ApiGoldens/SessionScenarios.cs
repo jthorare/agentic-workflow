@@ -25,6 +25,7 @@ internal static class SessionScenarios
     [
         ("sessions", "empty"), ("sessions", "fixture-three-providers"), ("sessions", "session-scoped"), ("sessions", "problems-source-failed"),
         ("sessions", "recently-ended"), ("sessions", "unsupported-platform"), ("sessions", "proc-unreadable"), ("sessions", "disabled"),
+        ("sessions", "not-read-yet"),   // no pass has been published
         ("sessions-id", "claude-tmux"), ("sessions-id", "codex-hook"), ("sessions-id", "not-found"), ("sessions-id", "session-caller-hidden-fields"), ("sessions-id", "cursor-engine-launch"),
         ("status", "sessions"),
         ("sessions", "sandboxed"), ("sessions-id", "cursor-sandboxed"), ("sessions-id", "cursor-sandbox-unavailable"),
@@ -70,8 +71,11 @@ internal static class SessionScenarios
     public static async Task<string> Body(GoldenHost host, string slug, string scenario, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var (sessions, ended, problems) = Snapshot(scenario);
-        host.App.Services.GetRequiredService<ISessionSnapshot>().Publish(new SessionSnapshot(sessions, ended, problems, SessionData.T0.AddMinutes(5)) { History = History() });
+        if (scenario != "not-read-yet")
+        {
+            Publish(host, scenario);
+        }
+
         var human = Human(host.Token.Value);
         if (_engineLaunch.Contains(scenario, StringComparer.Ordinal))
         {
@@ -105,6 +109,12 @@ internal static class SessionScenarios
             _ => ("/sindri/sessions", human),
         };
         return (await host.Http.Ask(Get(path, [.. headers]))).Body;
+    }
+
+    private static void Publish(GoldenHost host, string scenario)
+    {
+        var (sessions, ended, problems) = Snapshot(scenario);
+        host.App.Services.GetRequiredService<ISessionSnapshot>().Publish(new SessionSnapshot(sessions, ended, problems, SessionData.T0.AddMinutes(5)) { History = History() });
     }
 
     // Claude went idle, then asked for approval, then was approved: pins the entry shape and its oldest-first order for U11a's sheet.

@@ -39,6 +39,7 @@ var ports = new PhonePorts(
     memory,
     memory,
     memory,
+    memory,
     TimeProvider.System);
 
 // Avalonia marks the one-view lifetime as not for apps to implement; a proxy built at run time is the way to start the phone app on a desktop.

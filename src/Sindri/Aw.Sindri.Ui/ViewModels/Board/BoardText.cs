@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -19,6 +22,22 @@ internal static class BoardText
     /// <param name="text">The text as served.</param>
     /// <returns>The text to draw; empty for null and for text with nothing visible in it.</returns>
     internal static string Clean(string? text) => VisibleText.Clean(text);
+
+    /// <summary>A board's icon as the app may draw it: <see cref="Clean"/>, except that the flags of <see cref="TagFlags"/> keep the tag characters that spell them.</summary>
+    /// <param name="icon">The icon as served or typed.</param>
+    /// <returns>The icon to draw; empty for null.</returns>
+    internal static string CleanIcon(string? icon)
+    {
+        var kept = new StringBuilder();
+        var elements = StringInfo.GetTextElementEnumerator((icon ?? string.Empty).Trim());
+        while (elements.MoveNext())
+        {
+            var element = elements.GetTextElement();
+            _ = kept.Append(TagFlags.Holds(element) ? element : Clean(element));
+        }
+
+        return kept.ToString();
+    }
 
     /// <summary>Text of several lines as the app may draw it (<see cref="VisibleText.CleanLines"/>).</summary>
     /// <param name="text">The text as served.</param>

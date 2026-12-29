@@ -20,8 +20,23 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     // oldest first; they stand at the end of the lines
     private readonly List<ChatBubble> _open = [];
 
+    // the messages among all lines, your open ones too
+    private int _bubbles;
+
     /// <summary>Gets the messages (<see cref="ChatBubble"/>) and dividers (<see cref="ChatDivider"/>).</summary>
-    internal ObservableCollection<object> All { get; } = [];
+    internal ObservableCollection<object> All
+    {
+        get
+        {
+            if (field is null)
+            {
+                field = [];
+                field.CollectionChanged += static (lines, _) => NumberAlike((IEnumerable<object>)lines!);
+            }
+
+            return field;
+        }
+    }
 
     /// <summary>Gets your messages that the transcript does not hold, oldest first.</summary>
     internal IReadOnlyList<ChatBubble> Open => _open;
@@ -35,7 +50,10 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     /// <summary>Gets a value indicating whether the oldest messages were let go.</summary>
     internal bool LetGo { get; private set; }
 
-    private int Held => All.OfType<ChatBubble>().Count() - _open.Count;
+    /// <summary>Gets how many times a message was looked at to count the messages.</summary>
+    internal int LinesCounted { get; private set; }
+
+    private int Held => _bubbles - _open.Count;
 
     /// <summary>Gets a value indicating whether a message of yours should turn up in the transcript any moment.</summary>
     internal bool Expects => _open.Exists(b => clock.GetUtcNow() - b.LastTried < _soon);
@@ -45,11 +63,26 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     /// <returns>True while it isn't.</returns>
     internal bool IsOpen(ChatBubble bubble) => _open.Contains(bubble);
 
+    // two messages that start alike would have buttons of one name
+    private static void NumberAlike(IEnumerable<object> lines)
+    {
+        foreach (var alike in lines.OfType<ChatBubble>().GroupBy(static b => b.Opening, StringComparer.Ordinal))
+        {
+            var several = alike.Skip(1).Any();
+            var number = 0;
+            foreach (var bubble in alike)
+            {
+                bubble.Number = several ? ++number : 0;
+            }
+        }
+    }
+
     /// <summary>Adds a message of yours that is on its way.</summary>
     /// <param name="bubble">Its bubble.</param>
     internal void Hold(ChatBubble bubble)
     {
         All.Add(bubble);
+        Count(bubble, 1);
         _open.Add(bubble);
     }
 
@@ -58,7 +91,7 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     internal void Drop(ChatBubble bubble)
     {
         _ = _open.Remove(bubble);
-        _ = All.Remove(bubble);
+        Remove(bubble);
     }
 
     /// <summary>Adds the messages of the transcript that come after a place.</summary>
@@ -79,9 +112,10 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         return after;
     }
 
+    // why: with the same words twice, the line goes to the delivered one first: the other may be lost and must keep its retry
     private void Add(MateMessageView message)
     {
-        if (string.Equals(message.From, "you", StringComparison.Ordinal) && _open.Find(b => b.Is(message)) is { } mine)
+        if (string.Equals(message.From, "you", StringComparison.Ordinal) && (_open.Find(b => b.IsDelivered && b.Is(message)) ?? _open.Find(b => b.Is(message))) is { } mine)
         {
             var (from, to) = (All.IndexOf(mine), All.IndexOf(_open[0]));
             if (from != to)
@@ -100,26 +134,31 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
 
     /// <summary>Adds older messages above all lines, as many as still fit. One of your open ones can be among them; its bubble moves there.</summary>
     /// <param name="messages">The messages, oldest first.</param>
-    internal void Prepend(IReadOnlyList<MateMessageView> messages)
+    /// <returns>How many fitted.</returns>
+    internal int Prepend(IReadOnlyList<MateMessageView> messages)
     {
         var fit = Math.Min(messages.Count, Most - Held);
         LetGo |= fit < messages.Count;
         // why: each goes in at the top, the newest of them first, so no one takes it for a new message
         for (var i = 1; i <= fit; i++)
         {
-            All.Insert(0, Older(messages[^i]));
+            var line = Older(messages[^i]);
+            All.Insert(0, line);
+            Count(line, 1);
         }
+
+        return fit;
     }
 
     private ChatBubble Older(MateMessageView message)
     {
-        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || _open.FindLast(b => b.Is(message)) is not { } mine)
+        if (!string.Equals(message.From, "you", StringComparison.Ordinal) || (_open.FindLast(b => b.IsDelivered && b.Is(message)) ?? _open.FindLast(b => b.Is(message))) is not { } mine)
         {
             return new ChatBubble(message, clock);
         }
 
         _ = _open.Remove(mine);
-        _ = All.Remove(mine);
+        Remove(mine);
         mine.Arrived(message.At);
         return mine;
     }
@@ -135,16 +174,26 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         }
     }
 
-    /// <summary>The other side started a new conversation. Nobody will see there whether an open message reached the old one.</summary>
+    /// <summary>
+    /// The other side started a new conversation. Nobody will see there whether an open message reached the old one. A refused one was never typed, so it stays
+    /// open below the divider, with its retry.
+    /// </summary>
     internal void Leave()
     {
-        foreach (var bubble in _open)
+        foreach (var bubble in _open.ToArray())
         {
+            if (bubble.Id is null)
+            {
+                // why: the open ones stand at the end of the lines
+                All.Move(All.IndexOf(bubble), All.Count - 1);
+                continue;
+            }
+
             bubble.Say(subject.Lost, doubtful: true);
+            _ = _open.Remove(bubble);
         }
 
-        _open.Clear();
-        if (All.Count > 0)
+        if (All.Count > _open.Count)
         {
             Divide(ChatWords.NewConversation);
         }
@@ -153,7 +202,25 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
     private void Insert(object line)
     {
         All.Insert(All.Count - _open.Count, line);
+        Count(line, 1);
         Trim();
+    }
+
+    private void Remove(ChatBubble bubble)
+    {
+        if (All.Remove(bubble))
+        {
+            Count(bubble, -1);
+        }
+    }
+
+    private void Count(object line, int by)
+    {
+        if (line is ChatBubble)
+        {
+            _bubbles += by;
+            LinesCounted++;
+        }
     }
 
     // Lets the oldest messages go.
@@ -162,6 +229,7 @@ internal sealed class ChatLines(TimeProvider clock, ChatSubject subject)
         for (var over = Held - Most; over > 0; All.RemoveAt(0))
         {
             over -= All[0] is ChatBubble ? 1 : 0;
+            Count(All[0], -1);
             LetGo = true;
         }
     }

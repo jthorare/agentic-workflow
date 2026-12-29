@@ -117,7 +117,9 @@ public sealed class CommandPaletteCardTests
         await AgentsListed(shell);
         var agents = shell.Palette.Sections[^1];   // after the commands, so their rows don't move when the read lands
 
-        Assert.Equal(("Agents", "waiting on you", "working"), (agents.Heading, agents.Entries[0].Key, agents.Entries[1].Key));
+        Assert.Equal("Agents at work", agents.Heading);
+        Assert.EndsWith("waiting on you", agents.Entries[0].Detail, StringComparison.Ordinal);
+        Assert.EndsWith("working", agents.Entries[1].Detail, StringComparison.Ordinal);
         Assert.Equal(2, agents.Entries.Count);
     }, Token);
 
@@ -152,7 +154,7 @@ public sealed class CommandPaletteCardTests
         _server.SessionsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         shell.Palette.Open();
-        var before = (Agents: shell.Palette.Sections.Any(s => string.Equals(s.Heading, "Agents", StringComparison.Ordinal)), shell.Palette.Selected?.Id);
+        var before = (Agents: shell.Palette.Sections.Any(s => string.Equals(s.Heading, "Agents at work", StringComparison.Ordinal)), shell.Palette.Selected?.Id);
         _server.SessionsGate.SetResult();
         await AgentsListed(shell);
 
@@ -183,7 +185,7 @@ public sealed class CommandPaletteCardTests
 
         var shell = await ShellWithABoard();
 
-        Assert.DoesNotContain(shell.Palette.Sections, s => string.Equals(s.Heading, "Agents", StringComparison.Ordinal));
+        Assert.DoesNotContain(shell.Palette.Entries, e => e.Id.StartsWith("agent:", StringComparison.Ordinal));
     }, Token);
 
     [Fact]

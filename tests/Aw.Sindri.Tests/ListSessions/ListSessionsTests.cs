@@ -15,7 +15,7 @@ public sealed class ListSessionsTests
 {
     private readonly SessionsRig _r = new();
 
-    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files), new ListSessionsBoardScope(new ViewsHarness().Views));
+    private ListSessionsService Service() => new(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files), new ListSessionsBoardScope(new ViewsHarness().Views));
 
     private async Task<SessionList> List(ListSessionsRequest? request = null) => (await Service().Handle(request ?? new ListSessionsRequest(), SessionsRig.Token)).Value;
 
@@ -230,14 +230,15 @@ public sealed class ListSessionsTests
         Assert.Null((await List()).RecentlyEnded[0].Resume);
     }
 
+    // "no sessions" and "not read yet" must differ: a client keeps its rows at a refusal, and right after a restart many may run
     [Fact, Trait("Lane", "unit")]
-    public async Task ListSessions_before_the_first_pass_is_an_empty_list_with_its_sentence()
+    public async Task ListSessions_before_the_first_pass_cannot_see_yet()
     {
         using var human = _r.Human();
 
-        var list = await List();
+        var list = await Service().Handle(new ListSessionsRequest(), SessionsRig.Token);
 
-        Assert.Equal(("No agent sessions are running.", 0, _r.Base.Clock.GetUtcNow()), (list.Empty, list.Sessions.Count, list.AsOf));
+        Assert.Equal(("SND-SESSION-002", "the agent list is not read yet"), (list.Error.Code, list.Error.Message));
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -11,9 +11,16 @@ internal sealed partial class ChatTalk
     {
         var read = await _read(_after, _conversation, stop).ConfigureAwait(true);
         stop.ThrowIfCancellationRequested();
+        // why: a line in this answer may belong to the message on its way, which can't claim it yet. The next read brings it again, and Post reads right after
+        if (_sending)
+        {
+            return false;
+        }
+
         if (read.IsError)
         {
             Status = "Couldn't read the chat: " + UntrustedText.Line(read.Error.Message);
+            IsWorking = false;   // why: nobody hears it work; a question it asked may still wait
             Keep();
             return false;
         }
@@ -57,6 +64,11 @@ internal sealed partial class ChatTalk
         }
 
         _after = Added(view);
+        if (!view.More)
+        {
+            Shed();
+        }
+
         TellStart();
         Status = Lines.Count == 0 && !HasMore ? ChatWords.Nothing : null;
     }

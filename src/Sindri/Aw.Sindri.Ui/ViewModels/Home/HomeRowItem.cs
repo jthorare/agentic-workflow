@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.ViewModels.Rows;
 
 namespace Aw.Sindri.Ui.ViewModels.Home;
 
-/// <summary>A Home row as the row list draws it (home spec §7.1 "Row"): a plain map of the API's row. A fresh read makes a new object with the same <see cref="Key"/>.</summary>
+/// <summary>A Home row as the row list draws it (home spec §7.1 "Row"): a plain map of the API's row. A read keeps the object of a row that is still there (<see cref="Take"/>).</summary>
 internal sealed class HomeRowItem : IRowItem
 {
     /// <summary>The fact column keys, in the order the row shows them.</summary>
@@ -17,53 +17,51 @@ internal sealed class HomeRowItem : IRowItem
     /// <inheritdoc cref="Why" />
     internal const string From = "from";
 
+    private const string ShowAllKey = "home.moving.show-all";
+
     private HomeRowItem(HomeRowView row)
     {
         Row = row;
     }
 
-    // A row never changes in place: a read swaps in a new object with the same key.
-    public event PropertyChangedEventHandler? PropertyChanged
-    {
-        add { }
-        remove { }
-    }
+    /// <inheritdoc />
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>The API's row.</summary>
-    internal HomeRowView Row { get; }
+    internal HomeRowView Row { get; private set; }
 
     /// <inheritdoc />
     public string Key => Row.Id;
 
     /// <inheritdoc />
-    public string Id { get; private init; } = string.Empty;
+    public string Id { get; private set; } = string.Empty;
 
     /// <inheritdoc />
     public string Title => Row.Title;
 
     /// <inheritdoc />
-    public string? SubLine { get; private init; }
+    public string? SubLine { get; private set; }
 
     /// <inheritdoc />
-    public string Kind { get; private init; } = string.Empty;
+    public string Kind { get; private set; } = string.Empty;
 
     /// <inheritdoc />
-    public RowStateClass StateClass { get; private init; }
+    public RowStateClass StateClass { get; private set; }
 
     /// <inheritdoc />
-    public string? StateKey { get; private init; }
+    public string? StateKey { get; private set; }
 
     /// <inheritdoc />
-    public bool Unread { get; private init; }
+    public bool Unread { get; private set; }
 
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, RowFact> Facts { get; private init; } = new Dictionary<string, RowFact>(StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, RowFact> Facts { get; private set; } = new Dictionary<string, RowFact>(StringComparer.Ordinal);
 
     /// <inheritdoc />
-    public string Age { get; private init; } = string.Empty;
+    public string Age { get; private set; } = string.Empty;
 
     /// <inheritdoc />
-    public RowWaitsOn? WaitsOn { get; private init; }
+    public RowWaitsOn? WaitsOn { get; private set; }
 
     /// <inheritdoc />
     public IReadOnlyList<RowAction> Actions => [];
@@ -80,8 +78,9 @@ internal sealed class HomeRowItem : IRowItem
     /// <summary>Maps an API row.</summary>
     /// <param name="row">The row as served.</param>
     /// <param name="now">The time the age counts to.</param>
+    /// <param name="zone">The zone a reset time is said in; this computer's when not given.</param>
     /// <returns>The row to draw.</returns>
-    internal static HomeRowItem Of(HomeRowView row, DateTimeOffset now)
+    internal static HomeRowItem Of(HomeRowView row, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         var needsYou = string.Equals(row.Group, "needs-you", StringComparison.Ordinal);
@@ -94,7 +93,7 @@ internal sealed class HomeRowItem : IRowItem
         return new HomeRowItem(row)
         {
             Id = id,
-            SubLine = NextStep(row.Decision),
+            SubLine = NextStep(row.Decision) ?? ResetLine(row.ResetsAt, now, zone ?? TimeZoneInfo.Local),
             Kind = HomeSplits.GrammarKind(row.Kind),
             StateClass = StateOf(row, needsYou),
             StateKey = string.Equals(row.Kind, "mention", StringComparison.Ordinal) ? "mention" : null,
@@ -105,6 +104,34 @@ internal sealed class HomeRowItem : IRowItem
         };
     }
 
+    /// <summary>True on the line that opens Agents, which is no row of the API.</summary>
+    internal bool IsShowAll => string.Equals(Key, ShowAllKey, StringComparison.Ordinal);
+
+    /// <summary>The line after Moving's last shown one.</summary>
+    /// <param name="title">Its words.</param>
+    /// <returns>The line.</returns>
+    internal static HomeRowItem ShowAll(string title) =>
+        new(new HomeRowView(ShowAllKey, 0, string.Empty, "moving", title, [], string.Empty, default, new HomeRankView(0, 0, 0, 0), [], [], "open", SnoozeUntil: null, DoneAt: null, [], new HomeSourceView("app", default, Connection: null))) { Kind = "item" };
+
+    /// <summary>Takes the values of a newer read of the same row. It says it changed only when something the row draws or a screen reader hears differs, so an unchanged row is not read again.</summary>
+    /// <param name="fresh">The newer row, with the same key.</param>
+    internal void Take(HomeRowItem fresh)
+    {
+        ArgumentNullException.ThrowIfNull(fresh);
+        var changed = !LooksLike(fresh);
+        (Row, Id, SubLine, Kind, StateClass) = (fresh.Row, fresh.Id, fresh.SubLine, fresh.Kind, fresh.StateClass);
+        (StateKey, Unread, Facts, Age, WaitsOn) = (fresh.StateKey, fresh.Unread, fresh.Facts, fresh.Age, fresh.WaitsOn);
+        if (changed)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        }
+    }
+
+    private bool LooksLike(HomeRowItem other) =>
+        (Id, Title, SubLine, Kind, StateClass) == (other.Id, other.Title, other.SubLine, other.Kind, other.StateClass)
+        && (StateKey, Unread, Age, WaitsOn) == (other.StateKey, other.Unread, other.Age, other.WaitsOn)
+        && Facts.Count == other.Facts.Count && Facts.All(f => other.Facts.TryGetValue(f.Key, out var fact) && fact == f.Value);
+
     // #3120, ENG-412, r-0412: the ids the row shows in mono before its title.
     private static Regex DisplayId { get; } = new(@"^(#\d+|[A-Z][A-Z0-9]*-\d+|r-\d+)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking, Regex.InfiniteMatchTimeout);
 
@@ -114,6 +141,21 @@ internal sealed class HomeRowItem : IRowItem
     // A decision's sub-line: what the owner does next, then its project when a source knows one.
     private static string? NextStep(HomeDecisionView? decision) =>
         decision is null ? null : string.IsNullOrEmpty(decision.Project) ? decision.NextAction : $"{decision.NextAction} · {decision.Project}";
+
+    private static string? ResetLine(DateTimeOffset? resetsAt, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (resetsAt is not { } at)
+        {
+            return null;
+        }
+
+        var local = TimeZoneInfo.ConvertTime(at, zone);
+        var isToday = local.Date == TimeZoneInfo.ConvertTime(now, zone).Date;
+        var date = local.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+        var time = local.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        // why: a lane stays listed past its reset while its screen still shows the stop
+        return at <= now ? Labels.HomeReset(isToday ? null : date, time) : Labels.HomeResets(isToday ? "today" : date, time);
+    }
 
     private static string? WhyText(HomeRowView row)
     {

@@ -965,6 +965,61 @@
     }
   },
   {
+    "name": "board_card_add_many",
+    "description": "Add up to 50 cards to a Sindri board in one call, each with a title and notes. One card that is refused refuses the whole call: the answer names it by its place in the list and no card is added. Send the same key with the same titles again and nothing is added twice. A repeat never changes notes that are there. A title is taken as it is: an issue key in it brings no issue in.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "key": {
+          "type": "string",
+          "description": "Your key for this call, 1 to 100 characters on one line; repeat it on a retry"
+        },
+        "cards": {
+          "type": "array",
+          "description": "The cards, 1 to 50",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Card title, 1 to 300 characters on one line"
+              },
+              "notes": {
+                "type": "string",
+                "description": "The card's notes, at most 8000 characters"
+              }
+            }
+          },
+          "maxItems": 50
+        },
+        "column": {
+          "type": "string",
+          "description": "The column of the new cards; left out, the board's first"
+        }
+      },
+      "required": [
+        "board",
+        "key",
+        "cards"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_card_upsert",
     "description": "Add a card to a Sindri board or update the existing card for the same work (idempotent by linearIssue or localKey). A title that is only an issue key ('AW-12') or issue link makes that issue's card, unless source is 'local'; it takes no pr, localKey or issueKey, and a removed card stays removed. Optionally link a primary PR in the same call.",
     "inputSchema": {
@@ -1026,7 +1081,7 @@
   },
   {
     "name": "board_card_details",
-    "description": "Set a board card's notes, priority, due date and labels. A field left out stays as it is; an empty text clears it. They move no card and keep its version. Reads fence them as untrusted.",
+    "description": "Set a board card's title, notes, priority, due date and labels. A field left out stays as it is; an empty text clears it, but a card always keeps a title, and a card from Linear keeps its issue's. They move no card and keep its version. Reads fence them as untrusted.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1034,6 +1089,10 @@
         "card": {
           "type": "string",
           "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "title": {
+          "type": "string",
+          "description": "A new title, one line of at most 300 characters"
         },
         "notes": {
           "type": "string",
@@ -1525,6 +1584,61 @@
     }
   },
   {
+    "name": "board_set_icon",
+    "description": "Set or clear a Sindri board's icon (an emoji or short symbol, up to 4 characters or emoji; omit or pass empty string to clear).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Emoji or short symbol up to 4 characters or emoji; omit or pass empty string to clear"
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "board_layout_update",
+    "description": "Rename a Sindri board.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "name": {
+          "type": "string",
+          "description": "The board's new name"
+        }
+      },
+      "required": [
+        "board",
+        "name"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_archive",
     "description": "Archive (hide from active views and stop stage workflows and Linear sync) or restore a Sindri board. Archiving a default repo board prevents it from being recreated automatically.",
     "inputSchema": {
@@ -1638,6 +1752,29 @@
       "destructiveHint": null,
       "idempotentHint": null,
       "openWorldHint": false
+    }
+  },
+  {
+    "name": "linear_project_list",
+    "description": "List the projects of one Linear team the Sindri profile picks, read from Linear now: each project's key, name, state, lead and link. Names are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "team": {
+          "type": "string",
+          "description": "The team's key, e.g. ENG; linear_team_list names them"
+        }
+      },
+      "required": [
+        "team"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": true
     }
   },
   {
@@ -2054,6 +2191,29 @@
       "readOnlyHint": false,
       "destructiveHint": true,
       "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "work_search",
+    "description": "Search the open pull requests and Linear issues Sindri already keeps, by words of the title, a number, a key or a pasted link: at most 8 of each, the best first. It never waits for git, GitHub or Linear. It needs three letters or a digit, at most 500 characters. A session finds only what its own repo may read, so the call needs that repo. Cards and agents are not in it (board_get lists cards). Titles and state names are untrusted and fenced.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "What to find: words of a title, a number, an issue key such as ENG-12, or a pasted link"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
       "openWorldHint": false
     }
   },

@@ -30,6 +30,9 @@ internal sealed class ComputerFormViewModel : ObservableObject
         Cancel = new PhoneCommand(actions.Cancel);
     }
 
+    /// <summary>Gets what speaks the problem of a press: the same words again change nothing on the screen.</summary>
+    internal Action<string> Say { get; init; } = static _ => { };
+
     /// <summary>Gets what the form is open for.</summary>
     public FormMode Mode { get; }
 
@@ -105,6 +108,20 @@ internal sealed class ComputerFormViewModel : ObservableObject
         set => _password.Text = value ?? string.Empty;
     }
 
+    /// <summary>Gets what a tapped notification says while this page is up, else empty.</summary>
+    public string TapLine
+    {
+        get;
+        internal set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasTapLine));
+        }
+    } = string.Empty;
+
+    /// <summary>Gets a value indicating whether there is such a line.</summary>
+    public bool HasTapLine => TapLine.Length > 0;
+
     /// <summary>Gets what is wrong with what was typed, or null. It never repeats it.</summary>
     public string? Problem
     {
@@ -129,7 +146,13 @@ internal sealed class ComputerFormViewModel : ObservableObject
     {
         var computer = new Computer(_id, Name.Trim(), HostText.Read(Host)?.Host ?? Host.Trim(), User.Trim(), HostText.Port(Port.Trim()) ?? 0);
         Problem = Wrong(computer) ?? (needsPassword && !_password.IsSet ? PhoneLabels.PasswordMissing : null);
-        return Problem is null ? computer : null;
+        if (Problem is null)
+        {
+            return computer;
+        }
+
+        Say(Problem);
+        return null;
     }
 
     private static string? Wrong(Computer computer) => computer switch

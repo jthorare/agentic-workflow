@@ -14,7 +14,7 @@ public sealed class StartFormTests
 {
     private readonly List<StartAgentRequest> _sent = [];
     private readonly List<(string Session, bool OnScreen)> _started = [];
-    private readonly KeptPrompt _kept = KeptPrompt.InMemory();
+    private KeptPrompt _kept = KeptPrompt.InMemory();
     private int _ids;
     private Result<AgentLastStartView> _read = Choices();
     private TaskCompletionSource<Result<AgentLastStartView>>? _reading;   // set to hold the next read open
@@ -57,6 +57,19 @@ public sealed class StartFormTests
     private static Error No(string code) => new ErrorDefinition(code, ErrorKind.Unavailable, "no").With("the reason");
 
     private static string On(IReadOnlyList<StartChoice> choices) => Assert.Single(choices, static c => c.IsOn).Label;
+
+    [Fact]
+    public void Nothing_is_sent_when_the_phone_can_t_keep_the_start()
+    {
+        _kept = _kept with { Keep = static _ => throw new IOException("the disk is full") };
+        var form = Form();
+
+        form.Go.Execute(parameter: null);
+
+        Assert.Empty(_sent);
+        Assert.Equal(StartWords.NotKept, form.Status);
+        Assert.True(form.CanStart);
+    }
 
     [Fact]
     public void The_last_starts_repo_and_agent_are_picked()

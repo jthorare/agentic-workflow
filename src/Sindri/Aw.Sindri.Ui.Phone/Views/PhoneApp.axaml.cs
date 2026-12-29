@@ -3,7 +3,9 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -15,6 +17,7 @@ public sealed class PhoneApp : Application
 {
     private readonly PhonePorts? _ports;
     private PhoneViewModel? _phone;
+    private string? _tapped;
 
     /// <summary>The theme only: for the XAML loader and the headless tests.</summary>
     public PhoneApp()
@@ -33,6 +36,7 @@ public sealed class PhoneApp : Application
     {
         AvaloniaXamlLoader.Load(this);
         CoastGuard.Watch();
+        SpokenMarks.Watch();
     }
 
     /// <inheritdoc />
@@ -44,6 +48,7 @@ public sealed class PhoneApp : Application
             AvaloniaSynchronizationContext.InstallIfNeeded();
             _phone = new PhoneViewModel(_ports, PhoneTabs.All);
             lifetime.MainView = new PhoneView { DataContext = _phone };
+            _ = _phone.Tapped(_tapped);   // a tap that started the app
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -57,8 +62,29 @@ public sealed class PhoneApp : Application
     /// <returns>Ends when the link was told.</returns>
     public Task Return() => _phone?.Return() ?? Task.CompletedTask;
 
-    /// <summary>Gets the colour behind every screen, for what a head draws itself.</summary>
-    internal Color Canvas => TryGetResource("Color.Canvas", ActualThemeVariant, out var found) && found is Color color ? color : Colors.Black;
+    /// <summary>The person tapped a notification.</summary>
+    /// <param name="note">The word the notification carries.</param>
+    /// <returns>Ends when the tap was followed, or is kept for later.</returns>
+    public Task Tapped(string? note)
+    {
+        if (_phone is { } phone)
+        {
+            return phone.Tapped(note);
+        }
+
+        _tapped = note;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Whether a notification needs no banner, because the person looks at what it is about.</summary>
+    /// <param name="note">The word the notification carries.</param>
+    /// <returns>True when it needs none.</returns>
+    public Task<bool> Covers(string? note) => _phone?.Covers(note) ?? Task.FromResult(false);
+
+    /// <summary>The colour behind every screen in one look, for what a head draws itself.</summary>
+    /// <param name="look">Light or dark.</param>
+    /// <returns>The canvas colour.</returns>
+    internal Color CanvasOf(ThemeVariant look) => TryGetResource("Color.Canvas", look, out var found) && found is Color color ? color : Colors.Black;
 
     /// <summary>Asks for a frame of what the app shows now.</summary>
     /// <returns>Ends when that frame has been drawn. It fails when there is no view to draw.</returns>
@@ -74,4 +100,8 @@ public sealed class PhoneApp : Application
     /// <summary>Sizes the text for the phone's setting.</summary>
     /// <param name="scale">1 for the default.</param>
     public void ScaleText(double scale) => PhoneTextScale.Apply(Resources, scale);
+
+    /// <summary>Says whether the phone reads the screen aloud.</summary>
+    /// <param name="on">True while it does.</param>
+    public void ReadAloud(bool on) => Resources["Phone.ReadsAloud"] = on;
 }

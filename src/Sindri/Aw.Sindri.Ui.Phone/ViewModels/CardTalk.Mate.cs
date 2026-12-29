@@ -15,6 +15,9 @@ internal sealed partial class CardTalk
     // why: Sindri answered "not built" to a wake, so its seat promised too much. Until the app starts again this page is as it was before the seat.
     private bool _wakeOff;
 
+    /// <summary>Gets the session of the agent that sits on the card now, as the seat names it, or null.</summary>
+    internal string? SeatSession => _read?.Agent is { State: "starting" or "working" or "asking" or "idle" } agent ? agent.Session : null;
+
     private CardSeat Seat => new(_wakeOff ? null : _read?.Agent);
 
     private bool TakesText => Seat.Wakes || (!Seat.Blocks && Place.TakesText);
@@ -62,6 +65,7 @@ internal sealed partial class CardTalk
     {
         _ = _try.For(body.Text, ToMate);
         (Note, IsSending) = (null, true);
+        Store();
         try
         {
             var woke = await _api.WakeCardAgent(_address(), body, CancellationToken.None).ConfigureAwait(true);
@@ -75,6 +79,7 @@ internal sealed partial class CardTalk
         finally
         {
             IsSending = false;
+            Store();
         }
     }
 

@@ -6,7 +6,7 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.Chat;
 
 /// <summary>One message in the chat. One of yours shows what became of it until the transcript holds it.</summary>
-internal sealed class ChatBubble : ObservableObject
+internal sealed partial class ChatBubble : ObservableObject
 {
     private readonly TimeProvider _clock;
     private const string Hidden = "[REDACTED";
@@ -14,12 +14,18 @@ internal sealed class ChatBubble : ObservableObject
     // why: a text is laid out whole, also the part below the screen, and a few very long ones make the chat slow to open
     private const int Longest = 2000;
 
+    // why: only for what was kept without a place. The computer's clock and the phone's may differ by much more than this
+    internal static readonly TimeSpan Skew = TimeSpan.FromSeconds(10);
+
+    // a delivered message whose line takes longer may be taken away
+    private static readonly TimeSpan _late = TimeSpan.FromMinutes(1);
+
     private DateTimeOffset _at;
     private string? _mark;
     private bool _givenUp;
     private bool _shut;
 
-    // why: a kept message is matched against history, where the same words may stand from long before
+    // why: a message kept without a place is matched against history, where the same words may stand from long before
     private DateTimeOffset _since = DateTimeOffset.MinValue;
 
     /// <summary>A message of the transcript.</summary>
@@ -76,7 +82,10 @@ internal sealed class ChatBubble : ObservableObject
     /// <summary>Gets what sends it again.</summary>
     public PhoneCommand Retry { get; private init; }
 
-    /// <summary>Gets a value indicating whether a tap takes it away: the computer can't tell whether it is there, or it is unsettled where nothing can be sent.</summary>
+    /// <summary>
+    /// Gets a value indicating whether a tap takes it away: the computer can't tell whether it is there, it is unsettled where nothing can be sent, or it was
+    /// delivered and its line has not come for a minute.
+    /// </summary>
     public bool CanDismiss { get; private set => Set(ref field, value); }
 
     /// <summary>Gets what takes it away.</summary>
@@ -96,6 +105,9 @@ internal sealed class ChatBubble : ObservableObject
 
     /// <summary>Gets a value indicating whether nobody knows yet that it arrived.</summary>
     internal bool IsUnsettled => CanRetry || IsDoubtful || IsRefused || string.Equals(_mark, ChatWords.Sending, StringComparison.Ordinal);
+
+    /// <summary>Gets a value indicating whether Sindri said that it typed it.</summary>
+    internal bool IsDelivered => string.Equals(_mark, ChatWords.Sent, StringComparison.Ordinal);
 
     /// <summary>Gets the id it is sent under; null for a message of the transcript, and for one that Sindri refused.</summary>
     internal string? Id { get; set; }
@@ -141,25 +153,29 @@ internal sealed class ChatBubble : ObservableObject
     {
         var bubble = Mine(kept.Id ?? string.Empty, kept.Text, clock, retry, dismiss);
         (bubble.Id, bubble.Tried, bubble.LastTried, bubble._at) = (kept.Id, kept.Tried, kept.Tried, kept.Tried);
-        // why: the computer's clock and the phone's differ a little
-        (bubble.After, bubble._since) = (kept.After, kept.Tried - TimeSpan.FromMinutes(2));
+        (bubble.After, bubble._since) = (kept.After, kept.Tried - Skew);
         var mark = kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal) ? subject.Lost : kept.Mark;
-        bubble.Say(mark, kept.CanRetry || kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal), kept.Id is not null);
+        // why: a delivered one is only waited for, so it must not come back as one in doubt
+        var doubtful = kept.Id is not null && !string.Equals(mark, ChatWords.Sent, StringComparison.Ordinal);
+        bubble.Say(mark, kept.CanRetry || kept.Mark is null || string.Equals(kept.Mark, ChatWords.Sending, StringComparison.Ordinal), doubtful);
         // why: this mark is only said of one that the computer can't tell about, or whose id is too old
-        bubble._givenUp = string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
+        bubble._givenUp = kept.GivenUp || string.Equals(mark, subject.LookThere, StringComparison.Ordinal);
         bubble.Offer();
         return bubble;
     }
 
     /// <summary>What to keep of it.</summary>
     /// <returns>The record.</returns>
-    internal KeptMessage ToKeep() => new(Id, Text, Tried, _mark, CanRetry, After);
+    internal KeptMessage ToKeep() => new(Id, Text, Tried, _mark, CanRetry, _givenUp, After);
 
-    /// <summary>Whether a message of the transcript can be this one. A text with a secret comes back without it.</summary>
+    /// <summary>
+    /// Whether a message of the transcript can be this one. A text with a secret comes back without it. A refused one has no id and was never typed, so
+    /// none can.
+    /// </summary>
     /// <param name="message">The message.</param>
     /// <returns>True when it is.</returns>
     internal bool Is(MateMessageView message) =>
-        (After is { } after ? message.Seq > after : message.At >= _since) && message.Text.Trim() is var said && (string.Equals(said, Text, StringComparison.Ordinal) || (said.Contains(Hidden, StringComparison.Ordinal) && IsWithout(said)));
+        Id is not null && (After is { } after ? message.Seq > after : message.At >= _since) && message.Text.Trim() is var said && (string.Equals(said, Text, StringComparison.Ordinal) || (said.Contains(Hidden, StringComparison.Ordinal) && IsWithout(said)));
 
     // Whether a scrubbed text is this one: what stands around the places that were taken out is in this text, in the same order.
     private bool IsWithout(string scrubbed)
@@ -189,7 +205,9 @@ internal sealed class ChatBubble : ObservableObject
     internal void Say(string? mark, bool canRetry = false, bool doubtful = false)
     {
         (_mark, Caption, CanRetry) = (mark, Told(mark), canRetry);
-        (IsDoubtful, _givenUp) = (doubtful, false);
+        IsDoubtful = doubtful;
+        // why: a try on its way, or one more that says nothing, doesn't take back that the computer can't tell
+        _givenUp &= doubtful || string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal);
         IsRefused = mark?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
         Offer();
         if (string.Equals(mark, ChatWords.Sending, StringComparison.Ordinal))
@@ -217,7 +235,8 @@ internal sealed class ChatBubble : ObservableObject
         Offer();
     }
 
-    private void Offer() => CanDismiss = (IsDoubtful && _givenUp) || (_shut && (IsDoubtful || CanRetry));
+    /// <summary>Looks again at whether a tap takes it away; time alone can change that.</summary>
+    internal void Offer() => CanDismiss = (IsDoubtful && _givenUp) || (_shut && (IsDoubtful || CanRetry)) || (IsDelivered && _clock.GetUtcNow() - LastTried >= _late);
 
     /// <summary>The transcript holds it.</summary>
     /// <param name="at">When it was said.</param>

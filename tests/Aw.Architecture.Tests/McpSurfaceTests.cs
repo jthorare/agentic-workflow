@@ -93,6 +93,7 @@ public sealed class McpSurfaceTests
         // attribute writes to the real session actor, fence every untrusted text response, and leave background automation blocked on hands_off (SND-BOARD-003)
         "Aw.Sindri.Features.Boards.CreateBoardRequest",
         "Aw.Sindri.Features.Boards.SyncBoardLinearRequest",
+        "Aw.Sindri.Features.Boards.AddBoardCardsRequest",   // issue 6102: board_card_add_many; internal to Features, so named by its full name
         "Aw.Sindri.Features.Boards.UpsertBoardCardRequest",
         "Aw.Sindri.Features.Boards.SetBoardCardDetailsRequest",   // issue 6102: board_card_details fills in a card's own fields
         "Aw.Sindri.Features.Boards.LinkBoardCardRequest",
@@ -106,6 +107,7 @@ public sealed class McpSurfaceTests
         "Aw.Sindri.Features.Boards.SaveBoardBindingRequest",
         "Aw.Sindri.Features.Boards.SetBoardBindingStateRequest",
         "Aw.Sindri.Features.Boards.SetBoardSettingsRequest",
+        "Aw.Sindri.Features.Boards.SetBoardLayoutRequest",
         "Aw.Sindri.Features.Boards.ArchiveBoardRequest",
         // why: any agent may do anything against Sindri (owner rule): board_card_reply sends a card's reply as the session that calls it
         "Aw.Sindri.Features.Boards.ReplyToCardRequest",

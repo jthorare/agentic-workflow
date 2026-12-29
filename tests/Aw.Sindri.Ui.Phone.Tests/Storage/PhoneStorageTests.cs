@@ -5,6 +5,7 @@ using Aw.RemoteLink.Testing;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Storage;
@@ -13,6 +14,71 @@ namespace Aw.Sindri.Ui.Phone.Tests.Storage;
 public sealed class PhoneStorageTests
 {
     private static readonly HostKeyPin _pin = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8");
+
+    [Fact]
+    public void A_file_from_before_notifications_reads_with_every_switch_off()
+    {
+        var read = PhoneStorage.ReadPhone("{\"computers\":[{\"id\":\"studio\",\"name\":\"studio-mac\",\"host\":\"studio-mac.local\",\"user\":\"joi\",\"port\":22,\"hasKey\":true,\"lastConnected\":null,\"keyMayBeThere\":true,\"passwordWentOut\":false,\"keysElsewhere\":[],\"pinnedHost\":null}],\"lockOn\":true,\"lockAfterSeconds\":300,\"setAside\":null,\"version\":1}"u8);
+
+        Assert.True(read.Whole);
+        var saved = Assert.Single(read.Data!.Computers);
+        Assert.Equal((false, false, false, false), (saved.WantsNotices, saved.MayHoldAddress, saved.AddressConfirmed, saved.LacksAppleKey));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Another_machine_or_install_under_the_same_entry_holds_no_address(bool machine)
+    {
+        var store = new InMemoryPhoneStore { Data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { WantsNotices = true, MayHoldAddress = true, AddressConfirmed = true, LacksAppleKey = true }] } };
+        var book = new PhoneBook(store);
+
+        if (machine)
+        {
+            book.NoteNewMachine(PhoneRig.Studio.Id, fingerprint: null);
+        }
+        else
+        {
+            book.NoteNewInstall(PhoneRig.Studio.Id, new InstallChange(Was: null, Now: null));
+        }
+
+        var saved = store.Data.Computers[0];
+        Assert.Equal((true, false, false, false), (saved.WantsNotices, saved.MayHoldAddress, saved.AddressConfirmed, saved.LacksAppleKey));
+    }
+
+    [Fact]
+    public void The_removed_installs_come_back_and_an_older_file_has_none()
+    {
+        var data = PhoneData.New with { Removed = [FakeComputer.OtherInstall.Value] };
+
+        Assert.Equal(data.Removed, PhoneStorage.ReadPhone(PhoneStorage.Write(data)).Data!.Removed);
+        Assert.Empty(PhoneStorage.ReadPhone("{\"computers\":[],\"lockOn\":false,\"lockAfterSeconds\":0,\"version\":1}"u8).Data!.Removed);
+    }
+
+    [Fact]
+    public void The_last_8_removed_installs_are_kept()
+    {
+        var store = new InMemoryPhoneStore();
+        var book = new PhoneBook(store);
+        var installs = Enumerable.Range(1, 9).Select(static n => InstallId.Create(new string((char)('0' + n), 32)).Value).ToArray();
+
+        foreach (var install in installs)
+        {
+            book.Remove(PhoneRig.Studio.Id, install);
+        }
+
+        Assert.Equal(installs.Skip(1).Select(static i => i.Value), store.Data.Removed);
+    }
+
+    [Fact]
+    public void Each_computers_switch_and_what_it_holds_are_kept()
+    {
+        var data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio) { WantsNotices = true, MayHoldAddress = true, AddressConfirmed = true, LacksAppleKey = true }] };
+
+        var read = PhoneStorage.ReadPhone(PhoneStorage.Write(data)).Data!;
+
+        Assert.Equal(data.Computers, read.Computers);
+    }
 
     [Fact]
     public void The_computers_and_the_lock_come_back_as_they_were()
@@ -113,6 +179,56 @@ public sealed class PhoneStorageTests
         Assert.True(first.LockOn);
         File.WriteAllBytes(path, PhoneStorage.Write(first with { Computers = [new SavedComputer(PhoneRig.Work)] }));
         Assert.Equal(text, File.ReadAllText(Path.Combine(folder.Path, first.SetAside)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_damaged_file_on_a_full_disk_keeps_the_computers_that_could_be_read(bool halfWritten)
+    {
+        using var folder = new TempFolder();
+        var path = Path.Combine(folder.Path, "computers.json");
+        var bytes = PhoneStorage.Write(PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio with { Host = "-oProxyCommand=x" }), new SavedComputer(PhoneRig.Work)] });
+        File.WriteAllBytes(path, bytes);
+        var clock = new FakeTimeProvider(KnownInstants.Epoch);
+        void Full(string file, byte[] content)
+        {
+            if (halfWritten)
+            {
+                File.WriteAllBytes(file, content[..(content.Length / 2)]);
+            }
+
+            throw new IOException("the disk is full");
+        }
+
+        var first = PhoneStorage.Load(path, clock, Full);
+        var again = PhoneStorage.Load(path, clock, Full);
+        var later = PhoneStorage.Load(path, clock);
+
+        foreach (var read in new[] { first, again, later })
+        {
+            Assert.Equal(PhoneRig.Work, Assert.Single(read.Computers).Computer);
+            Assert.Equal(first.SetAside, read.SetAside);
+        }
+
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(folder.Path, first.SetAside!)));
+        Assert.True(File.Exists(path));
+        Assert.Equal(2, Directory.GetFiles(folder.Path).Length);
+    }
+
+    [Fact]
+    public void Half_a_copy_that_cannot_be_deleted_does_not_stop_the_start()
+    {
+        using var folder = new TempFolder();
+        var path = Path.Combine(folder.Path, "computers.json");
+        File.WriteAllBytes(path, PhoneStorage.Write(PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio with { Host = "-oProxyCommand=x" }), new SavedComputer(PhoneRig.Work)] }));
+
+        // why: a folder where the copy stands can't be deleted as a file
+        _ = Directory.CreateDirectory(path + ".next");
+
+        var read = PhoneStorage.Load(path, new FakeTimeProvider(KnownInstants.Epoch), static (_, _) => throw new IOException("the disk is full"));
+
+        Assert.Equal(PhoneRig.Work, Assert.Single(read.Computers).Computer);
     }
 
     [Fact]

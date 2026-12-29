@@ -22,6 +22,9 @@ internal sealed class LinkScreens
         (_session, _taps) = (session, taps);
     }
 
+    /// <summary>Gets the tabs that are kept, shown or not, or null.</summary>
+    internal HomeViewModel? Tabs => _home;
+
     /// <summary>Gets the screen, or null before anything was connected.</summary>
     internal ObservableObject? Screen { get; private set; }
 

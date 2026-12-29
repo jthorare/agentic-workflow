@@ -10,9 +10,12 @@
         <Button Classes="phone nav" HorizontalAlignment="Right" Content="{Binding EditLabel}" Command="{Binding ToggleEdit}" />
       </Grid>
       <ScrollViewer>
-        <StackPanel Margin="16,8,16,16" Spacing="16">
+        <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
           <v:TitleText Classes="phone-large" Text="Computers" />
-          <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
+          <v:RevealCard Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding HasTapLine}">
+            <TextBlock Classes="phone-text" Text="{Binding TapLine}" TextWrapping="Wrap" />
+          </v:RevealCard>
+          <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding HasSetAside}">
             <StackPanel Spacing="8">
               <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />
               <Button Classes="phone nav" Content="Got it" Command="{Binding SeenSetAside}" />
@@ -29,7 +32,7 @@
                         <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
                         <TextBlock Classes="phone-caption" Text="{Binding Line}" />
                       </StackPanel>
-                      <TextBlock Grid.Column="2" Classes="phone-caption" VerticalAlignment="Center" Text="›" />
+                      <Path Grid.Column="2" Classes="chevron" Data="{StaticResource Phone.Chevron}" />
                     </Grid>
                   </Button>
                 </DataTemplate>
@@ -39,12 +42,21 @@
           <Button Classes="phone primary" Content="Add computer" Command="{Binding Add}" />
           <TextBlock Classes="phone-caption" Text="Sindri runs on your computer. This phone reaches it over ssh, on your own network or VPN." />
           <Border Classes="phone-card">
+            <Button Classes="phone row" Command="{Binding OpenNotices}" AutomationProperties.Name="{Binding NoticesLine, StringFormat='Notifications, {0}'}">
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Classes="phone-strong" VerticalAlignment="Center" Text="Notifications" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="1" Classes="phone-caption" VerticalAlignment="Center" Text="{Binding NoticesLine}" />
+                <Path Grid.Column="2" Classes="chevron" Data="{StaticResource Phone.Chevron}" />
+              </Grid>
+            </Button>
+          </Border>
+          <Border Classes="phone-card">
             <Button Classes="phone row" Command="{Binding OpenLock}" AutomationProperties.Name="{Binding LockLine, StringFormat='Lock, {0}'}">
               <!-- "After 5 minutes" wraps at a large text size, so that the arrow stays in the row. -->
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <TextBlock Classes="phone-strong" VerticalAlignment="Center" Text="Lock" />
                 <TextBlock Grid.Column="1" Classes="phone-caption" VerticalAlignment="Center" Text="{Binding LockLine}" TextWrapping="Wrap" TextAlignment="Right" />
-                <TextBlock Grid.Column="2" Classes="phone-caption" VerticalAlignment="Center" Text="›" />
+                <Path Grid.Column="2" Classes="chevron" Data="{StaticResource Phone.Chevron}" />
               </Grid>
             </Button>
           </Border>
@@ -53,7 +65,10 @@
     </DockPanel>
     <ScrollViewer IsVisible="{Binding IsEmpty}">
       <StackPanel Classes="centered">
-        <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
+        <v:RevealCard Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding HasTapLine}">
+          <TextBlock Classes="phone-text" Text="{Binding TapLine}" TextWrapping="Wrap" />
+        </v:RevealCard>
+        <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding HasSetAside}">
           <StackPanel Spacing="8">
             <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />
             <Button Classes="phone nav" Content="Got it" Command="{Binding SeenSetAside}" />

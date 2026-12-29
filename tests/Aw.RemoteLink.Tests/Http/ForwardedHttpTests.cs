@@ -155,4 +155,33 @@ public sealed class ForwardedHttpTests : IAsyncDisposable
         Assert.Contains("429", paired.Error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("ABCD", paired.Error.Message, StringComparison.Ordinal);
     }
+
+    // why: 'sindri remote connect' shows these words on a computer
+    [Fact]
+    public async Task A_pair_call_that_nothing_answers_says_so_for_a_phone_and_a_computer()
+    {
+        var paired = await _http.Pair(Ssh.ScratchSshd.FreePort(), new PairCode("ABCD-EFGH"), "phone", Ct);
+
+        Assert.StartsWith("Nothing answered the pair call.", paired.Error.Message, StringComparison.Ordinal);
+    }
+
+    // why: the code of the refusal picks the words, never its text
+    [Theory]
+    [InlineData("403 Forbidden", "SND-REMOTE-002", "Try again for a new one")]
+    [InlineData("429 Too Many Requests", "SND-REMOTE-005", "Wait a minute")]
+    [InlineData("503 Service Unavailable", "SND-REMOTE-004", "'sindri remote status'")]
+    [InlineData("503 Service Unavailable", "SND-REMOTE-009", "can't read its own data")]
+    [InlineData("503 Service Unavailable", "SND-LEDGER-002", "can't read its own data")]
+    [InlineData("500 Internal Server Error", "SND-SOMETHING-001", "Update Sindri on both sides")]
+    public async Task A_refused_pairing_says_what_to_do_by_the_code(string status, string code, string words)
+    {
+        _ = _server.On("/app/pair", status, $$"""{"title":"{{code}}","detail":"127.0.0.1:7411 /Users/alex/x"}""");
+
+        var paired = await _http.Pair(_server.Port, new PairCode("ABCD-EFGH"), "phone", Ct);
+
+        Assert.Equal(RemoteLinkErrors.PairRefused.Code, paired.Error.Code);
+        Assert.Contains(words, paired.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("127.0.0.1", paired.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("/Users/", paired.Error.Message, StringComparison.Ordinal);
+    }
 }

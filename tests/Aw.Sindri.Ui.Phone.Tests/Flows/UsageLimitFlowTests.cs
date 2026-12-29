@@ -28,6 +28,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
         _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _clock);
+        _sindri.On("GET /sindri/sessions", """{"sessions":[],"recentlyEnded":[],"problems":[],"counts":{"live":0,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T00:00:00Z"}""");
         _sindri.On("GET /sindri/home", """{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[]}""");
     }
 
@@ -37,6 +38,25 @@ public sealed class UsageLimitFlowTests : IDisposable
         _sindri.On(Route, $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":"{{{observedAt}}}","windows":[{{{windows}}}]},{"provider":"claude-code","state":"missing","observedAt":null,"windows":[]}]}""");
 
     private static string Window(string name, int used, string resets) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $$"""{"name":"{{name}}","usedPct":{{used}},"resetsAt":"{{resets}}"}""");
+
+    // why: over ssh each read is a round trip, and none of the three needs another's answer
+    [Fact]
+    public async Task The_tab_asks_for_all_three_at_once()
+    {
+        Codex("2026-10-19T21:05:00Z", Window("5h", 41, "2026-10-19T23:00:00Z"));
+        var held = _sindri.Hold(Route);
+
+        var load = _tab.Load();
+        for (var i = 0; i < 1000 && _sindri.Calls.Count < 3; i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(["GET /sindri/home", "GET /sindri/sessions", Route], _sindri.Calls.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        held.SetResult();
+        await load;
+        Assert.Equal("5 hours", Assert.Single(_tab.Providers[0].Bars).Label);
+    }
 
     [Fact]
     public async Task A_window_the_phone_does_not_know_keeps_its_name()
@@ -58,7 +78,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         Assert.Equal(2, _tab.Providers.Count);
         var codex = _tab.Providers[0];
         Assert.Equal(("Codex", null, "as of 2:05 PM", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
-        Assert.Equal([new UsageBar("5 hours", 41, "41% used, resets today 4:00 PM"), new UsageBar("Week", 12, "12% used, resets Thu 9:00 AM")], codex.Bars);
+        Assert.Equal([new UsageBar("5 hours", 41, "41% used, resets today at 4:00 PM"), new UsageBar("Week", 12, "12% used, resets Thu at 9:00 AM")], codex.Bars);
     }
 
     [Fact]
@@ -137,9 +157,9 @@ public sealed class UsageLimitFlowTests : IDisposable
 
     [Theory]
     [InlineData("null", "41% used, reset time not known")]
-    [InlineData("\"2026-10-20T16:00:00Z\"", "41% used, resets tomorrow 9:00 AM")]
-    [InlineData("\"2026-10-25T16:00:00Z\"", "41% used, resets Sun 9:00 AM")]
-    [InlineData("\"2026-10-26T16:00:00Z\"", "41% used, resets Oct 26 9:00 AM")]
+    [InlineData("\"2026-10-20T16:00:00Z\"", "41% used, resets tomorrow at 9:00 AM")]
+    [InlineData("\"2026-10-25T16:00:00Z\"", "41% used, resets Sun at 9:00 AM")]
+    [InlineData("\"2026-10-26T16:00:00Z\"", "41% used, resets Oct 26 at 9:00 AM")]
     public async Task A_reset_reads_by_how_far_away_it_is(string resets, string said)
     {
         Codex("2026-10-19T21:05:00Z", $$$"""{"name":"weekly","usedPct":41,"resetsAt":{{{resets}}}}""");

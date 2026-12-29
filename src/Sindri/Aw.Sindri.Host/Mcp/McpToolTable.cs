@@ -20,12 +20,12 @@ namespace Aw.Sindri.Host.Mcp;
 internal static class McpToolTable
 {
     private static readonly IReadOnlyList<Tool> _tools = [ContextTools.QueryTool, ContextTools.SourcesTool, ContextTools.LensesTool, ConceptTools.Tool, PageTools.Tool, GraphTools.NodeTool, GraphTools.NeighborsTool,
-        SindriTools.StatusTool, SindriTools.QueueTool, SindriTools.ItemTool, SindriTools.TimelineTool, SindriTools.PendingDecisionsTool, SindriTools.JobTool, SindriTools.ProjectsTool, SindriTools.RequestTool, SindriTools.HandoffTool, SindriTools.TodosTool, SindriTools.TodoTool, .. BoardTools.All, .. MateTools.All, .. ConnectionTools.All, .. MemoryTools.All, .. WorkflowReadTools.All, .. WorkflowTools.All, WorkflowAnswerTool.Tool, WorkflowWaitTool.Tool, WorkflowCallTool.Tool, BindAgentTool.Tool, .. ResourceTools.All, .. WorktreeTools.All, PrWaitTool.Tool, .. AgentTools.All, .. ToolkitTools.Management];
+        SindriTools.StatusTool, SindriTools.QueueTool, SindriTools.ItemTool, SindriTools.TimelineTool, SindriTools.PendingDecisionsTool, SindriTools.JobTool, SindriTools.ProjectsTool, SindriTools.RequestTool, SindriTools.HandoffTool, SindriTools.TodosTool, SindriTools.TodoTool, .. BoardTools.All, .. MateTools.All, .. ConnectionTools.All, .. MemoryTools.All, WorkSearchTool.Tool, .. WorkflowReadTools.All, .. WorkflowTools.All, WorkflowAnswerTool.Tool, WorkflowWaitTool.Tool, WorkflowCallTool.Tool, BindAgentTool.Tool, .. ResourceTools.All, .. WorktreeTools.All, PrWaitTool.Tool, .. AgentTools.All, .. ToolkitTools.Management];
 
-    // why: the context and graph tools read one repo's map and the worktree_* tools act on one repo's worktrees (D13); the sindri_* tools answer for every repo, as the same call does for a human
+    // why: the context and graph tools read one repo's map and the worktree_* tools act on one repo's worktrees (D13); the sindri_* tools answer for every repo, as the same call does for a human; work_search finds only what the session's repo may read, and without one it would answer empty
     private static readonly FrozenSet<string> _repoScoped = FrozenSet.Create(StringComparer.Ordinal,
         ContextTools.Query, ContextTools.Sources, ContextTools.Lenses, ConceptTools.Name, PageTools.Name, GraphTools.Node, GraphTools.Neighbors,
-        WorktreeTools.Create, WorktreeTools.List, WorktreeTools.Release);
+        WorktreeTools.Create, WorktreeTools.List, WorktreeTools.Release, WorkSearchTool.Name);
 
     /// <summary>
     /// The nine tools the compact surface lists (Executor MCP layer, PR 2): the ones an agent uses every session. Every other tool stays callable by name, so Executor's lazy
@@ -115,9 +115,10 @@ internal static class McpToolTable
         return Route(services, call, cancellationToken);
     }
 
-    // why: the tools that block for minutes are routed here, so Dispatch's table stays within a method's length
+    // why: the tools that block for minutes are routed here, so Dispatch's table stays within a method's length; work_search is here for the same reason
     private static ValueTask<CallToolResult> Route(IServiceProvider services, CallToolRequestParams call, CancellationToken cancellationToken) => call.Name switch
     {
+        WorkSearchTool.Name => WorkSearchTool.Call(services, call.Arguments, cancellationToken),
         PrWaitTool.Name => PrWaitTool.Call(services, call.Arguments, cancellationToken),
         WorkflowWaitTool.Name => WorkflowWaitTool.Call(services, call.Arguments, cancellationToken),
         MateTools.Ask or MateTools.AskGet or MateTools.AskAnswer => MateTools.Call(call.Name, services, call.Arguments, cancellationToken),
@@ -152,7 +153,7 @@ internal static class McpToolTable
             SindriTools.Handoff => SindriTools.CallHandoff(services, call.Arguments, cancellationToken),
             SindriTools.Todos => SindriTools.CallTodos(services, call.Arguments, cancellationToken),
             SindriTools.Todo => SindriTools.CallTodo(services, call.Arguments, cancellationToken),
-            BoardTools.List or BoardTools.Get or BoardTools.PrRadar or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardFinish or BoardTools.CardReopen or BoardTools.CardRemove or BoardTools.CardHandsOff or BoardTools.CardReply or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate or BoardTools.Archive or BoardTools.AgentWake or BoardTools.AgentGet or BoardTools.CardDetails or BoardTools.RepoList or BoardTools.LinearTeamList
+            BoardTools.List or BoardTools.Get or BoardTools.PrRadar or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardAddMany or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardFinish or BoardTools.CardReopen or BoardTools.CardRemove or BoardTools.CardHandsOff or BoardTools.CardReply or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate or BoardTools.SetIcon or BoardTools.LayoutUpdate or BoardTools.Archive or BoardTools.AgentWake or BoardTools.AgentGet or BoardTools.CardDetails or BoardTools.RepoList or BoardTools.LinearTeamList or BoardTools.LinearProjectList
                 => BoardTools.Call(call.Name, services, call.Arguments, cancellationToken),
             ConnectionTools.List or ConnectionTools.Get or ConnectionTools.Add or ConnectionTools.SignIn or ConnectionTools.Test or ConnectionTools.Remove => ConnectionTools.Call(call.Name, services, call.Arguments, cancellationToken),
             WorkflowAnswerTool.Name => WorkflowAnswerTool.Call(services, call.Arguments, cancellationToken),
@@ -175,7 +176,12 @@ internal static class McpToolTable
 
     private static CallToolResult? RepoMissing(string tool, IServiceProvider services) =>
         _repoScoped.Contains(tool) && services.GetRequiredService<ICallerContextAccessor>().Current?.Repo is null
-            ? McpResults.Failure(services, ContextErrors.McpRepoMissing.With(
-                "the call has no X-Sindri-Repo header, so it has no repo scope (fix: run 'sindri mcp register' in the work repo and use that registration)"))
+            ? McpResults.Failure(services, ContextErrors.McpRepoMissing.With(NoRepo(tool, services)))
             : null;
+
+    // why: the Mate runs in no work repo, so registering one would not help it
+    private static string NoRepo(string tool, IServiceProvider services) =>
+        string.Equals(tool, WorkSearchTool.Name, StringComparison.Ordinal) && McpEndpointKinds.Of(services) == McpEndpointKind.Mate
+            ? "work_search reads one repo's records and the Mate runs in none (fix: use board_pr_radar or board_get)"
+            : "the call has no X-Sindri-Repo header, so it has no repo scope (fix: run 'sindri mcp register' in the work repo and use that registration)";
 }

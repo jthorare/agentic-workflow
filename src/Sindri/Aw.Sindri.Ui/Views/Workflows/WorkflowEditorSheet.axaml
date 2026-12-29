@@ -95,7 +95,7 @@
         </Grid>
       </Border>
 
-      <StackPanel x:Name="EditorAsksSave" Spacing="8" IsVisible="{Binding AsksSaveFirst}">
+      <StackPanel Classes="asks" x:Name="EditorAsksSave" Spacing="8" IsVisible="{Binding AsksSaveFirst}">
         <Border x:Name="EditorAskName" AutomationProperties.Name="{Binding AskSaveText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="body-strong" Text="{Binding AskSaveText}" AutomationProperties.AccessibilityView="Raw" />
         </Border>

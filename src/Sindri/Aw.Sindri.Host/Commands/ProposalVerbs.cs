@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Text;
@@ -90,14 +89,8 @@ internal sealed class ProposalVerbs(ControlPlaneClient client, Output output, Fu
     private static string Word<TEnum>(TEnum value)
         where TEnum : struct, Enum => value.ToString().ToLowerInvariant();
 
-    // why: model output over transcript text; escaped always, fenced for a reader that may be an agent. A text the route already fenced is opened first, so it is cut
-    // inside its fence and fenced once, and it stays fenced whatever this line asked (--no-fence in a session).
-    private static string Untrusted(string text, bool fence)
-    {
-        var inner = UntrustedFence.Unwrap("sindri:proposal", text);
-        var safe = SafeText.Line(SafeText.Escape(inner ?? text), 2000);
-        return fence || inner is not null ? UntrustedFence.Wrap("proposal", author: null, safe) : safe;
-    }
+    // why: model output over transcript text; escaped always, fenced for a reader that may be an agent. A text the route already fenced stays fenced whatever this line asked (--no-fence in a session).
+    private static string Untrusted(string text, bool fence) => FencedLine.Of(text, 2000, "sindri:proposal", "proposal", fence);
 
     private async Task<int> Show<T>(Result<ApiAnswer<T>> answer, bool json, Func<T, string> render)
     {

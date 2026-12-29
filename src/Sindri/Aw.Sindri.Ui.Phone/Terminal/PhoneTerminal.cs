@@ -25,7 +25,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private const string ViewOnly = "View only. Type into this one on the computer.";
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11, Margin = new(0, 0, 0, UnderLastRow) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
-    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
+    private readonly Button _retry = new() { Content = "Try again", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
     private readonly CancellationTokenSource _closed = new();
     private Action _hangUp = static () => { };
     private (int Cols, int Rows) _fitted;
@@ -38,6 +38,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private readonly TimeProvider _clock;
     private readonly TerminalTyping _typing;
     private readonly TerminalHistory _history;
+    private readonly KeyTimes _times;
     private readonly Button _type;
     private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false };
     private readonly WrapPanel _buttons;
@@ -46,10 +47,10 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
     private bool _resizable = true;   // false once the computer says this session keeps its size: "Fit to phone" would do nothing
 
-    internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
+    internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null, KeyTimes? times = null)
     {
-        (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
-        _typing = new TerminalTyping(Say, GoLive, _closed.Token);
+        (_connector, _address, _target, _clock, _times) = (connector, address, target, clock ?? TimeProvider.System, times ?? KeyTimes.App());
+        _typing = new TerminalTyping(Say, Typed, _closed.Token);
         Keyboard = new TerminalKeyboard(_typing.Input.Box);
         _type = Keyboard.Button;
         AutomationProperties.SetName(_fit, "Fit to phone");
@@ -74,18 +75,22 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         // why: what is said lies over the terminal's first lines, so that no button and no line of it moves when the words come or go
         var screen = new Panel { Children = { _typing.Input.Box, _scroll, _history.Latest } };
+        DarkGround(screen);
         Grid.SetRow(screen, 1);
         Grid.SetRowSpan(_said, 2);
         layout.Children.Add(new Grid { RowDefinitions = new("Auto,*"), Children = { screen, _said } });
         _scroll.Tapped += (_, _) => Keyboard.Open();
-        _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel);   // why: the next tap or swipe takes the words away
+        _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel, handledEventsToo: true);   // why: the next tap or swipe takes the words away
         View = layout;
-        _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
-        _retry.Click += (_, _) =>
-        {
-            _hangUp();   // a stream that waits to ask again ends, and the new one dials at once
-            Streaming = Stream();
-        };
+        FitWhenItChanges();
+        _retry.Click += (_, _) => Redial();
+        Streaming = Stream();
+    }
+
+    // why: a stream that waits to ask again ends, and the new one dials at once
+    private void Redial()
+    {
+        _hangUp();
         Streaming = Stream();
     }
 
@@ -158,15 +163,21 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     {
         _hangUp = static () => { };   // the stream's source is disposed when the stream returns
         Off();
-        (_retry.Content, _retry.IsVisible) = ("Retry", retry);
+        _retry.IsVisible = retry;
         _type.IsVisible = _fit.IsVisible = false;   // neither can do anything now
         Say(words);
     }
 
-    private void GoLive() => _history.GoLive();
+    // A key, a text or a paste is about to go out.
+    private void Typed()
+    {
+        _times.Typed();
+        _history.GoLive();
+    }
 
     private void Draw(TerminalGrid grid, int older)
     {
+        _times.Drawn(grid);
         _history.Drawn(grid, older);
         (_grid, _pane.Dimmed) = (grid, false);
         Room();
@@ -192,7 +203,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     // The stream goes on asking by itself; the button asks now. The last picture stays.
     private void Waiting(string words)
     {
-        (_retry.Content, _retry.IsVisible) = ("Try again", true);
+        _retry.IsVisible = true;
         _type.IsVisible = _fit.IsVisible = false;   // as after an end
         Say(words);
     }
@@ -200,6 +211,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private void Off()
     {
         _typing.Use(link: null);
+        _times.Forget();
         _history.Reset();
         _fitted = default;
         _fit.IsChecked = _type.IsEnabled = _fit.IsEnabled = false;

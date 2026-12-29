@@ -163,6 +163,59 @@ public sealed class RemoveKeyFlowTests
         Assert.Equal(LinkPhase.Connected, session.StateOf(PhoneRig.Work.Id).Phase);
     });
 
+    [Fact]
+    public void A_write_that_fails_during_the_removal_is_said_and_the_key_stays() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        _rig.Secrets.Reading = static () => throw new IOException("the disk is full");
+
+        var why = await _rig.App.Session.RemoveKey(PhoneRig.Studio);
+
+        Assert.Equal("This phone couldn't save, so the key may still be on the computer. Free some space and try again.", why);
+        Assert.Contains("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void A_host_edit_that_was_not_saved_stops_the_removal_on_a_full_disk_and_says_so() => _rig.Run(async () =>
+    {
+        await _rig.Known(PhoneRig.Studio);
+        _rig.Store.Full = true;
+        await _rig.On<ComputersViewModel>().ToggleEdit.Run();
+        await _rig.Tap();
+        var form = _rig.On<ComputerFormViewModel>();
+        form.Host = "10.0.0.12";
+        await form.Submit.Run();
+        await _rig.Tap();   // the list is still in edit mode, so this opens the form
+        await _rig.On<ComputerFormViewModel>().Remove.Run();
+
+        await _rig.On<RemoveComputerViewModel>().Remove.Run();
+
+        Stays(_rig.On<RemoveComputerViewModel>(), "couldn't save");
+        Assert.Contains("sindri-phone:studio", _rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void A_full_disk_does_not_stop_the_removal_of_a_key_that_is_marked()
+    {
+        var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true) { KeyMayBeThere = true });
+        rig.Run(async () =>
+        {
+            await rig.Known(PhoneRig.Studio);
+            rig.Store.Full = true;   // the connect's own notes fail, so the book is ahead of the disk
+            await rig.Tap();
+            var home = await rig.Until<HomeViewModel>();
+            await rig.Until(() => home.IsLive);
+            await home.OpenComputers.Run();
+            await rig.On<ComputersViewModel>().ToggleEdit.Run();
+            await rig.Tap();
+            await rig.On<ComputerFormViewModel>().Remove.Run();
+
+            await rig.On<RemoveComputerViewModel>().Remove.Run();
+
+            Assert.DoesNotContain("sindri-phone:studio", rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+        });
+    }
+
     private void Stays(RemoveComputerViewModel remove, string why)
     {
         Assert.Same(remove, _rig.App.Screen);

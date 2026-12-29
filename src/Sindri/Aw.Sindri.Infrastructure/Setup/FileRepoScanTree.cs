@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Setup;
+using Aw.Sindri.Infrastructure.Locks;
 using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Setup;
@@ -16,6 +17,23 @@ internal sealed class FileRepoScanTree(string home) : IRepoScanTree
     {
         ArgumentNullException.ThrowIfNull(path);
         return RealPath.Of(path) is { } real && Directory.Exists(real) && Readable(real) ? real : null;
+    }
+
+    public bool? Same(string first, string second)
+    {
+        if (string.Equals(first, second, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var one = Libc.Identity(first, out var firstGone);
+        var two = Libc.Identity(second, out var secondGone);
+        if (firstGone || secondGone)
+        {
+            return false;
+        }
+
+        return one is null || two is null ? null : one == two;
     }
 
     public IReadOnlyList<string> Folders(string folder)

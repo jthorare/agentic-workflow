@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.GetSession;
 using Aw.Sindri.Features.ListSessions;
 using Aw.Sindri.Features.ReviveSession;
@@ -10,8 +11,8 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri agents [--provider P] [--state S] [--repo R] [--json]' and 'sindri agents show &lt;ref&gt; [--json]' (collector spec CI-8): clients of GET /sindri/sessions. They read the
-/// routes and never start the control plane (API spec §7). Exit 0 ok (an empty list included); 1 when Sindri isn't running (SND-API-001) or the list carries a problem row; 2 on
-/// usage or any other error (SND-SESSION-404 and SND-SESSION-002 included).
+/// routes and never start the control plane (API spec §7). Exit 0 ok (an empty list included); 1 when Sindri isn't running (SND-API-001), the list carries a problem row or is not
+/// read yet after a start (SND-SESSION-002 with that reason, or SND-SESSION-001 once the scans keep failing); 2 on usage or any other error (SND-SESSION-404 and the other SND-SESSION-002 reasons included).
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
@@ -46,7 +47,8 @@ internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
         var answer = await client.Get<SessionList>("/sindri/sessions" + query.Value, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
-            return await output.Error(answer.Error).ConfigureAwait(false);
+            var refused = await output.Error(answer.Error).ConfigureAwait(false);
+            return IsNoListYet(answer.Error) ? 1 : refused;   // why: "not yet", as for a list that may miss sessions, and no refusal
         }
 
         var code = answer.Value.Value.Problems.Count > 0 ? 1 : 0;
@@ -54,6 +56,10 @@ internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
             ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false)
             : await output.Text(AgentsText.Render(answer.Value.Value), code).ConfigureAwait(false);
     }
+
+    private static bool IsNoListYet(Error error) =>
+        string.Equals(error.Code, SindriErrors.SessionSourceFailed.Code, StringComparison.Ordinal)
+        || (UnavailableReasons.TryFrom(error, out var reason) && reason == UnavailableReason.NotReadYet);
 
     private async Task<int> Show(string[] args, bool json, CancellationToken ct)
     {

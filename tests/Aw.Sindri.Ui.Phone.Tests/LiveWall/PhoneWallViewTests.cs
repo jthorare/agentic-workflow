@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Shapes;
@@ -73,6 +74,33 @@ public sealed class PhoneWallViewTests
         TestContext.Current.CancellationToken);
 
     [Theory]
+    [InlineData(381, 678, "sample-web, Asking")]
+    [InlineData(866, 669, "sample-web, Asking, selected")]
+    public Task Each_pill_is_named_with_its_state_and_whether_it_is_picked(int width, int height, string second) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallViewTests).Assembly).Dispatch(
+        async () =>
+        {
+            var terminals = new FakeTerminals();
+            _ = new[] { terminals.Add(), terminals.Add(), terminals.Add() };
+            SessionRowView[] sessions = [Session("sample-api", "running"), Session("sample-web", "asking"), Session("sample-docs", "idle")];
+            using var wall = new PhoneWallViewModel(
+                _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(sessions.Length, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+                target => new PhoneTerminal(terminals, static () => RemoteSindri.Address(5000), target));
+            var window = new Window { Width = width, Height = height, Content = new PhoneWallView { DataContext = wall } };
+            window.Show();
+            wall.Show();
+            await wall.Refresh(TestContext.Current.CancellationToken);
+            await Settle();
+
+            Assert.Equal(
+                ["sample-api, Running, selected", second, "sample-docs, Idle"],
+                window.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("pill")).Select(static b => AutomationProperties.GetName(b)),
+                StringComparer.Ordinal);
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    [Theory]
     [InlineData("closed", 381, 678)]
     [InlineData("open", 866, 669)]
     public Task While_the_computer_is_away_the_wall_keeps_its_picture_and_takes_no_key(string name, int width, int height) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallViewTests).Assembly).Dispatch(
@@ -132,7 +160,7 @@ public sealed class PhoneWallViewTests
             wall.Show();
             await wall.Refresh(TestContext.Current.CancellationToken);
             await Settle();
-            var retry = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => string.Equals(b.Content as string, "Retry", StringComparison.Ordinal) && b.IsEffectivelyVisible);
+            var retry = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => string.Equals(b.Content as string, "Try again", StringComparison.Ordinal) && b.IsEffectivelyVisible);
             var pane = window.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
             var place = pane.TranslatePoint(default, window);
 

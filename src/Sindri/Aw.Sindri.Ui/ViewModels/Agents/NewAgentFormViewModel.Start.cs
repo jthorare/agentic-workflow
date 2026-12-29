@@ -7,6 +7,28 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 #pragma warning disable MA0182 // why: the Agents page wires the form with its view (DG2)
 internal sealed partial class NewAgentFormViewModel
 {
+    // the start route has no ticket of its own, so the agent reads it as the prompt's first line
+    private string SentPrompt
+    {
+        get
+        {
+            var ticket = Ticket.Trim();
+            if (ticket.Length == 0)
+            {
+                return Prompt;
+            }
+
+            var line = Labels.NewAgentTicketLine(TicketWords(ticket));
+            return string.IsNullOrWhiteSpace(Prompt) ? line : line + "\n\n" + Prompt;
+        }
+    }
+
+    // a bare number is the repo's issue or pull request; a key typed in small letters is still the key
+    private static string TicketWords(string ticket) =>
+        ticket.All(char.IsAsciiDigit) ? "#" + ticket
+        : TicketRefs.IsKey(ticket) ? ticket.ToUpperInvariant()
+        : ticket;
+
     /// <summary>Sends the start.</summary>
     /// <param name="background">True to keep the form open with the prompt cleared.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -21,7 +43,7 @@ internal sealed partial class NewAgentFormViewModel
         _lastBackground = background;
         (RepoError, AgentError, SignInCommand, FootError, FootLine) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         _serverPromptRefusal = false;
-        var request = new StartAgentRequest(repo.Name, Agent.Id, string.IsNullOrWhiteSpace(Prompt) ? null : Prompt, NewWorktree, ActId);
+        var request = new StartAgentRequest(repo.Name, Agent.Id, string.IsNullOrWhiteSpace(SentPrompt) ? null : SentPrompt, NewWorktree, ActId);
         IsStarting = true;
         Changed();
         Result<AgentStartedView> answer;

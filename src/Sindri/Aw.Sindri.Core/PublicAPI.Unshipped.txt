@@ -6216,6 +6216,7 @@ Aw.Sindri.Core.Sessions.StateSource.Record = 1 -> Aw.Sindri.Core.Sessions.StateS
 Aw.Sindri.Core.Sessions.StateSource.Transcript = 3 -> Aw.Sindri.Core.Sessions.StateSource
 Aw.Sindri.Core.Sessions.UnavailableReason
 Aw.Sindri.Core.Sessions.UnavailableReason.Disabled = 2 -> Aw.Sindri.Core.Sessions.UnavailableReason
+Aw.Sindri.Core.Sessions.UnavailableReason.NotReadYet = 3 -> Aw.Sindri.Core.Sessions.UnavailableReason
 Aw.Sindri.Core.Sessions.UnavailableReason.ProcUnreadable = 1 -> Aw.Sindri.Core.Sessions.UnavailableReason
 Aw.Sindri.Core.Sessions.UnavailableReasons
 Aw.Sindri.Core.Sessions.UnavailableReason.UnsupportedPlatform = 0 -> Aw.Sindri.Core.Sessions.UnavailableReason
@@ -8066,6 +8067,8 @@ Aw.Sindri.Core.Sessions.SessionRow.Title.init -> void
 Aw.Sindri.Core.Sessions.SessionRow.Worktree.get -> string?
 Aw.Sindri.Core.Sessions.SessionRow.Worktree.init -> void
 Aw.Sindri.Core.Sessions.SessionSnapshot.History.get -> System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Sessions.SessionRef, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.SessionStateEntry!>!>!
+Aw.Sindri.Core.Sessions.SessionSnapshot.NoListYet.get -> Aw.Kernel.Error?
+Aw.Sindri.Core.Sessions.SessionSnapshot.NoListYet.init -> void
 Aw.Sindri.Core.Sessions.SessionSnapshot.History.init -> void
 Aw.Sindri.Core.Sessions.SessionStateEntry
 Aw.Sindri.Core.Sessions.SessionStateEntry.<Clone>$() -> Aw.Sindri.Core.Sessions.SessionStateEntry!
@@ -23971,6 +23974,9 @@ Aw.Sindri.Core.Launch.ISessionPanes
 Aw.Sindri.Core.Launch.ISessionPanes.PaneId(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Ids.TmuxPaneId?>
 Aw.Sindri.Core.Launch.ISessionPanes.Running(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool?>
 Aw.Sindri.Core.Launch.ISessionPanes.Socket.get -> string!
+Aw.Sindri.Core.Launch.ISessionPanes.StartMark(Aw.Sindri.Core.Launch.HostRef! host, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.Launch.HostSession.StartMark.get -> string?
+Aw.Sindri.Core.Launch.HostSession.StartMark.init -> void
 Aw.Sindri.Core.Launch.IStartChecks
 Aw.Sindri.Core.Launch.IStartChecks.Agent(Aw.Sindri.Core.Launch.AgentEntry! agent, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Launch.AgentReadiness!>
 Aw.Sindri.Core.Launch.IStartChecks.FolderExists(string! path) -> bool
@@ -24097,7 +24103,7 @@ override Aw.Sindri.Core.Launches.TodaysSpend.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Launches.TodaysSpend.ToString() -> string!
 Aw.Sindri.Core.Launch.IStartedSessions
 Aw.Sindri.Core.Launch.IStartedSessions.Enter(Aw.Sindri.Core.Ids.ActId actId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.IDisposable!>
-Aw.Sindri.Core.Launch.IStartedSessions.Find(Aw.Sindri.Core.Ids.ActId actId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Launch.StartedEntry?>
+Aw.Sindri.Core.Launch.IStartedSessions.Find(Aw.Sindri.Core.Ids.ActId actId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.StartedEntry?>!>
 Aw.Sindri.Core.Launch.IStartedSessions.InMemory(Aw.Sindri.Core.Ids.ActId actId) -> Aw.Sindri.Core.Launch.StartedEntry?
 Aw.Sindri.Core.Launch.IStartedSessions.Keep(Aw.Sindri.Core.Ids.ActId actId, Aw.Sindri.Core.Launch.StartedEntry! entry) -> void
 static Aw.Sindri.Core.Events.AgentOpRecorded.KeyFor(Aw.Sindri.Core.Ids.ActId actId) -> string!
@@ -25956,6 +25962,7 @@ Aw.Sindri.Core.Setup.IRepoScanTree.Home.get -> string!
 Aw.Sindri.Core.Setup.IRepoScanTree.Marker(string! folder) -> Aw.Sindri.Core.Setup.GitMarker
 Aw.Sindri.Core.Setup.IRepoScanTree.Origin(string! checkout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Setup.IRepoScanTree.Real(string! path) -> string?
+Aw.Sindri.Core.Setup.IRepoScanTree.Same(string! first, string! second) -> bool?
 Aw.Sindri.Core.Setup.IRepoScanTree.Worktrees(string! checkout) -> int
 Aw.Sindri.Core.Setup.RepoScanRules
 const Aw.Sindri.Core.Setup.RepoScanRules.Cap = 500 -> int
@@ -27736,7 +27743,7 @@ static Aw.Sindri.Core.Events.BoardCardReopened.operator !=(Aw.Sindri.Core.Events
 static Aw.Sindri.Core.Events.BoardCardReopened.operator ==(Aw.Sindri.Core.Events.BoardCardReopened? left, Aw.Sindri.Core.Events.BoardCardReopened? right) -> bool
 Aw.Sindri.Core.Events.BoardCardUpdated
 Aw.Sindri.Core.Events.BoardCardUpdated.<Clone>$() -> Aw.Sindri.Core.Events.BoardCardUpdated!
-Aw.Sindri.Core.Events.BoardCardUpdated.BoardCardUpdated(Aw.Sindri.Core.Ids.BoardCardId Card, string! Title, string? IssueKey, long Version) -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.BoardCardUpdated(Aw.Sindri.Core.Ids.BoardCardId Card, string! Title, string? IssueKey, long Version, bool Renamed = false) -> void
 Aw.Sindri.Core.Events.BoardCardUpdated.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Events.BoardCardUpdated.Card.init -> void
 Aw.Sindri.Core.Events.BoardCardUpdated.Title.get -> string!
@@ -27745,7 +27752,7 @@ Aw.Sindri.Core.Events.BoardCardUpdated.IssueKey.get -> string?
 Aw.Sindri.Core.Events.BoardCardUpdated.IssueKey.init -> void
 Aw.Sindri.Core.Events.BoardCardUpdated.Version.get -> long
 Aw.Sindri.Core.Events.BoardCardUpdated.Version.init -> void
-Aw.Sindri.Core.Events.BoardCardUpdated.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Title, out string? IssueKey, out long Version) -> void
+Aw.Sindri.Core.Events.BoardCardUpdated.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Title, out string? IssueKey, out long Version, out bool Renamed) -> void
 Aw.Sindri.Core.Events.BoardCardUpdated.Equals(Aw.Sindri.Core.Events.BoardCardUpdated? other) -> bool
 override Aw.Sindri.Core.Events.BoardCardUpdated.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Events.BoardCardUpdated.GetHashCode() -> int
@@ -30644,6 +30651,8 @@ Aw.Sindri.Core.Remote.IPairedDeviceStore.Pairs(string! codeHash, System.Threadin
 Aw.Sindri.Core.Remote.IPairedDeviceStore.Revoke(Aw.Sindri.Core.Remote.DeviceId id, string! actor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Remote.PairedDevice!>!>
 Aw.Sindri.Core.Remote.IPairedDeviceStore.SetEnabled(bool enabled, string! actor, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Remote.RemoteState!>!>
 Aw.Sindri.Core.Remote.IPairedDeviceStore.State(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Remote.RemoteState!>!>
+Aw.Sindri.Core.Remote.IPairedDeviceStore.ForgetPushAddress(Aw.Sindri.Core.Remote.DeviceId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Remote.IPairedDeviceStore.SetPushAddress(Aw.Sindri.Core.Remote.DeviceId id, string! token, string! environment, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
 Aw.Sindri.Core.Remote.IPairedDeviceStore.Touch(Aw.Sindri.Core.Remote.DeviceId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Remote.IRemoteEntropy
 Aw.Sindri.Core.Remote.IRemoteEntropy.Bytes(int count) -> byte[]!
@@ -32449,6 +32458,8 @@ static readonly Aw.Sindri.Core.SindriErrors.MateProgressInvalid -> Aw.Kernel.Err
 static readonly Aw.Sindri.Core.SindriErrors.MateStandingUnknown -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Commands.CallerContext.HoldsHomeToken.get -> bool
 Aw.Sindri.Core.Commands.CallerContext.HoldsHomeToken.init -> void
+Aw.Sindri.Core.Remote.PairedDevice.Notifications.get -> bool
+Aw.Sindri.Core.Remote.PairedDevice.Notifications.init -> void
 Aw.Sindri.Core.Remote.PairedDevice.PairedBy.get -> string?
 Aw.Sindri.Core.Remote.PairedDevice.PairedBy.init -> void
 Aw.Sindri.Core.Sandbox.Plan.PlanNetwork.RemotePort.get -> int?
@@ -32799,12 +32810,14 @@ static Aw.Sindri.Core.Missions.StageDeps.operator ==(Aw.Sindri.Core.Missions.Sta
 static Aw.Sindri.Core.Missions.WaveRules.Waves(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Missions.StageDeps!>! stages) -> System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Ids.StageId, int>!
 Aw.Sindri.Core.Boards.BoardCardDetailing
 Aw.Sindri.Core.Boards.BoardCardDetailing.<Clone>$() -> Aw.Sindri.Core.Boards.BoardCardDetailing!
-Aw.Sindri.Core.Boards.BoardCardDetailing.BoardCardDetailing(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.BoardCardDetailing(Aw.Sindri.Core.Ids.BoardCardId Card, string? Notes = null, string? Priority = null, string? Due = null, string? Labels = null, string? Agent = null, string? Title = null) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.Title.get -> string?
+Aw.Sindri.Core.Boards.BoardCardDetailing.Title.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Agent.get -> string?
 Aw.Sindri.Core.Boards.BoardCardDetailing.Agent.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
 Aw.Sindri.Core.Boards.BoardCardDetailing.Card.init -> void
-Aw.Sindri.Core.Boards.BoardCardDetailing.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels, out string? Agent) -> void
+Aw.Sindri.Core.Boards.BoardCardDetailing.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string? Notes, out string? Priority, out string? Due, out string? Labels, out string? Agent, out string? Title) -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Due.get -> string?
 Aw.Sindri.Core.Boards.BoardCardDetailing.Due.init -> void
 Aw.Sindri.Core.Boards.BoardCardDetailing.Equals(Aw.Sindri.Core.Boards.BoardCardDetailing? other) -> bool
@@ -34107,3 +34120,14 @@ Aw.Sindri.Core.Sessions.ChatAgents
 static Aw.Sindri.Core.Sessions.ChatAgents.HasChat(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Sessions.IProcessTable! processes) -> bool
 static Aw.Sindri.Core.Sessions.ChatAgents.Doing(Aw.Sindri.Core.Sessions.SessionState state) -> string!
 static Aw.Sindri.Core.Sessions.ChatAgents.OpensHelp(Aw.Sindri.Core.Sessions.SessionRef session, string! text) -> bool
+Aw.Sindri.Core.Events.BoardCardUpdated.Renamed.get -> bool
+Aw.Sindri.Core.Events.BoardCardUpdated.Renamed.init -> void
+const Aw.Sindri.Core.Boards.BoardCardHistoryRow.RenameReason = "renamed" -> string!
+Aw.Sindri.Core.Worktrees.WorktreeHolders
+const Aw.Sindri.Core.Worktrees.WorktreeHolders.Unknown = "Sindri could not look up whether a process works in it; try again" -> string!
+Aw.Sindri.Core.Home.HomeRaise.ResetsAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Home.HomeRaise.ResetsAt.init -> void
+Aw.Sindri.Core.Home.HomeSourceBoard.NoteResets(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Home.HomeRaise!>! rows) -> void
+Aw.Sindri.Core.Home.HomeSourceBoard.ResetsAt(Aw.Sindri.Core.Ids.HomeRowId id) -> System.DateTimeOffset?
+Aw.Sindri.Core.HomeReads.HomeServedRow.ResetsAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.HomeReads.HomeServedRow.ResetsAt.init -> void

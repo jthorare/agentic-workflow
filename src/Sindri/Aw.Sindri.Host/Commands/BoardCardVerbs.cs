@@ -20,12 +20,12 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console.</param>
 /// <param name="stdin">Where 'card reply --stdin' reads the reply from; the default is the console.</param>
-internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<TextReader>? stdin = null)
+internal sealed partial class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<TextReader>? stdin = null)
 {
     internal const string Usage = "board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>] [--json] [--no-start]"
         + " | board card link <card> (--pr <owner/name#n> | --run <id> | --session <id> | --branch <owner/name:branch> | --evidence <ref>) [--primary] [--from <text>] [--version <n>] [--json] [--no-start]"
         + " | board card reopen <card> --reason <text> [--revert-pr <owner/name#n>] [--version <n>] [--json] [--no-start]"
-        + " | board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>] [--json] [--no-start]"
+        + " | board card details <card> [--title <text>] [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>] [--json] [--no-start]"
         + " | board card hands-off <card> (--on | --off) [--version <n>] [--json] [--no-start]"
         + " | board card move <card> --column <column> [--version <n>] [--json] [--no-start]"
         + " | board card remove <card> [--version <n>] [--json] [--no-start]"
@@ -58,7 +58,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
                 parsed.Value("--workspace"), parsed.Value("--local-key"), parsed.Value("--column")), parsed, ct).ConfigureAwait(false),
             "link" => await Write("/sindri/board-cards/link", Link(parsed), parsed, ct).ConfigureAwait(false),
             "reopen" => await Write("/sindri/board-cards/reopen", new ReopenBoardCardRequest(parsed.Words[0], parsed.Value("--reason") ?? string.Empty, parsed.Value("--revert-pr"), Version(parsed)), parsed, ct).ConfigureAwait(false),
-            "details" => await Write("/sindri/board-cards/details", new SetBoardCardDetailsRequest(parsed.Words[0], parsed.Value("--notes"), parsed.Value("--priority"), parsed.Value("--due"), parsed.Value("--labels")), parsed, ct).ConfigureAwait(false),
+            "details" => await Write("/sindri/board-cards/details", new SetBoardCardDetailsRequest(parsed.Words[0], parsed.Value("--notes"), parsed.Value("--priority"), parsed.Value("--due"), parsed.Value("--labels"), Title: parsed.Value("--title")), parsed, ct).ConfigureAwait(false),
             "hands-off" => await HandsOff(parsed, ct).ConfigureAwait(false),
             "move" => await Write("/sindri/board-cards/move", new MoveBoardCardRequest(parsed.Words[0], parsed.Value("--column") ?? string.Empty, Version(parsed)), parsed, ct).ConfigureAwait(false),
             "remove" or "restore" => await Write("/sindri/board-cards/archive", new ArchiveBoardCardRequest(parsed.Words[0], string.Equals(verb, "remove", StringComparison.Ordinal), Version(parsed)), parsed, ct).ConfigureAwait(false),
@@ -68,33 +68,23 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     }
 
     // each verb's own flags, the one link kind and a whole-number version
-    private static bool Shaped(string verb, BoardCardArgs parsed) => verb switch
+    private static bool Shaped(string verb, BoardCardArgs parsed) => parsed.Only(Taken(verb)) && verb switch
     {
-        "add" => parsed.Only("--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column", "--json", "--no-start") && parsed.Value("--title") is not null,
-        "link" => LinkShaped(parsed),
-        "reopen" => parsed.Only("--reason", "--revert-pr", "--version", "--json", "--no-start") && parsed.Value("--reason") is not null && VersionOk(parsed),
-        "details" => parsed.Only("--notes", "--priority", "--due", "--labels", "--json", "--no-start"),
-        "hands-off" => HandsOffShaped(parsed),
-        "move" => parsed.Only("--column", "--version", "--json", "--no-start") && parsed.Value("--column") is not null && VersionOk(parsed),
-        "remove" or "restore" => parsed.Only("--version", "--json", "--no-start") && VersionOk(parsed),
+        "add" => parsed.Value("--title") is not null,
+        "link" => _kinds.Where(k => parsed.Value(k.Flag) is not null).Take(2).Count() == 1 && VersionOk(parsed),
+        "reopen" => parsed.Value("--reason") is not null && VersionOk(parsed),
+        "details" => true,
+        "hands-off" => parsed.Has("--on") != parsed.Has("--off") && VersionOk(parsed),
+        "move" => parsed.Value("--column") is not null && VersionOk(parsed),
+        "remove" or "restore" => VersionOk(parsed),
         "reply" => ReplyShaped(parsed),
-        "show" => ShowShaped(parsed),
+        "show" => !(parsed.Has("--fence") && parsed.Has("--no-fence")),
         _ => false,
     };
 
-    private static bool LinkShaped(BoardCardArgs parsed) =>
-        parsed.Only("--pr", "--run", "--session", "--branch", "--evidence", "--primary", "--from", "--version", "--json", "--no-start")
-        && _kinds.Where(k => parsed.Value(k.Flag) is not null).Take(2).Count() == 1 && VersionOk(parsed);
-
-    private static bool HandsOffShaped(BoardCardArgs parsed) =>
-        parsed.Only("--on", "--off", "--version", "--json", "--no-start") && parsed.Has("--on") != parsed.Has("--off") && VersionOk(parsed);
-
     private static bool ReplyShaped(BoardCardArgs parsed) => parsed.Value("--release") is not null
         ? parsed.Only("--release", "--json", "--no-start")
-        : parsed.Only("--text", "--stdin", "--reply-id", "--json", "--no-start") && (parsed.Value("--text") is not null) != parsed.Has("--stdin");
-
-    private static bool ShowShaped(BoardCardArgs parsed) =>
-        parsed.Only("--json", "--no-start", "--fence", "--no-fence") && !(parsed.Has("--fence") && parsed.Has("--no-fence"));
+        : !parsed.Has("--release") && (parsed.Value("--text") is not null) != parsed.Has("--stdin");
 
     private static bool VersionOk(BoardCardArgs parsed) => parsed.Value("--version") is null || Version(parsed) is > 0;
 
@@ -278,7 +268,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     private static string Words(BoardCardHistoryRow line) => line.Change switch
     {
         BoardCardChange.Added => $"added in {line.Column}: {line.Title}",
-        BoardCardChange.Updated when line.Reason is { } said => said,
+        BoardCardChange.Updated when line.Reason is { } said => said + Opt(": ", line.Title),
         BoardCardChange.Updated => $"title or key changed: {line.Title}{Opt(" ", line.IssueKey)}",
         BoardCardChange.Linked => $"linked {line.Target}{Opt(" from ", line.From)}",
         BoardCardChange.Primary => $"primary PR {Opt(string.Empty, PrimaryTarget(line.Target))}{Opt(line.Target is null ? "taken away, was " : ", replaced ", line.Replaced)}",

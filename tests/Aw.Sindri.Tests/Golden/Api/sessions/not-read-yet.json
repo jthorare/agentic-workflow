@@ -1,0 +1,7 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+  "title": "SND-SESSION-002",
+  "status": 503,
+  "detail": "the agent list is not read yet",
+  "traceId": "<trace>"
+}

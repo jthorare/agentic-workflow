@@ -13,8 +13,8 @@ namespace Aw.Judge.Infrastructure.Providers;
 /// result text (a prose preamble has been seen). Images are named by absolute path, with "do not search" (given a bare
 /// name the agent globs, finds nothing and reports the file missing), each on one line. The prompt is an argument, and
 /// argv is readable by any local user (ps, /proc/&lt;pid&gt;/cmdline) and recorded by process auditing, so it is redacted
-/// first (like Jev's), then capped at <see cref="PromptCap"/> characters (for an image question the screenshot paths
-/// included): four bytes each at most, that keeps it under Linux's 128 KiB per argument.
+/// first (like Jev's), then capped at <see cref="PromptCap"/> characters (UntrustedText.CappedPrompt or CappedMiddle; for an image question
+/// the screenshot paths included): four bytes each at most, that keeps it under Linux's 128 KiB per argument.
 /// </summary>
 /// <param name="runner">Runs `cursor-agent`.</param>
 /// <param name="redactor">Strips secrets from the prompt before it goes on the command line.</param>
@@ -31,14 +31,14 @@ internal sealed class CursorCliProvider(IProcessRunner runner, IInputRedactor re
 
     /// <inheritdoc />
     protected override AgentCliCall ForText(QuestionRef question, JsonNode? input, string workspace) =>
-        Call(question, workspace, $"{UntrustedText.Capped(Redacted(question.Prompt), PromptCap)}\n\n{Instruction(question)}");
+        Call(question, workspace, $"{Capped(question, PromptCap)}\n\n{Instruction(question)}");
 
     /// <inheritdoc />
     protected override AgentCliCall ForImage(QuestionRef question, ImageEvidence evidence, string workspace) =>
         Call(
             question,
             evidence.EvidenceDir,
-            $"{UntrustedText.Capped(Redacted(question.Prompt), PromptCap - PathsCap)}\n\nOpen each screenshot directly with your file-read tool (it reads images), at these paths — do not search for them: {UntrustedText.Capped(string.Join(", ", evidence.Files.Select(UntrustedText.OneLine)), PathsCap)}\n\n{Instruction(question)}");
+            $"{Capped(question, PromptCap - PathsCap)}\n\nOpen each screenshot directly with your file-read tool (it reads images), at these paths — do not search for them: {UntrustedText.Capped(string.Join(", ", evidence.Files.Select(UntrustedText.OneLine)), PathsCap)}\n\n{Instruction(question)}");
 
     /// <inheritdoc />
     protected override ProviderResult Read(string output, QuestionRef question)
@@ -66,7 +66,11 @@ internal sealed class CursorCliProvider(IProcessRunner runner, IInputRedactor re
         WireJson.Read<CliEnvelope>(output) is { IsError: true } envelope ? Match(envelope.Result) : null;
 
     // Redact before capping, as everywhere else, so a secret cut at the cap can't survive.
-    private string Redacted(string prompt) => redactor.Redact(JsonValue.Create(prompt))?.GetValue<string>() ?? "";
+    private string Capped(QuestionRef question, int cap)
+    {
+        var prompt = redactor.Redact(JsonValue.Create(question.RedactedPrompt ?? question.Prompt))?.GetValue<string>() ?? "";
+        return question.Fences ? UntrustedText.CappedPrompt(prompt, cap) : UntrustedText.CappedMiddle(prompt, cap);
+    }
 
     private static string Instruction(QuestionRef question) =>
         $"Respond with only a single JSON object matching this JSON Schema, and no other text:\n{AnswerSchema.Lax(question).ToJsonString()}";

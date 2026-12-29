@@ -78,7 +78,10 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>A file that appears in a tree while the removal checks it: after whoever called the removal looked, and before git deletes (issue 6140).</summary>
     internal string? LateFile { get; set; }
 
-    private IWorktreeInspector RemovalInspector => LateFile is { } file ? new WritesWhileChecked(Inspector, file) : Inspector;
+    /// <summary>The inspector a remove looks through when a test puts one in front (issue 6956: a look at processes that fails).</summary>
+    internal IWorktreeInspector? RemovalLook { get; set; }
+
+    private IWorktreeInspector RemovalInspector => RemovalLook ?? (LateFile is { } file ? new WritesWhileChecked(Inspector, file) : Inspector);
 
     /// <summary>The process-wide command gate, as the composed app has one.</summary>
     internal Features.Commands.CommandGateLock GateLock { get; }

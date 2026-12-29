@@ -43,10 +43,16 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets the issue, the pull request, its checks and a run.</summary>
     public IReadOnlyList<PhoneChip> Chips => Facts.Chips;
 
-    string IListed.Summary => string.Join(" · ", Chips.Select(static c => c.Text));
+    string IListed.Summary => string.Join(" · ", Chips.Where(static c => c.InRow).Select(static c => c.Text));
 
     /// <summary>Gets where its run stands, or null.</summary>
     public string? Line => Facts.Line;
+
+    /// <summary>Gets the card's subtasks and parent issue in words, as the desktop says them, or null.</summary>
+    public string? Family => Facts.Family;
+
+    /// <summary>Gets what VoiceOver says of that line, or null.</summary>
+    public string? FamilySpoken => Facts.FamilySpoken;
 
     /// <summary>Gets the columns it can move to; none for a card that Sindri only shows.</summary>
     public IReadOnlyList<PhoneChoice> Moves { get; private set; }
@@ -72,10 +78,13 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets a value indicating whether an agent works on it now, with a terminal to open.</summary>
     public bool HasTerminal => Session is not null;
 
+    /// <summary>Gets what the button to that session says.</summary>
+    public string OpenLabel => Session is { HasChat: true } ? "Open chat" : "Open terminal";
+
     /// <summary>Gets a value indicating whether there is anything to open.</summary>
     public bool HasActions => HasTerminal || Links.Count > 0;
 
-    /// <summary>Gets what shows that terminal.</summary>
+    /// <summary>Gets what shows that session: its page with chat and terminal, or its terminal alone.</summary>
     public PhoneCommand OpenTerminal { get; }
 
     /// <summary>Gets what shows its question in Needs You.</summary>
@@ -87,12 +96,38 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets the live session of its agent, or null.</summary>
     internal WallTarget? Session { get; private set; }
 
+    /// <summary>Gets the name, given by Sindri's seat or run, that the session was found under; null for a linked session.</summary>
+    internal string? NamedBy { get; private set; }
+
+    /// <summary>Gets the number of the newest look for a session.</summary>
+    internal int Look { get; private set; }
+
+    /// <summary>Starts a look for a session; an older one no longer counts.</summary>
+    /// <returns>Its number.</returns>
+    internal int NewLook() => ++Look;
+
+    /// <summary>Takes a session that was found under a name off the card.</summary>
+    internal void ForgetNamed()
+    {
+        if (NamedBy is not null)
+        {
+            ShowSession(session: null);
+        }
+    }
+
     /// <summary>Takes over what a read says. What reads the same keeps its drawing.</summary>
     /// <param name="facts">The read.</param>
     internal void Show(CardFacts facts)
     {
         var old = Facts;
         Facts = facts.Chips.SequenceEqual(old.Chips) ? facts with { Chips = old.Chips } : facts;
+        if (!string.Equals(facts.LiveSession, old.LiveSession, StringComparison.Ordinal))
+        {
+            // why: a look under way asked for the old launch
+            _ = NewLook();
+            ShowSession(session: null);
+        }
+
         if (!facts.MoveTo.SequenceEqual(old.MoveTo, StringComparer.Ordinal))
         {
             Moves = MovesOf(facts);
@@ -105,7 +140,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         }
 
         ShowLinks();
-        Tell(nameof(Title), nameof(Line));
+        Tell(nameof(Title), nameof(Line), nameof(Family), nameof(FamilySpoken));
         if (!ReferenceEquals(Facts.Chips, old.Chips))
         {
             Tell(nameof(Chips));
@@ -124,10 +159,11 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
 
     /// <summary>Its live session was found, or it has none.</summary>
     /// <param name="session">The session.</param>
-    internal void ShowSession(WallTarget? session)
+    /// <param name="namedBy">The name it was found under, or null for a linked one.</param>
+    internal void ShowSession(WallTarget? session, string? namedBy = null)
     {
-        Session = session;
-        Tell(nameof(HasTerminal), nameof(HasActions));
+        (Session, NamedBy) = (session, namedBy);
+        Tell(nameof(HasTerminal), nameof(HasActions), nameof(OpenLabel));
     }
 
     /// <summary>Needs You was read.</summary>

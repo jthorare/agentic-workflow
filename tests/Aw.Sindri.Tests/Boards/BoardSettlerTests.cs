@@ -129,7 +129,7 @@ public sealed class BoardSettlerTests
     [Fact]
     public async Task A_clean_tracked_tree_that_a_process_works_in_stays_and_the_answer_says_so()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS(), "the process look is Linux's and macOS's");
         using var rig = await BoardSettleRig.Start();
         var (card, run) = await Ready(rig);
         var tree = await rig.Tree();
@@ -438,7 +438,7 @@ public sealed class BoardSettlerTests
     [Fact]
     public async Task A_tree_with_a_commit_after_the_merge_that_a_process_works_in_is_kept_and_named()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS(), "the process look is Linux's and macOS's");
         using var rig = await BoardSettleRig.Start();
         var (card, run) = await Ready(rig);
         var tree = await rig.Tree("feat/squashed");

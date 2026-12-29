@@ -10,7 +10,8 @@ namespace Aw.Sindri.Infrastructure.Processes;
 /// or prints more than the cap gives no answer; lsof's exit 1 with output (it could not read some of what it lists) is an answer.
 /// </summary>
 /// <param name="budget">The longest one call may run.</param>
-internal sealed class MacToolRunner(TimeSpan budget) : IMacTools
+/// <param name="takePartial">False when a partial answer (exit 1 with output) is no answer.</param>
+internal sealed class MacToolRunner(TimeSpan budget, bool takePartial = true) : IMacTools
 {
     /// <summary>The longest one call runs in production: ps over a busy desktop answers in well under a second.</summary>
     internal static readonly TimeSpan CallBudget = TimeSpan.FromSeconds(5);
@@ -63,7 +64,7 @@ internal sealed class MacToolRunner(TimeSpan budget) : IMacTools
             return null;
         }
 
-        return child.ExitCode == 0 || (child.ExitCode == 1 && output.Length > 0) ? output : null;
+        return child.ExitCode == 0 || (takePartial && child.ExitCode == 1 && output.Length > 0) ? output : null;
     }
 
     private static string? Read(StreamReader reader, Process child)

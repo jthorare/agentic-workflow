@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -452,8 +453,11 @@ public sealed partial class LargestTextScrollTests
         }
     }
 
-    private static bool Finds(Window window, Point at, Control control) =>
-        window.InputHitTest(at) is Visual hit && (hit == control || control.IsVisualAncestorOf(hit));
+    private static bool Finds(Window window, Point at, Control control)
+    {
+        Fingers.Draw(window);
+        return window.InputHitTest(at) is Visual hit && (hit == control || control.IsVisualAncestorOf(hit));
+    }
 
     private static Rect Seen(Control control, Window window)
     {

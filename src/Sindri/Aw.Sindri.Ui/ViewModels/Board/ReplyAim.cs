@@ -19,6 +19,9 @@ internal sealed class ReplyAim
     /// <summary>Gets a value indicating whether the text in the box was typed while no destination had been seen.</summary>
     internal bool TypedForNobody => _typedFor is { Length: 0 };
 
+    /// <summary>Gets whom the typed text was typed for, or null with an empty box. The phone keeps it over a restart.</summary>
+    internal string? TypedFor => _typedFor;
+
     /// <summary>
     /// Takes what a read shows. A read without a destination keeps the one seen last. When none was seen yet, text typed from then on is for nobody,
     /// so the first destination asks for a second press.

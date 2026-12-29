@@ -20,8 +20,15 @@ internal sealed class KeyLineViewModel : ObservableObject
         {
             var copied = await clipboard.SetText(Line, CancellationToken.None).ConfigureAwait(true);
             (CopyLabel, Problem) = copied ? (PhoneLabels.Copied, null) : (PhoneLabels.CopyLine, PhoneLabels.CopyRefused);
+            if (!copied)
+            {
+                Say(PhoneLabels.CopyRefused);
+            }
         });
     }
+
+    /// <summary>Gets what speaks the problem of a press: the same words again change nothing on the screen.</summary>
+    internal Action<string> Say { get; init; } = static _ => { };
 
     /// <summary>Gets the computer's name.</summary>
     public string Name { get; }

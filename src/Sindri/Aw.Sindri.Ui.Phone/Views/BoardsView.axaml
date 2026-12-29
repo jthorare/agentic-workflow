@@ -13,7 +13,7 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PhoneChoice">
-                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" AutomationProperties.Name="{Binding Said}" Command="{Binding Open}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -21,7 +21,7 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PhoneChoice">
-                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" AutomationProperties.Name="{Binding Said}" Command="{Binding Open}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -53,18 +53,21 @@
   <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
   <v:TapNoteView DataContext="{Binding Refused}" />
   <!-- The gap keeps the list's scroll bar off the card beside it. -->
-  <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8" RowDefinitions="Auto,*">
+  <Grid x:Name="Sides" ColumnDefinitions="2*,3*" ColumnSpacing="8" RowDefinitions="Auto,*">
+  <!-- Tall pills scroll on their own, so that the list under them keeps its room. -->
   <Panel x:Name="SplitPills" Grid.ColumnSpan="2">
-    <ContentControl Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+    <ScrollViewer x:Name="PillScroll" HorizontalScrollBarVisibility="Disabled" MaxHeight="{Binding #Sides.Bounds.Height, Converter={x:Static v:BoardsView.PillRoom}}">
+      <ContentControl Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+    </ScrollViewer>
   </Panel>
   <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
-    <StackPanel Margin="16,0,16,16" Spacing="12">
+    <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
       <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
       <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
-      <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Classes="phone-card alarm" Padding="{DynamicResource Phone.Card.Inset}" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="phone-text" Text="{Binding Problem}" />
-          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+          <TextBlock Classes="phone-text once" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding Problem}" />
         </StackPanel>
       </Border>
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />

@@ -81,6 +81,31 @@ public sealed class LiveWallEmptyStateTests : IDisposable
         await Eventually(() => shell.Wall.EmptyTitle.StartsWith("4 agent sessions", StringComparison.Ordinal));
     }
 
+    // a list that was refused right after a restart may be followed by no event at all
+    [Fact]
+    public async Task The_shell_reads_the_walls_sessions_again_with_no_event()
+    {
+        var body = JsonNode.Parse(SessionAnswers.List().Body)!; // why: the golden is a JSON document
+        body["sessions"] = new JsonArray();
+        body["counts"]!["live"] = 4;
+        _server.SessionAnswer = new RouteAnswer(HttpStatusCode.OK, body.ToJsonString());
+        _records.Write(A.Record());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(_store), new FakeClipboard());
+        await shell.Restore(Token);
+        _ = shell.Run(Token);
+        await Eventually(() => shell.State == ShellState.Normal);
+        Assert.True(shell.OpenWall());
+        await Eventually(() => shell.Wall.EmptyTitle.StartsWith("4 agent sessions", StringComparison.Ordinal));
+        body["counts"]!["live"] = 2;
+        _server.SessionAnswer = new RouteAnswer(HttpStatusCode.OK, body.ToJsonString());
+
+        await Eventually(() =>
+        {
+            _clock.Advance(HealthViewModel.PingEvery);
+            return shell.Wall.EmptyTitle.StartsWith("2 agent sessions", StringComparison.Ordinal);
+        });
+    }
+
     private static async Task Eventually(Func<bool> condition)
     {
         for (var i = 0; i < 400 && !condition(); i++)

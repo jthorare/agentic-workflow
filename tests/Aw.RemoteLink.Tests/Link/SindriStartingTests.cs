@@ -72,10 +72,23 @@ public sealed class SindriStartingTests
 
         var state = await f.Connect();
 
-        Assert.Equal((LinkFailure.Other, false), (state.Failure, state.IsSindriStarting));
+        Assert.Equal((LinkFailure.PortClosed, false), (state.Failure, state.IsSindriStarting));
         Assert.Contains("port 7411 is taken", state.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain(LinkState.WaitingForSindri, f.Rig.Observer.States);
         Assert.Equal(1, Reads(f));
+    }
+
+    // why: 'sindri remote pair' says SND-REMOTE-004 for a port that is off and for one that is closed; only 'status' tells them apart
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_pair_command_that_finds_the_port_closed_ends_with_PortClosed()
+    {
+        var f = new LinkFixture();
+        await f.Known();
+        f.Machine.PairFindsPortClosed = true;
+
+        var state = await f.Connect();
+
+        Assert.Equal(LinkFailure.PortClosed, state.Failure);
     }
 
     [Fact, Trait("Lane", "unit")]

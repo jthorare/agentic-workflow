@@ -144,6 +144,11 @@ internal sealed partial class LinkSession
     /// <returns>The link, or null when it has none yet.</returns>
     internal ComputerLink? LinkOf(ComputerId computer) => _links.Find(computer);
 
+    /// <summary>Whether a computer is about to be dialled by the app itself, as after a return or an unlock.</summary>
+    /// <param name="computer">Which computer.</param>
+    /// <returns>True while that dial is asked and not over.</returns>
+    internal bool IsDialPending(ComputerId computer) => _links.Find(computer)?.IsDialPending == true;
+
     /// <summary>Probes a computer's live link now.</summary>
     /// <param name="computer">Which computer.</param>
     internal void CheckNow(ComputerId computer) => _links.Find(computer)?.CheckNow();
@@ -223,7 +228,18 @@ internal sealed partial class LinkSession
 
         if (link.IsSuccess)
         {
-            _ = await call(link.Value, CancellationToken.None).ConfigureAwait(true);
+            try
+            {
+                _ = await call(link.Value, CancellationToken.None).ConfigureAwait(true);
+            }
+            catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
+            {
+                // why: the step that writes it throws before the key goes out
+                if (Current?.Id == computer.Id)
+                {
+                    NotSaved?.Invoke(computer);
+                }
+            }
         }
     }
 

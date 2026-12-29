@@ -64,6 +64,64 @@ public sealed class NeedsYouFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task Nothing_needs_you_is_claimed_only_while_the_tab_is_on_and_read_since_the_link_was_lost()
+    {
+        IPhoneTab page = _tab;
+        _sindri.On("GET /sindri/needs-you", $$"""{"rows":[],"empty":null,"asOf":{{AsOf}}}""");
+        await _tab.Load();
+        Assert.False(_tab.IsEmpty);
+        page.Shown(true);
+        Assert.True(_tab.IsEmpty);
+
+        page.Shown(false);
+        Assert.False(_tab.IsEmpty);
+        page.Shown(true);
+        Assert.True(_tab.IsEmpty);
+
+        page.LinkLost();
+        Assert.False(_tab.IsEmpty);
+        await _tab.Load();
+        Assert.True(_tab.IsEmpty);
+    }
+
+    [Fact]
+    public async Task After_a_failed_read_it_no_longer_claims_that_nothing_needs_you()
+    {
+        IPhoneTab page = _tab;
+        _sindri.On("GET /sindri/needs-you", $$"""{"rows":[],"empty":null,"asOf":{{AsOf}}}""");
+        page.Shown(true);
+        await _tab.Load();
+        var told = true;   // what the page was last told
+        _tab.PropertyChanged += (_, e) => told = string.Equals(e.PropertyName, nameof(_tab.IsEmpty), StringComparison.Ordinal) ? _tab.IsEmpty : told;
+        _sindri.Drop("GET /sindri/needs-you");
+
+        await _tab.Load();
+
+        Assert.False(told);
+        Assert.False(_tab.IsEmpty);
+        Assert.NotNull(_tab.Problem);
+    }
+
+    [Fact]
+    public async Task With_the_link_lost_and_nothing_listed_it_says_when_it_last_read()
+    {
+        IPhoneTab page = _tab;
+        _sindri.On("GET /sindri/needs-you", $$"""{"rows":[],"empty":null,"asOf":{{AsOf}}}""");
+        page.Shown(true);
+        Assert.Null(_tab.Old);
+        await _tab.Load();
+        Assert.Null(_tab.Old);
+
+        page.Shown(false);
+        page.LinkLost();
+
+        Assert.StartsWith("Last read ", _tab.Old, StringComparison.Ordinal);
+        page.Shown(true);
+        await _tab.Load();
+        Assert.Null(_tab.Old);
+    }
+
+    [Fact]
     public async Task An_asking_agent_shows_its_cards_title_and_words_and_offers_no_answer()
     {
         _sindri.On("GET /sindri/needs-you", AgentAsks);
@@ -73,6 +131,25 @@ public sealed class NeedsYouFlowTests : IDisposable
         var card = Assert.Single(_tab.Cards);
         Assert.Equal(("Print the delivery list", "The agent asked you a question."), (card.Title, card.Line));
         Assert.Empty(card.Choices);
+    }
+
+    [Theory]
+    [InlineData("agent-asks", "Only the agent's terminal takes this answer. Open this card on Boards and tap Open terminal, or answer on the computer.")]
+    [InlineData("agent-back", "This phone can't bring an agent back. Do it on the computer, in Needs you.")]
+    [InlineData("run-failed", "This phone can't run it again. Open the run on the computer.")]
+    [InlineData("workflow-notify", "This phone can't clear a note. Dismiss it on the computer, in Needs you.")]
+    [InlineData("connection", "Signing in happens on the computer: open Connections in Sindri.")]
+    [InlineData("setup", "This phone can't set things up. Open setup in Sindri on the computer.")]
+    [InlineData("failure", "This phone can't act on services. Open the service in Sindri on the computer.")]
+    [InlineData("park", "Open Sindri on the computer to act on this.")]
+    public async Task A_row_with_no_answer_here_says_why_and_where_to_go(string kind, string words)
+    {
+        _sindri.On("GET /sindri/needs-you", AgentAsks.Replace("\"kind\":\"agent-asks\"", $"\"kind\":\"{kind}\"", StringComparison.Ordinal));
+
+        await _tab.Load();
+
+        var card = Assert.Single(_tab.Cards);
+        Assert.Equal((true, words), (card.OnComputerOnly, card.Elsewhere));
     }
 
     [Fact]

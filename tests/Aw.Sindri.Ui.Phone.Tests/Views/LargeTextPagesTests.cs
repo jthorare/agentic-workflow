@@ -135,7 +135,7 @@ public sealed class LargeTextPagesTests
     public Task A_computers_name_does_not_break_inside_a_word(bool open, double text) => OnUi(text, () =>
     {
         const string Name = "Werkstation";
-        var list = new ComputersViewModel(static () => { }, static () => { }, static () => { }, static () => { });
+        var list = new ComputersViewModel(static () => { }, static () => { }, static () => { }, static () => { }, static () => Task.CompletedTask);
         list.Show([new ComputerRow(Name, "dev@192.168.1.20 · connected", PhoneTone.Ok, new PhoneCommand(static () => { }))], "After 5 minutes", setAside: null);
         var (window, _) = Open(list, open);
 

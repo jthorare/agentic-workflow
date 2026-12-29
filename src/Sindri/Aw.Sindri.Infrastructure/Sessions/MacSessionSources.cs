@@ -1,4 +1,5 @@
 using Aw.Sindri.Infrastructure.Processes;
+using Aw.Sindri.Infrastructure.Worktrees;
 
 namespace Aw.Sindri.Infrastructure.Sessions;
 
@@ -10,6 +11,10 @@ internal static class MacSessionSources
     /// <summary>The process table over the real ps, lsof and argument block.</summary>
     /// <returns>The table.</returns>
     internal static MacProcessTable Table() => new(_tools, new SysctlProcessArguments(), OwnUid.Read());
+
+    /// <summary>Who works in a worktree, over the real lsof.</summary>
+    /// <returns>The look.</returns>
+    internal static MacWorktreeHolders Holders() => new(new MacToolRunner(MacToolRunner.CallBudget, takePartial: false), OwnUid.Read());
 
     /// <summary>The socket table over the real lsof.</summary>
     /// <returns>The table.</returns>

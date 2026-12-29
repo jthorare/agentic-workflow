@@ -40,8 +40,8 @@ internal sealed partial class BoardsViewModel
     // Every column's PRs with a radar reason. A card the owner took out of automation stays out, as in the served count.
     private List<CardFacts> Left() =>
     [
-        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null).Select(c => At(c.Card.Column, Stored(c))),
-        .. (_board?.PrOnly ?? []).Where(static c => c.Pr.Radar is not null).Select(static c => At(c.Column, PullRequestOnly(c))),
+        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null).Select(c => At(c.Card.Column, Built(Stored(c)))),
+        .. (_board?.PrOnly ?? []).Where(static c => c.Pr.Radar is not null).Select(c => At(c.Column, Built(PullRequestOnly(c)))),
     ];
 
     // The list mixes every column, so each card says which one it is in.

@@ -36,6 +36,17 @@ public sealed class BoardTextTests
     public void A_missing_title_is_empty() => Assert.Equal(string.Empty, BoardText.Clean(text: null));
 
     [Theory]
+    [InlineData("\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F", "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F")]
+    [InlineData("\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F", "\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F")]
+    [InlineData("\U0001F3F4\U000E0067\U000E0062\U000E0077\U000E006C\U000E0073\U000E007F", "\U0001F3F4\U000E0067\U000E0062\U000E0077\U000E006C\U000E0073\U000E007F")]
+    [InlineData("\U0001F3F4\U000E0075\U000E0073\U000E0063\U000E0061\U000E007F", "\U0001F3F4")]
+    [InlineData("\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067", "\U0001F3F4")]
+    [InlineData("\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F\U000E0061", "\U0001F3F4")]
+    [InlineData("\U0001F3F4\U000E007F", "\U0001F3F4")]
+    public void An_icon_keeps_tag_characters_only_in_a_flag_that_exists(string served, string drawn) =>
+        Assert.Equal(drawn, BoardText.CleanIcon(served));
+
+    [Theory]
     [InlineData("https://github.com/acme/app/pull/42", true)]
     [InlineData("http://github.com/acme/app/pull/42", false)]
     [InlineData("javascript:alert(1)", false)]
