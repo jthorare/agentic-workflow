@@ -20,6 +20,7 @@ Without `column` and `columns` the step reads every column. Upper and lower case
 - `cards` stops at 48 KB, because a later step can't read an output that was cut at 64 KB.
 - `count` includes hands-off cards. `firstCardId` skips them, because `board_card_move` refuses them.
 - A card that a workflow sent back to `Backlog` can be `firstCardId`. `board_card_move` moves it, but a column it already entered starts nothing until a person moves the card.
+- A card in a busy column counts as busy, also when its agent could not start. Look at the board when a schedule stops moving cards.
 - Removed and archived cards are not listed.
 
 This schedule keeps ten cards busy. Every five minutes it moves one card from `Backlog` to `Build` while fewer than ten are in `Build` or `Review`. Use the names of your board's columns.

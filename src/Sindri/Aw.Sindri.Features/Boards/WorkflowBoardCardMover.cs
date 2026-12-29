@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -17,6 +18,9 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class WorkflowBoardCardMover(
     IBoardCards cards, ICallerContextAccessor callers, ICardAutomationGate cardGate, TimeProvider time, IBoardBindingDispatcher? dispatcher = null, ICardRuns? runs = null)
 {
+    /// <summary>The actor a workflow's move is recorded with.</summary>
+    internal const string Actor = "service:workflow";
+
     private static readonly JsonElement _applied = JsonElement.Parse("\"applied\"");
 
     public async ValueTask<Result<BoardCardMovedResult>> Move(BoardCardToMove move, CancellationToken cancellationToken)
@@ -32,7 +36,7 @@ internal sealed class WorkflowBoardCardMover(
         var (from, written) = moved.Value;
         if (written.Changed)
         {
-            var started = await CardMoveTransitions.Dispatch(dispatcher, runs, new CardMoveMade(from, written.Card, "service:workflow"), time, cancellationToken).ConfigureAwait(false);
+            var started = await CardMoveTransitions.Dispatch(dispatcher, runs, new CardMoveMade(from, written.Card, Actor), time, cancellationToken).ConfigureAwait(false);
             if (started.IsError)
             {
                 // why: the engine runs a step again when the views lag, and that run would find the card moved, start nothing and succeed; 'outcome' says the write is made
@@ -45,6 +49,12 @@ internal sealed class WorkflowBoardCardMover(
 
     private async ValueTask<Result<(string From, BoardCardWritten Written)>> Write(BoardCardRow card, string column, CancellationToken cancellationToken)
     {
+        // why: the writer puts an archived card back on its board, and a finished card would then get an agent
+        if (card.Archived)
+        {
+            return SindriErrors.CardHandsOff.With($"The card {card.Id.Value} is archived: a workflow doesn't bring it back. Restore it with: sindri board card restore {card.Id.Value}");
+        }
+
         var written = await cards.Move(new BoardCardMoving(card.Id, column, card.Version, Automated: true), cancellationToken).ConfigureAwait(false);
         return written.IsError ? written.Error : (card.Column, written.Value);
     }

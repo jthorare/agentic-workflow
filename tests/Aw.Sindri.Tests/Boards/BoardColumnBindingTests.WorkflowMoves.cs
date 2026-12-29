@@ -116,6 +116,39 @@ public sealed partial class BoardColumnBindingTests
         Assert.Equal(1, rig.Harness.Count(EventTypes.BoardCardMoved));
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task Workflows_that_move_a_card_in_a_circle_stop_with_auto_move_off()
+    {
+        var rig = await Rig.Start();
+        _ = (await rig.Bindings.Save(new SaveBoardBindingRequest(BoardCardsHarness.Bugs.Value, Doing, BoardBindingRules.EventEnter, "bug-to-pr"), Token)).Value;
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12");
+        var writer = WorkflowWriter(rig);
+
+        foreach (var column in new[] { Doing, "To Do", Doing })
+        {
+            Assert.True((await writer.MoveCard(new BoardCardToMove(card.Id, column), Token)).IsSuccess);
+            await rig.CatchUp();
+        }
+
+        _ = Assert.Single(rig.Starter.Started);
+        Assert.Equal(1, rig.Harness.Count(EventTypes.BoardBindingSettled));   // the stop, which the card shows; a run that still works records none
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_workflow_does_not_bring_back_an_archived_card()
+    {
+        var rig = await Rig.Start();
+        await rig.SaveSkills(new BoardColumnSkill("fix-bug"));
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Finished", "ENG-12");
+        _ = (await rig.Cards.Move(new BoardCardMoving(card.Id, "To Do") { Archive = true }, Token)).Value;
+        await rig.CatchUp();
+
+        var refused = await WorkflowWriter(rig).MoveCard(new BoardCardToMove(card.Id, Doing), Token);
+
+        Assert.Equal(SindriErrors.CardHandsOff.Code, refused.Error.Code);
+        Assert.Empty(rig.Columns.Sent);
+    }
+
     private static WorkflowRun QueuedRun(Rig rig, BoardCardId card, string column, string occurrence)
     {
         var trigger = new JsonObject { ["kind"] = "board_binding", ["event"] = BoardBindingRules.EventEnter, ["column"] = column, ["cardId"] = card.Value, ["payload"] = new JsonObject { ["cardId"] = card.Value } };

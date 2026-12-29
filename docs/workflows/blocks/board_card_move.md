@@ -14,9 +14,10 @@ Moves a card to another column of its board, as `service:workflow`. The move sta
 | `version` | number | The card's version after the move. |
 | `changed` | boolean | True when the card moved. False when it was already there; nothing starts then. |
 
-- The step fails with `SND-BOARD-003` when the card is hands-off or removed. It fails with `SND-CLI-003` when the board has no such column.
+- The step fails with `SND-BOARD-003` when the card is hands-off, removed or archived. It fails with `SND-CLI-003` when the board has no such column.
 - A card that comes back to a column it already entered without a person's move starts nothing there. That stops two workflows from sending a card round for ever.
-- When the start fails after the move, the step fails and the card stays in the new column. Move the card out and back to start it.
+- The step can succeed with no agent started. When the column's skill can't start, for example because the agent is out of usage, the card shows why. A column whose workflow is busy can skip the card too.
+- When Sindri can't read the board after the move, the step fails and the card stays in the new column. A second run of the step then starts nothing. Move the card out and back to start it.
 
 See `board_list_cards` for a schedule that fills a column with this step.
 

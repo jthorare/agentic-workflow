@@ -26,6 +26,6 @@ public interface IBoardWritePort
     /// <summary>Moves a card to another column of its board and starts what leaving and entering the columns starts.</summary>
     /// <param name="move">The card and the column.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>Where the card is now; a card already in the column writes and starts nothing. SND-BOARD-003 for a hands-off or removed card, SND-CLI-003 for a column the board doesn't have, SND-CARD-404 for an unknown card.</returns>
+    /// <returns>Where the card is now; a card already in the column writes and starts nothing. SND-BOARD-003 for a hands-off, removed or archived card, SND-CLI-003 for a column the board doesn't have, SND-CARD-404 for an unknown card.</returns>
     public ValueTask<Result<BoardCardMovedResult>> MoveCard(BoardCardToMove move, CancellationToken cancellationToken);
 }
