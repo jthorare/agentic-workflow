@@ -31,6 +31,7 @@ public sealed class IdleReadsTests
         await home.OpenComputers.Run();
 
         _ = Assert.IsType<ComputersViewModel>(_rig.App.Screen);
+        await PassTheWait();
         Assert.Equal(0, (await AMinute()).All);
 
         await _rig.Tap();
@@ -47,6 +48,7 @@ public sealed class IdleReadsTests
         Assert.Equal(0, (await AMinute()).All);
         await _rig.App.Return();
         await home.OpenComputers.Run();
+        await PassTheWait();
         await _rig.App.Leave();
 
         await _rig.App.Return();
@@ -66,6 +68,13 @@ public sealed class IdleReadsTests
         await _rig.Until(() => home.IsLive);
         home.Tab = "Wall";
         return home;
+    }
+
+    // A page over the tabs has to stay for a while before their reads stop.
+    private async Task PassTheWait()
+    {
+        _rig.Clock.Advance(TimeSpan.FromSeconds(31));
+        await Turn();
     }
 
     // What was asked in sixty seconds, after what was already on its way ended.
