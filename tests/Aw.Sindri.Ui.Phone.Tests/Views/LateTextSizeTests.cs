@@ -26,45 +26,76 @@ public sealed class LateTextSizeTests
     // What may differ, and why. The element is the name a failure prints.
     private static readonly (string Fixture, string Element, string Reason)[] _allowed = [];
 
-    public static MatrixTheoryData<string, bool> Pages => new(PhoneFixtures.Names, [false, true]);
+    public static TheoryData<string> Pages => [.. PhoneFixtures.Names];
 
-    // Two windows and four layouts for each case. A window is not shared between fixtures: a page must be new at the normal size.
+    // why: two windows for each fixture, each folded open in place as the phone does it. A window is not shared between
+    // fixtures: a page must be new at the normal size. LargestTextSweepTests covers a page that is new on the open phone.
     [Theory]
     [MemberData(nameof(Pages))]
-    public Task A_page_that_is_open_follows_the_text_size_like_a_new_one(string fixture, bool open) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(LateTextSizeTests).Assembly).Dispatch(
+    public Task A_page_that_is_open_follows_the_text_size_like_a_new_one(string fixture) => OnUi(() =>
+    {
+        var found = new List<string>();
+        var (closed, open) = Changed(fixture, found);
+        var (newClosed, newOpen) = OpenedLarge(fixture, found);
+        foreach (var (pose, live, fresh) in new[] { ("closed", closed, newClosed), ("open", open, newOpen) })
+        {
+            found.AddRange(Differences(fixture, $"{pose}, opened at the largest text", fresh, "changed to it while open", live.Large));
+            found.AddRange(Differences(fixture, $"{pose}, at the normal text", live.Normal, "back from the largest", live.Back));
+        }
+
+        Assert.True(found.Count == 0, string.Create(CultureInfo.InvariantCulture, $"{fixture}:\n{string.Join('\n', found)}"));
+    });
+
+    // the fault that got past the other tests: the title grew above the Wall's row, which kept its own place and its old arrange
+    [Fact]
+    public Task The_Wall_shows_the_whole_word_Type_after_a_change_to_the_largest_text() => OnUi(() =>
+    {
+        var window = Show("8-live-wall");
+        try
+        {
+            PhoneTextScale.Apply(Application.Current!.Resources, Largest);
+            Dispatcher.UIThread.RunJobs();
+
+            var types = window.GetVisualDescendants().OfType<Button>()
+                .Where(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Type", StringComparison.Ordinal))
+                .ToList();
+            Assert.NotEmpty(types);
+            foreach (var type in types)
+            {
+                var word = Assert.Single(type.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible);
+                var needs = TitleText.WidthOf(word.Text!, new Typeface(word.FontFamily, word.FontStyle, word.FontWeight), word.FontSize);
+                Assert.True(word.Bounds.Width >= needs - Within, string.Create(CultureInfo.InvariantCulture, $"'{word.Text}' needs {needs:0.#} wide and has {word.Bounds.Width:0.#}"));
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(LateTextSizeTests).Assembly).Dispatch(
         () =>
         {
-            var resources = Application.Current!.Resources;
-            var found = new List<string>();
+            PhoneTextScale.Apply(Application.Current!.Resources, 1);
             try
             {
-                var (normal, live, back) = Changed(fixture, open, found);
-                var fresh = OpenedLarge(fixture, open, found);
-                found.AddRange(Differences(fixture, "opened at the largest text", fresh, "changed to it while open", live));
-                found.AddRange(Differences(fixture, "opened at the normal text", normal, "back from the largest", back));
-                Assert.True(found.Count == 0, string.Create(CultureInfo.InvariantCulture, $"{fixture}, {(open ? "open" : "closed")}:\n{string.Join('\n', found)}"));
+                body();
             }
             finally
             {
-                PhoneTextScale.Apply(resources, 1);
+                PhoneTextScale.Apply(Application.Current!.Resources, 1);
             }
         },
         TestContext.Current.CancellationToken);
 
-    private static (List<Placed> Normal, List<Placed> Live, List<Placed> Back) Changed(string fixture, bool open, List<string> found)
+    private static (Sizes Closed, Sizes Open) Changed(string fixture, List<string> found)
     {
-        var resources = Application.Current!.Resources;
-        PhoneTextScale.Apply(resources, 1);
-        var window = Show(fixture, open);
+        var window = Show(fixture);
         try
         {
-            var normal = Read(window, "at the normal text", found);
-            PhoneTextScale.Apply(resources, Largest);
-            Dispatcher.UIThread.RunJobs();
-            var live = Read(window, "after the change to the largest text", found);
-            PhoneTextScale.Apply(resources, 1);
-            Dispatcher.UIThread.RunJobs();
-            return (normal, live, Read(window, "back at the normal text", found));
+            var closed = ThereAndBack(window, "closed", found);
+            Unfold(window);
+            return (closed, ThereAndBack(window, "open", found));
         }
         finally
         {
@@ -72,13 +103,27 @@ public sealed class LateTextSizeTests
         }
     }
 
-    private static List<Placed> OpenedLarge(string fixture, bool open, List<string> found)
+    private static Sizes ThereAndBack(Window window, string pose, List<string> found)
+    {
+        var resources = Application.Current!.Resources;
+        var normal = Read(window, $"{pose}, at the normal text", found);
+        PhoneTextScale.Apply(resources, Largest);
+        Dispatcher.UIThread.RunJobs();
+        var large = Read(window, $"{pose}, after the change to the largest text", found);
+        PhoneTextScale.Apply(resources, 1);
+        Dispatcher.UIThread.RunJobs();
+        return new(normal, large, Read(window, $"{pose}, back at the normal text", found));
+    }
+
+    private static (List<Placed> Closed, List<Placed> Open) OpenedLarge(string fixture, List<string> found)
     {
         PhoneTextScale.Apply(Application.Current!.Resources, Largest);
-        var window = Show(fixture, open);
+        var window = Show(fixture);
         try
         {
-            return Read(window, "opened at the largest text", found);
+            var closed = Read(window, "closed, opened at the largest text", found);
+            Unfold(window);
+            return (closed, Read(window, "open, opened at the largest text", found));
         }
         finally
         {
@@ -87,15 +132,21 @@ public sealed class LateTextSizeTests
     }
 
     // why: PhoneView with the fixture in its slot is what the app shows, so a tab's page has its title and the tab bar
-    private static Window Show(string fixture, bool open)
+    private static Window Show(string fixture)
     {
         var view = new PhoneView();
         view.Slot.Content = PhoneFixtures.Make(fixture);
-        var (width, height) = open ? (866.0, 669.0) : (381.0, 678.0);
-        var window = new Window { Width = width, Height = height, Content = view };
+        var window = new Window { Width = 381, Height = 678, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
+    }
+
+    private static void Unfold(Window window)
+    {
+        window.Width = 866;
+        window.Height = 669;
+        Dispatcher.UIThread.RunJobs();
     }
 
     // every visible text, box, button and scrolling part with its place; a word that is cut goes to "found"
@@ -220,4 +271,6 @@ public sealed class LateTextSizeTests
         && Math.Abs(one.Width - other.Width) <= Within && Math.Abs(one.Height - other.Height) <= Within;
 
     private sealed record Placed(string Element, Rect At);
+
+    private sealed record Sizes(List<Placed> Normal, List<Placed> Large, List<Placed> Back);
 }
