@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.CodeIndexReads;
 /// <param name="Truncated">True when a level had more than were returned.</param>
 public sealed record CodeCallsView(AnswerStamp Stamp, SymbolRef Subject, Coverage Coverage, string Note, IReadOnlyList<CodeCallRow> Edges, int UnresolvedCount, bool Truncated)
 {
-    private const string ParserMisses = "coverage partial: JSX tags and calls skipping arguments may be missed";
+    private const string EcmaScriptMisses = "coverage partial: some TypeScript and JavaScript calls are missed, such as JSX tags and generic calls";
 
     /// <summary>The view of a facade answer.</summary>
     /// <param name="answer">The answer.</param>
@@ -33,20 +33,20 @@ public sealed record CodeCallsView(AnswerStamp Stamp, SymbolRef Subject, Coverag
     private static string NoteFor(Coverage coverage, SymbolRef subject, int rows) => (coverage, rows) switch
     {
         (Coverage.Unavailable, _) => "coverage unavailable: the index does not measure this language",
-        (Coverage.Partial, 0) when ReadByParser(subject) => $"none found ({ParserMisses})",
+        (Coverage.Partial, 0) when IsEcmaScript(subject) => $"none found ({EcmaScriptMisses})",
         (Coverage.Partial, 0) => "none found (coverage partial: graphify keeps one call site per caller and callee pair)",
-        (Coverage.Partial, _) when ReadByParser(subject) => ParserMisses,
+        (Coverage.Partial, _) when IsEcmaScript(subject) => EcmaScriptMisses,
         (Coverage.Partial, _) => "coverage partial: rows from graphify may miss other call sites",
         (_, 0) => "none",
         _ => "coverage full",
     };
 
-    // A ref the index's TypeScript parser wrote ('repo:path#name'); a graphify symbol's ref has no '#'.
-    private static bool ReadByParser(SymbolRef subject)
+    // By the file's language alone: the parser and graphify both write 'repo:path#name', so the ref doesn't say who read the symbol.
+    private static bool IsEcmaScript(SymbolRef subject)
     {
         var value = subject.Value;
         var from = value.IndexOf(':', StringComparison.Ordinal) + 1;
-        var hash = value.LastIndexOf('#');
-        return hash > from && LanguageTable.Of(value[from..hash]) is "typescript" or "javascript";
+        var hash = value.IndexOf('#', StringComparison.Ordinal);
+        return LanguageTable.Of(value[from..hash]) is "typescript" or "javascript";
     }
 }
