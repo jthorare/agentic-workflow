@@ -21,4 +21,10 @@ public interface IPhoneStore
     public void ForgetChats(string computer)
     {
     }
+
+    /// <summary>Removes what the card reply boxes of a computer keep: another Sindri answers under its name now.</summary>
+    /// <param name="computer">The computer's id.</param>
+    public void ForgetCards(string computer)
+    {
+    }
 }

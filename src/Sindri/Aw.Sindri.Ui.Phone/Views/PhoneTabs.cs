@@ -1,7 +1,9 @@
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.SessionPage;
 using Aw.Sindri.Ui.Phone.Start;
+using Aw.Sindri.Ui.Phone.Storage;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -40,14 +42,25 @@ internal static class PhoneTabs
     private static PhoneWallViewModel Wall(PhoneTabContext context) => PhoneWallViewModel.For(context, (title, target) =>
         context.Show(new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())));
 
+    // why: the chat's own store, so removing the computer removes these files too. A phone without a folder keeps nothing
+    private static CardChatMemory? CardMemory(PhoneTabContext context, string card) => context.ChatFolder is { } root
+        ? new CardChatMemory(ChatFile.Card(root, context.Computer.Id.Value, card))
+        : null;
+
     // why: a card opens a terminal, and the view models know neither terminals nor views (ARCH-CYCLE-001)
     private static BoardsViewModel Boards(PhoneTabContext context)
     {
         Func<WallTarget, IWallTerminal>? open = null;
+        // why: once for the tab, not once for each of its cards
+        if (context.ChatFolder is { } root)
+        {
+            ChatFile.Sweep(root, context.Clock);
+        }
+
         // why: the session's page holds its terminal too, so only a session without a chat opens the terminal alone
         void Terminal(string title, WallTarget target) => context.Show(target.HasChat
             ? new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())
             : new PhonePage(title, new TerminalSheet(() => (open ??= PhoneTerminal.For(context))(target)), static () => new TerminalSheetView()));
-        return new(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou), context.Clock);
+        return new(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou) { CardMemory = card => CardMemory(context, card) }, context.Clock);
     }
 }

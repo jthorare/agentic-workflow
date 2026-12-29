@@ -187,6 +187,12 @@ internal sealed partial class HomeViewModel : ObservableObject
     {
         Away(away: true);
         Sheet = null;
+
+        // why: a page that is gone must not write what it keeps again
+        foreach (var page in Pages)
+        {
+            (page.Model as IDisposable)?.Dispose();
+        }
     }
 
     /// <summary>The app left the screen, or came back.</summary>

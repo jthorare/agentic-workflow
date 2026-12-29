@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// The Boards tab: one board, one column at a time. What was read stays on the screen while the link is gone. Nothing is kept on disk. A move is sent once per
 /// tap, and the board is read again whatever came back. A card opens as its own page, beside the list on the open phone.
 /// </summary>
-internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
+internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDisposable
 {
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
@@ -22,6 +22,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     private string? _column;
     private int _generation;
     private bool _moving;
+    private bool _gone;
 
     /// <summary>The boards of one computer.</summary>
     /// <param name="api">Sindri on it.</param>
@@ -74,6 +75,17 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _gone = true;
+        ((IPhoneTab)this).Shown(on: false);
+        foreach (var card in _known.Values)
+        {
+            card.Talk?.LetGo();
+        }
+    }
 
     bool IPhoneTab.HoldsText => _known.Values.Any(static c => c.Talk is { Draft.Length: > 0 });
 

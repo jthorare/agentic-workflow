@@ -45,7 +45,7 @@ internal sealed partial class BoardsViewModel
     {
         if (!_known.TryGetValue(facts.Id, out var card))
         {
-            _known[facts.Id] = card = new PhoneBoardCard(facts, facts.Stored is null ? null : new CardTalk(_api, _address, facts.Id, _clock), _taps);
+            _known[facts.Id] = card = new PhoneBoardCard(facts, facts.Stored is null ? null : new CardTalk(_api, _address, facts.Id, _clock, _gone ? null : _doors.CardMemory(facts.Id)), _taps);
         }
 
         return card;

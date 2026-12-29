@@ -85,6 +85,7 @@ internal sealed partial class CardTalk
         finally
         {
             IsSending = false;
+            Store();
         }
     }
 }
