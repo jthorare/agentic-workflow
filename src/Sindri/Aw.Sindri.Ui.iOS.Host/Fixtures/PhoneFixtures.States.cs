@@ -157,13 +157,13 @@ internal static partial class PhoneFixtures
                 return Say(HttpStatusCode.OK, PhoneQuestionFixtures.Many(AsOf));
             }
 
-            if (Case.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal))
-            {
-                return Say(HttpStatusCode.OK, Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal));
-            }
-
-            return Say(path.EndsWith("/reply", StringComparison.Ordinal) ? HttpStatusCode.BadRequest : HttpStatusCode.OK, Answer(path));
+            return Say(path.EndsWith("/reply", StringComparison.Ordinal) ? HttpStatusCode.BadRequest : HttpStatusCode.OK, Now(path));
         }
+
+        // a card that has left is no longer on the board
+        private string Now(string path) => Case.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal)
+            ? Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal)
+            : Answer(path);
 
         private static Task<HttpResponseMessage> Say(HttpStatusCode status, string body) =>
             Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
