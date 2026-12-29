@@ -60,6 +60,10 @@ mac_stub df <<'S'
 echo "Filesystem 1024-blocks Used Available Capacity Mounted"
 echo "/dev/fixture 999999999 1 $(cat "$F/free.kb" 2>/dev/null || echo 104857600) 1% /Volumes/Fixture"
 S
+mac_stub find <<'S'
+case " $* " in *" AppClips "*) [ ! -f "$F/find-fails" ] || exit 1 ;; esac
+exec /usr/bin/find "$@"
+S
 full_conf() { printf 'REPO=acme/app\nAPPLE_TEAM_ID=fixtureteam\nASC_KEY_ID=fixturekey\nASC_ISSUER_ID=fixture-issuer\nBUNDLE_ID=com.example.fixture\nITSAppUsesNonExemptEncryption=false\n' >"$R/release.conf"; chmod 600 "$R/release.conf"; }
 full_conf; echo "** EXPORT SUCCEEDED ** Upload succeeded, team fixtureteam key fixturekey fixture-issuer" >"$F/export.out"
 rel() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release.sh" "$@"; }
@@ -218,7 +222,7 @@ for x in "com.apple.developer.associated-domains yes" "aps-environment developme
 done
 fresh; rights; rel; expect "a file that lacks the listed right stops too" 1 "aps-environment"; none "empty file"
 fresh; echo Gone.entitlements >"$F/prop-CodesignEntitlements"; rel; expect "a file that can't be read stops" 1 "Gone.entitlements"; none "no file"
-fresh; rights aps-environment production; touch "$F/export-drops"; rel; expect "Dropped_right_stops_the_release" 1 "aps-environment" "exported app"; none "dropped right"
+fresh; rights aps-environment production; touch "$F/export-drops"; rel; expect "Dropped_right_stops_the_release" 1 "aps-environment" "exported app" "The app's rights"; none "dropped right"
 check_not "and it is not marked as maybe up" test -e "$R/state/uploading-sha"
 fresh; rights aps-environment production; echo com.apple.developer.extra >"$F/export-adds"; rel; expect "a right the export added stops it" 1 "com.apple.developer.extra"; none "added right"
 fresh; rights aps-environment production; echo 70 >"$F/local-export.exit"; rel; expect "a local export that fails uploads nothing" 1 "local export failed"; none "failed local export"
@@ -229,9 +233,10 @@ for x in application-identifier=OTHER.com.example.fixture application-identifier
   fresh; rights aps-environment production; echo "$x" >"$F/export-adds"; rel; expect "an exported app with $x stops it" 1 "not on the list: ${x%%=*}"; none "$x"
 done
 fresh; rights aps-environment production; touch "$F/codesign-silent"; rel; expect "codesign that prints nothing stops it" 1 "could not be read"; none "silent codesign"
-for x in PlugIns/Share.appex Extensions/Widget.appex PlugIns Watch/Phone.app AppClips/Clip.app; do
-  fresh; echo "$x" >"$F/app-plugin"; rel; expect "an app with an extension ($x) is not published" 1 "extension"; none "$x"
+for x in PlugIns/Share.appex Extensions/Widget.appex PlugIns Watch/Phone.app AppClips/Clip.app Frameworks/Helper.app XPCServices/Help.xpc; do
+  fresh; echo "$x" >"$F/app-plugin"; rel; expect "an app with an extension ($x) is not published" 1 "extension" "take it out of the phone project"; none "$x"
 done
+fresh; touch "$F/find-fails"; rel; expect "an app that cannot be looked through is not published" 1 "could not look through"; none "failed find"; rm "$F/find-fails"
 fresh; : >"$W/$(dirname "$P")/Entitlements.plist"; D2=$(commit "$U/e.cs"); rel; expect "a file every build would sign with still stops it" 1 "Entitlements.plist"; none "Entitlements.plist"
 rm "$W/$(dirname "$P")/Entitlements.plist"; D2=$(commit "$U/e2.cs")
 
