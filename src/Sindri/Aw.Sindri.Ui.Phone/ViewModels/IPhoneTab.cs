@@ -26,6 +26,11 @@ internal interface IPhoneTab : INotifyPropertyChanged
     {
     }
 
+    /// <summary>The page is not the one a person looks at, or the app left: what waits to be told of it is old by the next look.</summary>
+    public void LookedAway()
+    {
+    }
+
     /// <summary>The link went, or the app left: what was read may be old until the next read.</summary>
     public void LinkLost()
     {

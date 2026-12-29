@@ -16,11 +16,13 @@ namespace Aw.Sindri.Ui.Phone.Tests.Chat;
 
 /// <summary>What VoiceOver says when a message of the other side comes while its chat is on the screen.</summary>
 [Trait("Lane", "integration")]
-public sealed class ChatAnnounceTests
+public sealed partial class ChatAnnounceTests
 {
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly List<string> _said = [];
     private readonly List<MateMessageView> _talk = [Mate(1, "Ready.")];
+    private string? _conversation = "a";
+    private string _state = "idle";
 
     [Fact]
     public Task A_new_message_is_said_once_over_ten_reads() => OnUi(() =>
@@ -64,7 +66,7 @@ public sealed class ChatAnnounceTests
     });
 
     [Fact]
-    public Task A_endlessfirst_sentence_is_cut() => OnUi(() =>
+    public Task A_long_first_sentence_is_cut() => OnUi(() =>
     {
         var (window, chat) = Open();
         var endless = string.Concat(Enumerable.Repeat("word ", 100));
@@ -182,7 +184,7 @@ public sealed class ChatAnnounceTests
     private (Window Window, ChatTalk Chat) Open()
     {
         var chat = new ChatTalk(
-            (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", [.. _talk])),
+            (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView(_conversation, _state, _conversation is null ? [] : [.. _talk])),
             static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
             _clock,
             MateChatWords.Subject)
