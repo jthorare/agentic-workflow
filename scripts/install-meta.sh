@@ -152,7 +152,7 @@ else
   export PATH="$HOME/.dotnet:$PATH" DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
   # The SDK global.json pins (rollForward disable): installed into ~/.dotnet with Microsoft's dotnet-install.sh when missing
   sdk="$(jq -r '.sdk.version' "$SCRIPT_DIR/global.json")"
-  if ! dotnet --list-sdks 2>/dev/null | grep -q "^$sdk "; then
+  if ! grep -q "^$sdk " <<< "$(dotnet --list-sdks 2>/dev/null)"; then
     echo "  meta: installing the .NET SDK $sdk into ~/.dotnet (global.json)"
     curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --version "$sdk" --install-dir "$HOME/.dotnet" --no-path \
       || { echo "install-meta: installing the .NET SDK $sdk failed" >&2; exit 1; }

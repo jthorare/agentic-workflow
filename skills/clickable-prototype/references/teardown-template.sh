@@ -34,8 +34,8 @@ fail=0
 
 if [ -d "$wt" ]; then
   wt_real=$(cd "$wt" && pwd -P) || wt_real=$wt
-  if git -C "$main" worktree list --porcelain | grep -Fxq "worktree $wt" ||
-    git -C "$main" worktree list --porcelain | grep -Fxq "worktree $wt_real"; then
+  if grep -Fxq "worktree $wt" <<< "$(git -C "$main" worktree list --porcelain)" ||
+    grep -Fxq "worktree $wt_real" <<< "$(git -C "$main" worktree list --porcelain)"; then
     if git -C "$main" worktree remove --force "$wt"; then
       echo "removed worktree $wt"
     else

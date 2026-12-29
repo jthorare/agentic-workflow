@@ -50,7 +50,7 @@ aw_pack_skills() {
 aw_skill_pack() {
   local p
   for p in $AW_NATIVE_PACKS; do
-    aw_pack_skills "$p" | grep -qx -- "$1" && { echo "$p"; return 0; }
+    grep -qx -- "$1" <<< "$(aw_pack_skills "$p")" && { echo "$p"; return 0; }
   done
   return 1
 }

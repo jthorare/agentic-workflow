@@ -314,7 +314,7 @@ CONF
 # wait_for <seconds> <command...>
 wait_for() { local n=$(($1 * 5)); shift; while [ "$n" -gt 0 ]; do "$@" && return 0; sleep 0.2; n=$((n - 1)); done; return 1; }
 answers() { (exec 3<> "/dev/tcp/127.0.0.1/$1") 2> /dev/null; }
-listening() { "$DIR/bin/sindri" remote status --json 2> /dev/null | grep -Eq '"listening": *true'; }
+listening() { grep -Eq '"listening": *true' <<< "$("$DIR/bin/sindri" remote status --json 2> /dev/null)"; }
 # Starts a program in its own session, so that it outlives this shell, and records it.
 background() { # <role> <log> <command...>
   local role="$1" log="$2"; shift 2

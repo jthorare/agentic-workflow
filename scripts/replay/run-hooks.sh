@@ -300,7 +300,7 @@ for f in "${FIXTURES[@]}"; do
       case "$decision" in allow | advise) status=unsupported ;; *) status=fail reason="unsupported event got $decision" ;; esac
     elif [ "$decision" != "$xd" ]; then status=fail reason="expected $xd, got $decision"
     elif [ -n "$xcode" ] && [ "$code" != "$xcode" ]; then status=fail reason="expected reasonCode $xcode, got ${code:-none}"
-    elif [ -n "$xtext" ] && ! { cat "$e" "$o"; } | grep -qF -- "$xtext"; then status=fail reason="text lacks \"$xtext\""
+    elif [ -n "$xtext" ] && ! grep -qF -- "$xtext" <<< "$(cat "$e" "$o")"; then status=fail reason="text lacks \"$xtext\""
     fi
     case $status in pass) N_PASS=$((N_PASS + 1)) ;; fail) N_FAIL=$((N_FAIL + 1)) ;; notCovered) N_NC=$((N_NC + 1)) ;; unsupported) N_UNS=$((N_UNS + 1)) ;; esac
     N_LINES=$((N_LINES + 1))

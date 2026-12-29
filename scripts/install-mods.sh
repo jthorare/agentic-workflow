@@ -32,7 +32,7 @@ run() {
   if [ "$DRY" = "1" ]; then echo "  [dry-run] $*"; else "$@"; fi
 }
 
-if claude plugin marketplace list --json 2>/dev/null | grep -q "\"name\": *\"$MARKETPLACE\""; then
+if grep -q "\"name\": *\"$MARKETPLACE\"" <<< "$(claude plugin marketplace list --json 2>/dev/null)"; then
   echo "  mods: marketplace $MARKETPLACE already added"
 else
   run claude plugin marketplace add "$ROOT/mods"
@@ -40,7 +40,7 @@ fi
 
 installed="$(claude plugin list --json 2>/dev/null || true)"
 for mod in $MODS; do
-  if printf '%s\n' "$installed" | grep -q "\"id\": *\"$mod@$MARKETPLACE\""; then
+  if grep -q "\"id\": *\"$mod@$MARKETPLACE\"" <<< "$installed"; then
     echo "  mods: $mod already installed"
   else
     run claude plugin install "$mod@$MARKETPLACE" --scope "$SCOPE"

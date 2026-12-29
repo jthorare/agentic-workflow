@@ -319,10 +319,10 @@ recover_inflight() {
       if [ -z "$ts" ] && api user Find conversations.history "channel=$channel" limit=100 include_all_metadata=true; then
         ts="$(jq -r --arg a "$probe_act" '[.messages[]? | select(.metadata.event_payload.act_id == $a) | .ts] | first // empty' "$work/Find.json")"
       fi
-      [ -n "$ts" ] && ! printf '%s\n' ${posted[@]+"${posted[@]}"} | grep -qxF -- "$ts" && posted+=("$ts") ;;
+      [ -n "$ts" ] && ! grep -qxF -- "$ts" <<< "$(printf '%s\n' ${posted[@]+"${posted[@]}"})" && posted+=("$ts") ;;
     Sched|Sched121)
       id="$(jq -r 'select(.ok == true) | .scheduled_message_id // empty' "$work/$inflight.json" 2>/dev/null)"
-      [ -n "$id" ] && ! printf '%s\n' ${sched[@]+"${sched[@]}"} | grep -qxF -- "$id" && sched+=("$id") ;;
+      [ -n "$id" ] && ! grep -qxF -- "$id" <<< "$(printf '%s\n' ${sched[@]+"${sched[@]}"})" && sched+=("$id") ;;
   esac
   inflight=""
 }

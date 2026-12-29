@@ -247,7 +247,7 @@ step1() {
     uid="$(id -u)"
     for label in scorer scorer-audit sindri-observe sindri-index-quick sindri-index sindri-evolve; do
       [ -f "$LA/com.agentic-workflow.$label.plist" ] || continue
-      if launchctl print "gui/$uid/com.agentic-workflow.$label" 2> /dev/null | grep -q 'state = running'; then
+      if grep -q 'state = running' <<< "$(launchctl print "gui/$uid/com.agentic-workflow.$label" 2> /dev/null)"; then
         say "refused: the launchd job com.agentic-workflow.$label is running. Nothing was changed. Re-run ./setup.sh when it has finished"
         exit 1
       fi
@@ -418,8 +418,8 @@ post_link() {
   [ -e "$PROFILE" ] || [ -L "$PROFILE" ] && work=1
   for f in judge scorer sindri; do for d in dist node_modules; do retirable "$ROOT" "$f/$d" && work=1; done; done
   if command -v claude > /dev/null 2>&1; then
-    claude plugin list --json 2> /dev/null | grep -q 'aw-live@agentic-workflow-mods' && work=1
-    claude plugin marketplace list --json 2> /dev/null | grep -q 'agentic-workflow-mods' && work=1
+    grep -q 'aw-live@agentic-workflow-mods' <<< "$(claude plugin list --json 2> /dev/null)" && work=1
+    grep -q 'agentic-workflow-mods' <<< "$(claude plugin marketplace list --json 2> /dev/null)" && work=1
   fi
   if [ "$work" = 0 ] && [ -z "$inc" ]; then return 0; fi
   open_log
@@ -468,11 +468,11 @@ post_link() {
 
   # step 9: the aw-live mod, retired build output
   if command -v claude > /dev/null 2>&1; then
-    if claude plugin list --json 2> /dev/null | grep -q 'aw-live@agentic-workflow-mods'; then
+    if grep -q 'aw-live@agentic-workflow-mods' <<< "$(claude plugin list --json 2> /dev/null)"; then
       say "$(would "uninstall the aw-live plugin")"
       [ "$dry" = 1 ] || { claude plugin uninstall aw-live@agentic-workflow-mods --scope user > /dev/null 2>&1 && L "uninstalled aw-live" || warn "could not uninstall aw-live; run: claude plugin uninstall aw-live@agentic-workflow-mods --scope user"; }
     fi
-    if claude plugin marketplace list --json 2> /dev/null | grep -q 'agentic-workflow-mods'; then
+    if grep -q 'agentic-workflow-mods' <<< "$(claude plugin marketplace list --json 2> /dev/null)"; then
       say "$(would "remove the marketplace agentic-workflow-mods")"
       [ "$dry" = 1 ] || { claude plugin marketplace remove agentic-workflow-mods > /dev/null 2>&1 && L "removed marketplace" || warn "could not remove the marketplace agentic-workflow-mods"; }
     fi
