@@ -72,4 +72,81 @@ allowed "clean dry run" "git clean -n"
 allowed "reset --soft" "git reset --soft HEAD~1"
 allowed "ls" "ls -la"
 
+
+# --- bytes and locales: the hook reads any byte in every locale ---
+# jq 1.7 turns invalid UTF-8 into U+FFFD. Another jq may pass the raw bytes, and then macOS awk stops ("multibyte
+# conversion failure") and macOS grep matches nothing past the bad byte. This stand-in prints the command's bytes as they are.
+mkdir -p "$WORK/shim"
+cat > "$WORK/shim/jq" <<'SH'
+#!/bin/sh
+for a in "$@"; do case "$a" in *tool_input.command*) cat > /dev/null; cat "$RAW_COMMAND"; exit 0 ;; esac; done
+exec "$REAL_JQ" "$@"
+SH
+chmod +x "$WORK/shim/jq"
+REAL_JQ="$(command -v jq)"
+# in_locale <C|en_US.UTF-8|unset> <command> <raw|jq>: sets rc and err.
+in_locale() {
+  local loc=(LC_ALL="$1") path="$PATH" payload
+  [ "$1" != unset ] || loc=(-u LC_ALL -u LC_CTYPE -u LANG)
+  [ "$3" != raw ] || path="$WORK/shim:$PATH"
+  printf '%s' "$2" > "$WORK/raw"
+  payload="$(jq -nc --arg c "$2" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  printf '%s' "$payload" | env "${loc[@]}" PATH="$path" REAL_JQ="$REAL_JQ" RAW_COMMAND="$WORK/raw" "$BASH" "$HOOK" > /dev/null 2> "$WORK/err"
+  rc=$?; err="$(cat "$WORK/err")"
+}
+E=$'\xc3\xa9' I=$'\xc3\xaf' BAD=$'\xe9' HALF=$'\xc3'
+LOCALES=(C unset)
+if locale -a 2>/dev/null | grep -Ei '^en_US\.utf-?8$' >/dev/null; then LOCALES+=(en_US.UTF-8)
+else echo "skip - en_US.UTF-8 is not installed: its rows did not run"; fi
+for loc in "${LOCALES[@]}"; do
+  for via in jq raw; do
+    for cmd in "echo $E $I" "printf 'cmd $E $I\n' > /dev/null" "echo $BAD" "ls x$HALF"; do
+      in_locale "$loc" "$cmd" "$via"
+      check "$loc, $via: allowed: $(printf %q "$cmd")" "$rc" "0"
+    done
+    for cmd in "rm -rf /tmp/$E" "rm -rf /tmp/$BAD" "rm $BAD -rf x" "git push x$BAD --force" "echo $HALF && git reset --hard" "git clean $BAD -f"; do
+      in_locale "$loc" "$cmd" "$via"
+      check "$loc, $via: blocked: $(printf %q "$cmd")" "$rc $(printf '%s' "$err" | LC_ALL=C grep -c '^BLOCKED:')" "2 1"
+    done
+  done
+done
+
+# A space that is not ASCII: \s matched these in a UTF-8 locale, so they still separate words.
+SPACES=($'\xc2\xa0' $'\xe1\x9a\x80' $'\xe2\x80\x80' $'\xe2\x80\x83' $'\xe2\x80\x8a' $'\xe2\x80\xa8' $'\xe2\x80\xaf' $'\xe2\x81\x9f' $'\xe3\x80\x80')
+for loc in "${LOCALES[@]}"; do
+  for s in "${SPACES[@]}"; do
+    for cmd in "git push$s--force" "rm$s-rf x" "git reset$s--hard"; do
+      in_locale "$loc" "$cmd" jq
+      check "$loc: blocked with a wide space: $(printf %q "$cmd")" "$rc $(printf '%s' "$err" | LC_ALL=C grep -c '^BLOCKED:')" "2 1"
+    done
+  done
+done
+
+# `<<<` is a here-string, not a heredoc: the lines after it are commands. A no-break space is part of its word, and reading it
+# as a plain space before the heredoc pass made a heredoc out of it.
+NBSP=$'\xc2\xa0'
+blocked "here-string, then a line with reset --hard" $'cat <<< EOF\nbody\ngit reset --hard'
+blocked "here-string with no space" $'cat <<<EOF\nbody\ngit reset --hard'
+blocked "here-string with a no-break space" "cat <<<${NBSP}EOF"$'\nbody\n'"${NBSP}EOF"$'\ngit reset --hard'
+blocked "heredoc word behind a no-break space" "cat <<${NBSP}EOF"$'\nbody\n'"${NBSP}EOF"$'\ngit reset --hard'
+blocked "sh -c behind a no-break space" "sh${NBSP}-c 'rm -rf x'"
+allowed "tab-stripped heredoc body" $'cat <<-EOF\n\trm -rf x\n\tEOF\nls'
+
+# A long command finishes: the work grows with its length, not with its square. The payload goes through a file because
+# it is too long for an argument. perl's alarm stands in for timeout, which macOS has not.
+# big <label> <command file> <expected rc>
+big() {
+  jq -Rsc '{tool_name:"Bash",tool_input:{command:.}}' "$2" > "$WORK/big.json"
+  perl -e 'alarm shift; exec @ARGV' 30 "$BASH" "$HOOK" < "$WORK/big.json" > /dev/null 2>&1
+  check "$1: exit $3 within 30 s" "$?" "$3"
+}
+# repeat <text> <times>: the text that many times, on one line.
+repeat() { awk -v t="$1" -v n="$2" 'BEGIN { r = ""; while (n > 0) { if (n % 2) r = r t; n = int(n / 2); if (n) t = t t } printf "%s", r }'; }
+{ printf 'echo '; repeat aaaaaaaa 131072; } > "$WORK/one-line"
+big "1 MB word" "$WORK/one-line" 0
+{ repeat 'a;' 524288; printf 'git reset --hard'; } > "$WORK/many"
+big "1 MB of short commands, then reset --hard" "$WORK/many" 2
+{ repeat 'x <<a ' 174762; printf '\nbody\na\nrm -rf x'; } > "$WORK/heredocs"
+big "1 MB of heredoc openers, then rm -rf" "$WORK/heredocs" 2
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1
