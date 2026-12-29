@@ -139,7 +139,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task Same_request_id_with_another_model_is_refused_and_effort_stays_unbuilt()
+    public async Task Same_request_id_with_another_model_is_refused_and_attachments_stay_unbuilt()
     {
         var (w, first, waker, _) = await Owned("claude-code");
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -149,11 +149,11 @@ public sealed partial class CardReplyServiceTests
 
         var repeated = await waker.Handle(Wake(Second, text: "go on") with { Model = "opus", ExpectSeat = 1 }, Token);
         var reused = await waker.Handle(Wake(Second, text: "go on") with { Model = "haiku", ExpectSeat = 1 }, Token);
-        var effort = await waker.Handle(Wake(Third, text: "go on") with { Effort = "high", ExpectSeat = 2 }, Token);
+        var attachments = await waker.Handle(Wake(Third, text: "go on") with { Attachments = ["att-1"] }, Token);
 
         Assert.Equal((firstSwitch.Value.Outcome, firstSwitch.Value.Launch), (repeated.Value.Outcome, repeated.Value.Launch));
         Assert.Equal("SND-WAKE-005", reused.Error.Code);
-        Assert.Equal("SND-WAKE-099", effort.Error.Code);
+        Assert.Equal("SND-WAKE-099", attachments.Error.Code);
     }
 
     [Fact]

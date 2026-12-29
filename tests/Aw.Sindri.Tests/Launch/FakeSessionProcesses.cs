@@ -1,4 +1,5 @@
 using Aw.Sindri.Infrastructure.Launch;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -13,6 +14,10 @@ internal sealed class FakeSessionProcesses(IReadOnlyList<SessionProcess> rows, T
 
     public bool EndsOnSignal { get; set; }
 
+    public int? IgnoresSignal { get; set; }
+
+    public TimeSpan ReadDuration { get; set; }
+
     public Action? OnRead { get; set; }
 
     public IList<(int Pid, int Signal, DateTimeOffset At)> Sent { get; } = [];
@@ -24,14 +29,29 @@ internal sealed class FakeSessionProcesses(IReadOnlyList<SessionProcess> rows, T
 
     public IReadOnlyList<SessionProcess>? Table(CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+
+        if (ReadDuration > TimeSpan.Zero && _clock is FakeTimeProvider fake)
+        {
+            fake.Advance(ReadDuration);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
+        }
+
         OnRead?.Invoke();
         return Rows;
     }
 
     public SessionProcess? One(int pid, CancellationToken cancellationToken) =>
-        Now ?? Rows?.Where(row => row.Pid == pid).Cast<SessionProcess?>().FirstOrDefault();
+        cancellationToken.IsCancellationRequested ? null : Now ?? Rows?.Where(row => row.Pid == pid).Cast<SessionProcess?>().FirstOrDefault();
 
-    public string? CommandLine(int pid, CancellationToken cancellationToken) => Commands.TryGetValue(pid, out var line) ? line : "made-up";
+    public string? CommandLine(int pid, CancellationToken cancellationToken) =>
+        cancellationToken.IsCancellationRequested ? null : Commands.TryGetValue(pid, out var line) ? line : "made-up";
 
     /// <summary>The processes that were started with the launch id asked for.</summary>
     public ISet<int> Started { get; } = new HashSet<int>();
@@ -42,14 +62,19 @@ internal sealed class FakeSessionProcesses(IReadOnlyList<SessionProcess> rows, T
 
     public IReadOnlySet<int>? StartedWith(string name, string value, CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+
         OnEnvironments?.Invoke();
-        return EnvironmentsReadable ? Started.ToHashSet() : null;
+        return EnvironmentsReadable && !cancellationToken.IsCancellationRequested ? Started.ToHashSet() : null;
     }
 
     public void Signal(int pid, int signal)
     {
         Sent.Add((pid, signal, _clock.GetUtcNow()));
-        if (EndsOnSignal)
+        if (EndsOnSignal && signal != IgnoresSignal)
         {
             Rows = [.. (Rows ?? []).Where(row => row.Pid != pid)];
         }

@@ -165,7 +165,7 @@ internal sealed partial class BoardHubViewModel
 
         if (!string.Equals(_drawn, composed.Board.Id, StringComparison.Ordinal))
         {
-            Clear();   // another board: none of the last one's cards and columns stay
+            StartBoard(composed.Board.Id);   // another board: none of the last one's cards and columns stay
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);

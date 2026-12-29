@@ -50,7 +50,7 @@ public sealed class MateSessionTests : IDisposable
         _environment.Set("GH_TOKEN", "ghs_secret");
         _environment.Set("AW_SINDRI_TOKEN", "human-token");
 
-        var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
+        var started = await Starter().Start(4242, resume: null, choice: null, TestContext.Current.CancellationToken);
 
         Assert.False(started.IsError);
         var session = Assert.Single(_host.Started);
@@ -78,7 +78,7 @@ public sealed class MateSessionTests : IDisposable
         var thereAtStart = true;
         _host.Starting = _ => thereAtStart = File.Exists(report);
 
-        _ = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
+        _ = await Starter().Start(4242, resume: null, choice: null, TestContext.Current.CancellationToken);
 
         Assert.False(thereAtStart);
         Assert.Contains("--settings", Assert.Single(_host.Started).Argv, StringComparer.Ordinal);
@@ -89,7 +89,7 @@ public sealed class MateSessionTests : IDisposable
     {
         _ = Directory.CreateDirectory(Path.Combine(_home, "mate", "start-hook"));   // nothing can be written over it
 
-        var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
+        var started = await Starter().Start(4242, resume: null, choice: null, TestContext.Current.CancellationToken);
 
         Assert.Equal(SindriErrors.MateStartFailed.Code, started.Error.Code);
         Assert.DoesNotContain(_home, started.Error.Message, StringComparison.Ordinal);
@@ -112,7 +112,7 @@ public sealed class MateSessionTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_home, "mate", "started"), "", TestContext.Current.CancellationToken);
         _host.FailNextStart(refused);
 
-        var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
+        var started = await Starter().Start(4242, resume: null, choice: null, TestContext.Current.CancellationToken);
 
         Assert.True(started.IsError);
         return File.Exists(Path.Combine(_home, "mate", "started"));
@@ -124,7 +124,7 @@ public sealed class MateSessionTests : IDisposable
         var store = new FakeStandingInstructions();
         _ = await store.Write(board: null, "Answer in one line.", TestContext.Current.CancellationToken);
         var starter = new MateStarter(new MateFolder(new FakeSindriHome(_home)), _launch, new FixedAgentCatalog(_claude), _environment, _host, owner: new MateOwnerChoices(profile: null, store));
-        _ = await starter.Start(4242, resume: null, TestContext.Current.CancellationToken);
+        _ = await starter.Start(4242, resume: null, choice: null, TestContext.Current.CancellationToken);
         var told = Assert.Single(Assert.Single(_host.Started).Argv, a => a.Contains("Orchestrator Mate", StringComparison.Ordinal));
         Assert.EndsWith("Answer in one line.\n", told, StringComparison.Ordinal);
     }
@@ -171,7 +171,7 @@ public sealed class MateSessionTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task The_mcp_config_names_the_forwarder_and_holds_no_secret()
     {
-        _ = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
+        _ = await Starter().Start(4242, resume: null, choice: null, TestContext.Current.CancellationToken);
 
         var config = await File.ReadAllTextAsync(Path.Combine(_home, "mate", "mcp.json"), TestContext.Current.CancellationToken);
         var secret = Current().Secret.Value;
@@ -186,7 +186,7 @@ public sealed class MateSessionTests : IDisposable
     {
         _host.FailNextStart(SindriErrors.LaunchTimedOut.With("tmux is down"));
 
-        var started = await Starter().Start(4242, resume: null, TestContext.Current.CancellationToken);
+        var started = await Starter().Start(4242, resume: null, choice: null, TestContext.Current.CancellationToken);
 
         Assert.Equal("SND-MATE-002", started.Error.Code);
         Assert.Null(_launch.Current);

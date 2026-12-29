@@ -21,6 +21,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     public async ValueTask<Result<Unit>> Pass(CancellationToken cancellationToken)
     {
         var looked = arrival is null ? Unit.Value : await Uncertain(arrival, cancellationToken).ConfigureAwait(false);
+        var switched = ports.Switches is null ? Unit.Value : await ports.Switches.Pass(cancellationToken).ConfigureAwait(false);
         var recorded = await RecordDelivered(cancellationToken).ConfigureAwait(false);
         var waiting = await ports.Wakes.WaitingCards(cancellationToken).ConfigureAwait(false);
         if (waiting.IsError)
@@ -28,7 +29,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return waiting.Error;
         }
 
-        var first = looked.IsError ? looked : recorded;
+        var first = looked.IsError ? looked : switched.IsError ? switched : recorded;
         foreach (var card in waiting.Value)
         {
             var sent = await Deliver(card, held: false, cancellationToken).ConfigureAwait(false);

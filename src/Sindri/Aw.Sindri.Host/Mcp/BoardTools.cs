@@ -77,13 +77,21 @@ internal static partial class BoardTools
     private static Tool CreateTool { get; } = new()
     {
         Name = Create,
-        Description = "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done). Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
+        Description = "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done) or custom column names. Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["name"] = ContextTools.Property("string", "Board name, 1 to 80 characters on one line"),
             ["repo"] = ContextTools.Property("string", "Optional profile repo name or owner/name whose open PRs this board reads"),
             ["projectKey"] = ContextTools.Property("string", "Optional Linear project key ('linear:project/<id>') or attached project id ('prj_...') to pull Linear issues from"),
             ["assignedToMe"] = ContextTools.Property("boolean", "True makes a board of the connected Linear user's open assigned issues across projects; not with projectKey"),
+            ["columns"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["description"] = "Optional column names, left to right (2 to 12, each 1 to 40 characters on one line, none twice)",
+                ["items"] = new JsonObject { ["type"] = "string" },
+                ["minItems"] = 2,
+                ["maxItems"] = 12,
+            },
         }, required: ["name"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = false, OpenWorldHint = false },
     };

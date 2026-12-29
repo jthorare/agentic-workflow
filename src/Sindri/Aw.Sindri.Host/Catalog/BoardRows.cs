@@ -21,7 +21,7 @@ internal static class BoardRows
     [
         new(ActionId.From("CreateBoard"), typeof(CreateBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
-            "POST", "/sindri/boards", ShellRows.Form("sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]"), "ready", SessionOk: true),
+            "POST", "/sindri/boards", ShellRows.Form("sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--columns <names>]"), "ready", SessionOk: true),
         new(ActionId.From("SyncBoardLinear"), typeof(SyncBoardLinearRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/sync-linear", ShellRows.Form("sindri board sync <board> [--json] [--no-start]"), "ready", SessionOk: true),
@@ -73,6 +73,9 @@ internal static class BoardRows
         new(ActionId.From("RestartMate"), typeof(RestartMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/mate/restart", ShellRows.Form("sindri mate restart [--fresh] [--json] [--no-start]"), "ready", SessionOk: true),
+        new(ActionId.From("SwitchMate"), typeof(SwitchMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/mate/switch", ShellRows.Form("sindri mate switch [<agent>] [--model <id>] [--effort <effort>] [--json] [--no-start]"), "pending:L25") { OwnerOnly = true },
         new(ActionId.From("MessageMate"), typeof(MessageMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/mate/messages", ShellRows.Form("sindri mate say <text> [--json]"), "ready"),

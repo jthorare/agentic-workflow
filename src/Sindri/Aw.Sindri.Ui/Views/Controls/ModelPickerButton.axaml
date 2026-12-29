@@ -14,7 +14,7 @@
     </StackPanel>
     <Button.Flyout>
       <Flyout Placement="BottomEdgeAlignedRight">
-        <StackPanel x:Name="PickerBody" Width="300" Spacing="8" Focusable="True" FocusAdorner="{x:Null}" AutomationProperties.Name="Agents">
+        <StackPanel x:Name="PickerBody" Width="300" Spacing="8" Focusable="True" FocusAdorner="{x:Null}" AutomationProperties.Name="{Binding Heading}">
           <StackPanel.Styles>
             <!-- why: the list stands under a plain button, whose rule for its own words would draw a row that is off like the others -->
             <Style Selector="controls|SelectableTile:unavailable TextBlock">
@@ -22,7 +22,7 @@
             </Style>
           </StackPanel.Styles>
           <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
-            <controls:ListPicker x:Name="PickerList" Heading="Agents" CancelText="" SelectedId="{Binding SelectedId}" Groups="{Binding Groups}" Margin="0,0,12,0" />
+            <controls:ListPicker x:Name="PickerList" Heading="{Binding Heading}" CancelText="" SelectedId="{Binding SelectedId}" Groups="{Binding Groups}" Margin="0,0,12,0" />
           </ScrollViewer>
           <TextBlock x:Name="PickerStatus" Classes="caption subtle" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
           <Button x:Name="PickerTryAgain" Classes="plain" HorizontalAlignment="Left" Margin="0" Content="Try again" Click="OnTryAgain" IsVisible="{Binding CanTryAgain}"

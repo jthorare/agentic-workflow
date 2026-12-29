@@ -56,6 +56,7 @@ public static class SindriCoreServiceCollectionExtensions
             .AddSingleton<IProjectorFeed>(static sp => sp.GetRequiredService<ProjectorProgress>())
             .AddProjections()
             .AddSingleton<ILaunchViews, LaunchViews>()
+            .AddSingleton<ILaunchEfforts, LedgerLaunchEfforts>()
             .AddSingleton<LaunchLiveness>()
             .AddSingleton<UsageSamples>()
             .AddScoped<ReportedIdAdmission>()

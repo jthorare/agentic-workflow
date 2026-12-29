@@ -158,4 +158,93 @@ public sealed class ArgvBuilderTests
     [Fact, Trait("Lane", "unit")]
     public void An_attended_model_on_form_none_is_SND_LAUNCH_013() =>
         Assert.Equal("SND-LAUNCH-013", ArgvBuilder.Build(AgentEntries.Aider, LaunchMode.Open, Inputs(Uuid) with { Model = "opus" }).Error.Code);
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("claude-code", LaunchMode.Open, "low")]
+    [InlineData("claude-code", LaunchMode.Resume, "medium")]
+    [InlineData("claude-code", LaunchMode.Open, "high")]
+    [InlineData("claude-code", LaunchMode.Open, "xhigh")]
+    [InlineData("claude-code", LaunchMode.Open, "max")]
+    public void An_attended_claude_launch_with_an_effort_adds_the_effort_flag(string agent, LaunchMode mode, string effort)
+    {
+        var entry = AgentEntries.ClaudeCode;
+        var without = ArgvBuilder.Build(entry, mode, Inputs(Uuid)).Value;
+
+        var with = ArgvBuilder.Build(entry, mode, Inputs(Uuid) with { Effort = effort }).Value;
+
+        Assert.Equal("claude-code", agent);
+        Assert.Equal([.. without.SkipLast(1), "--effort", effort, without[^1]], with, StringComparer.Ordinal);
+        Assert.DoesNotContain("--effort", without, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(LaunchMode.Open, "low")]
+    [InlineData(LaunchMode.Resume, "high")]
+    [InlineData(LaunchMode.Open, "xhigh")]
+    public void An_attended_codex_launch_with_an_effort_uses_config_override_and_never_the_effort_flag(LaunchMode mode, string effort)
+    {
+        var without = ArgvBuilder.Build(AgentEntries.Codex, mode, Inputs(Uuid)).Value;
+
+        var with = ArgvBuilder.Build(AgentEntries.Codex, mode, Inputs(Uuid) with { Effort = effort }).Value;
+
+        Assert.Equal([.. without.SkipLast(1), "-c", $"model_reasoning_effort=\"{effort}\"", without[^1]], with, StringComparer.Ordinal);
+        Assert.DoesNotContain("--effort", with, StringComparer.Ordinal);
+        Assert.DoesNotContain("-c", without, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(LaunchMode.Open, "--prompt-interactive", "none")]
+    [InlineData(LaunchMode.Resume, "--conversation", "max")]
+    public void An_attended_antigravity_launch_puts_the_effort_before_the_prompt_or_conversation(LaunchMode mode, string followingFlag, string effort)
+    {
+        var entry = AgentEntries.Antigravity with
+        {
+            Open = ["{bin}", "--prompt-interactive", "{seed}"],
+            Resume = ["{bin}", "--conversation", "{sessionId}"],
+            SessionIdMode = SessionIdMode.Reported,
+            SessionIdPattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        };
+        var without = ArgvBuilder.Build(entry, mode, Inputs(Uuid)).Value;
+
+        var with = ArgvBuilder.Build(entry, mode, Inputs(Uuid) with { Model = "gemini-pro", Effort = effort }).Value;
+
+        Assert.Equal("agy", with[0]);
+        var effortAt = with.ToList().IndexOf("--effort");
+        var followAt = with.ToList().IndexOf(followingFlag);
+        Assert.True(effortAt > 0 && effortAt + 1 < followAt, string.Join(' ', with));
+        Assert.Equal(effort, with[effortAt + 1]);
+        Assert.DoesNotContain("--effort", without, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("cursor")]
+    [InlineData("aider")]
+    public void An_attended_effort_on_cursor_or_none_is_SND_LAUNCH_013(string agent)
+    {
+        var entry = agent == "cursor" ? AgentEntries.Cursor : AgentEntries.Aider;
+
+        Assert.Equal("SND-LAUNCH-013", ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(Uuid) with { Effort = "high" }).Error.Code);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("claude-code", "")]
+    [InlineData("claude-code", "-high")]
+    [InlineData("claude-code", "none")]
+    [InlineData("claude-code", "turbo")]
+    [InlineData("antigravity", "-low")]
+    [InlineData("antigravity", "turbo")]
+    [InlineData("codex", "")]
+    [InlineData("codex", "--effort")]
+    [InlineData("codex", "high\"")]
+    public void An_attended_effort_that_is_invalid_starts_with_a_dash_or_is_unlisted_is_refused(string agent, string effort)
+    {
+        var entry = agent switch
+        {
+            "claude-code" => AgentEntries.ClaudeCode,
+            "antigravity" => AgentEntries.Antigravity,
+            _ => AgentEntries.Codex,
+        };
+
+        Assert.Equal("SND-REQ-001", ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(Uuid) with { Effort = effort }).Error.Code);
+    }
 }

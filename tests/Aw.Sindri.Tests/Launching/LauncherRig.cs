@@ -96,7 +96,7 @@ internal sealed class LauncherRig
     {
         get
         {
-            var plans = new LaunchPlans(H.Views, Slice.Profiles, Spend, new LaunchViews(H.Views), new LaunchTakeovers(H.Views, new LedgerGraphLaunchRuns(Slice.Store, Slice.Events), Slice.Profiles, Folders), Steps);
+            var plans = new LaunchPlans(H.Views, Slice.Profiles, Spend, new LaunchViews(H.Views), new LaunchTakeovers(H.Views, new LedgerGraphLaunchRuns(Slice.Store, Slice.Events), Slice.Profiles, Folders), Steps, new LedgerLaunchEfforts(Slice.Store, Slice.Events));
             return new ProcessLaunch(
                 Outcomes, new TakeoverWait(Status, Slice.Store, Timings), Port,
                 new AttachFlow(new LaunchViews(H.Views), Viewer, Outcomes, Work, Timings), plans, Work, Timings);

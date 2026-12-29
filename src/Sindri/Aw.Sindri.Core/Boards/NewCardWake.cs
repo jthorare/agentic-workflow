@@ -23,6 +23,9 @@ public sealed record NewCardWake(BoardCardId Card, string Request, string Hash, 
     /// <summary>The model a person chose with this message (issue 5696), or null. Not stored.</summary>
     public string? Model { get; init; }
 
+    /// <summary>The effort a person chose with this message (issue 5696), or null. Not stored.</summary>
+    public string? Effort { get; init; }
+
     /// <summary>The repo a person named for a card that has none, for its first agent. Not stored.</summary>
     public string? Repo { get; init; }
 

@@ -8,6 +8,7 @@ namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
 /// The Centralized Mate's routes (Boards PR 8): GET /sindri/mate says whether its session runs (the session name, the forwarder's port, the tmux socket and the attach command), and POST /sindri/mate/restart[?fresh=true] starts it or replaces the one that runs, on its last conversation unless 'fresh' asks for a new one.
+/// POST /sindri/mate/switch lets another agent or model go on as the Mate (issue 5696); its service refuses everyone but the owner.
 /// GET and POST /sindri/mate/messages are the owner's chat with it (issue 5668): both services refuse every agent session.
 /// The Mate's own MCP route (/sindri/mate/mcp) is not here: only the forwarder, with the launch secret, reaches it.
 /// </summary>
@@ -60,6 +61,9 @@ internal static class MateEndpoints
         // 'fresh=true' begins a new conversation; without it the Mate resumes its last one when it can (issue 5966)
         _ = group.MapPost("/mate/restart", static async (bool? onlyIfStopped, bool? fresh, IService<RestartMateRequest, MateStatus> service, CancellationToken ct) =>
             (await service.Handle(new RestartMateRequest(OnlyIfStopped: onlyIfStopped ?? false, Fresh: fresh ?? false), ct).ConfigureAwait(false)).ToHttpResult());
+        // another agent or model goes on as the Mate, at the end of the running answer (issue 5696)
+        _ = group.MapPost("/mate/switch", static async (SwitchMateRequest body, IService<SwitchMateRequest, MateStatus> service, CancellationToken ct) =>
+            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/mate/messages", static async (MessageMateBody body, IService<MessageMateRequest, MessageMateResponse> service, CancellationToken ct) =>
             (await service.Handle(new MessageMateRequest(body.Id, body.Text, body.Conversation), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/mate/asks", static async Task<IResult> (AskMateBody body, string? fence, IService<AskMateRequest, MateAskView> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -17,7 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Whether a card gets an agent of its own now (issue 6086). The launch's id comes from the card and a count, so a second press finds the first one.
 /// A start that failed, and an agent of the card's own that ended and whose conversation can't go on, make the next count.
 /// </summary>
-internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, EventFactory events, CardAgentProof proof)
+internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledger, EventFactory events, CardAgentProof proof)
 {
     /// <summary>The agent the card gets now, or the one that starts; null when the card has one, or had one that another part of the wake brings back.</summary>
     /// <param name="card">The card.</param>
@@ -120,53 +119,6 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
     // why: an agent of another kind never takes the place of an ended one by itself; a start that failed had no conversation to lose
     private static bool OfAnother(BoardCardDetail card, LaunchRow? previous, string? chosen) =>
         chosen is null && previous is { State: not LaunchState.Failed } && !string.Equals(previous.Target.Value, CardAgents.Of(card.Card), StringComparison.Ordinal);
-
-    /// <summary>Refuses a chosen agent or model where an agent or conversation of another kind holds the card.</summary>
-    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, string? agent, string? model, CancellationToken cancellationToken)
-    {
-        var found = await Look(card, lost: false, cancellationToken, chosen: agent).ConfigureAwait(false);
-        if (found.IsError || found.Value is { Asked: false })
-        {
-            return found.IsError ? found.Error : Unit.Value;
-        }
-
-        var holder = await Holder(card, found.Value, cancellationToken).ConfigureAwait(false);
-        if (holder.IsError)
-        {
-            return holder.Error;
-        }
-
-        return SameHolder(holder.Value, agent, model)
-            ? Unit.Value
-            : SindriErrors.WakeNotBuilt.With($"The card already has an agent or a conversation that differs from {ChosenLabel(card, holder.Value.Agent, agent, model)}, and only the card's own agent can be switched here; nothing was sent or started (fix: for a workflow step use sindri wf switch <run> <node>, for another session put the work on a new card)");
-    }
-
-    private static string ChosenLabel(BoardCardDetail card, string? holder, string? agent, string? model) =>
-        model is null ? CardAgents.Name(agent ?? holder ?? CardAgents.Of(card.Card)) : $"{CardAgents.Name(agent ?? holder ?? CardAgents.Of(card.Card))} ({model})";
-
-    private static bool SameHolder((string? Agent, string? Model) holder, string? agent, string? model) =>
-        (agent is null || string.Equals(holder.Agent, agent, StringComparison.Ordinal))
-        && (model is null || string.Equals(holder.Model, model, StringComparison.Ordinal));
-
-    // the kind and model of the start that is asked for, else of the card's newest launch
-    private async ValueTask<Result<(string? Agent, string? Model)>> Holder(BoardCardDetail card, FirstStart? asked, CancellationToken cancellationToken)
-    {
-        if (asked is not null)
-        {
-            var found = await ledger.ByKey(Key(asked.Launch), cancellationToken).ConfigureAwait(false);
-            if (found.IsError || found.Value is null)
-            {
-                return found.IsError ? found.Error : Results.Success<(string?, string?)>((null, null));
-            }
-
-            var payload = events.Payload<ItemOpenRequested>(found.Value);
-            return payload.IsError ? payload.Error : (payload.Value.Target.Value, payload.Value.Model);
-        }
-
-        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        var newest = listed.IsSuccess ? CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).MaxBy(static l => l.Sequence) : null;
-        return listed.IsError ? listed.Error : (newest?.Target.Value, newest?.Model);
-    }
 
     // the launch that a worktree 'sindri-open-<launch>' was made for
     private static LaunchId? OpenedIn(LaunchRow? row)

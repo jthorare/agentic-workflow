@@ -15,7 +15,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal, for 'ask' and 'answer'; the default asks the console.</param>
 internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning, Func<bool>? stdoutIsTerminal = null)
 {
-    private const string Usage = "mate status [--json] [--no-start] | mate restart [--fresh] [--json] [--no-start] | " + MateSayVerb.Usage + " | " + MateAskVerb.AskUsage + " | " + MateAskVerb.AnswerUsage + " | " + MateWatchVerb.Usage;
+    private const string Usage = "mate status [--json] [--no-start] | mate restart [--fresh] [--json] [--no-start] | " + MateSwitchVerb.Usage + " | " + MateSayVerb.Usage + " | " + MateAskVerb.AskUsage + " | " + MateAskVerb.AnswerUsage + " | " + MateWatchVerb.Usage;
 
     internal Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -23,6 +23,7 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
         return args switch
         {
             ["watch", .. var watch] => new MateWatchVerb(client, output, ensureRunning).Run(watch, ct),
+            ["switch", .. var chosen] => new MateSwitchVerb(client, output, ensureRunning).Run(chosen, ct),
             ["say", .. var say] => new MateSayVerb(client, output, ensureRunning).Run(say, ct),
             ["ask", .. var ask] => new MateAskVerb(client, output, ensureRunning, stdoutIsTerminal).Ask(ask, ct),
             ["answer", .. var answered] => new MateAskVerb(client, output, ensureRunning, stdoutIsTerminal).Answer(answered, ct),
@@ -67,7 +68,7 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
         return rest.All(a => known.Contains(a, StringComparer.Ordinal)) ? (restart, rest.Contains("--json"), rest.Contains("--no-start"), rest.Contains("--fresh")) : null;
     }
 
-    private static string Line(MateStatus status) => (status.Attach, string.Equals(status.State, "stopped", StringComparison.Ordinal)) switch
+    internal static string Line(MateStatus status) => (status.Attach, string.Equals(status.State, "stopped", StringComparison.Ordinal)) switch
     {
         ({ } attach, false) => $"mate {status.State} (session {status.Session}; attach: {attach})" + (status.Note is { } note ? "\n" + note : string.Empty),
         ({ } attach, true) => $"mate stopped (its agent ended; last output: {attach}; start it with: sindri mate restart)",

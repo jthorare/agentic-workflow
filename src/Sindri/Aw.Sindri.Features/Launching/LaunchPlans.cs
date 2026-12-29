@@ -17,7 +17,8 @@ namespace Aw.Sindri.Features.Launching;
 /// <param name="launches">The 'launches' view, for the session a resume addresses.</param>
 /// <param name="takeovers">Where an open works that takes over from an earlier agent of its card.</param>
 /// <param name="steps">Rebuilds a step's launch; with none, a step's agent is not resumed.</param>
-internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, ILaunchSpend spend, ILaunchViews launches, ILaunchTakeovers takeovers, IStepResumes? steps = null)
+/// <param name="efforts">Reads a launch's recorded effort from the ledger, so a resume keeps it.</param>
+internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, ILaunchSpend spend, ILaunchViews launches, ILaunchTakeovers takeovers, IStepResumes? steps = null, ILaunchEfforts? efforts = null)
 {
     private static string? RepoPath(RepoName? repo, IReadOnlyList<RepoEntry>? repos) =>
         repo is { } named ? repos?.FirstOrDefault(r => string.Equals(r.Name, named.Value, StringComparison.Ordinal))?.Path : null;
@@ -60,10 +61,19 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
         }
 
         var path = PathOf(ended, item.Value, approved.Value?.Profile.Repos);
-        return path is null
-            ? SindriErrors.LaunchRepoMissing.With($"{request.Item.Value} has no repo with a path in the profile (fix: add the repo to repos)")
-            : AsOpened(request, ended, path);
+        if (path is null)
+        {
+            return SindriErrors.LaunchRepoMissing.With($"{request.Item.Value} has no repo with a path in the profile (fix: add the repo to repos)");
+        }
+
+        var endedEffort = await EndedEffort(request, ended, cancellationToken).ConfigureAwait(false);
+        return endedEffort.IsError ? endedEffort.Error : AsOpened(request, ended, path, endedEffort.Value);
     }
+
+    private ValueTask<Result<string?>> EndedEffort(Core.Events.ItemOpenRequested request, LaunchRow? ended, CancellationToken cancellationToken) =>
+        ended is null || request.Effort is not null || efforts is null
+            ? ValueTask.FromResult(Results.Success<string?>(value: null))
+            : efforts.Of(ended.Id, cancellationToken);
 
     // the ended launch a resume goes on with and, when that conversation is a step's, the launch for it
     private async ValueTask<(LaunchRow? Ended, Result<LaunchRequest>? AsStep)> Earlier(Core.Events.ItemOpenRequested request, CancellationToken cancellationToken)
@@ -104,14 +114,14 @@ internal sealed class LaunchPlans(IViewReader reader, IApprovedProfile profile, 
             : Opened(request, place.Value.RepoPath, place.Value.Folder, session: null);
     }
 
-    private static Result<LaunchRequest> AsOpened(Core.Events.ItemOpenRequested request, LaunchRow? ended, string path)
+    private static Result<LaunchRequest> AsOpened(Core.Events.ItemOpenRequested request, LaunchRow? ended, string path, string? endedEffort)
     {
         var resume = ResumeFor(request, ended, path);
-        return resume.IsError ? resume.Error : Opened(request, path, resume.Value.Folder, resume.Value.Session, request.Model ?? ended?.Model);
+        return resume.IsError ? resume.Error : Opened(request, path, resume.Value.Folder, resume.Value.Session, (request.Model ?? ended?.Model, request.Effort ?? endedEffort));
     }
 
-    private static LaunchRequest Opened(Core.Events.ItemOpenRequested request, string path, string? folder, SessionId? session, string? model = null) =>
-        new(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, folder, Step: null, Run: null, session) { Opening = Opening(request), CardFile = request.CardFile, ColumnBrief = request.ColumnBrief, Instructions = Instructions(request), NoViewer = request.NoViewer, Model = model ?? request.Model };
+    private static LaunchRequest Opened(Core.Events.ItemOpenRequested request, string path, string? folder, SessionId? session, (string? Model, string? Effort) pick = default) =>
+        new(request.Launch, request.Item, request.Target, request.Mode, Attended: true, path, Instance: null, folder, Step: null, Run: null, session) { Opening = Opening(request), CardFile = request.CardFile, ColumnBrief = request.ColumnBrief, Instructions = Instructions(request), NoViewer = request.NoViewer, Model = pick.Model ?? request.Model, Effort = pick.Effort ?? request.Effort };
 
     private static string? Instructions(Core.Events.ItemOpenRequested request) => request.CardFile is null ? null : request.Brief;
 
