@@ -31,7 +31,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private (int Cols, int Rows) _fitted;
     private readonly ITerminalConnector _connector;
     private readonly Func<Uri> _address;
-    private readonly WallTarget _target;
+    private WallTarget _target;
     private readonly ScrollViewer _scroll;
     private TerminalGrid? _grid;
     private bool _followPosted;
@@ -140,14 +140,21 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         (_retry.IsVisible, _type.IsVisible, _fit.IsVisible, _pane.Dimmed) = (false, true, _resizable, true);
         Off();
         Say("Connecting…");
+        _over = false;
         using var stream = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
         _hangUp = stream.Cancel;
         try
         {
             // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
-            TerminalOpen Open() => new(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
+            var asked = _target;
+            TerminalOpen Open()
+            {
+                asked = _target;
+                return new(_address(), asked.Provider, asked.Id, Cols: 200, Rows: 200);
+            }
+
             var end = await LiveStream.Run(_connector, Open, new LiveEvents(Draw, Live, Stale, Waiting, _clock), drawnBefore: _grid is not null, stream.Token).ConfigureAwait(true);
-            Ended(end.Words(), retry: end != LiveEnd.AccessEnded);
+            Over(end, asked);
         }
         catch (OperationCanceledException)
         {
@@ -162,6 +169,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private void Ended(string words, bool retry)
     {
         _hangUp = static () => { };   // the stream's source is disposed when the stream returns
+        _over = true;
         Off();
         _retry.IsVisible = retry;
         _type.IsVisible = _fit.IsVisible = false;   // neither can do anything now

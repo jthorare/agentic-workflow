@@ -71,6 +71,13 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
         }
     }
 
+    /// <summary>Sets what says that the session's own id is still looked for.</summary>
+    internal Func<bool> Seeks
+    {
+        private get;
+        init;
+    } = static () => false;
+
     /// <summary>Gets the chat.</summary>
     public ChatTalk Chat { get; }
 
@@ -172,6 +179,10 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
 
     private bool HasTalk => _keepsTalk && _closed is null && (Chat.HasChat || Chat.Lines.Count > 0 || Chat.Draft.Length > 0);
 
+    /// <summary>The session has another id now.</summary>
+    /// <param name="target">The session.</param>
+    internal void Retarget(WallTarget target) => _terminal?.Retarget(target);
+
     /// <inheritdoc />
     public void Shown(bool on)
     {
@@ -235,7 +246,8 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     {
         Chat.CanType = Takes;
         // why: a chat that isn't there yet is still asked for, behind the terminal
-        Chat.Shown(_on && _keepsTalk && (ShowsChat || !HasTalk));
+        // why: the own id is found by the chat's reads, also while the terminal covers a chat with typed text
+        Chat.Shown(_on && _keepsTalk && (ShowsChat || !HasTalk || Seeks()));
         Stream();
         Retell();
     }

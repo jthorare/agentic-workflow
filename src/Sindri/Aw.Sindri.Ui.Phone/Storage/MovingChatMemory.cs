@@ -6,19 +6,31 @@ namespace Aw.Sindri.Ui.Phone.Storage;
 /// <param name="first">Where it is kept at first.</param>
 internal sealed class MovingChatMemory(IChatMemory first) : IChatMemory
 {
-    /// <inheritdoc />
-    public KeptChat? Load() => first.Load();
+    private IChatMemory _place = first;
+    private KeptChat? _kept;
 
     /// <inheritdoc />
-    public void Save(KeptChat chat) => first.Save(chat);
+    public KeptChat? Load() => _kept = _place.Load();
 
     /// <inheritdoc />
-    public void SaveSoon(KeptChat chat) => first.SaveSoon(chat);
+    public void Save(KeptChat chat) => _place.Save(_kept = chat);
 
     /// <inheritdoc />
-    public void Flush() => first.Flush();
+    public void SaveSoon(KeptChat chat) => _place.SaveSoon(_kept = chat);
+
+    /// <inheritdoc />
+    public void Flush() => _place.Flush();
 
     /// <summary>Keeps the chat at its new place from here on, with what is kept now.</summary>
     /// <param name="next">The new place.</param>
-    internal void Move(IChatMemory next) => throw new NotSupportedException();
+    internal void Move(IChatMemory next)
+    {
+        _place.Flush();
+        _place = next;
+        // why: an empty one would take away what a person typed there before
+        if (_kept is { } kept && (kept.Draft.Length > 0 || kept.Messages.Count > 0))
+        {
+            next.Save(kept);
+        }
+    }
 }

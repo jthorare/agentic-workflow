@@ -44,7 +44,7 @@ internal sealed partial class PhoneWallViewModel
                 continue;
             }
 
-            var target = new WallTarget(wanted[i].Provider, wanted[i].Id);
+            var target = new WallTarget(wanted[i].Provider, wanted[i].Id) { Proof = SameAgent.Of(wanted[i]) };
             var terminal = _open(target);
             _terminals.Insert(i, (wanted[i].Ref, terminal));
             Panes.Insert(i, PaneOf(terminal, target));

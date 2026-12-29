@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
@@ -15,4 +16,10 @@ internal interface IWallTerminal : IDisposable
     /// <summary>Takes the key row out of the view, for a screen with one row for several terminals.</summary>
     /// <returns>The row, or null for a terminal without one.</returns>
     public Control? TakeKeys() => null;
+
+    /// <summary>The same session has another id now: the picture stays, and the next dial asks for it by that one.</summary>
+    /// <param name="target">The session.</param>
+    public void Retarget(WallTarget target)
+    {
+    }
 }
