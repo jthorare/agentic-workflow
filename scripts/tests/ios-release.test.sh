@@ -221,11 +221,12 @@ fresh; rights aps-environment production; echo com.apple.developer.extra >"$F/ex
 fresh; rights aps-environment production; echo 70 >"$F/local-export.exit"; rel; expect "a local export that fails uploads nothing" 1 "local export failed"; none "failed local export"
 fresh; rights aps-environment production; echo 1 >"$F/msbuild.exit"; rel; expect "a project that can't be asked for its rights stops" 1 "could not read the app's entitlements"; none "failed msbuild"
 check_not "nothing is built (failed msbuild)" grep -q "^build " "$MAC/calls/dotnet"
+check "the log holds the error msbuild printed to stdout" grep -qs "error MSB4019" "$R"/logs/*/entitlements.log
 for x in application-identifier=OTHER.com.example.fixture application-identifier=fixtureteam.x com.apple.developer.team-identifier=OTHER get-task-allow; do
   fresh; rights aps-environment production; echo "$x" >"$F/export-adds"; rel; expect "an exported app with $x stops it" 1 "not on the list: ${x%%=*}"; none "$x"
 done
 fresh; rights aps-environment production; touch "$F/codesign-silent"; rel; expect "codesign that prints nothing stops it" 1 "could not be read"; none "silent codesign"
-for x in PlugIns/Share.appex Extensions/Widget.appex PlugIns; do
+for x in PlugIns/Share.appex Extensions/Widget.appex PlugIns Watch/Phone.app AppClips/Clip.app; do
   fresh; echo "$x" >"$F/app-plugin"; rel; expect "an app with an extension ($x) is not published" 1 "extension"; none "$x"
 done
 fresh; : >"$W/$(dirname "$P")/Entitlements.plist"; D2=$(commit "$U/e.cs"); rel; expect "a file every build would sign with still stops it" 1 "Entitlements.plist"; none "Entitlements.plist"
