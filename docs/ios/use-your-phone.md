@@ -164,7 +164,7 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 | **May have arrived. Look in the terminal.** | Read the terminal before you send again. |
 | **May not have arrived. Look in the terminal.** | Read the Mate's terminal before you send again. |
 | **Commands that start with / or ! only work in the terminal.** | Type the command in the terminal. |
-| **Couldn't load older messages. Scroll up to try again.** | Scroll up again. |
+| **Couldn't load older messages. Try again** | Tap it. |
 | **Can't reach Studio Mac. Tap it to try again.** | Tap the computer in the list. |
 | **A question waits on Studio Mac. Opening it drops the text you haven't sent on** another computer. | Send your text first. Then tap the computer. |
 | **That notification is from Studio Mac. It wasn't opened because this page is open.** | Finish the page. Then tap **Needs You**. |
@@ -172,7 +172,7 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 | **It may still be starting.** | Wait. Then tap **Check again**. |
 | **The computer couldn't start it. Check tmux and the repo there, then try again.** | Check both on the computer. |
 | **Sindri on the computer doesn't let this phone start agents.** | Update Sindri on the computer. |
-| **Sindri can't see which agents are stopped on this computer** | Read the line under it. Just after Sindri starts, wait. If it says that Sindri doesn't send this, update Sindri. If the read failed, run `aw-meta status` on the computer. |
+| **Sindri can't see which lanes are stopped on this computer** | Read the line under it. Just after Sindri starts, wait. If it says that Sindri doesn't send this, update Sindri. If the read failed, run `aw-meta status` on the computer. |
 
 ## What the phone can't do
 
