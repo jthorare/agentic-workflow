@@ -16,7 +16,7 @@ public sealed class AgentInputBoxTests
     [Theory]
     [InlineData("─── ↑ 3 more ────────────────────────", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
     [InlineData("─── ↑ 12 more ───   ", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
-    [InlineData("─ ↑ 1 more ─", "merge main, strict build and your own classes, push once and\nsend me the head.")]
+    [InlineData("─ ↑ 1 more ─", "sses, push once and\nsend me the head.")]
     [InlineData("─── ↑ 4 more", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
     public void A_scrolled_box_without_a_prompt_mark_holds_the_end_of_a_long_message(string topRule, string body)
     {
@@ -35,6 +35,14 @@ public sealed class AgentInputBoxTests
         var screen = "Done.\n─── ↑ 3 more ────────────────────────\n" + body + "\n" + BottomRule;
 
         Assert.False(AgentInputBox.Holds(screen, LongMessage));
+    }
+
+    [Fact]
+    public void A_scrolled_box_does_not_match_a_blank_line()
+    {
+        const string screen = "Done.\n─── ↑ 3 more ────────────────────────\n  merge main, strict build and your own classes, push once and\n  send me the head.\n" + BottomRule;
+
+        Assert.False(AgentInputBox.Holds(screen, "   "));
     }
 
     [Theory]
