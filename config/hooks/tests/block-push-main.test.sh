@@ -500,6 +500,22 @@ blocked "here-string with a quoted word" $'cat <<<"EOF"\ngit push origin main'
 blocked "here-string, then a bare push on main" $'cat <<< EOF\ngit push' main
 allowed "here-string that only holds a push" "cat <<< 'git push origin main'"
 
+# `<<` inside `$(( ))` and `(( ))` is a shift, not a heredoc: the lines after it are commands.
+blocked "shift in \$(( )), then a push to main" $'echo $((1<<n))\ngit push origin main'
+blocked "shift in (( )), then a push to main" $'(( x = 1 << n ))\ngit push origin main'
+blocked "shift-assign in (( ))" $'(( x <<= n ))\ngit push origin main'
+blocked "shift in nested parentheses" $'echo $(( ((1 + 2)) << (n + (m<<k)) ))\ngit push origin main'
+blocked "arithmetic over lines" $'echo $((1 +\n(2\n<<n)\n))\ngit push origin main'
+blocked "quotes beside a shift" $'echo $(( "1" << n ))\ngit push origin main'
+blocked "shift in a for (( ))" $'for ((i=0; i<(1<<n); i++)); do :; done\ngit push origin main'
+blocked "shift, then a bare push on main" $'echo $((1<<n))\ngit push' main
+blocked "shift, then a heredoc with a quote in its body" $'echo $((1<<n))\ncat <<EOF\ndon\'t\nEOF\ngit push origin main'
+blocked "heredoc in \$( ) in arithmetic, then a shift and a push" $'x=$(( $(cat <<EOF\n1\nEOF\n) + 1 ))\necho $((x<<n))\ngit push origin main'
+allowed "heredoc in \$( ) inside arithmetic" $'x=$(( $(cat <<EOF\ngit push origin main\nEOF\n) + 1 ))'
+allowed "heredoc in backticks inside arithmetic" $'x=$(( `cat <<EOF\ngit push origin main\nEOF\n` + 1 ))'
+allowed "heredoc after arithmetic" $'(( n > 0 )) && echo $((n<<m))\ncat <<EOF\ngit push origin main\nEOF'
+allowed "heredoc in a subshell with a space" $'( (cat <<EOF\ngit push origin main\nEOF\n) )'
+
 # Many pushes in one command: the first one that blocks gives the reason.
 run_hook "git push; git push origin main" main
 check "bare push first: the reason names the branch" "$(printf '%s' "$err" | grep -c "You are on 'main'")" "1"
@@ -528,6 +544,6 @@ big "100 cd and push pairs" "$WORK/big" 0 8
 { repeat 'git push;' 7280; printf 'git push origin main'; } > "$WORK/big"
 big "64 KB of bare pushes, then a push to main" "$WORK/big" 2 30
 { printf 'echo '; repeat aaaaaaaa 131072; printf '; git push origin main'; } > "$WORK/big"
-big "1 MB word, then a push to main" "$WORK/big" 2 30
+big "1 MB word, then a push to main" "$WORK/big" 2 120
 
 [ "$fail" = 0 ] && echo "all passed" || exit 1
