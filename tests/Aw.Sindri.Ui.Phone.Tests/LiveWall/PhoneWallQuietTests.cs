@@ -50,6 +50,24 @@ public sealed class PhoneWallQuietTests
     }
 
     [Fact]
+    public async Task Nobody_is_said_to_run_no_session_until_a_read_after_a_lost_link_has_answered()
+    {
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        // what the frame does when the link drops while the wall is seen
+        wall.Keep(picture: true);
+        wall.Hide();
+        Assert.Equal(PhoneWallViewModel.Loading, wall.Message);
+        wall.Show();
+        Assert.Equal(PhoneWallViewModel.Loading, wall.Message);
+
+        await wall.Refresh(Cancel);
+        Assert.Equal(PhoneWallViewModel.NoSessions, wall.Message);
+    }
+
+    [Fact]
     public Task The_page_has_a_Try_again_button_only_after_a_failed_read() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallQuietTests).Assembly).Dispatch(
         async () =>
         {

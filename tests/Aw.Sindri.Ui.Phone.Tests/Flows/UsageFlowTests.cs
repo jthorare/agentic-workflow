@@ -197,6 +197,19 @@ public sealed class UsageFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task A_lost_link_takes_back_that_nobody_is_out_until_a_read_has_answered()
+    {
+        Home();
+        await _tab.Load();
+
+        ((IPhoneTab)_tab).Keep(picture: true);
+        Assert.False(_tab.IsEmpty);
+
+        await _tab.Load();
+        Assert.True(_tab.IsEmpty);
+    }
+
+    [Fact]
     public async Task A_read_that_fails_keeps_what_was_read_and_says_why()
     {
         Home(Row("lane:limited:api", "agent-limited", "api: stopped at its usage limit, reset time unknown"));

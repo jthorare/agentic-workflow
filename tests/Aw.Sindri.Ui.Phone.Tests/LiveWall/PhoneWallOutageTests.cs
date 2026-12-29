@@ -72,7 +72,8 @@ public sealed class PhoneWallOutageTests : IDisposable
             Assert.Equal((1, 0), (_wall.Panes.Count, Streaming));
             await Back(home);
             Assert.Equal((1, 1), (_wall.Panes.Count, Streaming));
-            Assert.Equal(PhoneTone.Ok, _wall.Panes[0].Tone);
+            // why: a state is claimed again only once a read has answered; this rig has no tab that reads at once
+            await _rig.Until(() => _wall.Panes[0].Tone == PhoneTone.Ok, clock: true);
         }
 
         Assert.Equal(5, _opened.Count);
