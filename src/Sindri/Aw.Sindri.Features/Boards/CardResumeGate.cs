@@ -57,7 +57,7 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         var repo = item.Value?.Repo ?? last.Repo;
         if (Missing(last, repo, repos) is { } name)
         {
-            return Absent(name);
+            return Absent(name, last);
         }
 
         return Results.Success(Unusable(last, repo, repos));
@@ -72,19 +72,19 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return null;
         }
 
-        return At(path) ?? (Elsewhere(last.Folder, path, repos) is { } was ? LeftBehind(was) : null);
+        return At(path, last) ?? (Elsewhere(last.Folder, path, repos) is { } was ? LeftBehind(was, last) : null);
     }
 
     // why: a conversation is found only in the folder it began in, which a changed path in the settings no longer leads to
     private static string? Elsewhere(string? ran, string path, IReadOnlyList<RepoEntry>? repos) =>
         ran is not null && ResumeChain.RepoOfFolder(ran, repos) is null && !string.Equals(ran.TrimEnd('/'), path.TrimEnd('/'), StringComparison.Ordinal) ? ran : null;
 
-    private CardResumeHold? LeftBehind(string folder) =>
+    private CardResumeHold? LeftBehind(string folder, LaunchRow last) =>
         folders.Reach(folder) == FolderReach.Present
             ? null
-            : Folder($"The folder {folder} where this agent worked is missing, so put it back and the agent comes back by itself. Your message waits.");
+            : Folder($"The folder {folder} where this agent worked is missing, so put it back and {CardAgents.Then(last.Target.Value)}. Your message waits.");
 
-    private CardResumeHold? At(string path)
+    private CardResumeHold? At(string path, LaunchRow last)
     {
         var reach = folders.Reach(path);
         if (reach == FolderReach.Present)
@@ -93,15 +93,15 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         }
 
         return Folder(reach == FolderReach.Gone
-            ? $"The folder {path} is missing, so put it back and the agent comes back by itself. Your message waits."
-            : $"Sindri can't read the folder {path}, so let your user read it and the agent comes back by itself. Your message waits.");
+            ? $"The folder {path} is missing, so put it back and {CardAgents.Then(last.Target.Value)}. Your message waits."
+            : $"Sindri can't read the folder {path}, so let your user read it and {CardAgents.Then(last.Target.Value)}. Your message waits.");
     }
 
     private static CardResumeHold Folder(string note) => new(SindriErrors.LaunchRepoMissing.With(note), note);
 
-    private static CardResumeHold Absent(string repo)
+    private static CardResumeHold Absent(string repo, LaunchRow last)
     {
-        var note = $"The repo '{repo}' isn't in Sindri's settings, so the agent can't come back yet. Add it and the agent comes back by itself. Your message waits.";
+        var note = $"The repo '{repo}' isn't in Sindri's settings, so the agent can't come back yet. Add it and {CardAgents.Then(last.Target.Value)}. Your message waits.";
         return new CardResumeHold(SindriErrors.LaunchRepoMissing.With(note), note);
     }
 
@@ -134,12 +134,12 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         }
 
         return written.Value is { } settings
-            ? await Lacking(await Filled(settings, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
+            ? await Lacking(last, await Filled(settings, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
             : Hold(NoSettings) with { ForGood = true };
     }
 
     // why: a repo the step needs can be put back, so nothing is asked until then and the card says which
-    private async ValueTask<Result<CardResumeHold?>> Lacking(JsonObject settings, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardResumeHold?>> Lacking(LaunchRow last, JsonObject settings, CancellationToken cancellationToken)
     {
         var approved = await profiles.Latest(cancellationToken).ConfigureAwait(false);
         if (approved.IsError)
@@ -157,11 +157,11 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         var names = config.Value.ReadOnlyRepos.Prepend(config.Value.Repo).Where(static name => !IsReference(name)).ToList();
         if (names.Find(name => !repos.Any(r => string.Equals(r.Name, name, StringComparison.Ordinal))) is { } missing)
         {
-            return Absent(missing);
+            return Absent(missing, last);
         }
 
         var unusable = names
-            .Select(name => At(repos.First(r => string.Equals(r.Name, name, StringComparison.Ordinal)).Path))
+            .Select(name => At(repos.First(r => string.Equals(r.Name, name, StringComparison.Ordinal)).Path, last))
             .FirstOrDefault(static hold => hold is not null);
         return Results.Success(unusable);
     }

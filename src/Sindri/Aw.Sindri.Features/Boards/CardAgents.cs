@@ -27,9 +27,12 @@ internal static class CardAgents
     /// <summary>What holds back an agent that does not come back unasked.</summary>
     internal static CardResumeHold OnlyByPress(string agent)
     {
-        var note = $"This {Name(agent)} agent has ended. It comes back only when you press Resume or Start; your message waits.";
+        var note = $"This {Name(agent)} agent has ended. It comes back only when you press Resume or Start. Sindri types nothing into it, so write your message in its terminal then, or take the message back.";
         return new CardResumeHold(SindriErrors.WakeAgentUnreachable.With(note), note);
     }
+
+    /// <summary>What brings the agent back once the person has put right what stopped it.</summary>
+    internal static string Then(string agent) => ComesBackUnasked(agent) ? "the agent comes back by itself" : "press Resume again";
 
     internal static string Name(string agent) => agent switch
     {
