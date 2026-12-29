@@ -21,6 +21,7 @@ internal static class LiveStream
     /// <param name="connector">Opens the socket.</param>
     /// <param name="open">Which session, and where to dial. Asked before each dial: a new connection to the computer may forward another port.</param>
     /// <param name="events">What is told as it goes.</param>
+    /// <param name="drawnBefore">A picture of this session was drawn before this run.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
     internal static async Task<LiveEnd> Run(ITerminalConnector connector, Func<TerminalOpen> open, LiveEvents events, bool drawnBefore, CancellationToken cancellationToken)
@@ -36,7 +37,6 @@ internal static class LiveStream
             cancellationToken.ThrowIfCancellationRequested();   // a view that closed says nothing more
             events.Stale();
             unanswered = drawn ? 0 : unanswered;
-
             seen |= drawn;
 
             // why: a break while the computer is being asked says nothing about the session. Nor does a dial that finds nothing after a picture:
