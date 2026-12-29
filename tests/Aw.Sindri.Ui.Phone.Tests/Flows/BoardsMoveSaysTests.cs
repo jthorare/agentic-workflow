@@ -24,6 +24,7 @@ public sealed class BoardsMoveSaysTests : IDisposable
     private const string Post = "POST /sindri/board-cards/move";
 
     private readonly CannedSindri _sindri = new();
+    private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly HttpClient _http;
     private readonly BoardsViewModel _tab;
 
@@ -31,7 +32,7 @@ public sealed class BoardsMoveSaysTests : IDisposable
     {
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         _http = new HttpClient(_sindri);
-        _tab = new BoardsViewModel(RemoteSindri.Client(_http, secrets, ComputerId.Create("studio").Value, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000));
+        _tab = new BoardsViewModel(RemoteSindri.Client(_http, secrets, ComputerId.Create("studio").Value, _clock), static () => RemoteSindri.Address(5000), clock: _clock);
         _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}}]}""");
         _sindri.On(Read, Board);
         _sindri.On(Post, """{"card":{"id":"card_1","column":"To Do","title":"Fix the thing","version":4}}""");
@@ -122,6 +123,79 @@ public sealed class BoardsMoveSaysTests : IDisposable
         answer.SetResult();
         await move;
         Assert.Null(_tab.MovingLine);
+    }
+
+    [Fact]
+    public async Task A_refused_move_names_its_card_under_another_one()
+    {
+        await OpenCard();
+        _sindri.Drop(Post);
+        await _tab.Cards[0].Moves[0].Open.Run();
+
+        _tab.Panes.Pick("card_2");
+
+        Assert.StartsWith("“Fix the thing”: ", _tab.Refused.Text, StringComparison.Ordinal);
+    }
+
+    // why: the note stands under the cards, and at the largest text a whole title would take the screen
+    [Fact]
+    public async Task A_long_title_is_cut_in_the_note()
+    {
+        _sindri.On(Read, Board.Replace("Fix the thing", "Fix the export that stops halfway through the night", StringComparison.Ordinal));
+        await OpenCard();
+        _sindri.Drop(Post);
+
+        await _tab.Cards[0].Moves[0].Open.Run();
+
+        Assert.StartsWith("“Fix the export that sto…”: ", _tab.Refused.Text, StringComparison.Ordinal);
+    }
+
+    // why: the move's own event starts a newer read, so the move's read ends without drawing, and the card still has its old version
+    [Fact]
+    public async Task A_second_move_waits_for_the_board_that_has_the_first()
+    {
+        await OpenCard();
+        var (first, newer, read) = await MoveWithANewerReadUnderWay();
+        await first;
+
+        await _tab.Cards[0].Moves[1].Open.Run();
+
+        Assert.Equal((1, CardLabels.StillMoving), (Posts(), _tab.Refused.Text));
+        read.SetResult();
+        await newer;
+        Assert.Null(_tab.Refused.Text);
+        await _tab.Cards[0].Moves[1].Open.Run();
+        Assert.Equal(2, Posts());
+    }
+
+    [Fact]
+    public async Task A_board_that_never_comes_does_not_block_moves_for_good()
+    {
+        await OpenCard();
+        var (first, newer, read) = await MoveWithANewerReadUnderWay();
+        await first;
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await _tab.Cards[0].Moves[1].Open.Run();
+
+        Assert.Equal(2, Posts());
+        read.SetResult();
+        await newer;
+    }
+
+    private int Posts() => _sindri.Calls.Count(static c => string.Equals(c, Post, StringComparison.Ordinal));
+
+    // Moves a card, and while the move's own read is under way starts a newer one and holds it.
+    private async Task<(Task Move, Task Newer, TaskCompletionSource Read)> MoveWithANewerReadUnderWay()
+    {
+        var own = _sindri.Hold(Read);
+        var move = _tab.Cards[0].Moves[0].Open.Run();
+        await Until(() => _sindri.Calls.Count(static c => string.Equals(c, Read, StringComparison.Ordinal)) == 2);
+        var read = _sindri.Hold(Read);
+        var newer = _tab.Load();
+        await Until(() => _sindri.Calls.Count(static c => string.Equals(c, Read, StringComparison.Ordinal)) == 3);
+        own.SetResult();
+        return (move, newer, read);
     }
 
     private static async Task Until(Func<bool> done)
