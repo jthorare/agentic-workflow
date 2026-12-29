@@ -38,6 +38,7 @@ internal static class ReviewSendScenarios
         var head = string.Equals(scenario, "moved", StringComparison.Ordinal) ? new string('b', 40) : _head;
         var verdict = string.Equals(scenario, "invalid", StringComparison.Ordinal) ? "merge" : "approve";
         var body = $$"""{"verdict":"{{verdict}}","head":"{{head}}","send":"6f1f6e0a-9d0b-4a55-9b1a-0d8f4f3b7a11","body":"Looks right."}""";
-        return (await host.Http.Ask(Post(Route, body, ItemScenarios.Human(host)))).Body;
+        // why: the app's press: a person with no terminal, the one caller the route takes
+        return (await host.Http.Ask(Post(Route, body, (SindriHeaders.Caller, "human"), (SindriHeaders.Client, "ui"), (SindriHeaders.Token, host.Token.Value)))).Body;
     }
 }
