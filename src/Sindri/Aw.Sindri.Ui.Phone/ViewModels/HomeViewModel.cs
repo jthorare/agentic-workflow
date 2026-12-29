@@ -72,6 +72,9 @@ internal sealed partial class HomeViewModel : ObservableObject
     /// <summary>Gets the computer.</summary>
     internal Computer Computer { get; }
 
+    /// <summary>Gets or sets what measures the tabs' views now; the view sets it. A page learns the screen's width from its view, so this runs before one comes up.</summary>
+    internal Action LayOut { get; set; } = static () => { };
+
     /// <summary>Gets the tabs' pages; one of them shows.</summary>
     public IReadOnlyList<PhonePage> Pages { get; }
 
@@ -214,6 +217,12 @@ internal sealed partial class HomeViewModel : ObservableObject
     {
         var live = IsLive && !_away;
         var waiting = !IsLive && !_away && _state.Phase != LinkPhase.Idle;
+        if (live)
+        {
+            // why: a page that was folded while it was off the screen would still count the old width, and dial for it
+            LayOut();
+        }
+
         foreach (var page in Pages)
         {
             var seen = Sheet is null && page.IsShown;

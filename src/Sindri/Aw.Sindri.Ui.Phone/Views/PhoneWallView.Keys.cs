@@ -20,15 +20,12 @@ internal sealed partial class PhoneWallView
     {
         base.OnAttachedToVisualTree(e);
         Hear(DataContext as PhoneWallViewModel);
-        _home = this.FindAncestorOfType<HomeView>();
-        _home?.SizeChanged += OnHomeSized;
     }
 
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         Hear(wall: null);   // the row can stand in one view at a time
-        _home?.SizeChanged -= OnHomeSized;
         base.OnDetachedFromVisualTree(e);
     }
 

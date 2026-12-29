@@ -112,24 +112,7 @@ public sealed class PhoneWallTabFoldTests
         {
             var dials = new List<SilentTerminal>();
             using var wall = Wall(dials);
-            var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true))
-            {
-                Tabs = [new PhoneTabKind("First", static _ => new Blank(), static () => new Panel()), new PhoneTabKind("Wall", _ => wall, static () => new PhoneWallView())],
-            };
-            await rig.Known(PhoneRig.Studio);
-            var window = new Window { Width = Open, Height = 669, Content = new PhoneView { DataContext = rig.App } };
-            window.Show();
-            if (rig.App.Screen is LockViewModel locked)
-            {
-                await locked.Unlock.Run();
-            }
-
-            await rig.Tap();
-            var home = await rig.Until<HomeViewModel>();
-            await rig.Until(() => home.IsLive, clock: true);
-            Dispatcher.UIThread.RunJobs();
-            home.Tab = "Wall";
-            Dispatcher.UIThread.RunJobs();
+            var (rig, window, home) = await Connected(wall);
             Assert.Equal(2, wall.Panes.Count);
             home.Tab = tab;
             Dispatcher.UIThread.RunJobs();
@@ -160,6 +143,30 @@ public sealed class PhoneWallTabFoldTests
             return true;
         },
         TestContext.Current.CancellationToken);
+
+    // the open phone with its real screens, connected, on the wall
+    private static async Task<(PhoneRig Rig, Window Window, HomeViewModel Home)> Connected(PhoneWallViewModel wall)
+    {
+        var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true))
+        {
+            Tabs = [new PhoneTabKind("First", static _ => new Blank(), static () => new Panel()), new PhoneTabKind("Wall", _ => wall, static () => new PhoneWallView())],
+        };
+        await rig.Known(PhoneRig.Studio);
+        var window = new Window { Width = Open, Height = 669, Content = new PhoneView { DataContext = rig.App } };
+        window.Show();
+        if (rig.App.Screen is LockViewModel locked)
+        {
+            await locked.Unlock.Run();
+        }
+
+        await rig.Tap();
+        var home = await rig.Until<HomeViewModel>();
+        await rig.Until(() => home.IsLive, clock: true);
+        Dispatcher.UIThread.RunJobs();
+        home.Tab = "Wall";
+        Dispatcher.UIThread.RunJobs();
+        return (rig, window, home);
+    }
 
     // the terminals dialled since, how many of those are closed again, and the panes that show
     private static (int Dialled, int Closed, int Panes) Since(List<SilentTerminal> dials, int before, PhoneWallViewModel wall) =>
