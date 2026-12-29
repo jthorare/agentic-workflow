@@ -689,6 +689,114 @@
           }
         },
         {
+          "type": "board_list_cards",
+          "title": "List board cards",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "board",
+              "type": "text",
+              "required": true,
+              "caption": "Board ID",
+              "advanced": false
+            },
+            {
+              "name": "column",
+              "type": "text",
+              "required": false,
+              "caption": "Column",
+              "advanced": false
+            },
+            {
+              "name": "columns",
+              "type": "text list",
+              "required": false,
+              "caption": "Columns",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "count": "number",
+            "cards": "array",
+            "firstCardId": "string?"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "board": "{{trigger.payload.boardId}}",
+            "column": "Backlog"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Keep ten builders busy",
+            "concurrency": "one-per-workflow",
+            "nodes": [
+              {
+                "id": "tick",
+                "type": "schedule",
+                "config": {
+                  "cron": "*/5 * * * *",
+                  "timezone": "UTC"
+                }
+              },
+              {
+                "id": "busy",
+                "type": "board_list_cards",
+                "config": {
+                  "board": "brd_0000000000000001",
+                  "columns": [
+                    "Build",
+                    "Review"
+                  ]
+                }
+              },
+              {
+                "id": "backlog",
+                "type": "board_list_cards",
+                "config": {
+                  "board": "brd_0000000000000001",
+                  "column": "Backlog"
+                }
+              },
+              {
+                "id": "room",
+                "type": "condition",
+                "config": {
+                  "when": "busy.count < 10 and exists(backlog.firstCardId)"
+                }
+              },
+              {
+                "id": "start",
+                "type": "board_card_move",
+                "config": {
+                  "cardId": "{{backlog.firstCardId}}",
+                  "column": "Build"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "tick",
+                "to": "busy"
+              },
+              {
+                "from": "busy",
+                "to": "backlog"
+              },
+              {
+                "from": "backlog",
+                "to": "room"
+              },
+              {
+                "from": "room",
+                "output": "true",
+                "to": "start"
+              }
+            ]
+          }
+        },
+        {
           "type": "memory_search",
           "title": "Recall",
           "isTrigger": false,
@@ -3347,6 +3455,65 @@
                 "type": "linear_move_state",
                 "config": {
                   "state": "In Review"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "move"
+              }
+            ]
+          }
+        },
+        {
+          "type": "board_card_move",
+          "title": "Move board card",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "cardId",
+              "type": "text",
+              "required": true,
+              "caption": "Card ID",
+              "advanced": false
+            },
+            {
+              "name": "column",
+              "type": "text",
+              "required": true,
+              "caption": "Column",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "cardId": "string",
+            "column": "string",
+            "version": "number",
+            "changed": "boolean"
+          },
+          "branches": [
+            "out"
+          ],
+          "exampleConfig": {
+            "cardId": "{{backlog.firstCardId}}",
+            "column": "Build"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Start a card",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "move",
+                "type": "board_card_move",
+                "config": {
+                  "cardId": "{{trigger.payload.cardId}}",
+                  "column": "In Progress"
                 }
               }
             ],

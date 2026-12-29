@@ -99,7 +99,7 @@ public sealed class BoardCardBlock(
             return lookup.Error;
         }
 
-        var ready = await Ready(cancellationToken).ConfigureAwait(false);
+        var ready = await BoardViewsReady.Wait(views, ledger, progress, cancellationToken).ConfigureAwait(false);
         return ready.IsError ? ready.Error : await Read(lookup.Value, BoardCardIssueText.Asked(context.Config), cancellationToken).ConfigureAwait(false);
     }
 
@@ -120,31 +120,6 @@ public sealed class BoardCardBlock(
         }
 
         return SindriErrors.GraphBlockFailed.With("board_card needs a valid cardId or pr");
-    }
-
-    // Sample once. Waiting for a moving head can starve a busy workflow, but the projector's cached head can miss a pause.
-    private async ValueTask<Result<Unit>> Ready(CancellationToken cancellationToken)
-    {
-        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
-        if (head.IsError)
-        {
-            return head.Error;
-        }
-
-        var reached = await progress.WaitFor(head.Value, TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
-        if (reached.IsError)
-        {
-            return reached.Error;
-        }
-
-        var state = await views.State(cancellationToken).ConfigureAwait(false);
-        return state.IsError ? state.Error : state.Value switch
-        {
-            { StalledAt: not null } => SindriErrors.ViewsStalled.With("Board views are stalled"),
-            null or { Rebuilding: true } => SindriErrors.ViewsRebuilding.With("Board views are missing or rebuilding"),
-            { } now when now.Cursor < head.Value => SindriErrors.ViewsBehind.With("Board views fell behind the sampled ledger head"),
-            _ => Unit.Value,
-        };
     }
 
     private async ValueTask<Result<BlockResult>> Read((BoardCardId? Id, string? Pr) lookup, bool issueText, CancellationToken cancellationToken)
