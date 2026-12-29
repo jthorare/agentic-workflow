@@ -372,7 +372,7 @@ public sealed partial class CardReplyServiceTests
         var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(w.Slice.Clock), null!, null!, w.Terminal, w.Files);
         var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
         var live = new CardLiveAgent(targets, w.Wakes, Delivery(w, views), views, w.Files, new PassThroughScrubber(), new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()));
-        return new WakeCardAgentService(cards, gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live, views);
+        return new WakeCardAgentService(cards, gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
 
     private static async Task<IReadOnlyList<ItemOpenRequested>> Requests(World w) =>

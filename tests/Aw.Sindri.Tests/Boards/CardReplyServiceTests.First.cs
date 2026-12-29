@@ -874,7 +874,7 @@ public sealed partial class CardReplyServiceTests
             Own = new CardOwnAgents(Views, World.Ledger);
             Messenger = new BoardWakeMessenger(Cards, live, slice.Callers, Own, proof, World.Wakes,
                 new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held));
-            return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live, Views), live, lines);
+            return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live, lines);
         }
     }
 

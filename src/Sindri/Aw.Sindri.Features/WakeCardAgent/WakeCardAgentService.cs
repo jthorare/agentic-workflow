@@ -4,8 +4,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Features.WakeCardAgent;
 
@@ -14,7 +12,7 @@ namespace Aw.Sindri.Features.WakeCardAgent;
 /// of its message and sends nothing, and a message is kept before it is typed. What comes later answers SND-WAKE-099: a card with no running agent, 'now' and
 /// 'interrupt', the card of a pull request.
 /// </summary>
-internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGate gate, ICardWakes wakes, WakeRights rights, ICardLiveAgent live, IViewReader views)
+internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGate gate, ICardWakes wakes, WakeRights rights, ICardLiveAgent live)
     : IService<WakeCardAgentRequest, WakeCardAgentResponse>
 {
     public async ValueTask<Result<WakeCardAgentResponse>> Handle(WakeCardAgentRequest request, CancellationToken cancellationToken)
@@ -140,7 +138,7 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
             return known.IsError ? known.Error : null;
         }
 
-        var now = await CardSeatNumber.Of(views, card, cancellationToken).ConfigureAwait(false);
+        var now = await live.Number(card, cancellationToken).ConfigureAwait(false);
         return now.IsError ? now.Error : now.Value == seen ? null : WakeKept.SeatChanged(now.Value);
     }
 
@@ -148,7 +146,7 @@ internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGat
     private async ValueTask<long> Number(BoardCardId card, CancellationToken cancellationToken)
     {
         var read = await cards.Get(card, cancellationToken).ConfigureAwait(false);
-        var number = read is { IsSuccess: true, Value: { } detail } ? await CardSeatNumber.Of(views, detail, cancellationToken).ConfigureAwait(false) : 0;
+        var number = read is { IsSuccess: true, Value: { } detail } ? await live.Number(detail, cancellationToken).ConfigureAwait(false) : 0;
         return number.IsError ? 0 : number.Value;
     }
 
