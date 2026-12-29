@@ -1,0 +1,82 @@
+using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
+using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Words;
+
+/// <summary>Every time a person reads follows the phone's 12 or 24 hour clock and its region, and one from before today names its day.</summary>
+[Trait("Lane", "unit")]
+public sealed class PhoneClockTests
+{
+    private static readonly DateTimeOffset _now = new(2026, 12, 28, 23, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _tonight = new(2026, 12, 28, 21, 41, 0, TimeSpan.Zero);
+
+    private readonly FakePhoneSystem _system = new();
+    private readonly PhoneClock _clock;
+
+    public PhoneClockTests()
+    {
+        var time = new FakeTimeProvider(_now);
+        time.SetLocalTimeZone(TimeZoneInfo.Utc);
+        _clock = new PhoneClock(time, _system);
+    }
+
+    [Theory]
+    [InlineData(false, false, 0, "9:41\u00a0PM")]
+    [InlineData(true, false, 0, "21:41")]
+    [InlineData(false, false, -1, "yesterday 9:41\u00a0PM")]
+    [InlineData(true, true, -1, "yesterday 21:41")]
+    [InlineData(false, false, -5, "Dec 23 9:41\u00a0PM")]
+    [InlineData(true, true, -5, "23 Dec 21:41")]
+    public void A_time_that_has_been(bool twentyFour, bool dayFirst, int days, string said)
+    {
+        (_system.Uses24HourClock, _system.DayBeforeMonth) = (twentyFour, dayFirst);
+
+        Assert.Equal(said, CardReplyLine.When(_tonight.AddDays(days), _clock));
+    }
+
+    [Fact]
+    public void A_change_of_the_setting_counts_the_next_time_it_is_asked()
+    {
+        var bubble = new ChatBubble(new MateMessageView(1, "mate", _tonight, "Done."), _clock);
+        Assert.Equal("9:41\u00a0PM", bubble.Caption);
+
+        _system.Uses24HourClock = true;
+
+        Assert.Equal("21:41", bubble.Caption);
+    }
+
+    [Theory]
+    [InlineData(false, "yesterday 9:41\u00a0PM")]
+    [InlineData(true, "yesterday 21:41")]
+    public void A_message_from_before_today_names_its_day(bool twentyFour, string said)
+    {
+        _system.Uses24HourClock = twentyFour;
+
+        Assert.Equal(said, new ChatBubble(new MateMessageView(1, "mate", _tonight.AddDays(-1), "Done."), _clock).Caption);
+    }
+
+    [Theory]
+    [InlineData(false, "Dec 23, 9:41\u00a0PM")]
+    [InlineData(true, "23 Dec, 9:41\u00a0PM")]
+    public void A_dated_time_takes_the_regions_order(bool dayFirst, string said)
+    {
+        _system.DayBeforeMonth = dayFirst;
+
+        Assert.Equal(said, PhoneTime.Of(_clock).Dated(_tonight.AddDays(-5)));
+    }
+
+    [Theory]
+    [InlineData(false, "last connected Dec 23")]
+    [InlineData(true, "last connected 23 Dec")]
+    public void A_computers_last_day_takes_the_regions_order(bool dayFirst, string said)
+    {
+        var saved = new SavedComputer(PhoneRig.Studio, LastConnected: _now.AddDays(-5));
+
+        Assert.EndsWith(said, ComputerLine.For(saved, LinkState.Idle, _now, dayFirst).Line, StringComparison.Ordinal);
+    }
+}
