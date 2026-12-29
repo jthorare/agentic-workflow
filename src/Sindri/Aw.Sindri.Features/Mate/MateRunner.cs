@@ -33,6 +33,8 @@ internal sealed partial class MateRunner(MateSeat seat, IMateForwarder forwarder
             return port.Error;   // the session that runs is left alone: without a forwarder a new one could not reach its tools either
         }
 
+        cancellationToken.ThrowIfCancellationRequested();   // a start past its limit was already answered: it stops and starts nothing any more
+
         await seat.Stop(cancellationToken).ConfigureAwait(false);
         var started = await starter.Start(port.Value, resume, cancellationToken).ConfigureAwait(false);
         if (started.IsError)

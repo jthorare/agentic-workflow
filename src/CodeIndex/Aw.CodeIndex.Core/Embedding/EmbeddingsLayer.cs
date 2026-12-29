@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Planning;
 using Aw.CodeIndex.Core.Ports;
 using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
@@ -14,6 +15,22 @@ namespace Aw.CodeIndex.Core.Embedding;
 /// <param name="clock">The time source.</param>
 public sealed class EmbeddingsLayer(IEmbedder embedder, TimeProvider clock)
 {
+    /// <summary>The structure stamp a build wants, with the settings' model on it (<see cref="StructureStamp.WithModel"/>).</summary>
+    /// <param name="stamp">The parser's and settings' stamp.</param>
+    /// <param name="settings">The embeddings settings.</param>
+    /// <returns>The stamp.</returns>
+    public string StampWithModel(string stamp, EmbeddingsSettings settings) => StructureStamp.WithModel(stamp, embedder.IdentityFor(settings));
+
+    /// <summary>Whether only a build can make this model's vectors: the index was read for another one, and the texts of its embedded symbols are gone.</summary>
+    /// <param name="layers">The index's layer rows.</param>
+    /// <param name="settings">The embeddings settings.</param>
+    /// <returns>False when the layer is off.</returns>
+    public bool NeedsBuild(IReadOnlyList<LayerRecord> layers, EmbeddingsSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.Enabled && StructureStamp.ReadForAnotherModel(layers, embedder.IdentityFor(settings));
+    }
+
     /// <summary>Records the layer's row from the counts, without calling the model: ok when every symbol has a vector, pending while some have not (the embed slice finishes them), disabled when the profile turns embeddings off.</summary>
     /// <param name="build">The build file.</param>
     /// <param name="settings">The embeddings settings.</param>
@@ -51,7 +68,7 @@ public sealed class EmbeddingsLayer(IEmbedder embedder, TimeProvider clock)
     public async ValueTask<Result<ModelAnswer>> Make(EmbedPage page, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
-        var model = embedder.ModelFor(page.Settings);
+        var model = embedder.IdentityFor(page.Settings);   // not the name: the same name with another digest makes other vectors
         var texts = page.Candidates.Select(EmbedText.Of).Select(static text => (Text: text, Hash: EmbedText.HashOf(text))).ToList();
         var staged = await page.Stage.Find(model, [.. texts.Select(static t => t.Hash)], cancellationToken).ConfigureAwait(false);
         if (staged.IsError)
@@ -104,7 +121,7 @@ public sealed class EmbeddingsLayer(IEmbedder embedder, TimeProvider clock)
         }
 
         var model = embedder.ModelFor(settings);
-        var written = await WriteStaged(build, stage, model, cancellationToken).ConfigureAwait(false);
+        var written = await WriteStaged(build, stage, settings, cancellationToken).ConfigureAwait(false);
         if (written.IsError)
         {
             return written.Error;
@@ -115,8 +132,9 @@ public sealed class EmbeddingsLayer(IEmbedder embedder, TimeProvider clock)
         return settled.IsError ? settled : settled.Value with { Carried = settled.Value.Embedded - written.Value, Made = written.Value };
     }
 
-    private static async ValueTask<Result<int>> WriteStaged(IIndexBuild build, IVectorStage stage, string model, CancellationToken cancellationToken)
+    private async ValueTask<Result<int>> WriteStaged(IIndexBuild build, IVectorStage stage, EmbeddingsSettings settings, CancellationToken cancellationToken)
     {
+        var model = embedder.ModelFor(settings);
         var written = 0;
         SymbolRef? after = null;
         while (true)
@@ -128,7 +146,7 @@ public sealed class EmbeddingsLayer(IEmbedder embedder, TimeProvider clock)
             }
 
             var page = candidates.Value.Select(static c => (c.Symbol, Hash: EmbedText.HashOf(EmbedText.Of(c)))).ToList();
-            var staged = await stage.Find(model, [.. page.Select(static c => c.Hash)], cancellationToken).ConfigureAwait(false);
+            var staged = await stage.Find(embedder.IdentityFor(settings), [.. page.Select(static c => c.Hash)], cancellationToken).ConfigureAwait(false);
             if (staged.IsError)
             {
                 return staged.Error;

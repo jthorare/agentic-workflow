@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -8,9 +7,6 @@ internal sealed partial class BoardHubViewModel
 {
     /// <summary>The drawn board's finished cards.</summary>
     internal BoardFinishedViewModel Finished => field ??= new BoardFinishedViewModel(ReopenFinishedAsync, ReadMoreFinishedAsync);
-
-    private Task<Result<BoardsView>> ReadBoard(Uri url, string board, CancellationToken cancellationToken) =>
-        Finished.Take == BoardFinishedViewModel.Shown ? _api.GetBoard(url, board, cancellationToken) : _api.GetBoard(url, board, Finished.Take, cancellationToken);
 
     // the fold sits under the cards of the column where finished work ends up: the last Done column, else the last column
     private void ShowFinished(ComposedBoardView composed)

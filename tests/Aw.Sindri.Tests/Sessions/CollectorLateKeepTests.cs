@@ -1,8 +1,10 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Features.SweepLostSessions;
+using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing.Launch;
 using static Aw.Sindri.Tests.Sessions.SessionData;
 
@@ -92,6 +94,31 @@ public sealed class CollectorLateKeepTests : IDisposable
 
         NothingEnded(c);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_new_agent_gets_its_pane_in_the_first_pass_after_a_late_tmux()
+    {
+        var c = Collector();
+        Server();
+        Agent();
+        _ = await c.Pass(_budget);
+
+        _ = _sources.Table.With(Proc(505, 400, "bash", ticks: 195));
+        _ = _sources.Table.With(Proc(510, 505, "claude", argv0: "claude", ticks: 200), SessionHostData.Env(), "/w/new");
+        _ = _sources.Tmux.With(Socket, new TmuxServerView([new TmuxPane(405, "wall-a", 0, 0, "%0"), new TmuxPane(505, "wall-b", 0, 0, "%1")], []));
+        await LatePass(c, "tmux");
+
+        var locator = new SnapshotTerminalPaneLocator(c.Snapshot, new TmuxHostOptions());
+        Assert.Equal((Socket, null, null), Place(NewAgent(c)));
+        Assert.Equal(SindriErrors.AgentPaneUnknown.Code, (await locator.Find(NewAgent(c).Ref, TestContext.Current.CancellationToken)).Error.Code);
+
+        _ = await c.After(TimeSpan.FromSeconds(2));
+
+        Assert.Equal((Socket, "wall-b", "%1"), Place(NewAgent(c)));
+        Assert.Equal("%1", (await locator.Find(NewAgent(c).Ref, TestContext.Current.CancellationToken)).Value.Pane);
+    }
+
+    private static ObservedSession NewAgent(CollectorHarness c) => Assert.Single(c.Snapshot.Current!.Sessions, static s => string.Equals(s.Cwd, "/w/new", StringComparison.Ordinal));
 
     [Fact, Trait("Lane", "unit")]
     public async Task A_tmux_server_that_does_not_answer_leaves_the_pane()

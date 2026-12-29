@@ -28,6 +28,19 @@ public sealed partial class EmbedRunFilesTests
     }
 
     [Fact]
+    public async Task Vectors_a_stopped_run_made_with_another_digest_of_the_model_are_not_used()
+    {
+        await PublishPending(Store(), 100);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Embed(Store(), new HookedEmbedder(new FakeEmbedder(), n => n == 3 ? stop.CancelAsync() : Task.CompletedTask, "model@old"), stop.Token));
+        var second = new FakeEmbedder();
+        _ = await Embed(Store(), new HookedEmbedder(second, static _ => Task.CompletedTask, "model@new"), Token);
+
+        Assert.Equal(100, second.Batches.Sum(static b => b.Count));
+    }
+
+    [Fact]
     public async Task A_model_that_fails_part_way_gets_no_text_twice()
     {
         await PublishPending(Store(), 100);

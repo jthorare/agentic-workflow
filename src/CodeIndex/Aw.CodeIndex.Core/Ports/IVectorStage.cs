@@ -11,7 +11,7 @@ namespace Aw.CodeIndex.Core.Ports;
 public interface IVectorStage : IAsyncDisposable
 {
     /// <summary>The kept vectors of the given texts.</summary>
-    /// <param name="model">Only vectors of this model count.</param>
+    /// <param name="model">Only vectors of this model count (<see cref="IEmbedder.IdentityFor"/>).</param>
     /// <param name="hashes">The hashes of the texts (<see cref="Embedding.EmbedText.HashOf"/>).</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The vectors by hash; a text without one is not in it. An empty vector marks a text the model refused.</returns>

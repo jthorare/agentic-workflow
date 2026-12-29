@@ -15,15 +15,13 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>Monotonic counter incremented whenever the pane opens or switches to a target: guards async clipboard pastes from landing in a later session (#5449).</summary>
     internal long TargetVersion { get; private set; }
 
-    /// <summary>The rows of the screen as drawn.</summary>
+    /// <summary>The rows of the screen as drawn. A frame on a live screen changes them without a change event: the pane is drawn by the session, not by a binding.</summary>
     public IReadOnlyList<string> Rows { get; private set; } = [];
 
     public int CachedScreenCount => _cache.Count;
 
     /// <summary>"Ended 14:02" on an ended pane; empty otherwise.</summary>
     public string EndedText => _endedAt is { } at ? Labels.TerminalEndedAt(at) : string.Empty;
-
-    public bool CanRemoveWorktree => State == TerminalState.Ended && Target is { Kind: TerminalKind.OneOff, WorktreePath.Length: > 0 };
 
     public bool CanDiscardSession => State == TerminalState.Ended && Target is { Kind: TerminalKind.OneOff };
 
@@ -41,8 +39,7 @@ internal sealed partial class TerminalViewViewModel
 
         if (!IsDimmed)
         {
-            OnChanged(nameof(Rows));   // the screen was live already, so a frame changes nothing else (issue 5997)
-            return;
+            return;   // the screen was live already: nothing binds to Rows, and a change raised here made every listener work once a frame (issues 5997, 5742)
         }
 
         IsDimmed = false;
@@ -105,15 +102,6 @@ internal sealed partial class TerminalViewViewModel
 
         Side = TerminalSide.List;
         Refresh();
-    }
-
-    /// <summary>Remove worktree on an ended one-off banner.</summary>
-    public void RemoveWorktree()
-    {
-        if (CanRemoveWorktree && Target is { } t)
-        {
-            RemoveWorktreeRequested?.Invoke(this, new TerminalActEventArgs(t.ActId));
-        }
     }
 
     /// <summary>Discard session on an ended one-off banner: ends the tmux session.</summary>

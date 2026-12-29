@@ -55,6 +55,8 @@ public sealed class EmbedCopyCostHeavyTests(ITestOutputHelper output)
     {
         public string ModelFor(EmbeddingsSettings settings) => "wide";
 
+        public string IdentityFor(EmbeddingsSettings settings) => "wide";
+
         public ValueTask<Result<Unit>> Probe(EmbeddingsSettings settings, CancellationToken cancellationToken) => ValueTask.FromResult<Result<Unit>>(Unit.Value);
 
         public ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> Embed(EmbeddingsSettings settings, IReadOnlyList<string> texts, CancellationToken cancellationToken)

@@ -6,11 +6,13 @@ using Aw.Kernel;
 namespace Aw.CodeIndex.Tests.Build;
 
 /// <summary>The fake embedder with a step before each request, told the request's number from 1: where a build, a stop or time passing falls inside an embed run.</summary>
-internal sealed class HookedEmbedder(FakeEmbedder inner, Func<int, Task> before) : IEmbedder
+internal sealed class HookedEmbedder(FakeEmbedder inner, Func<int, Task> before, string? identity = null) : IEmbedder
 {
     private int _requests;
 
     public string ModelFor(EmbeddingsSettings settings) => inner.ModelFor(settings);
+
+    public string IdentityFor(EmbeddingsSettings settings) => identity ?? inner.IdentityFor(settings);
 
     public ValueTask<Result<Unit>> Probe(EmbeddingsSettings settings, CancellationToken cancellationToken) => inner.Probe(settings, cancellationToken);
 

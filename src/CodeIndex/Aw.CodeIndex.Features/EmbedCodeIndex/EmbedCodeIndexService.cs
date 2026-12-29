@@ -1,5 +1,6 @@
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Embedding;
+using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
 using Aw.CodeIndex.Core.Ports;
 using Aw.CodeIndex.Core.Values;
@@ -72,7 +73,7 @@ public sealed class EmbedCodeIndexService(IIndexStore store, EmbeddingsLayer lay
     private async ValueTask<Result<ModelAnswer>> Make(EmbedCodeIndexRequest request, IVectorStage stage, CancellationToken cancellationToken)
     {
         var started = clock.GetTimestamp();
-        var counted = await Count(request.Repo.Name, cancellationToken).ConfigureAwait(false);
+        var counted = await Count(request.Repo, cancellationToken).ConfigureAwait(false);
         var answer = counted.IsError ? counted.Error : await layer.Probe(request.Repo.Settings.Embeddings, cancellationToken).ConfigureAwait(false);
         if (answer.IsError || answer.Value.Failure is not null || !request.Repo.Settings.Embeddings.Enabled)
         {
@@ -103,9 +104,9 @@ public sealed class EmbedCodeIndexService(IIndexStore store, EmbeddingsLayer lay
         return answer;
     }
 
-    private async ValueTask<Result<EmbeddingProgress>> Count(RepoName repo, CancellationToken cancellationToken)
+    private async ValueTask<Result<EmbeddingProgress>> Count(CodeIndexRepo repo, CancellationToken cancellationToken)
     {
-        var live = await OpenLive(repo, cancellationToken).ConfigureAwait(false);
+        var live = await OpenLive(repo.Name, cancellationToken).ConfigureAwait(false);
         if (live.IsError)
         {
             return live.Error;
@@ -113,7 +114,9 @@ public sealed class EmbedCodeIndexService(IIndexStore store, EmbeddingsLayer lay
 
         await using (live.Value.ConfigureAwait(false))
         {
-            return OrNotBuilt(repo, await live.Value.CountEmbeddings(cancellationToken).ConfigureAwait(false));
+            return layer.NeedsBuild(live.Value.Header.Layers, repo.Settings.Embeddings)
+                ? OtherModel(repo.Name)
+                : OrNotBuilt(repo.Name, await live.Value.CountEmbeddings(cancellationToken).ConfigureAwait(false));
         }
     }
 
@@ -155,6 +158,12 @@ public sealed class EmbedCodeIndexService(IIndexStore store, EmbeddingsLayer lay
                 return NotBuilt(repo.Name);
             }
 
+            // asked again here: a build for another model may have come in since the run began
+            if (layer.NeedsBuild(previous.Layers, repo.Settings.Embeddings))
+            {
+                return OtherModel(repo.Name);
+            }
+
             var written = await layer.Write(begun.Value, stage, repo.Settings.Embeddings, answer, cancellationToken).ConfigureAwait(false);
             if (written.IsError)
             {
@@ -175,6 +184,9 @@ public sealed class EmbedCodeIndexService(IIndexStore store, EmbeddingsLayer lay
             return new EmbedCodeIndexResponse(repo.Name, written.Value.Embedded, written.Value.Embeddable, written.Value.Carried, written.Value.Made, published.Value.Layers.First(l => l.Layer == LayerName.Embeddings).State);
         }
     }
+
+    private static Error OtherModel(RepoName repo)
+        => CodeIndexErrors.PinMismatch.With($"'{repo.Value}' was indexed for another embedding model than the profile names; build the index first.");
 
     private static Error NotBuilt(RepoName repo) => CodeIndexErrors.IndexNotBuilt.With($"There is no index for '{repo.Value}' to embed yet.");
 }

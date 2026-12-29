@@ -442,9 +442,11 @@ public sealed class BoardViewTests
         leftBehind: 0,
         BoardSamples.Github));
 
-    private static void ClickCard(Border card) =>
-        card.RaiseEvent(new PointerPressedEventArgs(
-            card,
+    private static void ClickCard(Border card) => Press(card, card);
+
+    private static void Press(Border card, Control source) =>
+        source.RaiseEvent(new PointerPressedEventArgs(
+            source,
             new Pointer(0, PointerType.Mouse, isPrimary: true),
             card,
             default,
@@ -515,6 +517,11 @@ public sealed class BoardViewTests
                     ?? throw new InvalidOperationException("ChatTerminal is not laid out");
                 window.MouseWheel(origin, new Vector(0, 1));
                 window.MouseWheel(origin, new Vector(0, -1));
+                for (var i = 0; i < 200 && !connector.Sent.Where(static m => m.Contains("\"scroll\"", StringComparison.Ordinal) || m.Contains("\"wheel\"", StringComparison.Ordinal)).Skip(1).Any(); i++)
+                {
+                    await Task.Delay(10, Token);   // the second tick waits for the end of the wheel's 16 ms window
+                }
+
                 Settle(window);
                 AssertDetailWheelMessages(connector.Sent, altScreen);
             }
@@ -527,6 +534,51 @@ public sealed class BoardViewTests
             return true;
         }, Token);
     }
+
+    [Fact]
+    public Task Moving_a_card_via_the_Move_menu_does_not_open_its_drawer() => OnBoard((window, hub) =>
+    {
+        var card = Card(window, "crd_1");
+        var moveButton = Action(card, Labels.BoardMoveToName);
+        moveButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        var item = window.GetVisualDescendants().OfType<MenuItem>().First(static m => string.Equals(m.Header as string, "In Review", StringComparison.Ordinal));
+        var topLevel = TopLevel.GetTopLevel(item) ?? throw new InvalidOperationException("MenuItem is not attached to a TopLevel");
+        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), topLevel)
+            ?? throw new InvalidOperationException("MenuItem is not laid out");
+        topLevel.MouseDown(center, MouseButton.Left);
+        topLevel.MouseUp(center, MouseButton.Left);
+        Settle(window);
+
+        Assert.Equal("In Review", Assert.Single(hub.Columns, static c => c.Cards.Any(static x => string.Equals(x.Id, "crd_1", StringComparison.Ordinal))).Name);
+        Assert.Null(hub.SelectedCard);
+        return Task.CompletedTask;
+    }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
+
+    [Fact]
+    public Task A_press_on_a_cards_title_opens_its_drawer() => OnBoard((window, hub) =>
+    {
+        var card = Card(window, "crd_1");
+        Press(card, card.GetVisualDescendants().OfType<TextBlock>().First(static t => t.Classes.Contains("body-strong")));
+        Settle(window);
+
+        Assert.Equal("crd_1", hub.SelectedCard?.Id);
+        return Task.CompletedTask;
+    }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
+
+    // A menu in a window of its own, as on the desktop, hands its press up to the card. The headless menu does not.
+    [Fact]
+    public Task A_press_from_outside_the_card_does_not_open_its_drawer() => OnBoard((window, hub) =>
+    {
+        var card = Card(window, "crd_1");
+        card.AddHandler(InputElement.PointerPressedEvent, static (_, e) => e.Source = new MenuItem(), Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        ClickCard(card);
+        Settle(window);
+
+        Assert.Null(hub.SelectedCard);
+        return Task.CompletedTask;
+    }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
 
     private static FakeTerminalConnector DetailChatConnector(bool altScreen)
     {

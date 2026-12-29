@@ -32,7 +32,7 @@ public sealed class PreviewTmuxCliTests : IDisposable
             $"if [ -f '{Marker("hang")}' ]; then : > '{Marker("started")}'; exec sleep 30; fi",
             $"if [ \"$4\" = capture-pane ] && [ -f '{Marker("hang-capture")}' ]; then : > '{Marker("capture-started")}'; exec sleep 30; fi",
             $"if [ \"$4\" = display-message ] && [ -f '{Marker("hold-display")}' ]; then : > '{Marker("display-started")}'; while [ ! -f '{Marker("go")}' ]; do sleep 0.05; done; fi",
-            $"{{ printf 'ARGS'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; echo; env | grep '^TMUX' | sed 's/^/ENV /'; }} >> '{Log}'",
+            $"{{ printf 'ARGS'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; echo; env | grep -E '^TMUX(_PANE)?=' | sed 's/^/ENV /'; }} >> '{Log}'",
             "case \"$4\" in",
             "  display-message) echo 4242 ;;",
             "  list-panes) printf '4242\\tapi\\t0\\t1\\t%%5\\n' ;;",
@@ -77,9 +77,10 @@ public sealed class PreviewTmuxCliTests : IDisposable
         var cli = Cli();
         var verbs = Enum.GetValues<TmuxVerb>();
 
+        using var budget = new CancellationTokenSource();
         foreach (var verb in verbs)
         {
-            _ = cli.Run("/tmp/tmux-1000/t1", verb, [], TestContext.Current.CancellationToken);
+            _ = cli.Run("/tmp/tmux-1000/t1", verb, [], budget);
         }
 
         Assert.Equal(5, verbs.Length);

@@ -15,7 +15,7 @@ public sealed class MacSourcesIntegrationTests
     private static MacProcessTable Table()
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "the macOS sources run on macOS");
-        return MacSessionSources.Table();
+        return MacSessionSources.Table(TimeProvider.System);
     }
 
     [Fact]

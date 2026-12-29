@@ -27,7 +27,7 @@ public sealed partial class CodeIndexFacade
                 return header.Error;
             }
 
-            var current = StructureStamp.Compute(parserVersions, repo.Settings.UtilityGlobs, []);
+            var current = StructureStamp.WithModel(StructureStamp.Compute(parserVersions, repo.Settings.UtilityGlobs, []), embedder.IdentityFor(repo.Settings.Embeddings));
             checks.Add(Check(repo.Name, header.IsError ? null : header.Value, current));
         }
 

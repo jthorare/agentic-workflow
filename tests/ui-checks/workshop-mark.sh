@@ -20,7 +20,8 @@ SITE_PID="" TRIAL=""
 finish() {
   local status=$?
   [ -z "$SITE_PID" ] || kill "$SITE_PID" 2>/dev/null
-  ctx_cleanup; private_tmux_stop
+  ( ctx_cleanup ) || [ "$status" -ne 0 ] || status=1   # it exits after an agent call (#5650); the rest below still goes
+  private_tmux_stop
   if [ -n "$KEEP" ]; then echo "workshop-mark: kept $OUT and $AW_SINDRI_HOME" >&2; exit "$status"; fi
   rm -rf -- "$AW_SINDRI_HOME" "$AW_SINDRI_HOME-sessions" "$AW_UI_DRIVER_DIR"
   [ -z "$TRIAL" ] || rm -rf -- "$TRIAL"

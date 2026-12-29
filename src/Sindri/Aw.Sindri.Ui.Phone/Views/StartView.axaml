@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:Aw.Sindri.Ui.Phone.Start"
+             xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
+             x:Class="Aw.Sindri.Ui.Phone.Views.StartView"
+             x:DataType="s:StartViewModel"
+             Classes="column">
+  <!-- Every size, gap and colour comes from the shared resources, so that the look changes there. -->
+  <UserControl.Resources>
+    <!-- One row of the card, and the list it opens. -->
+    <DataTemplate x:Key="Row" x:DataType="s:StartRow">
+      <StackPanel>
+        <Button Classes="phone row" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Value}">
+          <!-- At large text the answer goes under its question, so that a short name stays whole. -->
+          <l:BesideOrUnder Spacing="8">
+            <TextBlock Classes="phone-body" VerticalAlignment="Center" FontWeight="Normal" Text="{Binding Name}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}">
+              <TextBlock Classes="phone-body" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Normal" Foreground="{DynamicResource Brush.InkMuted}" Text="{Binding Value}" TextWrapping="Wrap" />
+              <Path Grid.Column="1" Classes="chevron" Classes.open="{Binding IsOpen}" Data="M1,1 L6,6 L1,11" />
+            </Grid>
+          </l:BesideOrUnder>
+        </Button>
+        <!-- Indented, so that one sees whose choices they are. -->
+        <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding IsOpen}" Margin="{DynamicResource Phone.Form.Inset}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="s:StartChoice">
+              <Button Classes="phone row" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Classes="phone-body" FontWeight="Normal" Text="{Binding Label}" TextWrapping="Wrap" />
+                    <TextBlock Classes="phone-caption" Text="{Binding Reason}" TextWrapping="Wrap" IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  </StackPanel>
+                  <Path Grid.Column="1" Classes="chosen" Data="{StaticResource Icon.Ok}" IsVisible="{Binding IsOn}" />
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <DockPanel x:Name="Root">
+    <!-- Under the form, so that Start stays above the keyboard; with too little room the view moves both to the end of the page.
+         What the start has to say scrolls with the page: at large text it is long. -->
+    <StackPanel x:Name="Foot" DockPanel.Dock="Bottom" Margin="{DynamicResource Phone.Form.Inset}" Spacing="{DynamicResource Phone.Form.Gap}">
+      <Button x:Name="StartButton" Classes="phone primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding ButtonLabel}"
+              Command="{Binding Go}" IsEnabled="{Binding CanStart}" IsVisible="{Binding HasStart}" />
+      <TextBlock x:Name="WhereLine" Classes="phone-caption" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Where}" IsVisible="{Binding HasStart}" />
+    </StackPanel>
+    <ScrollViewer x:Name="Page">
+      <StackPanel x:Name="PageStack" Margin="{DynamicResource Phone.Form.Inset}" Spacing="{DynamicResource Phone.Form.Gap}">
+        <TextBlock x:Name="StatusLine" Classes.phone-body="{Binding !IsRefused}" Classes.phone-problem="{Binding IsRefused}" Margin="{DynamicResource Phone.Form.Notice}" TextWrapping="Wrap" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="{Binding SentNote}" IsVisible="{Binding SentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button x:Name="ForgetButton" Classes="phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Forget}" IsVisible="{Binding CanForget}">
+          <TextBlock Text="Forget this start" TextWrapping="Wrap" TextAlignment="Center" />
+        </Button>
+        <TextBlock Classes="phone-body" TextWrapping="Wrap" Text="{Binding NoForm}" IsVisible="{Binding NoForm, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding Unread}" />
+        <TextBox x:Name="PromptBox" Classes="phone" Text="{Binding Prompt}" AutomationProperties.Name="Prompt" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="8000"
+                 MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" IsReadOnly="{Binding !CanEdit}" PlaceholderText="What should it do?" />
+        <StackPanel IsVisible="{Binding HasChoices}" IsEnabled="{Binding CanEdit}" Spacing="{DynamicResource Phone.Form.Gap}">
+          <Border Classes="phone-card">
+            <StackPanel>
+              <ItemsControl x:Name="FormRows" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Row}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}" MinHeight="{DynamicResource Phone.Tap}" Margin="{DynamicResource Phone.Form.Inset}">
+                <TextBlock Classes="phone-body" VerticalAlignment="Center" TextWrapping="Wrap" Text="Own worktree" />
+                <ToggleSwitch Grid.Column="1" Margin="{DynamicResource Phone.Switch.End}" IsChecked="{Binding Worktree}" OnContent="" OffContent="" AutomationProperties.Name="Own worktree" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="The agent works in its own copy of the repo." IsVisible="{Binding Worktree}" />
+          <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="{Binding RepoNote}" IsVisible="{Binding RepoNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="phone-problem" TextWrapping="Wrap" Text="{Binding AgentNote}" IsVisible="{Binding AgentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel IsVisible="{Binding Command, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="Run this on the computer:" />
+            <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" TextWrapping="Wrap" Text="{Binding Command}" /></Border>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+  <UserControl.Styles>
+    <Style Selector="Path.chevron, Path.chosen">
+      <Setter Property="Stroke" Value="{DynamicResource Brush.InkMuted}" />
+      <Setter Property="StrokeThickness" Value="2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Path.chosen"><Setter Property="Stroke" Value="{DynamicResource Brush.Link}" /></Style>
+    <Style Selector="Path.chevron.open"><Setter Property="RenderTransform" Value="rotate(90deg)" /></Style>
+  </UserControl.Styles>
+</UserControl>

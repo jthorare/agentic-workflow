@@ -9,5 +9,5 @@ namespace Aw.Sindri.Tests.Sessions;
 [Lane(TestLane.Unit)]
 public sealed class MacProcessTableContractTests : ProcessTableContract
 {
-    protected override IProcessTable Create() => new MacProcessTable(new RecordedMacTools(), new PlantedMacArguments(), ownUid: 501);
+    protected override IProcessTable Create() => new MacProcessTable(new RecordedMacTools(), new PlantedMacArguments(), ownUid: 501, TimeProvider.System);
 }

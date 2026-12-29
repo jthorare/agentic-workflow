@@ -17,6 +17,7 @@ internal sealed class ClaudeCodeUsage(string root, IReadOnlyList<string> alsoUnd
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, FileState> _files = new(StringComparer.Ordinal);
     private readonly SeenWindow _seen = new();
+    private readonly ClaudeSessionReads _sessions = new([root, .. alsoUnder]);
 
     public ClaudeCodeUsage(string root, IReadOnlyList<string> alsoUnder) : this(root, alsoUnder, cache: null)
     {
@@ -120,7 +121,7 @@ internal sealed class ClaudeCodeUsage(string root, IReadOnlyList<string> alsoUnd
     }
 
     /// <summary>Reads what was appended to one transcript since the last call (all of it again when the file got smaller).</summary>
-    private static async ValueTask Refresh(string path, FileState state, CancellationToken cancellationToken)
+    internal static async ValueTask Refresh(string path, FileState state, CancellationToken cancellationToken)
     {
         var (lines, offset, restarted) = await TranscriptFiles.LinesFrom(path, state.Offset, Marker, cancellationToken).ConfigureAwait(false);
         if (restarted)
@@ -145,29 +146,7 @@ internal sealed class ClaudeCodeUsage(string root, IReadOnlyList<string> alsoUnd
     }
 
     /// <inheritdoc/>
-    public async ValueTask<IReadOnlyList<ModelTokens>> OfSession(SessionId session, CancellationToken cancellationToken) =>
-        await Read([.. TranscriptFiles.Jsonl([root, .. alsoUnder], since: null).Where(path => UsageJson.OfSession(path, session.Value))], window: null, cancellationToken).ConfigureAwait(false);
-
-    private static async ValueTask<IReadOnlyList<ModelTokens>> Read(IReadOnlyList<string> files, (DateTimeOffset From, DateTimeOffset To)? window, CancellationToken cancellationToken)
-    {
-        var byMessage = new Dictionary<string, ModelTokens>(StringComparer.Ordinal);
-        foreach (var file in files)
-        {
-            foreach (var line in await TranscriptFiles.Lines(file, Marker, cancellationToken).ConfigureAwait(false))
-            {
-                using var document = UsageJson.Parse(line);
-                if (document is not null && Message(document.RootElement, window) is { } counted)
-                {
-                    byMessage[counted.Id] = counted.Tokens;
-                }
-            }
-        }
-
-        return UsageJson.PerModel(byMessage.Values);
-    }
-
-    private static (string Id, ModelTokens Tokens)? Message(System.Text.Json.JsonElement line, (DateTimeOffset From, DateTimeOffset To)? window) =>
-        Inside(UsageJson.Timestamp(line), window) ? Counted(line) : null;
+    public ValueTask<IReadOnlyList<ModelTokens>> OfSession(SessionId session, CancellationToken cancellationToken) => _sessions.Read(session, cancellationToken);
 
     private static bool Inside(DateTimeOffset? at, (DateTimeOffset From, DateTimeOffset To)? window) => window is not { } span || (at is { } instant && instant >= span.From && instant < span.To);
 
