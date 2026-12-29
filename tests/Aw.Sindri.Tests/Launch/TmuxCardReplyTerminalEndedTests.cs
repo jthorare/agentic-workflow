@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -23,19 +24,19 @@ public sealed class TmuxCardReplyTerminalEndedTests : IDisposable
 
     private string Log => Path.Combine(_home.Path, "calls");
 
-    private TmuxCardReplyTerminal Terminal()
+    private TmuxCardReplyTerminal Terminal(string answer = "0 0", string exit = "0")
     {
         var script = Path.Combine(_home.Path, "fake-tmux");
         string[] lines =
         [
             $"""printf '%s\n' "$*" >> '{Log}'""",
             """case " $* " in""",
-            """  *" display-message "*) echo '0 0';;""",
+            $"""  *" display-message "*) echo '{answer}' >&{(string.Equals(exit, "0", StringComparison.Ordinal) ? "1" : "2")}; exit {exit};;""",
             "esac",
             "",
         ];
         _ = ExecutableScript.Write(script, string.Join('\n', lines));
-        return new TmuxCardReplyTerminal(new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch")), _home.Path);
+        return new TmuxCardReplyTerminal(new TmuxSessionHost(new TmuxHostOptions(script, "sindri-launch")), _home.Path, new FakeLaunchFiles());
     }
 
     private void WriteEnd()
@@ -51,10 +52,10 @@ public sealed class TmuxCardReplyTerminalEndedTests : IDisposable
         var terminal = Terminal();
         WriteEnd();
 
-        var ready = await terminal.Ready(A.FirstLaunchId, Token);
+        var input = await terminal.Input(A.FirstLaunchId, Token);
         var sent = await terminal.Send(A.FirstLaunchId, "a card's message", Token);
 
-        Assert.False(ready);
+        Assert.Equal(TerminalInput.Ended, input);
         Assert.Equal(CardReplySend.Refused, sent);   // refused means that nothing was typed, so the message stays waiting
         Assert.False(File.Exists(Log));   // tmux was not even asked
     }
@@ -64,7 +65,20 @@ public sealed class TmuxCardReplyTerminalEndedTests : IDisposable
     {
         var terminal = Terminal();
 
-        Assert.True(await terminal.Ready(A.FirstLaunchId, Token));
+        Assert.Equal(TerminalInput.Ready, await terminal.Input(A.FirstLaunchId, Token));
         Assert.Contains("display-message", await File.ReadAllTextAsync(Log, Token), StringComparison.Ordinal);
     }
+
+    // the answers of tmux 3.4: fields are empty, with exit code 0, when the session does not exist; with no server at all it complains and exits with 1
+    [Theory]
+    [InlineData("1 0", "0", TerminalInput.Scrolled)]
+    [InlineData("0 1", "0", TerminalInput.Ended)]
+    [InlineData("1 1", "0", TerminalInput.Ended)]
+    [InlineData(" ", "0", TerminalInput.Missing)]
+    [InlineData("no server running on /tmp/tmux-1000/sindri-launch", "1", TerminalInput.Missing)]
+    [InlineData("error connecting to /tmp/tmux-1000/sindri-launch (No such file or directory)", "1", TerminalInput.Missing)]
+    [InlineData("error connecting to /tmp/tmux-1000/sindri-launch (Permission denied)", "1", TerminalInput.Unknown)]
+    [InlineData("server exited unexpectedly", "1", TerminalInput.Unknown)]
+    public async Task A_terminal_that_takes_no_line_says_why(string answer, string exit, TerminalInput expected) =>
+        Assert.Equal(expected, await Terminal(answer, exit).Input(A.FirstLaunchId, Token));
 }

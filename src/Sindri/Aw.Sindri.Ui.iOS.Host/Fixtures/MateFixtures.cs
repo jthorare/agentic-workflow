@@ -1,6 +1,8 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -25,6 +27,10 @@ internal static class MateFixtures
 
     // longer than the phone shows at once
     private static readonly MateMessageView _report = new(5, "mate", _morning.AddMinutes(9), string.Join("\n\n", Enumerable.Repeat("The checks passed on the push for acme/shop. The cart total now adds the tax once, and the test that failed before passes.", 20)));
+
+    // 500 messages of one to thirteen lines, to read back through by hand
+    private static readonly MateMessageView[] _history = [.. Enumerable.Range(1, 500).Select(static i => new MateMessageView(
+        i, i % 3 == 0 ? "you" : "mate", _morning.AddMinutes(i), string.Create(CultureInfo.InvariantCulture, $"Message {i}. ") + string.Join(' ', Enumerable.Repeat("The checks passed on acme/shop.", i * 7 % 13))))];
 
     /// <summary>The Mate tab's sample screens by name.</summary>
     /// <param name="home">The home screen on the Mate tab, with one of the sample chats.</param>
@@ -57,10 +63,13 @@ internal static class MateFixtures
             return tab.Mate.Act;
         }),
         ["9r-mate-checking"] = () => Tapped(home("checking"), static tab => tab.Mate.Act),
+        ["9s-mate-500-messages"] = () => home("history"),
+        ["9t-mate-older-fails"] = () => home("older-fails"),
+        ["9u-mate-empty-first-answer"] = () => home("empty-first"),
     };
 
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long' or 'older'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long', 'older', 'history', 'older-fails' or 'empty-first'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {
@@ -71,15 +80,23 @@ internal static class MateFixtures
             "new" => [talk with { More = true }, new MateMessagesView("b", "idle", [new(1, "mate", _morning.AddMinutes(9), "I'm new here. What do you need?")])],
             "long" => [talk with { Messages = [.. _talk, _report] }],
             "older" => [talk with { Messages = _talk[2..], Earlier = true }],   // why: few enough that the line above them shows
+            "history" => [talk with { Messages = _history[^50..], Earlier = true }],
+            "older-fails" => [talk with { Messages = _talk[2..], Earlier = true }],   // why: they don't fill the screen, so it asks at once
+            "empty-first" => [talk with { Messages = [], Earlier = true, Before = 501 }, talk with { Messages = [] }],   // why: an idle Mate over a huge tool result
             _ => [talk],
         });
+        // why: the loading line of older pages waits on the clock
+        var clock = Is(sample, "history") || Is(sample, "empty-first") ? TimeProvider.System : new StillClock(Is(sample, "none") ? TimeSpan.FromSeconds(30) : default);
         var mate = Mate(sample);
         try
         {
-            var tab = new MateTab(mate, new MateChat(
+            var tab = new MateTab(mate, new ChatTalk(
                 (_, _, _) => Task.FromResult<Result<MateMessagesView>>(reads.Count > 1 ? reads.Dequeue() : reads.Peek()),
                 static (_, _) => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped")),
-                new StillClock(Is(sample, "none") ? TimeSpan.FromSeconds(30) : default)));
+                clock, MateChatWords.Subject)
+            {
+                ReadOlder = Older(sample),
+            });
             mate = null; // why: the tab disposes it from here on
             return tab;
         }
@@ -87,6 +104,21 @@ internal static class MateFixtures
         {
             mate?.Dispose();
         }
+    }
+
+    // What reads older messages: after a wait that is long enough to say so, or never. Without it they are left to the computer.
+    private static Func<long, string, CancellationToken, Task<Result<MateMessagesView>>>? Older(string sample) => sample switch
+    {
+        "history" or "empty-first" => History,
+        "older-fails" => static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(SindriUiErrors.Unreachable.With("the link dropped")),
+        _ => null,
+    };
+
+    private static async Task<Result<MateMessagesView>> History(long before, string conversation, CancellationToken cancellationToken)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(800), cancellationToken).ConfigureAwait(true);
+        var (to, from) = ((int)before - 1, Math.Max(1, (int)before - 50));
+        return new MateMessagesView(conversation, "idle", _history[(from - 1)..to], from > 1, Before: from > 1 ? from : null);
     }
 
     // Where the Mate stands in a sample: 'stops' runs at the first read, so that its messages show, and is stopped from then on.

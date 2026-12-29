@@ -30,6 +30,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, CreateBoard, AddBoardCard, MoveBoardCard, SetBoardCardHandsOff, SaveBoardBinding, SetBoardBindingState and SetBoardSettings answer this refusal.</summary>
     public Error? BoardWriteError { get; set; }
 
+    /// <summary>When set, SetBoardCardDetails alone answers this refusal.</summary>
+    public Error? DetailsError { get; set; }
+
     /// <summary>When set, SyncBoardLinear answers this refusal.</summary>
     public Error? SyncLinearError { get; set; }
 
@@ -275,6 +278,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>The bodies <see cref="AddBoardCard"/> was sent, in order.</summary>
     internal List<AddBoardCardBody> AddedCards { get; } = [];
 
+    /// <summary>When set, <see cref="AddBoardCard"/> answers this stored card, as the server does for a pasted key of a card it has.</summary>
+    internal BoardCardRowView? AddedIs { get; set; }
+
     public Task<Result<BoardCardChangedResult>> AddBoardCard(Uri api, AddBoardCardBody body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
@@ -299,7 +305,7 @@ internal sealed partial class FakeSindriApi
 
         lock (_gate)
         {
-            return Held(call, UpsertFakeCard(body));
+            return Held(call, AddedIs is { } stored ? new BoardCardChangedResult(stored, Changed: false) : UpsertFakeCard(body));
         }
     }
 
@@ -361,12 +367,23 @@ internal sealed partial class FakeSindriApi
         return Held<BoardCardChangedResult>("link " + body.Card, BoardWriteError is { } refused ? refused : new BoardCardChangedResult());
     }
 
-    internal CardReplyDetailView CardReplies { get; set; } = new();
+    // why: what Sindri sends for a card nobody works on. An answer without Agent means the seat was not read, so the default has one
+    internal static CardReplyDetailView NoAgentRead { get; } = new(
+        new CardReplyVersionView(1),
+        [],
+        new CardReplyStateView(Reason: "No agent of this card runs."),
+        new CardStatusView("Idle", "quiet", "Idle"),
+        new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake"));
+
+    internal CardReplyDetailView CardReplies { get; set; } = NoAgentRead;
 
     internal Error? CardRepliesError { get; set; }
 
+    /// <summary>Answers a read of the replies itself, so a test can hold one back.</summary>
+    internal Func<string, Task<Result<CardReplyDetailView>>>? ReadReplies { get; set; }
+
     public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<CardReplyDetailView>>(CardRepliesError is { } failed ? failed : CardReplies);
+        ReadReplies?.Invoke(card) ?? Task.FromResult<Result<CardReplyDetailView>>(CardRepliesError is { } failed ? failed : CardReplies);
 
     internal List<CardReplyBody> SentReplies { get; } = [];
 
@@ -380,15 +397,62 @@ internal sealed partial class FakeSindriApi
 
     internal Error? ReplyError { get; set; }
 
-    public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
-        Task.FromResult<Result<CardReplyResult>>(new CardReplyResult(body.ReplyId, "released"));
+    /// <summary>The uncertain sends that were freed.</summary>
+    internal List<string> ReleasedReplies { get; } = [];
+
+    /// <summary>Refuses a release when set.</summary>
+    internal Error? ReleaseError { get; set; }
+
+    /// <summary>When set, a release waits for it.</summary>
+    internal TaskCompletionSource? ReleaseGate { get; set; }
+
+    public async Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken)
+    {
+        ReleasedReplies.Add(body.ReplyId);
+        if (ReleaseGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return ReleaseError is { } refused ? refused : new CardReplyResult(body.ReplyId, "released");
+    }
 
     internal List<CardWakeBody> Woken { get; } = [];
+
+    /// <summary>Answers a wake; null says that an agent started.</summary>
+    internal Func<CardWakeBody, Task<Result<CardWakeResult>>>? Wake { get; set; }
 
     public Task<Result<CardWakeResult>> WakeCardAgent(Uri api, CardWakeBody body, CancellationToken cancellationToken)
     {
         Woken.Add(body);
-        return Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
+        return Wake?.Invoke(body) ?? Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, "started"));
+    }
+
+    internal CardMergeView? MergeLook { get; set; }
+
+    internal List<CardMergeBody> Merged { get; } = [];
+
+    public Task<Result<CardMergeView>> GetCardMerge(Uri api, string card, CancellationToken cancellationToken) =>
+        Task.FromResult<Result<CardMergeView>>(MergeLook ?? new CardMergeView("acme/api#1", "0123456789abcdef0123456789abcdef01234567", "approved", Checks: "Passing", Base: "main"));
+
+    internal bool MergeAlready { get; set; }
+
+    public Task<Result<CardMergeResult>> MergeBoardCard(Uri api, CardMergeBody body, CancellationToken cancellationToken)
+    {
+        Merged.Add(body);
+        return Task.FromResult<Result<CardMergeResult>>(new CardMergeResult(body.Pull, body.Head, MergeAlready));
+    }
+
+    /// <summary>The pictures kept for a card, in order.</summary>
+    internal List<(string Card, byte[] Png)> KeptPictures { get; } = [];
+
+    /// <summary>When set, <see cref="KeepCardPicture"/> answers this refusal.</summary>
+    public Error? PictureError { get; set; }
+
+    public Task<Result<CardPictureKeptView>> KeepCardPicture(Uri api, string card, byte[] png, CancellationToken cancellationToken)
+    {
+        KeptPictures.Add((card, png));
+        return Task.FromResult<Result<CardPictureKeptView>>(PictureError is { } refused ? refused : new CardPictureKeptView($"/kept/{card}/page.png"));
     }
 
     internal List<string> TakenBack { get; } = [];
@@ -470,7 +534,7 @@ internal sealed partial class FakeSindriApi
             DetailSaves.Add(body);
         }
 
-        return BoardWriteError is { } refused
+        return (DetailsError ?? BoardWriteError) is { } refused
             ? Held<BoardCardChangedResult>(call, refused)
             : Held<BoardCardChangedResult>(call, new BoardCardChangedResult(new BoardCardRowView(body.Card, "Todo", "saved")));
     }
@@ -513,6 +577,11 @@ internal sealed partial class FakeSindriApi
 
         return Held<BoardCardChangedResult>(call, new Error("SND-CARD-404", ErrorKind.NotFound, "no such card"));
     }
+
+    /// <summary>What ListBoardAgents answers; a server from before the route by default.</summary>
+    public Result<BoardAgentsView> BoardAgents { get; set; } = new Error("SND-HTTP-404", ErrorKind.NotFound, "no such route");
+
+    public Task<Result<BoardAgentsView>> ListBoardAgents(Uri api, string board, CancellationToken cancellationToken) => Held("list-agents " + board, BoardAgents);
 
     public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken)
     {

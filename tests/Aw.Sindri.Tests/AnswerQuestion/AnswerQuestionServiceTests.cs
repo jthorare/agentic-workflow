@@ -131,7 +131,13 @@ public sealed class AnswerQuestionServiceTests
 
         public List<(LaunchId Launch, string Line)> Sent { get; } = [];
 
-        public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(TerminalInput.Ready);
+
+        public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+        public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+        public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(false);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {

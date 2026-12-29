@@ -1,23 +1,29 @@
 using System.Buffers;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 
-/// <summary>A session that ended recently (collector spec CU-1): what it was, when it ended and the command that resumes it, with Copy.</summary>
+/// <summary>A session that ended recently (collector spec CU-1): what it was, when it ended, what the agent said last, and the command that resumes it, with Copy.</summary>
 internal sealed class EndedSessionViewModel : ObservableObject
 {
     // The characters every POSIX shell reads as themselves; a word with any other one is single-quoted.
     private static readonly SearchValues<char> _plain = SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@%+=:,./-");
 
+    private const string ActPrefix = "sindri-";
+
     private readonly IClipboard _clipboard;
     private readonly TimeProvider _clock;
+    private readonly Func<CancellationToken, Task<Result<StepMessageView>>> _readMessage;
+    private DateTimeOffset? _endedAt;
     private int _copies;
 
-    internal EndedSessionViewModel(EndedSessionView ended, IClipboard clipboard, TimeProvider clock)
+    internal EndedSessionViewModel(EndedSessionView ended, IClipboard clipboard, TimeProvider clock, Func<CancellationToken, Task<Result<StepMessageView>>> readMessage)
     {
-        (_clipboard, _clock) = (clipboard, clock);
+        (_clipboard, _clock, _readMessage) = (clipboard, clock, readMessage);
         Update(ended);
     }
 
@@ -54,11 +60,25 @@ internal sealed class EndedSessionViewModel : ObservableObject
     /// </summary>
     public string ResumeCommand { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>The act id that removes the session's own worktree (issue 7073); empty for a session that New agent did not start, or that ran in the repo's folder.</summary>
+    internal string WorktreeAct { get; private set; } = string.Empty;
+
     /// <summary>True when there is a command to copy.</summary>
     public bool CanCopy => ResumeCommand.Length > 0;
 
     /// <summary>"Copy", or "Copied" for a moment.</summary>
     public string CopyLabel { get; private set { Set(ref field, value); OnChanged(nameof(CopyName)); } } = Labels.Copy;
+
+    /// <summary>What the agent said last; read when it is asked for (issue 7009).</summary>
+    public StepMessageViewModel? LastMessage { get; private set => Set(ref field, value); }
+
+#pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
+    /// <summary>The words of the button that shows it.</summary>
+    public string MessageLabel => Labels.StepMessageOpen;
+#pragma warning restore CA1822, MA0041
+
+    /// <summary>That button's accessible name.</summary>
+    public string MessageName => Labels.StepMessageOpen + ": " + TitleText;
 
     /// <summary>The Copy button's accessible name.</summary>
     public string CopyName => string.Equals(CopyLabel, Labels.Copied, StringComparison.Ordinal) ? Labels.Copied : Labels.Copy + ": " + Labels.RecentlyEnded + " " + TitleText;
@@ -81,12 +101,19 @@ internal sealed class EndedSessionViewModel : ObservableObject
         TitleText = ProviderPrefix + NameText;
         RepoText = ended.Session.Repo is { Length: > 0 } name ? name : Labels.EmptyCell;
         EndedText = Labels.EndedAgo(_clock.GetUtcNow() - ended.EndedAt);
+        if (_endedAt != ended.EndedAt)
+        {
+            (_endedAt, LastMessage) = (ended.EndedAt, new StepMessageViewModel(_readMessage));   // a session that was resumed and ended again has said more
+        }
+
+        WorktreeAct = ActOf(ended.Session);
         var command = Command(ended.Resume, ended.Cwd);
         ResumeCommand = command.Length > 0 && ended.Cwd is { Length: > 0 } cwd ? "cd " + Quote(cwd) + " && " + command : command;
         ResumeText = command.Length > 0 ? command : Labels.NoResumeCommand;
         Name = TitleText + ", " + EndedText + ", " + ResumeText;
         OnChanged(nameof(CanCopy));
         OnChanged(nameof(CopyName));
+        OnChanged(nameof(MessageName));
     }
 
     /// <summary>Copies the resume command: "Copied" for 1.5 s.</summary>
@@ -120,6 +147,14 @@ internal sealed class EndedSessionViewModel : ObservableObject
             CopyLabel = Labels.Copy;
         }
     }
+
+    // New agent names its tmux session "sindri-<act id>" on a server of the kind "sindri". A team called sindri has that kind too, with lanes such as "sindri-api":
+    // an act id is 8 to 32 of a-z and 0-9 (the server's own rule), which leaves out most lanes, and the server refuses the rest (it recorded no such start).
+    private static string ActOf(SessionRowView row) =>
+        row is { Worktree.Length: > 0, Host.Session: { } name } && string.Equals(row.Host.SocketKind, "sindri", StringComparison.Ordinal)
+        && name.StartsWith(ActPrefix, StringComparison.Ordinal) && name[ActPrefix.Length..] is { Length: >= 8 and <= 32 } act && act.All(static c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c))
+            ? act
+            : string.Empty;
 
     // The argv as one shell line; empty when there is none, or when an argument or the folder holds a control character (a line break in a pasted line would run its rest).
     private static string Command(IReadOnlyList<string>? argv, string? cwd) =>

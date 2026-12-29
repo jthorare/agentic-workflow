@@ -38,6 +38,17 @@ internal sealed class LinkScreens
     /// <summary>The person asked to see the old and the new fingerprint.</summary>
     internal void Compare() => (_drawn, _comparing) = (null, true);
 
+    /// <summary>Takes down the pages of a computer that is being removed: one that is still up could write what goes with it again.</summary>
+    /// <param name="id">The computer.</param>
+    internal void Drop(ComputerId id)
+    {
+        if (_home?.Computer.Id == id)
+        {
+            _home.Drop();
+            (_home, _drawn) = (null, null);
+        }
+    }
+
     /// <summary>Makes the screen of where the link stands now.</summary>
     internal void Follow()
     {
@@ -60,7 +71,7 @@ internal sealed class LinkScreens
         {
             { Phase: LinkPhase.CheckingHostKey, HostKey: { } key } => Question(computer, key),
             { Phase: LinkPhase.Failed } => Failure(computer, state.Failure ?? LinkFailure.Other, state.Detail),
-            _ => Connecting(computer, state.Phase),
+            _ => Connecting(computer, state),
         };
     }
 
@@ -86,10 +97,10 @@ internal sealed class LinkScreens
         return _home;
     }
 
-    private ConnectingViewModel Connecting(Computer computer, LinkPhase phase)
+    private ConnectingViewModel Connecting(Computer computer, LinkState state)
     {
         var view = Screen as ConnectingViewModel ?? new ConnectingViewModel(computer, _taps.Stop);
-        view.Follow(phase);
+        view.Follow(state);
         return view;
     }
 

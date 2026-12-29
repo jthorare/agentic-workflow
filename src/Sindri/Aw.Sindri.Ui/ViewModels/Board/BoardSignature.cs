@@ -61,7 +61,7 @@ internal static class BoardSignature
     {
         var row = card.Card;
         _ = text.Append(CultureInfo.InvariantCulture, $"c\t{row.Id}\t{row.Column}\t{row.Title}\t{row.IssueKey}\t{row.PrimaryPr}\t{row.HandsOff}\t{row.Version}\t{row.AutoMove?.Text}\t{row.Notes}\t{row.Priority}\t{row.Due}\t{row.Labels}\t");
-        _ = text.Append(CultureInfo.InvariantCulture, $"{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t{card.Status}\t{card.PrMerged}\t{card.HadAgent}\t");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{Joined(card.Sessions)}\t{card.WorkingSessions}\t{Joined(card.Worktrees)}\t{Joined(card.RexBlocks)}\t{Joined(card.Decisions)}\t{card.Status}\t{card.PrMerged}\t{card.HadAgent}\t{card.AgentEnded}\t{card.ResumeRefusal}\t");
         _ = text.Append(CultureInfo.InvariantCulture, $"{card.PartOf}\t{card.Subtasks?.SyncedAt:O}\t{string.Join(';', card.Subtasks?.Children ?? [])}\t");
         Run(text, card.LatestRun);
         Pr(text, card.Pr);
@@ -109,7 +109,7 @@ internal static class BoardSignature
             return;
         }
 
-        _ = text.Append(CultureInfo.InvariantCulture, $"{run.RunId}\t{run.Workflow}\t{run.Status}\t{run.Error}\t{run.StartedAt}\t{run.EndedAt}\t{run.WaitingQuestion}\t{run.LaunchSession}\t{run.CurrentStepId}\t{run.CurrentStepTitle}\t{run.CurrentStepStartedAt}\t{run.CompletedSteps}\t{run.TotalSteps}\t{run.LastActivityAt}\t{run.StaleAfterSeconds}\t{run.LockWait?.Lock}\t{run.LockWait?.Since}\t{run.BeforeDone}\t{run.MovedSince}\t{run.Recovery}\t{run.Outcome}\t");
+        _ = text.Append(CultureInfo.InvariantCulture, $"{run.RunId}\t{run.Workflow}\t{run.Status}\t{run.Error}\t{run.StartedAt}\t{run.EndedAt}\t{run.WaitingQuestion}\t{run.LaunchSession}\t{run.CurrentStepId}\t{run.CurrentStepTitle}\t{run.CurrentStepStartedAt}\t{run.CompletedSteps}\t{run.TotalSteps}\t{run.LastActivityAt}\t{run.StaleAfterSeconds}\t{run.LockWait?.Lock}\t{run.LockWait?.Since}\t{run.SeatWait?.Reason}\t{run.SeatWait?.Since}\t{run.BeforeDone}\t{run.MovedSince}\t{run.Recovery}\t{run.Outcome}\t");
         if (run.Steps is { Count: > 0 } steps)
         {
             foreach (var step in steps)
@@ -121,8 +121,9 @@ internal static class BoardSignature
         _ = text.Append('\t');
     }
 
+    // the update time is in although no face shows it: an open merge question goes when the pull request changed (BoardCardViewModel.DropStaleMerge)
     private static void Pr(StringBuilder text, BoardPrStatusView? pr) =>
-        _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.Conflict}\t{pr.Radar}\t{pr.Additions}\t{pr.Deletions}\n");
+        _ = pr is null ? text.Append('\n') : text.Append(CultureInfo.InvariantCulture, $"{pr.Pr}\t{pr.Title}\t{pr.Author}\t{pr.Url}\t{pr.Draft}\t{pr.Review}\t{pr.Ci}\t{pr.NotRun}\t{pr.Conflict}\t{pr.Radar}\t{pr.Additions}\t{pr.Deletions}\t{pr.UpdatedAt:O}\n");
 
     private static string Joined(IReadOnlyList<string>? list) => list is null ? string.Empty : string.Join('\t', list);
 }

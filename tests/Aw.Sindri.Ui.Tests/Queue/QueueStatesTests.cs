@@ -38,6 +38,17 @@ public sealed class QueueStatesTests
     }
 
     [Fact]
+    public async Task A_failed_read_after_a_stalled_one_offers_the_stale_retry()
+    {
+        var queue = await Queue([], new AsOfView(588, 601, A.Noon, Rebuilding: false, Stalled: true));
+        _server.QueueView = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-API-011", "behind");
+
+        await queue.Refresh(_api, Token);
+
+        Assert.True(queue.ShowsStaleRetry);
+    }
+
+    [Fact]
     public async Task A_filter_that_matches_nothing_shows_no_items_match_and_clear_filter_empties_it()
     {
         var queue = await Queue([Item("ITM-1", "Try the queue")]);
@@ -80,6 +91,7 @@ public sealed class QueueStatesTests
         var queue = await Queue([], new AsOfView(588, 601, A.Noon, Rebuilding: false, Stalled: true));
 
         Assert.True(queue.IsStale);
+        Assert.False(queue.ShowsStaleRetry);
         Assert.Equal(("Nothing running.", "Nothing queued."), (queue.RunningEmpty, queue.QueuedEmpty));
     }
 }

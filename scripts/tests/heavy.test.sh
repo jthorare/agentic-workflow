@@ -7,7 +7,7 @@
 # and .k, the owner line, released on exit, a dead owner reclaimed, an ownerless dir never); the cap file heavy-slots-cap;
 # the memory guard (AW_HEAVY_MIN_FREE_MB and _HIGH_MB, Linux /proc/meminfo only); the meta reserve heavy-meta-reserve (capped at slots-1, #2060) and
 # AW_HEAVY_PRIORITY=meta, and the note of a wait beside a free reserved slot (#3907, on a copy with HOLD_NOTE_EVERY=1); the lock timeout (75, on a copy of the script with TIMEOUT=0: the real one is a constant 5400 s);
-# the session dying (124); INT and TERM (130); the job launched through `systemd-run --user --scope -p OOMPolicy=continue` when
+# the session dying (124); the job starting with SIGINT at its default; INT and TERM (130); the job launched through `systemd-run --user --scope -p OOMPolicy=continue` when
 # that works, and the old direct launch when it doesn't (#2931, stub systemd-run); a nested run under AW_HEAVY_LOCK_HELD=1 taking no lock; --light, --expensive
 # and the auto classification; the --timeout added to `dotnet test`.
 # Run: bash scripts/tests/heavy.test.sh
@@ -108,6 +108,17 @@ out="$(H --light --expensive echo x 2>&1)"; rc=$?
 if command -v setsid > /dev/null 2>&1; then want=1; else want=127; fi
 check "a second flag is taken as the command (pinned as is): setsid or perl rejects it, exit $want" "$rc" "$want"
 check "a second flag is taken as the command: echo never runs" "$(printf '%s\n' "$out" | grep -cx 'x')" "0"
+reset
+
+# --- the job starts with SIGINT at its default ---
+# The job is started with `&`, which leaves it with SIGINT ignored under bash 3.2, and every child would inherit that. This
+# runs the box's own launch line: perl's on macOS, setsid's on Linux. heavy itself starts with the default here, whatever this
+# suite was started with: a suite run in the background has SIGINT ignored, and the setsid line passes that on.
+D() { perl -e '$SIG{INT} = "DEFAULT"; exec @ARGV or exit 127' -- bash "$HEAVY" "$@" 2> /dev/null; }
+check "the job's SIGINT is at its default" "$(D --light perl -e 'print $SIG{INT} || "DEFAULT", "\n"')" "DEFAULT"
+out="$(D --light perl -e '$| = 1; kill "INT", $$; sleep 1; print "survived\n"')"; rc=$?
+check "a job that gets INT ends from it (exit 130)" "$rc" "130"
+lacks "a job that gets INT does not run on" "$out" "survived"
 reset
 
 # --- through a link, on a system whose readlink has no -f (#4376) ---

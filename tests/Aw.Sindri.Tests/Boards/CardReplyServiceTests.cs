@@ -59,6 +59,24 @@ public sealed partial class CardReplyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task With_two_agents_on_a_card_the_reply_names_the_one_that_gets_it_before_and_after_the_send()
+    {
+        var w = await World.Start(_home.Path);
+        var detail = (await new OneCard().Get(_card, Token)).Value!;
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var persons = (await w.Targets.Resolve(detail, automatic: false, Token)).Value;
+        var runs = (await w.Targets.Resolve(detail, automatic: true, Token)).Value;
+        var sent = await w.Reply(First);
+        var again = await w.Reply(First);
+
+        Assert.Equal("claude-code/" + LaunchSessionName.For(_launch), persons.Agent);   // why: the words of the card's own session link, so a person can match them
+        Assert.Equal("claude-code/" + LaunchSessionName.For(_runLaunch), runs.Agent);
+        Assert.Equal(persons.Agent, sent.Value.To);
+        Assert.Null(again.Value.To);   // why: the second call typed nothing
+    }
+
+    [Fact]
     public async Task A_reply_is_sent_and_recorded_once_and_the_same_id_sends_nothing_again()
     {
         var w = await World.Start(_home.Path);
@@ -86,8 +104,10 @@ public sealed partial class CardReplyServiceTests : IDisposable
         _ = (await w.Ledger.Append(w.Slice.Events.Entry(EventTypes.LaunchOwnerWaiting, waiting, $"launch.owner-waiting:{launch.Value}:1"), w.Slice.Held.Current!, Token)).Value;
 
         _ = await terminal.Send(launch, Line, Token);
+        _ = await terminal.Send(launch, Line42, Token);
 
-        Assert.Equal([Line + " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key."], typed.Sent);
+        // why: what follows a slash command is its argument, so it goes alone (issue 6782)
+        Assert.Equal([Line + " Then overwrite /home/nodes/one/.sindri-out/result-one.json with your final result JSON, without a \"waiting\" key.", Line42], typed.Sent);
     }
 
     [Fact]
@@ -215,6 +235,15 @@ public sealed partial class CardReplyServiceTests : IDisposable
     {
         public CardReplySend Next { get; set; } = CardReplySend.Sent;
 
+        public TerminalInput Now { get; set; } = TerminalInput.Ready;
+
+        public bool EmptyBox { get; set; } = true;
+
+        public bool Drawn { get; set; } = true;
+
+        /// <summary>Whether the typed line still stands in the box.</summary>
+        public bool Holding { get; set; }
+
         /// <summary>When set, a send stays open until this completes.</summary>
         public Task<CardReplySend>? Hold { get; set; }
 
@@ -224,7 +253,13 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public List<LaunchId> SentTo { get; } = [];
 
-        public ValueTask<bool> Ready(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Now);
+
+        public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(EmptyBox);
+
+        public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Drawn);
+
+        public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(Holding);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {
@@ -295,6 +330,9 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
     private sealed partial record World(SliceHarness Slice, SqliteLedger Ledger, Terminal Terminal, CardReplyTargets Targets, ReplyToCardService Replies, ReleaseCardReplyService Releases, SqliteCardWakes Wakes, FakeLaunchFiles Files, CardWakeDelivery Delivery)
     {
+        /// <summary>Reads the world's ledger.</summary>
+        public SqliteLedgerReader LedgerReader { get; init; } = null!;
+
         public static async Task<World> Start(string home, ILaunchFiles? real = null, string? session = null)
         {
             var slice = new SliceHarness();
@@ -318,10 +356,10 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var files = new FakeLaunchFiles();
             var hooks = real ?? files;
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, hooks);
-            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, terminal), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
+            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, new CardTerminal(terminal, targets)), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
             var cards = new OneCard(session);
-            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, terminal), targets, new CardWakeTurns(), slice.Clock);
-            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards };
+            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, new CardTerminal(terminal, targets)), targets, new CardWakeTurns(slice.Clock), slice.Clock);
+            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards, LedgerReader = reader };
         }
 
         public async Task<Result<ReplyToCardResponse>> Reply(string id, string text = Line, IReadOnlyList<string>? accepts = null)
@@ -363,7 +401,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public ValueTask<Result<BoardCardWritten>> Upsert(BoardCardUpsert upsert, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public ValueTask<Result<BoardCardWritten>> Link(BoardCardLinking link, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<BoardCardWritten>> Link(BoardCardLinking link, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardWritten>(null!));
 
         public ValueTask<Result<BoardCardWritten>> Reopen(BoardCardReopening reopen, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -379,8 +417,14 @@ public sealed partial class CardReplyServiceTests : IDisposable
     /// <summary>Views that hold one live launch and no workflow run.</summary>
     private sealed class LiveLaunch : IViewReader
     {
+        /// <summary>The agent of both launches.</summary>
+        public AgentId Target { get; set; } = AgentId.From("claude-code");
+
         /// <summary>When set, both launches report this session: one conversation, resumed.</summary>
         public SessionId? Session { get; set; }
+
+        /// <summary>How both launches began.</summary>
+        public LaunchMode Mode { get; set; } = LaunchMode.Open;
 
         /// <summary>The launches whose session has ended.</summary>
         public HashSet<LaunchId> Ended { get; } = [];
@@ -388,10 +432,28 @@ public sealed partial class CardReplyServiceTests : IDisposable
         /// <summary>The launches that don't exist yet.</summary>
         public HashSet<LaunchId> Unborn { get; } = [];
 
+        private int _reads;
+
+        /// <summary>When set, a change that happens right after that many reads of the launches: whoever reads next sees another card.</summary>
+        public (int Reads, Action Then)? Change
+        {
+            get;
+            set
+            {
+                _reads = 0;
+                field = value;
+            }
+        }
+
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
-            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
+            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { Target = Target, Mode = Mode, Turned = Ended.Contains(r.Id) ? 30 + r.Sequence : 10 * r.Sequence, SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
+            if (Change is { } change && typeof(TRow) == typeof(LaunchRow) && ++_reads == change.Reads)
+            {
+                change.Then();
+            }
+
             return ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>(rows));
         }
 
@@ -401,8 +463,12 @@ public sealed partial class CardReplyServiceTests : IDisposable
             TabTitle: null, Viewer: null, Late: false, Attach: null, CatalogSource: null, ArgvHash: null, Ended: null,
             new LaunchStep(), sequence);
 
-        public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class => throw new NotSupportedException();
+        public async ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
+            where TRow : class
+        {
+            var listed = await List<LaunchRow>(view, cancellationToken).ConfigureAwait(false);
+            return Results.Success(listed.Value.FirstOrDefault(r => string.Equals(r.Id.Value, key, StringComparison.Ordinal)) as TRow);
+        }
 
         public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
             where TRow : class => throw new NotSupportedException();

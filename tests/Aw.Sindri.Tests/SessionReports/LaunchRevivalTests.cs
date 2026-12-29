@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.NeedsYou;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Views;
@@ -42,6 +43,8 @@ public sealed class LaunchRevivalTests
         await _s.Views.Fold(EventTypes.SessionEnded, new SessionEnded(A.FirstLaunchId, SessionEndReason.Lost, ExitCode: null));
     }
 
+    private async Task<long> Turned() => (await _s.Views.Views.Get<LaunchRow>(ViewNames.Launches, A.FirstLaunchId.Value, Token)).Value!.Turned;
+
     private IEnumerable<string> Types => _s.Views.Slice.Store.Events.Select(static e => e.Envelope.Type);
 
     [Fact]
@@ -66,6 +69,9 @@ public sealed class LaunchRevivalTests
         var revived = await _s.Revival().Revive(A.FirstLaunchId, Token);
 
         Assert.True(revived.IsSuccess, revived.IsError ? revived.Error.Message : null);
+        var back = Assert.Single(_s.Views.Slice.Store.Events, static e => string.Equals(e.Envelope.Type, EventTypes.LaunchRevived, StringComparison.Ordinal));
+        await _s.Views.Apply([back]);
+        Assert.Equal(back.Sequence, await Turned());   // the card seat's number moves with a revival
         Assert.True(_s.Files.Verify(A.FirstLaunchId, _secret).IsSuccess);
         _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(5));
         Assert.True(await _s.Events().EndIfSilent(A.FirstLaunchId, Token));
@@ -106,7 +112,7 @@ public sealed class LaunchRevivalTests
         await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
 
         var shown = Returned()[^1];
-        var row = NeedsYouRows.ForAgentBack(shown, _s.Now).Value!;
+        var row = NeedsYouRows.ForAgentBack(shown, _s.Now, repo: null).Value!;
         _s.Views.Slice.Clock.Advance(LaunchRules.Lease);
         await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
         await _s.Revival().SweepSilent(_s.Views.Views, Token);
@@ -116,6 +122,24 @@ public sealed class LaunchRevivalTests
         Assert.Equal(NeedsYouKind.AgentBack, row.Kind);   // the app drops 'park' rows
         Assert.Equal(ActionId.From("ReviveSession"), row.PrimaryAction);
         Assert.False(Returned()[^1].Running);
+    }
+
+    [Fact]
+    public async Task The_row_says_in_words_when_the_agent_was_lost_and_names_the_repo()
+    {
+        var repo = RepoName.From("demo");
+        _ = await _s.Views.Slice.HoldLease();
+        await _s.Views.Item(repo);
+        await Lost();
+        var lost = _s.Now;
+        _s.Views.Slice.Clock.Advance(TimeSpan.FromMinutes(7));
+        await _s.Revival().Refused(A.FirstLaunchId, _secret, Token);
+
+        await _s.Views.Fold(EventTypes.LaunchReturned, Returned()[^1]);
+
+        var row = Assert.Single((await _s.Views.Views.List<NeedsYouRowRecord>(ViewNames.NeedsYou, Token)).Value).Row;
+        Assert.Equal(lost.ToString("'lost at 'HH:mm", System.Globalization.CultureInfo.InvariantCulture), row.Label);
+        Assert.Equal(repo, row.Repo);
     }
 
     private List<LaunchReturned> Returned() =>

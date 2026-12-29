@@ -96,6 +96,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var detected = candidates.Select(c => c with { Host = SessionHosts.Detect(sources, byPid, c) }).ToList();   // read now: Settle counts what this pass read
         var ownLaunches = OwnLaunches();
         pass.Settle();
+        NameUnopened(claudeRecords, byPid, problems);
         detected = [.. detected.Select(c => WithoutOldState(c, pass.Recalled("claude-records"), pass.Recalled("fleet-states")))];
         return new Discovered([.. detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches))], problems, Good: true) { Unknown = unknown };
     }
@@ -144,6 +145,16 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
             {
                 _ = _abandoned.Remove(key);
             }
+        }
+    }
+
+    // why: only a record whose process still runs can hide a session; one a dead session left behind is no problem. The row names the file, so a person can fix it.
+    private static void NameUnopened(IReadOnlyList<ClaudeRecord> records, Dictionary<int, ProcessEntry> byPid, List<SessionProblem> problems)
+    {
+        var files = records.Where(r => r.Unopened is not null && (r.Pid == 0 || byPid.ContainsKey(r.Pid))).Select(static r => r.Unopened ?? string.Empty).ToList();
+        if (files.Count > 0 && !problems.Exists(static p => string.Equals(p.Source, "claude-records", StringComparison.Ordinal)))
+        {
+            problems.Add(SessionProblems.Unopened(files));
         }
     }
 

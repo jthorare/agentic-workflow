@@ -76,10 +76,10 @@ public sealed class BoardViewTests
         var card = Card(window, "crd_1");
 
         Assert.Equal(
-            ["Move to In Review →", Labels.BoardQuickActionMenuName, Labels.BoardOpenInRex, Labels.BoardPeekName, Labels.BoardMoveToName],
+            ["Move to In Review", Labels.BoardQuickActionMenuName, Labels.BoardOpenInRex, Labels.BoardPeekName, Labels.BoardMoveToName],
             Actions(card).Select(AutomationProperties.GetName),
             StringComparer.Ordinal);
-        Assert.True(Action(card, "Move to In Review →").IsEffectivelyEnabled);
+        Assert.True(Action(card, "Move to In Review").IsEffectivelyEnabled);
         Assert.True(Action(card, Labels.BoardQuickActionMenuName).IsEffectivelyEnabled);
         Assert.True(Action(card, Labels.BoardOpenInRex).IsEffectivelyEnabled);
         Assert.True(Action(card, Labels.BoardPeekName).IsEffectivelyEnabled);
@@ -199,6 +199,7 @@ public sealed class BoardViewTests
     {
         var stored = hub.Columns[0].Cards.Single(static c => c.IsDraggable);
         hub.SelectCard(stored);
+        hub.ShowDetailPropertiesTab();
         Settle(window);
 
         var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(c => string.Equals(c.Name, "DetailStatusPicker", StringComparison.Ordinal));
@@ -232,11 +233,11 @@ public sealed class BoardViewTests
     public Task Quick_action_split_pill_renders_on_stored_and_PR_only_cards_and_hides_on_session_only_cards() => OnBoard(async (window, hub) =>
     {
         var stored = Card(window, "crd_1");
-        Assert.Contains(Actions(stored), b => string.Equals(AutomationProperties.GetName(b), "Move to In Review →", StringComparison.Ordinal));
+        Assert.Contains(Actions(stored), b => string.Equals(AutomationProperties.GetName(b), "Move to In Review", StringComparison.Ordinal));
         Assert.Contains(Actions(stored), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardQuickActionMenuName, StringComparison.Ordinal));
 
         var prOnly = Card(window, "acme/app#42");
-        Assert.Contains(Actions(prOnly), b => string.Equals(AutomationProperties.GetName(b), "Advance → Done", StringComparison.Ordinal));
+        Assert.Contains(Actions(prOnly), b => string.Equals(AutomationProperties.GetName(b), "Move to Done", StringComparison.Ordinal));
         Assert.Contains(Actions(prOnly), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardQuickActionMenuName, StringComparison.Ordinal));
         Assert.Contains(Actions(prOnly), b => string.Equals(AutomationProperties.GetName(b), Labels.BoardMoveToName, StringComparison.Ordinal));
 
@@ -265,9 +266,9 @@ public sealed class BoardViewTests
     [Fact]
     public Task Dragging_and_advancing_stored_and_PR_only_cards_from_Drafts_to_In_Review_and_In_Review_to_Done_works_in_the_board_view() => OnBoard(async (window, hub) =>
     {
-        Assert.True(Action(Card(window, "acme/app#27481"), "Advance → In Review").IsEffectivelyEnabled);
-        Assert.True(Action(Card(window, "crd_draft"), "Advance → In Review").IsEffectivelyEnabled);
-        Assert.True(Action(Card(window, "crd_review"), "Advance → Done").IsEffectivelyEnabled);
+        Assert.True(Action(Card(window, "acme/app#27481"), "Move to In Review").IsEffectivelyEnabled);
+        Assert.True(Action(Card(window, "crd_draft"), "Move to In Review").IsEffectivelyEnabled);
+        Assert.True(Action(Card(window, "crd_review"), "Move to Done").IsEffectivelyEnabled);
 
         await DropCardAsync(window, ColumnBorder(window, static c => c.IsReview), "acme/app#27481");
         var promoted = Assert.Single(hub.Columns.Single(static c => c.IsReview).Cards, static c => string.Equals(c.PrimaryPr, "acme/app#27481", StringComparison.Ordinal));
@@ -279,8 +280,8 @@ public sealed class BoardViewTests
         Settle(window);
         Assert.Equal("In Review", storedDraftVm.Column);
 
-        Assert.Equal("Advance → Done", promoted.PrimaryQuickActionLabel);
-        await promoted.RunPrimaryQuickActionAsync(Token);
+        Assert.Equal(Labels.RailStart, promoted.PrimaryQuickActionLabel);   // no agent on it: the move is in the menu
+        await promoted.ExecuteQuickActionAsync(promoted.QuickActionMenuItems.First(static a => a.Kind == BoardCardQuickActionKind.MoveToColumn), Token);
         await promoted.ConfirmAdvanceAsync(Token);   // its PR is open, so it asks (#6340)
         Settle(window);
         Assert.Equal("Done", promoted.Column);
@@ -290,8 +291,8 @@ public sealed class BoardViewTests
     }, new ComposedBoardView(
         new BoardRowView("brd_6", "Web App", ["Backlog", "To Do", "In Progress", "Drafts", "In Review", "Done"], "acme/app"),
         [
-            BoardSamples.Card("crd_draft", "Drafts", "Stored draft card", BoardSamples.Pr(101, "Stored draft card", draft: true)),
-            BoardSamples.Card("crd_review", "In Review", "Stored review card", BoardSamples.Pr(102, "Stored review card")),
+            BoardSamples.Card("crd_draft", "Drafts", "Stored draft card", BoardSamples.Pr(101, "Stored draft card", draft: true), sessions: 1),
+            BoardSamples.Card("crd_review", "In Review", "Stored review card", BoardSamples.Pr(102, "Stored review card"), sessions: 1),
         ],
         [
             BoardSamples.PrOnly(BoardSamples.Pr(27481, "Unified multi-subscription turn execution", draft: true)),
@@ -441,9 +442,11 @@ public sealed class BoardViewTests
         leftBehind: 0,
         BoardSamples.Github));
 
-    private static void ClickCard(Border card) =>
-        card.RaiseEvent(new PointerPressedEventArgs(
-            card,
+    private static void ClickCard(Border card) => Press(card, card);
+
+    private static void Press(Border card, Control source) =>
+        source.RaiseEvent(new PointerPressedEventArgs(
+            source,
             new Pointer(0, PointerType.Mouse, isPrimary: true),
             card,
             default,
@@ -469,7 +472,7 @@ public sealed class BoardViewTests
 
         ClickCard(plainBorder);
         Settle(window);
-        Assert.Equal((true, false, true, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
+        Assert.Equal((true, true, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
 
         // Switch directly from the live-session card to the no-session card via real pointer clicks
         ClickCard(liveBorder);
@@ -478,7 +481,7 @@ public sealed class BoardViewTests
 
         ClickCard(plainBorder);
         Settle(window);
-        Assert.Equal((true, false, true, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
+        Assert.Equal((true, true, false, true), (hub.HasSelectedCard, hub.HasDetailChat, hub.ShowDetailProperties, detail.IsEffectivelyVisible));
         return Task.CompletedTask;
     }, BoardSamples.Board(
         [
@@ -527,6 +530,51 @@ public sealed class BoardViewTests
         }, Token);
     }
 
+    [Fact]
+    public Task Moving_a_card_via_the_Move_menu_does_not_open_its_drawer() => OnBoard((window, hub) =>
+    {
+        var card = Card(window, "crd_1");
+        var moveButton = Action(card, Labels.BoardMoveToName);
+        moveButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        var item = window.GetVisualDescendants().OfType<MenuItem>().First(static m => string.Equals(m.Header as string, "In Review", StringComparison.Ordinal));
+        var topLevel = TopLevel.GetTopLevel(item) ?? throw new InvalidOperationException("MenuItem is not attached to a TopLevel");
+        var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), topLevel)
+            ?? throw new InvalidOperationException("MenuItem is not laid out");
+        topLevel.MouseDown(center, MouseButton.Left);
+        topLevel.MouseUp(center, MouseButton.Left);
+        Settle(window);
+
+        Assert.Equal("In Review", Assert.Single(hub.Columns, static c => c.Cards.Any(static x => string.Equals(x.Id, "crd_1", StringComparison.Ordinal))).Name);
+        Assert.Null(hub.SelectedCard);
+        return Task.CompletedTask;
+    }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
+
+    [Fact]
+    public Task A_press_on_a_cards_title_opens_its_drawer() => OnBoard((window, hub) =>
+    {
+        var card = Card(window, "crd_1");
+        Press(card, card.GetVisualDescendants().OfType<TextBlock>().First(static t => t.Classes.Contains("body-strong")));
+        Settle(window);
+
+        Assert.Equal("crd_1", hub.SelectedCard?.Id);
+        return Task.CompletedTask;
+    }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
+
+    // A menu in a window of its own, as on the desktop, hands its press up to the card. The headless menu does not.
+    [Fact]
+    public Task A_press_from_outside_the_card_does_not_open_its_drawer() => OnBoard((window, hub) =>
+    {
+        var card = Card(window, "crd_1");
+        card.AddHandler(InputElement.PointerPressedEvent, static (_, e) => e.Source = new MenuItem(), Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        ClickCard(card);
+        Settle(window);
+
+        Assert.Null(hub.SelectedCard);
+        return Task.CompletedTask;
+    }, BoardSamples.Board([_withoutPr], [], leftBehind: 0, BoardSamples.Github));
+
     private static FakeTerminalConnector DetailChatConnector(bool altScreen)
     {
         const string ready = """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}""";
@@ -548,5 +596,57 @@ public sealed class BoardViewTests
             Assert.Contains(sent, static m => string.Equals(m, """{"t":"scroll","back":3}""", StringComparison.Ordinal));
             Assert.Contains(sent, static m => string.Equals(m, """{"t":"scroll","back":0}""", StringComparison.Ordinal));
         }
+    }
+
+    [Fact]
+    public Task Details_open_at_their_top()
+    {
+        var notes = string.Join('\n', Enumerable.Repeat("line", 80));
+        var first = BoardSamples.Card("crd_1", "To Do", "First");
+        var second = BoardSamples.Card("crd_2", "To Do", "Second");
+        first = first with { Card = first.Card with { Notes = notes } };
+        second = second with { Card = second.Card with { Notes = notes } };
+
+        return OnBoard(async (window, hub) =>
+        {
+            var cards = hub.Columns.First(static c => c.Cards.Count > 0).Cards;
+            hub.SelectCard(cards[0]);
+            hub.ShowDetailPropertiesTab();
+            Settle(window);
+
+            var viewer = window.GetVisualDescendants().OfType<ScrollViewer>()
+                .Single(static s => string.Equals(s.Name, "DetailPropertiesSection", StringComparison.Ordinal));
+            viewer.Offset = new Vector(0, 300);
+            Settle(window);
+            Assert.True(viewer.Offset.Y > 0);
+
+            await ARefreshKeepsThePlace(window, hub, viewer, first, second);
+
+            hub.SelectCard(cards[1]);
+            hub.ShowDetailPropertiesTab();
+            Settle(window);
+            Assert.Equal(0, viewer.Offset.Y);
+
+            viewer.Offset = new Vector(0, 300);
+            Settle(window);
+            Assert.True(viewer.Offset.Y > 0);
+
+            hub.ShowDetailChatTab();
+            Settle(window);
+            hub.ShowDetailPropertiesTab();
+            Settle(window);
+            Assert.Equal(0, viewer.Offset.Y);
+        }, BoardSamples.Board([first, second], [], leftBehind: 0, BoardSamples.Github));
+    }
+
+    // a refresh that changes the same card keeps the person's place
+    private async Task ARefreshKeepsThePlace(Window window, BoardHubViewModel hub, ScrollViewer viewer, BoardCardView first, BoardCardView second)
+    {
+        var kept = viewer.Offset.Y;
+        _server.SeedBoards(BoardSamples.Board([first with { Card = first.Card with { Title = "Renamed" } }, second], [], leftBehind: 0, BoardSamples.Github));
+        await hub.Refresh(_url, Token);
+        Settle(window);
+        Assert.Equal("Renamed", hub.SelectedCard?.Title);
+        Assert.Equal(kept, viewer.Offset.Y);
     }
 }

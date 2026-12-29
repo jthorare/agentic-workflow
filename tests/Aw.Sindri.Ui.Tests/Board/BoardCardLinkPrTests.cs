@@ -371,6 +371,20 @@ public sealed class BoardCardLinkPrTests
     private static void Open(BoardHubViewModel hub, string card) =>
         hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single(c => string.Equals(c.Id, card, StringComparison.Ordinal)));
 
+    [Fact]
+    public async Task A_card_with_no_pull_request_says_why_while_sindri_reads_none_of_its_repo()
+    {
+        const string Line = "workflow.forge.hosts does not list the host of api (forge.test), so Sindri does not look for pull requests from branches there.";
+        var hub = await Opened(Board("acme/api", Plain("crd_1")) with { PullsSkipped = Line });
+
+        Assert.Equal((Line, true, true), (hub.PullsSkipped, hub.HasPullsSkipped, hub.ShowLinkPr));
+
+        _server.SeedBoards(Board("acme/api", Plain("crd_1")));   // the host was added
+        await hub.Refresh(_url, Token);
+
+        Assert.False(hub.HasPullsSkipped);
+    }
+
     private async Task<BoardHubViewModel> Opened(ComposedBoardView board)
     {
         _server.SeedBoards(board);

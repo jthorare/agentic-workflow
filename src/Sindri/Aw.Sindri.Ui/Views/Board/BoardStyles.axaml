@@ -27,10 +27,6 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.HoverBorder}" />
   </Style>
-  <Style Selector="Button.board-side-item.selected">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
-  </Style>
   <Style Selector="Border.board-badge-amber">
     <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
@@ -47,14 +43,34 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
     <Setter Property="Padding" Value="8,6" />
   </Style>
-  <Style Selector="Button.board-agent-row.running">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Active}" />
+  <Style Selector="Button.board-side-item.selected">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
   </Style>
-  <Style Selector="Button.board-agent-row.waiting">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Waiting}" />
+  <!-- On the presenter, where the button theme draws its hover and press border (#7065) -->
+  <Style Selector="Button.board-side-item.selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Clickable.PressedBorder}" />
   </Style>
-  <Style Selector="Button.board-agent-row.failed">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Board.Card.Failed}" />
+  <!-- The open card's row has the frame of the open card on the board (#6970); the padding gives back the half pixel -->
+  <Style Selector="Button.board-agent-row.selected">
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="Padding" Value="7.5,5.5" />
+  </Style>
+  <!-- Set on the presenter: the button theme draws its hover and press border there, over the row's own (#7024) -->
+  <Style Selector="Button.board-agent-row.selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrimaryHover}" />
+  </Style>
+  <!-- The frame says "open on the right" and nothing else; the state is the dot and the word (#6945) -->
+  <Style Selector="Button.board-agent-row TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.running TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Running.Fg}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.waiting TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Waiting.Fg}" />
+  </Style>
+  <Style Selector="Button.board-agent-row.failed TextBlock.agent-state">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Fg}" />
   </Style>
 
   <!-- Stats strip + Filter -->
@@ -239,8 +255,8 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
   </Style>
-  <!-- While a card asks, its yes is the only filled button on the card and in its panel (issue 6340). After the filled looks, so it wins, also under the pointer. -->
-  <Style Selector="Border.asking Button.board-btn-primary, Border.asking Button.board-btn-primary:pointerover">
+  <!-- While a card asks, its yes is the only filled button on the card and in its panel (issue 6340). After the filled looks, so it wins, also under the pointer. The rail's button steps back the same way beside Move to Done (issue 7012). -->
+  <Style Selector="Border.asking Button.board-btn-primary, Border.asking Button.board-btn-primary:pointerover, Button.board-btn-primary.second, Button.board-btn-primary.second:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
@@ -503,9 +519,12 @@
   </Style>
   <Style Selector="Button.board-detail-tab.active">
     <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <!-- On the presenter, where the button theme draws its hover and press border (#7065) -->
+  <Style Selector="Button.board-detail-tab.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
   </Style>
 
   <!-- Inline Peek terminal pane -->

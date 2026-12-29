@@ -15,4 +15,10 @@ public sealed record ModelRequest(ModelPurpose Purpose, string Prompt, int MaxTo
     /// rather than let it cut the prompt silently. Null leaves the harnesses as they are.
     /// </summary>
     public int? MaxPromptChars { get; init; }
+
+    /// <summary>
+    /// Set by a caller whose prompt holds text a stranger wrote and that must not be able to act: only a harness that runs with no tools at all is asked (claude, '--tools ""'). Codex and cursor-agent keep tools that read files,
+    /// so they are never asked, and a route without claude-code is refused.
+    /// </summary>
+    public bool NoTools { get; init; }
 }

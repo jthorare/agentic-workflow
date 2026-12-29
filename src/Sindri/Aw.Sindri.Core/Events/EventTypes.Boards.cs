@@ -33,6 +33,12 @@ public static partial class EventTypes
     /// <summary>A card was reopened (issue 5247).</summary>
     public const string BoardCardReopened = "board.card.reopened";
 
+    /// <summary>A card's pull request merged through Sindri's own call (issue 6029).</summary>
+    public const string BoardCardMerged = "board.card.merged";
+
+    /// <summary>A merge was asked for and the forge gave no answer (issue 6029).</summary>
+    public const string BoardCardMergeUnanswered = "board.card.merge.unanswered";
+
     /// <summary>Records board.card.reply.requested.</summary>
     public const string BoardCardReplyRequested = "board.card.reply.requested";
 
@@ -50,6 +56,15 @@ public static partial class EventTypes
 
     /// <summary>The owner took a card off its board, or put it back; nothing is deleted.</summary>
     public const string BoardCardArchiveSet = "board.card.archive.set";
+
+    /// <summary>A card's own agent was stopped for a workflow step.</summary>
+    public const string BoardCardAgentStopped = "board.card.agent.stopped";
+
+    /// <summary>A column's skill went to the card's agent.</summary>
+    public const string BoardColumnStarted = "board.column.started";
+
+    /// <summary>The card's agent said how a column's skill ended.</summary>
+    public const string BoardColumnReported = "board.column.reported";
 
     /// <summary>A PR bound to a tracked worktree closed or merged: its worktrees become reclaimable for the clean sweep (D14).</summary>
     public const string BoardPrClosed = "board.pr.closed";
@@ -93,6 +108,9 @@ public static partial class EventTypes
     /// <summary>A column-to-workflow binding was created or updated on a board (issue 5248).</summary>
     public const string BoardBindingSaved = "board.binding.saved";
 
+    /// <summary>A column's skills were saved. Its own word, so a build from before them skips the rule.</summary>
+    public const string BoardColumnRuleSaved = "board.column.rule.saved";
+
     /// <summary>A board column-to-workflow binding was paused, resumed or disabled (issue 5248).</summary>
     public const string BoardBindingStateSet = "board.binding.state.set";
 
@@ -104,4 +122,10 @@ public static partial class EventTypes
 
     /// <summary>A poll saw a merge, review, finished checks or new conflict on a pull request of a repository a card links (issue 5730); only with 'workflow.poll.observeBoardPrs'.</summary>
     public const string BoardPrObserved = "board.pr.observed";
+
+    /// <summary>A page was published or replaced with a new version on a board or card (W39, #6098).</summary>
+    public const string CanvasPublished = "canvas.published";
+
+    /// <summary>A page was removed from its board or card (W39, #6098).</summary>
+    public const string CanvasRemoved = "canvas.removed";
 }

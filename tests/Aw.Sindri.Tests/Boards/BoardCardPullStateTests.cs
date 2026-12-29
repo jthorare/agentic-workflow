@@ -42,7 +42,7 @@ public sealed class BoardCardPullStateTests
         }
 
         _ = _facts.With(new ReviewFactsSnapshot(open ?? [], new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, LastCode: null), new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
-        var composer = new OpenPrBoardComposer(_h.Views, new BoardPullReads(_facts, _index), new Summaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
+        var composer = new OpenPrBoardComposer(_h.Views, new BoardPullReads(_facts, _index, _h.Slice.Store), new Summaries(), _h.Slice.Profiles, _h.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
         return Assert.Single((await composer.Compose(_board, Token)).Value!.Cards);   // why: the board was made above
     }
 
@@ -98,6 +98,18 @@ public sealed class BoardCardPullStateTests
 
         Assert.Equal((null, 1), (card.PrMerged, _index.Reads));
         Assert.DoesNotContain("prMerged", Wire(card), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_merge_the_board_wrote_down_shows_before_the_GitHub_records_have_it()
+    {
+        var grant = await _h.Slice.HoldLease();
+        var said = new BoardPrClosed(Pr, Merged: true, BoardPrCloseReason.Binding, []);
+        _ = (await _h.Slice.Store.Append(_h.Slice.Events.Entry(EventTypes.BoardPrClosed, said, "board.pr.closed:" + Pr + ":merged"), grant, Token)).Value;
+
+        var card = await Card();   // _index answers nothing
+
+        Assert.Equal((null, true), (card.Pr, card.PrMerged));
     }
 
     private sealed class Summaries : IReviewSummaries

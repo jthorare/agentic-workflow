@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Api.Projects;
+
 namespace Aw.Sindri.Ui.Api;
 
 /// <summary>A project write the API accepted (projects page spec §5.3).</summary>
@@ -5,4 +7,10 @@ namespace Aw.Sindri.Ui.Api;
 /// <param name="Project">The project's "prj_…" id, or the Linear key for a hide.</param>
 /// <param name="Version">The version the card is at now.</param>
 /// <param name="Name">What to call it in a sentence ("Checkout rewrite hidden").</param>
-internal sealed record ProjectAcceptedView(CommandAcceptedView Accepted, string Project, long Version, string Name);
+/// <param name="BranchesFromLinks">Branches that an emptied branch list got back from links in the same change (#4564), or null.</param>
+internal sealed record ProjectAcceptedView(
+    CommandAcceptedView Accepted,
+    string Project,
+    long Version,
+    string Name,
+    IReadOnlyList<ProjectBranchFromLinkView>? BranchesFromLinks = null);

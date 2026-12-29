@@ -1,4 +1,6 @@
+using System.Globalization;
 using Aw.Context.Testing.Engine;
+using Aw.Kernel;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Ledger;
@@ -21,9 +23,9 @@ public sealed class RunDoctorTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private RunDoctorService Service() =>
+    private RunDoctorService Service(IControlPlaneProbe? api = null) =>
         new(_h.Store, _h.Probe, new LedgerFacts(_h.Store, _views, new CurrentDoctorStores()), new ProfileFacts(_h.Profiles,
-            new ContextEngineChecks(FakeContextEngine.Instance, new MapPublishDoctorCheck(new MapPublishStatusReader(FakeContextEngine.Instance, new NoIndexOutlooks(), _h.Store, _h.Clock), _h.Clock), new LinearDoctor(FakeContextEngine.Instance, new PointerSecrets(_ => null, new FakeToolRunner(ToolRun.Missing))), new Features.CodeIndexJobs.CodeIndexDoctor(new CodeIndex.Testing.FakeCodeIndex(), new CodeIndex.Testing.FakeRepoHeads(), new InMemoryJobViews(), new Features.CodeIndexJobs.CodeIndexProbes(new CodeIndex.Testing.FakeEmbedder(), new CodeIndex.Testing.FakePins()), _h.Clock, _h.Profiles, new Server.NoPauses()), new FirstMapDoctorCheck(new InMemoryJobViews(), new Server.NoPauses(), FakeContextEngine.Instance))), new RuntimeFacts(_api, _temporal), _h.Clock);
+            new ContextEngineChecks(FakeContextEngine.Instance, new MapPublishDoctorCheck(new MapPublishStatusReader(FakeContextEngine.Instance, new NoIndexOutlooks(), _h.Store, _h.Clock), _h.Clock), new LinearDoctor(FakeContextEngine.Instance, new PointerSecrets(_ => null, new FakeToolRunner(ToolRun.Missing))), new Features.CodeIndexJobs.CodeIndexDoctor(new CodeIndex.Testing.FakeCodeIndex(), new CodeIndex.Testing.FakeRepoHeads(), new InMemoryJobViews(), new Features.CodeIndexJobs.CodeIndexProbes(new CodeIndex.Testing.FakeEmbedder(), new CodeIndex.Testing.FakePins()), _h.Clock, _h.Profiles, new Server.NoPauses()), new FirstMapDoctorCheck(new InMemoryJobViews(), new Server.NoPauses(), FakeContextEngine.Instance))), new RuntimeFacts(api ?? _api, _temporal), _h.Clock);
 
     [Fact, Trait("Lane", "unit")]
     public async Task RunDoctor_is_green_when_running_approved_and_answering()
@@ -42,6 +44,29 @@ public sealed class RunDoctorTests
         Assert.Equal((CheckState.Ok, null), (report.Checks[6].State, report.Checks[6].Fix));
         Assert.StartsWith("no map yet: ", report.Checks[6].Detail, StringComparison.Ordinal);   // the test engine has no map; the first map waits on its build, so nothing to fix (#3216)
         Assert.Equal(0, report.ExitCode);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Each_row_says_how_long_its_own_check_took()
+    {
+        var handedOn = new List<DoctorCheck>();
+
+        var report = (await Service(new SlowApi(_api, () => _h.Clock.Advance(TimeSpan.FromMilliseconds(1_200)))).Handle(new RunDoctorRequest { OnRow = handedOn.Add }, Token)).Value;
+
+        Assert.Equal(["lease 0", "ledger 0", "views 0", "profile 0", "api 1200", "temporal 0"], report.Checks.Take(6).Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Name} {c.ElapsedMs}")), StringComparer.Ordinal);
+        Assert.All(report.Checks, c => Assert.NotNull(c.ElapsedMs));
+        Assert.Equal(report.Checks, handedOn);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_first_row_is_handed_on_before_the_next_check_starts()
+    {
+        var handedOn = new List<string>();
+        string[] before = [];
+
+        _ = await Service(new SlowApi(_api, () => before = [.. handedOn])).Handle(new RunDoctorRequest { OnRow = row => handedOn.Add(row.Name) }, Token);
+
+        Assert.Equal(["lease", "ledger", "views", "profile"], before, StringComparer.Ordinal);   // why: an api that does not answer must not hold back the rows before it (issue 6585)
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -103,5 +128,27 @@ public sealed class RunDoctorTests
         Assert.Equal(CheckState.Fail, profile.State);
         Assert.Contains("SND-PROFILE-002", profile.Detail, StringComparison.Ordinal);
         Assert.Contains("/home/thor/profile.yaml", profile.Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>The fake probe, with something that happens while it is asked.</summary>
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_check_that_runs_is_named_and_none_is_left_at_the_end()
+    {
+        var running = new RunningChecks(_h.Clock);
+        IReadOnlyList<RunningCheck> meanwhile = [];
+
+        _ = await Service(new SlowApi(_api, () => { _h.Clock.Advance(TimeSpan.FromSeconds(12)); meanwhile = running.Now(); })).Handle(new RunDoctorRequest { Running = running }, Token);
+
+        Assert.Equal([new RunningCheck("api", TimeSpan.FromSeconds(12))], meanwhile);
+        Assert.Empty(running.Now());
+    }
+
+    private sealed class SlowApi(FakeControlPlaneProbe api, Action meanwhile) : IControlPlaneProbe
+    {
+        public ValueTask<Result<(ControlEndpoint Endpoint, Ping Ping)>> Check(CancellationToken cancellationToken)
+        {
+            meanwhile();
+            return api.Check(cancellationToken);
+        }
     }
 }

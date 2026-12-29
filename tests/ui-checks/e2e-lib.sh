@@ -28,12 +28,16 @@
 #                              A check function reports a failure with `miss <reason>` and returns 1; it never exits, so the checks after it still run
 #   e2e_skip <id> <title> <why>   "SKIP <id> <title>: <why>", for a step this box can't do; it counts as skipped, never as passed
 #   e2e_finish                 print the tally "N passed, K skipped, M failed"; exit 0 when none failed, else 1
+#   private_tmux_start, private_tmux <args>, private_tmux_stop   a tmux server of the run's own, always by its full socket path (tmux-lib.sh);
+#                              e2e_cleanup stops it. Never `tmux -L <name>` and never a TMUX_TMPDIR of your own in a check (#7062)
 # Env: BOARD_E2E_FAIL_AT=<check id> fails that check on purpose after its steps (the cleanup proof's failed run).
 # Linux only: it reads /proc.
 # shellcheck source=context-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/context-lib.sh"
 # shellcheck source=xvfb-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/xvfb-lib.sh"
+# shellcheck source=tmux-lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/tmux-lib.sh"
 
 E2E_PIDS=""
 E2E_RESULTS=""
@@ -71,7 +75,8 @@ e2e_stub_clis() {
 }
 e2e_cli_calls_ok() {
   local got
-  got="$(sed 's/ *$//' "$OUT/cli-calls.txt" 2> /dev/null | LC_ALL=C sort -u)"
+  # The fixture puts its own stubs ahead of these for serve (#5650), so what serve asked is in the fixture's record.
+  got="$(cat "$OUT/cli-calls.txt" "${AW_SINDRI_HOME:-$OUT}/ui-fixture-agents/calls.txt" 2> /dev/null | sed 's/ *$//' | LC_ALL=C sort -u)"
   [ "$got" != "$E2E_KNOWN_CLI_CALLS" ] || return 0
   LC_ALL=C comm -13 <(printf '%s\n' "$E2E_KNOWN_CLI_CALLS") <(printf '%s\n' "$got") | sed '/^$/d; s/^/unexpected: /'
   LC_ALL=C comm -23 <(printf '%s\n' "$E2E_KNOWN_CLI_CALLS") <(printf '%s\n' "$got") | sed 's/^/never reached the stub: /'
@@ -183,7 +188,8 @@ e2e_cleanup() {
   local code=$?
   trap - EXIT INT TERM HUP
   e2e_snapshot
-  ctx_cleanup
+  ( ctx_cleanup ) || [ "$code" -ne 0 ] || code=1   # it exits after an agent call (#5650); the server and the Xvfb below still stop
+  private_tmux_stop || true
   xvfb_stop
   if [ -n "$E2E_SCRATCH_TOKEN" ]; then e2e_scratch_remove "$E2E_SCRATCH" "$E2E_SCRATCH_TOKEN" || true; fi
   exit "$code"

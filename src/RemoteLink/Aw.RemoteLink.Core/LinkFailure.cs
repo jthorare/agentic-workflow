@@ -59,4 +59,7 @@ public enum LinkFailure
 
     /// <summary>Sindri on the computer can't read its own data right now. The pairing stands.</summary>
     SindriDataUnreadable,
+
+    /// <summary>Sindri just started on the computer and its remote port is still opening. It is tried again by itself.</summary>
+    SindriStarting,
 }

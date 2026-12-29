@@ -73,10 +73,10 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="board:BoardAgentEntry">
                   <Button Classes="board-agent-row" Classes.running="{Binding IsRunning}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}"
-                          Click="OnSidebarAgent" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
+                          Classes.selected="{Binding IsSelected}" Click="OnSidebarAgent" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
                     <StackPanel Spacing="2">
                       <TextBlock Classes="caption" Text="{Binding Headline}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="eyebrow subtle" Text="{Binding StatusText, StringFormat='● {0}'}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="eyebrow agent-state" Text="{Binding StatusText, StringFormat='● {0}'}" TextWrapping="Wrap" />
                     </StackPanel>
                   </Button>
                 </DataTemplate>
@@ -151,6 +151,7 @@
                     AutomationProperties.Name="{x:Static vm:Labels.BoardTopMenuName}" ToolTip.Tip="{x:Static vm:Labels.BoardTopMenuName}">
               <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
+                  <MenuItem x:Name="BoardMenuFilter" Header="{x:Static vm:Labels.BoardTopMenuFilter}" Click="OnFilterCards" />
                   <MenuItem x:Name="BoardMenuConnect" Header="{Binding ConnectText}" Click="OnConnect" IsVisible="{Binding ShowsConnect}" />
                   <MenuItem x:Name="BoardMenuRadar" Header="{Binding LeftBehindText}" ToggleType="CheckBox" IsChecked="{Binding IsRadarOn, Mode=OneWay}"
                             Click="OnRadar" IsVisible="{Binding ShowsRadarPill}" AutomationProperties.Name="{Binding LeftBehindName}" />
@@ -173,6 +174,9 @@
 
       <!-- Board States (Reading, Empty, Failed, Stale, Link refusal, Radar empty) -->
       <StackPanel x:Name="BoardStates" Grid.Row="1" Spacing="8">
+        <Border x:Name="BoardPrSkippedName" IsVisible="{Binding HasPullsSkipped}" AutomationProperties.Name="{Binding PullsSkipped}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
+          <TextBlock x:Name="BoardPrSkipped" Classes="board-card-status waiting" Text="{Binding PullsSkipped}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+        </Border>
         <WrapPanel x:Name="BoardRadar" Orientation="Horizontal" IsVisible="{Binding IsRadarOn}">
           <!-- The radar is on: its pill turns it off, and the buckets say what it holds -->
           <ToggleButton x:Name="BoardRadarPill" Classes="toggle-chip interactive status-attention board-radar" Classes.muted="{Binding IsRadarMuted}"
@@ -188,7 +192,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="board:BoardChip">
                 <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4" Margin="0,2,8,2">
-                  <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                  <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" />
                   <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}"
                           AutomationProperties.Name="{Binding Text}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
                     <TextBlock Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
@@ -260,7 +264,7 @@
                       Classes.drafts="{Binding IsDrafts}" Classes.done="{Binding IsDone}" Classes.collapsed="{Binding IsCollapsed}"
                       DragDrop.AllowDrop="True"
                       AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-                <Grid RowDefinitions="Auto,*">
+                <Grid RowDefinitions="Auto,Auto,*">
                   <!-- Expanded Column Header: colored dot + name + count + collapse toggle + active workflow badges -->
                   <Border Classes="board-column-head" IsVisible="{Binding IsExpanded}">
                     <StackPanel Spacing="5">
@@ -289,7 +293,7 @@
                   </Border>
 
                   <!-- Collapsed Column Strip: centered expand button + colored dot + short label + count -->
-                  <StackPanel Grid.RowSpan="2" Spacing="8" HorizontalAlignment="Center" Margin="0,10,0,0" IsVisible="{Binding IsCollapsed}">
+                  <StackPanel Grid.RowSpan="3" Spacing="8" HorizontalAlignment="Center" Margin="0,10,0,0" IsVisible="{Binding IsCollapsed}">
                     <Button Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse" HorizontalAlignment="Center"
                             ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
                     <Ellipse Classes="board-col-dot" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}"
@@ -298,8 +302,28 @@
                     <TextBlock Classes="caption subtle" Text="{Binding CountText}" HorizontalAlignment="Center" />
                   </StackPanel>
 
-                  <!-- Expanded Column Body: Cards + Inline "+ Add card" -->
-                  <ScrollViewer Grid.Row="1" IsVisible="{Binding IsExpanded}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <!-- Inline "+ Add card" at the top of each column -->
+                  <StackPanel Grid.Row="1" IsVisible="{Binding IsExpanded}">
+                    <Button Classes="board-add-card" Content="{Binding AddCardText}" Click="OnBeginAddCard" IsVisible="{Binding ShowsAddButton}"
+                            AutomationProperties.Name="{Binding AddCardText}" />
+                    <StackPanel Spacing="6" Margin="8,6,8,8" IsVisible="{Binding IsAddingCard}" SizeChanged="OnAddFormSizeChanged" PropertyChanged="OnAddFormPropertyChanged">
+                      <!-- Enter adds, Shift and Enter makes a line: the view takes the keys before the box does -->
+                      <TextBox x:Name="BoardAddCardBox" Classes="board-quick-add" Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}"
+                               AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" AutomationProperties.Name="{Binding AddCardPrompt}" />
+                      <Button Classes="board-btn-primary" HorizontalAlignment="Left" Content="{Binding AddAndStartText}" Click="OnAddAndStart"
+                              ToolTip.Tip="{Binding AddAndStartTip}"
+                              AutomationProperties.Name="{Binding AddAndStartText}" />
+                      <!-- Under the button: a column is too narrow for both, and the name of the agent that starts would be cut to "Claude …" -->
+                      <boardViews:AgentList x:Name="BoardAddCardAgent" HorizontalAlignment="Stretch" ItemsSource="{Binding AddAgents}" SelectedItem="{Binding AddAgent, Mode=TwoWay}"
+                                            IsVisible="{Binding ShowAddAgent}" />
+                      <TextBlock x:Name="BoardAddCardAgentNote" Classes="caption subtle" Text="{Binding AddAgentNote}" IsVisible="{Binding ShowAddAgentNote}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock x:Name="BoardAddCardProblem" Classes="caption error" Text="{Binding AddProblem}" IsVisible="{Binding AddProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               TextWrapping="Wrap" Margin="8,6,8,0" AutomationProperties.LiveSetting="Polite" />
+                  </StackPanel>
+
+                  <!-- Expanded Column Body: Cards -->
+                  <ScrollViewer Grid.Row="2" IsVisible="{Binding IsExpanded}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,0,0,10">
                       <TextBlock Classes="caption quiet" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Left" Margin="12,12,12,4" />
                       <!-- Only the cards near the viewport are built, half a viewport each way so Tab finds the next one (#2776). BoardView.Cards.cs keeps the Tab order and the focused card. -->
@@ -320,13 +344,17 @@
                                   <TextBlock Classes="body-strong" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis">
                                     <Run Text="{Binding DisplayTitle}" />
                                     <Run Text=" " />
-                                    <Run Text="{Binding DisplayIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
+                                    <Run Text="{Binding CardIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
                                   </TextBlock>
-                                  <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
-                                          AutomationProperties.Name="{Binding OpenLinkText}" />
+                                  <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding HasCornerLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
+                                          ToolTip.Tip="{Binding CornerLinkText}" AutomationProperties.Name="{Binding CornerLinkText}" />
                                 </Grid>
 
-                                <TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" />
+                                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding ShowsPrLine}">
+                                  <Button Classes="accent-link" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Caption.Size}" Content="{Binding DisplayIssueTag}" Click="OnOpenIssue" IsVisible="{Binding ShowsCardIssueLink}"
+                                          MinHeight="0" Padding="0" Margin="0,0,8,0" ToolTip.Tip="{Binding OpenIssueName}" AutomationProperties.Name="{Binding OpenIssueName}" />
+                                  <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </Grid>
 
                                 <!-- Priority + Labels + Due + PR Chips -->
                                 <ItemsControl ItemsSource="{Binding Chips}">
@@ -336,7 +364,7 @@
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="board:BoardChip">
                                       <StackPanel Classes="board-chip" Orientation="Horizontal" Spacing="4">
-                                        <icons:StateIcon Glyph="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" />
+                                        <icons:StateIcon Glyph="{Binding Glyph}" VerticalAlignment="Center" />
                                         <Border Classes="status-chip" Classes.ok="{Binding IsOk}" Classes.waiting="{Binding IsWaiting}" Classes.error="{Binding IsError}" Classes.running="{Binding IsRunning}">
                                           <TextBlock Text="{Binding Text}" />
                                         </Border>
@@ -379,7 +407,14 @@
                                         AutomationProperties.Name="{Binding LatestRunText}"
                                         AutomationProperties.AccessibilityView="Control"
                                         AutomationProperties.ControlTypeOverride="Text">
-                                  <TextBlock Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                  <!-- what a step waits for is at the end of its sentence, so that one wraps (issue 6886) -->
+                                  <TextBlock Classes.whole="{Binding HasSeatWait}" Text="{Binding RunChipLabel}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw">
+                                    <TextBlock.Styles>
+                                      <Style Selector="TextBlock.whole">
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                      </Style>
+                                    </TextBlock.Styles>
+                                  </TextBlock>
                                 </Border>
 
                                 <!-- Why the run stopped, and what to do next -->
@@ -399,7 +434,7 @@
                                            Text="{Binding StatusLine}" IsVisible="{Binding ShowsStatusText}" TextTrimming="CharacterEllipsis" />
 
                                 <!-- Why Auto-move left the card here (issue 5567) -->
-                                <TextBlock x:Name="AutoMoveNote" Classes="board-card-status waiting" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}"
+                                <TextBlock x:Name="AutoMoveNote" Classes="board-card-status" Classes.waiting="{Binding AutoMoveWaits}" Text="{Binding AutoMoveNote}" IsVisible="{Binding HasAutoMoveNote}"
                                            TextWrapping="Wrap" />
 
                                 <TextBlock Classes="caption subtle" Text="{Binding WorkText}" IsVisible="{Binding HasWork}" />
@@ -407,7 +442,7 @@
 
                                 <!-- Clawban Working Actions: Quick Action split pill, Blue Review N, Open in Rex, >_ Peek, Move -->
                                 <WrapPanel Orientation="Horizontal">
-                                  <Border Classes="board-qa-group" Classes.paused="{Binding IsHandsOff}" Classes.busy="{Binding IsRunningQuickAction}"
+                                  <Border Classes="board-qa-group" Classes.paused="{Binding IsQuickActionPaused}" Classes.busy="{Binding IsRunningQuickAction}"
                                           IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
                                     <StackPanel Orientation="Horizontal">
                                       <Button Classes="board-qa-primary" Click="OnQuickActionPrimary"
@@ -422,36 +457,13 @@
                                         </StackPanel>
                                       </Button>
                                       <Border Classes="board-qa-sep" IsVisible="{Binding HasPrimaryQuickAction}" />
-                                      <Button Classes="board-qa-menu" Content="▾" Click="OnQuickActionMenu"
+                                      <Button Classes="board-qa-menu" Content="{Binding ColumnMenuText}" Click="OnQuickActionMenu"
                                               IsEnabled="{Binding CanOpenQuickActionMenu}"
                                               ToolTip.Tip="{Binding QuickActionMenuTip}" ToolTip.ShowOnDisabled="True"
                                               AutomationProperties.Name="{Binding QuickActionMenuName}" />
                                     </StackPanel>
                                   </Border>
-                                  <Button Classes="board-btn-primary" Content="{Binding ReviewText}" IsVisible="{Binding HasPr}" AutomationProperties.Name="{Binding OpenPrText}">
-                                    <Button.Flyout>
-                                      <Flyout Placement="BottomEdgeAlignedLeft">
-                                        <StackPanel Spacing="8" MaxWidth="380" AutomationProperties.Name="{Binding Name}">
-                                          <TextBlock Classes="body-strong" Text="{Binding Title}" TextWrapping="Wrap" />
-                                          <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <TextBlock Classes="caption subtle" Text="{Binding PrText}" />
-                                            <TextBlock Classes="caption mono subtle" Text="{Binding PrDiffText}" IsVisible="{Binding HasPrDiff}" />
-                                          </StackPanel>
-                                          <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border Classes="status-chip" Classes.waiting="{Binding IsWaiting}" Classes.ok="{Binding IsStatusOk}" IsVisible="{Binding HasPrReview}">
-                                              <TextBlock Text="{Binding PrReviewLabel}" />
-                                            </Border>
-                                            <Border Classes="status-chip" Classes.error="{Binding IsFailed}" Classes.ok="{Binding IsPrCiOk}">
-                                              <TextBlock Text="{Binding PrCiLabel}" />
-                                            </Border>
-                                          </StackPanel>
-                                          <SelectableTextBlock Classes="caption" Text="{Binding LinkText}" TextWrapping="Wrap" />
-                                          <Button Classes="board-btn-primary" Content="{Binding OpenLinkText}" Click="OnOpenLink" IsEnabled="{Binding CanOpenLink}"
-                                                  HorizontalAlignment="Left" AutomationProperties.Name="{Binding OpenLinkText}" />
-                                        </StackPanel>
-                                      </Flyout>
-                                    </Button.Flyout>
-                                  </Button>
+                                  <Button Classes="board-btn-primary" Content="{Binding ReviewText}" IsVisible="{Binding ShowsReview}" Click="OnReview" AutomationProperties.Name="{Binding ReviewName}" />
                                   <Button Classes="board-btn-rex" Classes.board-btn-amber="{Binding IsWaiting}" Content="{Binding OpenInRexText}" Click="OnOpenInRex"
                                           IsEnabled="{Binding CanOpenInRex}" ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True"
                                           AutomationProperties.HelpText="{Binding RexTip}" AutomationProperties.Name="{Binding OpenInRexText}" />
@@ -466,7 +478,8 @@
                                 <boardViews:BoardCardQuestion />
                                 <boardViews:BoardAdvanceQuestion />
                                 <TextBlock Classes="caption board-qa-feedback" Text="{Binding QuickActionStatusText}" IsVisible="{Binding HasQuickActionStatus}" TextWrapping="Wrap" />
-                                <TextBlock Classes="caption error" Text="{Binding NoteText}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                                <TextBlock Classes="caption" Classes.error="{Binding IsNoteError}" Classes.subtle="{Binding !IsNoteError}" Text="{Binding NoteText}" IsVisible="{Binding ShowsNoteOnBoard}" TextWrapping="Wrap" />
+                                <TextBlock Classes="caption subtle" Text="{Binding ResumeRefusedText}" IsVisible="{Binding ShowsResumeRefusal}" TextWrapping="Wrap" />
                               </StackPanel>
                             </Border>
                           </DataTemplate>
@@ -512,13 +525,6 @@
                         </ContentControl>
                       </Panel>
 
-                      <!-- Inline "+ Add card" at the bottom of each column -->
-                      <Button Classes="board-add-card" Content="{Binding AddCardText}" Click="OnBeginAddCard" IsVisible="{Binding ShowsAddButton}"
-                              AutomationProperties.Name="{Binding AddCardText}" />
-                      <StackPanel Spacing="6" Margin="8,6,8,0" IsVisible="{Binding IsAddingCard}">
-                        <TextBox Text="{Binding NewCardTitle, Mode=TwoWay}" PlaceholderText="{Binding AddCardPrompt}" KeyDown="OnQuickAddKeyDown"
-                                 AutomationProperties.Name="{Binding AddCardPrompt}" />
-                      </StackPanel>
                     </StackPanel>
                   </ScrollViewer>
                 </Grid>

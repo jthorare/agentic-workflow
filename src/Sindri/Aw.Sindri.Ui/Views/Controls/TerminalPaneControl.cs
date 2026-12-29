@@ -101,9 +101,16 @@ internal sealed class TerminalPaneControl : Control, ITerminalPane
 
         EnsureCell();
         using var opacity = context.PushOpacity(Dimmed ? 0.5 : 1);
-        var painter = new TerminalPainter(context, CellSize, Typeface(), TerminalFontSize, Brush("Brush.Ink"), Brush("Brush.Canvas"), _brushes);
+        var painter = new TerminalPainter(context, CellSize, Typeface(), TerminalFontSize, Brush("Brush.Terminal.Ink"), Brush("Brush.Terminal.Canvas"), _brushes);
         painter.Paint(grid, ScrollOffset, HasPaneFocus);
         TerminalLatency.Shared.Painted(grid, Surface);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Remeasure();   // why: a cell measured before this had the default font, not the mono one of the app's resources
     }
 
     /// <inheritdoc/>

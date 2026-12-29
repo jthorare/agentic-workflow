@@ -103,7 +103,7 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
     public string EmptyText { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>True while the answer can't be read by this build.</summary>
-    public bool IsUnreadable { get; private set => Set(ref field, value); }
+    public bool IsUnreadable { get; private set { Set(ref field, value); OnChanged(nameof(ShowStaleRetry)); } }
 
     /// <summary>What the page says then.</summary>
 #pragma warning disable CA1822, MA0041 // a fixed word is a property because the view binds it
@@ -120,7 +120,7 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
 #pragma warning restore CA1822, MA0041
 
     /// <summary>True while the rows shown are the last good ones (a read failed).</summary>
-    public bool IsStale { get; private set => Set(ref field, value); }
+    public bool IsStale { get; private set { Set(ref field, value); OnChanged(nameof(ShowStaleRetry)); } }
 
     /// <summary>The fold's header with the count; empty when nothing ended.</summary>
     public string EndedHeader => Ended.Count == 0 ? string.Empty : Labels.RecentlyEndedHeader(Ended.Count);
@@ -216,8 +216,15 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         OnChanged(nameof(HasColumns));
         Ended.Clear();
         _ended.Clear();
+        if (IsTerminalOpen)
+        {
+            Terminal.ActsChanged();   // why: its buttons came from the ended rows, and one of them may have the keys
+        }
+
         (SelectedKey, IsEmpty, EmptyText) = (null, false, string.Empty);
         OnChanged(nameof(ShowsClearFilters));
+        OnChanged(nameof(ShowsStartAgent));
+        OnChanged(nameof(ShowsWorkflowsLink));
         OnChanged(nameof(EndedHeader));
         OnChanged(nameof(HasEnded));
         OnChanged(nameof(EndedToggleName));
@@ -269,6 +276,8 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         IsEmpty = kept.Count == 0;
         EmptyText = IsEmpty ? (list.Sessions.Count == 0 ? list.Empty ?? Labels.NoSessionsMatch : Labels.NoSessionsMatch) : string.Empty;
         OnChanged(nameof(ShowsClearFilters));
+        OnChanged(nameof(ShowsStartAgent));
+        OnChanged(nameof(ShowsWorkflowsLink));
         Reselect(before);
     }
 

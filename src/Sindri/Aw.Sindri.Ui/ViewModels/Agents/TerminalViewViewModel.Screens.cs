@@ -23,8 +23,6 @@ internal sealed partial class TerminalViewViewModel
     /// <summary>"Ended 14:02" on an ended pane; empty otherwise.</summary>
     public string EndedText => _endedAt is { } at ? Labels.TerminalEndedAt(at) : string.Empty;
 
-    public bool CanRemoveWorktree => State == TerminalState.Ended && Target is { Kind: TerminalKind.OneOff, WorktreePath.Length: > 0 };
-
     public bool CanDiscardSession => State == TerminalState.Ended && Target is { Kind: TerminalKind.OneOff };
 
     /// <summary>A screen came from the socket.</summary>
@@ -107,15 +105,6 @@ internal sealed partial class TerminalViewViewModel
         Refresh();
     }
 
-    /// <summary>Remove worktree on an ended one-off banner.</summary>
-    public void RemoveWorktree()
-    {
-        if (CanRemoveWorktree && Target is { } t)
-        {
-            RemoveWorktreeRequested?.Invoke(this, new TerminalActEventArgs(t.ActId));
-        }
-    }
-
     /// <summary>Discard session on an ended one-off banner: ends the tmux session.</summary>
     public void DiscardSession()
     {
@@ -143,10 +132,13 @@ internal sealed partial class TerminalViewViewModel
     private void Begin(TerminalTarget? target)
     {
         TargetVersion++;
+        AttachLine = string.Empty;
+        Uploads = null;   // the next socket sets its own: a file never goes to the session shown before
         Target = target;
+        ShowHeld();
         (_armedUntil, ControlLine, ActNote) = (null, string.Empty, string.Empty);
         State = target is null || target.CanAttach ? TerminalState.Connecting : TerminalState.CantAttach;
-        Side = TerminalSide.List;
+        (Side, _sideBeforeGone) = (TerminalSide.List, null);
         Rows = [];
         IsDimmed = false;
         IsReadOnly = false;

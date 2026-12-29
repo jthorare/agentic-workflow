@@ -106,7 +106,7 @@ internal sealed class SkillStepWatching(IAgentSessions sessions, ILaunchFiles fi
     }
 
     private static SkillResultInput Input(SkillWatch watch, SkillResultFile? file, DateTimeOffset? lastHandled, DateTimeOffset? lastPrompt) =>
-        new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt };
+        new(file, watch.Skill, watch.Block, watch.Started, lastHandled, static path => File.Exists(path) || Directory.Exists(path)) { LastPrompt = lastPrompt, Bounds = SkillResultFiles.BoundsOf(watch) };
 
     private static SkillResultFile? ReadFile(string path)
     {

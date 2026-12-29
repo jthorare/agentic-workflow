@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ws="using:Aw.Sindri.Ui.ViewModels.Workshop"
+             xmlns:wsv="using:Aw.Sindri.Ui.Views.Workshop"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
+             xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
+             x:Class="Aw.Sindri.Ui.Views.Workshop.WorkshopPage"
+             x:DataType="ws:WorkshopPageViewModel">
+  <!-- The Workshop (issue 7046): an address, the page of a local app under it, and one line that says what loads or what was refused.
+       The page fills the window and scrolls by itself. -->
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.SM}">
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.SM}">
+      <TextBlock Classes="page-title" Text="{x:Static vm:Labels.WorkshopPage}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopPage}" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="WorkshopBack" Classes="icon" Click="OnBack" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="{x:Static vm:Labels.WorkshopBack}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopBack}">
+          <icons:StateIcon Icon="Back" />
+        </Button>
+        <Button x:Name="WorkshopForward" Classes="icon" Click="OnForward" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="{x:Static vm:Labels.WorkshopForward}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopForward}">
+          <icons:StateIcon Icon="Forward" />
+        </Button>
+        <Button x:Name="WorkshopReload" Classes="icon" Click="OnReload" IsEnabled="{Binding CanReload}" ToolTip.Tip="{x:Static vm:Labels.WorkshopReload}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopReload}">
+          <Panel>
+            <icons:StateIcon Icon="Refresh" IsVisible="{Binding !IsLoading}" />
+            <icons:StateIcon Icon="Spinner" IsVisible="{Binding IsLoading}" Spins="{Binding IsLoading}" />
+          </Panel>
+        </Button>
+      </StackPanel>
+      <TextBox x:Name="WorkshopAddress" Grid.Column="2" Classes="typed-field" MaxLength="2000" Text="{Binding AddressText}" PlaceholderText="{x:Static vm:Labels.WorkshopAddressHint}"
+               IsEnabled="{Binding CanOpen}" VerticalAlignment="Center" KeyDown="OnAddressKey" AutomationProperties.Name="{x:Static vm:Labels.WorkshopAddress}" />
+      <Button x:Name="WorkshopOpen" Grid.Column="3" Classes.main="{Binding IsOpenMain}" Classes.plain="{Binding !IsOpenMain}" Margin="0" Content="{x:Static vm:Labels.WorkshopOpen}" Click="OnOpen"
+              IsEnabled="{Binding CanOpen}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopOpen}" />
+      <Button x:Name="WorkshopMark" Grid.Column="4" Classes="plain" Margin="0" Content="{x:Static vm:Labels.FaultMark}" Click="OnMark" IsVisible="{Binding IsPageShown}" IsEnabled="{Binding CanMark}"
+              VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.FaultMark}" />
+    </Grid>
+
+    <!-- The one line. Its row keeps its height, so the page below never jumps. -->
+    <Panel Grid.Row="1">
+      <TextBlock Classes="caption" Text=" " AutomationProperties.AccessibilityView="Raw" />
+      <TextBlock x:Name="WorkshopLine" Classes="caption muted" Text="{Binding Line}" IsVisible="{Binding HasLine}" TextWrapping="Wrap"
+                 AutomationProperties.Name="{Binding Line}" AutomationProperties.LiveSetting="Polite" />
+    </Panel>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+    <Border Classes="card" Padding="0" ClipToBounds="True">
+      <Panel>
+        <wsv:WebSurface x:Name="WorkshopSurface" Page="{Binding Page}" IsVisible="{Binding IsPageShown}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSurface}" />
+        <wsv:MarkLayer x:Name="WorkshopMarkLayer" DataContext="{Binding Marking}" />
+
+        <StackPanel x:Name="WorkshopEmpty" IsVisible="{Binding IsEmpty}" Spacing="{StaticResource Space.XS}" Margin="{StaticResource Space.LG.Thickness}" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Classes="detail-title" Text="{x:Static vm:Labels.WorkshopEmptyTitle}" TextWrapping="Wrap" TextAlignment="Center" />
+          <TextBlock Classes="body muted" Text="{x:Static vm:Labels.WorkshopEmptyText}" TextWrapping="Wrap" TextAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel x:Name="WorkshopFailed" IsVisible="{Binding IsFailed}" Spacing="{StaticResource Space.SM}" Margin="{StaticResource Space.LG.Thickness}" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock x:Name="WorkshopFailedTitle" Classes="detail-title" Text="{Binding FailedTitle}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.Name="{Binding FailedTitle}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="WorkshopFailedReason" Classes="body muted" Text="{Binding FailedReason}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.Name="{Binding FailedReason}" />
+          <Button x:Name="WorkshopTryAgain" Classes="main" Margin="0" HorizontalAlignment="Center" Content="{x:Static vm:Labels.WorkshopTryAgain}" Click="OnReload" AutomationProperties.Name="{x:Static vm:Labels.WorkshopTryAgain}" />
+        </StackPanel>
+
+        <StackPanel x:Name="WorkshopMissing" IsVisible="{Binding IsMissing}" Spacing="{StaticResource Space.XS}" Margin="{StaticResource Space.LG.Thickness}" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Classes="detail-title" Text="{x:Static vm:Labels.WorkshopMissingTitle}" TextWrapping="Wrap" TextAlignment="Center" />
+          <SelectableTextBlock x:Name="WorkshopMissingText" Classes="body muted" Text="{Binding Missing}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.Name="{Binding Missing}" />
+        </StackPanel>
+      </Panel>
+    </Border>
+
+    <!-- Beside the page, never over it: what lies under a form can't be marked. -->
+    <ScrollViewer Grid.Column="1" x:Name="WorkshopFault" Width="320" Margin="12,0,0,0" IsVisible="{Binding Marking.IsOpen, FallbackValue=False}" HorizontalScrollBarVisibility="Disabled">
+      <wsv:FaultForm DataContext="{Binding Marking}" />
+    </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

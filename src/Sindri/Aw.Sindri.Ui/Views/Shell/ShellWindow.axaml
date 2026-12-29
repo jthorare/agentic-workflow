@@ -5,6 +5,7 @@
         x:Class="Aw.Sindri.Ui.Views.Shell.ShellWindow"
         x:DataType="shell:ShellViewModel"
         Title="{Binding WindowTitle}"
+        Icon="avares://Aw.Sindri.Ui/Assets/sindri-icon.png"
         Width="1280" Height="800"
         MinWidth="{StaticResource Size.WindowMinWidth}" MinHeight="{StaticResource Size.WindowMinHeight}">
   <!-- The desktop's window around the shell (UI spec §3.2): the title, the size and the bounds are the window's; everything in it is ShellView's. -->

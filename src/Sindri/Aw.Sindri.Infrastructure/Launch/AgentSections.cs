@@ -12,7 +12,7 @@ internal static partial class AgentSections
 {
     private static readonly string[] _sessionIds = ["pre-chosen-uuid", "reported", "none"];
     private static readonly string[] _usages = ["claude-code", "codex", "cursor", "none"];
-    private static readonly string[] _mcps = ["claude-config-file", "codex-overrides", "none"];
+    private static readonly string[] _mcps = ["claude-config-file", "codex-overrides", "agy-plugin", "none"];
     private static readonly string[] _models = ["claude-flag", "codex-flag", "cursor-flag", "agy-flag", "none"];
     private static readonly string[] _policies = ["claude-settings-file", "codex-overrides", "cursor-config", "agy-print", "none"];
 
@@ -81,6 +81,7 @@ internal static partial class AgentSections
     {
         "claude-config-file" => McpForm.ClaudeConfigFile,
         "codex-overrides" => McpForm.CodexOverrides,
+        "agy-plugin" => McpForm.AntigravityPlugin,
         _ => McpForm.None,
     };
 

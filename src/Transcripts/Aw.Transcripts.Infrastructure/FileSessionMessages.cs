@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Aw.Transcripts.Core;
 using Aw.Transcripts.Core.Messages;
 using Aw.Transcripts.Core.Ports;
@@ -7,69 +8,98 @@ using Aw.Transcripts.Infrastructure.Reading;
 namespace Aw.Transcripts.Infrastructure;
 
 /// <summary>
-/// <see cref="ISessionMessages"/> over the transcript files. It remembers the file of the last session asked for and reads only what was added since,
-/// because finding a file stats every transcript under the roots.
+/// <see cref="ISessionMessages"/> over the transcript files. It remembers the files of the last <see cref="Kept"/> sessions asked for and reads only what was
+/// added since, because finding a file stats every transcript under the roots.
 /// </summary>
 /// <param name="settings">The roots.</param>
 /// <param name="reader">Makes the provider's line reader.</param>
 /// <param name="clock">Spaces out the searches for a file that isn't there.</param>
-internal sealed class FileSessionMessages(TranscriptsSettings settings, TranscriptFileReader reader, TimeProvider clock) : ISessionMessages, IDisposable
+internal sealed class FileSessionMessages(TranscriptsSettings settings, TranscriptFileReader reader, TimeProvider clock) : ISessionMessages
 {
+    // why: several chats are open at once, the Mate's among them; a held file costs memory, so only a few are kept
+    private const int Kept = 8;
+
+    // why: a miss is only a time, and every session without a file that drops out is searched again at each read
+    private const int Missed = 64;
+
     private static readonly TimeSpan _searchEvery = TimeSpan.FromSeconds(5);
 
-    private readonly SemaphoreSlim _oneAtATime = new(1, 1);
-    private (string Session, DateTimeOffset At)? _missed;
-    private (string Session, FollowedFile File)? _followed;
+    // why: held for the two lists only, never for a search or a read, so one chat can't hold up another's
+    private readonly Lock _lists = new();
+    private readonly RecentBySession<DateTimeOffset> _missed = new(Missed);
+    private readonly RecentBySession<Held> _followed = new(Kept);
 
-    public async ValueTask<SessionMessages?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken)
+    public ValueTask<SessionMessages?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken) =>
+        Following(agentSession, file => file.Page(after, most, cancellationToken), cancellationToken);
+
+    public ValueTask<SessionMessages?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken) =>
+        Following(agentSession, file => file.PageBefore(before, most, cancellationToken), cancellationToken);
+
+    private async ValueTask<SessionMessages?> Following(string agentSession, Func<FollowedFile, ValueTask<SessionMessages?>> page, CancellationToken cancellationToken)
     {
-        await _oneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (Followed(agentSession) is not { } held)
+        {
+            return null;
+        }
+
+        await held.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (Followed(agentSession) is not { } file)
-            {
-                return null;
-            }
-
-            if (await file.Follow(cancellationToken).ConfigureAwait(false))
-            {
-                return file.Page(after, most);
-            }
-
-            // the file went away or can't be read: the next call searches again
-            (_followed, _missed) = (null, (agentSession, clock.GetUtcNow()));
-            return null;
+            var followed = await held.File.Follow(cancellationToken).ConfigureAwait(false);
+            Keep(agentSession, held, followed);
+            return followed && await page(held.File).ConfigureAwait(false) is { } got ? got with { Provider = held.Provider } : null;
         }
         finally
         {
-            _ = _oneAtATime.Release();
+            _ = held.Gate.Release();
         }
     }
 
-    public void Dispose() => _oneAtATime.Dispose();
-
-    private FollowedFile? Followed(string agentSession)
+    // why: a file is kept only once it was read, so one that can't be read drops no other session
+    private void Keep(string agentSession, Held held, bool followed)
     {
-        if (_followed is { } known && string.Equals(known.Session, agentSession, StringComparison.Ordinal))
+        lock (_lists)
         {
-            return known.File;
-        }
+            if (followed)
+            {
+                _followed.Set(agentSession, held);
+                _missed.Remove(agentSession);
+                return;
+            }
 
-        if (agentSession.Length == 0 || (_missed is { } miss && string.Equals(miss.Session, agentSession, StringComparison.Ordinal) && clock.GetUtcNow() - miss.At < _searchEvery))
+            // the file went away or can't be read: the next call searches again
+            _followed.Remove(agentSession);
+            _missed.Set(agentSession, clock.GetUtcNow());
+        }
+    }
+
+    private Held? Followed(string agentSession)
+    {
+        lock (_lists)
         {
-            return null;
+            if (_followed.TryGet(agentSession, out var known))
+            {
+                return known;
+            }
+
+            if (agentSession.Length == 0 || (_missed.TryGet(agentSession, out var at) && clock.GetUtcNow() - at < _searchEvery))
+            {
+                return null;
+            }
         }
 
         var found = TranscriptFileFinder.Find(settings.Roots).Where(f => Holds(f, agentSession)).MaxBy(static f => f.ModifiedAt);
-        if (found is null)
+        if (found is not null)
         {
-            _missed = (agentSession, clock.GetUtcNow());
-            return null;
+            return new Held(new FollowedFile(found, reader), found.Provider);
         }
 
-        var file = new FollowedFile(found, reader);
-        (_followed, _missed) = ((agentSession, file), null);
-        return file;
+        lock (_lists)
+        {
+            _missed.Set(agentSession, clock.GetUtcNow());
+        }
+
+        return null;
     }
 
     // why: the whole id, never its end alone, so a short made-up id can't open someone else's transcript
@@ -83,5 +113,16 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
             TranscriptProvider.Antigravity or TranscriptProvider.Cursor => false,
             _ => false,
         };
+    }
+
+    // why: a followed file is read by one caller at a time
+    [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "Its wait handle is never made, and a dropped entry may still be in a read.")]
+    private sealed class Held(FollowedFile file, TranscriptProvider provider)
+    {
+        public FollowedFile File { get; } = file;
+
+        public TranscriptProvider Provider { get; } = provider;
+
+        public SemaphoreSlim Gate { get; } = new(1, 1);
     }
 }

@@ -52,13 +52,16 @@ public sealed class GoldenContractTests
         ["board-cards-card"] = As<CardReplyStateView>,
         ["boards-cards-card-reply"] = As<CardReplyResult>,
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
+        ["agents-wake-cancel"] = As<CardWakeCancelResult>,
         ["boards-id"] = As<BoardsView>,   // GET /sindri/boards/{board}: the board list and the picked board with its cards and radar
+        ["boards-id-agents"] = As<BoardAgentsView>,   // GET /sindri/boards/{board}/agents: the Add card form's list (#7014)
         ["code-index-status"] = As<CodeIndexStatusView>,   // the Health card's Code index lines (CI-10b)
         ["needs-you"] = As<NeedsYouList>,
         ["decisions"] = As<DecisionList>,
         ["decisions-id"] = As<CommandAcceptedView>,   // POST /decisions/{id}'s accepted goldens; the refusals are ProblemDetails
         ["requests"] = AsRequests,
         ["sessions"] = As<SessionList>,   // GET /sessions (collector CO-3); the 503 SND-SESSION-002 bodies are ProblemDetails
+        ["sessions-id-last-message"] = As<StepMessageView>,   // GET /sessions/{provider}/{id}/last-message: a recently ended session's last message (issue 7009)
         ["sessions-id"] = As<SessionView>,   // GET /sessions/{provider}/{id}; the 404 is ProblemDetails
         ["context-lenses"] = As<LensesView>,
         ["context-concepts"] = As<ContextConceptsView>,   // GET /sindri/context/concepts: the Context page's concept band (ui #1012); the refusals are ProblemDetails
@@ -66,6 +69,7 @@ public sealed class GoldenContractTests
         ["context-pins"] = As<PinsView>,   // GET /sindri/context/pins: the live pins against the approved profile and the map, and the rebuild state
         ["context-pins-suggest"] = As<PinSuggestView>,   // GET /sindri/context/pins/suggest: the "Pin this" and "Add several" suggestions; invalid-179 is a ProblemDetails
         ["workflows-blocks"] = As<WorkflowBlockList>,   // GET /sindri/workflows/blocks: the editor's block form (#2258 PR 17 part 2b)
+        ["workflows-templates"] = As<WorkflowTemplateList>,   // GET /sindri/workflows/templates: the New workflow form's list (#6758)
         ["workflows-slug-ops"] = As<WorkflowOpsApplied>,   // POST /workflows/{slug}/ops: ops-applied; ops-stale and ops-missing-fields are ProblemDetails
         ["workflows-slug-activate"] = As<WorkflowActivated>,   // POST /workflows/{slug}/activate: activated; not-found is a ProblemDetails
         ["workflows-validate"] = As<WorkflowValidated>,   // POST /workflows/validate: the editor's findings (#3803); the API's nothing-to-check is a ProblemDetails
@@ -88,6 +92,7 @@ public sealed class GoldenContractTests
         ["workflows-slug-pause"] = As<WorkflowPaused>,   // POST /workflows/{slug}/pause (the Pause button); the success is paused.json
         ["workflows-slug-runs"] = As<WorkflowRunList>,   // GET /workflows/{slug}/runs: a workflow's runs
         ["workflow-runs-run"] = As<WorkflowRunView>,   // GET /workflow-runs/{run}: a run's detail
+        ["workflow-runs-run-last-message"] = As<StepMessageView>,   // GET /workflow-runs/{run}/last-message: an ended agent step's last message (issue 6762); the refusals are ProblemDetails
         ["workflow-runs-run-cancel"] = As<WorkflowRunCancelled>,   // POST /workflow-runs/{run}/cancel's cancelled body (the API golden cancels a queued run)
         ["workflow-runs-run-seen"] = As<WorkflowRunSeen>,   // POST /workflow-runs/{run}/seen: the run page marks a failed live run seen when it opens (#3753)
         ["workflow-runs-run-nodes-node-takeover"] = As<AgentNodeControlled>,   // POST /workflow-runs/{run}/nodes/{node}/takeover's taken-over body; the refusals are ProblemDetails
@@ -190,6 +195,7 @@ public sealed class GoldenContractTests
     {
         "stop",
         "remote-pair-codes",   // issue 5561: 'sindri remote pair --json' prints this; Settings' Remote access card makes no code
+        "workshop", "workshop-approve",   // issue 7047: no screen yet; the CLI's `workshop` verbs call these
         "toolkits", "toolkits-build", "toolkits-name-start", "toolkits-name-stop", "toolkits-name-pause", "toolkits-name-resume", "toolkits-name-calls",   // agent-first PR 16c: the app has no Toolkits page; the CLI's `toolkit` verbs and the toolkit_* MCP tools call these
         "workflow-runs-run-rerun",   // #3204: POST /workflow-runs/{run}/rerun, 'sindri wf rerun' and the workflow_rerun MCP tool; its goldens are refusals (ProblemDetails) until the run page's Re-run button reads it
         "workflow-runs-run-nodes-node-answer",   // #2425: POST .../nodes/{node}/answer, the engine's answer to an ask_owner question; the app calls it once the Needs-you question row has its answer form (UI lane)

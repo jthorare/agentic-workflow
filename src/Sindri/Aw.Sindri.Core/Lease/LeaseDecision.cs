@@ -56,6 +56,21 @@ public static class LeaseDecision
             : SindriErrors.LeaseLost.With(string.Create(CultureInfo.InvariantCulture,
                 $"epoch {grant.Epoch} is no longer held by {grant.Holder}"));
 
+    /// <summary>
+    /// Takes the lease again after <paramref name="expired"/> ran out (issue 7057). It succeeds only while the row still names this holder, unreleased:
+    /// another host that took the lease left its own name there, also when it has let go again. The epoch rises past the row's, not past the
+    /// grant's: an earlier try may have been committed although its answer was lost.
+    /// </summary>
+    /// <param name="row">The stored lease.</param>
+    /// <param name="expired">The grant that ran out.</param>
+    /// <param name="now">The current time.</param>
+    /// <returns>The new grant, or SND-LEASE-002.</returns>
+    public static Result<LeaseGrant> Reclaim(LeaseRow? row, LeaseGrant expired, DateTimeOffset now)
+        => row is { Released: false } && row.Holder == expired.Holder && row.Epoch >= expired.Epoch
+            ? new LeaseGrant(expired.Holder, row.Epoch + 1, now + LeaseTiming.Ttl)
+            : SindriErrors.LeaseLost.With(string.Create(CultureInfo.InvariantCulture,
+                $"epoch {expired.Epoch} of {expired.Holder} ran out and the lease went to another holder"));
+
     /// <summary>Whether a write fenced by <paramref name="grant"/> may go ahead: the row names this holder at this epoch and isn't released.</summary>
     /// <param name="row">The stored lease.</param>
     /// <param name="grant">The writer's grant.</param>

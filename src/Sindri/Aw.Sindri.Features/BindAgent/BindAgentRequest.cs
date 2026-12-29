@@ -11,4 +11,8 @@ namespace Aw.Sindri.Features.BindAgent;
 /// <param name="Card">A board card id, or null.</param>
 /// <param name="RexBlock">The REX_BLOCK of the caller's own environment; needed for a session Sindri did not launch, null otherwise.</param>
 /// <param name="Title">Optional issue title when auto-creating a board card for a non-Linear issue (e.g. a GitHub issue), or null.</param>
-internal sealed record BindAgentRequest(string? Issue = null, string? Pr = null, string? Card = null, string? RexBlock = null, string? Title = null) : ICommand<BindAgentResponse>;
+internal sealed record BindAgentRequest(string? Issue = null, string? Pr = null, string? Card = null, string? RexBlock = null, string? Title = null) : ICommand<BindAgentResponse>
+{
+    // why: an agent Sindri started has no REX_BLOCK, so its --rex-block "$REX_BLOCK" is an empty string: not given, for the CLI, the API and MCP alike
+    public string? RexBlock { get; init; } = string.IsNullOrEmpty(RexBlock) ? null : RexBlock;
+}

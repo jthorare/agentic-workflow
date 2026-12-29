@@ -7,6 +7,6 @@ internal static class McpRules
 {
     internal static Error? Check(McpProfileSettings? mcp) =>
         mcp?.Surface is { } surface && surface is not (McpProfileSettings.Compact or McpProfileSettings.Full)
-            ? SindriErrors.ProfileInvalid.With($"mcp.surface: '{surface}' is not a surface; use 'compact' (the eight core tools) or 'full' (every tool)")
+            ? SindriErrors.ProfileInvalid.With($"mcp.surface: '{surface}' is not a surface; use 'compact' (the nine core tools) or 'full' (every tool)")
             : null;
 }

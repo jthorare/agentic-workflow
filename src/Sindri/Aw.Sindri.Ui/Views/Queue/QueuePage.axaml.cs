@@ -101,6 +101,8 @@ internal sealed partial class QueuePage : UserControl
 
     private void OnClearFilter(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Queue.ClearFilter();
 
+    private void OnRetry(object? sender, RoutedEventArgs e) => _ = (DataContext as ShellViewModel)?.RetryQueue();
+
     private void OnSindriTab(object? sender, RoutedEventArgs e) => PickTab(linear: false, sender);
 
     private void OnLinearTab(object? sender, RoutedEventArgs e) => PickTab(linear: true, sender);

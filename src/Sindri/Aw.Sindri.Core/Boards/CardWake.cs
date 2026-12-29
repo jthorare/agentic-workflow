@@ -13,11 +13,14 @@ public sealed record CardWake(BoardCardId Card, string Request, string Hash, str
     /// <summary>How often a send may be refused before the message is left for a person.</summary>
     public const int MaxTries = 5;
 
+    /// <summary>The event the message is about, one message per card and key; null for a message of no event.</summary>
+    public string? EventKey { get; init; }
+
     /// <summary>How often the agent's terminal refused it.</summary>
     public int Tries { get; init; }
 
-    /// <summary>Sindri has stopped trying to send it: it waits, and its tries are used up.</summary>
-    public bool GivenUp => State == CardWakeState.Waiting && Tries >= MaxTries;
+    /// <summary>Whether it was refused too often: it is not sent any more, and stays for a person with its text.</summary>
+    public bool Failed => State == CardWakeState.Waiting && Tries >= MaxTries;
 
     /// <summary>Where it came from: 'owner', 'phone' or the caller's id.</summary>
     public string Source { get; init; } = string.Empty;
@@ -27,6 +30,9 @@ public sealed record CardWake(BoardCardId Card, string Request, string Hash, str
 
     /// <summary>When it was kept; null for a row from before the time was written.</summary>
     public DateTimeOffset? At { get; init; }
+
+    /// <summary>When its first key was about to be typed; null when it was not typed, or before the time was written.</summary>
+    public DateTimeOffset? Typed { get; init; }
 
     /// <summary>The launch it was last sent to, or null.</summary>
     public string? Launch { get; init; }

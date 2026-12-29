@@ -22,12 +22,12 @@ internal static partial class Labels
 
     internal const string TerminalCantAttach = "Can't attach";
 
-    internal const string TerminalGone = "Gone";
+    internal const string TerminalGone = "Ended";
 
     internal const string TerminalEnded = "Ended";
 
-    /// <summary>The card's reason when tmux or the session is gone (SND-AGENT-016).</summary>
-    internal const string TerminalSessionGone = "tmux session gone";
+    /// <summary>The card's reason when the agent's session is gone (SND-AGENT-016).</summary>
+    internal const string TerminalSessionGone = "The agent no longer runs here.";
 
     internal const string TerminalCantTell = "Can't tell yet";
 
@@ -75,6 +75,10 @@ internal static partial class Labels
     internal const string TerminalNoJump = "Sindri can't jump to it from here.";
 
     internal const string TerminalRemoveWorktree = "Remove worktree";
+
+    internal const string TerminalRemovingWorktree = "Removing the worktree…";
+
+    internal const string TerminalWorktreeRemoved = "Worktree removed.";
 
     internal const string TerminalDiscardSession = "Discard session";
 

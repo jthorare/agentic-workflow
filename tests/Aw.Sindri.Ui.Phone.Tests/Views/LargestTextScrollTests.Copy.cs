@@ -6,7 +6,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -84,7 +84,7 @@ public sealed partial class LargestTextScrollTests
         Settle();
         await Press(Copy(window));
 
-        Assert.Equal(((MateBubble)words.DataContext!).Text, await window.Clipboard!.TryGetTextAsync());
+        Assert.Equal(((ChatBubble)words.DataContext!).Text, await window.Clipboard!.TryGetTextAsync());
         window.Close();
     });
 
@@ -172,8 +172,10 @@ public sealed partial class LargestTextScrollTests
         var words = view.GetVisualDescendants().OfType<SelectableTextBlock>().Last(static t => t.IsEffectivelyVisible);
         words.Background = Avalonia.Media.Brushes.Transparent;
         Settle();
-        var at = On(window, words, "checks");
         var chat = words.FindAncestorOfType<ScrollViewer>()!;
+        // why: at this size the chat shows a few lines and cuts the word's line at its top, so the finger takes the part that shows
+        var at = On(window, words, "checks");
+        at = at.WithY(Math.Max(at.Y, chat.TranslatePoint(default, window)!.Value.Y + 3));
         var before = chat.Offset;
 
         Drag(window, at, []);
@@ -321,9 +323,9 @@ public sealed partial class LargestTextScrollTests
     private static (Window Window, SelectableTextBlock Words) ChatAtTheTop()
     {
         var (first, view) = Open("9-mate", open: false);
-        var chat = view.GetVisualDescendants().OfType<MateChatView>().Single().DataContext;
+        var chat = view.GetVisualDescendants().OfType<ChatView>().Single().DataContext;
         first.Close();
-        var alone = new MateChatView { DataContext = chat };
+        var alone = new ChatView { DataContext = chat };
         var window = new Window { Width = 381, Height = 300, Content = alone };
         window.Show();
         Settle();

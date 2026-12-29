@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -16,4 +17,12 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<SessionView>> Session(Uri api, string provider, string id, CancellationToken cancellationToken) =>
         Get<SessionView>(api, SessionRoutes.One(provider, id), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<StepMessageView>> EndedSessionMessage(Uri api, string provider, string id, CancellationToken cancellationToken) =>
+        Get<StepMessageView>(api, SessionRoutes.LastMessage(provider, id), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<RemovedSessionWorktree>> RemoveSessionWorktree(Uri api, string actId, CancellationToken cancellationToken) =>
+        Call<RemovedSessionWorktree>(api, HttpMethod.Delete, SessionRoutes.Worktree(actId), cancellationToken);
 }

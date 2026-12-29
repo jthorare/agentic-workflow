@@ -51,6 +51,11 @@ public static class NeedsYouRowIds
     public static NeedsYouRowId WorkflowQuestion(WorkflowRunId run, NodeId node, int? item = null) =>
         NeedsYouRowId.From($"question:{run.Value}:{node.Value}" + (item is { } at ? ":" + at.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty));
 
+    /// <summary>The 'agent-asks:' row of a card whose agent waits for an answer: one row per card.</summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The row id.</returns>
+    public static NeedsYouRowId AgentAsks(BoardCardId card) => NeedsYouRowId.From("agent-asks:" + card.Value);
+
     internal const string AgentBackPrefix = "agent-back:";
 
     /// <summary>The 'agent-back:' row of a lost launch whose agent reports again.</summary>

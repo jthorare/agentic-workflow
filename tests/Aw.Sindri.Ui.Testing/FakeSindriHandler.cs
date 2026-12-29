@@ -106,6 +106,7 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
             "/sindri/code-index/status" when request.Method == HttpMethod.Get => Answer(Counted(await server.CodeIndexStatus(uri, cancellationToken), server.CodeIndexStatusAnswer)),
             "/sindri/index/status" when request.Method == HttpMethod.Get => Answer(Counted(await server.IndexStatus(uri, cancellationToken), server.IndexStatusAnswer)),
             "/sindri/setup" when request.Method == HttpMethod.Get => Answer(Counted(await server.Setup(uri, cancellationToken), server.SetupAnswer)),
+            "/sindri/setup/repos" when request.Method == HttpMethod.Get => await ScanReposRoute(uri, cancellationToken),
             { } path when request.Method == HttpMethod.Post && IsSetupWrite(path) => await SetupWrite(request, path, cancellationToken),
             _ => Text(HttpStatusCode.NotFound, "{}", "application/json"),
         };
@@ -295,6 +296,9 @@ internal sealed partial class FakeSindriHandler(FakeSindriApi server) : HttpMess
             case [var provider, var id]:
                 _ = await server.Session(uri, provider, id, cancellationToken);
                 return Answer(server.SessionOneAnswer(provider, id));
+            case [var provider, var id, "last-message"]:
+                _ = await server.EndedSessionMessage(uri, provider, id, cancellationToken);
+                return Answer(server.EndedMessageAnswer);
             default:
                 return Text(HttpStatusCode.NotFound, "{}", "application/json");
         }

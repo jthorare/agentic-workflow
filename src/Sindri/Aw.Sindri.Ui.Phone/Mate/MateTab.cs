@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 
@@ -9,10 +10,10 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// The Mate tab: the chat, and the Mate's terminal one tap away. On the closed phone the terminal covers the chat; on the open one it stands beside it.
 /// Only what a person sees reads or streams.
 /// </summary>
-internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
+internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposable
 {
     // what of the chat decides how the page looks
-    private static readonly string[] _retold = [nameof(MateChat.HasNoChat), nameof(MateChat.Draft), nameof(MateChat.Note), nameof(MateChat.IsAsking)];
+    private static readonly string[] _retold = [nameof(ChatTalk.HasNoChat), nameof(ChatTalk.Draft), nameof(ChatTalk.Note), nameof(ChatTalk.IsAsking)];
 
     private bool _on;
     private bool _opened;
@@ -21,7 +22,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     /// <summary>The tab over its two parts.</summary>
     /// <param name="mate">Where the Mate stands, Start and Restart, and its terminal.</param>
     /// <param name="chat">The chat.</param>
-    internal MateTab(PhoneMateViewModel mate, MateChat chat)
+    internal MateTab(PhoneMateViewModel mate, ChatTalk chat)
     {
         (Mate, Chat) = (mate, chat);
         Mate.WantsTerminal = false;
@@ -37,7 +38,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     public PhoneMateViewModel Mate { get; }
 
     /// <summary>Gets the chat.</summary>
-    public MateChat Chat { get; }
+    public ChatTalk Chat { get; }
 
     /// <inheritdoc />
     public PhoneCommand Reload => Mate.Reload;
@@ -58,6 +59,9 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
             Follow();
         }
     }
+
+    /// <inheritdoc />
+    public object? Tools => ShowsTerminal ? Mate.Tools : null;
 
     /// <summary>Gets a value indicating whether the terminal shows. A Mate that doesn't run has none.</summary>
     public bool ShowsTerminal => _opened && Mate.IsRunning;
@@ -82,6 +86,9 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     /// <summary>Gets what waits above the box: that the Mate asks, or the note; null when neither.</summary>
     public string? ChatLeads => Chat.IsAsking ? "asks" : Chat.Note;
+
+    /// <inheritdoc />
+    public bool AskingIsMain => !Mate.IsAsking;
 
     /// <summary>Gets a value indicating whether the chat shows.</summary>
     public bool ShowsChat => IsWide || !ShowsTerminal;
@@ -173,10 +180,14 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
         var mate = PhoneMateViewModel.For(context);
         try
         {
-            var tab = new MateTab(mate, new MateChat(
+            var tab = new MateTab(mate, new ChatTalk(
                 (after, conversation, cancellationToken) => context.Api.GetMateMessages(context.Address(), after, conversation, cancellationToken),
                 (body, cancellationToken) => context.Api.MessageMate(context.Address(), body, cancellationToken),
-                context.Clock));
+                context.Clock,
+                MateChatWords.Subject)
+            {
+                ReadOlder = (before, conversation, cancellationToken) => context.Api.GetOlderMateMessages(context.Address(), before, conversation, cancellationToken),
+            });
             mate = null; // why: the tab disposes it from here on
             return tab;
         }
@@ -233,7 +244,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
     // why: a chat that went away may mean that the Mate stopped
     private void OnChat(object? sender, PropertyChangedEventArgs e)
     {
-        if (_on && !Chat.HasChat && string.Equals(e.PropertyName, nameof(MateChat.HasChat), StringComparison.Ordinal))
+        if (_on && !Chat.HasChat && string.Equals(e.PropertyName, nameof(ChatTalk.HasChat), StringComparison.Ordinal))
         {
             Mate.Reload.Execute(parameter: null);
         }
@@ -254,7 +265,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IDisposable
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(Tools), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(IChatHost.ShowsFoot), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads), nameof(AskingIsMain)])
         {
             OnChanged(name);
         }

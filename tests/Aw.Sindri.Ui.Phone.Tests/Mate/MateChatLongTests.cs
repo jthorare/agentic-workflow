@@ -1,49 +1,49 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
 
-/// <summary>A long chat stays quick to draw (issue 5668): the phone keeps the last 100 messages, and a very long one shows its start until a tap.</summary>
+/// <summary>A long chat stays quick to draw (issue 5668): the phone keeps the last 500 messages, and a very long one shows its start until a tap.</summary>
 [Lane(TestLane.Unit)]
 public sealed class MateChatLongTests
 {
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
 
     [Fact]
-    public void The_phone_keeps_100_messages_and_says_where_older_ones_are()
+    public void The_phone_keeps_500_messages_and_knows_that_it_let_go()
     {
-        var lines = Lines(130);
+        var lines = Lines(530);
 
-        Assert.Equal(101, lines.All.Count);
-        Assert.Equal(MateChatWords.Older, Assert.IsType<MateDivider>(lines.All[0]).Text);
-        Assert.Equal("message 31", Assert.IsType<MateBubble>(lines.All[1]).Text);
+        Assert.Equal((500, true, true), (lines.All.Count, lines.LetGo, lines.IsFull));
+        Assert.Equal("message 31", Assert.IsType<ChatBubble>(lines.All[0]).Text);
     }
 
     [Fact]
-    public void A_hundred_messages_need_no_such_line()
+    public void Five_hundred_messages_let_none_go()
     {
-        var lines = Lines(100);
+        var lines = Lines(500);
 
-        Assert.Equal(100, lines.All.Count);
-        Assert.Equal("message 1", Assert.IsType<MateBubble>(lines.All[0]).Text);
+        Assert.Equal((500, false), (lines.All.Count, lines.LetGo));
+        Assert.Equal("message 1", Assert.IsType<ChatBubble>(lines.All[0]).Text);
     }
 
     [Fact]
     public void Your_own_messages_count_once_they_arrived()
     {
-        var lines = Lines(100);
-        for (var i = 101; i <= 105; i++)
+        var lines = Lines(500);
+        for (var i = 501; i <= 505; i++)
         {
             var text = Text(i);
-            lines.Hold(MateBubble.Mine(MateBubble.NewId(_clock), text, _clock, static _ => Task.CompletedTask));
+            lines.Hold(ChatBubble.Mine(ChatBubble.NewId(_clock), text, _clock, static _ => Task.CompletedTask));
             _ = lines.Take([new MateMessageView(i, "you", KnownInstants.Epoch, text)], i - 1);
         }
 
-        Assert.Equal(101, lines.All.Count);
-        Assert.Equal("message 6", Assert.IsType<MateBubble>(lines.All[1]).Text);
+        Assert.Equal(500, lines.All.Count);
+        Assert.Equal("message 6", Assert.IsType<ChatBubble>(lines.All[0]).Text);
     }
 
     [Theory]
@@ -69,11 +69,11 @@ public sealed class MateChatLongTests
 
     private static string Text(int i) => "message " + i.ToString(CultureInfo.InvariantCulture);
 
-    private MateBubble Bubble(string text) => new(new MateMessageView(1, "mate", KnownInstants.Epoch, text), _clock);
+    private ChatBubble Bubble(string text) => new(new MateMessageView(1, "mate", KnownInstants.Epoch, text), _clock);
 
-    private MateLines Lines(int count)
+    private ChatLines Lines(int count)
     {
-        var lines = new MateLines(_clock);
+        var lines = new ChatLines(_clock, MateChatWords.Subject);
         _ = lines.Take([.. Enumerable.Range(1, count).Select(static i => new MateMessageView(i, "mate", KnownInstants.Epoch, Text(i)))], after: null);
         return lines;
     }

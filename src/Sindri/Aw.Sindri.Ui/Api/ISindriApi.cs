@@ -206,6 +206,14 @@ internal partial interface ISindriApi
     /// <returns>The session, SND-SESSION-404 when it is unknown or ended, another refusal, or SND-UI-002/003.</returns>
     public Task<Result<SessionView>> Session(Uri api, string provider, string id, CancellationToken cancellationToken);
 
+    /// <summary>GET /sindri/sessions/{provider}/{id}/last-message: what a recently ended session said last (issue 7009). Its answer has the fields of a step's message, without the step.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="provider">The provider's id as served ("claude-code").</param>
+    /// <param name="id">The session id as served.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The message or why there is none, SND-SESSION-404 when the session left the recently ended list, or SND-UI-002/003.</returns>
+    public Task<Result<Workflows.StepMessageView>> EndedSessionMessage(Uri api, string provider, string id, CancellationToken cancellationToken);
+
     // LANE ANCHOR L1: the agent run's reads and the Attach send (the client's are in SindriApiClient.Launch.cs). Insert immediately below this marker, never between the markers.
 
     /// <summary>GET /sindri/launches/{id} (API P10a): one launch with its state, viewer and attach command.</summary>

@@ -14,11 +14,14 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 /// </summary>
 internal sealed class TerminalHistory
 {
+    private static readonly TimeSpan _saidFor = TimeSpan.FromSeconds(4);
     private readonly ScrollViewer _scroll;
     private readonly Func<double> _rowHeight;
     private readonly Action<string> _send;
     private readonly Action _live;
     private readonly Action<string?> _say;
+    private readonly TimeProvider _clock;
+    private ITimer? _hush;   // takes the words away again
     private bool? _fullScreen;   // whether the program on screen fills it; null while no picture is live
     private bool _told;
     private int _shown;   // the rows back the picture on screen was drawn for; 0 is live
@@ -36,9 +39,10 @@ internal sealed class TerminalHistory
     /// <param name="send">Sends a message to the computer.</param>
     /// <param name="say">Puts a sentence above the terminal, or takes it away with null.</param>
     /// <param name="live">Told when the view goes back to live, so that it follows the cursor again.</param>
-    internal TerminalHistory(Control content, ScrollViewer scroll, Func<double> rowHeight, Action<string> send, Action<string?> say, Action live)
+    /// <param name="clock">Times how long a sentence stays.</param>
+    internal TerminalHistory(Control content, ScrollViewer scroll, Func<double> rowHeight, Action<string> send, Action<string?> say, Action live, TimeProvider clock)
     {
-        (_scroll, _rowHeight, _send, _say, _live) = (scroll, rowHeight, send, say, live);
+        (_scroll, _rowHeight, _send, _say, _live, _clock) = (scroll, rowHeight, send, say, live, clock);
 
         // why: the scroll view's own recognizer ignores a finger that moves down from the top edge. This one has no edges, and is asked first
         content.GestureRecognizers.Add(new ScrollGestureRecognizer { CanHorizontallyScroll = true, CanVerticallyScroll = true, IsScrollInertiaEnabled = true });
@@ -72,10 +76,9 @@ internal sealed class TerminalHistory
     /// <param name="oldest">How many rows back there are.</param>
     internal void Drawn(TerminalGrid grid, int oldest)
     {
-        if (_told && (oldest > 0 || grid.AlternateScreen != _fullScreen))
+        if (oldest > 0 || grid.AlternateScreen != _fullScreen)
         {
-            _told = false;
-            _say(null);
+            Hush();
         }
 
         _fullScreen = grid.AlternateScreen;
@@ -108,7 +111,25 @@ internal sealed class TerminalHistory
     {
         GoLive();
         Place(back: 0, oldest: 0);
-        (_fullScreen, _told) = (null, false);
+        Forget();
+        _fullScreen = null;
+    }
+
+    /// <summary>Takes away what a swipe was answered with, if it still shows: it lies over the terminal's first lines.</summary>
+    internal void Hush()
+    {
+        if (_told)
+        {
+            Forget();
+            _say(null);
+        }
+    }
+
+    /// <summary>Stops timing the sentence, which something else took over, or nobody sees.</summary>
+    internal void Forget()
+    {
+        _hush?.Dispose();
+        (_hush, _told) = (null, false);
     }
 
     private void Swiped(ScrollGestureEventArgs e)
@@ -157,6 +178,8 @@ internal sealed class TerminalHistory
         if (!_told && _fullScreen is { } full && e.Delta.Y < 0 && Math.Abs(e.Delta.Y) > Math.Abs(e.Delta.X) && _scroll.Offset.Y <= 0)
         {
             _told = true;
+            // why: the timer fires on another thread, maybe after this screen's UI thread ended. Asking for "the" UI thread there finds the next one, or makes one (#7069)
+            _hush = _clock.CreateTimer(_ => _scroll.Dispatcher.Post(Hush), state: null, _saidFor, Timeout.InfiniteTimeSpan);
             _say(full ? "This program fills the screen. Scroll it on the computer." : "No older lines here.");
         }
     }

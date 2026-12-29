@@ -155,4 +155,13 @@ public static partial class SindriErrors
 
     /// <summary>SND-GRAPH-146: exact-once workflow resume is turned off (AW_SINDRI_NO_WORKFLOW_RESUME=1); existing cards, decisions and history are untouched (issue 5252).</summary>
     public static readonly ErrorDefinition GraphResumeDisabled = new("SND-GRAPH-146", ErrorKind.Unavailable, "Workflow resume is turned off by AW_SINDRI_NO_WORKFLOW_RESUME=1");
+
+    /// <summary>SND-GRAPH-147: a workflow_call gave a request id that already started a run of another workflow or with other inputs (issue 6774).</summary>
+    public static readonly ErrorDefinition GraphRequestIdReused = new("SND-GRAPH-147", ErrorKind.Conflict, "That requestId already belongs to another call");
+
+    /// <summary>SND-GRAPH-148: the inputs of a workflow_call do not match what the workflow declares (issue 6774).</summary>
+    public static readonly ErrorDefinition GraphInputsRefused = new("SND-GRAPH-148", ErrorKind.Invalid, "Those inputs are not what the workflow takes");
+
+    /// <summary>SND-GRAPH-149: a workflow_call found its one-per-workflow workflow busy, so no run was started (issue 6774).</summary>
+    public static readonly ErrorDefinition GraphRunBusy = new("SND-GRAPH-149", ErrorKind.Conflict, "That workflow is busy with another run; nothing was started");
 }

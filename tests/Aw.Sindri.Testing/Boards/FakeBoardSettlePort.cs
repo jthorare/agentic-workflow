@@ -100,6 +100,11 @@ public sealed class FakeBoardSettlePort : IBoardSettlePort
             return refused;
         }
 
+        if (held.Seed.Note is { } note)
+        {
+            return new BoardSettled(card, "Backlog", [], Changed: false) { Note = note };
+        }
+
         _cards[card] = held with { Settled = true };
         return new BoardSettled(card, LastColumn, held.Settled || held.Seed.Dirty ? [] : ["wt_000000000001"], !held.Settled)
         {

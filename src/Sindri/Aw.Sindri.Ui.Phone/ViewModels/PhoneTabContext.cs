@@ -15,6 +15,15 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed record PhoneTabContext(
     Computer Computer, SindriApiClient Api, Func<Uri> Address, IAppLock Owner, ILinkSecrets Secrets, TimeProvider Clock, Action<PhonePage> Show)
 {
+    /// <summary>Gets the folder that keeps what was typed into chats and not sent, or null on a phone that keeps none.</summary>
+    public string? ChatFolder { get; init; }
+
     /// <summary>Gets the way to a question in Needs You.</summary>
     public NeedsYouDoor NeedsYou { get; } = new();
+
+    /// <summary>Gets what takes a page off that lies over the tabs and brings a tab up, by that tab's view model.</summary>
+    public Action<IPhoneTab> BringUp { get; set; } = static _ => { };
+
+    /// <summary>Gets where the start form's prompt is kept.</summary>
+    public KeptPrompt Prompt { get; init; } = KeptPrompt.InMemory();
 }

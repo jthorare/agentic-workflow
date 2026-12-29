@@ -15,6 +15,8 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Subtasks">The subtasks of its issue; null when it has none.</param>
 /// <param name="PartOf">The issue its issue is a subtask of.</param>
 /// <param name="OfIssue">Whether the card stands for the issue it shows.</param>
+/// <param name="AgentEnded">True when its agent ended and can be resumed; false means unknown, also from an older server.</param>
+/// <param name="ResumeRefusal">Why Resume would be refused for the ended agent; null when nothing refuses it.</param>
 internal sealed record BoardCardView(
     BoardCardRowView Card,
     BoardPrStatusView? Pr = null,
@@ -29,4 +31,6 @@ internal sealed record BoardCardView(
     bool HadAgent = false,
     BoardSubtasksView? Subtasks = null,
     string? PartOf = null,
-    bool OfIssue = false);
+    bool OfIssue = false,
+    bool AgentEnded = false,
+    CardSeatRefusalView? ResumeRefusal = null);

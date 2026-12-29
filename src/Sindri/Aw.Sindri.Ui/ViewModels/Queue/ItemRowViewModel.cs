@@ -10,9 +10,11 @@ namespace Aw.Sindri.Ui.ViewModels.Queue;
 /// </summary>
 internal sealed class ItemRowViewModel : ObservableObject
 {
+    private DateTimeOffset _since;
+
     internal ItemRowViewModel(ItemSummaryView item, string group, ControlViewModel? primaryAction, DateTimeOffset now)
     {
-        Id = item.Id;
+        (Id, _since) = (item.Id, item.Since);
         (Group, Title, Repo, StateWord, Step, Age, Name, PrimaryAction, Badge) = Fields(item, group, primaryAction, now);
     }
 
@@ -26,7 +28,7 @@ internal sealed class ItemRowViewModel : ObservableObject
     public string Group { get; private set; }
 
     /// <summary>The title as served (plain text).</summary>
-    public string Title { get; private set => Set(ref field, value); }
+    public string Title { get; private set { Set(ref field, value); OnChanged(nameof(OpenName)); } }
 
     /// <summary>The repo, or empty.</summary>
     public string Repo { get; private set => Set(ref field, value); }
@@ -55,11 +57,11 @@ internal sealed class ItemRowViewModel : ObservableObject
     /// <summary>How long since the item entered its state ("12m").</summary>
     public string Age { get; private set => Set(ref field, value); }
 
-    /// <summary>The row's accessible name: its id, title and state.</summary>
+    /// <summary>The row's accessible name: its title and state.</summary>
     public string Name { get; private set => Set(ref field, value); }
 
-    /// <summary>The row's title button's accessible name: "Open" and the id.</summary>
-    public string OpenName => "Open " + Id;
+    /// <summary>The row's title button's accessible name: "Open" and the title.</summary>
+    public string OpenName => Labels.OpenItemName(Title.Length > 0 ? Title : Id);
 
     /// <summary>The API's primaryAction as the catalog's control (pending rows drawn disabled), or null.</summary>
     public ControlViewModel? PrimaryAction { get; private set { Set(ref field, value); OnChanged(nameof(HasPrimaryAction)); } }
@@ -87,16 +89,22 @@ internal sealed class ItemRowViewModel : ObservableObject
     internal void Update(ItemSummaryView item, string group, ControlViewModel? primaryAction, DateTimeOffset now)
     {
         (Group, Title, Repo, StateWord, Step, Age, Name, var action, Badge) = Fields(item, group, primaryAction, now);
+        _since = item.Since;
         OnChanged(nameof(AgeSpansStage));
         PrimaryAction = PrimaryAction is { } own && action is { } next && string.Equals(own.Action, next.Action, StringComparison.Ordinal) ? own : action;
     }
+
+    /// <summary>Counts the age to a later time; the other fields stay.</summary>
+    /// <param name="now">The time the age counts to.</param>
+    internal void Reage(DateTimeOffset now) => Age = Labels.Age(now - _since);
 
     private static (string Group, string Title, string Repo, string StateWord, string Step, string Age, string Name, ControlViewModel? Action, string Badge) Fields(
         ItemSummaryView item, string group, ControlViewModel? primaryAction, DateTimeOffset now)
     {
         var state = Labels.ItemState(item.State);
+        var label = item.Title.Length > 0 ? item.Title : item.Id;
         var age = string.Equals(group, "closed", StringComparison.Ordinal) ? Labels.ClosedAgo(now - item.Since) : Labels.Age(now - item.Since);
         return (group, item.Title, item.Repo ?? string.Empty, state, item.Step ?? string.Empty, age,
-            item.Id + " " + item.Title + ", " + state, primaryAction, string.Equals(item.State, "parked", StringComparison.Ordinal) ? Labels.ParkedBadge : string.Empty);
+            label + ", " + state, primaryAction, string.Equals(item.State, "parked", StringComparison.Ordinal) ? Labels.ParkedBadge : string.Empty);
     }
 }

@@ -1,18 +1,20 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
-using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
 
 /// <summary>The Mate tab shows the chat, and the terminal over it on the closed phone or beside it on the open one (issue 5668).</summary>
-[Lane(TestLane.Unit)]
+// why: its terminal hands out a real button, which only the headless session's thread may make (#6920)
+[Lane(TestLane.Integration)]
 public sealed class MateTabTests
 {
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
@@ -21,7 +23,18 @@ public sealed class MateTabTests
     private string _state = "running";
 
     [Fact]
-    public void The_chat_comes_first_and_no_terminal_streams_until_a_tap() => UiPump.Run(async () =>
+    public Task Each_tab_with_a_terminal_hands_its_buttons_to_the_frame() => OnUi(async () =>
+    {
+        using var tab = await Open();
+        await tab.OpenTerminal.Run();
+        using var sheet = new TerminalSheet(() => new Stream(this));
+        sheet.Shown(on: true);
+
+        Assert.All<IPhoneTab>([tab, tab.Mate, sheet], static t => Assert.IsType<Button>(t.Tools));
+    });
+
+    [Fact]
+    public Task The_chat_comes_first_and_no_terminal_streams_until_a_tap() => OnUi(async () =>
     {
         using var tab = await Open();
 
@@ -33,7 +46,7 @@ public sealed class MateTabTests
     });
 
     [Fact]
-    public void Unfolding_shows_both_and_folding_keeps_which_is_open() => UiPump.Run(async () =>
+    public Task Unfolding_shows_both_and_folding_keeps_which_is_open() => OnUi(async () =>
     {
         using var tab = await Open();
         await tab.OpenTerminal.Run();
@@ -45,7 +58,7 @@ public sealed class MateTabTests
     });
 
     [Fact]
-    public void The_chat_isnt_read_under_the_terminal_or_off_the_screen() => UiPump.Run(async () =>
+    public Task The_chat_isnt_read_under_the_terminal_or_off_the_screen() => OnUi(async () =>
     {
         using var tab = await Open();
         await tab.OpenTerminal.Run();
@@ -64,7 +77,7 @@ public sealed class MateTabTests
     [Theory]
     [InlineData("stopped")]
     [InlineData("stale")]
-    public void A_mate_that_stops_takes_no_text_and_its_terminal_goes(string state) => UiPump.Run(async () =>
+    public Task A_mate_that_stops_takes_no_text_and_its_terminal_goes(string state) => OnUi(async () =>
     {
         using var tab = await Open();
         await tab.OpenTerminal.Run();
@@ -75,7 +88,7 @@ public sealed class MateTabTests
     });
 
     [Fact]
-    public void An_open_terminal_closes_when_the_computers_frame_goes() => UiPump.Run(async () =>
+    public Task An_open_terminal_closes_when_the_computers_frame_goes() => OnUi(async () =>
     {
         using var tab = await Open();
         await tab.OpenTerminal.Run();
@@ -91,19 +104,27 @@ public sealed class MateTabTests
         Assert.Equal(0, _streams);
     });
 
+    private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MateTabTests).Assembly).Dispatch(
+        async () =>
+        {
+            await body();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
     private async Task<MateTab> Open()
     {
         Task<Result<MateStatusView>> Status(CancellationToken _) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(_state, "snd-mate"));
         var tab = new MateTab(
             new PhoneMateViewModel(Status, Status, Status, _ => new Stream(this), _clock),
-            new MateChat(
+            new ChatTalk(
                 (_, _, _) =>
                 {
                     _reads++;
                     return Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", []));
                 },
                 static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-                _clock));
+                _clock, MateChatWords.Subject));
         tab.Shown(on: true);
         await tab.Reload.Run();
         return tab;
@@ -126,6 +147,8 @@ public sealed class MateTabTests
         }
 
         public Control View => null!;   // why: nothing is drawn here
+
+        public Control? TakeTools() => new Button();
 
         public void Dispose() => _owner._streams--;
     }

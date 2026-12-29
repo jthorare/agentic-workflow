@@ -44,4 +44,17 @@ public sealed record CardAgentSeat(
     string? LastTerminal = null,
     CardSeatQuestion? Question = null,
     CardOwnerPrompt? OwnerPrompt = null,
-    JsonElement? Recovery = null);
+    JsonElement? Recovery = null)
+{
+    /// <summary>The terminal session of <see cref="Launch"/>, as the terminal route takes it ('claude-code/snd-&lt;launch&gt;'), or null without a launch.</summary>
+    public string? Session { get; init; }
+
+    /// <summary>Why the card's last start or resume failed, where nothing runs and a wake still works; null otherwise. A press is not refused.</summary>
+    public CardSeatRefusal? LastFailure { get; init; }
+
+    /// <summary>Since when an 'idle' agent's own background work runs: it goes on by itself, so the card is not free. Null when none runs.</summary>
+    public DateTimeOffset? BackgroundSince { get; init; }
+
+    /// <summary>The agents a person can choose for the next Start, where it opens a new conversation; null everywhere else.</summary>
+    public IReadOnlyList<CardSeatChoice>? Choices { get; init; }
+}

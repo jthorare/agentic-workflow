@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.WakeCardAgent;
 
 namespace Aw.Sindri.Host.Commands;
@@ -17,7 +18,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Piped, 'board card agent' asks for the fenced seat.</param>
 internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
 {
-    internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--request-id <uuid>] [--json] [--no-start]"
+    internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity>] [--seat <n>] [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"
         + " | board card agent <card> [--json] [--no-start]";
 
@@ -58,24 +59,51 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
             return parsed.Words.Count == 0 && parsed.Only("--cancel", "--json", "--no-start");
         }
 
-        return parsed.Only("--pr", "--text", "--stdin", "--request-id", "--json", "--no-start")
+        return parsed.Only("--pr", "--text", "--stdin", "--request-id", "--repo", "--agent", "--seat", "--json", "--no-start")
             && parsed.Words.Count == (parsed.Value("--pr") is null ? 1 : 0)
+            && SeatShaped(parsed)
             && ((parsed.Value("--text") is null) == parsed.Has("--stdin"));
     }
+
+    private static bool SeatShaped(BoardCardArgs parsed) =>
+        parsed.Value("--seat") is not { } seat || (parsed.Value("--agent") is not null && long.TryParse(seat, NumberStyles.None, CultureInfo.InvariantCulture, out _));
 
     private async Task<int> Wake(BoardCardArgs parsed, CancellationToken ct)
     {
         var text = parsed.Value("--text") ?? (await (stdin?.Invoke() ?? Console.In).ReadToEndAsync(ct).ConfigureAwait(false)).TrimEnd('\r', '\n');
         var id = parsed.Value("--request-id") ?? Guid.NewGuid().ToString("D");
-        var request = new WakeCardAgentRequest(id, await Source(ct).ConfigureAwait(false), text, parsed.Words.Count == 0 ? null : parsed.Words[0], parsed.Value("--pr"));
+        var seen = await Seen(parsed, ct).ConfigureAwait(false);
+        if (seen.IsError)
+        {
+            return await output.Error(seen.Error).ConfigureAwait(false);
+        }
+
+        var request = new WakeCardAgentRequest(id, await Source(ct).ConfigureAwait(false), text, parsed.Words.Count == 0 ? null : parsed.Words[0], parsed.Value("--pr")) { Repo = parsed.Value("--repo"), Provider = parsed.Value("--agent"), ExpectSeat = seen.Value };
         var sent = await client.Post<WakeCardAgentRequest, WakeCardAgentResponse>("/sindri/agents/wake", request, ct).ConfigureAwait(false);
         if (sent.IsError)
         {
             // why: a failed request may still have arrived, and only the same id is never sent twice
-            return await output.Error(sent.Error with { Message = $"{sent.Error.Message} (to try again without sending it twice, add --request-id {id})" }).ConfigureAwait(false);
+            return await output.Error(sent.Error with { Message = $"{sent.Error.Message} (to try again without sending it twice, add --request-id {id}{(seen.Value is { } number ? string.Create(CultureInfo.InvariantCulture, $" --seat {number}") : string.Empty)})" }).ConfigureAwait(false);
         }
 
         return await Woken(sent.Value, parsed).ConfigureAwait(false);
+    }
+
+    // why: another agent needs the seat's number, and a repeat must send the one of the first try, or Sindri reads it as another request
+    private async ValueTask<Kernel.Result<long?>> Seen(BoardCardArgs parsed, CancellationToken ct)
+    {
+        if (parsed.Value("--seat") is { } given)
+        {
+            return Kernel.Results.Success<long?>(long.Parse(given, NumberStyles.None, CultureInfo.InvariantCulture));
+        }
+
+        if (parsed.Value("--agent") is null || parsed.Words.Count == 0)
+        {
+            return Kernel.Results.Success<long?>(parsed.Value("--agent") is null ? null : 0);
+        }
+
+        var seat = await client.GetView<CardAgentSeat>("/sindri/boards/cards/" + Uri.EscapeDataString(parsed.Words[0]) + "/agent", ct).ConfigureAwait(false);
+        return seat.IsError ? seat.Error : Kernel.Results.Success<long?>(seat.Value.Value.Generation);
     }
 
     // why: the same token read as the caller headers, so the body never says 'owner' under a session's headers
@@ -84,10 +112,10 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
     private async Task<int> Woken(ApiAnswer<WakeCardAgentResponse> sent, BoardCardArgs parsed)
     {
         var woken = sent.Value;
-        var code = string.Equals(woken.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
+        var code = string.Equals(woken.Text ?? woken.Outcome, "uncertain", StringComparison.Ordinal) ? 3 : 0;
         return parsed.Has("--json")
             ? await output.Raw(sent.Body, code).ConfigureAwait(false)
-            : await output.Text($"{woken.Outcome} {woken.Card.Value} {woken.Request}{(woken.Note is null ? string.Empty : "  " + woken.Note)}\n", code).ConfigureAwait(false);
+            : await output.Text($"{woken.Outcome} {woken.Card.Value} {woken.Request}{(woken.Text is null ? string.Empty : "  text " + woken.Text)}{(woken.Note is null ? string.Empty : "  " + woken.Note)}\n", code).ConfigureAwait(false);
     }
 
     private async Task<int> Cancel(string requestId, BoardCardArgs parsed, CancellationToken ct)
@@ -115,6 +143,6 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         var seat = answer.Value.Value;
         return parsed.Has("--json")
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{seat.Occupant} {seat.State}  route {seat.Route}  seat {seat.Generation}  waiting {seat.Queued}\n"), 0).ConfigureAwait(false);
+            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{seat.Occupant} {seat.State}{OwnWorkWords.After(seat.BackgroundSince)}  route {seat.Route}  seat {seat.Generation}  waiting {seat.Queued}\n"), 0).ConfigureAwait(false);
     }
 }

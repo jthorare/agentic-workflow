@@ -24,12 +24,18 @@ internal sealed class GetStatusService(HeldLease held, ProfileReads profiles, IL
         var grant = held.Current;
         var profile = Profile(approvedProfile, loaded, await profiles.LabelPick(approvedProfile, cancellationToken).ConfigureAwait(false), await profiles.SurfacePick(approvedProfile, cancellationToken).ConfigureAwait(false));
         var views = await Views(cancellationToken).ConfigureAwait(false);
-        var health = await Health(grant is not null, views, approvedProfile, cancellationToken).ConfigureAwait(false);
-        health = healthRows.WithStaleBuild(health);
+        var health = await Health(grant is not null || held.IsPaused, views, approvedProfile, cancellationToken).ConfigureAwait(false);
+        health = healthRows.WithPause(healthRows.WithStaleBuild(health), held.Pause);
         health = HealthSummary.WithProfileProblem(health, string.Equals(profile.ProblemKind, "invalid", StringComparison.Ordinal) || string.Equals(profile.ProblemKind, "unreadable", StringComparison.Ordinal), ProfileFix(loaded));   // #3436: a profile that won't load is not healthy
-        var status = new GetStatusResponse(grant is not null, grant?.Holder.Pid ?? 0, grant?.Epoch ?? 0, grant?.ExpiresAt, profile, services);
+        var status = Process(grant, profile, services);
         return status with { ApiVersion = SindriApi.Version, Views = views, Health = health, Sessions = SessionCounts(), SelfHeal = side is null ? null : await side.SelfHeal(cancellationToken).ConfigureAwait(false) };
     }
+
+    /// <summary>The process as status shows it. A paused one (issue 7057) still runs, under the epoch that ran out.</summary>
+    private GetStatusResponse Process(LeaseGrant? grant, ProfileStatus profile, IReadOnlyList<ServiceStatus> services) =>
+        grant is null && held.Pause is { Until: null } pause
+            ? new GetStatusResponse(Running: true, pause.Expired.Holder.Pid, pause.Expired.Epoch, LeaseExpiresAt: null, profile, services)
+            : new GetStatusResponse(grant is not null, grant?.Holder.Pid ?? 0, grant?.Epoch ?? 0, grant?.ExpiresAt, profile, services);
 
     /// <summary>The collector's last pass in numbers and its counted problems (#4012: a test override is none; #4316: a turned-off collector is none, it reads watching off); zeros before the first pass (collector spec CA-8).</summary>
     private SessionStatus SessionCounts()

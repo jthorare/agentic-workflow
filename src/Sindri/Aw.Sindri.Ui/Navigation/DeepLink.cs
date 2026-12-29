@@ -140,12 +140,13 @@ internal sealed record DeepLink(DeepLinkKind Kind, string? Subject)
         ("connection", DeepLinkKind.Connection),
         ("memory", DeepLinkKind.Memory),
         ("workflow-run", DeepLinkKind.WorkflowRun),
+        ("card", DeepLinkKind.Card),
     ];
 
     // Each kind's own rule for its subject.
     private static bool IsSubjectOf(DeepLinkKind kind, string subject) => kind switch
     {
-        DeepLinkKind.Session => IsSessionRef(subject),
+        DeepLinkKind.Session or DeepLinkKind.Card => IsTwoSegments(subject),
         DeepLinkKind.Project => IsEscapedId(subject),
         DeepLinkKind.Review => IsPrRef(subject),
         DeepLinkKind.Issue => IsIssueKey(subject),
@@ -173,8 +174,8 @@ internal sealed record DeepLink(DeepLinkKind Kind, string? Subject)
     private static bool IsCount(string s) =>
         s.Length > 0 && s[0] != '0' && int.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _);
 
-    // A session link names the session by its ref, provider/id: two segments, each a subject, neither a dot step.
-    private static bool IsSessionRef(string s) =>
+    // A session link names the session by its ref, provider/id, and a card link its board and card: two segments, each a subject, neither a dot step.
+    private static bool IsTwoSegments(string s) =>
         s.Length <= MaxSubject && s.Split('/') is [var provider, var id] && provider is not ("." or "..") && id is not ("." or "..") && IsSubject(provider) && IsSubject(id);
 
     // A project link names the project by its id escaped as one segment ('linear%3Aproject%2F<uuid>'): the escape's own characters and the subject's, and nothing that unescapes to a path step.

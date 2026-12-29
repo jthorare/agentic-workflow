@@ -133,7 +133,7 @@ public sealed partial class LargestTextScrollTests
         Settle();
 
         Assert.Equal("Message Mate", AutomationProperties.GetName(box));
-        Assert.Equal(shows, view.GetVisualDescendants().OfType<NameRow>().Any(static r => r.IsEffectivelyVisible));
+        Assert.Equal(shows, view.GetVisualDescendants().OfType<Button>().Any(static b => b.Classes.Contains("computer") && b.IsEffectivelyVisible));
         window.Close();
     });
 

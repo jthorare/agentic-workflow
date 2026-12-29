@@ -10,4 +10,7 @@ public sealed record BoardWoken(BoardWakeBranch Branch, BoardCardId? Card, strin
 {
     /// <summary>Gets a value indicating whether somebody still has to be woken for this commit, only not now, so the run asks again. No second event comes for it.</summary>
     public bool AskAgain { get; init; }
+
+    /// <summary>The key of the message that was asked about, so a later run knows it.</summary>
+    public string? EventKey { get; init; }
 }

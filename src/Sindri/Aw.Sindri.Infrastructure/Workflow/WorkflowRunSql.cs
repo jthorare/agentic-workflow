@@ -46,6 +46,9 @@ internal static class WorkflowRunSql
     // why: live failed runs the owner has not opened, across every workflow; the filter is in the query, so a test row or a seen run takes no room (Home spec §3.3, E1)
     internal const string FailedUnseen = SelectRun + " WHERE status = 'failed' AND seen_at IS NULL AND mode = 'live' ORDER BY started_at DESC, id DESC LIMIT $limit";
 
+    // workflow_call (issue 6774): no index, since a box holds thousands of runs at most and a call is rare; a re-run copies the source trigger's fields, so only the hand start counts
+    internal const string SelectByRequest = SelectRun + " WHERE mode = 'live' AND json_extract(trigger, '$.call.requestId') = $request AND json_extract(trigger, '$.kind') = 'manual'";
+
     internal const string MarkSeen = "UPDATE workflow_run SET seen_at = $at WHERE id = $id AND seen_at IS NULL AND status = 'failed'";
 
     // why: the budget a run started with (#4550): the first write wins, and -1 on a read is "none recorded" (a NULL, or no such run), 0 is "started with no cap"

@@ -81,6 +81,14 @@ internal static partial class Labels
     /// <summary>The dirty badge of a worktree the server could not read within its time limit: what it holds is unknown, and it is treated as having changes.</summary>
     internal const string WorktreeNotRead = "Not read in time";
 
+    /// <summary>The badge of a worktree the server has not read yet.</summary>
+    internal const string WorktreeReading = "Reading…";
+
+    /// <summary>When the row's state was read ("Read 14:32").</summary>
+    /// <param name="at">The time, in the zone the page shows.</param>
+    /// <returns>The words.</returns>
+    internal static string WorktreeReadAt(DateTimeOffset at) => string.Create(CultureInfo.InvariantCulture, $"Read {at:HH:mm}");
+
     /// <summary>The badge of a worktree whose remove is still running.</summary>
     internal const string WorktreeRemoving = "Being removed";
 
@@ -121,7 +129,18 @@ internal static partial class Labels
     /// <returns>The words.</returns>
     internal static string WorktreesHead(int tracked, int untracked) => untracked > 0
         ? string.Create(CultureInfo.InvariantCulture, $"{tracked} tracked · {untracked} untracked")
-        : string.Create(CultureInfo.InvariantCulture, $"{tracked} {(tracked == 1 ? "worktree" : "worktrees")}");
+        : WorktreesCount(tracked);
+
+    /// <summary>How many rows the list has: "410 worktrees".</summary>
+    /// <param name="count">How many.</param>
+    /// <returns>The words.</returns>
+    internal static string WorktreesCount(int count) => Count(count, "worktree", "worktrees");
+
+    /// <summary>Which row of the list this is: "12 of 410".</summary>
+    /// <param name="place">The row, counted from 1.</param>
+    /// <param name="count">How many rows there are.</param>
+    /// <returns>The words.</returns>
+    internal static string WorktreePlace(int place, int count) => string.Create(CultureInfo.InvariantCulture, $"{place} of {count}");
 
     /// <summary>The disk line: "Disk use 3.4 GB".</summary>
     /// <param name="size">The size in words.</param>
@@ -214,5 +233,5 @@ internal static partial class Labels
     /// <summary>The banner when a sweep kept worktrees that turned dirty.</summary>
     /// <param name="kept">Each kept worktree in words.</param>
     /// <returns>The words.</returns>
-    internal static string WorktreeSweepKeptDirty(IEnumerable<string> kept) => "Left as they are: these worktrees have uncommitted, untracked or unpushed work. " + string.Join("; ", kept);
+    internal static string WorktreeSweepKeptDirty(IEnumerable<string> kept) => "Left as they are: these worktrees have uncommitted, untracked, ignored or unpushed work. " + string.Join("; ", kept);
 }

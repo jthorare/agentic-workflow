@@ -55,7 +55,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
             RequestOpenWorkflowRun,
             _clock,
             RemoveCardAsync,
-            RerunFailedStepAsync, AnswerCardQuestionAsync, ReadQuestionAgain);
+            RerunFailedStepAsync, AnswerCardQuestionAsync, ReadQuestionAgain, PullsOf, RequestReview);
         WirePeekTerminal();
         WireDetailTerminal();
     }
@@ -242,6 +242,7 @@ internal sealed partial class BoardHubViewModel : ObservableObject, IDisposable
         else if (!shown)
         {
             DropOlderAnswers();
+            (_linked, KeysFor) = (null, null);   // a link that waits for a read is let go with the page
             CancelShown();
             CancelFollowUpRefresh();
             StopWatchingSessions();

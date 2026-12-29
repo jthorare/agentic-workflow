@@ -47,7 +47,7 @@
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">
   <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
     <v:TapNoteView DataContext="{Binding Refused}" />
-  <Grid ColumnDefinitions="2*,3*">
+  <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8">
   <ScrollViewer Grid.ColumnSpan="{Binding Panes.ListSpan}">
     <StackPanel Margin="16,0,16,16" Spacing="12">
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />

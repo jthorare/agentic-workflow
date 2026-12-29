@@ -54,6 +54,9 @@ internal static partial class Labels
     /// <summary>Badge on an idle live-session card.</summary>
     internal const string BoardSessionIdle = "Idle";
 
+    /// <summary>The word of a card whose agent ended.</summary>
+    internal const string BoardSessionEnded = "Ended";
+
     /// <summary>The tag on a card the owner took out of automation.</summary>
     internal const string BoardHandsOffTag = "Hands-off";
 
@@ -66,8 +69,12 @@ internal static partial class Labels
     /// <summary>The popover's link button.</summary>
     internal const string BoardOpenOnGithub = "Open on GitHub";
 
-    /// <summary>The popover's line when the PR has no https link.</summary>
-    internal const string BoardNoLink = "This PR has no https link, so there is nothing to open.";
+    /// <summary>The menu entry that opens the card's GitHub issue.</summary>
+    internal const string BoardOpenIssue = "Open issue";
+
+    /// <summary>What a link to the card's GitHub issue opens.</summary>
+    /// <param name="tag">The issue's number, such as '#34'.</param>
+    internal static string BoardOpenIssueOnGithub(string tag) => $"Open issue {tag} on GitHub";
 
     /// <summary>The note of a linked PR that Sindri has no state for.</summary>
     internal const string BoardPrStateUnknown = "PR state unknown";
@@ -107,6 +114,7 @@ internal static partial class Labels
 
     /// <summary>The line of a card while its Start is in flight.</summary>
     internal const string BoardStartingAgent = "Starting agent…";
+    internal const string BoardTerminalNotConnected = "Not connected yet. Type when the agent's prompt shows.";
 
     /// <summary>The word of a card while its Start is in flight.</summary>
     internal const string BoardStarting = "Starting";
@@ -188,16 +196,23 @@ internal static partial class Labels
         _ => review,
     };
 
+    /// <summary>A cancelled check in words: "Bash tests didn't run" (#6883).</summary>
+    /// <param name="notRun">The check, cleaned by the caller; null or empty when the server didn't name it.</param>
+    /// <returns>The words.</returns>
+    internal static string CheckNotRun(string? notRun) => notRun is { Length: > 0 } ? $"{notRun} didn't run" : "A check didn't run";
+
     /// <summary>A PR's CI state in words.</summary>
-    /// <param name="ci">none, pass, fail or running, as served; null when unknown.</param>
+    /// <param name="ci">none, pass, fail, running or cancelled, as served; null when unknown.</param>
+    /// <param name="notRun">The cancelled check, cleaned by the caller.</param>
     /// <returns>The words; a word this build doesn't know shows as itself.</returns>
-    internal static string BoardCi(string? ci) => ci switch
+    internal static string BoardCi(string? ci, string? notRun = null) => ci switch
     {
         null or "" => "CI unknown",
         "none" => "No CI",
         "pass" => "CI passing",
         "fail" => "CI failing",
         "running" => "CI running",
+        "cancelled" => CheckNotRun(notRun),
         _ => ci,
     };
 

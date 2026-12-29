@@ -82,6 +82,22 @@ public sealed class TerminalSocketSessionTests
     }
 
     [Fact]
+    public async Task A_key_or_a_paste_is_recorded_as_typed_for_the_session()
+    {
+        var time = new FakeTime();
+        var input = new TerminalInputTimes(time.Provider);
+        var session = new SessionRef(AgentId.From("claude-code"), SessionId.From("live"));
+        var channel = new FakeTerminalChannel(Hello(), """{"t":"key","text":"half a line"}""");
+
+        var run = new TerminalSocketSession(FakeTerminalPaneSource.FromFixture(), static t => t == Token, time.Provider, input: input).Run(session, channel, Cancel).AsTask();
+        await channel.WaitForSent(1, Cancel);
+        channel.End();
+        await run;
+
+        Assert.Equal(time.Provider.GetUtcNow(), input.At(session));
+    }
+
+    [Fact]
     public async Task A_bad_token_closes_1008_with_SND_AUTH_002()
     {
         var (session, _, _) = Build();
