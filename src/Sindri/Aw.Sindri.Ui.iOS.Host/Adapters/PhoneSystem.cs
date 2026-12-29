@@ -78,6 +78,48 @@ internal sealed class PhoneSystem : IPhoneSystem
         UIAccessibility.PostNotification(UIAccessibilityPostNotification.Announcement, said);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Avalonia 12.1.6 posts no such notification and gives the app no element of a control, so the title's element is looked for by its id. With none
+    /// found, VoiceOver takes the first element of the screen.
+    /// </remarks>
+    public void PageChanged()
+    {
+        if (!UIAccessibility.IsVoiceOverRunning)
+        {
+            return;
+        }
+
+        var title = UIApplication.SharedApplication.ConnectedScenes.ToArray().OfType<UIWindowScene>()
+            .SelectMany(static scene => scene.Windows)
+            .Select(static window => window.RootViewController?.View)
+            .OfType<IUIAccessibilityContainer>()
+            .Select(Title)
+            .FirstOrDefault(static found => found is not null);
+        UIAccessibility.PostNotification(UIAccessibilityPostNotification.ScreenChanged, title);
+    }
+
+    // the id HomeView.axaml gives the title of the page that is up; a hidden one has no element
+    private static UIAccessibilityElement? Title(IUIAccessibilityContainer container)
+    {
+        var count = container.AccessibilityElementCount();
+        for (nint i = 0; i < count; i++)
+        {
+            var child = container.GetAccessibilityElementAt(i);
+            if (child is UIAccessibilityElement element && string.Equals(element.AccessibilityIdentifier, "PageTitle", StringComparison.Ordinal))
+            {
+                return element;
+            }
+
+            if (child is IUIAccessibilityContainer inner && Title(inner) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
     // iOS tells the path at the start and on each change of it, also one that changes nothing for a tunnel.
     private void Changed(NWPath path)
     {

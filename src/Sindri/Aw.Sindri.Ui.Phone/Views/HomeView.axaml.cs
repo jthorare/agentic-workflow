@@ -9,7 +9,10 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 namespace Aw.Sindri.Ui.Phone.Views;
 
 #pragma warning disable MA0182 // why: PhoneView.axaml places it in a data template, which the analyzer cannot see
-/// <summary>The tabs of a connected computer. It binds; of its own it puts the keyboard away, and holds touches off for a moment when the link returns.</summary>
+/// <summary>
+/// The tabs of a connected computer. It binds; of its own it puts the keyboard away, says when another page is up, and holds touches off for a moment when
+/// the link returns.
+/// </summary>
 internal sealed partial class HomeView : UserControl
 #pragma warning restore MA0182
 {
@@ -23,6 +26,8 @@ internal sealed partial class HomeView : UserControl
     private bool _live;
     private ITimer? _hold;
     private int _holds;
+    private PhonePage? _sheet;
+    private bool _turning;
 
     public HomeView()
     {
@@ -39,12 +44,25 @@ internal sealed partial class HomeView : UserControl
         Release();
         _home = home;
         _live = home is { IsLive: true };
+        _sheet = home?.Sheet;
         home?.PropertyChanged += OnHomeChanged;
     }
 
     private void OnHomeChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_home is not { } home || home.IsLive == _live)
+        if (_home is not { } home)
+        {
+            return;
+        }
+
+        // why: only another page counts; a read that draws the same page again must leave VoiceOver where it is
+        if (!ReferenceEquals(home.Sheet, _sheet))
+        {
+            _sheet = home.Sheet;
+            Turn();
+        }
+
+        if (home.IsLive == _live)
         {
             return;
         }
@@ -53,6 +71,22 @@ internal sealed partial class HomeView : UserControl
         if (_live)
         {
             Hold(home.Clock);
+        }
+    }
+
+    // why: told after the layout, so that the new page's title is there to be found; once, however many pages came and went before that
+    private void Turn()
+    {
+        if (!_turning)
+        {
+            _turning = true;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    _turning = false;
+                    _home?.PageChanged();
+                },
+                DispatcherPriority.Background);
         }
     }
 

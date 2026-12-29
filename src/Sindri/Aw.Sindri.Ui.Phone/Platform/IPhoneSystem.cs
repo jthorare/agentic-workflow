@@ -34,4 +34,7 @@ public interface IPhoneSystem
     /// <param name="words">The sentence.</param>
     /// <param name="interrupts">True to cut off what is being said; false to wait for its end.</param>
     public void Announce(string words, bool interrupts);
+
+    /// <summary>Has VoiceOver move to the title of the page that is now up. Without VoiceOver nothing happens.</summary>
+    public void PageChanged();
 }
