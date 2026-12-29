@@ -23,22 +23,32 @@ internal sealed class ColumnSkillCheck(BoardBindings bindings, BoardRepos repos,
             return SindriErrors.InvalidInput.With("a skill's fixed arguments hold text that looks like a secret; nothing was saved");
         }
 
-        var board = await bindings.LoadBoard(request.Board, cancellationToken).ConfigureAwait(false);
-        if (board.IsError || board.Value.Repo is not { } repo)
+        var found = await Checkouts(request.Board, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
         {
-            return board.IsError ? board.Error : Unit.Value;
+            return found.Error;
         }
 
-        var read = await repos.Read(cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
-        {
-            return read.Error;
-        }
-
-        var checkouts = read.Value.Where(r => string.Equals(r.Repo, repo, StringComparison.OrdinalIgnoreCase)).Select(static r => r.Checkout.Path).ToList();
+        var (repo, checkouts) = found.Value;
         return checkouts.Count > 0 && Missing(wanted, checkouts) is { } missing
             ? SindriErrors.InvalidInput.With($"Claude Code loads no skill '{missing}' for {repo} (names match case); nothing was saved")
             : Unit.Value;
+    }
+
+    /// <summary>The board's repo and its checkouts on this computer; none for a board with no repo.</summary>
+    internal async ValueTask<Result<(string? Repo, List<string> Paths)>> Checkouts(string boardId, CancellationToken cancellationToken)
+    {
+        var board = await bindings.LoadBoard(boardId, cancellationToken).ConfigureAwait(false);
+        if (board.IsError || board.Value.Repo is not { } repo)
+        {
+            return board.IsError ? board.Error : Results.Success<(string?, List<string>)>((null, []));
+        }
+
+        var read = await repos.Read(cancellationToken).ConfigureAwait(false);
+        return read.IsError
+            ? read.Error
+            : Results.Success<(string?, List<string>)>(
+                (repo, [.. read.Value.Where(r => string.Equals(r.Repo, repo, StringComparison.OrdinalIgnoreCase)).Select(static r => r.Checkout.Path)]));
     }
 
     private bool HoldsSecret(BoardColumnSkill? skill) => skill?.Args is { } args && !string.Equals(scrubber.Scrub(args), args, StringComparison.Ordinal);

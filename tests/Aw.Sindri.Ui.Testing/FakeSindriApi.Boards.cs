@@ -33,6 +33,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, SetBoardCardDetails alone answers this refusal.</summary>
     public Error? DetailsError { get; set; }
 
+    /// <summary>When set, only SetBoardBindingState answers this refusal.</summary>
+    public Error? BoardStateError { get; set; }
+
     /// <summary>When set, SyncBoardLinear answers this refusal.</summary>
     public Error? SyncLinearError { get; set; }
 
@@ -41,6 +44,21 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>When set, ListBoardBindings answers this error.</summary>
     public Error? BoardBindingsError { get; set; }
+
+    /// <summary>Whether ColumnSkills says that the board's repo has no checkout here.</summary>
+    public bool SkillsNoCopy { get; set; }
+
+    /// <summary>The repo ColumnSkills names when it has a checkout; null for a board without one.</summary>
+    public string? SkillsRepo { get; set; } = "acme/app";
+
+    /// <summary>What ColumnSkills answers instead of a list, or null.</summary>
+    public Error? ColumnSkillsError { get; set; }
+
+    /// <summary>The other names a listed skill runs under.</summary>
+    public Dictionary<string, string[]> SkillAliases { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The skills ColumnSkills lists.</summary>
+    public IReadOnlyList<string> InstalledSkills { get; set; } = ["prChampion", "review"];
 
     /// <summary>The sentences ListBoardBindings answers about circles of bindings.</summary>
     public IReadOnlyList<string> BoardBindingCircles { get; set; } = [];
@@ -610,14 +628,32 @@ internal sealed partial class FakeSindriApi
             }
 
             var list = _boardBindings.TryGetValue(board, out var rows) ? [.. rows] : new List<BoardBindingRowView>();
-            return Held<BoardBindingsListView>(call, new BoardBindingsListView(board, found.Board.AutoMove, list, BoardBindingCircles));
+            return Held<BoardBindingsListView>(call, new BoardBindingsListView(board, found.Board.AutoMove, [.. list.Where(static r => r.Skills is null)], BoardBindingCircles, [.. list.Where(static r => r.Skills is not null)]));
         }
+    }
+
+    public Task<Result<ColumnSkillChoicesView>> ColumnSkills(Uri api, string board, CancellationToken cancellationToken)
+    {
+        var call = $"column-skills {board}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        return NotReceived<ColumnSkillChoicesView>(api) is { } unanswered
+            ? Held(call, unanswered)
+            : ColumnSkillsError is { } refused ? Held<ColumnSkillChoicesView>(call, refused)
+            : Held<ColumnSkillChoicesView>(call, new ColumnSkillChoicesView(
+                [.. InstalledSkills.Select(s => new InstalledSkillView(s, "What " + s + " does", SkillAliases.GetValueOrDefault(s)))],
+                SkillsNoCopy ? null : SkillsRepo,
+                SkillsNoCopy));
     }
 
     public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
-        var call = $"save-binding {board}|{body.Column}|{body.Event}|{body.Workflow}";
+        var named = body.Skills is null ? body.Workflow : string.Join(',', body.Skills.Select(static s => $"/{s.Skill}:{s.Input}"));
+        var call = $"save-binding {board}|{body.Column}|{body.Event}|{named}";
         lock (_gate)
         {
             _boardCalls.Add(call);
@@ -664,7 +700,7 @@ internal sealed partial class FakeSindriApi
         var row = new BoardBindingRowView(
             id, board, body.Column, body.Event.ToLowerInvariant(), body.ActionName, body.Filter, body.Workflow,
             WorkflowRevision: 1, SpecHash: "sha256:fake", found.Board.Repo, body.InputMap, body.OutcomeDestination,
-            Paused: false, Disabled: false, Revision: nextRev, UpdatedAt: A.Noon);
+            Paused: idx >= 0 && rows[idx].Paused, Disabled: false, Revision: nextRev, UpdatedAt: A.Noon, body.Skills);
         if (idx >= 0)
         {
             rows[idx] = row;
@@ -698,7 +734,7 @@ internal sealed partial class FakeSindriApi
             return Held(call, unanswered);
         }
 
-        if (BoardWriteError is { } refused)
+        if ((BoardStateError ?? BoardWriteError) is { } refused)
         {
             return Held<BoardBindingResult>(call, refused);
         }

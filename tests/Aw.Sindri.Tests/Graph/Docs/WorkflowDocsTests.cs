@@ -35,6 +35,7 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.PrReviewBlocks(null!, new FakePullRequests(["github.com"]), null!),
             .. GraphBlockRegistry.MemoryBlocks(new BlockFakes.RecordingMemoryPort()),
             new BoardCardBlock(views: null!, ledger: null!, progress: null!),
+            new BoardListCardsBlock(views: null!, ledger: null!, progress: null!),
             .. GraphBlockRegistry.BoardWriteBlocks(new FakeBoardWritePort()),
             new CallToolBlock(new FakeRunningToolkits([]), new NoConnections()),
             .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort()),

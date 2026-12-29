@@ -8,22 +8,27 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 
 internal sealed partial class ModelPicker
 {
-    /// <summary>Picks the model for a graph node launch ('run_agent' or 'run_skill') when the launch names no model and 'workflow.agent.pick' is on.</summary>
+    /// <summary>Picks the model for a graph node launch ('run_agent' or 'run_skill') when 'workflow.agent.pick' is on; a model the launch names is checked against the same floor, cap and pin and never replaced.</summary>
     /// <param name="request">The node launch request.</param>
     /// <param name="cancellationToken">Cancels the pick.</param>
     /// <returns>The picked model (null to keep the agent's default), or the refusal when no model is allowed.</returns>
     public async Task<ModelPickOutcome> PickForNode(LaunchRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Node is not { } node || request.Step is not { Model: null } step)
+        if (request.Node is not { } node || request.Step is not { } step)
         {
-            return new ModelPickOutcome(request.Step?.Model);
+            return new ModelPickOutcome(Model: null);
         }
 
         var state = request.Skill?.Skill ?? node.Node.Value;
         var config = await NodeSettings(request.Agent, state, cancellationToken).ConfigureAwait(false);
         var context = NodeContext(request, node, step, state);
         var floor = RiskFloors.FloorOf(context.Brief);   // why: a risky brief holds its floor even when 'workflow.agent.pick' is off
+        if (step.Model is { } named)
+        {
+            return await PickNamed(context, config, floor, named, cancellationToken).ConfigureAwait(false);
+        }
+
         if (config.PickOn)
         {
             return await PickNodeWithSettings(context, config, floor, cancellationToken).ConfigureAwait(false);

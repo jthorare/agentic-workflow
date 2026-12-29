@@ -234,6 +234,7 @@ internal sealed partial class WorkflowsPageViewModel
         _deleteForm = form;
         ShowDeleteRunNews();
         _deleteSaidActive = false;
+        _deletePausing = false;
         _deletePausedHere &= form is DeleteForm.Off or DeleteForm.InFlight;   // a closed confirm, or one that must pause again, paused nothing yet
         OnChanged(nameof(IsConfirmingDelete));
         OnChanged(nameof(IsDeleteOffForm));

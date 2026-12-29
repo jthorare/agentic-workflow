@@ -290,7 +290,7 @@ public sealed class EmbeddedTerminalPaneTests
     [Fact]
     public async Task Pointer_wheel_accumulates_trackpad_deltas_and_ignores_horizontal_swipes_and_cards()
     {
-        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(() =>
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(async () =>
         {
             var f = new TerminalFixture().Attached(TerminalFixture.Lane());
             var pane = new EmbeddedTerminalPane { DataContext = f.View };
@@ -308,12 +308,92 @@ public sealed class EmbeddedTerminalPaneTests
                 window.MouseWheel(center, new Vector(0, 0.2));
                 window.MouseWheel(center, new Vector(0, -1.0));
                 window.MouseWheel(center, new Vector(1.0, 0));
+                for (var i = 0; i < 200 && scrolled.Count < 2; i++)
+                {
+                    await Task.Delay(10, TestContext.Current.CancellationToken);
+                }
 
                 f.View.Open(TerminalFixture.Warp(), TerminalOpenIntent.Look);
                 Settle(window);
                 window.MouseWheel(center, new Vector(0, 1.0));
 
                 Assert.Equal([1, -3], scrolled);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    // A trackpad flick is many ticks within a few milliseconds: one message for each floods the socket and the picture trails the finger (#5742).
+    [Fact]
+    public async Task A_flick_of_wheel_ticks_goes_out_in_fewer_scrolls_and_loses_no_line()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(async () =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var scrolled = new List<int>();
+            pane.WheelScrolled += (_, e) => scrolled.Add(e.Lines);
+            var window = new Window { Content = pane, Width = 900, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                for (var i = 0; i < 20; i++)
+                {
+                    window.MouseWheel(new Point(450, 300), new Vector(0, 1.0));
+                }
+
+                var atOnce = scrolled.Count;
+                for (var i = 0; i < 200 && scrolled.Sum() < 60; i++)
+                {
+                    await Task.Delay(10, TestContext.Current.CancellationToken);
+                }
+
+                Assert.True(atOnce >= 1, "the first tick waited");
+                Assert.Equal(60, scrolled.Sum());
+                Assert.True(scrolled.Count < 20, "every tick went out on its own");
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Wheel_lines_that_wait_do_not_reach_the_session_the_pane_switched_to()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(async () =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var scrolled = new List<int>();
+            pane.WheelScrolled += (_, e) => scrolled.Add(e.Lines);
+            var window = new Window { Content = pane, Width = 900, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                for (var i = 0; i < 5; i++)
+                {
+                    window.MouseWheel(new Point(450, 300), new Vector(0, 1.0));
+                }
+
+                _ = f.Attached(TerminalFixture.Listed());
+                var before = scrolled.Count;
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+
+                Assert.True(before >= 1);
+                Assert.Equal(before, scrolled.Count);
             }
             finally
             {

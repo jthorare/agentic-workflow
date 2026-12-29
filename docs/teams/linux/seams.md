@@ -36,7 +36,7 @@ Request:
 | `text` | up to 4,000 characters | May be empty or left out for Start and Resume (the owner, the paired phone or an agent session): an agent that is missing starts or resumes, and nothing is typed. A live agent is only named. No terminal window opens for an agent that a wake starts or resumes in tmux: the card shows the terminal. With `host` `none` in launcher.json the viewer still opens, because there it starts the agent. With `host` `t3` the T3 app opens, because the card cannot show that session. Else 1 to 4,000 characters; may be empty when `provider`, `model` or `effort` is sent (L24), or when there are `attachments` (L46). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
 | `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. An agent session that writes `owner` or `phone` gets `SND-WAKE-012`. So does the home Mate: it arrives as `human:mate`, so the server also looks at `IsMate`. The home Mate can still write to a card's agent: with `source: mate` and `when` as `turnEnd`, its text goes in at the end of the turn or waits in the queue. |
 | `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `checks:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
-| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. |
+| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. Built so far: only together with `provider`; alone it is `SND-WAKE-099`. |
 | `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. Built before L24: `provider` chooses the agent of a card that has no conversation, or whose conversation cannot be resumed (issue 6916). New values switch the agent on the seat; the same values are a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
 | `when` | `turnEnd`, `now`, `interrupt` | Optional; `turnEnd` when left out. `now` types into the running turn. `interrupt` stops the turn, waits for the proof that it ended, then sends. The step stays the same running step: the stopped turn is not its end and not its failure. Only the owner and the paired phone may send the last two; the server looks at the caller, not at `source`. |
 | `repo` | a repo's name or `owner/name` | Optional. Used when neither the card (pull request, issue, branch) nor its board nor its work item names a repo, or when the one named there is not a repo added to Sindri. It must be a repo added to Sindri, else `SND-WAKE-017`. |
@@ -55,7 +55,7 @@ Answer `200`, for repeated requests and while the agent starts too:
 | `conversation` | `same` or `new` |
 | `note` | why the conversation is new, else null |
 | `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory or a nearly full disk and says so here |
-| `generation` | the seat's number after this call; it grows with each new session |
+| `generation` | the seat's number right after this call. It grows when the new session has started, so `started` and `resumed` can still hold the old number: read the seat again before the next `expectSeat` |
 
 **A lost agent, and an uncertain message (#6386).** An agent that Sindri lost and whose session is still there keeps the seat: a wake answers `SND-WAKE-001` with the launch, says what the person can do, and keeps the message in the queue. The seat is free when a finished scan no longer has the session; no scan, a failed scan or a timeout means "can't tell". `POST /sindri/boards/cards/{card}/reply/release` also takes the `requestId` of an uncertain wake, from the owner or the paired phone only; that message is never sent again.
 
@@ -254,7 +254,7 @@ Promises:
 
 | Field | Values |
 |---|---|
-| `generation` | integer, 0 when the card never had an agent |
+| `generation` | integer, 0 when the card never had an agent. It counts the agents that Sindri started for the card, a resumed one too. A start that failed does not count, nor does a linked session that Sindri did not start (issue 5696) |
 | `occupant` | `step`, `mate` or `none` |
 | `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended`. During a switch: `starting` |
 | `backgroundSince` | since when an `idle` agent's own background work runs (a build, a subagent), or null. The agent goes on by itself when that work ends, so the card is not free; `route` stays `wake`. Only an agent with Sindri's Stop hook has it |

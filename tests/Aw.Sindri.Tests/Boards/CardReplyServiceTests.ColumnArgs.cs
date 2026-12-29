@@ -146,6 +146,21 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(await Requests(w));
     }
 
+    [Fact]
+    public async Task A_waiting_line_is_typed_with_the_columns_fixed_arguments_as_the_rule_reads_now()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        _ = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+        Rule(card, "prChampion", ColumnSkillInput.Pull, args: "--ready --skip-initial-review");
+
+        w.Files.EndTurn(launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.StartsWith("/prChampion 42 --ready --skip-initial-review When this skill has ended", Assert.Single(w.Terminal.Sent), StringComparison.Ordinal);
+    }
+
     private sealed class HidesWord : ITextScrubber
     {
         public string Scrub(string text) => text.Replace("hidden", "[redacted]", StringComparison.Ordinal);

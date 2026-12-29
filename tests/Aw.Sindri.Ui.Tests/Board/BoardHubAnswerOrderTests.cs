@@ -170,6 +170,7 @@ public sealed class BoardHubAnswerOrderTests : IDisposable
         var answer = Hold("get brd_1");
         var older = _hub.Connected(_url, Token);
         _server.SeedBoards(OneCard("Newer"));
+        _clock.Advance(BoardHubViewModel.EventReadGap);   // sooner, the second event's read would wait
         await _hub.Connected(_url, Token);
 
         answer.SetResult();

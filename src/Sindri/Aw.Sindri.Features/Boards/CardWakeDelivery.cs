@@ -136,19 +136,19 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     {
         async ValueTask<Result<bool>> Look(BoardCardDetail now)
         {
-            var dropped = await lines.Dropped(now, wake, cancellationToken).ConfigureAwait(false);
-            if (dropped.IsError || dropped.Value)
+            var current = await lines.Still(now, wake, cancellationToken).ConfigureAwait(false);
+            if (current.IsError || current.Value is not { } line)
             {
-                return dropped.IsError ? dropped.Error : false;
+                return current.IsError ? current.Error : false;
             }
 
-            var typed = await Typed(now, wake, cancellationToken).ConfigureAwait(false);
+            var typed = await Typed(now, line, cancellationToken).ConfigureAwait(false);
             if (typed.IsError || typed.Value)
             {
                 return typed;
             }
 
-            var started = await lines.Start(now, wake, cancellationToken).ConfigureAwait(false);
+            var started = await lines.Start(now, line, cancellationToken).ConfigureAwait(false);
             return started.IsError ? started.Error : false;
         }
 
