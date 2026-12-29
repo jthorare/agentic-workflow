@@ -48,5 +48,11 @@ internal sealed partial class NeedsYouViewModel
     {
         _sending = null;
         DropWaits();
+
+        // why: the cards under a line that goes move up. A tap the moved list refused put its line up and down again before anything was drawn.
+        if (!string.Equals(Refused.Text, PhoneLabels.ListMoved, StringComparison.Ordinal))
+        {
+            _list.Grew();
+        }
     }
 }
