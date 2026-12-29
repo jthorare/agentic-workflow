@@ -66,7 +66,7 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         var now = voice.Clock.GetUtcNow();
         var rows = new HashSet<string>(StringComparer.Ordinal);
         var showing = new HashSet<string>(StringComparer.Ordinal);
-        List<(string Words, bool Urgent)> news = [];
+        List<(string Words, bool Urgent, bool Another)> news = [];
         foreach (var (text, mark) in _marked)
         {
             if (!view.IsVisualAncestorOf(text))
@@ -80,14 +80,16 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         }
 
         (_showing, _rows) = (showing, rows);
-        foreach (var (words, urgent) in news.OrderByDescending(static one => one.Urgent))
+        foreach (var (words, urgent, another) in news.OrderByDescending(static one => one.Urgent))
         {
-            voice.SayMarked(words, urgent);
+            // why: words about another thing are said even when the same words were just said
+            Action<string, bool> say = another ? voice.Say : voice.SayMarked;
+            say(words, urgent);
         }
     }
 
     // What one text of the view has to say now, or null.
-    private (string Words, bool Urgent)? See(TextBlock text, Mark mark, Age page, HashSet<string> showing, HashSet<string> rows)
+    private (string Words, bool Urgent, bool Another)? See(TextBlock text, Mark mark, Age page, HashSet<string> showing, HashSet<string> rows)
     {
         var words = Shows(text);
         var urgent = AutomationProperties.GetLiveSetting(text) == AutomationLiveSetting.Assertive;
@@ -107,7 +109,7 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         var say = page == Age.Open && !old && IsNew(words, mark, row, another) && IsInReach(text);
         var first = IsFirst(showing, row, words);
         mark.Words = Remembered(text, mark, words);
-        return say && first ? (words!, urgent) : null;
+        return say && first ? (words!, urgent, another) : null;
     }
 
     // why: a text stays noted after its mark is taken off, as a line that said a fault and no longer does
