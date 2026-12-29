@@ -76,4 +76,14 @@ bash "$CHECK" "$TMP/missing" >/dev/null 2>&1; rc=$?
 bash "$CHECK" a b >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] && ok "two arguments exit 2" || bad "two args rc=$rc"
 
+# Processes, not seconds: a shim on PATH logs every external command the check starts.
+SHIM="$TMP/shim"; mkdir -p "$SHIM"
+for t in awk basename cut dirname find grep perl sed sort tr wc xargs; do
+  printf '#!/bin/sh\necho %s >>"%s"\nexec %s "$@"\n' "$t" "$SHIM/log" "$(command -v "$t")" >"$SHIM/$t"; chmod +x "$SHIM/$t"
+done
+MANY="$TMP/many"; mkdir -p "$MANY/skills/s" "$MANY/bootstrap" "$MANY/scripts"
+for i in $(seq 1 60); do printf '# page\n\ngit status\n' >"$MANY/skills/s/$i.md"; done
+: >"$SHIM/log"; out="$(PATH="$SHIM:$PATH" bash "$CHECK" "$MANY" 2>&1)"; rc=$?
+n="$(wc -l <"$SHIM/log" | tr -d ' ')"
+{ [ "$rc" = 0 ] && [ "$n" -ge 1 ] && [ "$n" -le 30 ]; } && ok "60 files without a worktree command start $n processes" || bad "60 files: rc=$rc, started $n external processes, want 1 to 30; $out"
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
