@@ -32,7 +32,7 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         var runs = target.IsError ? await targets.Agent(card, cancellationToken).ConfigureAwait(false) : Results.Success<LaunchId?>(value: null);
 
         // why: counted after the agent is chosen, so a change in between is in the number and the wake is refused
-        var seat = await Seen(card, clean.Expect, cancellationToken).ConfigureAwait(false);
+        var seat = await Seen(card, clean, cancellationToken).ConfigureAwait(false);
         if (seat.IsError)
         {
             return seat.Error;
@@ -44,12 +44,20 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         return told.IsError ? told.Error : told.Value with { Generation = seat.Value };
     }
 
-    private async ValueTask<Result<long>> Seen(BoardCardDetail card, long? expected, CancellationToken cancellationToken)
+    private async ValueTask<Result<long>> Seen(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
     {
         var number = await CardSeatNumber.Of(views, card, cancellationToken).ConfigureAwait(false);
+        var expected = message.Expect;
         if (number.IsError || expected is null || expected == number.Value)
         {
             return number;
+        }
+
+        // why: the request id is looked at before the number (seams 1): the same call again asks for the next start, after its own link moved the number
+        var kept = await wakes.Find(message.Request, cancellationToken).ConfigureAwait(false);
+        if (kept.IsError || string.Equals(kept.Value?.Hash, message.Hash, StringComparison.Ordinal))
+        {
+            return kept.IsError ? kept.Error : number;
         }
 
         using var holds = JsonDocument.Parse(number.Value.ToString(CultureInfo.InvariantCulture));
@@ -117,8 +125,6 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
 
     public async ValueTask<Result<CardAgentTold>> Told(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(card);
-        ArgumentNullException.ThrowIfNull(wake);
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(wake);
         var began = await starts.Began(wake, cancellationToken).ConfigureAwait(false);
