@@ -20,9 +20,11 @@ internal sealed partial class CardTalk
     public string? Doing { get; private set => Set(ref field, value); }
 
     // One of these at a time: the line is up, so a second tap starts nothing.
-    private async Task<T> Saying<T>(string doing, Func<Task<T>> call)
+    private async Task<T> Saying<T>(CardTap tap, string doing, Func<Task<T>> call)
     {
         Doing = doing;
+        tap.Busy = true;
+        tap.Say(doing);
         try
         {
             return await call().ConfigureAwait(true);
@@ -30,6 +32,8 @@ internal sealed partial class CardTalk
         finally
         {
             Doing = null;
+            tap.Busy = false;
+            tap.Say(words: null);
         }
     }
 
@@ -44,9 +48,10 @@ internal sealed partial class CardTalk
             return;
         }
 
-        Note = null;
-        Ruled(entry, await Saying(CardLabels.TakingBack, () => Cancel(id)).ConfigureAwait(true));
+        Tapped(id);
+        Ruled(entry, await Saying(Mark(id), CardLabels.TakingBack, () => Cancel(id)).ConfigureAwait(true));
         await Read().ConfigureAwait(true);
+        Mark(id).Show();   // why: the read can move the line, as when the text goes back into the box above
     }
 
     private void Ruled(CardReplyWaitingView entry, Result<CardWakeCancelResult> answer)
@@ -60,7 +65,7 @@ internal sealed partial class CardTalk
         if (answer.IsError && IsLost(answer.Error))
         {
             _ = _asked.Add(id);
-            Note = CardLabels.TakeBackNoAnswer;
+            Tell(id, CardLabels.TakeBackNoAnswer);
             return;
         }
 
@@ -73,17 +78,17 @@ internal sealed partial class CardTalk
             }
             else
             {
-                Note = CardLabels.Unknown;
+                Tell(id, CardLabels.Unknown);
             }
         }
         else if (Is(answer.Error.Code, "SND-WAKE-013"))
         {
             _going[id] = DateTimeOffset.MaxValue;
-            Note = CardLabels.OnItsWay;
+            Tell(id, CardLabels.OnItsWay);
         }
         else
         {
-            Note = CardLabels.NotTakenBack(BoardText.Clean(answer.Error.Message));
+            Tell(id, CardLabels.NotTakenBack(BoardText.Clean(answer.Error.Message)));
         }
     }
 
@@ -132,7 +137,7 @@ internal sealed partial class CardTalk
             _unsaid[id] = CardReplyLine.Clean(entry.Text);
         }
 
-        Note = CardLabels.NotKnown;
+        Tell(id, CardLabels.NotKnown);
     }
 
     // The history can name it after all.
@@ -142,7 +147,7 @@ internal sealed partial class CardTalk
         {
             _ = _unsaid.Remove(id);
             Unkeep(text);
-            Note = CardLabels.Delivered;
+            Tell(id, CardLabels.Delivered);
         }
     }
 
@@ -154,12 +159,12 @@ internal sealed partial class CardTalk
         {
             if ((read.Reply?.Waiting ?? []).Any(w => Is(w.ReplyId, id)))
             {
-                Decided(CardLabels.StillWaits);
+                Decided(id, CardLabels.StillWaits);
             }
             else if ((read.Replies ?? []).Any(r => Is(r.ReplyId, id)) || Is(read.Reply?.PendingReplyId, id))
             {
                 _ = _asked.Remove(id);
-                Decided(CardLabels.OnItsWay);
+                Decided(id, CardLabels.OnItsWay);
             }
             else if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is { } entry)
             {
@@ -168,7 +173,13 @@ internal sealed partial class CardTalk
         }
     }
 
-    private void Decided(string note) => Note = Is(Note, CardLabels.TakeBackNoAnswer) ? note : Note;
+    private void Decided(string id, string note)
+    {
+        if (Is(Note, CardLabels.TakeBackNoAnswer))
+        {
+            Tell(id, note);
+        }
+    }
 
     // why: two answers can say "taken back" for one reply, and its text comes back once
     private void Back(CardReplyWaitingView entry, string? whole)
@@ -194,7 +205,7 @@ internal sealed partial class CardTalk
             Offer(whole is { Length: > 0 } ? whole : entry.Text);
         }
 
-        Note = CardLabels.TookBack;
+        Tell(id, CardLabels.TookBack);
         ShowsBox = ShowsBox || Draft.Length > 0;
         Draw();
     }

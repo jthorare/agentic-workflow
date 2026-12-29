@@ -18,5 +18,8 @@ internal sealed record CardWaitingLine(string Id, string Note, string? Text, str
     /// <summary>Gets which of several waiting replies it is, counted from one; zero for the only one of its text.</summary>
     public int Number { get; init; }
 
+    /// <summary>Gets what a tap on its button is doing, and what came of it.</summary>
+    public CardTap Tap { get; init; } = new();
+
     private string Which(string before) => Number > 0 ? before + Number.ToString(CultureInfo.InvariantCulture) : string.Empty;
 }

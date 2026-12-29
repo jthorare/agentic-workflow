@@ -13,6 +13,12 @@
     <Thickness x:Key="ExpanderChevronMargin">12,0,0,0</Thickness>
     <x:Double x:Key="ExpanderMinHeight">44</x:Double>
   </UserControl.Resources>
+  <UserControl.Styles>
+    <!-- A reply that no longer waits keeps its lines' room, so nothing moves; its own sentence is no longer true. -->
+    <Style Selector="TextBlock.gone">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="12">
     <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}">
       <StackPanel Spacing="6">
@@ -62,16 +68,20 @@
           <TextBox x:Name="Reply" Classes="phone" Padding="12,10" MaxHeight="160" MaxLength="4000" Text="{Binding Talk.Draft}" PlaceholderText="Reply to the agent" TextWrapping="Wrap" AutomationProperties.Name="Reply to the agent" />
           <Button Classes="phone small primary" VerticalAlignment="Bottom" MinHeight="48" Content="Send" Command="{Binding Talk.Send}" IsEnabled="{Binding Talk.CanSend, FallbackValue=False}" />
         </v:BoxRow>
-        <TextBlock x:Name="TalkNote" Classes="phone-text" Text="{Binding Talk.Note}" IsVisible="{Binding Talk.Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
-        <ItemsControl ItemsSource="{Binding Talk.Waiting}" IsVisible="{Binding !!Talk.Waiting.Count, FallbackValue=False}">
+        <TextBlock x:Name="TalkNote" Classes="phone-text" Text="{Binding Talk.TopNote}" IsVisible="{Binding Talk.TopNote, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+        <ItemsControl ItemsSource="{Binding Talk.Drawn}" IsVisible="{Binding !!Talk.Drawn.Count, FallbackValue=False}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:CardWaitingLine">
               <StackPanel Margin="0,0,0,6" Spacing="2">
                 <TextBlock Classes="phone-caption" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-caption" Text="{Binding From}" TextWrapping="Wrap" IsVisible="{Binding From, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-caption" Text="{Binding Since}" TextWrapping="Wrap" IsVisible="{Binding Since, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <TextBlock Classes="phone-text" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                <Button Classes="phone small" Content="Take back" Command="{Binding TakeBack}" Click="OnTakeBack" IsVisible="{Binding CanTakeBack}" AutomationProperties.Name="{Binding Spoken}" />
+                <TextBlock Classes="phone-text" Classes.gone="{Binding Tap.Gone}" Text="{Binding Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <Panel IsVisible="{Binding CanTakeBack}">
+                  <Button Classes="phone small" Content="Take back" Command="{Binding TakeBack}" IsVisible="{Binding Tap.ShowsButton}" AutomationProperties.Name="{Binding Spoken}" />
+                </Panel>
+                <!-- In the button's place while there is none, else under it. -->
+                <TextBlock Classes="phone-caption" MinHeight="44" Text="{Binding Tap.Said}" TextWrapping="Wrap" IsVisible="{Binding Tap.Said, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" v:InViewWhen.Stamp="{Binding Tap.Stamp}" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -93,7 +103,7 @@
           </StackPanel>
         </Panel>
         <!-- Under "Take back" and "Release": the button under the finger stays where it is. -->
-        <TextBlock Classes="phone-caption" Text="{Binding Talk.Doing}" TextWrapping="Wrap" IsVisible="{Binding Talk.Doing, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Classes="phone-caption" Text="{Binding Talk.ReleaseTap.Said}" TextWrapping="Wrap" IsVisible="{Binding Talk.ReleaseTap.Said, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" AutomationProperties.LiveSetting="Polite" v:InViewWhen.Stamp="{Binding Talk.ReleaseTap.Stamp, FallbackValue=0}" />
       </StackPanel>
     </Border>
 

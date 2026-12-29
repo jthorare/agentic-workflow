@@ -49,6 +49,7 @@ internal sealed partial class CardTalk
             _ = _unanswered.Remove(settled);
         }
 
+        ForgetTaps();
         return IsSending ? Task.CompletedTask : Again() is { } again ? again() : Seat.Wakes ? Wake() : Deliver();
     }
 

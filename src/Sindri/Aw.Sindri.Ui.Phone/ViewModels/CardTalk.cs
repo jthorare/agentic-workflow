@@ -95,9 +95,6 @@ internal sealed partial class CardTalk : ObservableObject
     /// <summary>Gets what reads the replies again.</summary>
     public PhoneCommand Reload { get; }
 
-    /// <summary>Gets what became of the last send or release, or null.</summary>
-    public string? Note { get; private set => Set(ref field, value); }
-
     /// <summary>Gets the sentence of each reply that Sindri holds for the agent.</summary>
     public IReadOnlyList<CardWaitingLine> Waiting => _waiting;
 
@@ -290,6 +287,14 @@ internal sealed partial class CardTalk : ObservableObject
     /// <summary>Whether a call ended without Sindri's own answer, so nobody knows what became of it.</summary>
     internal static bool IsLost(Error error) => error.Code.StartsWith("SND-UI-", StringComparison.Ordinal);
 
-    private void Ask(string? reply) => (_askedRelease, AsksRelease) = (reply, reply is not null);
+    private void Ask(string? reply)
+    {
+        if (reply is not null)
+        {
+            ReleaseTap.Say(words: null);
+        }
+
+        (_askedRelease, AsksRelease) = (reply, reply is not null);
+    }
 
 }
