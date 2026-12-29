@@ -41,7 +41,7 @@ internal static class LiveStream
 
             // why: a break while the computer is being asked says nothing about the session. Nor does a dial that finds nothing after a picture:
             // a Sindri that restarts answers nothing for some seconds, while the link stays up. One that moved is dialled at once
-            if (Unanswered(end, unanswered, seen && !drawn && open().Api == dialled.Api))
+            if (Unanswered(end, unanswered, seen && !drawn && SameForward(open().Api, dialled.Api)))
             {
                 await Pause(events, LiveEnd.NoAnswer.Words(), ++unanswered, cancellationToken).ConfigureAwait(true);
             }
@@ -55,6 +55,9 @@ internal static class LiveStream
             }
         }
     }
+
+    // why: a link that is gone gives port 0. Nothing is asked again there, so the stream ends
+    private static bool SameForward(Uri now, Uri dialled) => now == dialled && now.Port != 0;
 
     private static bool Unanswered(LiveEnd end, int unanswered, bool lostAfterAPicture) =>
         end == LiveEnd.NoAnswer || (end == LiveEnd.Dropped && (unanswered > 0 || lostAfterAPicture));
