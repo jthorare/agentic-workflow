@@ -15,7 +15,7 @@ public sealed class OpenFilesLimitTests
     [Fact, Trait("Lane", "unit")]
     public void The_macOS_table_finds_a_socket_opened_after_300_files()
     {
-        var files = new MacProcessTable(new ManyFiles(), new PlantedMacArguments(), ownUid: 501).OpenFiles(100);
+        var files = new MacProcessTable(new ManyFiles(), new PlantedMacArguments(), ownUid: 501, TimeProvider.System).OpenFiles(100);
 
         Assert.Contains(MacLsof.SocketLink(0xabc), files, StringComparer.Ordinal);
         Assert.Equal(Files + 1, files.Count);

@@ -53,4 +53,61 @@ public sealed class PatchTests
 
         Assert.Equal(0, changes);
     }
+
+    // why: the view builds a moved item's controls again, so an item that goes far down the list must not move all the ones it passes (issue 5742)
+    [Theory]
+    [InlineData("abcdefgh", "bcdefgha", 1)]
+    [InlineData("abcdefgh", "habcdefg", 1)]
+    [InlineData("abcdefgh", "bcdafghe", 2)]
+    [InlineData("abcdefgh", "bcxdefga", 1)]
+    [InlineData("abcdefgh", "cdefgha", 1)]
+    [InlineData("abcd", "dcba", 3)]
+    public void Only_the_items_that_changed_places_are_moved(string before, string after, int moves)
+    {
+        var items = before.Concat(after).Distinct().ToDictionary(static c => c, static c => c.ToString());
+        var list = new ObservableCollection<string>(before.Select(c => items[c]));
+        var moved = 0;
+        list.CollectionChanged += (_, e) => moved += e.Action == NotifyCollectionChangedAction.Move ? 1 : 0;
+
+        Patch.To(list, [.. after.Select(c => items[c])]);
+
+        Assert.Equal((after, moves), (string.Concat(list), moved));
+    }
+
+    [Fact]
+    public void Every_order_of_five_items_is_reached_around_any_item_that_stays()
+    {
+        string[] items = ["a", "b", "c", "d", "e"];
+        foreach (var target in Orders(items))
+        {
+            foreach (var stays in items)
+            {
+                var list = new ObservableCollection<string>(items);
+                var moved = new List<string>();
+                list.CollectionChanged += (_, e) => moved.AddRange(e.OldItems?.Cast<string>() ?? []);
+
+                Patch.To(list, target, stays);
+
+                Assert.Equal(target, list, StringComparer.Ordinal);
+                Assert.DoesNotContain(stays, moved, StringComparer.Ordinal);
+                Assert.Distinct(moved, StringComparer.Ordinal);
+            }
+        }
+
+        static IEnumerable<string[]> Orders(string[] rest) =>
+            rest.Length == 0 ? [[]] : rest.SelectMany(first => Orders([.. rest.Where(r => !ReferenceEquals(r, first))]).Select(after => (string[])[first, .. after]));
+    }
+
+    [Fact]
+    public void An_item_listed_twice_ends_up_as_often_as_asked()
+    {
+        const string A = "a", B = "b";
+        var list = new ObservableCollection<string>([A, B, A]);
+
+        Patch.To(list, [B, A]);
+        var once = string.Concat(list);
+        Patch.To(list, [A, B, A]);
+
+        Assert.Equal(("ba", "aba"), (once, string.Concat(list)));
+    }
 }

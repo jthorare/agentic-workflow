@@ -362,7 +362,8 @@ public sealed partial class CardReplyServiceTests
         var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
         var starts = new CardColumnStarts(targets, new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()), turns);
         return new CardWakeDelivery(new CardWakePorts(w.Wakes, history, new OneCard(), real ?? w.Files, new CardTerminal(w.Terminal, targets)), targets, turns, w.Slice.Clock,
-            columns: new CardColumnLines(gate, new CardHistoryEntries(), w.Wakes, new OneCard(), history, starts));
+            // why: these cards have no column rule, so the rule returns before it would build a line
+            columns: new CardColumnLines(gate, new CardHistoryEntries(), w.Wakes, new OneCard(), history, new CardColumnRule(views, null!, w.Ledger, w.Slice.Events, w.Slice.Held), starts));
     }
 
     private static WakeCardAgentService Waker(World w, Launches views, OneCard? card = null)
@@ -389,6 +390,7 @@ public sealed partial class CardReplyServiceTests
         public List<LaunchRow> Rows { get; } = [.. rows];
 
         public IReadOnlyList<WorkflowRunRow> Runs { get; set; } = [];
+
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>()]));

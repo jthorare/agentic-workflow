@@ -111,4 +111,40 @@ public sealed class HalfMadeWorktreeTests
         Assert.DoesNotContain(-1, places);
         Assert.Equal(places.Order(), places);
     }
+
+    // why: the note is there for the whole add, its post-checkout hook too, so another start can meet a checkout that still runs
+    [Fact]
+    public async Task The_refusal_of_a_noted_tree_says_to_wait_first_and_then_to_delete_the_note()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/noted")).Value;
+        Assert.Null(await UnfinishedMark.Set(rig.Repo.Path, tree.Path, Token));
+
+        var why = HalfMadeWorktree.Why(tree.Path);
+
+        Assert.NotNull(why);
+        Assert.Contains("did not see it finish", why, StringComparison.Ordinal);
+        var steps = new[] { "may still be running", "try again in a minute", "no git or hook", "look into the folder", "worktree remove", "--force", "then delete " };
+        var places = steps.Select(step => why.IndexOf(step, StringComparison.OrdinalIgnoreCase)).ToList();
+        Assert.DoesNotContain(-1, places);
+        Assert.Equal(places.Order(), places);
+    }
+
+    // why: a remove that fails part-way takes git's entry and leaves the folder; no 'git worktree' command works on it then
+    [Fact]
+    public async Task The_refusal_of_a_noted_tree_that_git_no_longer_knows_names_no_git_command()
+    {
+        using var rig = await WorktreeRig.Create();
+        var tree = (await rig.Create(WorktreeRig.Human(), "feat/forgotten")).Value;
+        Assert.Null(await UnfinishedMark.Set(rig.Repo.Path, tree.Path, Token));
+        var pointer = await File.ReadAllTextAsync(Path.Combine(tree.Path, ".git"), Token);
+        Directory.Delete(pointer.Trim()["gitdir: ".Length..], recursive: true);
+
+        var why = HalfMadeWorktree.Why(tree.Path);
+
+        Assert.NotNull(why);
+        Assert.Contains("git no longer knows", why, StringComparison.Ordinal);
+        Assert.Contains("delete the folder", why, StringComparison.Ordinal);
+        Assert.DoesNotContain("worktree remove", why, StringComparison.Ordinal);
+    }
 }

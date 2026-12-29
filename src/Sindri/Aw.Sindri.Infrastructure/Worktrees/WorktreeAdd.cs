@@ -19,16 +19,16 @@ internal static class WorktreeAdd
     /// <param name="path">Where the worktree goes.</param>
     /// <param name="start">The commit or ref it starts at; null for the repo's HEAD.</param>
     /// <param name="cancellationToken">Cancels the add.</param>
-    /// <returns>Whether the worktree was made.</returns>
-    internal static async Task<bool> Detached(string git, string repository, string path, string? start, CancellationToken cancellationToken)
+    /// <returns>The last add: exit 0 when the worktree was made.</returns>
+    internal static async Task<GitRun> Detached(string git, string repository, string path, string? start, CancellationToken cancellationToken)
     {
-        string[] add = start is null ? ["worktree", "add", "--detach", path] : ["worktree", "add", "--detach", path, start];
+        string[] add = start is null ? ["worktree", "add", "--quiet", "--detach", path] : ["worktree", "add", "--quiet", "--detach", path, start];
         var made = await GitProcess.RunUnbounded(git, repository, add, cancellationToken, wholeTree: true).ConfigureAwait(false);
         if (made.Exit != 0 && PruneBroke(made.Error))
         {
             made = await GitProcess.RunUnbounded(git, repository, add, cancellationToken, wholeTree: true).ConfigureAwait(false);
         }
 
-        return made.Exit == 0;
+        return made;
     }
 }

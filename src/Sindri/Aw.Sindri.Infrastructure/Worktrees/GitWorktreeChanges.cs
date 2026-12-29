@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Workflow;
@@ -6,12 +7,38 @@ using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Worktrees;
 
-/// <summary><see cref="IWorktreeChanges"/> through git. The stamp is HEAD, the folder time and the index file time: it moves on a commit, a checkout, a staged file and a file made or removed in the root, and not on an edit inside a nested file git already tracks (the scanner re-reads every minute for that). The tree is an agent's, so every call runs hardened: no fsmonitor and no hooks path, with the system config read as for every status read.</summary>
+/// <summary><see cref="IWorktreeChanges"/> through git. The stamp is HEAD, the folder time and the index file time: it moves on a commit, a checkout, a staged file and a file made or removed in the root, and not on an edit inside a nested file git already tracks (the scanner re-reads every minute for that). The tree is an agent's, so every call runs hardened: no fsmonitor and no hooks path, with the system config read as for every status read.
+/// The radar asks for every tree's stamp every 30 s, so git answers only when <see cref="WorktreeMarks"/> moved: two processes for each tree and tick were a large part of an idle serve (#5742).</summary>
 internal sealed class GitWorktreeChanges : IWorktreeChanges
 {
+    private const int MaxRemembered = 1024;
+    private readonly ConcurrentDictionary<string, (string Marks, string Stamp)> _stamps = new(StringComparer.Ordinal);
+
     public async ValueTask<string?> Fingerprint(string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
+        var marks = WorktreeMarks.Read(path);   // before git: a tree that moves while git answers has other marks the next time
+        if (marks is not null && _stamps.TryGetValue(path, out var known) && string.Equals(known.Marks, marks, StringComparison.Ordinal))
+        {
+            return known.Stamp;
+        }
+
+        var stamp = await Ask(path, cancellationToken).ConfigureAwait(false);
+        if (marks is not null && stamp is not null)
+        {
+            if (_stamps.Count >= MaxRemembered)
+            {
+                _stamps.Clear();   // removed trees are never asked for again; the live ones are asked once more
+            }
+
+            _stamps[path] = (marks, stamp);
+        }
+
+        return stamp;
+    }
+
+    private static async Task<string?> Ask(string path, CancellationToken cancellationToken)
+    {
         var head = await Git(path, ["rev-parse", "--verify", "HEAD"], cancellationToken).ConfigureAwait(false);
         if (head.Exit != 0)
         {

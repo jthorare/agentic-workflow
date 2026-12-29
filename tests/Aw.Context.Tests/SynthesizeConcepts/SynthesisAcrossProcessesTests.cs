@@ -26,7 +26,7 @@ public sealed class SynthesisAcrossProcessesTests : IDisposable
 
     // Every call has its own stores over the one file, as a new process would.
     private ValueTask<ConceptSynthesisReport> Run() =>
-        new ConceptSynthesisRun(new SqliteRecordStore(_world.Database), _scan, new SqliteConceptSynthesisStore(_world.Database), _model, new FakeScrubberFactory(), new FakeTimeProvider(RecordSamples.Now))
+        new ConceptSynthesisRun(new SqliteRecordStore(_world.Database), _scan, new SqliteConceptSynthesisStore(_world.Database), _model, new FakeScrubberFactory(), new FakeTimeProvider(RecordSamples.Now), new LastNeighbours())
             .Run(new ConceptSynthesisSettings(), new LabelingSettings(), [], [], Ct);
 
     private async Task Add(int number)

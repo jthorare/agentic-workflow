@@ -30,6 +30,9 @@ internal static class BoardEndpoints
             var read = await service.Handle(new ListBoardBindingsRequest(board), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Bindings(read.Value) : read.ToHttpResult();
         });
+        _ = group.MapGet("/boards/{board}/skills", static async (string board, IService<ListColumnSkillsRequest, ListColumnSkillsResponse> service, CancellationToken ct) =>
+            (await service.Handle(new ListColumnSkillsRequest(board), ct).ConfigureAwait(false)).ToHttpResult());
+
         // no fence: the answer holds agent ids, their names and Sindri's own words
         _ = group.MapGet("/boards/{board}/agents", static async (string board, IService<ListBoardAgentsRequest, ListBoardAgentsResponse> service, CancellationToken ct)
             => (await service.Handle(new ListBoardAgentsRequest(board), ct).ConfigureAwait(false)).ToHttpResult());

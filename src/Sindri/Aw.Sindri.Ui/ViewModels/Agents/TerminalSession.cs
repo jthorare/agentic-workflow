@@ -234,39 +234,4 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
         SetBack(0);   // a key: Serve goes back to live
         return await link.Send(TerminalSocketMessages.Interrupt(), cancellationToken).ConfigureAwait(true);
     }
-
-    private async Task Pump(ITerminalLink link, CancellationToken cancellationToken)
-    {
-        await foreach (var message in link.Read(cancellationToken).ConfigureAwait(true))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            switch (message.Kind)
-            {
-                case TerminalServerKind.Ready:
-                    foreach (var queued in view.Ready())
-                    {
-                        _ = await link.Send(queued, cancellationToken).ConfigureAwait(true);
-                    }
-
-                    cancellationToken.ThrowIfCancellationRequested();   // the view switched during a queued key's send: this ready is not the shown pane's news
-                    view.ReadOnlyPreview(message.ReadOnly);
-                    _ready = true;
-                    _ = await SendWanted(link, cancellationToken).ConfigureAwait(true);
-                    _ = await SendAttention(link, cancellationToken).ConfigureAwait(true);
-                    break;
-                case TerminalServerKind.Frame:
-                    (_height, _hist, _alt) = (message.Status.Height ?? message.Rows.Count, message.Status.Hist, message.Status.Alternate);
-                    SetBack(message.Status.Back);   // the frame's own offset: one drawn for an older scroll may land after a key
-                    view.FrameReceived(message.Rows, message.Status.Dead);
-                    draw(Echoed(TerminalFrameParser.Parse(message.Rows, message.Status)));
-                    break;
-                case TerminalServerKind.Ping:
-                    _ = await link.Send(TerminalSocketMessages.Pong(), cancellationToken).ConfigureAwait(true);
-                    break;
-                case TerminalServerKind.Unknown:
-                default:
-                    break;
-            }
-        }
-    }
 }
