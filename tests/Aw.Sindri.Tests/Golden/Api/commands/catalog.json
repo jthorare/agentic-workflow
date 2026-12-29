@@ -3498,6 +3498,23 @@
       "confirm": null
     },
     {
+      "action": "SwitchMate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/mate/switch",
+      "cli": "sindri mate switch [<agent>] [--model <id>] [--effort <effort>] [--json] [--no-start]",
+      "ui": "pending:L25",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SyncBoardLinear",
       "class": "desk",
       "allowedCallers": [

@@ -1,20 +1,17 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Mate;
-using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>
 /// Keeps the Mate across control plane restarts (issue 5966). <see cref="Recover"/> runs once after a start of the control plane: a Mate that was wanted
 /// comes back on its last conversation with a new forwarder and secret, and one the owner ended, or whose agent ended, stays as it is.
-/// <see cref="Observe"/> runs on a slow tick: it records the agent's own conversation id as the session collector sees it, and that the Mate ended.
+/// <see cref="Observe"/> runs on a slow tick: it records the agent's own conversation id as the session collector sees it, and that the Mate ended,
+/// and lets another agent go on when the Mate is at its usage limit or a switch waits (issue 5696).
 /// </summary>
-internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordStore records, IMateLaunch launch, ISessionSnapshot snapshot, ISindriHome home, MateStarts starts)
+internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordStore records, IMateLaunch launch, MateSight sight, MateSwitcher switcher)
 {
-    private readonly string _folder = home.Path.TrimEnd('/') + "/" + MateSession.FolderName;
-
     /// <summary>Brings a wanted Mate back after the control plane started.</summary>
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <returns>The started Mate's status; null when nothing was to do; SND-MATE-003 while the forwarder can't listen yet and SND-MATE-008 while Rex or tmux don't answer (nothing was stopped or started), or why the start failed.</returns>
@@ -47,7 +44,7 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
             }
 
             // A live session is replaced, not kept: its MCP config names the old forwarder's port, and its secret is gone.
-            var started = await runner.Replace(Seen() is { } seen ? record with { Agent = seen.Provider, Conversation = seen.Id } : record, cancellationToken).ConfigureAwait(false);
+            var started = await runner.Replace(sight.Seen()?.Ref is { } seen ? record with { Agent = seen.Provider, Conversation = seen.Id } : record, cancellationToken).ConfigureAwait(false);
             return started.IsError ? started.Error : Results.Success<MateStatus?>(started.Value);
         }
         finally
@@ -56,7 +53,7 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
         }
     }
 
-    /// <summary>Records what the running Mate's conversation is, or that the Mate ended. It starts and stops nothing.</summary>
+    /// <summary>Records what the running Mate's conversation is, or that the Mate ended. It starts nothing for a Mate that ended; a running one it may switch to another agent (<see cref="MateSwitcher.Look"/>).</summary>
     /// <param name="cancellationToken">Cancels the look.</param>
     /// <returns>Success or the error saving the record.</returns>
     internal async ValueTask<Result<Unit>> Observe(CancellationToken cancellationToken)
@@ -69,19 +66,25 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
                 return Unit.Value;
             }
 
-            if (Seen() is { } seen)
+            var session = sight.Seen();
+            if (session?.Ref is { } seen)
             {
                 if (record.Agent != seen.Provider || record.Conversation != seen.Id)
                 {
-                    return records.Save(record with { Agent = seen.Provider, Conversation = seen.Id });
+                    record = record with { Agent = seen.Provider, Conversation = seen.Id };
+                    if (records.Save(record) is { IsError: true } unsaved)
+                    {
+                        return unsaved.Error;
+                    }
                 }
             }
             else if (await Returns(record with { Agent = null }, cancellationToken).ConfigureAwait(false) is false)
             {
-                return records.Save(record with { Wanted = false });   // the owner ended it, or its agent ended: it stays stopped
+                switcher.ClearWait();
+                return records.Save(record with { Wanted = false, Next = null });   // the owner ended it, or its agent ended: it stays stopped
             }
 
-            return Unit.Value;
+            return await switcher.Look(record, session, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -111,15 +114,4 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
 
         return false;
     }
-
-    // The Mate's agent as the session collector sees it: the newest session whose working directory is the Mate's folder and whose id is the agent's own.
-    // A pass from before the last start may still list the session that start replaced: its conversation must not be saved again.
-    private SessionRef? Seen() => snapshot.Current is not { } pass || pass.ObservedAt < starts.Last ? null : pass.Sessions
-        .Where(s => s.IdKnown && string.Equals(s.Cwd?.TrimEnd('/'), _folder, StringComparison.Ordinal) && OnTheMatesHost(s))
-        .OrderByDescending(static s => s.StartedAt ?? s.Since)
-        .FirstOrDefault()?.Ref;
-
-    // Another agent opened in the Mate's folder is not the Mate: a session that tmux reports must be the Mate's own. One without tmux facts (Rex) passes.
-    private static bool OnTheMatesHost(ObservedSession session) =>
-        session.Host.Tmux?.Session is not { } name || string.Equals(name, MateSession.Name, StringComparison.Ordinal);
 }
