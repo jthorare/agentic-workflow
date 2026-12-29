@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
@@ -6,11 +5,11 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
 namespace Aw.Sindri.Testing.Workflow;
 
-/// <summary>An <see cref="IAgentSessions"/> in memory: a launch is live until the test ends it, and spends what the test records. A test writes on its own thread while a watch reads. Held to <see cref="AgentSessionsContract"/>.</summary>
+/// <summary>An <see cref="IAgentSessions"/> in memory: a launch is live until the test ends it, and spends what the test records. Held to <see cref="AgentSessionsContract"/>.</summary>
 public sealed class FakeAgentSessions : IAgentSessions
 {
-    private readonly ConcurrentDictionary<LaunchId, AgentSessionState> _ended = [];
-    private readonly ConcurrentDictionary<LaunchId, (int Sample, long Tokens)> _usage = [];
+    private readonly Dictionary<LaunchId, AgentSessionState> _ended = [];
+    private readonly Dictionary<LaunchId, (int Sample, long Tokens)> _usage = [];
 
     /// <summary>Ends <paramref name="launch"/>'s session; a second end changes nothing.</summary>
     /// <param name="launch">The launch.</param>
@@ -33,8 +32,13 @@ public sealed class FakeAgentSessions : IAgentSessions
     /// <param name="launch">The launch.</param>
     /// <param name="sample">The sample's number, from 1.</param>
     /// <param name="tokens">Input and output tokens so far.</param>
-    public void Spend(LaunchId launch, int sample, long tokens) =>
-        _ = _usage.AddOrUpdate(launch, static (_, next) => next, static (_, latest, next) => next.Sample > latest.Sample ? next : latest, (Sample: sample, Tokens: tokens));
+    public void Spend(LaunchId launch, int sample, long tokens)
+    {
+        if (!_usage.TryGetValue(launch, out var latest) || sample > latest.Sample)
+        {
+            _usage[launch] = (sample, tokens);
+        }
+    }
 
     /// <inheritdoc/>
     public ValueTask<Result<AgentSessionState>> Watch(LaunchId launch, CancellationToken cancellationToken) =>
