@@ -68,7 +68,11 @@ internal sealed partial class PhoneTerminal
             _fit.IsChecked = false;
             Fit();
         }
+
+        Remember(_fit.IsChecked == true);
     }
+
+    private void Remember(bool on) => _remembered.Choices.Set(_remembered.Computer, _target, on);
 
     private void Fit()
     {

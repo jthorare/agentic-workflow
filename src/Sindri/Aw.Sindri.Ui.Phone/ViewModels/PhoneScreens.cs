@@ -19,6 +19,7 @@ internal sealed partial class PhoneScreens
     private readonly LinkSession _session;
     private readonly LinkScreens _link;
     private readonly ComputersViewModel _computers;
+    private readonly FitChoices _fits = new();   // why: here, so that it outlives the tabs of one connection
     private ObservableObject? _opened;
 
     /// <summary>The screens, starting at the list.</summary>
@@ -72,6 +73,7 @@ internal sealed partial class PhoneScreens
                 Flush = _book.Flush,
             },
             Writes = writes,
+            Fits = _fits,
             ChatFolder = _ports.Store.ChatFolder,
             Uses24HourClock = () => _ports.System.Uses24HourClock,
             Announce = words => Voice.Say(words, urgent: false),

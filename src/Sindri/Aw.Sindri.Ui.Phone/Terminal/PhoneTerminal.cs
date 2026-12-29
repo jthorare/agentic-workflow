@@ -33,6 +33,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private readonly Func<Uri> _address;
     private readonly WallTarget _target;
     private readonly ScrollViewer _scroll;
+    private readonly (FitChoices Choices, string Computer) _remembered = (new(), string.Empty);
     private TerminalGrid? _grid;
     private bool _followPosted;
     private readonly TimeProvider _clock;
@@ -96,7 +97,13 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     public Control View { get; }
 
     /// <summary>Gets what keeps "Fit to phone" for the next terminal of this session, and the id of its computer.</summary>
-    internal (FitChoices Choices, string Computer) Remembered { get; init; } = (new(), string.Empty);
+    internal (FitChoices Choices, string Computer) Remembered
+    {
+        get => _remembered;
+
+        // why: the size itself is asked for at the first picture, as after a break of the link
+        init => (_remembered, _fit.IsChecked) = (value, value.Choices.IsOn(value.Computer, _target));
+    }
 
     /// <inheritdoc />
     public Control TakeTools()
@@ -124,7 +131,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     internal static Func<WallTarget, IWallTerminal> For(PhoneTabContext context)
     {
         var connector = RemoteSindri.Terminals(context.Secrets, context.Computer.Id);
-        return target => new PhoneTerminal(connector, context.Address, target, context.Clock);
+        return target => new PhoneTerminal(connector, context.Address, target, context.Clock) { Remembered = (context.Fits, context.Computer.Id.Value) };
     }
 
     // Cancelled before the dispose: the running stream holds the token, and a cancelled token stays readable after it.
@@ -149,6 +156,11 @@ internal sealed partial class PhoneTerminal : IWallTerminal
             // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
             TerminalOpen Open() => new(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
             var end = await LiveStream.Run(_connector, Open, new LiveEvents(Draw, Live, Stale, Waiting, _clock), drawnBefore: _grid is not null, stream.Token).ConfigureAwait(true);
+            if (end == LiveEnd.Gone)
+            {
+                Remember(on: false);   // why: no later session starts with what this one was left with
+            }
+
             Ended(end.Words(), retry: end != LiveEnd.AccessEnded);
         }
         catch (OperationCanceledException)
@@ -229,6 +241,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
 
     private void FitTapped()
     {
+        Remember(_fit.IsChecked == true);
         if (_fit.IsChecked == true)
         {
             Fit();   // the text goes to 11 before the cells are counted
@@ -245,7 +258,8 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private void Resize()
     {
         var cell = _pane.CellSize;
-        if (_fit.IsChecked != true || cell.Width <= 0 || _typing.Link is null)
+        // why: a new terminal can draw before it is laid out, and would ask for the smallest size there is
+        if (_fit.IsChecked != true || cell.Width <= 0 || _scroll.Viewport.Width <= 0 || _typing.Link is null)
         {
             return;
         }
