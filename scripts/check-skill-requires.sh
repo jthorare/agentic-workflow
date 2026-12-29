@@ -191,9 +191,13 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
   if [[ $block_text == *'in your final reply, after the last tool call, before `## Next steps`'* ]]; then
     finding "$skill_md" "the Result block puts the aw-result block after the reply's prose; say: open your final reply (the message after the last tool call) with it, before any prose (#2034)"
   fi
-  # Both on one line is what counts; the greps run only when the block holds both at all.
-  if [[ $block_text == *'`aw-result` block'* && $block_text == *'before `## Next steps`'* ]] &&
-    printf '%s\n' "$block_text" | grep -F -- '`aw-result` block' | grep -F -- 'before `## Next steps`' | grep -qvF -- 'final reply'; then
+  # Both on one line is what counts; the greps run only when the block holds both at all. The lines are read first: a
+  # `grep -q` at the end of a pipe leaves early, and pipefail then turns a hit into a miss (ci-runner-parity, part 7).
+  both=""
+  if [[ $block_text == *'`aw-result` block'* && $block_text == *'before `## Next steps`'* ]]; then
+    both="$(printf '%s\n' "$block_text" | grep -F -- '`aw-result` block' | grep -F -- 'before `## Next steps`')"
+  fi
+  if [[ -n $both ]] && grep -qvF -- 'final reply' <<< "$both"; then
     finding "$skill_md" "the Result block puts the aw-result block before ## Next steps without saying final reply (write every file first, then print it in the final reply, after the last tool call)"
   fi
   if [ -f "$dir/block.yaml" ]; then
