@@ -12,9 +12,9 @@
       <ScrollViewer>
         <StackPanel Margin="16,8,16,16" Spacing="16">
           <v:TitleText Classes="phone-large" Text="Computers" />
-          <Border Classes="phone-card" IsVisible="{Binding HasTapLine}">
-            <TextBlock Classes="phone-text" Text="{Binding TapLine}" />
-          </Border>
+          <v:RevealCard Classes="phone-card" Padding="12" IsVisible="{Binding HasTapLine}">
+            <TextBlock Classes="phone-text" Text="{Binding TapLine}" TextWrapping="Wrap" />
+          </v:RevealCard>
           <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
             <StackPanel Spacing="8">
               <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />
@@ -65,9 +65,9 @@
     </DockPanel>
     <ScrollViewer IsVisible="{Binding IsEmpty}">
       <StackPanel Classes="centered">
-        <Border Classes="phone-card" IsVisible="{Binding HasTapLine}">
-          <TextBlock Classes="phone-text" Text="{Binding TapLine}" />
-        </Border>
+        <v:RevealCard Classes="phone-card" Padding="12" IsVisible="{Binding HasTapLine}">
+          <TextBlock Classes="phone-text" Text="{Binding TapLine}" TextWrapping="Wrap" />
+        </v:RevealCard>
         <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
           <StackPanel Spacing="8">
             <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />

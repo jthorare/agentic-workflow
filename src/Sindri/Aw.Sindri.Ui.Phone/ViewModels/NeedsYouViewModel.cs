@@ -20,6 +20,9 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
     private int _generation;
+    private bool _on;
+    private int _losses;
+    private int _readAt = -1;
 
     internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock)
     {
@@ -54,8 +57,8 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         }
     }
 
-    /// <summary>Gets a value indicating whether Sindri was read and nothing waits.</summary>
-    public bool IsEmpty => !IsLoading && WasRead && Cards.Count == 0;
+    /// <summary>Gets a value indicating whether the tab is on, Sindri was read since the link was last lost, and nothing waits.</summary>
+    public bool IsEmpty => !IsLoading && _on && _readAt == _losses && Cards.Count == 0;
 
     /// <summary>Gets why the last read failed, or null.</summary>
     public string? Problem
@@ -85,11 +88,21 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     /// <inheritdoc />
     void IPhoneTab.Shown(bool on)
     {
+        _on = on;
         if (!on)
         {
             Hands.Left();
             Hold(Hands.Any);
         }
+
+        OnChanged(nameof(IsEmpty));
+    }
+
+    /// <inheritdoc />
+    void IPhoneTab.LinkLost()
+    {
+        _losses++;
+        OnChanged(nameof(IsEmpty));
     }
 
     /// <summary>A person touches a card or types in one, or is done.</summary>
@@ -106,6 +119,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     internal async Task Load()
     {
         var generation = ++_generation;
+        var losses = _losses;
         IsLoading = !WasRead;
         var rows = await _api.NeedsYou(_address(), CancellationToken.None).ConfigureAwait(true);
         var decisions = await _api.Decisions(_address(), pending: true, item: null, CancellationToken.None).ConfigureAwait(true);
@@ -124,6 +138,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
 
         var open = decisions.Value.Decisions.ToDictionary(static d => d.Id, StringComparer.Ordinal);
         WasRead = true;
+        _readAt = losses;
         Head = rows.Value.AsOf.Cursor;
         Problem = null;
         var previous = _questions;

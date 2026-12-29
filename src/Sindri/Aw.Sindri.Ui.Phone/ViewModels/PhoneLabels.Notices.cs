@@ -40,11 +40,11 @@ internal static partial class PhoneLabels
     /// <summary>A tapped notification came from a computer that was removed.</summary>
     internal const string TapFromRemoved = "That notification is from a computer you removed from this phone.";
 
-    /// <summary>A tapped notification came from an install this phone has no computer for.</summary>
-    internal const string TapFromUnknown = "That notification is from a computer this phone doesn't know.";
+    /// <summary>No saved computer's keychain entry names the install of a tapped notification: it is unknown, or the entry can't be read.</summary>
+    internal const string TapFromUnknown = "This phone can't tell which computer that notification is from.";
 
     /// <summary>A notification was tapped over a page that stays up.</summary>
-    internal static string TapOverPage(Computer computer) => $"That notification is from {computer.Name}. When you're done here, open it and look under Needs You.";
+    internal static string TapOverPage(Computer computer) => $"That notification is from {computer.Name}. It wasn't opened because this page is open.";
 
     /// <summary>A tapped notification's computer didn't answer.</summary>
     internal static string TapNotReached(Computer computer) => $"Can't reach {computer.Name}. Tap it to try again.";

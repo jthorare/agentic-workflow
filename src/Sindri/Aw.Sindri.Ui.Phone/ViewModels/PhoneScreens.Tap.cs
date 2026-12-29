@@ -51,6 +51,7 @@ internal sealed partial class PhoneScreens
             removal.TapLine = line;
         }
 
+        Voice.Say(line, urgent: false);
         return true;
     }
 
@@ -158,5 +159,6 @@ internal sealed partial class PhoneScreens
     {
         ShowComputers();
         _computers.TapLine = line;
+        Voice.Say(line, urgent: false);
     }
 }
