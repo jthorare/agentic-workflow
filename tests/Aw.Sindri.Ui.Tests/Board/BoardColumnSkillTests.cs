@@ -16,7 +16,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Ui.Tests.Board;
 
 /// <summary>A column's skill, chosen with clicks on the column itself (issue 6774).</summary>
-[Lane(TestLane.Unit)]
+[Lane(TestLane.Integration)]
 public sealed class BoardColumnSkillTests
 {
     private const string Doing = "In Progress";
