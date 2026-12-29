@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Aw.Sindri.Ui.ViewModels.Home;
 
-/// <summary>One tab in Home's header: its split, its label and how many open rows of its kinds Home holds. Home keeps one object per split, so a read never builds the tab's button again.</summary>
+/// <summary>One tab in Home's header: its split, its label and how many rows of its kinds need the owner. Home keeps one object per split, so a read never builds the tab's button again.</summary>
 /// <param name="split">The split the tab selects.</param>
 internal sealed class HomeTab(HomeSplit split) : ObservableObject
 {
@@ -12,7 +12,7 @@ internal sealed class HomeTab(HomeSplit split) : ObservableObject
     /// <summary>The tab's word.</summary>
     public string Label { get; } = HomeSplits.Label(split);
 
-    /// <summary>Open rows of the split's kinds.</summary>
+    /// <summary>Rows of the split's kinds that need the owner; on the Minion tab, all its rows.</summary>
     public int Count
     {
         get;
@@ -33,7 +33,7 @@ internal sealed class HomeTab(HomeSplit split) : ObservableObject
     public string Name => Labels.HomeTabName(Label, Count);
 
     /// <summary>Takes the counts of a read and the selection.</summary>
-    /// <param name="count">Open rows of the split's kinds.</param>
+    /// <param name="count">What the tab counts.</param>
     /// <param name="isSelected">True when the tab's rows show.</param>
     internal void Show(int count, bool isSelected)
     {

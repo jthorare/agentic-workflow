@@ -117,6 +117,9 @@ internal sealed partial class ShellViewModel
         return pages;
     }
 
+    // [, ] and 1 to 5 switch Home's splits (spec §7.4).
+    private bool HomeSplitKeyPressed(string key, bool inSheet) => !inSheet && IsHomeRowsShown && HomeRows.PressSplitKey(key);
+
     // While Home shows as rows its keys are the page's own: / focuses the filters and J or K enters the list. A, X, Y and Enter outside the list do
     // nothing, so a row selected on the hidden panels is never approved or opened unseen.
     private bool HomeRowsKeyPressed(string key, bool inSheet)

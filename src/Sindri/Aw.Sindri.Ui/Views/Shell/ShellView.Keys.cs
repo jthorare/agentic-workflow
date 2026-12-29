@@ -1,6 +1,8 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Views.Agents;
@@ -59,8 +61,11 @@ internal sealed partial class ShellView
 
     private static bool KeysBlocked(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e) =>
         shell is not { IsChromeVisible: true, IsNavigationEnabled: true } || IsTyping(e)
-        || AnyLayerOpen(shell)
+        || AnyLayerOpen(shell) || (shell.IsHomeRowsShown && InOpenDropDown(e))
         || (e.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None;
+
+    // A key in an open drop-down is the drop-down's: it must not switch the split behind it.
+    private static bool InOpenDropDown(KeyEventArgs e) => (e.Source as ILogical)?.FindLogicalAncestorOfType<ComboBox>(includeSelf: true) is { IsDropDownOpen: true };
 
     // §11.2: with the sheet beside the page and open on the selected row's item (the row drawn on this page), Enter again moves into its first action
     // (its heading when it has none). Covering the page, focus is already in the sheet.
@@ -147,24 +152,22 @@ internal sealed partial class ShellView
         }
     }
 
-    // 1 to 4 on Projects pick its view (issue 3717); digits reach no other page, so they never start a chord or a row key there.
+    // 1 to 4 pick a view on Projects (issue 3717) and 1 to 5 a split on Home as rows; digits reach no other page, so they never start a chord or a row key there.
     private static string? ViewDigit(ViewModels.Shell.ShellViewModel shell, KeyEventArgs e)
     {
-        if (!shell.IsProjects || e.KeyModifiers != KeyModifiers.None)
+        var first = e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? Key.NumPad1 : Key.D1;
+        var digit = e.Key - first + 1;
+        return e.KeyModifiers == KeyModifiers.None && digit >= 1 && digit <= DigitViews(shell) ? digit.ToString(CultureInfo.InvariantCulture) : null;
+    }
+
+    private static int DigitViews(ViewModels.Shell.ShellViewModel shell)
+    {
+        if (shell.IsProjects)
         {
-            return null;
+            return 4;
         }
 
-#pragma warning disable IDE0072 // every other key is not a view's digit
-        return e.Key switch
-        {
-            Key.D1 or Key.NumPad1 => "1",
-            Key.D2 or Key.NumPad2 => "2",
-            Key.D3 or Key.NumPad3 => "3",
-            Key.D4 or Key.NumPad4 => "4",
-            _ => null,
-        };
-#pragma warning restore IDE0072
+        return shell.IsHomeRowsShown ? 5 : 0;
     }
 
     // The key as the view model names it: a letter (no Shift), "Enter" or ".".

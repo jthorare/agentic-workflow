@@ -363,7 +363,7 @@ public sealed partial class HomeRowsPageTests
         Read(home, HomePages.Row("b"), Moving("m"), Moving("n"));
 
         Assert.Same(tab, Focused());
-        Assert.Equal("Reviews, 3", Avalonia.Automation.AutomationProperties.GetName(tab));
+        Assert.Equal("Reviews, 1", Avalonia.Automation.AutomationProperties.GetName(tab));
         Assert.True(home.Groups[1].IsCollapsed);
         Assert.Equal(1, page.GetVisualDescendants().OfType<RowList>().Single().RealizedRowCount);
     });
