@@ -117,17 +117,18 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `Card` | the card that entered the column |
 | `Skill` | `name` or `plugin:name`, exact case |
 | `Input` | `None`, `Pull` (the number of the primary pull request), `Ticket` (the card's issue key, as stored), `Branch` (the card's branch link) or `Path` |
-| `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs` |
+| `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs`. None, or `spec`: the card's spec, which is that output, else the newest evidence link that is a relative `.md` path in the repo (no `..`, leading `/` or space). A path with `spec` in it goes before a newer one without |
+| `Args` | optional, from the column's rule and never from the card: fixed arguments such as `--no-champion`, at most 200 characters of letters, digits and `. _ : / = , + -`, one space between two |
 | `EventKey` | `column:<column id>:<entry>:<try>:<position>`. One key sends once, across repeats and a restart. Try and position are 1 until F10 |
 
-It types `/skill value` and nothing else, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting, and the column does not try again by itself. The card says why the start failed. Start, or a move out of the column and back, sends the line. A later agent of the card gets it typed, never inside its first message.
+It types `/skill value args` and the sentence that asks for `board_card_finish`, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting, and the column does not try again by itself. The card says why the start failed. Start, or a move out of the column and back, sends the line. A later agent of the card gets it typed, never inside its first message.
 
 The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cancelled`. Before Sindri types a waiting line it looks at the card again under the card's lock. The card left the column, entered it again, or is hands-off: the line is dropped, `cancelled`, its key stays used, and the card's history says "Not sent" with the line.
 
 | Code | When |
 |---|---|
 | `SND-WAKE-018` | the skill isn't installed for the card's agent, or that agent isn't Claude Code |
-| `SND-WAKE-019` | the card has no such value, or the value has a space, line break, control character, quote, backslash or leading dash, or the redaction would change it |
+| `SND-WAKE-019` | the card has no such value, or the value has a space, line break, control character, quote, backslash or leading dash, or the redaction would change it; also when the rule's `Args` can't be typed |
 
 A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011` doesn't count here.
 

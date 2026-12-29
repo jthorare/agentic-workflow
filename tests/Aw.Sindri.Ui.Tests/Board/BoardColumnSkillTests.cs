@@ -194,6 +194,16 @@ public sealed class BoardColumnSkillTests
     });
 
     [Fact]
+    public Task A_rule_with_fixed_arguments_is_shown_before_it_is_replaced() => OnBoard([Rule("review") with { Skills = [new ColumnSkillView("review", "none", Args: "--no-champion")] }], async (_, hub) =>
+    {
+        var column = Column(hub);
+
+        await hub.OpenColumnSkillAsync(column, Token);
+
+        Assert.Equal("Replace", column.Skill.SaveText);
+    });
+
+    [Fact]
     public Task Before_a_save_one_line_says_what_will_happen() => OnBoard([Rule("qa") with { Paused = true }, Bound("nightly")], async (_, hub) =>
     {
         var column = Column(hub);

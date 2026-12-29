@@ -240,7 +240,7 @@ internal sealed class ColumnSkillViewModel(BoardColumnViewModel column) : Observ
         return skills is { Count: 1 } && Ours(skills) ? skills[0] : null;
     }
 
-    // one skill with a value this screen offers and no output, which a save from here would drop
+    // one skill with a value this screen offers and no output or fixed arguments, which a save from here would drop
     private static bool Ours(IReadOnlyList<ColumnSkillView> skills) =>
-        skills is [{ Output: null } only] && _inputs.Contains(only.Input ?? _inputs[0], StringComparer.Ordinal);
+        skills is [{ Output: null, Args: null } only] && _inputs.Contains(only.Input ?? _inputs[0], StringComparer.Ordinal);
 }

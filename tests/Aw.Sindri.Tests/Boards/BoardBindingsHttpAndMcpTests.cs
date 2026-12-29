@@ -134,6 +134,37 @@ public sealed class BoardBindingsHttpAndMcpTests
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task Mcp_board_binding_save_takes_fixed_arguments_and_refuses_a_secret_in_them()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var created = await mcp.Call("board_create", """{"name":"Args Board"}""", ct);
+        var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+
+        var secret = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"prChampion","args":"--token=ghp_{{new string('a', 36)}}"}]}""", ct);
+        var saved = await mcp.Call("board_binding_save",
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"prChampion","input":"pull","args":"--ready --skip-initial-review"}]}""", ct);
+        var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
+
+        Assert.Equal(true, secret.IsError);
+        Assert.Contains("looks like a secret", ToolText(secret), StringComparison.Ordinal);
+        Assert.DoesNotContain("ghp_", ToolText(secret), StringComparison.Ordinal);
+        Assert.True(saved.IsError != true, ToolText(saved));
+        var written = Assert.Single(saved.StructuredContent!.Value.GetProperty("binding").GetProperty("skills").EnumerateArray()).GetProperty("args").GetString();
+        var rule = Assert.Single(listed.StructuredContent!.Value.GetProperty("skillRules").EnumerateArray());
+        var read = Assert.Single(rule.GetProperty("skills").EnumerateArray()).GetProperty("args").GetString();
+
+        // why: an argument may be plain words that another session wrote
+        Assert.All([written, read], static args =>
+        {
+            Assert.StartsWith(Fence, args, StringComparison.Ordinal);
+            Assert.Contains("--ready --skip-initial-review", args, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task Mcp_board_binding_and_settings_tools_drive_full_lifecycle_and_fence_responses()
     {
         var ct = TestContext.Current.CancellationToken;

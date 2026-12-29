@@ -32,7 +32,7 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
             return Nothing(rule is null ? "The column's skill was removed while it waited." : "The column's skill was paused while it waited.");
         }
 
-        var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, first.Skill, first.Input, string.Empty) { Output = first.Output }, cancellationToken).ConfigureAwait(false);
+        var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, first.Skill, first.Input, string.Empty) { Output = first.Output, Args = first.Args }, cancellationToken).ConfigureAwait(false);
         if (line.IsError)
         {
             return Refused(line.Error);

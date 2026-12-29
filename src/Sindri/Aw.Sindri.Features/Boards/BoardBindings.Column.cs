@@ -74,7 +74,7 @@ internal sealed partial class BoardBindings
         var empty = request is { Skills.Count: 0, Guidance: null, Workflows: null };
         if (empty || request.Skills is { Count: > MaxSkills } || request.Skills?.All(Usable) == false)
         {
-            return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name when the input is a path and only then; nothing was saved");
+            return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name only when the input is a path, and fixed arguments of at most 200 letters, digits, dashes and . _ : / = , + with one space between two; nothing was saved");
         }
 
         return UnusableWords(request.Guidance);
@@ -119,6 +119,6 @@ internal sealed partial class BoardBindings
     }
 
     private static bool Usable(BoardColumnSkill? skill) =>
-        skill is { Skill: { } name } && ColumnSkillLine.Name.IsMatch(name) && Enum.IsDefined(skill.Input)
-        && (skill.Input == ColumnSkillInput.Path ? skill.Output is { } output && ColumnSkillLine.Name.IsMatch(output) : skill.Output is null);
+        skill is { Skill: { } name } && ColumnSkillLine.Name.IsMatch(name) && Enum.IsDefined(skill.Input) && ColumnSkillArgs.Usable(skill.Args)
+        && (skill.Input == ColumnSkillInput.Path ? string.IsNullOrEmpty(skill.Output) || ColumnSkillLine.Name.IsMatch(skill.Output) : skill.Output is null);
 }
