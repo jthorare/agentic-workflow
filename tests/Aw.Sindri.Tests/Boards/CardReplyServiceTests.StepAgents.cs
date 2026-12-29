@@ -342,6 +342,49 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(id, stuck.Value is null);
     }
 
+    // why: while a run of the card is still open, an earlier unresumable step must not trigger NoWayBack handoff queuing
+    [Fact]
+    public async Task An_open_run_with_an_ended_skill_step_keeps_nothing_for_handoff()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, _) = await EndedStep(w, "codex", "run_skill");
+        first.Views.Launches[0] = first.Views.Launches[0] with { ReportedSessionId = null };
+        first.Views.Runs[0] = Run(StepRun, "running");
+
+        var refused = await first.Waker().Handle(Wake(First, text: Typed), Token);
+
+        Assert.Equal(SindriErrors.WakeNotBuilt.Code, refused.Error.Code);
+        Assert.Null((await w.Wakes.Find(First, Token)).Value);
+    }
+
+    // why: a failed launch of another agent must not mask the card's ended step holder when checking a chosen agent
+    [Fact]
+    public async Task A_failed_launch_does_not_let_a_chosen_agent_bypass_a_steps_holder()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, _) = await EndedStep(w, "codex", "run_agent");
+        var failed = Ended(SessionEndReason.Exit) with
+        {
+            Id = LaunchId.From("LCH-000000000000000000000000000000f1"),
+            Target = AgentId.From("antigravity"),
+            State = LaunchState.Failed,
+            SessionId = null,
+            ReportedSessionId = null,
+            Sequence = 2,
+        };
+        first.Views.Launches.Add(failed);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(failed.Id)), Token);
+        var waker = first.Waker();
+        var seat = (await first.Seat()).Value;
+
+        var refused = await waker.Handle(Choose(First, "antigravity", seat.Generation) with { Text = Typed }, Token);
+
+        Assert.Equal(SindriErrors.WakeNotBuilt.Code, refused.Error.Code);
+        Assert.Empty(await Requests(w));
+    }
+
     // a card whose finished run had one step, which ended with a conversation its agent reported
     private static async Task<(Never First, LaunchId Step)> EndedStep(World w, string agent, string type, bool linked = true)
     {

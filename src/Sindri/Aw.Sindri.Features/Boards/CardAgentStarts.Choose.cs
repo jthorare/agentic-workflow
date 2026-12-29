@@ -16,9 +16,13 @@ internal sealed partial class CardAgentStarts
         }
 
         var handoff = await resume.StepHandoff(card, gate, cancellationToken).ConfigureAwait(false);
-        return handoff.IsError ? (Result<CardAgentTold?>)handoff.Error
-            : handoff.Value && (await first.Choosable(card, message.Agent, message.Model, cancellationToken, pressed: true).ConfigureAwait(false)).IsSuccess ? null
-            : decided;
+        if (handoff.IsError || !handoff.Value)
+        {
+            return handoff.IsError ? (Result<CardAgentTold?>)handoff.Error : decided;
+        }
+
+        var allowed = await first.Choosable(card, message.Agent, message.Model, cancellationToken, pressed: true).ConfigureAwait(false);
+        return allowed.IsError ? (Result<CardAgentTold?>)allowed.Error : null;
     }
 
     private async ValueTask<Result<CardAgentTold?>?> TakeChoice(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
