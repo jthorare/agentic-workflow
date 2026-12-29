@@ -102,7 +102,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             {
                 (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
                 ShowsProviders = true;
-                ShowStops([.. _sessions, .. _lanes]);
+                ShowWithoutHome();
                 return;
             }
 
@@ -164,6 +164,18 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         ShowLanes(lanes, stops.Count > 0);
         Partial = partial ? "Only the first five pages of Home were checked. More lanes may be out of usage." : null;
         (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && sessionsRead && _stops.Count == 0, problem);
+    }
+
+    // why: what Home said before is no claim about now: no headline about teams stays, and the lanes kept from it are said to be old
+    private void ShowWithoutHome()
+    {
+        (Unseen, UnseenNext) = (null, null);
+        if (_lanes.Count > 0)
+        {
+            Old ??= "Home couldn't be read, so the lanes may be old.";
+        }
+
+        ShowStops([.. _sessions, .. _lanes]);
     }
 
     private void ShowStops(List<UsageStopCard> now)
