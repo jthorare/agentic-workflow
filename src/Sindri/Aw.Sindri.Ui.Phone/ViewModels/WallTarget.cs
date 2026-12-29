@@ -5,6 +5,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Id">The session's id.</param>
 internal sealed record WallTarget(string Provider, string Id)
 {
+    /// <summary>Gets what proves the agent under its own id, for a stand-in one; null when nothing does.</summary>
+    internal SameAgent? Proof { get; init; }
+
     /// <summary>Gets a value indicating whether Sindri reads this agent's transcript, so there is a chat with it.</summary>
     internal bool KeepsTalk => string.Equals(Provider, "claude-code", StringComparison.Ordinal) || string.Equals(Provider, "codex", StringComparison.Ordinal);
 
