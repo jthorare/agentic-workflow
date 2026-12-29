@@ -1049,7 +1049,8 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 
 The app follows these while it runs: text size, VoiceOver, light or dark, Increase Contrast (`Tokens.Contrast.axaml` and `Tokens.Light.Contrast.axaml` go over the two
 looks: text holds 7:1) and Reduce Motion (the view takes the `reduce-motion` class, which stops a switch's slide; the waiting bar still moves). It does not read Bold Text,
-Button Shapes or Reduce Transparency. Increase Contrast doesn't reach the terminal, the colours written in `FluentOverrides*.axaml`, or words dimmed by opacity.
+Button Shapes or Reduce Transparency. A selected or typed-in edge is `Brush.SelectedEdge`, the primary colour until Increase Contrast lightens it in dark (`PhoneEdges*.axaml`).
+Increase Contrast doesn't reach the terminal, the colours written in `FluentOverrides*.axaml`, or words dimmed by opacity.
 
 ### The iPhone head
 
