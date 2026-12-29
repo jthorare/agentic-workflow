@@ -1135,6 +1135,18 @@ Aw.Sindri.Core.Mate.IMateLimits.Hit(Aw.Sindri.Core.Launch.AgentId agent, System.
 const Aw.Sindri.Core.Mate.MateSession.HandoffFile = "handoff.md" -> string!
 static Aw.Sindri.Core.Mate.MateSession.IsTask(string! text) -> bool
 const Aw.Sindri.Core.Mate.MateSession.HandoffTask = "You go on as the Mate in place of another agent. Read handoff.md in this folder now: it holds what was said before, and the owner's message that still waits for an answer, if there is one. Answer that message. When none waits, say in one line that you have taken over." -> string!
+static Aw.Sindri.Core.Boards.BoardAutoChain.Stops(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardCardHistoryRow!>! history, string! column, bool entered, int maxEntries) -> bool
+Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.init -> void
+const Aw.Sindri.Core.Boards.BoardAutoChain.MostEntries = 5 -> int
+static Aw.Sindri.Core.Boards.BoardAutoChain.MaxEntries(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardBindingRow!>! bindings, string! column) -> int
+Aw.Sindri.Core.Boards.BoardBindingDraft.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Boards.BoardBindingDraft.MaxAutoEntries.init -> void
+Aw.Sindri.Core.NeedsYou.NeedsYouKind.CardStopped = 12 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.CardStopped(Aw.Sindri.Core.Ids.BoardCardId card) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+static Aw.Sindri.Core.NeedsYou.NeedsYouRows.ForCardStopped(Aw.Sindri.Core.Boards.BoardCardRow! card, string! why, System.DateTimeOffset since, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!
 Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.get -> Aw.Sindri.Core.Launch.LaunchId?
 Aw.Sindri.Core.Events.ItemOpenRequested.TakesOverFrom.init -> void
 Aw.Sindri.Core.Forge.IBranchTips.Pushed(string! checkout, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
