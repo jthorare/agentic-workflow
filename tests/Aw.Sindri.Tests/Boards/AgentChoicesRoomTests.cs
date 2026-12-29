@@ -112,16 +112,17 @@ public sealed class AgentChoicesRoomTests
     }
 
     [Theory]
-    [InlineData(Claude, false, false)]
-    [InlineData(Claude, true, true)]   // why: a resumed session marks a turn end before it has asked the model anything
-    [InlineData(Codex, false, true)]
-    public async Task A_turn_that_ended_after_the_stop_shows_that_the_agent_has_usage_again(string agent, bool resumed, bool isOut)
+    [InlineData(Claude, 5, false, false)]
+    [InlineData(Claude, -5, false, true)]
+    [InlineData(Claude, 5, true, true)]   // why: a resumed session marks a turn end before it has asked the model anything
+    [InlineData(Codex, 5, false, true)]
+    public async Task Only_a_newer_turn_of_the_same_agent_shows_that_it_has_usage_again(string agent, int minutes, bool resumed, bool isOut)
     {
         var launches = new AgentLaunches();
         Stopped(launches, Claude, _seen);
         launches.Add(_second, agent, resumes: resumed ? _first : null);
         _files.Open(_second);
-        _files.EndTurn(_second, _seen.AddMinutes(5));
+        _files.EndTurn(_second, _seen.AddMinutes(minutes));
 
         Assert.Equal(isOut ? AgentRoom.Out : AgentRoom.Unknown, (await Room(Claude, launches: launches)).Room);
     }
