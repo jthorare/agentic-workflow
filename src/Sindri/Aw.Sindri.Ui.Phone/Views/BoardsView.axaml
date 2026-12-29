@@ -61,10 +61,10 @@
     </ScrollViewer>
   </Panel>
   <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
-    <StackPanel Margin="16,0,16,16" Spacing="12">
+    <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
       <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
       <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
-      <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Classes="phone-card alarm" Padding="{DynamicResource Phone.Card.Inset}" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text once" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
           <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding Problem}" />
