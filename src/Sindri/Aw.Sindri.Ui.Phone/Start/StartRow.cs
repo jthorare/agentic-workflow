@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 
@@ -11,6 +12,8 @@ namespace Aw.Sindri.Ui.Phone.Start;
 /// <param name="toggle">Opens or closes the list.</param>
 internal sealed class StartRow(string name, PhoneCommand toggle) : ObservableObject
 {
+    private readonly ObservableCollection<StartChoice> _choices = [];
+
     /// <summary>Gets what it asks.</summary>
     public string Name => name;
 
@@ -46,7 +49,7 @@ internal sealed class StartRow(string name, PhoneCommand toggle) : ObservableObj
     }
 
     /// <summary>Gets the list.</summary>
-    public IReadOnlyList<StartChoice> Choices { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<StartChoice> Choices => _choices;
 
     /// <summary>Gets what a screen reader says.</summary>
     // why: not as a hint, which comes late and can be turned off. The open list is told by a turned arrow, which is a drawing
@@ -55,6 +58,11 @@ internal sealed class StartRow(string name, PhoneCommand toggle) : ObservableObj
     /// <summary>Shows an answer and a list.</summary>
     /// <param name="value">The answer.</param>
     /// <param name="isOpen">Whether the list shows.</param>
-    /// <param name="choices">The list, as it was when nothing came or went.</param>
-    internal void Show(string value, bool isOpen, IReadOnlyList<StartChoice> choices) => (Choices, Value, IsOpen) = (choices, value, isOpen);
+    /// <param name="choices">The list.</param>
+    internal void Show(string value, bool isOpen, IReadOnlyList<StartChoice> choices)
+    {
+        // why: changed in place, because a new list makes every button of the open one anew. Once each, for a name that is listed twice
+        _choices.Follow([.. choices.Distinct()], static c => c.Key);
+        (Value, IsOpen) = (value, isOpen);
+    }
 }

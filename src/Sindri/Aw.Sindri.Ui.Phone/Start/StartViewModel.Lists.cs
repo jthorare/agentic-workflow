@@ -31,7 +31,7 @@ internal sealed partial class StartViewModel
 
     private static bool Same(string name, string? other) => string.Equals(name, other, StringComparison.Ordinal);
 
-    // why: the same list while nothing came or went, so that its buttons stay
+    // why: a choice that is still there keeps its object, so that the row can keep its button
     private static IReadOnlyList<StartChoice> Listed(IReadOnlyList<StartChoice> now, IReadOnlyList<string> keys, Action<string> pick) =>
         now.Select(static c => c.Key).SequenceEqual(keys, StringComparer.Ordinal)
             ? now
