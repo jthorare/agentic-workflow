@@ -202,12 +202,12 @@ internal sealed partial class CardTalk
 
     private async Task Free()
     {
-        if (_askedRelease is not { } reply)
+        if (Doing is not null || _askedRelease is not { } reply)
         {
             return;
         }
 
-        var freed = await _api.ReleaseCardReply(_address(), _card, new CardReplyReleaseBody(reply), CancellationToken.None).ConfigureAwait(true);
+        var freed = await Saying(CardLabels.Releasing, () => _api.ReleaseCardReply(_address(), _card, new CardReplyReleaseBody(reply), CancellationToken.None)).ConfigureAwait(true);
         Ask(reply: null);
         if (freed.IsError)
         {

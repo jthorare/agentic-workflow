@@ -60,6 +60,10 @@ internal static class CardLabels
 
     internal const string TapAgain = "Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.";
 
+    internal const string TakingBack = "Taking it back\u2026";
+
+    internal const string Releasing = "Releasing\u2026";
+
     internal const string TookBack = "Taken back. It was not sent.";
 
     internal const string OnItsWay = "Not taken back, because it is already on its way to the agent.";

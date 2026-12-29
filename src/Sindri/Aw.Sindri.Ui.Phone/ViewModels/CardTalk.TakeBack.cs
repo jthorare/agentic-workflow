@@ -19,19 +19,33 @@ internal sealed partial class CardTalk
     /// <summary>Gets what a tap on "Take back" or "Release" is doing until the computer answers, or null. Only that tap sets it: no read does.</summary>
     public string? Doing { get; private set => Set(ref field, value); }
 
+    // One of these at a time: the line is up, so a second tap starts nothing.
+    private async Task<T> Saying<T>(string doing, Func<Task<T>> call)
+    {
+        Doing = doing;
+        try
+        {
+            return await call().ConfigureAwait(true);
+        }
+        finally
+        {
+            Doing = null;
+        }
+    }
+
     private bool StaysListed(string id) => _asked.Contains(id) || _going.ContainsKey(id);
 
     private Task<Result<CardWakeCancelResult>> Cancel(string id) => _api.CancelCardWake(_address(), new CardWakeCancelBody(id), CancellationToken.None);
 
     private async Task TakeBack(string id)
     {
-        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry)
+        if (Doing is not null || Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry)
         {
             return;
         }
 
         Note = null;
-        Ruled(entry, await Cancel(id).ConfigureAwait(true));
+        Ruled(entry, await Saying(CardLabels.TakingBack, () => Cancel(id)).ConfigureAwait(true));
         await Read().ConfigureAwait(true);
     }
 
