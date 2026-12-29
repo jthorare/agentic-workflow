@@ -8,6 +8,9 @@ internal static partial class ChatNews
 {
     private const int Longest = 200;
 
+    // why: a pattern takes the square of a line's length, and only the start of it is ever said
+    private const int Looked = 2000;
+
     private static readonly string[] _ends = [". ", "! ", "? "];
 
     /// <summary>The words for what came.</summary>
@@ -52,6 +55,7 @@ internal static partial class ChatNews
     // why: an address is read out sign by sign, and a mark after a sentence's end would hide the end
     private static string Spoken(string line)
     {
+        line = line.Length > Looked ? line[..Looked] : line;
         var words = Links.Replace(Marks.Replace(line, string.Empty), "${words}");
         return Bold.Replace(Addresses.Replace(words, "a link"), "${words}");
     }

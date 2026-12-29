@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -94,10 +95,22 @@ internal sealed partial class ChatView : UserControl, ChatRows.IReader
     // why: the new lines are not laid out yet, so "at the end" is about the place before them, as in OnLines
     private void OnHeard(object? sender, EventArgs e)
     {
-        if (sender is ChatTalk chat && IsEffectivelyVisible)
+        if (sender is not ChatTalk chat || !IsEffectivelyVisible)
         {
-            chat.Announce?.Invoke(ChatNews.Words(chat.Subject.Name, chat.News, _follows || IsAtEnd));
+            return;
         }
+
+        string words;
+        try
+        {
+            words = ChatNews.Words(chat.Subject.Name, chat.News, _follows || IsAtEnd);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return;   // why: this runs inside the chat's read, and a fault here would stop all later reads
+        }
+
+        chat.Announce?.Invoke(words);
     }
 
     private void OnLines(object? sender, NotifyCollectionChangedEventArgs e)
