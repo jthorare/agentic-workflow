@@ -924,7 +924,6 @@ override Aw.Sindri.Core.Workshop.WorkshopTarget.GetHashCode() -> int
 override Aw.Sindri.Core.Workshop.WorkshopTarget.ToString() -> string!
 static Aw.Sindri.Core.Workshop.WorkshopApproval.operator !=(Aw.Sindri.Core.Workshop.WorkshopApproval? left, Aw.Sindri.Core.Workshop.WorkshopApproval? right) -> bool
 static Aw.Sindri.Core.Workshop.WorkshopApproval.operator ==(Aw.Sindri.Core.Workshop.WorkshopApproval? left, Aw.Sindri.Core.Workshop.WorkshopApproval? right) -> bool
-static Aw.Sindri.Core.Workshop.WorkshopPlan.Create(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopStep!>! steps) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopPlan!>!
 static Aw.Sindri.Core.Workshop.WorkshopStep.operator !=(Aw.Sindri.Core.Workshop.WorkshopStep? left, Aw.Sindri.Core.Workshop.WorkshopStep? right) -> bool
 static Aw.Sindri.Core.Workshop.WorkshopStep.operator ==(Aw.Sindri.Core.Workshop.WorkshopStep? left, Aw.Sindri.Core.Workshop.WorkshopStep? right) -> bool
 static Aw.Sindri.Core.Workshop.WorkshopTarget.operator !=(Aw.Sindri.Core.Workshop.WorkshopTarget? left, Aw.Sindri.Core.Workshop.WorkshopTarget? right) -> bool
@@ -959,3 +958,123 @@ Aw.Sindri.Core.Sessions.OwnWorkWords
 static Aw.Sindri.Core.Sessions.OwnWorkWords.After(System.DateTimeOffset? since) -> string!
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void
+Aw.Sindri.Core.Workshop.ApprovedWorkshop
+Aw.Sindri.Core.Workshop.ApprovedWorkshop.Plan.get -> Aw.Sindri.Core.Workshop.WorkshopPlan!
+Aw.Sindri.Core.Workshop.ApprovedWorkshop.Target.get -> Aw.Sindri.Core.Workshop.WorkshopTarget!
+Aw.Sindri.Core.Workshop.IWorkshopRunner
+Aw.Sindri.Core.Workshop.IWorkshopRunner.List() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopRun!>!
+Aw.Sindri.Core.Workshop.IWorkshopRunner.Recover(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Aw.Sindri.Core.Workshop.IWorkshopRunner.Start(Aw.Sindri.Core.Workshop.ApprovedWorkshop! approved) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRun!>!
+Aw.Sindri.Core.Workshop.IWorkshopRunner.Stop(Aw.Sindri.Core.Workshop.WorkshopRunId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRun!>!>
+Aw.Sindri.Core.Workshop.IWorkshopRunner.StopAll(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Workshop.WorkshopRun
+Aw.Sindri.Core.Workshop.WorkshopRun.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopRun!
+Aw.Sindri.Core.Workshop.WorkshopRun.Deconstruct(out Aw.Sindri.Core.Workshop.WorkshopRunId Id, out string! Repo, out string! Worktree, out Aw.Sindri.Core.Workshop.WorkshopRunState State, out string? Detail, out string? Url, out System.DateTimeOffset StartedAt, out System.DateTimeOffset? EndedAt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopRunStep!>! Steps) -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.Detail.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRun.Detail.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.EndedAt.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Workshop.WorkshopRun.EndedAt.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.Equals(Aw.Sindri.Core.Workshop.WorkshopRun? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopRun.Id.get -> Aw.Sindri.Core.Workshop.WorkshopRunId
+Aw.Sindri.Core.Workshop.WorkshopRun.Id.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.Repo.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRun.Repo.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.StartedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Workshop.WorkshopRun.StartedAt.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.State.get -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRun.State.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.Steps.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopRunStep!>!
+Aw.Sindri.Core.Workshop.WorkshopRun.Steps.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.Url.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRun.Url.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.WorkshopRun(Aw.Sindri.Core.Workshop.WorkshopRunId Id, string! Repo, string! Worktree, Aw.Sindri.Core.Workshop.WorkshopRunState State, string? Detail, string? Url, System.DateTimeOffset StartedAt, System.DateTimeOffset? EndedAt, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopRunStep!>! Steps) -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.Worktree.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRun.Worktree.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunId
+Aw.Sindri.Core.Workshop.WorkshopRunId.Equals(Aw.Sindri.Core.Workshop.WorkshopRunId other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopRunId.Equals(Aw.Sindri.Core.Workshop.WorkshopRunId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Workshop.WorkshopRunId>! comparer) -> bool
+Aw.Sindri.Core.Workshop.WorkshopRunId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Workshop.WorkshopRunId.IsInitialized() -> bool
+Aw.Sindri.Core.Workshop.WorkshopRunId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunId.Value.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunId.WorkshopRunId() -> void
+Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunState.Ready = 1 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunState.Starting = 0 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunState.Stopping = 2 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunStep
+Aw.Sindri.Core.Workshop.WorkshopRunStep.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopRunStep!
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Deconstruct(out string! Name, out Aw.Sindri.Core.Workshop.WorkshopStepKind Kind, out Aw.Sindri.Core.Workshop.WorkshopStepState State, out int? Port, out int? ExitCode, out System.Collections.Generic.IReadOnlyList<string!>! Lines) -> void
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Equals(Aw.Sindri.Core.Workshop.WorkshopRunStep? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopRunStep.ExitCode.get -> int?
+Aw.Sindri.Core.Workshop.WorkshopRunStep.ExitCode.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Kind.get -> Aw.Sindri.Core.Workshop.WorkshopStepKind
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Kind.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Lines.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Lines.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Name.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Name.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Port.get -> int?
+Aw.Sindri.Core.Workshop.WorkshopRunStep.Port.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunStep.State.get -> Aw.Sindri.Core.Workshop.WorkshopStepState
+Aw.Sindri.Core.Workshop.WorkshopRunStep.State.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunStep.WorkshopRunStep(string! Name, Aw.Sindri.Core.Workshop.WorkshopStepKind Kind, Aw.Sindri.Core.Workshop.WorkshopStepState State, int? Port, int? ExitCode, System.Collections.Generic.IReadOnlyList<string!>! Lines) -> void
+Aw.Sindri.Core.Workshop.WorkshopStarts
+Aw.Sindri.Core.Workshop.WorkshopStarts.Start(Aw.Sindri.Core.Workshop.WorkshopTarget! target, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRun!>!>
+Aw.Sindri.Core.Workshop.WorkshopStarts.WorkshopStarts(Aw.Sindri.Core.Workshop.IWorkshopFiles! files, Aw.Sindri.Core.Workshop.IWorkshopApprovals! approvals, Aw.Sindri.Core.Workshop.IWorkshopRunner! runner) -> void
+Aw.Sindri.Core.Workshop.WorkshopStep.Words(System.Collections.Generic.IReadOnlyDictionary<string!, int>! ports) -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.WorkshopStepState
+Aw.Sindri.Core.Workshop.WorkshopStepState.Done = 3 -> Aw.Sindri.Core.Workshop.WorkshopStepState
+Aw.Sindri.Core.Workshop.WorkshopStepState.Failed = 5 -> Aw.Sindri.Core.Workshop.WorkshopStepState
+Aw.Sindri.Core.Workshop.WorkshopStepState.Ready = 2 -> Aw.Sindri.Core.Workshop.WorkshopStepState
+Aw.Sindri.Core.Workshop.WorkshopStepState.Running = 1 -> Aw.Sindri.Core.Workshop.WorkshopStepState
+Aw.Sindri.Core.Workshop.WorkshopStepState.Stopped = 4 -> Aw.Sindri.Core.Workshop.WorkshopStepState
+Aw.Sindri.Core.Workshop.WorkshopStepState.Waiting = 0 -> Aw.Sindri.Core.Workshop.WorkshopStepState
+override Aw.Sindri.Core.Workshop.WorkshopRun.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopRun.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopRun.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopRunId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopRunId.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopRunId.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopRunStep.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopRunStep.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopRunStep.ToString() -> string!
+static Aw.Sindri.Core.Workshop.ApprovedWorkshop.Of(Aw.Sindri.Core.Workshop.WorkshopTarget! target, Aw.Sindri.Core.Workshop.WorkshopPlan! plan, Aw.Sindri.Core.Workshop.WorkshopApproval? approval) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.ApprovedWorkshop!>!
+static Aw.Sindri.Core.Workshop.WorkshopRun.operator !=(Aw.Sindri.Core.Workshop.WorkshopRun? left, Aw.Sindri.Core.Workshop.WorkshopRun? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRun.operator ==(Aw.Sindri.Core.Workshop.WorkshopRun? left, Aw.Sindri.Core.Workshop.WorkshopRun? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunId.From(string! value) -> Aw.Sindri.Core.Workshop.WorkshopRunId
+static Aw.Sindri.Core.Workshop.WorkshopRunId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Workshop.WorkshopRunId
+static Aw.Sindri.Core.Workshop.WorkshopRunId.TryFrom(string? value, out Aw.Sindri.Core.Workshop.WorkshopRunId vo) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Workshop.WorkshopRunId result) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunId.operator !=(Aw.Sindri.Core.Workshop.WorkshopRunId left, Aw.Sindri.Core.Workshop.WorkshopRunId right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunId.operator ==(Aw.Sindri.Core.Workshop.WorkshopRunId left, Aw.Sindri.Core.Workshop.WorkshopRunId right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunStep.operator !=(Aw.Sindri.Core.Workshop.WorkshopRunStep? left, Aw.Sindri.Core.Workshop.WorkshopRunStep? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunStep.operator ==(Aw.Sindri.Core.Workshop.WorkshopRunStep? left, Aw.Sindri.Core.Workshop.WorkshopRunStep? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopAlreadyRuns -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopNotApproved -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopNotStarted -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopRunUnknown -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Workshop.WorkshopPlan.SettingsFiles.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopSettingsFile!>!
+Aw.Sindri.Core.Workshop.WorkshopRunState.Crashed = 5 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunState.Failed = 6 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunState.StillRunning = 3 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopRunState.Stopped = 4 -> Aw.Sindri.Core.Workshop.WorkshopRunState
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Found.get -> bool
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Names.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Path.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.WorkshopSettingsFile(string! path, string? hash, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! values) -> void
+static Aw.Sindri.Core.Workshop.WorkshopPlan.Create(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopStep!>! steps, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopSettingsFile!>? settings = null) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopPlan!>!
+Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static Aw.Sindri.Core.Workshop.WorkshopSettingsFile.Missing(string! path) -> Aw.Sindri.Core.Workshop.WorkshopSettingsFile!
+Aw.Sindri.Core.Workshop.WorkshopPlan.SettingsOf(Aw.Sindri.Core.Workshop.WorkshopStep! step) -> Aw.Sindri.Core.Workshop.WorkshopSettingsFile?
+Aw.Sindri.Core.Boards.ICardReplyTerminal.HasDrawn(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.ResultFileTerminal.HasDrawn(Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.ICardWakes.Arrived(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Boards.ICardWakes.Again(string! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Boards.ICardReplyTerminal.Holds(Aw.Sindri.Core.Launch.LaunchId launch, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.ResultFileTerminal.Holds(Aw.Sindri.Core.Launch.LaunchId launch, string! line, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.Boards.CardWake.Typed.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Boards.CardWake.Typed.init -> void
+Aw.Sindri.Core.Boards.ICardWakes.Typing(string! request, string! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Boards.ICardWakes.TypedSince(System.DateTimeOffset since, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>

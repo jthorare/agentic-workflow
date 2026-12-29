@@ -6,7 +6,8 @@ namespace Aw.Sindri.Features.GetWorkshop;
 /// <param name="Repo">The repo's name.</param>
 /// <param name="Worktree">The checkout.</param>
 /// <param name="Hash">The hash an approval names.</param>
-/// <param name="Approved">Whether a person approved exactly these steps.</param>
+/// <param name="Approved">Whether a person approved exactly these steps and settings files.</param>
 /// <param name="Approval">The approval, or null.</param>
-/// <param name="Steps">The steps, in order. A settings file is named, never read.</param>
-internal sealed record GetWorkshopResponse(string Repo, string Worktree, string Hash, bool Approved, WorkshopApproval? Approval, IReadOnlyList<WorkshopStep> Steps);
+/// <param name="Steps">The steps, in order.</param>
+/// <param name="SettingsFiles">The settings files the steps name.</param>
+internal sealed record GetWorkshopResponse(string Repo, string Worktree, string Hash, bool Approved, WorkshopApproval? Approval, IReadOnlyList<WorkshopStep> Steps, IReadOnlyList<WorkshopSettingsView> SettingsFiles);

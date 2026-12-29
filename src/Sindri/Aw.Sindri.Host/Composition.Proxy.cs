@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Secrets;
+using Aw.Sindri.Host.Listeners;
 using Aw.Sindri.Host.Proxy;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Launch.Usage;
@@ -49,7 +50,7 @@ internal static partial class Composition
             .AddSingleton(sp => new ProxyListener(sp.GetRequiredService<LlmProxyService>(),
                 sp.GetRequiredService<TelemetryDatabase>().InitializeAsync,
                 port => sp.GetRequiredService<LauncherOptions>().ProxyPort = provider => pointers.ContainsKey(provider) ? port : null,
-                LoopbackBinding.CreateBuilder))
+                LoopbackBuilder.Create))
             .AddHostedService(static sp => sp.GetRequiredService<ProxyListener>());
         return null;
     }

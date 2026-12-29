@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Microsoft.Extensions.Time.Testing;
 
@@ -18,7 +19,7 @@ public sealed class MateChatLongTests
         var lines = Lines(530);
 
         Assert.Equal((500, true, true), (lines.All.Count, lines.LetGo, lines.IsFull));
-        Assert.Equal("message 31", Assert.IsType<MateBubble>(lines.All[0]).Text);
+        Assert.Equal("message 31", Assert.IsType<ChatBubble>(lines.All[0]).Text);
     }
 
     [Fact]
@@ -27,7 +28,7 @@ public sealed class MateChatLongTests
         var lines = Lines(500);
 
         Assert.Equal((500, false), (lines.All.Count, lines.LetGo));
-        Assert.Equal("message 1", Assert.IsType<MateBubble>(lines.All[0]).Text);
+        Assert.Equal("message 1", Assert.IsType<ChatBubble>(lines.All[0]).Text);
     }
 
     [Fact]
@@ -37,12 +38,12 @@ public sealed class MateChatLongTests
         for (var i = 501; i <= 505; i++)
         {
             var text = Text(i);
-            lines.Hold(MateBubble.Mine(MateBubble.NewId(_clock), text, _clock, static _ => Task.CompletedTask));
+            lines.Hold(ChatBubble.Mine(ChatBubble.NewId(_clock), text, _clock, static _ => Task.CompletedTask));
             _ = lines.Take([new MateMessageView(i, "you", KnownInstants.Epoch, text)], i - 1);
         }
 
         Assert.Equal(500, lines.All.Count);
-        Assert.Equal("message 6", Assert.IsType<MateBubble>(lines.All[0]).Text);
+        Assert.Equal("message 6", Assert.IsType<ChatBubble>(lines.All[0]).Text);
     }
 
     [Theory]
@@ -68,11 +69,11 @@ public sealed class MateChatLongTests
 
     private static string Text(int i) => "message " + i.ToString(CultureInfo.InvariantCulture);
 
-    private MateBubble Bubble(string text) => new(new MateMessageView(1, "mate", KnownInstants.Epoch, text), _clock);
+    private ChatBubble Bubble(string text) => new(new MateMessageView(1, "mate", KnownInstants.Epoch, text), _clock);
 
-    private MateLines Lines(int count)
+    private ChatLines Lines(int count)
     {
-        var lines = new MateLines(_clock);
+        var lines = new ChatLines(_clock, MateChatWords.Subject);
         _ = lines.Take([.. Enumerable.Range(1, count).Select(static i => new MateMessageView(i, "mate", KnownInstants.Epoch, Text(i)))], after: null);
         return lines;
     }

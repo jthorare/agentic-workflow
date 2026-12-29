@@ -27,6 +27,7 @@ internal sealed class GetWorkshopService(WorkshopWorktrees worktrees, IWorkshopF
         }
 
         var approval = await approvals.Find(repo, root, plan.Value.Hash, cancellationToken).ConfigureAwait(false);
-        return approval.IsError ? approval.Error : new GetWorkshopResponse(repo, worktree, plan.Value.Hash, approval.Value is not null, approval.Value, plan.Value.Steps);
+        return approval.IsError ? approval.Error : new GetWorkshopResponse(repo, worktree, plan.Value.Hash, approval.Value is not null, approval.Value, plan.Value.Steps,
+            [.. plan.Value.SettingsFiles.Select(static f => new WorkshopSettingsView(f.Path, f.Found, f.Names))]);
     }
 }
