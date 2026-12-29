@@ -101,6 +101,33 @@ public sealed class SpokenStartAndChatTests
     });
 
     [Fact]
+    public Task A_second_repo_that_is_not_set_up_has_its_note_said_again_and_a_refresh_says_nothing() => OnUi(() =>
+    {
+        Result<AgentLastStartView> read = new AgentLastStartView(
+            "api",
+            "codex",
+            [new("api", Onboarded: true), new("web", Onboarded: false), new("ops", Onboarded: false)],
+            [new("codex", "Codex", Installed: true, SignedIn: true)]);
+        var form = Form(() => Task.FromResult(read));
+        var view = new StartView { DataContext = form };
+        var window = Show(view);
+        var marks = Marks(view);
+
+        foreach (var repo in (int[])[1, 2, 2])
+        {
+            form.Repos[repo].Open.Execute(parameter: null);
+            Look(marks);
+        }
+
+        form.Reload.Execute(parameter: null);
+        Look(marks);
+
+        Assert.Equal([StartWords.NotOnboarded, StartWords.NotOnboarded], _said);
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Why_there_is_nothing_to_pick_is_said_when_it_changes() => OnUi(() =>
     {
         Result<AgentLastStartView> read = Unreachable();
