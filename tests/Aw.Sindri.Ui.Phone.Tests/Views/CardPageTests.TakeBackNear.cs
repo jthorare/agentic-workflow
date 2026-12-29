@@ -73,6 +73,58 @@ public sealed partial class CardPageTests
         }
     });
 
+    [Theory]
+    [InlineData(Closed, 1)]
+    [InlineData(Open, 1)]
+    [InlineData(Closed, LargestText)]
+    [InlineData(Open, LargestText)]
+    public Task Releasing_and_its_answer_show_where_Yes_release_was_tapped(double width, double text) => OnUi(async () =>
+    {
+        const string ReleaseRoute = "POST /sindri/boards/cards/card_1/reply/release";
+
+        // why: the session's app is PhoneApp, set by TestAppBuilder
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, text);
+        try
+        {
+            _sindri.On("GET /sindri/board-cards/card_1", """{"card":{"version":1},"replies":[],"reply":{"availability":"uncertain","pendingReplyId":"6f1c1e0e-0000-4000-8000-000000000001"}}""");
+            _sindri.On(ReleaseRoute, """{"replyId":"6f1c1e0e-0000-4000-8000-000000000001","outcome":"released"}""");
+            var window = await Show(width);
+            Tap(Rows(window)[0]);
+            await _tab.Reading;
+            Dispatcher.UIThread.RunJobs();
+            var release = Button(window, "Release");
+            release.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            Tap(release);
+            var yes = Button(window, "Yes, release");
+            yes.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            var tappedAt = Area(yes, window).Top;
+            var held = _sindri.Hold(ReleaseRoute);
+
+            Tap(yes);
+
+            // why: no scroll between the tap and the look
+            Assert.True(InView(Said(window, CardLabels.Releasing), window).Top >= tappedAt - 1);
+
+            held.SetResult();
+            for (var left = 500; left > 0 && !Shown<TextBlock>(window).Exists(static t => string.Equals(t.Text, CardLabels.Released, StringComparison.Ordinal)); left--)
+            {
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            _ = InView(Said(window, CardLabels.Released), window);
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
     // said once: one line on the page holds the words
     private static TextBlock Said(Window window, string words) => Assert.Single(Shown<TextBlock>(window), t => string.Equals(t.Text, words, StringComparison.Ordinal));
 
