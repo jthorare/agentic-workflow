@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
@@ -133,43 +132,6 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         _ = TerminalKeyNames.IsPaste(name) ? PasteIntoChatAsync(hub)
             : TerminalKeyNames.IsPictureKey(name) ? AttachOrKeyAsync(hub, name, symbol)
             : hub.SendDetailKey(name, symbol);
-    }
-
-    private async Task AttachOrKeyAsync(BoardHubViewModel hub, string name, string? symbol)
-    {
-        var version = hub.DetailTerminal.TargetVersion;
-        if (!await TerminalFiles.TryAttach(hub.DetailTerminal, TopLevel.GetTopLevel(this)?.Clipboard).ConfigureAwait(true) && hub.DetailTerminal.TargetVersion == version)
-        {
-            _ = await hub.SendDetailKey(name, symbol).ConfigureAwait(true);
-        }
-    }
-
-    private async Task PasteIntoChatAsync(BoardHubViewModel hub)
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
-        {
-            return;
-        }
-
-        if (await TerminalFiles.TryAttach(hub.DetailTerminal, clipboard).ConfigureAwait(true))
-        {
-            return;
-        }
-
-        string? text;
-        try
-        {
-            text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
-        }
-        catch (Exception ex) when (ex is TimeoutException or System.Runtime.InteropServices.ExternalException or IOException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
-        {
-            return;
-        }
-
-        if (!string.IsNullOrEmpty(text))
-        {
-            _ = await hub.SendDetailPaste(text).ConfigureAwait(true);
-        }
     }
 
     /// <summary>The embedded live agent chat terminal inside the side rail.</summary>
