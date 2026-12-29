@@ -32,7 +32,7 @@ public sealed class TmuxCliTests : IDisposable
             $"if [ -f '{_directory}/hang' ]; then : > '{_directory}/started'; exec sleep 30; fi",
             $"{{ printf 'ARGS'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; echo; env | grep -E '^TMUX(_PANE)?=' | sed 's/^/ENV /'; }} >> '{Log}'",
             $"if [ -f '{_directory}/orphan' ]; then (read _ < '{Go}') & echo > '{Entered}'; [ -f '{_directory}/exits' ] && exit 0; wait; fi",
-            $"if [ \"$4\" = list-panes ] && [ -p '{Go}' ]; then echo > '{Entered}'; read _ < '{Go}'; fi",
+            $"if [ -p '{Go}' ] && {{ [ \"$4\" = list-panes ] || [ -f '{_directory}/hold-clients' ]; }}; then echo > '{Entered}'; read _ < '{Go}'; fi",
             "case \"$4\" in",
             "  list-panes) printf '4242\\tapi\\t0\\t1\\t%%5\\nbroken row\\n' ;;",
             "  list-clients) printf '777\\t/dev/pts/3\\tapi\\n999000111\\t\\tapi\\n' ;;",
@@ -205,6 +205,24 @@ public sealed class TmuxCliTests : IDisposable
         var cli = new TmuxCli(_clock, Path.Combine(_directory, "no-such-tmux"), _budget);
 
         Assert.False(cli.Read("/s", TestContext.Current.CancellationToken).IsSuccess);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task TmuxCli_one_budget_covers_both_calls_of_a_read()
+    {
+        await using var entered = await Fifo(Entered);
+        await using var go = await Fifo(Go);
+        await File.WriteAllTextAsync(Path.Combine(_directory, "hold-clients"), string.Empty, TestContext.Current.CancellationToken);
+        var cli = Cli();
+        var read = Task.Run(() => cli.Read("/s", TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        await Signal(entered);
+
+        _clock.Advance(_budget - TimeSpan.FromMilliseconds(100));   // list-panes used all but 100 ms
+        await go.WriteAsync("\n"u8.ToArray(), TestContext.Current.CancellationToken);
+        await Signal(entered);   // list-clients runs
+        _clock.Advance(TimeSpan.FromMilliseconds(200));
+
+        Assert.Equal(ErrorKind.Timeout, (await Ended(read)).Error.Kind);
     }
 
     private async Task Orphan(bool childExits)

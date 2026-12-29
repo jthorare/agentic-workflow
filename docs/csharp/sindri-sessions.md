@@ -152,7 +152,7 @@ socket, the terminals and the Meta teams), which `Features/Sessions/PassHostSour
 - **Tmux:** the socket comes from the server's open `socket:[inode]` files matched to `/proc/net/unix` (`UnixSockets`), never from calling tmux. The agent's own `TMUX`
   fills in only when the table gives none and the server pid in it is this server's. The pane is the one whose pid is the agent or an ancestor. The terminal that shows a
   tmux session comes from the chain of an attached client of that session only: the agent inherited `TERM_PROGRAM` and `WARP_*` through the server, which say nothing.
-  The label is `tmux · <terminal>`, or `tmux` with no client or a server that can't be read (that is not a problem row; only a pass-deadline timeout is).
+  The label is `tmux · <terminal>`, or `tmux` with no client or a server that can't be read (that is not a problem row; only a server that is too slow is: the pass's deadline or the read's own budget ran out).
 - **Socket kind:** `sindri` (path ends `/sindri`, or `/sindri-launch` or `/sindri-launch-<8 hex>` for a launcher's own socket), `default` (ends `/default`, whatever the session is named, so the owner's lanes there show `default`), `team` (the socket
   is named for a Meta team, or the session is `<team>-<lane>`), else `other`. Teams come from `<state>/meta/team.json` and `<state>/meta/teams/*/team.json` (`team` and `lanes` only).
 - **Facts for human callers only** (never in the ledger payload): `TerminalFacts` (`XWindow` from `WINDOWID`, `KittyWindow`, `KittyListenOn`, `WeztermPane`, `WarpFocusUrl` only when it
@@ -162,7 +162,7 @@ socket, the terminals and the Meta teams), which `Features/Sessions/PassHostSour
   `TMUX_PANE` removed from the child's environment, through its own bounded `Process.Start` that kills the child only. Output uses tabs (session names may hold spaces).
   A socket path that is not absolute is refused before any spawn. One read makes two calls (panes, then clients) under one 1 s budget (`TmuxCli.CallBudget`, spec CO9).
   A pass stops waiting for tmux after 100 ms, but the read runs on to its own budget and keeps its answer, so the next pass has it (#7379). The budget also ends the wait for a killed child whose output another program still holds open.
-  A skipped socket still counts as late, so `doctor` keeps the "too slow since" row. One read of a socket gives panes and clients and is kept 10 s; a socket that timed out is not asked again for 10 s. The pass calls `list-panes` and `list-clients`; the preview (below) calls `display-message` and `capture-pane`.
+  A socket that timed out counts as late also in the 10 s in which it is not asked, so `doctor` keeps the "too slow since" row. One read of a socket gives panes and clients and is kept 10 s; a socket that timed out is not asked again for 10 s. The pass calls `list-panes` and `list-clients`; the preview (below) calls `display-message` and `capture-pane`.
 - **Debug log:** one line per session whose host kind or socket kind changed (`session <ref> host <kind> tmux socket kind <kind>`): refs and kinds only, no path, cwd or title.
 - Tests: `HostRulesTests` (unit), `TmuxCliTests` (against a stand-in program), the port contracts (`TmuxServersContract`, `UnixSocketsContract`, `TeamNamesContract`, `TerminalNamesContract` in
   `Aw.Sindri.Testing`, bound to each fake and to its real adapter; the tmux one runs against a private `tmux -L aw-co2b-<pid>` server it starts and kills itself, skipped without tmux), `HostSourceFilesTests`, and the host golden
