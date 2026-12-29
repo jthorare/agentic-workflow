@@ -1081,6 +1081,10 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 
 **Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.
 
+### Reviews: saved searches (#2980)
+
+The box above the queue (`/` focuses it) searches the pull requests by words, `repo:`, `author:` (`@me` is you), `label:` and `is:draft`. **Save search** keeps it under **My searches**, beside the fixed groups; `×` removes it. They live in the preference `reviewsSearches`, not in the ledger. A pasted pull request link, or `owner/name#N`, opens that pull request on Enter.
+
 ### The Workshop: a local app's page inside Sindri (#7046)
 
 The palette and System's Workshop link open the page. You type an address, and the app's page shows under it.

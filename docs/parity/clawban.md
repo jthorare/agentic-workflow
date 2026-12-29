@@ -114,7 +114,7 @@ A tool's name is written without the `clawban_` in front.
 | 89 | Filter a board | Clawban: `rust/apps/mac/src/screens/board/tools.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui/ViewModels/Board/BoardHubViewModel.Actions.cs:11` |
 | 90 | All pull requests of a board, and which ones wait | Clawban: `rust/apps/mac/src/screens/prs/mod.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Features/Boards/BoardPrSweepService.cs:27` |
 | 91 | Pull request events reach the card's agent | Red checks do. Conflicts and comments are W8. Clawban: `rust/crates/clawban-engine/src/notify/pulls.rs` at `aba9edb` | partial, planned W8 | `docs/csharp/sindri-graph.md:179` |
-| 92 | Review queue with my own search and links | The list has fixed groups. Clawban: `rust/apps/mac/src/screens/pr_review/queue.rs` at `aba9edb` | partial, missing #2980 | `src/Sindri/Aw.Sindri.Features/ListReviews/ListReviewsService.cs:21` |
+| 92 | Review queue with my own search and links | Fixed groups, and searches of my own that stay; a pasted pull request link opens it. Clawban: `rust/apps/mac/src/screens/pr_review/queue.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui/ViewModels/Reviews/ReviewsPageViewModel.Search.cs:9` |
 | 93 | Read a diff, and tick files as viewed | Clawban: `rust/apps/mac/src/screens/pr_review/files.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui/ViewModels/Reviews/ReviewDiffFileViewModel.cs:60` |
 | 94 | Comment on lines, approve, ask for changes | Opens GitHub today. Clawban: `rust/apps/mac/src/screens/pr_review/act.rs` at `aba9edb` | planned W17 |  |
 | 95 | Reply to a review thread and resolve it | Clawban: `rust/apps/mac/src/screens/pr_review/threads.rs` at `aba9edb` | missing #2980 |  |
