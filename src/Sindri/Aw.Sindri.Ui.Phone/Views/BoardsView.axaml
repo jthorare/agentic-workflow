@@ -90,7 +90,7 @@
           <Border Classes="phone-card alarm" Margin="0,0,0,8" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
             <StackPanel Spacing="8">
               <TextBlock Classes="phone-text" Text="{Binding Problem}" />
-              <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
+              <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding Problem}" />
             </StackPanel>
           </Border>
         </StackPanel>
