@@ -23,7 +23,7 @@ public sealed class TmuxCliTests : IDisposable
         var lines = new[]
         {
             $"if [ -f '{_directory}/hang' ]; then : > '{_directory}/started'; exec sleep 30; fi",
-            $"{{ printf 'ARGS'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; echo; env | grep '^TMUX' | sed 's/^/ENV /'; }} >> '{Log}'",
+            $"{{ printf 'ARGS'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; echo; env | grep -E '^TMUX(_PANE)?=' | sed 's/^/ENV /'; }} >> '{Log}'",
             "case \"$4\" in",
             "  list-panes) printf '4242\\tapi\\t0\\t1\\t%%5\\nbroken row\\n' ;;",
             "  list-clients) printf '777\\t/dev/pts/3\\tapi\\n999000111\\t\\tapi\\n' ;;",
