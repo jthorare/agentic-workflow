@@ -77,12 +77,6 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
             return Nothing(CardRefusalWords.SkillValueMissing);
         }
 
-        // why: no later pass finds the repo either, and an error here would hold back each later message of the card
-        if (string.Equals(error.Code, SindriErrors.WakeNoRepo.Code, StringComparison.Ordinal))
-        {
-            return Nothing(CardRefusalWords.NoRepository);
-        }
-
         // why: the sentence for a missing skill names the skill and nothing of this computer
         return string.Equals(error.Code, SindriErrors.WakeSkillMissing.Code, StringComparison.Ordinal) ? Nothing(error.Message) : error;
     }

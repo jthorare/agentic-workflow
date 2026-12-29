@@ -705,25 +705,41 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(0, await Project(w, card));
     }
 
-    // why: a line that is built again must not fail on every pass, or it holds back each later message of the card
-    [Fact]
-    public async Task A_waiting_line_whose_repo_is_gone_is_taken_back_and_says_why()
+    // why: a line that is built again must not fail on every pass, or it holds back each later message of the card; a profile that is mended still sends it
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_waiting_line_whose_repo_is_gone_waits_until_the_repo_is_back_or_the_run_ends(bool back)
     {
         var (w, card, columns) = await Columns();
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         _ = OpenRun(w, card);
         Rule(card, "review");
-        var waits = await columns.Send(Review(Entry), Token);
-        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: [new RepoEntry("web", "/src/web")])).Value;
-        _ = await w.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
+        _ = await columns.Send(Review(Entry), Token);
+        await Repos(w, new RepoEntry("web", "/src/web"));
 
         var pass = await card.Delivery.Pass(Token);
+        var kept = Assert.Single((await w.Wakes.Open(_card, Token)).Value);
 
-        Assert.Equal("queued", waits.Value.Outcome);
         Assert.True(pass.IsSuccess, pass.IsError ? pass.Error.Message : null);
-        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
-        Assert.Equal("cancelled", (await columns.Send(Review(Entry), Token)).Value.Outcome);
-        Assert.Contains(await Said(w), static t => t.StartsWith("Not sent: /review", StringComparison.Ordinal) && t.Contains("No repository of this computer", StringComparison.Ordinal));
+        Assert.Equal((CardWakeState.Waiting, "/review" + AsksForTheReport), (kept.State, kept.Payload));
+
+        if (back)
+        {
+            await Repos(w, new RepoEntry("app", "/src/app"), new RepoEntry("web", "/src/web"));
+        }
+
+        card.Views.Runs.Clear();
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal(back ? ["/review" + AsksForTheReport] : [], (await Requests(w)).Select(static r => r.Say), StringComparer.Ordinal);
+        Assert.Equal(back ? 0 : 1, (await Said(w)).Count(static t => t.StartsWith("Not sent: /review", StringComparison.Ordinal) && t.Contains("names no repo", StringComparison.Ordinal)));
+    }
+
+    private static async Task Repos(World w, params RepoEntry[] repos)
+    {
+        var profile = ProfileRules.Check(new SindriProfile(1, "thor", Repos: repos)).Value;
+        _ = await w.Slice.Profiles.Save(new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml"), Token);
     }
 
     // why: each change is one more event on the same line, so a skill that comes back must not count as already written

@@ -77,7 +77,8 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
         var now = await rule.Now(card, wake.Request, cancellationToken).ConfigureAwait(false);
         if (now.IsError)
         {
-            return now.Error;
+            // why: only a card without an agent has no repo, so nothing types the line. It waits as it is, for a mended profile or for the start, which takes it back
+            return string.Equals(now.Error.Code, Core.SindriErrors.WakeNoRepo.Code, StringComparison.Ordinal) ? wake : now.Error;
         }
 
         if (now.Value.Line is not { } line)
