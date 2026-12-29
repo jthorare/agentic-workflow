@@ -98,7 +98,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
     public bool IsAnnouncing { get; private set => Set(ref field, value); } = true;
 
     /// <summary>True when nothing matches the query.</summary>
-    public bool IsEmpty => Entries.Count == 0 && !Waiting(Squeezed());
+    public bool IsEmpty => Entries.Count == 0 && !Waiting(Squeezed()) && !AwaitsAgents(Squeezed());
 
     /// <summary>The selected entry (Enter runs it), or null when nothing that runs matches.</summary>
     public PaletteEntry? Selected
@@ -262,7 +262,7 @@ internal sealed partial class CommandPaletteViewModel : ObservableObject
         var runs = Counted();
         return IsEmpty ? NoMatches + Unheard()
             : Selected is { } selected ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{selected.Name}, {runs.IndexOf(selected) + 1} of {runs.Count}") + (moved ? string.Empty : Unheard())
-            : Labels.Palette;
+            : Labels.Palette + Unchosen() + Unheard();
     }
 
     // A catalog read while it is open (a reconnect) replaces its entries.

@@ -146,14 +146,18 @@ internal sealed partial class CommandPaletteViewModel
         query.Equals(key, StringComparison.OrdinalIgnoreCase)
         || (IsLink(query) && (query.Split('?', '#')[0].TrimEnd('/') + "/").Contains("/issue/" + key + "/", StringComparison.OrdinalIgnoreCase));
 
-    // only once Sindri has answered and read everything: offered earlier, the card would hold the selection when the results land
+    // "nothing has this name" is said only once the agents were read
+    private string NewCardHeading => AgentsUnknown ? Labels.PaletteAddHeading : Labels.PaletteNothingNamed;
+
+    // only once Sindri has answered, and the agents have or are slow: offered earlier, the card would be what a quick Enter adds although work matches a moment later.
+    // While the agents are not known, it is never selected by itself.
     private IEnumerable<PaletteSection> NewCardSection(string query)
     {
-        if (query.Length < FewestLetters || query.Length > LongestSearch || IsLink(query) || Waiting(query) || _agentsFailed || Kept(query)?.Failed.Count > 0 || CardBoard?.Invoke() is not { } board)
+        if (query.Length is < FewestLetters or > LongestSearch || IsLink(query) || Waiting(query) || (AwaitsAgents(query) && !_agentsSlow) || Kept(query)?.Failed.Count > 0 || CardBoard?.Invoke() is not { } board)
         {
             return [];
         }
 
-        return [new PaletteSection(Labels.PaletteNothingNamed, [PaletteEntry.ForNewCard(board, Query.Trim())])];
+        return [new PaletteSection(NewCardHeading, [PaletteEntry.ForNewCard(board, Query.Trim(), unchosen: AgentsUnknown)])];
     }
 }
