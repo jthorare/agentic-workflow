@@ -43,7 +43,7 @@ chmod 600 ~/.aw-ios-release/*
 
 `AuthKey.p8` is the one real secret here. Anyone who has it can upload apps as your team. Never put it or `release.conf` in a repo, an issue or a chat. If it leaks, revoke it under Team Keys.
 
-The signing happens with a certificate Apple keeps for the team ("cloud signing"), so the key needs the Admin role. This part is not proven yet.
+The signing happens with a certificate Apple keeps for the team ("cloud signing"), so the key needs the Admin role. The release signed and uploaded build 7 this way on 27 December 2026.
 
 ## What one run does
 
@@ -119,12 +119,12 @@ Apple asks whether the app uses encryption that is not exempt from US export rul
 
 Set `ITSAppUsesNonExemptEncryption` in `release.conf`: `false` for no or only exempt encryption, `true` otherwise. Apple refuses an upload with `true` when it holds no encryption documents for the app. With `ask` the app gives no answer: App Store Connect asks you its questions about each build, and testers get the build after you answer. While it is empty, nothing is built or uploaded, and no flag skips this. The release writes your answer into the app's `Info.plist`. If the project's own `Info.plist` gives a different answer, the release stops.
 
-## Not proven yet
+## Proven, and not yet
 
-The test suite uses stand-ins for Xcode, launchd and App Store Connect. Only your Mac and your Apple account can prove these:
+The release uploaded build 7 on 27 December 2026 (#6027). So the build for a phone, the phone tests, cloud signing and the upload have worked on a Mac.
 
-- The real build for a phone, and the phone tests under the profile.
-- The signing of an unsigned archive at the upload, with cloud signing.
-- That Apple takes the upload and TestFlight shows it.
+The test suite uses stand-ins for Xcode, launchd and App Store Connect. These are still open:
+
+- That the newest main reaches an iPhone through TestFlight and runs there.
 - That Apple's export keeps the rights of a local signature, and what else it adds to them. Try it with a local export before the project names a right.
 - The hourly agent on a real Mac.
