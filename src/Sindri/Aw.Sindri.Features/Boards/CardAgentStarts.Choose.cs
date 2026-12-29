@@ -10,13 +10,13 @@ internal sealed partial class CardAgentStarts
     private async ValueTask<Result<CardAgentTold?>?> Choose(BoardCardDetail card, NewCardWake message, string agent, CancellationToken cancellationToken)
     {
         var decided = await TakeChoice(card, message, agent, cancellationToken).ConfigureAwait(false);
-        if (decided is not { IsError: true } || first is null || !CardWakeSentences.IsPress(message) || !string.Equals(decided.Value.Error.Code, SindriErrors.WakeNotBuilt.Code, StringComparison.Ordinal))
+        if (decided is not { IsError: true } failed || first is null || !CardWakeSentences.IsPress(message) || !string.Equals(failed.Error.Code, SindriErrors.WakeNotBuilt.Code, StringComparison.Ordinal))
         {
             return decided;
         }
 
         var handoff = await resume.StepHandoff(card, gate, cancellationToken).ConfigureAwait(false);
-        return handoff.IsError ? handoff.Error
+        return handoff.IsError ? (Result<CardAgentTold?>)handoff.Error
             : handoff.Value && (await first.Choosable(card, agent, cancellationToken, pressed: true).ConfigureAwait(false)).IsSuccess ? null
             : decided;
     }
@@ -28,6 +28,6 @@ internal sealed partial class CardAgentStarts
             return await swap.Take(card, message, agent, scrubber.Scrub, cancellationToken).ConfigureAwait(false);
         }
 
-        return first is not null && await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false) is { IsError: true } refused ? refused.Error : null;
+        return first is not null && await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false) is { IsError: true } refused ? (Result<CardAgentTold?>)refused.Error : null;
     }
 }
