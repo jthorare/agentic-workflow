@@ -16,7 +16,7 @@
     </Style>
     <Style Selector="Button.phone.row.on">
       <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
     </Style>
     <!-- Error on the selected row's fill is under 4.5:1 in the dark look. -->
     <Style Selector="Button.phone.row.on TextBlock.phone-problem">

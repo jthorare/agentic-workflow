@@ -92,7 +92,7 @@
     </Style>
     <Style Selector="Button.phone.pill.primary">
       <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
     </Style>
     <Style Selector="Border.pane">
@@ -101,7 +101,7 @@
     </Style>
     <!-- The selected pane has the violet edge that the selected card has. -->
     <Style Selector="Border.pane.typed">
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
     </Style>
     <Style Selector="TextBlock.state"><Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" /></Style>
   </UserControl.Styles>

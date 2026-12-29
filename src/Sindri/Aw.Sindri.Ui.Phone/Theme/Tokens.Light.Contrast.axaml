@@ -22,4 +22,11 @@
   <SolidColorBrush x:Key="Brush.Primary" Color="{StaticResource Color.Primary}" />
   <Color x:Key="Color.HairlineStrong">#5d626e</Color>
   <SolidColorBrush x:Key="Brush.HairlineStrong" Color="{StaticResource Color.HairlineStrong}" />
+  <Color x:Key="Color.Hairline">#747a86</Color>
+  <SolidColorBrush x:Key="Brush.Hairline" Color="{StaticResource Color.Hairline}" />
+  <!-- The filled button's fill gets darker above, so the edge of what is selected has its own colour here. -->
+  <Color x:Key="Color.SelectedEdge">#2c3698</Color>
+  <SolidColorBrush x:Key="Brush.SelectedEdge" Color="{StaticResource Color.SelectedEdge}" />
+  <!-- Fluent draws the edge of the box that is typed in with its accent, which would be fainter than the edges around it. -->
+  <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource Color.SelectedEdge}" />
 </ResourceDictionary>

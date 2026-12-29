@@ -21,6 +21,7 @@
         <ResourceDictionary x:Key="Light">
           <ResourceDictionary.MergedDictionaries>
             <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Tokens.Light.axaml" />
+            <ResourceInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneEdges.Light.axaml" />
           </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
@@ -28,6 +29,7 @@
         <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Tokens.axaml" />
         <ResourceInclude Source="avares://Aw.Sindri.Ui/Theme/Icons.axaml" />
         <ResourceInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneSizes.axaml" />
+        <ResourceInclude Source="avares://Aw.Sindri.Ui.Phone/Theme/PhoneEdges.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
