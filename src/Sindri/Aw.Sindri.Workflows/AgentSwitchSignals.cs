@@ -9,7 +9,8 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// <param name="files">The launch's marker files.</param>
 /// <param name="approved">The live profile: 'workflow.agent.switchOnLimit'.</param>
 /// <param name="codex">Reads Codex's records; null never finds a Codex limit.</param>
-internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile approved, ICodexLimits? codex = null)
+/// <param name="terminal">Reads the launch's live pane for proxy-level 400 outages; null skips the pane check.</param>
+internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile approved, ICodexLimits? codex = null, ILaunchTerminal? terminal = null)
 {
     /// <summary>Reads the signals once.</summary>
     /// <param name="launch">The launch.</param>
@@ -28,7 +29,7 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
             return AgentSessionEnd.SwitchRequested;
         }
 
-        if (!Limited(launch))
+        if (!await Limited(launch, cancellationToken).ConfigureAwait(false))
         {
             return null;
         }
@@ -36,7 +37,13 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
         return await MaySwitch(cancellationToken).ConfigureAwait(false) ? AgentSessionEnd.UsageLimit : null;
     }
 
-    private bool Limited(LaunchId launch) => files.TurnLimitAt(launch) is not null || CodexStopped(launch);
+    private async ValueTask<bool> Limited(LaunchId launch, CancellationToken cancellationToken) =>
+        files.TurnLimitAt(launch) is not null || CodexStopped(launch) || await ProxyLimited(launch, cancellationToken).ConfigureAwait(false);
+
+    private async ValueTask<bool> ProxyLimited(LaunchId launch, CancellationToken cancellationToken) =>
+        terminal is not null && !files.ToolRunning(launch)
+        && (files.TurnFailedAt(launch) is not null || files.SessionNote(launch) is not { } note || string.Equals(note.Agent, "claude-code", StringComparison.Ordinal))
+        && LaunchLimitText.IsProxyLimit(await terminal.Tail(launch, cancellationToken).ConfigureAwait(false));
 
     private bool CodexStopped(LaunchId launch) =>
         codex is not null && files.SessionNote(launch) is { } note && string.Equals(note.Agent, "codex", StringComparison.Ordinal) && codex.Stopped(note.Worktree, note.Since);

@@ -55,7 +55,7 @@ public sealed class MateStuckStartTests
     {
         var seat = new MateSeat(_sessions, _sessions, new QuietRex(presence: false));
         return new(
-            new MateRunner(seat, forwarder, _starter, new InMemoryMateRecordStore(), _time, new MateStarts()) { Settle = TimeSpan.Zero },
+            new MateRunner(seat, forwarder, _starter, new InMemoryMateRecordStore(), new MateStarts(), MateServices.NoAgents(_time)) { Settle = TimeSpan.Zero },
             seat,
             forwarder,
             new FixedCallerContextAccessor(A.Caller().Human().Build()),
@@ -85,7 +85,7 @@ public sealed class MateStuckStartTests
     {
         public int Starts { get; private set; }
 
-        public ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, CancellationToken cancellationToken)
+        public ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, MateChoice? choice, CancellationToken cancellationToken)
         {
             Starts++;
             return ValueTask.FromResult<Result<MateRecord>>(new MateRecord(Wanted: true));

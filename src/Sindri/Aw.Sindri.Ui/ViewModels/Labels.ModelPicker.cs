@@ -6,6 +6,24 @@ internal static partial class Labels
     /// <summary>What a press on the button does, after the whole name, which the button may cut.</summary>
     internal static string PickerTip(string who) => $"{who}. Pick another agent";
 
+    /// <summary>What a press on a workflow step's button does, after the whole name.</summary>
+    internal static string PickerStepTip(string who) => $"{who}. Pick another agent or model";
+
+    /// <summary>The list heading for an agent-only picker.</summary>
+    internal const string PickerHeading = "Agents";
+
+    /// <summary>The list heading for a picker that offers both agents and their models.</summary>
+    internal const string PickerStepHeading = "Agent and model";
+
+    /// <summary>The caption above a workflow step's agent and model picker.</summary>
+    internal const string PickerStepCaption = "Agent and model";
+
+    /// <summary>The label for a workflow step that names no agent.</summary>
+    internal const string PickerOrderDecides = "The order decides";
+
+    /// <summary>The row that picks an agent without naming a model.</summary>
+    internal static string PickerAgentDefault(string agent) => $"{agent} (default)";
+
     /// <summary>Why the button is off while a workflow step's agent is on the card.</summary>
     internal const string PickerStepLocked = "A running step can't be switched yet";
 

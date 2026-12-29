@@ -1474,10 +1474,40 @@ Each start saves `<home>/mate/state.json`: `wanted`, the `agent`, its `conversat
 - **Fresh.** `sindri mate restart --fresh` (`POST /sindri/mate/restart?fresh=true`) begins a new conversation.
 - **By itself.** After serve starts and holds the lease, `MateHost` waits for the collector's first pass (20 seconds at most). A Mate with `wanted: true` whose agent still runs, or whose tmux session is gone with the computer's restart, is then replaced by a start that resumes its conversation, with a new forwarder port and secret. A live session is replaced, not kept: its MCP config names the old port.
 - **Stays stopped.** A Mate whose agent ended is recorded as `wanted: false` and is not started. Only the 30-second look and the recovery record that, after Rex and tmux both said so twice: a host that does not answer ends nothing (`SND-MATE-008`, tried again). A Rex session whose block is not placed yet counts as a running Mate. A home from before `state.json` starts only a Mate that still runs.
-- **Can't resume.** A start that can't resume (another agent in the profile, no id, an id that fails the catalog's pattern) begins a new conversation. A resumed agent that ends within 3 seconds is followed by one new conversation, never by a second resume. Both put the reason in `note` of the status; the drawer shows it under the title.
+- **Can't resume.** A start that can't resume (no conversation with that agent, no id, an id that fails the catalog's pattern) begins a new conversation. A resumed agent that ends within 3 seconds is followed by one new conversation, never by a second resume. Both put the reason in `note` of the status; the drawer shows it under the title.
 - **Failure.** Nothing is stopped or started while the forwarder can't listen (`SND-MATE-003`) or Rex or tmux don't answer (`SND-MATE-008`), tried 5 times, 2 seconds apart. Any other failure is one warning in serve's log: run `sindri mate restart`.
 
 Not yet proven on real providers: the argument order `codex -c … resume <id>` and `agy --conversation <id> --prompt-interactive <task>`.
+
+### Another agent goes on as the Mate (issue 5696)
+
+**Which agent starts.** A start that resumes a conversation stays on the agent of that conversation. A new conversation starts on the agent that you picked with `sindri mate switch`. Without a pick it takes the first of this order that is installed, signed in and not out of usage:
+
+1. Antigravity, on its newest Neon model
+2. Claude Code, on Opus
+3. Codex, on its newest Astra model
+
+A model in `workflow.agent.pin.<agent>` wins over the family. When none of the three can start, the Mate starts on `workflow.agent.target`, or on Claude Code without that key.
+
+**At a usage limit.** `MateHost` looks at the Mate every 30 seconds. When the last turn ended at a usage limit, the next agent of the order goes on. Nobody is asked, and `note` in `GET /sindri/mate` says who answers now and why.
+
+- With `workflow.agent.switchOnLimit: off`, Sindri starts nothing. The session stays open, and `note` says until when the agent is out, if Sindri knows. The same holds when no other agent can start.
+- An agent that hit its limit is left out until its limit ends. When nobody knows the end, it is left out for an hour. An agent that could not start is left out for an hour too.
+- When every other agent fails to start, the old agent comes back on its own conversation.
+- A Mate that ended or that you stopped stays stopped.
+
+Claude Code reports its limit (and a local-proxy `API Error: 400 unknown provider for model` outage) through a hook that writes `<home>/mate/limit`, with a transcript fallback for that outage. For Codex, Sindri reads the session file. Antigravity gives no sign that Sindri knows, so at its limit you switch by hand.
+
+**On demand.** `sindri mate switch [<agent>] [--model <id>] [--effort <effort>]` is `POST /sindri/mate/switch` with `{"provider", "model", "effort"}`. Each field may be left out. With none, the next agent of the order goes on. Only you can call it at this computer: an agent session, the Mate and a paired device are refused (`SND-AUTH-002`).
+
+- While the Mate answers, the switch waits. It runs within a few seconds after the answer ends.
+- Sindri refuses an agent that can't start (`SND-WAKE-009`), one that is out of usage (`SND-WAKE-010`), and an effort the agent doesn't have (`SND-WAKE-015`). Then nothing stops.
+- An Antigravity model has its effort in its id, so `--effort low` takes the `-low` model of the same family.
+- When the new agent can't start, the old one comes back on its conversation, and the answer is `SND-MATE-002`.
+
+**What the new agent knows.** `state.json` keeps one conversation per agent, so an agent that was the Mate before resumes its own conversation. Sindri writes `<home>/mate/handoff.md` with the last messages, the cards they name, the open question and your message without an answer. What was said is fenced as untrusted, and none of it is on a command line. Your message is handed over for an answer once, by its id. If the second agent stops too, the third one is told that another agent already got the message.
+
+Sindri can't read an Antigravity conversation yet. The handoff then says so.
 
 ### Names per home (issues 5792, 5954)
 

@@ -9,15 +9,17 @@ namespace Aw.Sindri.Host.Server;
 /// Brings the Centralized Mate back after a control plane restart and keeps its record current (issue 5966). Once the process holds the lease and the
 /// session collector has made its first pass (or 20 s went by), it asks <see cref="MateKeeper.Recover"/> once; a forwarder that can't listen yet, or a Rex or tmux that
 /// does not answer, is asked again a few times, and any other failure is logged and left for 'sindri mate restart'. After that it looks every 30 s (<see cref="MateKeeper.Observe"/>).
+/// That look also lets another agent go on when the Mate is at its usage limit (issue 5696).
 /// It never starts a Mate that was not running: a Mate the owner ended stays ended.
 /// </summary>
-internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease held, ISessionSnapshot snapshot, TimeProvider clock, ILogger<MateHost> log) : BackgroundService
+internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease held, ISessionSnapshot snapshot, MateStarts starts, TimeProvider clock, ILogger<MateHost> log) : BackgroundService
 {
     private const int FirstPassSeconds = 20;
     private const int RecoverTries = 5;
     private static readonly TimeSpan _second = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _retry = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan _look = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan _soon = TimeSpan.FromSeconds(3);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -27,7 +29,7 @@ internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease he
             await Recover(stoppingToken).ConfigureAwait(false);
             while (!stoppingToken.IsCancellationRequested)
             {
-                await Task.Delay(_look, clock, stoppingToken).ConfigureAwait(false);
+                await UntilTheNextLook(stoppingToken).ConfigureAwait(false);
                 if (held.Current is not null)
                 {
                     await Look(stoppingToken).ConfigureAwait(false);
@@ -37,6 +39,19 @@ internal sealed partial class MateHost(IServiceScopeFactory scopes, HeldLease he
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // shutting down
+        }
+    }
+
+    // 30 s, or a few seconds while a switch waits for the running answer to end (issue 5696)
+    private async Task UntilTheNextLook(CancellationToken ct)
+    {
+        for (var waited = TimeSpan.Zero; waited < _look; waited += _soon)
+        {
+            await Task.Delay(_soon, clock, ct).ConfigureAwait(false);
+            if (starts.SwitchWaits)
+            {
+                return;
+            }
         }
     }
 
