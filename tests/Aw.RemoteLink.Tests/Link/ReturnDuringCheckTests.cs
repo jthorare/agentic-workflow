@@ -45,12 +45,14 @@ public sealed class ReturnDuringCheckTests
     {
         var (f, waiting) = await Checking();
         await using var link = f.Link;
+        var probes = f.Clock.Armings(LinkRules.ProbeEvery);
 
         _ = f.Link.Suspend();
         _ = f.Link.Resume();
         await LinkFixture.Eventually(() => f.Link.State == LinkState.Connected(OldPort));
+        // The wait for the next probe is the only one left: nothing is armed that could still dial.
+        await LinkFixture.Eventually(() => f.Clock.Armings(LinkRules.ProbeEvery) > probes && f.Clock.Waiting.SequenceEqual([LinkRules.ProbeEvery]));
         await f.Clock.Step(LinkRules.ReturnPatience);
-        await Task.Delay(100, LinkFixture.Ct);
 
         await LinkFixture.Eventually(() => waiting.Cancelled);
         Assert.Equal(1, f.Transport.Opens);
@@ -83,7 +85,8 @@ public sealed class ReturnDuringCheckTests
             // The late answer says that access ended: it is about a look that was given up.
             f.Http.RevokeAll();
             f.Rig.Gate.Release(FakeStep.HttpCheckInFlight);
-            await Task.Delay(100, LinkFixture.Ct);
+            again.Silent();
+            await f.Link.ChecksGivenUp.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
 
             Assert.Equal(LinkState.Connected(NewPort), f.Link.State);
             Assert.Equal(phases, f.Phases.Count);
@@ -115,7 +118,7 @@ public sealed class ReturnDuringCheckTests
             await LinkFixture.Eventually(() => f.Link.State == LinkState.Connected(OldPort));
             var sent = f.Http.CredentialsSeen.Count;
             waiting.Answers();
-            await Task.Delay(100, LinkFixture.Ct);
+            await f.Link.ChecksGivenUp.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
 
             Assert.Equal(sent, f.Http.CredentialsSeen.Count);
             Assert.Equal(1, f.Transport.Opens);
@@ -165,7 +168,7 @@ public sealed class ReturnDuringCheckTests
         var checks = f.Http.CredentialsSeen.Count;
 
         f.Link.CheckNow();
-        await Task.Delay(50, LinkFixture.Ct);
+        await LinkFixture.Eventually(() => !f.Link.IsCheckAsked);   // taken while the check still waits
         waiting.Answers();
 
         await LinkFixture.Eventually(() => f.Http.CredentialsSeen.Count == checks + 2);
@@ -184,7 +187,7 @@ public sealed class ReturnDuringCheckTests
         await again.Asked;
         _ = f.Link.Suspend();
         await f.Clock.Step(LinkRules.ReturnPatience);
-        await Task.Delay(100, LinkFixture.Ct);
+        await f.Turned();
 
         Assert.Equal(1, f.Transport.Opens);
         Assert.Equal(LinkState.CheckingLink, f.Link.State);

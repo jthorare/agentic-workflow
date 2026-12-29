@@ -39,7 +39,8 @@ public sealed class DialRateTests
                 _ = f.Link.NetworkChanged();
             }
 
-            await Task.Delay(2, LinkFixture.Ct);
+            await f.Turned();
+            await f.Clock.Armed();   // the link has done what it could and waits on the clock
         }
 
         var dials = f.Transport.Opens - opens;
@@ -90,8 +91,9 @@ public sealed class DialRateTests
         _ = f.Link.Suspend();
         _ = f.Link.Resume();
         await LinkFixture.Eventually(() => f.Link.State.Attempt == 1);
+        // The one wait is what is left of the gap, so the step below ends none.
+        await LinkFixture.Eventually(() => f.Clock.Waiting.SequenceEqual([LinkRules.DialGap - half]));
         await f.Clock.Step(LinkRules.DialGap - half - TimeSpan.FromMilliseconds(1));
-        await Task.Delay(50, LinkFixture.Ct);
         Assert.Equal(opens, f.Transport.Opens);
         f.Clock.Advance(TimeSpan.FromMilliseconds(1));
 

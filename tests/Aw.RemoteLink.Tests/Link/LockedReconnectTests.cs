@@ -16,7 +16,7 @@ public sealed class LockedReconnectTests
         var f = await Locked(secrets);
 
         f.Clock.Advance(TimeSpan.FromHours(8));
-        await Settle();
+        await f.Turned();
         Assert.Equal((LinkPhase.Reconnecting, 1), (f.Link.State.Phase, f.Transport.SessionsOpened));
         Assert.DoesNotContain(f.Rig.Observer.States, static s => s.Failure is not null || s.Detail?.Contains("key", StringComparison.Ordinal) == true);
 
@@ -134,9 +134,9 @@ public sealed class LockedReconnectTests
         await f.UntilPhase(LinkPhase.Reconnecting, times: 5);   // four tries were refused with the app open
         _ = f.Link.Suspend();
         await f.Clock.Step(LinkRules.Backoff(5));
-        await Settle();
+        await f.Turned();
         f.Clock.Advance(TimeSpan.FromHours(8));
-        await Settle();
+        await f.Turned();
         Assert.Equal(LinkPhase.Reconnecting, f.Link.State.Phase);
 
         _ = f.Link.Resume();
@@ -163,7 +163,7 @@ public sealed class LockedReconnectTests
 
         LockAtTheRead(f, secrets, locks: null);
         Refuse(f, secrets, on: false);
-        await Settle();
+        await Until(() => !f.Link.IsDialPending);   // the first return's dial is over
         _ = f.Link.Resume();
 
         await Until(() => f.Link.State.Phase == LinkPhase.Connected);
@@ -185,7 +185,7 @@ public sealed class LockedReconnectTests
         _ = f.Link.Resume();
         _ = f.Link.Suspend();
         await f.Clock.Step(LinkRules.DialGap);
-        await Settle();
+        await Until(() => !f.Link.IsDialPending);
         Assert.Equal((LinkPhase.Idle, opened), (f.Link.State.Phase, f.Transport.SessionsOpened));
         _ = f.Link.Resume();
 
@@ -202,9 +202,10 @@ public sealed class LockedReconnectTests
 
         _ = f.Link.Resume();
         await Until(() => f.Link.State.Phase == LinkPhase.Failed);
+        await f.Link.KeeperRun.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
         var opened = f.Transport.SessionsOpened;
+        Assert.Equal(0, f.Clock.Waits);
         f.Clock.Advance(TimeSpan.FromHours(1));
-        await Settle();
 
         Assert.Equal((LinkFailure.AccessEnded, opened), (f.Link.State.Failure, f.Transport.SessionsOpened));
     }
@@ -219,7 +220,7 @@ public sealed class LockedReconnectTests
         _ = f.Link.Suspend();
         Refuse(f, secrets, on: true);
         await f.Clock.Step(LinkRules.Backoff(1));
-        await Settle();
+        await f.Turned();   // the try met the lock, and the keeper waits for the return
         return f;
     }
 
@@ -246,8 +247,6 @@ public sealed class LockedReconnectTests
             f.Rig.Keys.Reading = locks;
         }
     }
-
-    private static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(150), TimeProvider.System, LinkFixture.Ct);
 
     private static async Task Until(Func<bool> there)
     {

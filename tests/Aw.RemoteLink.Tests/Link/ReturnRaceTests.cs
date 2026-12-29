@@ -181,19 +181,20 @@ public sealed class ReturnRaceTests
     {
         var f = new LinkFixture();
         _ = await f.Connected();
+        await f.Clock.Armed();   // the wait for the next probe, which the step below ends
         _ = f.Link.Suspend();
 
         var asked = f.Http.Calls.Count;
 
         _ = f.Link.NetworkChanged();
         f.Clock.Advance(LinkRules.ProbeEvery);
-        await Task.Delay(100, LinkFixture.Ct);
+        await f.Turned();
         Assert.Equal(1, f.Transport.Opens);
         Assert.Equal(asked, f.Http.Calls.Count);
 
         _ = await f.Link.Disconnect();
         var idle = f.Link.NetworkChanged();
-        await Task.Delay(100, LinkFixture.Ct);
+        await LinkFixture.Eventually(() => !f.Link.IsDialPending);
 
         Assert.Equal(LinkState.Idle, idle);
         Assert.Equal(1, f.Transport.Opens);
@@ -286,7 +287,7 @@ public sealed class ReturnRaceTests
         await using var link = f.Link;
         _ = f.Link.Suspend();
         await f.Clock.Step(LinkRules.ReturnPatience);
-        await Task.Delay(100, LinkFixture.Ct);
+        await f.Turned();
         Assert.Equal(1, f.Transport.Opens);
 
         _ = f.Link.Resume();
@@ -351,7 +352,8 @@ public sealed class ReturnRaceTests
         for (var tick = 0; tick < 600; tick++)
         {
             _ = f.Link.NetworkChanged();
-            await Task.Delay(1, LinkFixture.Ct);
+            await f.Turned();
+            await f.Clock.Armed();   // the link has done what it could and waits on the clock
             f.Clock.Advance(TimeSpan.FromMilliseconds(100));
         }
 

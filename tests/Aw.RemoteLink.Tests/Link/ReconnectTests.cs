@@ -74,7 +74,7 @@ public sealed class ReconnectTests
 
         var first = f.Link.DialNow();
         var second = f.Link.DialNow();
-        await Task.Delay(50, LinkFixture.Ct);
+        await f.Turned();
 
         Assert.Equal((opens, false, false), (f.Transport.Opens, first.IsCompleted, second.IsCompleted));
         f.Rig.Gate.Release(FakeStep.Open);

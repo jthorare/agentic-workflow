@@ -82,6 +82,24 @@ internal sealed class LinkFixture
         }
     }
 
+    /// <summary>
+    /// Waits until the link's keeper has taken a "check now", twice: it takes the second one only after it has done everything that was due before the
+    /// first. It asks for a check, so use it where one changes nothing: with the app off the screen, in a race or while the link is made again.
+    /// </summary>
+    internal async Task Turned()
+    {
+        for (var turn = 0; turn < 2; turn++)
+        {
+            Link.CheckNow();
+            var began = TimeProvider.System.GetTimestamp();
+            while (Link.IsCheckAsked)
+            {
+                Assert.True(TimeProvider.System.GetElapsedTime(began) < TimeSpan.FromSeconds(5), "the link didn't take a check within 5 s");
+                await Task.Yield();
+            }
+        }
+    }
+
     internal Task UntilPhase(LinkPhase phase, int times = 1) => Until(() => Phases.Where(p => p == phase).Skip(times - 1).Any());
 
     /// <summary>Everything the link could have shown or sent that holds text: states, commands, stored values.</summary>

@@ -10,10 +10,36 @@ namespace Aw.RemoteLink.Testing;
 /// <param name="fake">The clock it steps.</param>
 public sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
 {
+    private readonly Lock _waitsLock = new();
+    private readonly List<TimeSpan> _waiting = [];
+    private readonly Dictionary<TimeSpan, int> _armings = [];
     private int _armed;
 
     /// <summary>Gets how many waits are armed and not over, for a test that has to know that two loops both wait before it steps.</summary>
     public int Waits => Volatile.Read(ref _armed);
+
+    /// <summary>Gets how long each wait that is armed and not over was armed for, in the order they were armed.</summary>
+    public IReadOnlyList<TimeSpan> Waiting
+    {
+        get
+        {
+            lock (_waitsLock)
+            {
+                return [.. _waiting];
+            }
+        }
+    }
+
+    /// <summary>Gets how many waits of this length were armed so far, over or not, so a test can tell a new one from one that still stands.</summary>
+    /// <param name="length">The length of the wait.</param>
+    /// <returns>The count.</returns>
+    public int Armings(TimeSpan length)
+    {
+        lock (_waitsLock)
+        {
+            return _armings.GetValueOrDefault(length);
+        }
+    }
 
     /// <inheritdoc />
     public override TimeZoneInfo LocalTimeZone => fake.LocalTimeZone;
@@ -72,13 +98,14 @@ public sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
     {
         private readonly SteppedClock _clock;
         private readonly ITimer _timer;
+        private readonly TimeSpan _length;
         private readonly Lock _lock = new();
         private bool _counted;
         private bool _over;
 
         internal Wait(SteppedClock clock, TimerCallback callback, object? state, TimeSpan dueTime)
         {
-            _clock = clock;
+            (_clock, _length) = (clock, dueTime);
             _timer = clock.Make(
                 s =>
                 {
@@ -92,7 +119,7 @@ public sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
                 if (!_over)
                 {
                     _counted = true;
-                    _ = Interlocked.Increment(ref clock._armed);
+                    clock.Count(dueTime);
                 }
             }
         }
@@ -119,9 +146,28 @@ public sealed class SteppedClock(FakeTimeProvider fake) : TimeProvider
                 if (_counted)
                 {
                     _counted = false;
-                    _ = Interlocked.Decrement(ref _clock._armed);
+                    _clock.Uncount(_length);
                 }
             }
+        }
+    }
+
+    private void Count(TimeSpan length)
+    {
+        lock (_waitsLock)
+        {
+            _waiting.Add(length);
+            _armings[length] = _armings.GetValueOrDefault(length) + 1;
+            _ = Interlocked.Increment(ref _armed);
+        }
+    }
+
+    private void Uncount(TimeSpan length)
+    {
+        lock (_waitsLock)
+        {
+            _ = _waiting.Remove(length);
+            _ = Interlocked.Decrement(ref _armed);
         }
     }
 

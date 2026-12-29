@@ -30,7 +30,7 @@ public sealed class ResumeTests
         await f.Known();
 
         var state = f.Link.Resume();
-        await Settle();
+        await f.Until(() => !f.Link.IsDialPending);
 
         Assert.Equal(LinkPhase.Idle, state.Phase);
         Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
@@ -93,7 +93,7 @@ public sealed class ResumeTests
         var opens = f.Transport.Opens;
 
         var state = f.Link.Resume();
-        await Settle();
+        await f.Until(() => !f.Link.IsDialPending);
 
         Assert.Equal(reason, state.Failure);
         Assert.Equal(opens, f.Transport.Opens);
@@ -125,13 +125,10 @@ public sealed class ResumeTests
         {
             _ = f.Link.Resume();
             _ = await f.Link.Disconnect();
-            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, LinkFixture.Ct);
+            await f.Until(() => !f.Link.IsDialPending);   // a dial that was left behind has run by now
 
             Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
             Assert.Equal(f.Transport.SessionsOpened, f.Transport.SessionsDisposed);
         }
     }
-
-    // Resume dials in the background; a short real wait lets a wrong dial show itself before the test looks.
-    private static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(150), TimeProvider.System, LinkFixture.Ct);
 }
