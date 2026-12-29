@@ -1243,8 +1243,8 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LINEAR-011` | A Linear write when Linear never confirmed them and the one re-read didn't find them (504, with `outcome: "unknown"` and `clientId`): "Linear didn't confirm the comment on ENG-12 (fix: retry; the same client id is never posted twice)" |
 | `SND-LINEAR-404` | The same read when the profile picks no Linear team (404): "Sindri has nothing stored for OPS yet" |
 | `SND-MATE-001` | The Centralized Mate is not running, so there is no session to attach to (404; fix: `sindri mate restart`) |
-| `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, or tmux refused (503) |
-| `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri (503) |
+| `SND-MATE-002` | The Mate session could not be started: no claude-code entry in the agent catalog, the Mate folder or launch secret could not be written, tmux refused, the restart took over 90 s, or an earlier start has not ended yet (503) |
+| `SND-MATE-003` | The Mate forwarder is not listening, so the Mate would have no route to Sindri; a listener that is not up after 20 s ends with this too (503) |
 | `SND-MATE-008` | A start with `onlyIfStopped`, or the recovery after a control plane restart: Rex or tmux did not say in time whether the Mate runs, so nothing was started or stopped (503; try again) |
 | `SND-MATE-004` | The Mate watch could not scan the ledger (its scratch store is full or unwritable); nothing is offered and the next scan starts over (503) |
 | `SND-MATE-005` | A Mate watch is already running; a home has one (409; CLI exit 3) |
