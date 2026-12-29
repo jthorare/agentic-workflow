@@ -161,7 +161,7 @@ S
 case "$1" in
   --version) [ -s "$F/dotnet-version" ] || { echo "A compatible .NET SDK was not found." >&2; exit 155; }; cat "$F/dotnet-version" ;;
   workload) echo "Installed Workload Id"; cat "$F/workloads" ;;
-  msbuild) case "$*" in *CodesignEntitlements*) [ ! -f "$F/msbuild.exit" ] || exit "$(cat "$F/msbuild.exit")" ;; esac
+  msbuild) case "$*" in *CodesignEntitlements*) [ ! -f "$F/msbuild.exit" ] || { echo "x.csproj : error MSB4019: no such import"; exit "$(cat "$F/msbuild.exit")"; } ;; esac
     for a; do case "$a" in -getProperty:*) cat "$F/prop-${a#-getProperty:}" 2>/dev/null ;; esac; done; exit 0 ;;
   restore) case "$2" in *Tests.csproj) [ ! -f "$F/test-restore.out" ] || { cat "$F/test-restore.out"; exit 1; } ;; esac
     [ ! -f "$F/restore.out" ] || { cat "$F/restore.out"; exit 1; } ;;

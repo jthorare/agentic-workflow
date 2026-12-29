@@ -254,8 +254,9 @@ cd "$SRC" || failed "no $SRC"
 # signs with that list, never with the project's file. A file every build would sign with is refused.
 [ ! -f "$(dirname "$project")/Entitlements.plist" ] || failed "the phone app has an Entitlements.plist, which every build would sign with: name a file for the phone build instead"
 # no answer is not "no rights": a call that failed would ship the app without them
-rights=$(aw_dotnet msbuild "$project" -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements 2>"$logs/entitlements.log" | tr -d '\r\n') \
-  || failed "could not read the app's entitlements ($logs/entitlements.log)"
+rights=$(aw_dotnet msbuild "$project" -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements 2>"$logs/entitlements.log") \
+  || { printf '%s\n' "$rights" >>"$logs/entitlements.log"; failed "could not read the app's entitlements ($logs/entitlements.log)"; }   # msbuild prints its errors to stdout
+rights=$(printf %s "$rights" | tr -d '\r\n')
 [ -n "$rights" ] || failed "the project names no entitlements for a phone build, and the app would ship without notifications: restore CodesignEntitlements in $project"
 file=${rights//\\//}; case "$file" in /*) ;; *) file=$(dirname "$project")/$file ;; esac
 m=$(rights_check "$file" 2>&1) || failed "the phone app's entitlements ($rights) are not the ones this release signs, $m. The list is RIGHTS in scripts/ios-release.sh"
@@ -296,8 +297,8 @@ app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ "$(aw_plist_value "$app/Info.plist" CFBundleVersion)" = "$build" ] || failed "the built app is not build $build: is CFBundleVersion fixed in its Info.plist?"
 # a link could point at a file of this Mac, and the upload would carry it to Apple. An iOS app has none.
 [ -z "$(find "$app" "$(dirname "$app")"/*.dSYM -type l -print 2>/dev/null | head -n 1)" ] || failed "the built app or its symbols hold a link: not uploaded"
-# only the main app's rights are signed and read, so an extension inside it would go up unchecked
-[ -z "$(find "$app" \( -name PlugIns -o -name '*.appex' \) -print 2>/dev/null | head -n 1)" ] || failed "the built app has an extension (PlugIns or .appex), and this release reads the main app's rights only: not uploaded"
+# only the main app's rights are signed and read, so an extension, a watch app or an app clip inside it would go up unchecked
+[ -z "$(find "$app" \( -name PlugIns -o -name '*.appex' -o -name Watch -o -name AppClips \) -print 2>/dev/null | head -n 1)" ] || failed "the built app has an extension, a watch app or an app clip (PlugIns, .appex, Watch or AppClips), and this release reads the main app's rights only: not uploaded"
 # the UI driver lets another program press buttons in the app: a debug tool that no released app may hold
 [ -z "$(find "$app" -iname '*UiDriver*' -print 2>/dev/null | head -n 1)" ] || failed "the built app has the UI driver in it, a debug tool: the project must refer to Aw.UiDriver in Debug only"
 answer=$(aw_plist_value "$app/Info.plist" ITSAppUsesNonExemptEncryption) || answer=""
