@@ -106,8 +106,15 @@ for ((i = 0; i < parts; i++)); do
   "$VALE" --config "$ROOT/.vale.ini" --no-exit --output JSON "${part[@]}" >"$files_list.out.$i" 2>"$files_list.err.$i" &
   vales+=($!)
 done
-wait
-vales=()
+# Wait for each call by its pid: a bare wait drops the statuses. Vale uses 0, 1 and 2; above that it was killed or broke.
+for ((i = 0; i < parts; i++)); do
+  rc=0; wait "${vales[i]}" || rc=$?
+  unset 'vales[i]'
+  [ "$rc" -le 2 ] || { echo "check-prose: vale failed: call $((i + 1)) of $parts ended with status $rc" >&2; exit 2; }
+  # A healthy call always prints at least {}.
+  [ -s "$files_list.out.$i" ] || [ -s "$files_list.err.$i" ] ||
+    { echo "check-prose: vale failed: call $((i + 1)) of $parts printed nothing" >&2; exit 2; }
+done
 cat "$files_list".out.* >"$files_list.out"
 cat "$files_list".err.* >"$files_list.err"
 if ! jq -s -e 'all(type == "object")' "$files_list.out" >/dev/null 2>&1; then
