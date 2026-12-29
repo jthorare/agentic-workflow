@@ -13,13 +13,17 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// showed at the last look, as a row that is made anew does. What stands at a page's first look is recorded as seen. An assertive text that changes after that
 /// look, in the page's first second, is spoken after it, if it still stands. A new text on a Needs You card is quiet when its row did not show at the last look,
 /// and one of class <c>on-change</c> is quiet whenever it comes with its words.
-/// One of class <c>once</c> that is hidden and shows again with the same words is not spoken again.
+/// One of class <c>once</c> that is hidden and shows again with the same words is not spoken again. Words that stay while <see cref="AboutProperty"/> changes
+/// are new ones.
 /// </summary>
 /// <param name="view">The view.</param>
 /// <param name="voice">What speaks.</param>
 /// <param name="covered">Whether the app is covered now.</param>
 internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> covered)
 {
+    /// <summary>What a marked text is about, for a text whose words can read the same about another thing.</summary>
+    public static readonly AttachedProperty<string?> AboutProperty = AvaloniaProperty.RegisterAttached<SpokenMarks, TextBlock, string?>("About");
+
     private static readonly TimeSpan _opening = TimeSpan.FromSeconds(1);
 
     // every marked text of the app, and what it showed at the last look
@@ -31,6 +35,10 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
     private HashSet<string> _rows = new(StringComparer.Ordinal);
     private int _looks;
     private bool _again;
+
+    public static string? GetAbout(TextBlock text) => text.GetValue(AboutProperty);
+
+    public static void SetAbout(TextBlock text, string? value) => text.SetValue(AboutProperty, value);
 
     /// <summary>Notes every text that gets a mark from now on. Only texts: what a person types is never read.</summary>
     internal static void Watch()
@@ -84,6 +92,7 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         var words = Shows(text);
         var urgent = AutomationProperties.GetLiveSetting(text) == AutomationLiveSetting.Assertive;
         var old = IsOld(text, mark);
+        var another = IsAboutAnother(text, mark);
         var row = (text.DataContext as NeedsYouCard)?.Id;
         if (row is not null)
         {
@@ -95,7 +104,7 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
             return null;
         }
 
-        var say = page == Age.Open && !old && IsNew(words, mark, row) && IsInReach(text);
+        var say = page == Age.Open && !old && IsNew(words, mark, row, another) && IsInReach(text);
         var first = IsFirst(showing, row, words);
         mark.Words = Remembered(text, mark, words);
         return say && first ? (words!, urgent) : null;
@@ -112,7 +121,7 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
     // why: an error that comes while its page opens must not be lost; no layout may follow, so it is looked at again
     private bool IsKeptBack(Mark mark, string? words, string? row, bool urgent, bool opening)
     {
-        if (!opening || !urgent || !IsNew(words, mark, row))
+        if (!opening || !urgent || !IsNew(words, mark, row, another: false))
         {
             return false;
         }
@@ -163,8 +172,17 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
     // why: cards share their words, as the note of a changed question; what one row shows says nothing of another
     private static string Under(string? row, string words) => row + "\n" + words;
 
-    private bool IsNew(string? words, Mark mark, string? row) =>
-        words is not null && !string.Equals(words, mark.Words, StringComparison.Ordinal) && !_showing.Contains(Under(row, words));
+    private bool IsNew(string? words, Mark mark, string? row, bool another) =>
+        words is not null && (another || (!string.Equals(words, mark.Words, StringComparison.Ordinal) && !_showing.Contains(Under(row, words))));
+
+    // why: two repos that aren't set up have the same note
+    private static bool IsAboutAnother(TextBlock text, Mark mark)
+    {
+        var about = GetAbout(text);
+        var another = mark.About is not null && !string.Equals(about, mark.About, StringComparison.Ordinal);
+        mark.About = about;
+        return another;
+    }
 
     // why: a failed read ("once") stands over its list and can be scrolled out of sight when it comes; no later look would say it
     private bool IsInReach(TextBlock text) => text.Classes.Contains("once") || IsOnScreen(text);
@@ -214,6 +232,8 @@ internal sealed class SpokenMarks(Control view, PhoneVoice voice, Func<bool> cov
         internal object? Of { get; set; } = Nobody;
 
         internal string? Words { get; set; }
+
+        internal string? About { get; set; }
 
         internal DateTimeOffset At { get; init; }
 

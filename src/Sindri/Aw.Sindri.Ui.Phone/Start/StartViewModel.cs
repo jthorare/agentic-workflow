@@ -118,6 +118,9 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     /// <summary>Gets a value indicating whether "Try again" follows the choices.</summary>
     public bool UnreadLast => Unread && HasChoices;
 
+    /// <summary>Gets the picked repo's name: what <see cref="RepoNote"/> is about.</summary>
+    public string? PickedRepo => _repo?.Name;
+
     /// <summary>Gets the note on the picked repo, or null.</summary>
     public string? RepoNote => _repo switch
     {
@@ -281,7 +284,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     private void Changed()
     {
-        foreach (var name in (string[])[nameof(NoForm), nameof(NoFormFirst), nameof(NoFormLast), nameof(UnreadFirst), nameof(UnreadLast), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel), nameof(SentNote), nameof(CanForget), nameof(IsRefused)])
+        foreach (var name in (string[])[nameof(NoForm), nameof(NoFormFirst), nameof(NoFormLast), nameof(UnreadFirst), nameof(UnreadLast), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(PickedRepo), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel), nameof(SentNote), nameof(CanForget), nameof(IsRefused)])
         {
             OnChanged(name);
         }

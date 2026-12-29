@@ -17,10 +17,11 @@
         <Border Classes="phone-card" IsVisible="{Binding HasKey}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="{DynamicResource Phone.Form.Inset}">
             <StackPanel Spacing="4">
-              <TextBlock Classes="phone-strong" Text="Also remove this phone's key from the computer" />
+              <!-- The switch says these words with its state. -->
+              <TextBlock Classes="phone-strong" Text="Also remove this phone's key from the computer" AutomationProperties.AccessibilityView="Raw" />
               <TextBlock Classes="phone-caption" Text="Deletes one line in ~/.ssh/authorized_keys. Needs the computer to be reachable." />
             </StackPanel>
-            <ToggleSwitch x:Name="KeySwitch" Grid.Column="1" Background="Transparent" VerticalAlignment="Center" IsChecked="{Binding AlsoKey}" AutomationProperties.Name="Also remove this phone's key from the computer" />
+            <v:NamedSwitch x:Name="KeySwitch" Grid.Column="1" Background="Transparent" VerticalAlignment="Center" IsChecked="{Binding AlsoKey}" Says="Also remove this phone's key from the computer" />
           </Grid>
         </Border>
         <TextBlock Classes="phone-caption" Text="{Binding AddressNote}" IsVisible="{Binding AddressNote, Converter={x:Static ObjectConverters.IsNotNull}}" />

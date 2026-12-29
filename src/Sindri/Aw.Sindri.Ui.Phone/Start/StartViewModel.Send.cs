@@ -17,18 +17,7 @@ internal sealed partial class StartViewModel
     private bool _ended;   // the computer says that the agent of the kept start is over: the same key gets that answer each time
 
     /// <summary>Gets or sets a value indicating whether the agent gets its own worktree.</summary>
-    public bool Worktree
-    {
-        get;
-        set
-        {
-            Set(ref field, value);
-            OnChanged(nameof(WorktreeSpoken));
-        }
-    }
-
-    /// <summary>Gets what a screen reader says of the worktree switch.</summary>
-    public string WorktreeSpoken => Worktree ? "Own worktree, on" : "Own worktree, off";
+    public bool Worktree { get; set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether a start is under way.</summary>
     public bool IsStarting { get; private set; }

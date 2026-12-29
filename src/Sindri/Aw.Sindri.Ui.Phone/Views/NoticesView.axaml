@@ -28,10 +28,11 @@
               <DataTemplate x:DataType="vm:NoticeRow">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="{DynamicResource Phone.Form.Inset}">
                   <StackPanel VerticalAlignment="Center">
-                    <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
+                    <!-- The switch says the name with its state. -->
+                    <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" />
                     <TextBlock Classes="phone-caption" Classes.fault="{Binding IsFault}" TextWrapping="Wrap" Text="{Binding Line}" />
                   </StackPanel>
-                  <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Name, StringFormat='Notifications from {0}'}" />
+                  <v:NamedSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding IsOn, Mode=OneWay}" Command="{Binding Toggle}" Says="{Binding Name, StringFormat='Notifications from {0}'}" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

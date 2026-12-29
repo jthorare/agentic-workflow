@@ -60,12 +60,12 @@
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}" MinHeight="{DynamicResource Phone.Tap}" Margin="{DynamicResource Phone.Form.Inset}">
                 <!-- The switch says these words with its state, which only its look tells. -->
                 <TextBlock Classes="phone-body" VerticalAlignment="Center" TextWrapping="Wrap" Text="Own worktree" AutomationProperties.AccessibilityView="Raw" />
-                <v:NamedSwitch Grid.Column="1" Background="Transparent" Margin="{DynamicResource Phone.Switch.End}" IsChecked="{Binding Worktree}" OnContent="" OffContent="" AutomationProperties.Name="{Binding WorktreeSpoken}" />
+                <v:NamedSwitch Grid.Column="1" Background="Transparent" Margin="{DynamicResource Phone.Switch.End}" IsChecked="{Binding Worktree}" OnContent="" OffContent="" Says="Own worktree" />
               </Grid>
             </StackPanel>
           </Border>
           <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="The agent works in its own copy of the repo." IsVisible="{Binding Worktree}" />
-          <TextBlock x:Name="RepoNoteLine" Classes="phone-caption once" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Text="{Binding RepoNote}" IsVisible="{Binding RepoNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock x:Name="RepoNoteLine" v:SpokenMarks.About="{Binding PickedRepo}" Classes="phone-caption once" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Text="{Binding RepoNote}" IsVisible="{Binding RepoNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock x:Name="AgentNoteLine" Classes="phone-problem once" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Text="{Binding AgentNote}" IsVisible="{Binding AgentNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <StackPanel x:Name="CommandBlock" IsVisible="{Binding Command, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock Classes="phone-caption" TextWrapping="Wrap" Text="Run this on the computer:" />
