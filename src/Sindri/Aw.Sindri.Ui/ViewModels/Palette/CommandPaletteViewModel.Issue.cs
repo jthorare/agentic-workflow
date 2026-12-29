@@ -33,7 +33,11 @@ internal sealed partial class CommandPaletteViewModel
         return number > 0 ? new TypedIssue(repo, number) : null;
     }
 
-    // at the end, so it moves no other row; it waits for the answer, which may say the number is a pull request's
+    // 'owner/name#number' that is not the board's: a card of those words is no card of that issue, so none is offered
+    private bool NamesAnotherRepo() => IssueAsTyped.Match(Query.Trim()).Groups["repo"].Success;
+
+    // at the end, so it moves no other row; it waits for the answer, which may say the number is a pull request's.
+    // While the agents or a source are not known, Enter alone does not run it: work of this number may be there.
     private IReadOnlyList<PaletteSection> WithIssue(IReadOnlyList<PaletteSection> sections, TypedIssue issue, string query)
     {
         if (Waiting(query) || Taken(issue, query) || CardBoard?.Invoke() is not { } board)
@@ -41,8 +45,10 @@ internal sealed partial class CommandPaletteViewModel
             return sections;
         }
 
-        return [.. sections, new(Labels.PaletteAddHeading, [PaletteEntry.ForIssueCard(board, issue.Name, issue.Link)])];
+        return [.. sections, new(Labels.PaletteAddHeading, [PaletteEntry.ForIssueCard(board, issue.Name, issue.Link, unchosen: AgentsUnknown || SearchFailed(query))])];
     }
+
+    private bool SearchFailed(string query) => Kept(query)?.Failed.Count > 0;
 
     // a card or a found pull request already stands for the number
     private bool Taken(TypedIssue issue, string query) =>

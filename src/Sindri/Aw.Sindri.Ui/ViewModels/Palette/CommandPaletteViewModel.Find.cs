@@ -149,7 +149,7 @@ internal sealed partial class CommandPaletteViewModel
 
     // the card offered when nothing is found, else another card under the found rows
     private IReadOnlyList<PaletteSection> WithCardOffer(IReadOnlyList<PaletteSection> found, string query) =>
-        WithAnotherCard(WithUnread(found.Count == 0 ? [.. NewCardSection(query)] : found, query), query);
+        NamesAnotherRepo() ? WithUnread(found, query) : WithAnotherCard(WithUnread(found.Count == 0 ? [.. NewCardSection(query)] : found, query), query);
 
     private string Squeezed() => new([.. Query.Where(c => !char.IsWhiteSpace(c)).Select(char.ToLowerInvariant)]);
 

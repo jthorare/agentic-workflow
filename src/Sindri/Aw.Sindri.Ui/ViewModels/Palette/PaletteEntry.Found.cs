@@ -78,11 +78,13 @@ internal sealed partial class PaletteEntry
     /// <param name="board">The board's name.</param>
     /// <param name="issue">The issue as 'owner/name#number'.</param>
     /// <param name="link">The issue's address.</param>
+    /// <param name="unchosen">True while the agents or a source are not known, so Enter alone does not run it.</param>
     /// <returns>The entry.</returns>
-    internal static PaletteEntry ForIssueCard(string board, string issue, string link) =>
+    internal static PaletteEntry ForIssueCard(string board, string issue, string link, bool unchosen) =>
         new("newcard:issue", Labels.PaletteAddIssue(issue), key: string.Empty, enabled: true, control: null, page: null)
         {
             NewCardTitle = link,
+            IsAfterthought = unchosen,
             Detail = Labels.PaletteOnBoard(board),
         };
 
