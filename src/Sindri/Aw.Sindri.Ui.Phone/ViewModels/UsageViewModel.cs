@@ -26,6 +26,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private bool _read;
     private UsageLimitsView? _limits;
     private IReadOnlyList<UsageStopCard> _sessions = [];
+    private IReadOnlyList<UsageStopCard> _lanes = [];   // the lanes of the last read of Home that answered
 
     internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock, Func<bool>? twentyFour = null)
     {
@@ -101,6 +102,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             {
                 (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
                 ShowsProviders = true;
+                ShowStops([.. _sessions, .. _lanes]);
                 return;
             }
 
@@ -157,6 +159,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     // why: the lanes' rows come from one source; only a current read of it can say that nobody is out
     private void Show(List<UsageStopCard> stops, HomeSourceHealthView? lanes, bool partial, string? problem, bool sessionsRead)
     {
+        _lanes = stops;
         ShowStops([.. _sessions, .. stops]);
         ShowLanes(lanes, stops.Count > 0);
         Partial = partial ? "Only the first five pages of Home were checked. More lanes may be out of usage." : null;
