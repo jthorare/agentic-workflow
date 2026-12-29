@@ -62,7 +62,7 @@ internal sealed partial class HomeViewModel
     private void Uncover()
     {
         Sheet = null;
-        if (_missed && IsLive && !_away)
+        if ((_missed || Shown?.Model.ReadsOnReturn == true) && IsLive && !_away)
         {
             _ = CatchUp();
         }

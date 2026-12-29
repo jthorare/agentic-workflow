@@ -37,6 +37,9 @@
     <!-- Under the panes, above the key row: a line that comes or goes above a pane would move its buttons under a finger. With no pane it leads the page.
          The button's row is measured first and the sentence gets what is left, or "Try again" would lie behind the keyboard or below the closed
          phone at the largest text. A long sentence scrolls. -->
+    <!-- Which sessions ended while the wall was away. It stands where the line below stands, so it moves no pane's buttons either. -->
+    <TextBlock DockPanel.Dock="{Binding Panes.Count, Converter={x:Static v:PhoneWallView.MessageSide}}" Classes="phone-text" Margin="16,8" TextWrapping="Wrap" Text="{Binding Gone}"
+               IsVisible="{Binding Gone, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.LiveSetting="Polite" />
     <Grid DockPanel.Dock="{Binding Panes.Count, Converter={x:Static v:PhoneWallView.MessageSide}}" Margin="16,8" RowDefinitions="*,Auto" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
       <ScrollViewer MaxHeight="240">
         <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />

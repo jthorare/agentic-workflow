@@ -85,9 +85,6 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     /// <summary>Gets a value indicating whether the last read failed, so that a person can ask again.</summary>
     public bool CanRetry { get; private set => Set(ref field, value); }
 
-    /// <summary>Gets the line that names the sessions that ended while the wall was away; empty otherwise.</summary>
-    public string Gone { get; } = string.Empty;
-
     /// <inheritdoc />
     public void Shown(bool on)
     {
@@ -119,7 +116,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     internal void Show()
     {
         Keep(picture: false);
-        _shown = true;
+        (_shown, _returned) = (true, _asked);
         if (_reading is null)
         {
             _reading = new CancellationTokenSource();
@@ -132,7 +129,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     /// <summary>The tab left the screen or lost its link: the terminals close. The panes go too, unless they are to be kept as pictures.</summary>
     internal void Hide()
     {
-        _shown = false;
+        (_shown, Gone) = (false, string.Empty);
         _reading?.Cancel();
         _reading?.Dispose();
         _reading = null;
@@ -184,7 +181,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     internal async Task Refresh(CancellationToken cancellationToken)
     {
         var asked = ++_asked;
-        var read = await _list(cancellationToken).ConfigureAwait(true);
+        var read = await Ask(cancellationToken).ConfigureAwait(true);
         if (asked < _answered)
         {
             return;
@@ -208,7 +205,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
         _old &= !_shown;
         FollowStarted(read.Value.Sessions);
-        _sessions = KeepingEnded(read.Value.Sessions);
+        _sessions = Heard(asked, read.Value.Sessions);
         (Message, CanRetry) = (_sessions.Count == 0 ? NoSessions : string.Empty, false);
         if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
         {
@@ -237,7 +234,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             _ = _sessions.RemoveAll(s => string.Equals(s.State, Ended, StringComparison.Ordinal) && !string.Equals(s.Ref, session, StringComparison.Ordinal));
         }
 
-        (_selected, _first) = (session, first);
+        (_selected, _first, Gone) = (session, first, string.Empty);
         Sync();
     }
 
@@ -283,7 +280,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             while (!stop.IsCancellationRequested)
             {
                 await Task.Delay(Every, _clock, stop).ConfigureAwait(true);
-                await Refresh(stop).ConfigureAwait(true);
+                if (_out == 0)
+                {
+                    await Refresh(stop).ConfigureAwait(true);
+                }
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)

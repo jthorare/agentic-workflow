@@ -26,6 +26,9 @@ internal interface IPhoneTab : INotifyPropertyChanged
     {
     }
 
+    /// <summary>Gets a value indicating whether it reads again when a page over the tabs is taken off it, though no event asked for that.</summary>
+    public bool ReadsOnReturn => false;
+
     /// <summary>The link went, or the app left: what was read may be old until the next read.</summary>
     public void LinkLost()
     {
