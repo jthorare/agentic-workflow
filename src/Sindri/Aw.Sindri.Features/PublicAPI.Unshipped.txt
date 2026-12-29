@@ -7238,3 +7238,55 @@ override Aw.Sindri.Features.GetLastStart.LastStartAgent.GetHashCode() -> int
 override Aw.Sindri.Features.GetLastStart.LastStartAgent.ToString() -> string!
 static Aw.Sindri.Features.GetLastStart.LastStartAgent.operator !=(Aw.Sindri.Features.GetLastStart.LastStartAgent? left, Aw.Sindri.Features.GetLastStart.LastStartAgent? right) -> bool
 static Aw.Sindri.Features.GetLastStart.LastStartAgent.operator ==(Aw.Sindri.Features.GetLastStart.LastStartAgent? left, Aw.Sindri.Features.GetLastStart.LastStartAgent? right) -> bool
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.<Clone>$() -> Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest!
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.AddLibraryRootRequest(string! Name, string! Path, System.Collections.Generic.IReadOnlyList<string!>? Deny = null) -> void
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.Deconstruct(out string! Name, out string! Path, out System.Collections.Generic.IReadOnlyList<string!>? Deny) -> void
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.Deny.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.Deny.init -> void
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.Equals(Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest? other) -> bool
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.Name.get -> string!
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.Name.init -> void
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.Path.get -> string!
+Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.Path.init -> void
+Aw.Sindri.Features.LibraryRoots.LibraryRootResponse
+Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.<Clone>$() -> Aw.Sindri.Features.LibraryRoots.LibraryRootResponse!
+Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.Changed.get -> bool
+Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.Changed.init -> void
+Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.Deconstruct(out bool Changed) -> void
+Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.Equals(Aw.Sindri.Features.LibraryRoots.LibraryRootResponse? other) -> bool
+Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.LibraryRootResponse(bool Changed) -> void
+Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest
+Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.<Clone>$() -> Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest!
+Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.Deconstruct(out string! Name) -> void
+Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.Equals(Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest? other) -> bool
+Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.Name.get -> string!
+Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.Name.init -> void
+Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.RemoveLibraryRootRequest(string! Name) -> void
+Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest
+Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.<Clone>$() -> Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest!
+Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.Deconstruct(out bool On) -> void
+Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.Equals(Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest? other) -> bool
+Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.On.get -> bool
+Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.On.init -> void
+Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.SetLibraryAwRequest(bool On) -> void
+override Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.GetHashCode() -> int
+override Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.ToString() -> string!
+override Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.Equals(object? obj) -> bool
+override Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.GetHashCode() -> int
+override Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.ToString() -> string!
+override Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.GetHashCode() -> int
+override Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.ToString() -> string!
+override Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.GetHashCode() -> int
+override Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.ToString() -> string!
+static Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.operator !=(Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest? left, Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest? right) -> bool
+static Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest.operator ==(Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest? left, Aw.Sindri.Features.LibraryRoots.AddLibraryRootRequest? right) -> bool
+static Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.operator !=(Aw.Sindri.Features.LibraryRoots.LibraryRootResponse? left, Aw.Sindri.Features.LibraryRoots.LibraryRootResponse? right) -> bool
+static Aw.Sindri.Features.LibraryRoots.LibraryRootResponse.operator ==(Aw.Sindri.Features.LibraryRoots.LibraryRootResponse? left, Aw.Sindri.Features.LibraryRoots.LibraryRootResponse? right) -> bool
+static Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.operator !=(Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest? left, Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest? right) -> bool
+static Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest.operator ==(Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest? left, Aw.Sindri.Features.LibraryRoots.RemoveLibraryRootRequest? right) -> bool
+static Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.operator !=(Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest? left, Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest? right) -> bool
+static Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest.operator ==(Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest? left, Aw.Sindri.Features.LibraryRoots.SetLibraryAwRequest? right) -> bool

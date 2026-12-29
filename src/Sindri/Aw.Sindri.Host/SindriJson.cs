@@ -14,7 +14,7 @@ internal static class SindriJson
 {
     /// <summary>Every context, in the order their types are looked up.</summary>
     public static IReadOnlyList<JsonSerializerContext> Contexts { get; } =
-        [SindriJsonContext.Default, SindriEngineJsonContext.Default, SindriBoardsJsonContext.Default, SindriRemoteJsonContext.Default];
+        [SindriJsonContext.Default, SindriEngineJsonContext.Default, SindriBoardsJsonContext.Default, SindriRemoteJsonContext.Default, SindriLibraryJsonContext.Default];
 
     /// <summary>All the contexts as one resolver.</summary>
     public static IJsonTypeInfoResolver Resolver { get; } = JsonTypeInfoResolver.Combine([.. Contexts]);

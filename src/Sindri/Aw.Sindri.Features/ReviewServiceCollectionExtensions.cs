@@ -5,6 +5,7 @@ using Aw.Sindri.Features.CreateItem;
 using Aw.Sindri.Features.GetLibrary;
 using Aw.Sindri.Features.GetLibraryDoc;
 using Aw.Sindri.Features.GetReviewPage;
+using Aw.Sindri.Features.LibraryRoots;
 using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Features.ReadPullRequests;
 using Aw.Sindri.Features.ReviewListFacts;
@@ -32,7 +33,11 @@ internal static class ReviewServiceCollectionExtensions
             .AddScoped<IValidator<RunReviewActionRequest>, RunReviewActionValidator>().AddCommand<RunReviewActionRequest, RunReviewActionResponse, RunReviewActionService>()
             .AddScoped<IValidator<RecordReviewReceipt.RecordReviewReceiptRequest>, AcceptAllValidator<RecordReviewReceipt.RecordReviewReceiptRequest>>().AddCommand<RecordReviewReceipt.RecordReviewReceiptRequest, RecordReviewReceipt.RecordReviewReceiptResponse, RecordReviewReceipt.RecordReviewReceiptService>()
             .AddScoped<ReviewPullLinks>().AddScoped<FixThreadPoster>().AddScoped<FixRoute>().AddScoped<FixSentRecorder>().AddScoped<FixTargets>()
-            .AddScoped<IFixItems, FixItemMaker>().AddScoped<IReviewRepos, ContextReviewRepos>();
+            .AddScoped<IFixItems, FixItemMaker>().AddScoped<IReviewRepos, ContextReviewRepos>()
+            .AddScoped<LibraryProfileWrite>()
+            .AddScoped<IValidator<AddLibraryRootRequest>, AcceptAllValidator<AddLibraryRootRequest>>().AddCommand<AddLibraryRootRequest, LibraryRootResponse, AddLibraryRootService>()
+            .AddScoped<IValidator<RemoveLibraryRootRequest>, AcceptAllValidator<RemoveLibraryRootRequest>>().AddCommand<RemoveLibraryRootRequest, LibraryRootResponse, RemoveLibraryRootService>()
+            .AddScoped<IValidator<SetLibraryAwRequest>, AcceptAllValidator<SetLibraryAwRequest>>().AddCommand<SetLibraryAwRequest, LibraryRootResponse, SetLibraryAwService>();
     }
 
     /// <summary>Adds ListReviews behind the query chain, its facts over Context and the summary reader.</summary>

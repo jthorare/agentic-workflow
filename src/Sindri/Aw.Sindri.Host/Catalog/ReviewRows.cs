@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Features.LibraryRoots;
 using Aw.Sindri.Features.ReadPullRequests;
 using Aw.Sindri.Features.RecordReviewReceipt;
 using Aw.Sindri.Features.RunReviewAction;
@@ -31,5 +32,14 @@ internal static class ReviewRows
         new(ActionId.From("RecordReviewReceipt"), typeof(RecordReviewReceiptRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/reviews/receipts", ShellRows.Form("sindri review receipt write <pr>"), "ready"),
+        new(ActionId.From("AddLibraryRoot"), typeof(AddLibraryRootRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/library/roots", ShellRows.Form("sindri"), "ready", SessionOk: false) { OwnerOnly = true },
+        new(ActionId.From("RemoveLibraryRoot"), typeof(RemoveLibraryRootRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "DELETE", "/sindri/library/roots/{name}", ShellRows.Form("sindri"), "ready", SessionOk: false) { OwnerOnly = true },
+        new(ActionId.From("SetLibraryAw"), typeof(SetLibraryAwRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/library/aw", ShellRows.Form("sindri"), "ready", SessionOk: false) { OwnerOnly = true },
     ];
 }

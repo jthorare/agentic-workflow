@@ -32,9 +32,6 @@ public sealed class UiClientRoutesTests : IDisposable
     // Every_pending_route_is_still_called_by_the_client. GET /sindri/items/{id}/scope stays out: it is the red line (#2798).
     private static readonly Dictionary<string, string> _pendingRoutes = new(StringComparer.Ordinal)
     {
-        ["POST /sindri/library/roots"] = "#2830 host route not built yet",
-        ["DELETE /sindri/library/roots/{id}"] = "#2830 host route not built yet",
-        ["POST /sindri/library/aw"] = "#2830 host route not built yet",
         ["GET /sindri/reviews/settings"] = "#2830 host route not built yet",
         ["PUT /sindri/reviews/settings"] = "#2830 host route not built yet",
     };

@@ -40,7 +40,7 @@ internal static class ApiScenarios
         ["Todos"] = TodoScenarios.All,
         ["Skills"] = SkillScenarios.All,
         ["LinearIssues"] = LinearIssueScenarios.All,
-        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReadPullRequestsScenarios.All, .. ReviewFixScenarios.All, .. ReviewActionScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All],
+        ["Reviews"] = [.. ReviewScenarios.All, .. ReviewLoginScenarios.All, .. ReadPullRequestsScenarios.All, .. ReviewFixScenarios.All, .. ReviewActionScenarios.All, .. LibraryScenarios.All, .. LibraryDocScenarios.All, .. LibraryRootScenarios.All],
         ["LinearReads"] = LinearReadScenarios.All,
         ["LinearWrite"] = LinearWriteScenarios.All,
         ["LinearConnection"] = LinearConnectionScenarios.All,
@@ -156,7 +156,7 @@ internal static class ApiScenarios
 
     /// <summary>Whether the scenario belongs to the Reviews group (the pages, the login save, the library and one doc of it).</summary>
     private static bool IsReviews(string slug, string scenario) =>
-        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReadPullRequestsScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || ReviewActionScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario);
+        ReviewScenarios.Handles(slug, scenario) || ReviewLoginScenarios.Handles(slug, scenario) || ReadPullRequestsScenarios.Handles(slug, scenario) || ReviewFixScenarios.Handles(slug, scenario) || ReviewActionScenarios.Handles(slug, scenario) || LibraryScenarios.Handles(slug, scenario) || LibraryDocScenarios.Handles(slug, scenario) || LibraryRootScenarios.Handles(slug, scenario);
 
     /// <summary>The host of a Reviews-group scenario.</summary>
     private static Task<GoldenHost> StartReviews(string slug, string scenario, CancellationToken ct) =>
@@ -290,6 +290,7 @@ internal static class ApiScenarios
         : ReviewWriteBody(host, slug, scenario, ct) is { } write ? write
         : LibraryScenarios.Handles(slug, scenario) ? () => LibraryScenarios.Body(host, scenario, ct)
         : LibraryDocScenarios.Handles(slug, scenario) ? () => LibraryDocScenarios.Body(host, scenario, ct)
+        : LibraryRootScenarios.Handles(slug, scenario) ? () => LibraryRootScenarios.Body(host, scenario, ct)
         : ConnectionSignInScenarios.Handles(slug, scenario) ? () => ConnectionSignInScenarios.Body(host, scenario, ct)
         : ConnectionScenarios.Handles(slug, scenario) ? () => ConnectionScenarios.Body(host, slug, scenario, ct)
         : MemoryScenarios.Handles(slug, scenario) ? () => MemoryScenarios.Body(host, slug, scenario, ct)

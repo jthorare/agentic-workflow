@@ -65,6 +65,6 @@ A session caller gets the same body with `doc.id`, `doc.kind`, `doc.status`, `do
 
 | Code | Meaning |
 |------|---------|
-| `SND-LIB-404` | No design doc the caller may read has that id: "No design doc '<id>'; `sindri library list` names them" (HTTP 404) |
+| `SND-LIB-404` | No design doc the caller may read has that id: "No design doc '<id>'; `sindri library list` names them" (HTTP 404). Also a remove that names no added folder |
 
 The per-doc codes `SND-LIB-010`..`019` are the convention's (`docs/conventions/design-docs.md`).

@@ -162,7 +162,7 @@ internal static class EndpointTable
         _ = commands.MapReviewContextMap();
         _ = commands.MapStopProcess();
         _ = commands.MapFirstRunWrites();
-        _ = commands.MapNotificationWrites();
+        _ = commands.MapNotificationWrites().MapLibraryRootWrites();
         _ = commands.MapAddRepo();
         _ = commands.MapRegisterMcp();
         _ = commands.MapOnboardRepo();

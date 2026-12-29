@@ -11,7 +11,7 @@ public sealed class ApiGoldenTests
     // hand-written before their routes (#2076): the Library roots writes in their own slot and the review settings in Ph9's api slot, each registering its rows and leaving this list;
     // the Linear hub's rows (#2077 Ph3) all left it when api served them;
     // the todo goldens (#2264 Ph1a) left it when api served GET /sindri/todos; todos-note left it when todo Ph3b served the note routes (#2418)
-    private static readonly string[] _pendingGoldenFolders = ["library-roots", "review-settings", "review-settings-save"];
+    private static readonly string[] _pendingGoldenFolders = ["review-settings", "review-settings-save"];
 
     private static bool IsPending(string file) => _pendingGoldenFolders.Any(p => file.StartsWith(p + "/", StringComparison.Ordinal));
 
@@ -30,7 +30,7 @@ public sealed class ApiGoldenTests
         Assert.Equal(expected, files);
 
         // the pending files are exactly the rows not yet registered
-        var pendingRows = ((IEnumerable<(string Slug, string Scenario)>)[.. LibraryRootScenarios.All, .. ReviewSettingsScenarios.All]).Select(r => $"{r.Slug}/{r.Scenario}.json").Order(StringComparer.Ordinal);
+        var pendingRows = ReviewSettingsScenarios.All.Select(r => $"{r.Slug}/{r.Scenario}.json").Order(StringComparer.Ordinal);
         Assert.Equal(pendingRows, all.Where(IsPending).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(ApiScenarios.All, r => _pendingGoldenFolders.Contains(r.Slug));
     }
@@ -127,6 +127,7 @@ public sealed class ApiGoldenTests
     // why: the profile and settings writes stay the owner's until the settings PR (#2374) removes that refusal; PR 5765 opened the rest to sessions
     private static readonly HashSet<string> _refusedSlugs = new(StringComparer.Ordinal)
     {
+        "library-roots",   // why: each write edits the profile, so it is the owner's; the golden library-roots/session-refused holds the refusal (issue 2830)
         "remote-pair-codes",   // why: these sessions don't send this start's token, so they can't be told from a sandboxed one: SND-AUTH-002 (issue 5561)
         "remote",   // why: the same for reading who may connect
         "sessions-id-last-message",   // why: only the owner reads what an ended session said (issue 7009)
