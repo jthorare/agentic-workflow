@@ -107,17 +107,38 @@ internal sealed partial class PhoneWallViewModel
         return kept.Count <= _columns ? kept : kept.FindAll(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal));
     }
 
+    /// <inheritdoc />
+    public void Keep(bool picture)
+    {
+        _keep = picture;
+        if (picture)
+        {
+            _old = true;
+            if (string.Equals(Message, NoSessions, StringComparison.Ordinal))
+            {
+                Message = Loading;
+            }
+        }
+
+        if (!picture && _kept)
+        {
+            Close();
+        }
+    }
+
+    private bool Hears => _shown && !_old;
+
     // no dot says "live" while the wall hears nothing
     private PhoneTone ToneOf(string state) => state switch
     {
-        _ when !_shown => PhoneTone.Neutral,
+        _ when !Hears => PhoneTone.Neutral,
         "running" => PhoneTone.Ok,
         "asking" => PhoneTone.Warning,
         _ => PhoneTone.Neutral,
     };
 
     // why: no word claims anything about a session nobody is hearing from
-    private string Said(string state) => _shown ? WordOf(state) : string.Empty;
+    private string Said(string state) => Hears ? WordOf(state) : string.Empty;
 
     private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
 

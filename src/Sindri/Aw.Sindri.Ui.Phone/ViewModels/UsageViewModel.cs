@@ -71,6 +71,9 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
+    // why: "nobody is out" is a claim about now, and a lost link ends it until the next read
+    void IPhoneTab.Keep(bool picture) => IsEmpty &= !picture;
+
     /// <summary>Reads who is out.</summary>
     /// <returns>The task.</returns>
     internal async Task Load()

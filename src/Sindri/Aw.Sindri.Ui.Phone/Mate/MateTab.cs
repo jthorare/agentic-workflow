@@ -206,6 +206,10 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
         _on = on;
         Mate.Shown(on);
         Follow();
+        if (!on)
+        {
+            Chat.Quiet();
+        }
     }
 
     public void Dispose()
