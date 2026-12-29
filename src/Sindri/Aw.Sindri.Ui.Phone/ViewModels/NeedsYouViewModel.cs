@@ -205,7 +205,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         // why: the risk comes before every text an agent wrote, so no text can make a risky card read like the harmless one it replaces
         var key = string.Join(
             '\n',
-            [row.Id, highRisk ? "risky" : "safe", decision?.Id, .. decision?.Options.Select(static o => $"{o.Id}:{o.RejectLike}:{o.Label}") ?? [], decision?.Question, row.Title, row.Reason]);
+            [row.Id, highRisk ? "risky" : "safe", row.Open?.Session, decision?.Id, .. decision?.Options.Select(static o => $"{o.Id}:{o.RejectLike}:{o.Label}") ?? [], decision?.Question, row.Title, row.Reason]);
         return new(
             row.Title,
             row.Reason,
@@ -216,6 +216,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
             Key = key,
             Why = Why(row.Id),
             Elsewhere = NeedsYouElsewhere.Words(row.Kind),
+            Chat = ChatOf(row),
         };
     }
 
