@@ -1095,6 +1095,28 @@ Aw.Sindri.Core.Launch.LaunchRequest.ColumnBrief.init -> void
 Aw.Sindri.Core.Boards.ICardLiveAgent.Number(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<long>!>
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
+Aw.Sindri.Core.Boards.BoardBindingRow.OutcomeRoutes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Boards.BoardBindingRow.OutcomeRoutes.init -> void
+Aw.Sindri.Core.Boards.ColumnOutcomes
+Aw.Sindri.Core.Boards.ColumnSkill.Outcomes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Boards.ColumnSkill.Outcomes.init -> void
+Aw.Sindri.Core.Events.BoardBindingSaved.OutcomeRoutes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Events.BoardBindingSaved.OutcomeRoutes.init -> void
+Aw.Sindri.Core.Events.BoardColumnStarted.Position.get -> int?
+Aw.Sindri.Core.Events.BoardColumnStarted.Position.init -> void
+Aw.Sindri.Core.Events.ColumnReport.Clean = 4 -> Aw.Sindri.Core.Events.ColumnReport
+Aw.Sindri.Core.Events.ColumnReport.Findings = 3 -> Aw.Sindri.Core.Events.ColumnReport
+Aw.Sindri.Core.Events.ColumnReport.Merged = 6 -> Aw.Sindri.Core.Events.ColumnReport
+Aw.Sindri.Core.Events.ColumnReport.Ready = 5 -> Aw.Sindri.Core.Events.ColumnReport
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.ColumnSkill = "column-skill" -> string!
+const Aw.Sindri.Core.Boards.BoardAutoMoveReasons.OutcomeStays = "column-outcome" -> string!
+static Aw.Sindri.Core.Boards.ColumnOutcomes.Asked(Aw.Sindri.Core.Boards.BoardBindingRow! rule, bool more) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Boards.ColumnOutcomes.Destination(Aw.Sindri.Core.Boards.BoardBindingRow! rule, Aw.Sindri.Core.Events.ColumnReport report) -> string?
+static Aw.Sindri.Core.Boards.ColumnOutcomes.Destinations(string? destination, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? routes) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Sindri.Core.Boards.ColumnOutcomes.Read(string? word) -> Aw.Sindri.Core.Events.ColumnReport?
+static Aw.Sindri.Core.Boards.ColumnOutcomes.Routes(Aw.Sindri.Core.Boards.BoardRow! board, string! column, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? routes) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyDictionary<string!, string!>?>!
+static Aw.Sindri.Core.Boards.ColumnOutcomes.Word(Aw.Sindri.Core.Events.ColumnReport report) -> string!
+static Aw.Sindri.Core.Boards.ColumnOutcomes.Words.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Mate.MateChoice
 Aw.Sindri.Core.Mate.MateChoice.<Clone>$() -> Aw.Sindri.Core.Mate.MateChoice!
 Aw.Sindri.Core.Mate.MateChoice.MateChoice(Aw.Sindri.Core.Launch.AgentId Agent, string? Model = null, string? Effort = null, bool Picked = false) -> void

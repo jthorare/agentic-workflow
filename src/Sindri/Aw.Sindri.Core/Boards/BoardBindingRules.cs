@@ -150,10 +150,10 @@ public static class BoardBindingRules
         return rendered;
     }
 
-    // why: a column's skills go when a card enters and start no run, so there is nothing to pin, to name or to move afterwards
+    // why: a column's skills go when a card enters and start no run, so there is nothing to pin or to name
     private static Error? ValidateSkillsDraft(string normalizedEvent, BoardBindingDraft draft) =>
-        !string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal) || !string.IsNullOrWhiteSpace(draft.ActionName) || !string.IsNullOrWhiteSpace(draft.OutcomeDestination)
-            ? SindriErrors.InvalidInput.With("a column's skills are sent when a card enters it: use the event 'enter' with no actionName and no outcomeDestination")
+        !string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal) || !string.IsNullOrWhiteSpace(draft.ActionName)
+            ? SindriErrors.InvalidInput.With("a column's skills are sent when a card enters it: use the event 'enter' with no actionName")
             : null;
 
     private static Error? ValidateEvent(string normalizedEvent, BoardBindingDraft draft)

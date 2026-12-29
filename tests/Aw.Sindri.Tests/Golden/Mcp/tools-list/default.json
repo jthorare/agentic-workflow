@@ -1163,7 +1163,7 @@
   },
   {
     "name": "board_card_finish",
-    "description": "Call this when the skill a board column sent you has ended: done, blocked (you can't finish it) or needs-answer (you wait for the person). A turn that ends is not taken as done. The card comes from your own session.",
+    "description": "Call this when the skill a board column sent you has ended, with one of the outcomes its message names, blocked (you can't finish it) or needs-answer (you wait for the person). Sindri then sends the column's next skill, moves the card to the column of that outcome, or leaves it for the person. A turn that ends is not taken as done. The card comes from your own session.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1174,7 +1174,16 @@
         },
         "outcome": {
           "type": "string",
-          "description": "done, blocked or needs-answer"
+          "description": "The outcome",
+          "enum": [
+            "done",
+            "findings",
+            "clean",
+            "ready",
+            "merged",
+            "blocked",
+            "needs-answer"
+          ]
         },
         "note": {
           "type": "string",
@@ -1393,7 +1402,7 @@
         },
         "skills": {
           "type": "array",
-          "description": "The column's skills, 1 to 20; only the first is sent. A second save for the column replaces the list.",
+          "description": "The column's skills, 1 to 20; the first is sent when a card enters, each next one when the agent ends the one before with 'done'. A second save for the column replaces the list.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -1440,7 +1449,34 @@
         },
         "outcomeDestination": {
           "type": "string",
-          "description": "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled"
+          "description": "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled. With 'skills': the column for 'done' of the last skill, whatever auto-move says"
+        },
+        "outcomeRoutes": {
+          "type": "object",
+          "description": "With 'skills' only: the column the card goes to for each outcome the agent gives board_card_finish. An outcome without a column leaves the card and asks the person. Left out, a saved rule keeps its routes; {} takes them away.",
+          "additionalProperties": false,
+          "properties": {
+            "done": {
+              "type": "string",
+              "description": "Board column"
+            },
+            "findings": {
+              "type": "string",
+              "description": "Board column"
+            },
+            "clean": {
+              "type": "string",
+              "description": "Board column"
+            },
+            "ready": {
+              "type": "string",
+              "description": "Board column"
+            },
+            "merged": {
+              "type": "string",
+              "description": "Board column"
+            }
+          }
         },
         "maxAutoEntries": {
           "type": "integer",

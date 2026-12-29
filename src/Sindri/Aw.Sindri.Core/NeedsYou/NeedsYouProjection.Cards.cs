@@ -62,7 +62,7 @@ internal sealed partial class NeedsYouProjection
         }
 
         var card = await rows.Get<BoardCardRow>(ViewNames.BoardCards, reported.Value.Card.Value, cancellationToken).ConfigureAwait(false);
-        return card.IsError || card.Value?.ColumnRun?.Entry != reported.Value.Entry
+        return card.IsError || card.Value?.ColumnRun is not { } run || run.Entry != reported.Value.Entry || run.Position != reported.Value.Position
             ? card.IsError ? card.Error : Unit.Value
             : await Unstop(rows, reported.Value.Card, cancellationToken).ConfigureAwait(false);
     }

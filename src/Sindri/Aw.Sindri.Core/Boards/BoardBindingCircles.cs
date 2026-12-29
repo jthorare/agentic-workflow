@@ -65,8 +65,9 @@ public static class BoardBindingCircles
 
     private static List<Step> Steps(IEnumerable<BoardBindingRow> bindings) =>
         [.. bindings
-            .Where(static b => b is { Paused: false, Disabled: false, OutcomeDestination.Length: > 0 } && !string.Equals(b.Event, BoardBindingRules.EventAction, StringComparison.Ordinal))
-            .Select(static b => new Step(b.Id.Value, b.Workflow?.Value ?? string.Empty, b.Column, IsExit(b.Event), b.OutcomeDestination ?? string.Empty))];
+            .Where(static b => b is { Paused: false, Disabled: false } && (b.Workflow is not null || b.Skills is { Count: > 0 }) && !string.Equals(b.Event, BoardBindingRules.EventAction, StringComparison.Ordinal))
+            .SelectMany(static b => ColumnOutcomes.Destinations(b.OutcomeDestination, b.OutcomeRoutes)
+                .Select(to => new Step(b.Id.Value, b.Workflow?.Value ?? string.Join(", ", (b.Skills ?? []).Select(static s => s.Skill)), b.Column, IsExit(b.Event), to)))];
 
     // the columns that let a card in on its own more than once
     private static HashSet<string> Counted(List<BoardBindingRow> bindings) =>

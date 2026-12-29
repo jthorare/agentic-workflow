@@ -113,7 +113,7 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     /// <summary>The waiting line as the column's rule reads now; null when it was taken back because the rule sends nothing.</summary>
     internal async ValueTask<Result<CardWake?>> Current(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {
-        var now = await rule.Now(card, wake.Request, cancellationToken).ConfigureAwait(false);
+        var now = await rule.Now(card, wake, cancellationToken).ConfigureAwait(false);
         if (now.IsError)
         {
             // why: only a card without an agent has no repo, so nothing types the line. It waits as it is, for a mended profile or for the start, which takes it back

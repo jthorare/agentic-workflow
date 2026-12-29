@@ -15,10 +15,10 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLine, ILedgerStore ledger, EventFactory events, HeldLease held)
 {
     /// <summary>
-    /// The line for the card's column as the line with the id <paramref name="request"/> is to read now, or null with why the column sends nothing any more.
-    /// A line that names another skill than the card's run does is written to the run first.
+    /// The line for the card's column as the waiting line <paramref name="wake"/> is to read now, or null with why the column sends nothing any more.
+    /// A first-skill line that names another skill than the card's run does is written to the run first; later skills of a stay keep their own position.
     /// </summary>
-    internal async ValueTask<Result<(string? Line, string Why)>> Now(BoardCardDetail card, string request, CancellationToken cancellationToken)
+    internal async ValueTask<Result<(string? Line, string Why)>> Now(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {
         var listed = await views.List<BoardBindingRow>(ViewNames.BoardBindings, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -32,22 +32,48 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
             return Nothing(rule is null ? "The column's skill was removed while it waited." : "The column's skill was paused while it waited.");
         }
 
-        var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, first.Skill, first.Input, string.Empty) { Output = first.Output, Args = first.Args }, cancellationToken).ConfigureAwait(false);
+        return await BuildLine(card, rule, first, wake, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<(string? Line, string Why)>> BuildLine(BoardCardDetail card, BoardBindingRow rule, BoardColumnSkill first, CardWake wake, CancellationToken cancellationToken)
+    {
+        var next = NextSkill(card, wake);
+        var chosen = next?.Skill ?? first;
+        var line = await skillLine.Of(card, new ColumnSkill(card.Card.Id, chosen.Skill, chosen.Input, string.Empty) { Output = chosen.Output, Args = chosen.Args }, cancellationToken).ConfigureAwait(false);
         if (line.IsError)
         {
             return Refused(line.Error);
         }
 
-        var asked = line.Value + ColumnSkills.Ask(first.Skill);
-        var kept = await Keep(card, rule, (request, asked), cancellationToken).ConfigureAwait(false);
+        var more = next is { } step ? step.Position < step.Count : rule.Skills!.Count > 1;   // why: caller matched Skills is [var first, ..]
+        var asked = line.Value + ColumnSkills.Ask(chosen.Skill, ColumnOutcomes.Asked(rule, more));
+        var kept = next is not null ? Results.Success(Unit.Value) : await Keep(card, rule, (wake.Request, asked), cancellationToken).ConfigureAwait(false);
         return kept.IsError ? kept.Error : Results.Success<(string?, string)>((asked, string.Empty));
     }
 
-    // why: the card's run names the one skill its agent may report, so another skill in the line is written before the line is typed
+    // why: SendNext advances through the stay's own skill list (position >= 2), never back to the rule's first skill or across stays
+    private static (BoardColumnSkill Skill, int Position, int Count)? NextSkill(BoardCardDetail card, CardWake wake)
+    {
+        if (card.Card.ColumnRun is not { } run || !CardColumnLines.SameStay(wake.Hash, run.Entry))
+        {
+            return null;
+        }
+
+        return run switch
+        {
+            { Position: > 1 } when string.Equals(run.Request, wake.Request, StringComparison.Ordinal) && run.Position <= run.Skills.Count
+                => (run.Skills[run.Position - 1], run.Position, run.Skills.Count),
+            { Reported: ColumnReport.Done } when !string.Equals(run.Request, wake.Request, StringComparison.Ordinal) && run.Position < run.Skills.Count
+                => (run.Skills[run.Position], run.Position + 1, run.Skills.Count),
+            _ => null,
+        };
+    }
+
+    // why: the card's run names the skills its agent may report and advance through, so any change to the list is written before the line is typed
     private async ValueTask<Result<Unit>> Keep(BoardCardDetail card, BoardBindingRow rule, (string Request, string Line) at, CancellationToken cancellationToken)
     {
-        if (card.Card.ColumnRun is not { } run || !string.Equals(run.Request, at.Request, StringComparison.Ordinal) || rule.Skills is not [var first, ..]
-            || string.Equals(run.Skills[run.Position - 1].Skill, first.Skill, StringComparison.Ordinal))
+        if (card.Card.ColumnRun is not { } run || !string.Equals(run.Request, at.Request, StringComparison.Ordinal) || rule.Skills is not { Count: > 0 }
+            || run.Skills.SequenceEqual(rule.Skills))
         {
             return Unit.Value;
         }
@@ -57,9 +83,9 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
             return BoardBindings.NotRunning();
         }
 
-        // why: the time of the card's line lets a rule changed back to an earlier skill be written again
+        // why: the rule's revision and the card's line time let a rule changed back to an earlier skill, or edited after position 1, be written again
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(at.Line)))[..16];
-        var key = string.Create(CultureInfo.InvariantCulture, $"board.column.started:{card.Card.Id.Value}:{rule.Id.Value}:{run.Entry}:{hash}:{card.Card.AutoMove?.At.UtcTicks}");
+        var key = string.Create(CultureInfo.InvariantCulture, $"board.column.started:{card.Card.Id.Value}:{rule.Id.Value}:{run.Entry}:{rule.Revision}:{hash}:{card.Card.AutoMove?.At.UtcTicks}");
         var started = new BoardColumnStarted(card.Card.Id, run.Entry, rule.Skills, at.Request);
         var recorded = await ledger.Append(events.Entry(EventTypes.BoardColumnStarted, started, key), grant, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : Unit.Value;

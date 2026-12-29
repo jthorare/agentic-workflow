@@ -47,6 +47,10 @@ public sealed record BoardBindingRow(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardColumnSkill>? Skills { get; init; }
 
+    /// <summary>With skills only: the column each outcome sends the card to, by the outcome's word. 'done' advances to the next skill first, then goes to the outcome destination when no route overrides it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? OutcomeRoutes { get; init; }
+
     /// <summary>How many times a card may enter the column on its own before a person has to move it (1 to 5); null is once.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxAutoEntries { get; init; }

@@ -94,10 +94,9 @@ internal static partial class BoardTools
             return McpResults.Failure(services, error);
         }
 
-        ColumnReport? report = outcome.Value switch { "done" => ColumnReport.Done, "blocked" => ColumnReport.Blocked, "needs-answer" => ColumnReport.NeedsAnswer, _ => null };
-        if (report is not { } said)
+        if (ColumnOutcomes.Read(outcome.Value) is not { } said)
         {
-            return McpResults.Failure(services, ContextErrors.McpArgumentsInvalid.With($"{CardFinish}: outcome is done, blocked or needs-answer"));
+            return McpResults.Failure(services, ContextErrors.McpArgumentsInvalid.With($"{CardFinish}: outcome is one of {string.Join(", ", ColumnOutcomes.Words)}"));
         }
 
         var finished = await services.GetRequiredService<IService<FinishColumnSkillRequest, FinishColumnSkillResponse>>()

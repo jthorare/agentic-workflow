@@ -35,6 +35,9 @@ internal sealed partial class BoardBindings(
 
     internal EventFactory Events { get; } = events;
 
+    internal ValueTask<Result<Unit>> Ready(string notDone, CancellationToken cancellationToken) =>
+        ViewsReady.Wait(progress, Ledger, notDone, cancellationToken);
+
     /// <summary>Lists all bindings configured on <paramref name="board"/>.</summary>
     internal async ValueTask<Result<IReadOnlyList<BoardBindingRow>>> List(BoardId board, CancellationToken cancellationToken)
     {
@@ -142,68 +145,35 @@ internal sealed partial class BoardBindings(
 
         var r = resolved.Value;
         var previewId = ParseOrDeriveId(request.Binding, r);
-        if (await ClosedCircle(previewId, r.Board.Id, r.Draft, cancellationToken).ConfigureAwait(false) is { } circle)
+        var existing = await Views.Get<BoardBindingRow>(ViewNames.BoardBindings, previewId.Value, cancellationToken).ConfigureAwait(false);
+        if (existing.IsError)
+        {
+            return existing.Error;
+        }
+
+        r = r.Over(existing.Value);
+        if (await ClosedCircle(previewId, r.Board.Id, r.Draft, r.Destinations, cancellationToken).ConfigureAwait(false) is { } circle)
         {
             return new PreviewBoardBindingResponse(WouldDispatch: false, circle.Code, circle.Message, PinnedRevision: null, PinnedSpecHash: null, PinnedRepo: null, MappedInputs: null);
         }
 
         var actionName = NormalizedAction(r.Event, request.Binding.ActionName);
         var candidate = new BoardBindingRow(
-            previewId, r.Board.Id, r.Column, r.Event, actionName, request.Binding.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo,
+            previewId, r.Board.Id, r.Column, r.Event, actionName, r.Filter ?? request.Binding.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo,
             request.Binding.InputMap, r.OutcomeDestination, Paused: false, Disabled: false, Revision: 1, clock.GetUtcNow())
         {
             Skills = r.Skills,
+            OutcomeRoutes = r.OutcomeRoutes,
             MaxAutoEntries = r.MaxAutoEntries,
+            Guidance = r.Guidance,
+            Workflows = r.Workflows,
         };
         var transition = new BoardBindingTransition(request.SampleCard.Id, request.SampleCard.Version, r.Event, request.FromColumn, request.ToColumn ?? request.SampleCard.Column, request.ActionName ?? actionName);
         var decision = BoardBindingRules.Evaluate(candidate, request.SampleCard, r.Board, transition, new BoardBindingWorkflowState(r.ActiveRevision, r.SpecHash));
         return new PreviewBoardBindingResponse(decision.ShouldDispatch, decision.Code, decision.Reason, r.ActiveRevision, r.SpecHash, r.Board.Repo, decision.MappedInputs);
     }
 
-    /// <summary>Loads active workflow revisions for <paramref name="slugs"/> in one list query plus one revision query per distinct matching workflow; propagates store errors.</summary>
-    internal async ValueTask<Result<Dictionary<string, ActiveWorkflowInfo>>> LoadActiveWorkflows(IReadOnlyCollection<WorkflowSlug> slugs, CancellationToken cancellationToken)
-    {
-        var result = new Dictionary<string, ActiveWorkflowInfo>(StringComparer.Ordinal);
-        if (slugs.Count == 0)
-        {
-            return result;
-        }
-
-        var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
-        {
-            return listed.Error;
-        }
-
-        var bySlug = listed.Value.ToDictionary(static w => w.Slug.Value, StringComparer.Ordinal);
-        foreach (var slug in slugs.Select(static s => s.Value).Distinct(StringComparer.Ordinal))
-        {
-            var resolved = await LoadOneActive(bySlug.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
-            if (resolved.IsError)
-            {
-                return resolved.Error;
-            }
-
-            result[slug] = resolved.Value;
-        }
-
-        return result;
-    }
-
     internal static Error NotRunning() => SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
-
-    private async ValueTask<Result<ActiveWorkflowInfo>> LoadOneActive(WorkflowRecord? wf, CancellationToken cancellationToken)
-    {
-        if (wf is null || wf.ActiveRevision is not { } active)
-        {
-            return new ActiveWorkflowInfo(wf, Revision: null, SpecHash: null);
-        }
-
-        var rev = await workflows.GetRevision(wf.Id, active, cancellationToken).ConfigureAwait(false);
-        return rev.IsError
-            ? rev.Error
-            : new ActiveWorkflowInfo(wf, rev.Value, GraphJson.Hash(rev.Value.Spec));
-    }
 
     private async ValueTask<Result<BoardBindingResponse>> WriteSaved(SaveBoardBindingRequest request, ResolvedBinding r, LeaseGrant grant, CancellationToken cancellationToken)
     {
@@ -214,6 +184,7 @@ internal sealed partial class BoardBindings(
             return existing.Error;
         }
 
+        r = r.Over(existing.Value);
         if (await ClosedBySaving(existing.Value, id, r, cancellationToken).ConfigureAwait(false) is { } circle)
         {
             return circle;
@@ -233,12 +204,9 @@ internal sealed partial class BoardBindings(
             return appended.Error;
         }
 
-        if (appended.Value.AlreadyRecorded)
-        {
-            return Conflict(id, nextRev);
-        }
-
-        return new BoardBindingResponse(Row(saved, existing.Value, entry.Envelope.OccurredAt), appended.Value.Sequence);
+        return appended.Value.AlreadyRecorded
+            ? Conflict(id, nextRev)
+            : new BoardBindingResponse(Row(saved, existing.Value, entry.Envelope.OccurredAt), appended.Value.Sequence);
     }
 
     private static BoardBindingSaved Saved(SaveBoardBindingRequest request, ResolvedBinding r, BoardBindingId id, long nextRev) => new(
@@ -246,6 +214,7 @@ internal sealed partial class BoardBindings(
         r.Filter ?? request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev)
     {
         Skills = r.Skills,
+        OutcomeRoutes = r.OutcomeRoutes,
         MaxAutoEntries = r.MaxAutoEntries,
         Guidance = r.Guidance,
         Workflows = r.Workflows,
@@ -269,6 +238,7 @@ internal sealed partial class BoardBindings(
         Paused: before?.Paused ?? false, Disabled: before?.Disabled ?? false, Revision: saved.Revision, UpdatedAt: at)
     {
         Skills = saved.Skills,
+        OutcomeRoutes = saved.OutcomeRoutes,
         MaxAutoEntries = saved.MaxAutoEntries,
         Guidance = saved.Guidance,
         Workflows = saved.Workflows,
@@ -286,13 +256,18 @@ internal sealed partial class BoardBindings(
     private static string? NormalizedAction(string eventKind, string? actionName) => string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
     private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills, int? MaxAutoEntries)
     {
+        internal IReadOnlyDictionary<string, string>? OutcomeRoutes { get; init; }
         public string? Guidance { get; init; }
         public IReadOnlyList<WorkflowSlug>? Workflows { get; init; }
         public BoardBindingFilter? Filter { get; init; }
         public long? Read { get; init; }
 
         internal BoardBindingDraft Draft => new(Column, Event, ActionName: null, OutcomeDestination, SpecHash) { MaxAutoEntries = MaxAutoEntries };
-    }
 
-    internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
+        // why: a caller that doesn't know the routes, such as an older one, must not take them away; an empty map or dropping skills does
+        internal ResolvedBinding Over(BoardBindingRow? before) =>
+            this with { OutcomeRoutes = Skills is { Count: > 0 } && (OutcomeRoutes ?? InUse(before)?.OutcomeRoutes) is { Count: > 0 } routes ? routes : null };
+
+        internal IReadOnlyList<string> Destinations => ColumnOutcomes.Destinations(OutcomeDestination, OutcomeRoutes);
+    }
 }

@@ -14,18 +14,18 @@ internal sealed partial class BoardBindings
     // a binding saved while it is paused or disabled is checked when it is switched back on
     private async ValueTask<Error?> ClosedBySaving(BoardBindingRow? existing, BoardBindingId id, ResolvedBinding r, CancellationToken cancellationToken) =>
         existing is null or { Paused: false, Disabled: false }
-            ? await ClosedCircle(id, r.Board.Id, r.Draft, cancellationToken).ConfigureAwait(false)
+            ? await ClosedCircle(id, r.Board.Id, r.Draft, r.Destinations, cancellationToken).ConfigureAwait(false)
             : null;
 
     private async ValueTask<Error?> ClosedBySwitchingOn(SetBoardBindingStateRequest request, BoardBindingRow current, CancellationToken cancellationToken) =>
         request is { Paused: false, Disabled: false } && (current.Paused || current.Disabled)
-            ? await ClosedCircle(current.Id, current.Board, new BoardBindingDraft(current.Column, current.Event, current.ActionName, current.OutcomeDestination, current.SpecHash) { MaxAutoEntries = current.MaxAutoEntries }, cancellationToken).ConfigureAwait(false)
+            ? await ClosedCircle(current.Id, current.Board, new BoardBindingDraft(current.Column, current.Event, current.ActionName, current.OutcomeDestination, current.SpecHash) { MaxAutoEntries = current.MaxAutoEntries }, ColumnOutcomes.Destinations(current.OutcomeDestination, current.OutcomeRoutes), cancellationToken).ConfigureAwait(false)
             : null;
 
     // the refusal when the binding would close a circle of columns (issue 5567), or the read's own error; null when it may be saved or switched on
-    private async ValueTask<Error?> ClosedCircle(BoardBindingId id, BoardId board, BoardBindingDraft binding, CancellationToken cancellationToken)
+    private async ValueTask<Error?> ClosedCircle(BoardBindingId id, BoardId board, BoardBindingDraft binding, IReadOnlyList<string> destinations, CancellationToken cancellationToken)
     {
-        if (binding.OutcomeDestination is not { Length: > 0 })
+        if (destinations.Count == 0)
         {
             return null;
         }
@@ -36,7 +36,7 @@ internal sealed partial class BoardBindings
             return rows.Error;
         }
 
-        return BoardBindingCircles.Find(rows.Value, id, binding) is { } circle
+        return destinations.Select(to => BoardBindingCircles.Find(rows.Value, id, binding with { OutcomeDestination = to })).FirstOrDefault(static c => c is not null) is { } circle
             ? SindriErrors.BoardBindingLoop.With($"with Auto-move a card would go round for ever: {string.Join(" -> ", circle)}. Pick another outcome column, pause one of the other bindings of the circle, or give each of its columns a maxAutoEntries of 2 to 5")
             : null;
     }
@@ -46,6 +46,11 @@ internal sealed partial class BoardBindings
         if (request.IsColumnRule)
         {
             return await ResolveColumn(request, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (request.OutcomeRoutes is { Count: > 0 })
+        {
+            return SindriErrors.InvalidInput.With("outcomeRoutes go with a column's skills; a workflow's rule takes outcomeDestination; nothing was saved");
         }
 
         if (!WorkflowSlug.TryFrom(request.Workflow ?? string.Empty, out var slug))
@@ -116,4 +121,49 @@ internal sealed partial class BoardBindings
         return listed.Value.FirstOrDefault(w => string.Equals(w.Slug.Value, slug.Value, StringComparison.Ordinal))
             ?? (Result<WorkflowRecord>)SindriErrors.GraphNotFound.With($"No workflow '{slug.Value}'");
     }
+
+    /// <summary>Loads active workflow revisions for <paramref name="slugs"/> in one list query plus one revision query per distinct matching workflow; propagates store errors.</summary>
+    internal async ValueTask<Result<Dictionary<string, ActiveWorkflowInfo>>> LoadActiveWorkflows(IReadOnlyCollection<WorkflowSlug> slugs, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, ActiveWorkflowInfo>(StringComparer.Ordinal);
+        if (slugs.Count == 0)
+        {
+            return result;
+        }
+
+        var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var bySlug = listed.Value.ToDictionary(static w => w.Slug.Value, StringComparer.Ordinal);
+        foreach (var slug in slugs.Select(static s => s.Value).Distinct(StringComparer.Ordinal))
+        {
+            var resolved = await LoadOneActive(bySlug.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
+            if (resolved.IsError)
+            {
+                return resolved.Error;
+            }
+
+            result[slug] = resolved.Value;
+        }
+
+        return result;
+    }
+
+    private async ValueTask<Result<ActiveWorkflowInfo>> LoadOneActive(WorkflowRecord? wf, CancellationToken cancellationToken)
+    {
+        if (wf is null || wf.ActiveRevision is not { } active)
+        {
+            return new ActiveWorkflowInfo(wf, Revision: null, SpecHash: null);
+        }
+
+        var rev = await workflows.GetRevision(wf.Id, active, cancellationToken).ConfigureAwait(false);
+        return rev.IsError
+            ? rev.Error
+            : new ActiveWorkflowInfo(wf, rev.Value, GraphJson.Hash(rev.Value.Spec));
+    }
+
+    internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
 }
