@@ -76,11 +76,19 @@ internal sealed partial class HomeViewModel
         }
     }
 
-    // A tab also reads when it comes up.
+    // A tab also reads when it comes up. After a change that a sheet covered, a read that still runs from before is not enough.
     private void Refresh()
     {
-        _missed = false;
-        if (IsLive)
+        if (!IsLive)
+        {
+            return;
+        }
+
+        if (_missed)
+        {
+            _ = CatchUp();
+        }
+        else
         {
             Shown?.Model.Reload.Execute(parameter: null);
         }
