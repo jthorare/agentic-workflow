@@ -1,5 +1,7 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -7,6 +9,9 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 internal sealed partial class BoardHubViewModel
 {
     private const string StepOccupant = "step";
+
+    // the outcomes that put the picked agent on the card; any other one leaves the old agent there
+    private static readonly string[] _switchedOutcomes = ["started", "resumed"];
 
     // a switch whose answer was lost, by card: the same press again sends the same request, so Sindri never switches twice
     private readonly Dictionary<string, (CardWakeBody Body, string? Session)> _unsureSwitches = new(StringComparer.Ordinal);
@@ -34,7 +39,7 @@ internal sealed partial class BoardHubViewModel
         card.SaySwitch(string.Empty);
         var body = SwitchRequest(card.Id, agent, seat);
         var woke = await _api.WakeCardAgent(url, body, cancellationToken).ConfigureAwait(true);
-        var taken = woke.IsSuccess && _takenOutcomes.Contains(woke.Value.Outcome, StringComparer.Ordinal);
+        var taken = woke.IsSuccess && _switchedOutcomes.Contains(woke.Value.Outcome, StringComparer.Ordinal);
         KeepSwitch(body, seat.Session, woke.IsError ? MayBeKept(woke.Error) : !taken && !string.Equals(woke.Value.Outcome, "cancelled", StringComparison.Ordinal));
         if (!taken)
         {
@@ -67,5 +72,5 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    private static bool MayBeKept(Aw.Kernel.Error error) => KeptRefusal.Of(error) != false && !_nothingKept.Contains(error.Code, StringComparer.Ordinal);
+    private static bool MayBeKept(Error error) => KeptRefusal.Of(error) != false && !_nothingKept.Contains(error.Code, StringComparer.Ordinal);
 }

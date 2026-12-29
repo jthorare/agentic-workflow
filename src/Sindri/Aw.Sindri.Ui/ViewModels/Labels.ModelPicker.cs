@@ -3,8 +3,8 @@ namespace Aw.Sindri.Ui.ViewModels;
 /// <summary>The words of the model picker (issue 5696).</summary>
 internal static partial class Labels
 {
-    /// <summary>What a press on the button does.</summary>
-    internal const string PickerTip = "Pick another agent";
+    /// <summary>What a press on the button does, after the whole name, which the button may cut.</summary>
+    internal static string PickerTip(string who) => $"{who}. Pick another agent";
 
     /// <summary>Why the button is off while a workflow step's agent is on the card.</summary>
     internal const string PickerStepLocked = "A running step can't be switched yet";

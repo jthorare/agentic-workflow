@@ -36,7 +36,7 @@ public sealed class ModelPickerViewModelTests
     {
         var picker = Picker(_claude with { Model = model });
 
-        Assert.Equal((true, true, text, "Agent: " + text, Labels.PickerTip), (picker.IsShown, picker.IsOpenable, picker.Text, picker.Name, picker.Tip));
+        Assert.Equal((true, true, text, "Agent: " + text, text + ". Pick another agent"), (picker.IsShown, picker.IsOpenable, picker.Text, picker.Name, picker.Tip));
     }
 
     [Fact]

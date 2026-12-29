@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Ui.ViewModels;
+namespace Aw.Sindri.Ui.ViewModels.Controls;
 
 /// <summary>Where a model picker sits: the agent that answers there, as last read.</summary>
 /// <param name="Key">The place itself, such as a card's id; another key is another place.</param>

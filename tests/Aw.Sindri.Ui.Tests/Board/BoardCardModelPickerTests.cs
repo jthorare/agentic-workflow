@@ -1,8 +1,10 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -49,7 +51,7 @@ public sealed class BoardCardModelPickerTests
     [Fact]
     public Task A_card_without_an_agent_has_no_button() => OnCard(new CardAgentSeatView(Occupant: "none", State: "none", Route: "wake"), async (window, hub, panel) =>
     {
-        Assert.False(PickerOf(panel).IsEffectivelyVisible);
+        Assert.DoesNotContain(panel.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Name, "PickerButton", StringComparison.Ordinal));
 
         _server.CardReplies = _server.CardReplies with { Agent = _claude };   // the agent came
         await hub.LoadReplies(Token);
@@ -71,19 +73,24 @@ public sealed class BoardCardModelPickerTests
         return Task.CompletedTask;
     });
 
-    [Fact]
-    public Task With_a_run_the_button_stands_left_of_open_run() => OnCard(_claude, (window, _, panel) =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task With_a_run_the_chip_the_button_and_open_run_all_have_room(bool wide) => OnCard(_claude with { Model = "a-model-with-a-long-name" }, async (window, _, panel) =>
     {
-        var open = Named<Button>(panel, "DetailOpenWorkflowRunButton");
-        var button = PickerOf(panel);
+        var root = Named<Border>(panel, "BoardCardDetailRoot");
+        await Until(window, () => root.Classes.Contains("chat-open") == wide);
+        FrameFile.Save(window, wide ? "card-agent-run" : "card-agent-run-narrow");
+        var (chip, button, open) = (Named<Border>(panel, "DetailRunChip"), PickerOf(panel), Named<Button>(panel, "DetailOpenWorkflowRunButton"));
 
-        Assert.True(open.IsEffectivelyVisible && button.IsEffectivelyVisible);
-        var (left, right) = (button.TranslatePoint(new(button.Bounds.Width, button.Bounds.Height / 2), window)!.Value, open.TranslatePoint(new(0, open.Bounds.Height / 2), window)!.Value);
-        Assert.InRange(right.X - left.X, 0, 16);
-        Assert.InRange(right.Y - left.Y, -3, 3);
-        FrameFile.Save(window, "card-agent-run");
-        return Task.CompletedTask;
-    }, run: true);
+        Assert.All<Control>([chip, button, open], c =>
+        {
+            Assert.True(c.IsEffectivelyVisible && c.Bounds.Width > 40, string.Create(CultureInfo.InvariantCulture, $"{c.Name} is {c.Bounds.Width} wide"));
+            Assert.InRange(c.TranslatePoint(new(c.Bounds.Width, 0), root)!.Value.X, 0, root.Bounds.Width);
+        });
+        var (left, right) = (button.TranslatePoint(new(button.Bounds.Width, button.Bounds.Height / 2), root)!.Value, open.TranslatePoint(new(0, open.Bounds.Height / 2), root)!.Value);
+        Assert.Equal(wide, left.X <= right.X && Math.Abs(left.Y - right.Y) < 4);
+    }, run: true, screen: wide);
 
     [Fact]
     public Task A_choice_sends_the_agent_and_the_seat_number_and_shows_at_once() => OnCard(_claude, async (window, _, panel) =>
@@ -112,11 +119,11 @@ public sealed class BoardCardModelPickerTests
         await Open(window, panel);
 
         Row(panel, "Codex").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        await Until(window, () => hub.SelectedCard!.HasQuickActionStatus);
+        await Until(window, () => hub.SelectedCard!.HasNote);
 
         Assert.Equal("codex", Assert.Single(_server.Woken).Provider);
         Assert.Equal("claude-code", Shown(PickerOf(panel)));
-        Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && string.Equals(t.Text, Busy, StringComparison.Ordinal));
+        Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Classes.Contains("error") && string.Equals(t.Text, Busy, StringComparison.Ordinal));
         FrameFile.Save(window, "card-agent-refused");
     });
 
@@ -127,6 +134,7 @@ public sealed class BoardCardModelPickerTests
         var row = Row(panel, "Antigravity");
 
         Assert.True(row.IsUnavailable);
+        Assert.NotEqual(Words(Row(panel, "Codex")), Words(row));
         Assert.StartsWith("not signed in", AutomationProperties.GetHelpText(row), StringComparison.Ordinal);
         Assert.True(row.Focus(NavigationMethod.Tab));
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
@@ -186,6 +194,8 @@ public sealed class BoardCardModelPickerTests
 
     private static SelectableTile Row(Control panel, string name) => InList<SelectableTile>(panel).Single(t => string.Equals(AutomationProperties.GetName(t), name, StringComparison.Ordinal));
 
+    private static IBrush? Words(SelectableTile row) => row.GetVisualDescendants().OfType<TextBlock>().First(static t => t.Text is { Length: > 0 }).Foreground;
+
     private static bool HasKeys(Control panel, string name) => InList<SelectableTile>(panel).Any(t => t.IsFocused && string.Equals(AutomationProperties.GetName(t), name, StringComparison.Ordinal));
 
     private static T Named<T>(Control root, string name)
@@ -193,8 +203,14 @@ public sealed class BoardCardModelPickerTests
 
     private static async Task Open(Window window, Control panel)
     {
-        PickerOf(panel).Flyout!.ShowAt(PickerOf(panel));
-        await Until(window, () => InList<SelectableTile>(panel).Any());
+        var flyout = (Flyout)PickerOf(panel).Flyout!;
+        flyout.ShowAt(PickerOf(panel));
+        await Until(window, () =>
+        {
+            TopLevel.GetTopLevel((Control)flyout.Content!)?.UpdateLayout();
+            return InList<SelectableTile>(panel).ToList() is { Count: > 0 } tiles
+                && tiles.TrueForAll(static t => t.GetVisualDescendants().OfType<TextBlock>().Any(static b => b.Text is { Length: > 0 }));
+        });
     }
 
     private static void Key(Window window, PhysicalKey key)
@@ -232,14 +248,14 @@ public sealed class BoardCardModelPickerTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private async Task OnCard(CardAgentSeatView seat, Func<Window, BoardHubViewModel, BoardCardDetailPanel, Task> body, bool run = false) =>
+    private async Task OnCard(CardAgentSeatView seat, Func<Window, BoardHubViewModel, BoardCardDetailPanel, Task> body, bool run = false, bool screen = false) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardModelPickerTests).Assembly).Dispatch(async () =>
         {
-            var card = BoardSamples.Card("crd_1", "In Progress", "Plan the route");
+            var card = BoardSamples.Card("crd_1", "In Progress", "Plan the route", sessions: screen ? 1 : 0);
             _server.SeedBoards(BoardSamples.Board(
                 [run ? card with { LatestRun = new BoardCardRunSummaryView("build@1:1", "build", "succeeded", Error: null, BoardSamples.Noon, BoardSamples.Noon) } : card], [], leftBehind: 0, BoardSamples.Github));
             _server.CardReplies = FakeSindriApi.NoAgentRead with { Agent = seat };
-            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher(), new FakeTerminalConnector { StaysOpen = true });
             await hub.Refresh(_url, Token);
             var panel = new BoardCardDetailPanel { DataContext = hub };
             var window = new Window { Content = panel, Width = 520, Height = 720 };

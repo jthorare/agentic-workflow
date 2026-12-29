@@ -39,7 +39,7 @@
               <Binding Path="$parent[UserControl].((board:BoardHubViewModel)DataContext).CardAgent.IsShown" />
             </MultiBinding>
           </StackPanel.IsVisible>
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
             <Border x:Name="DetailRunChip" Classes="status-chip" IsVisible="{Binding HasLatestRun}"
                     Classes.running="{Binding IsRunChipRunning}"
                     Classes.waiting="{Binding IsRunChipWaiting}"
@@ -62,7 +62,7 @@
             <Button x:Name="DetailRunStepsToggle" Grid.Column="2" Classes="accent-link" Content="{Binding StepsToggleText}" Click="OnToggleRunSteps" IsVisible="{Binding HasRunSteps}"
                     Padding="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding StepsToggleName}" />
             <!-- The agent on the card, and its switch (issue 5696): also on a card that never ran a workflow -->
-            <controls:ModelPickerButton x:Name="DetailAgentPicker" Grid.Column="3" DataContext="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).CardAgent}" />
+            <controls:ModelPickerButton x:Name="DetailAgentPicker" DataContext="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).CardAgent}" />
             <Button x:Name="DetailOpenWorkflowRunButton" Grid.Column="4" Classes="accent-link" IsVisible="{Binding HasLatestRun}"
                     Content="{Binding OpenWorkflowRunText}" Click="OnOpenWorkflowRun"
                     IsEnabled="{Binding CanOpenWorkflowRun}" Padding="4,2" VerticalAlignment="Center"
