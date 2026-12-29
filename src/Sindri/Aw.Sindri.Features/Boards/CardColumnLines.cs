@@ -18,8 +18,11 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     internal async ValueTask<Result<string>> Stamp(BoardCardDetail card, CancellationToken cancellationToken)
     {
         var entry = await entries.Current(card, cancellationToken).ConfigureAwait(false);
-        return entry.IsError ? entry.Error : string.Create(CultureInfo.InvariantCulture, $"column:{entry.Value.Entry}:{entry.Value.Column}");
+        return entry.IsError ? entry.Error : StampOf(entry.Value);
     }
+
+    /// <summary>The stamp of a stay.</summary>
+    internal static string StampOf(CardColumnEntry entry) => string.Create(CultureInfo.InvariantCulture, $"column:{entry.Entry}:{entry.Column}");
 
     /// <summary>Whether <paramref name="stamp"/> is of the stay <paramref name="stay"/>; any stay when none was planned.</summary>
     internal static bool SameStay(string stamp, long? stay) =>

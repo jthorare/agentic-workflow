@@ -147,13 +147,11 @@ A skill that says `user-invocable: false` does not count. Claude Code's own bund
 
 ### The brief of a column
 
-F25 of #6774, agreed in [#6858](https://github.com/jthorare/agentic-workflow/issues/6858). A column has a list of workflows and guidance in plain words. The card's agent gets both with a text that Sindri sends it. Nobody has built it yet.
+F25 of #6774, agreed in [#6858](https://github.com/jthorare/agentic-workflow/issues/6858). A column has a list of workflows and guidance in plain words. The card's agent gets both with a text that Sindri sends it. `work` built it.
 
-**What work supplies.** `ICardColumnBrief.Current(card)` in `Core/Boards`. It answers nothing when the card's column has no rule. Else it answers the column, `entry`, the guidance, and each workflow's `slug`, `purpose` and input names with `required`. `work` also adds the guidance and the whole list to `board_card_get`, and limits the guidance's length.
+**What work supplies.** `ICardColumnBrief.Current(card)` in `Core/Boards`. It answers nothing when the card's column has no rule. Else it answers the column, `entry`, the guidance, and each workflow's `slug`, `purpose` and input names with `required`. `board_card_get` answers the same as `guidance` and `workflows`. A workflow that is not active is left out. Guidance has at most 2,000 characters, and a column has at most 20 workflows.
 
-Only a person writes or changes guidance: in the app, or through the CLI as the owner. Sindri refuses a write from an agent session.
-
-**Order.** `work`'s first PR only sends the skill when a card enters. The brief comes in a later PR, and F25 waits for that one.
+Only a person writes or changes guidance. Sindri refuses a write from an agent session. `POST /sindri/boards/{board}/bindings` takes `guidance` and `workflows` for a column's own rule. `board_binding_save` takes `workflows` only. A save keeps each part that it leaves out, and an empty value clears it. Guidance also outlives a rule that is removed and made again, so an agent can't clear it that way. The app has no field for either yet (F11).
 
 **Which text brings it.**
 
@@ -162,7 +160,7 @@ Only a person writes or changes guidance: in the app, or through the CLI as the 
 | has a skill | each of its skill lines |
 | has workflows or guidance, but no skill | the next text that Sindri sends the card's agent in that entry, once |
 
-The brief never starts an agent, and Sindri never types a line only for it. For a column with no skill, Sindri keeps per card and entry that the brief went, also across a restart.
+The brief never starts an agent, and Sindri never types a line only for it. For a column with no skill, Sindri records per card and entry that the brief went (`board.column.brief.sent`), so a restart brings it no second time. When the hook has not taken the file by the next text, that text brings the brief again. A new agent has seen no brief, so its first message always brings the current one.
 
 **The file.** `$AW_SINDRI_HOME/launches/<launch>.brief`, one for each launch, readable by its owner only.
 
@@ -175,7 +173,9 @@ It is one JSON object with two fields. `prompt` is the text that Sindri types, e
 | runs, also after a resume | when it types the text: after the last look at the card, under the card's lock, before the text goes to the terminal |
 | is new | before the process starts, with its first message as `prompt` |
 
-Sindri first removes the launch's old file, each time it types or starts with a text. A dropped line gets no file. A step's agent and a hands-off card get none. In a column with a skill, an owner's message gets none, also when it goes in before a waiting line.
+Sindri first removes the launch's old file, each time it types or starts with a text. An ordinary text, such as an owner's message, is typed without the card's lock. For that one Sindri reads the card again right before it writes the file.
+
+A dropped line gets no file. A step's agent and a hands-off card get none. In a column with a skill, an owner's message gets none, also when it goes in before a waiting line.
 
 A brief that Sindri can't read or write never holds the text back. The text goes in, and `board_card_get` still answers.
 
@@ -202,9 +202,9 @@ The guidance comes next, whole, as an instruction. Then comes the list, one line
 
 A long brief loses whole workflows from the end of the list. Its last line then says to ask `board_card_get` for the rest. The guidance has its own limit where a person writes it, so Sindri never cuts it (F11, `work`).
 
-**Tries before the code.** A real window showed that the hook gets the raw `/skill value`. Nobody has shown that the hook's output reaches the model with such a line. Nobody has shown that a typed text of several lines arrives unchanged either. F25 tries both first, for a typed text and for a first message.
+**Tried in a real window (Claude Code 2.1.358).** The hook's output reached the model with a `/skill value` line, typed and as the first message. A pasted text of three lines, with quotes and a backslash, arrived unchanged and brought its brief too. Claude Code trims a typed text, so Sindri writes `prompt` trimmed. It wraps a long typed line in a `pasted_content` mark (300 characters arrived bare, 1,000 did not). Such a text brings no brief, and the next one does. A skill line is far shorter.
 
-**The red tests that F25 starts with.**
+**The tests.**
 
 1. A prompt equal to the file's `prompt` prints `context` and removes the file, also with quotes and line breaks.
 2. A longer prompt, a shorter one, and one that quotes it print nothing and keep the file.

@@ -175,7 +175,7 @@ internal sealed partial class Launcher
             return built.Error;
         }
 
-        var card = await CardData(request, entry, workDir, cancellationToken).ConfigureAwait(false);
+        var card = await CardData(request, entry, (workDir, seed), cancellationToken).ConfigureAwait(false);
         if (card.IsError)
         {
             return card.Error;

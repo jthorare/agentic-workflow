@@ -218,19 +218,13 @@ internal sealed partial class BoardBindings(
             return circle;
         }
 
-        // why: an older build reads only one of the two kinds, so a rule never turns into the other
-        if (existing.Value is { } prior && (prior.Skills is null) != (r.Skills is null))
+        if (Clash(existing.Value, id, r) is { } clash)
         {
-            return SindriErrors.InvalidInput.With($"the rule {id.Value} holds a column's skills; nothing was saved (fix: leave the id out, or remove that rule first)");
+            return clash;
         }
 
         var nextRev = (existing.Value?.Revision ?? 0) + 1;
-        var saved = new BoardBindingSaved(
-            id, r.Board.Id, r.Column, r.Event, NormalizedAction(r.Event, request.ActionName),
-            request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev)
-        {
-            Skills = r.Skills,
-        };
+        var saved = Saved(request, r, id, nextRev);
         var entry = Events.Entry(SavedType(saved), saved, RevisionKey(id, nextRev));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
@@ -246,12 +240,35 @@ internal sealed partial class BoardBindings(
         return new BoardBindingResponse(Row(saved, existing.Value, entry.Envelope.OccurredAt), appended.Value.Sequence);
     }
 
+    private static BoardBindingSaved Saved(SaveBoardBindingRequest request, ResolvedBinding r, BoardBindingId id, long nextRev) => new(
+        id, r.Board.Id, r.Column, r.Event, NormalizedAction(r.Event, request.ActionName),
+        r.Filter ?? request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev)
+    {
+        Skills = r.Skills,
+        Guidance = r.Guidance,
+        Workflows = r.Workflows,
+    };
+
+    private static Error? Clash(BoardBindingRow? existing, BoardBindingId id, ResolvedBinding r)
+    {
+        // why: an older build reads only one of the two kinds, so a rule never turns into the other
+        if (existing is not null && (existing.Skills is null) != (r.Skills is null))
+        {
+            return SindriErrors.InvalidInput.With($"the rule {id.Value} holds a column's skills; nothing was saved (fix: leave the id out, or remove that rule first)");
+        }
+
+        // why: the rule's other parts were read before, so a change since then must not be written over
+        return r.Read is { } read && read != (existing?.Revision ?? 0) ? Conflict(id, read + 1) : null;
+    }
+
     private static BoardBindingRow Row(BoardBindingSaved saved, BoardBindingRow? before, DateTimeOffset at) => new(
         saved.Id, saved.Board, saved.Column, saved.Event, saved.ActionName, saved.Filter, saved.Workflow, saved.WorkflowRevision,
         saved.SpecHash, saved.Repo, saved.InputMap, saved.OutcomeDestination,
         Paused: before?.Paused ?? false, Disabled: before?.Disabled ?? false, Revision: saved.Revision, UpdatedAt: at)
     {
         Skills = saved.Skills,
+        Guidance = saved.Guidance,
+        Workflows = saved.Workflows,
     };
 
     private static string SavedType(BoardBindingSaved saved) => saved.Skills is null ? EventTypes.BoardBindingSaved : EventTypes.BoardColumnRuleSaved;
@@ -264,6 +281,13 @@ internal sealed partial class BoardBindings(
         !string.IsNullOrWhiteSpace(request.Id) && BoardBindingId.TryFrom(request.Id.Trim(), out var parsed)
             ? parsed : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug?.Value ?? string.Empty, request.ActionName);
     private static string? NormalizedAction(string eventKind, string? actionName) => string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
-    private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills);
+    private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills)
+    {
+        public string? Guidance { get; init; }
+        public IReadOnlyList<WorkflowSlug>? Workflows { get; init; }
+        public BoardBindingFilter? Filter { get; init; }
+        public long? Read { get; init; }
+    }
+
     internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
 }

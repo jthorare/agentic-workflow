@@ -12,15 +12,15 @@ using Aw.Sindri.Core.Ledger;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Asks the launcher for a card's first agent (issue 6086): the work item when it is new, and the open of it.</summary>
-internal sealed class CardFirstRequest(ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening)
+internal sealed class CardFirstRequest(ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, CardBriefing? briefing = null)
 {
     /// <summary>Appends the request.</summary>
     /// <param name="card">The card.</param>
     /// <param name="at">The repo, the work item, the launch, the agent, and whether the card keeps a new choice.</param>
-    /// <param name="words">The first message, the instructions, the wake's request id the ids of the messages the first message holds, and the card as data for the file beside a skill line, else null.</param>
+    /// <param name="words">The first message, the instructions, the wake's request id the ids of the messages the first message holds, and the card as data for the file beside a skill line, else null, and the stamp of the message.</param>
     /// <param name="scrub">Redacts.</param>
     /// <param name="cancellationToken">Cancels the appends.</param>
-    internal async ValueTask<Result<Unit>> Send(BoardCardDetail card, (FirstPlace Place, LaunchId Launch, string Agent, bool Chosen) at, (string Say, string Brief, string Request, IReadOnlyList<string> Carries, string? Card) words, Func<string, string> scrub, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Send(BoardCardDetail card, (FirstPlace Place, LaunchId Launch, string Agent, bool Chosen) at, (string Say, string Brief, string Request, IReadOnlyList<string> Carries, string? Card, string Stamp) words, Func<string, string> scrub, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
@@ -34,8 +34,9 @@ internal sealed class CardFirstRequest(ILedgerStore ledger, EventFactory events,
         var made = place.Exists
             ? null
             : await ledger.Append(events.Entry(EventTypes.ItemCreated, created, $"{EventTypes.ItemCreated}:{item.Value}", item.Value), grant, cancellationToken).ConfigureAwait(false);
+        var column = await Column(card, agent, words.Card is null ? null : words.Stamp, cancellationToken).ConfigureAwait(false);
         var brief = scrub(words.Brief);
-        var requested = new ItemOpenRequested(launch, item, LaunchMode.Open, AgentId.From(agent), chosen ? "click" : "default") { Card = card.Card.Id, CardKnown = true, Say = words.Say, Brief = brief, CardFile = words.Card, Carries = words.Carries, NoViewer = true };
+        var requested = new ItemOpenRequested(launch, item, LaunchMode.Open, AgentId.From(agent), chosen ? "click" : "default") { Card = card.Card.Id, CardKnown = true, Say = words.Say, Brief = brief, CardFile = words.Card, ColumnBrief = column?.Text, Carries = words.Carries, NoViewer = true };
         var appended = made is { IsError: true } failed ? failed : await ledger.Append(events.Entry(EventTypes.ItemOpenRequested, requested, CardFirstLook.Key(launch), item.Value), grant, cancellationToken).ConfigureAwait(false);
         if (appended.IsError)
         {
@@ -43,8 +44,19 @@ internal sealed class CardFirstRequest(ILedgerStore ledger, EventFactory events,
         }
 
         opening.Note(item, launch);
+        if (briefing is not null)
+        {
+            await briefing.Went(card.Card.Id, launch, column).ConfigureAwait(false);
+        }
+
         return Unit.Value;
     }
+
+    // why: only Claude Code's prompt hook can bring the brief; another agent reads it with board_card_get
+    private async ValueTask<CardBrief?> Column(BoardCardDetail card, string agent, string? line, CancellationToken cancellationToken) =>
+        briefing is null || !string.Equals(agent, LaunchTargetChoice.Fallback.Value, StringComparison.Ordinal)
+            ? null
+            : await briefing.ForOpening(card, line, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Puts a person's choice on the card; nothing to do without one.</summary>
     internal async ValueTask<Result<Unit>> Keep(BoardCardDetail card, string agent, bool chosen, string request, CancellationToken cancellationToken)
