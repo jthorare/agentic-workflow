@@ -64,11 +64,11 @@ public sealed class EdgeStateTests
     {
         var why = Text(window, CardLabels.LinkFailed + " https://github.com/acme/shop/pull/88");
         var copy = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && b.Content is "Copy link");
-        var card = Assert.IsType<PhoneBoardCard>(copy.DataContext);
+        var note = Assert.IsType<LinkNote>(copy.DataContext);
 
         Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(why));
 
-        card.LinkTried(new Uri("https://github.com/acme/shop/pull/88"), opened: true);
+        _ = note.Open(new Uri("https://github.com/acme/shop/pull/88"), static (_, _) => Task.FromResult(true));
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(why.IsEffectivelyVisible);

@@ -46,6 +46,14 @@ public sealed class ChatLinkTests
     }
 
     [Fact]
+    public async Task A_new_note_pulls_the_page_to_it_once()
+    {
+        await _note.Open(new Uri("file:///Users/dev/build.log"), Opens);
+
+        Assert.Equal((true, false), (_note.TakeUnseen(), _note.TakeUnseen()));
+    }
+
+    [Fact]
     public void No_other_scheme_and_no_plain_page_of_the_web_is_a_link() =>
         Assert.Empty(ChatWords.LinksIn("javascript:alert(1) ssh://studio mailto:dev@example.com http://example.com http://localhost.example.com tel:123"));
 

@@ -38,7 +38,7 @@ internal sealed partial class BoardsViewModel
     {
         Gone = Shown is null ? Gone : GoneNow;
         _askedPage = null;
-        Shown?.ForgetLink();
+        Shown?.Link.Forget();
         ReadShown();
     }
 

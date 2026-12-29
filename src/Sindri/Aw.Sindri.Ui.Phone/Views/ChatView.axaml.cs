@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Views;
@@ -204,9 +205,9 @@ internal sealed partial class ChatView : UserControl, ChatRows.IReader
 
     private void OnLink(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: CardLink link })
+        if (sender is Button { DataContext: CardLink link } button && button.GetVisualAncestors().OfType<Control>().Select(static c => c.DataContext).OfType<ChatBubble>().FirstOrDefault() is { } bubble)
         {
-            _ = _browser.OpenUri(link.Address, CancellationToken.None);
+            _ = bubble.Link.Open(link.Address, _browser.OpenUri);
         }
     }
 
