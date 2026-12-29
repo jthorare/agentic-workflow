@@ -55,6 +55,10 @@ A paste of more than one line asks you first. Tap **Paste** to send it.
 
 The terminal keeps its size on the computer until you tap **Fit to phone**. Swipe down to read older lines.
 
+**Fit to phone** stays on while the terminal connects again by itself. Tap it again to give the computer its size back. It turns off if the session comes back as view only or with a fixed size.
+
+If a key or a paste fails to go out, the terminal says **Your last key or paste didn't go out.** The phone doesn't send it again. A weak connection can also lose keys without this line. After a break, read the terminal before you type again.
+
 ## Start an agent
 
 1. Tap **Wall**.
@@ -153,6 +157,7 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 | **The computer didn't answer, so your reply may have arrived. Your text is still here. Sending the same text again never delivers it twice.** | Tap **Send** again. |
 | **Not sent yet. Another agent works on this card now. Tap Send again to send your text to it.** | Tap **Send** again if the new agent may have the text. |
 | **View only. Type into this one on the computer.** | Type on the computer. |
+| **Your last key or paste didn't go out.** | Read the terminal. Then type or paste it again. |
 | **This session ended.** | Tap **Try again**. If it stays, start a new agent. |
 | **The computer has too many terminals open. Close one there.** | Close a terminal on the computer. Then tap **Try again**. |
 | **Remote access is off on the computer.** | Turn it on in Sindri on the computer. Then tap **Try again**. |
