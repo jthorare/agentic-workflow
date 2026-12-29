@@ -198,7 +198,7 @@ public sealed class HardeningTests
         var state = await f.Connect();
 
         Assert.Equal(LinkPhase.Failed, state.Phase);
-        Assert.NotEqual(LinkFailure.RemoteOff, state.Failure);
+        Assert.Equal(LinkFailure.PortClosed, state.Failure);
         Assert.Contains("port 7411 is in use", state.Detail, StringComparison.Ordinal);
     }
 

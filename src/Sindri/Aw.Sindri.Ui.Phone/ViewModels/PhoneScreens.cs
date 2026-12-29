@@ -226,7 +226,7 @@ internal sealed partial class PhoneScreens
     {
         { Phase: LinkPhase.CheckingSindri or LinkPhase.OpeningPort or LinkPhase.Pairing } => true,
         { Failure: LinkFailure.KeyRejected } => false,
-        { Failure: LinkFailure.KeyRejectedAfterInstall or LinkFailure.SindriNotInstalled or LinkFailure.SindriNotRunning or LinkFailure.RemoteOff or LinkFailure.SindriStarting } => true,
+        { Failure: LinkFailure.KeyRejectedAfterInstall or LinkFailure.SindriNotInstalled or LinkFailure.SindriNotRunning or LinkFailure.RemoteOff or LinkFailure.PortClosed or LinkFailure.SindriStarting } => true,
         { Failure: LinkFailure.ComputerChanged or LinkFailure.AccessEnded or LinkFailure.ForwardingRefused } => true,
         _ => null,
     };

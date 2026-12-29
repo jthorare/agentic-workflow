@@ -25,7 +25,7 @@ internal static class StatusJudge
 
         // Enabled is false only after a person ran 'sindri remote off'. Enabled and not listening has a reason of its own.
         return status.Enabled == true
-            ? DialOutcome.Stop(LinkFailure.Other, ClosedText(status.ClosedReason))
+            ? DialOutcome.Stop(LinkFailure.PortClosed, ClosedText(status.ClosedReason))
             : DialOutcome.Stop(LinkFailure.RemoteOff, "remote access is off on the computer");
     }
 
@@ -37,8 +37,9 @@ internal static class StatusJudge
             return StillStarting();
         }
 
+        // why: one code for "off" and for "closed", and 'status' found it on and open a moment ago
         return stderr.Contains("SND-REMOTE-004", StringComparison.Ordinal)
-            ? DialOutcome.Stop(LinkFailure.RemoteOff, "remote access is off on the computer")
+            ? DialOutcome.Stop(LinkFailure.PortClosed, "the computer made no pair code: its remote port is closed or remote access is off (run 'sindri remote status' there)")
             : null;
     }
 
