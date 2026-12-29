@@ -153,7 +153,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     }
 
     private void Date() => Old = (_stale || Problem is not null) && _readAt is { } at
-        ? CardLabels.LastRead(new PhoneTime(_clock.GetUtcNow(), _clock.LocalTimeZone, TwentyFour: true).Past(at))
+        ? CardLabels.LastRead(PhoneTime.Of(_clock).Past(at))
         : null;
 
     private void Show()

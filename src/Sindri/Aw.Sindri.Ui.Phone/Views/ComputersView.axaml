@@ -30,7 +30,7 @@
                       <Border Classes="dot" Classes.ok="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Ok}}" Classes.primary="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Primary}}" Classes.warning="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Warning}}" Classes.error="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Error}}" />
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
-                        <TextBlock Classes="phone-caption" Text="{Binding Line}" />
+                        <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" />
                       </StackPanel>
                       <TextBlock Grid.Column="2" Classes="phone-caption" VerticalAlignment="Center" Text="›" />
                     </Grid>

@@ -17,6 +17,7 @@ Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Save(Aw.Sindri.Ui.Phone.Platform.PhoneDa
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.HasNetwork.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.Uses24HourClock.get -> bool
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.DayBeforeMonth.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.NetworkChanged -> System.EventHandler?
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.AsksForLocalNetwork.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.OpenSettings() -> void
