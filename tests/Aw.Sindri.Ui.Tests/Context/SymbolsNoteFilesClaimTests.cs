@@ -97,8 +97,8 @@ public sealed class SymbolsNoteFilesClaimTests
     private static string[] Names(string folder) => folder switch
     {
         CsOnly => ["A.cs", "B.cs"],
-        Mixed => ["A.cs", "Old.ts"],
-        NoCs => ["Old.ts", "New.ts"],
+        Mixed => ["A.cs", "Old.py"],
+        NoCs => ["Old.py", "New.py"],
         _ => ["sub/"],
     };
 

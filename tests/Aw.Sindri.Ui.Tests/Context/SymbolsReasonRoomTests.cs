@@ -15,7 +15,7 @@ namespace Aw.Sindri.Ui.Tests.Context;
 [Lane(TestLane.Unit)]
 public sealed class SymbolsReasonRoomTests
 {
-    private const string GraphOff = "C# names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
+    private const string GraphOff = "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
 
     [Fact]
     public async Task Graph_off_with_no_rows_keeps_the_heading_short_and_says_why_under_the_table()
@@ -72,9 +72,9 @@ public sealed class SymbolsReasonRoomTests
     [Fact]
     public async Task A_file_with_names_has_no_hover_reason()
     {
-        var map = await Loaded("""{"state":"ok","reason":"graph-off","items":[],"commit":"7c3e1a2","files":[{"path":"src/tabs/TabManager.ts","symbols":[{"ref":"r1","name":"open","kind":"method","path":"src/tabs/TabManager.ts","startLine":1,"endLine":2,"signature":null,"exported":true}],"commit":"7c3e1a2","asOfCommit":null,"state":"ok"}]}""");
+        var map = await Loaded("""{"state":"ok","reason":"graph-off","items":[],"commit":"7c3e1a2","files":[{"path":"src/tabs/tab_manager.py","symbols":[{"ref":"r1","name":"open","kind":"method","path":"src/tabs/tab_manager.py","startLine":1,"endLine":2,"signature":null,"exported":true}],"commit":"7c3e1a2","asOfCommit":null,"state":"ok"}]}""");
 
-        var file = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/TabManager.ts", StringComparison.Ordinal));
+        var file = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/tab_manager.py", StringComparison.Ordinal));
 
         Assert.Equal(("open", null), (file.SymbolsText, file.SymbolsTip));
         Assert.Equal(GraphOff, map.Note);

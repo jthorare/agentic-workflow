@@ -16,7 +16,7 @@ namespace Aw.Sindri.Ui.Tests.Context;
 [Lane(TestLane.Unit)]
 public sealed class SymbolsCsDashUnreadFileTests
 {
-    private const string GraphOff = "C# names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
+    private const string GraphOff = "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
 
     private const string AMethod = """{"path":"src/tabs/A.cs","symbols":[{"ref":"r1","name":"Run","kind":"method","path":"src/tabs/A.cs","startLine":1,"endLine":2,"signature":null,"exported":true}],"commit":"7c3e1a2","asOfCommit":null,"state":"ok"}""";
 
@@ -56,13 +56,13 @@ public sealed class SymbolsCsDashUnreadFileTests
         Assert.True(tip is null || tip.Contains("index", StringComparison.OrdinalIgnoreCase), $"the dash of Empty.cs says \"{tip}\", but the index may have skipped the file, so the hover may only say what the index holds");
     }
 
-    // Guard: a file the C# parser does not read keeps the graph sentence on its dash.
+    // Guard: a file the index's parsers do not read keeps the graph sentence on its dash.
     [Fact]
     public async Task A_ts_dash_keeps_the_graph_sentence_with_the_graph_off()
     {
-        var map = await Loaded(["A.cs", "Old.ts"], reason: "graph-off", asOfCommit: null, asOfMismatch: false, AMethod);
+        var map = await Loaded(["A.cs", "Old.py"], reason: "graph-off", asOfCommit: null, asOfMismatch: false, AMethod);
 
-        var old = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/Old.ts", StringComparison.Ordinal));
+        var old = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/Old.py", StringComparison.Ordinal));
 
         Assert.Equal("—", old.SymbolsText);
         Assert.Equal(GraphOff, old.SymbolsTip);

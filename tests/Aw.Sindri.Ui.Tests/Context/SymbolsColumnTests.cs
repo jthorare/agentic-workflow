@@ -26,12 +26,12 @@ public sealed class SymbolsColumnTests
     }
 
     [Fact]
-    public void An_ok_index_with_graph_off_and_no_rows_says_only_csharp_gets_names()
+    public void An_ok_index_with_graph_off_and_no_rows_says_which_languages_get_names()
     {
         var column = new SymbolsColumnViewModel(Served("ok", asOf: null, mismatch: false) with { Reason = "graph-off" });
 
-        // #3862: the heading names a commit while the note says "off"; the sentence says the C# names are the index's, the rest wait on the graph.
-        Assert.Equal(("from 7c3e1a2", "C# names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).", "C# names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).", false), (column.Caption, column.EmptyReason, column.NoRowTip, column.Dimmed));
+        // #3862: the heading names a commit while the note says "off"; the sentence says the parsed languages' names are the index's, the rest wait on the graph.
+        Assert.Equal(("from 7c3e1a2", "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).", "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).", false), (column.Caption, column.EmptyReason, column.NoRowTip, column.Dimmed));
         Assert.Equal("—", column.Cell("src/tabs/TabManager.ts"));
     }
 
@@ -41,7 +41,7 @@ public sealed class SymbolsColumnTests
     {
         var column = new SymbolsColumnViewModel(Served("ok", asOf: null, mismatch: false) with { Reason = "graph-unavailable" });
 
-        Assert.Equal(("from 7c3e1a2", "C# names come from the index. Other languages need the code graph, which did not build: graphify is missing or failed (sindri doctor says which).", "C# names come from the index. Other languages need the code graph, which did not build: graphify is missing or failed (sindri doctor says which)."), (column.Caption, column.EmptyReason, column.NoRowTip));
+        Assert.Equal(("from 7c3e1a2", "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which did not build: graphify is missing or failed (sindri doctor says which).", "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which did not build: graphify is missing or failed (sindri doctor says which)."), (column.Caption, column.EmptyReason, column.NoRowTip));
     }
 
     [Fact]
