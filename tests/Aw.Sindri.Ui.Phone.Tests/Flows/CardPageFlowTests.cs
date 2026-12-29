@@ -81,7 +81,6 @@ public sealed class CardPageFlowTests : IDisposable
 
     [Theory]
     [InlineData("\"primaryPr\":\"o/r#2\"", "https://github.com/o/r/pull/2")]
-    [InlineData("\"issueKey\":\"o/r#7\"", "https://github.com/o/r/issues/7")]
     [InlineData("\"issueKey\":\"o/r/../../x#7\"", null)]
     [InlineData("\"primaryPr\":\"javascript:alert(1)#2\"", null)]
     public async Task Only_a_known_reference_becomes_a_link(string card, string? page)
@@ -89,6 +88,23 @@ public sealed class CardPageFlowTests : IDisposable
         var shown = await Open(card);
 
         Assert.Equal(page, shown.Links.SingleOrDefault()?.Address.AbsoluteUri);
+    }
+
+    // why: the address is made from the board's repository; a card's key gives it a number and nothing else
+    [Theory]
+    [InlineData("o/r", "GH-7", "https://github.com/o/r/issues/7")]
+    [InlineData("o/r", "o/r#7", "https://github.com/o/r/issues/7")]
+    [InlineData("o/r", "x/y#7", null)]
+    [InlineData(null, "GH-7", null)]
+    [InlineData(null, "o/r#7", null)]
+    public async Task An_issue_on_GitHub_opens_only_in_the_board_s_repository(string? repo, string key, string? page)
+    {
+        var row = repo is null ? Row : Row.Replace("\"autoMove\":false", $"\"autoMove\":false,\"repo\":\"{repo}\"", StringComparison.Ordinal);
+
+        var shown = await Open($"\"issueKey\":\"{key}\"", row: row);
+
+        Assert.Equal(page, shown.Links.SingleOrDefault()?.Address.AbsoluteUri);
+        Assert.DoesNotContain(_sindri.Calls, static c => c.Contains("/linear/", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -268,13 +284,13 @@ public sealed class CardPageFlowTests : IDisposable
 
     private static Uri Address() => RemoteSindri.Address(5000);
 
-    private void Board(string column, string? card = null, string? more = null) => _sindri.On("GET /sindri/boards/brd_1", $$$"""
-        {"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"{{{column}}}","title":"Fix the thing","version":1{{{(card is null ? string.Empty : "," + card)}}}}{{{(more is null ? string.Empty : "," + more)}}}}],"prOnly":[],"leftBehind":0}}
+    private void Board(string column, string? card = null, string? more = null, string row = Row) => _sindri.On("GET /sindri/boards/brd_1", $$$"""
+        {"boards":null,"board":{"board":{{{row}}},"cards":[{"card":{"id":"card_1","column":"{{{column}}}","title":"Fix the thing","version":1{{{(card is null ? string.Empty : "," + card)}}}}{{{(more is null ? string.Empty : "," + more)}}}}],"prOnly":[],"leftBehind":0}}
         """.ReplaceLineEndings(string.Empty));
 
-    private async Task<PhoneBoardCard> Open(string? card = null, string? more = null, bool open = true)
+    private async Task<PhoneBoardCard> Open(string? card = null, string? more = null, bool open = true, string row = Row)
     {
-        Board("In Progress", card, more);
+        Board("In Progress", card, more, row);
         await _tab.Load();
         if (open)
         {
