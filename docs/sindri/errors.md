@@ -48,8 +48,8 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-CODEIDX-005` | The embedding address is not on this computer, or the model is a cloud model. | Set `index.embeddings.url` to a `http://127.0.0.1` address and name a local model. |
 | `SND-CODEIDX-006` | The embedding server failed or gave an answer Sindri can't read. | Start Ollama. Sindri tries the embedding again once it answers. |
 | `SND-CODEIDX-007` | Sindri has no network sandbox to run graphify in, so it did not build the code graph. | Run `scripts/install-deps.sh`, or set `index.graph.enabled: false`. |
-| `SND-CODEIDX-008` | graphify is missing, failed, took too long or wrote a graph Sindri can't use. Only C# files have symbols. | Run `scripts/install-deps.sh`. If graphify is installed, `sindri doctor --json` says why it failed. |
-| `SND-CODEIDX-009` | graphify or the embedding model is not the pinned one, or the model is not installed. | Run `scripts/install-deps.sh`. |
+| `SND-CODEIDX-008` | graphify is missing, failed, took too long or wrote a graph Sindri can't use. C#, TypeScript and JavaScript files still have symbols. | Run `scripts/install-deps.sh`. If graphify is installed, `sindri doctor --json` says why it failed. |
+| `SND-CODEIDX-009` | graphify or the embedding model is not the pinned one, or the model is not installed. | Start Ollama and run `scripts/install-deps.sh`. If the profile names another model, run `ollama pull <model>`. |
 | `SND-CODEIDX-010` | The index file is damaged, or a new one failed its check and was not published. | Nothing to do: Sindri deletes it and builds it again. `sindri jobs` shows the build. |
 | `SND-CODEIDX-011` | The symbol reference names no symbol in the index, or the repo is not one this caller can read. | Find the reference with `sindri code-index symbols <name>`. |
 | `SND-CODEIDX-012` | The query is empty, too long or over a limit, or a git ref is badly written. | Correct what the message names and ask again. |
@@ -276,7 +276,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-LINEAR-005` | Linear has no such issue, comment or project in your teams. It was deleted, moved or not synced yet. | Check the key in Linear. A new issue shows after the next sync. |
 | `SND-LINEAR-006` | A change names a state, member, label, cycle or parent that the team does not have, or a team is not synced yet. Nothing was sent. | Do what the message says: pick the value again from the lists, or wait for the next sync. |
 | `SND-LINEAR-010` | Sindri could not reach Linear, so nothing was changed. | Check the network and try again. |
-| `SND-LINEAR-011` | The change was sent and Linear did not confirm it, so it may or may not have landed. | Look in Linear first. The app retries safely. For a project update in a terminal, pass the `--client-id` that the message names. |
+| `SND-LINEAR-011` | The change was sent and Linear did not confirm it, so it may or may not have landed. | For a comment or a reply, look in Linear first. The app retries safely. For `sindri linear project create` or `project update`, pass the `--client-id` that the message names. |
 | `SND-LINEAR-012` | Linear's rate limit was reached. Nothing was changed. | Try again after the time in the message. |
 | `SND-LINEAR-013` | Linear saved the change, but Sindri did not store the answer. | Nothing to do: the next sync shows it. Don't send it again. |
 | `SND-LINEAR-014` | No keychain on this computer took the write key, or gave it up on Remove. | Unlock your keychain and try again. You can also keep the key in 1Password and set `writeToken` to its `op://` address. |
@@ -398,7 +398,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-TK-012` | A toolkit with that name exists already. | pick another name, or `sindri toolkit list` |
 | `SND-TK-013` | The toolkit generator failed; its own message is in the result. | read the message (no SDK package in the feed: run `scripts/install-cs.sh`) |
 | `SND-TODO-001` | The todo's text is empty or longer than 280 characters, an edit names nothing to change, or a client id is badly written. | Correct what the message names. |
-| `SND-TODO-002` | The `todo.obsidian` setting is missing or wrong, or Sindri can't read the note. | `sindri todo note set <vault> <note>` |
+| `SND-TODO-002` | The `todo.obsidian` setting is missing or wrong, or Sindri can't read the note. | `sindri todo note set <vault> <note>`. The vault must be in `context.sources.library.vaults` with a path that exists. |
 | `SND-TODO-003` | The due date or day word is not a date. | Use `YYYY-MM-DD`, or a word such as `today`, `tomorrow` or `fri`. |
 | `SND-TODO-004` | A link is not an item, a PR, a Linear key or a workflow, or the todo has more than 10 links. | Correct the link or remove some. |
 | `SND-TODO-005` | There is nothing to choose or undo: the todo has no conflict, or the note has no changes waiting. | Read the todo again with `sindri todo show <id>`. |
@@ -407,7 +407,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-TODO-008` | The note has no open tasks to import. | Nothing to import. `sindri todo note import --dry-run` counts the tasks. |
 | `SND-TODO-010` | The start of the id that you typed matches several todos. | Type more of the id. The message lists the matches. |
 | `SND-TODO-404` | There is no such todo. | `sindri todos --all` lists them. |
-| `SND-TODO-409` | The todo, the note or the profile changed since you read it, or the todo's state does not allow the step. | Read it again with `sindri todo show <id>` and repeat the change. |
+| `SND-TODO-409` | The todo, the note or the profile changed since you read it, or the todo's state does not allow the step. | Read it again with `sindri todo show <id>`. A done todo needs `sindri todo reopen <id>`, a removed one `restore`. For an import, run `sindri todo note import --dry-run` again. For the profile, reload the settings. |
 | `SND-TODO-423` | The todo changed both in Sindri and in Obsidian, so no other change is allowed. | `sindri todo keep <id> sindri` or `sindri todo keep <id> obsidian` |
 | `SND-TODO-429` | An agent session, or a command without a terminal, added 20 todos within an hour. | Wait until the time in the message, or add it from a terminal or the app. |
 | `SND-TRACKER-001` | The tracker's source is missing or unreadable (for plan-file: the repo path or plan dir). | Restore that directory, or fix `path` in repos/&lt;name&gt;.yaml. |
