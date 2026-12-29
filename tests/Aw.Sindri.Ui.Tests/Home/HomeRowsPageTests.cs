@@ -336,7 +336,7 @@ public sealed partial class HomeRowsPageTests
     private static Aw.Sindri.Ui.Api.Home.HomeRowView Moving(string id) => HomePages.Row(id) with { Group = "moving", WaitsOn = "CI" };
 
     private static RowGroupHeader Head(HomeRowsPage page, string heading) =>
-        page.GetVisualDescendants().OfType<RowGroupHeader>().Single(h => h.IsEffectivelyVisible && h.Group is HomeRowGroup g && string.Equals(g.Heading, heading, StringComparison.Ordinal));
+        page.GetVisualDescendants().OfType<RowGroupHeader>().Single(h => h.IsEffectivelyVisible && h.Group is HomeRowGroup g && g.Heading.StartsWith(heading, StringComparison.Ordinal));
 
     private void ExpandMoving(HomeRowsViewModel home)
     {

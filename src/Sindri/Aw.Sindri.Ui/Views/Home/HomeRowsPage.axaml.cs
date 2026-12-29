@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.ViewModels.Home;
 using Aw.Sindri.Ui.Views.Controls;
@@ -10,7 +11,7 @@ using Aw.Sindri.Ui.Views.Controls.Rows;
 
 namespace Aw.Sindri.Ui.Views.Home;
 
-/// <summary>Home as rows (home spec §7.1, U1): a click on a tab selects its split. A read changes the tabs and rows in place, so what holds the focus keeps it. `/` focuses the first filter, J or K the first row, and Esc in the list clears the filters.</summary>
+/// <summary>Home as rows (home spec §7.1, U1): a click on a tab selects its split. A read changes the tabs and rows in place, so what holds the focus keeps it. `/` focuses the first filter, J or K the first row, and Esc in the list clears the filters. A click or Enter on the line past Moving's cap opens Agents.</summary>
 #pragma warning disable MA0182 // why: ShellView.axaml places it, which the analyzer cannot see
 [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All)]
 internal sealed partial class HomeRowsPage : UserControl
@@ -22,7 +23,11 @@ internal sealed partial class HomeRowsPage : UserControl
         InitializeComponent();
         HomeRowList.StopsOnFoldedHeads = true;
         HomeRowList.BackRequested += OnBack;
+        HomeRowList.OpenRequested += (_, e) => OpenShowAll(e.Item);
+        HomeRowList.AddHandler(TappedEvent, (_, e) => OpenShowAll((e.Source as Visual)?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext), handledEventsToo: true);   // why: the list takes a row's tap for the cursor
         HomeRowList.AddHandler(GotFocusEvent, (_, e) => _followed?.Held = (e.Source as Visual)?.FindAncestorOfType<Row>(includeSelf: true)?.DataContext as HomeRowItem);
+        // why: posted below Loaded, so the list has put a moved row's focus back before this asks whether the focus left
+        HomeRowList.AddHandler(LostFocusEvent, (_, _) => Dispatcher.UIThread.Post(ForgetHeld, DispatcherPriority.Background));
     }
 
     /// <inheritdoc />
@@ -75,6 +80,24 @@ internal sealed partial class HomeRowsPage : UserControl
         foreach (var combo in combos.Where(c => c.DataContext is not HomeRowFilter f || !e.Staying.Contains(f)))
         {
             FocusHandOff.Before(combo, next);
+        }
+    }
+
+    // The row with the focus shows past Moving's cap; with the focus gone from the list, no row does.
+    private void ForgetHeld()
+    {
+        if (!HomeRowList.IsKeyboardFocusWithin)
+        {
+            _followed?.Held = null;
+        }
+    }
+
+    // A line has no action but this one: the line past Moving's cap opens Agents.
+    private void OpenShowAll(object? item)
+    {
+        if (item is HomeRowItem { IsShowAll: true })
+        {
+            _followed?.OpenAgents();
         }
     }
 

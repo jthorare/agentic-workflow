@@ -187,7 +187,7 @@ internal sealed class RowGroupHeader : Border
         var collapsed = heading?.IsCollapsed == true;
         _heading.Text = heading?.Heading ?? group?.ToString() ?? string.Empty;
         _summary.Text = heading?.Summary;
-        _count.Text = group is null ? string.Empty : Count(group.Items).ToString(CultureInfo.InvariantCulture);
+        _count.Text = CountText(group);
         _chevron.Text = collapsed ? "▸" : "▾";
         _chevronBox.IsVisible = heading is not null;
         NameChevron(heading, collapsed);
@@ -215,10 +215,14 @@ internal sealed class RowGroupHeader : Border
     private void NameHeader(IRowGroup? group, IRowGroupHeading? heading, bool collapsed)
     {
         AutomationProperties.SetControlTypeOverride(this, AutomationControlType.Group);
-        AutomationProperties.SetName(this, group is null ? string.Empty : (heading?.Heading ?? group.ToString()) + ", " + RowSpeech.Rows(Count(group.Items)) + (heading is null ? string.Empty : collapsed ? ", collapsed" : ", expanded"));
+        AutomationProperties.SetName(this, group is null ? string.Empty : (heading?.Heading ?? group.ToString()) + ", " + RowSpeech.Rows(Count(group)) + (heading is null ? string.Empty : collapsed ? ", collapsed" : ", expanded"));
     }
 
-    private static int Count(IEnumerable items) => items is ICollection collection ? collection.Count : items.Cast<object>().Count();
+    // A heading that names what the group holds says it without a number.
+    private static string CountText(IRowGroup? group) =>
+        group is null || (group as IRowGroupHeading)?.NamesItsRows == true ? string.Empty : Count(group).ToString(CultureInfo.InvariantCulture);
+
+    private static int Count(IRowGroup group) => (group as IRowGroupHeading)?.Total ?? (group.Items is ICollection collection ? collection.Count : group.Items.Cast<object>().Count());
 
     private static TextBlock Caption(FontWeight weight)
     {
