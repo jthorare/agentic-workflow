@@ -331,7 +331,13 @@ approved argv (`argvHash`) need a process Sindri starts itself.
   exit; each by process id and only while the id still has the start time it was collected with. A whole stop has 16 s, inside
   shutdown's 20 s; when little is left, the waits get shorter. A `kill-session` that is cancelled or times out still ends the
   collected processes; one that tmux refuses ends nothing. A server that other builds share is left with what it started: the C# compiler server, a reusable or
-  server MSBuild node, the Razor server, and `sindri serve`. A process whose parent ended before the stop is not found.
+  server MSBuild node, the Razor server, and `sindri serve`.
+  A command whose parent ended before the stop (`nohup … &` in a tool call) has no pane above it any more. Sindri finds it by
+  `AW_SINDRI_LAUNCH`, the launch id in its environment, also when the session is already gone. It ends such a command only when
+  `CommandWork` lists the command and each process above it, up to pid 1 or systemd: a shell or a build, test or script program. What is under
+  the command ends with it, except a shared server. An orphan that is an editor, a tmux server, a Gradle daemon or any other unknown program
+  stays, because others may use it. The proxy of `aw-headroom` stays too. A dev server that the
+  agent left running (`nohup npm run dev &`) can end with the session. On macOS Sindri can't read every program's environment, so a stop can miss a command there whose parent ended.
   A failed process read ends nothing extra and is logged. Rex and T3 sessions are not covered.
 - **State.** One 0600 file per session under `<home>/launch/t3/` maps the session name to its thread and environment, so a
   stop, an attach or the sweep finds the thread after a restart.
