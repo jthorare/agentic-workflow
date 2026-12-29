@@ -39,7 +39,7 @@ internal sealed class GitScratchCheckouts(string git = "git") : IScratchCheckout
 
         try
         {
-            if (await WorktreeAdd.Detached(git, repoPath, path, headSha, cancellationToken).ConfigureAwait(false))
+            if ((await WorktreeAdd.Detached(git, repoPath, path, headSha, cancellationToken).ConfigureAwait(false)).Exit == 0)
             {
                 return path;
             }
