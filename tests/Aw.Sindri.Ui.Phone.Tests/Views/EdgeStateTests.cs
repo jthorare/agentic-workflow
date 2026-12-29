@@ -87,7 +87,8 @@ public sealed class EdgeStateTests
             new FakeTimeProvider());
         var view = new PhoneView();
         view.Slot.Content = new PhoneWallView { DataContext = wall };
-        var window = new Window { Width = 381, Height = 678, Content = view };
+        // why: the bare view has no head and no tab bar, so they are taken off the closed Duo's 678 points here
+        var window = new Window { Width = 381, Height = 478, Content = view };
         window.Show();
         wall.Show();
         await wall.Refresh(TestContext.Current.CancellationToken);
