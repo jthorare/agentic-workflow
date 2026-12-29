@@ -58,6 +58,35 @@ check "a comment is skipped" "$(scan '# never: cd "$(mktemp -d)"')" "0:0"
 check "a name with no mktemp of its own is not reported" "$(scan 'echo mktemp
 T="$(cd "$T" && pwd -P)"')" "0:0"
 
+U='T="$(mktemp -d)"'
+C='T="$(cd "$T" && pwd -P)"'
+check "both steps on one line with ;" "$(scan "$U; $C")" "1:1"
+check "stderr of the cd thrown away" "$(scan "$U
+"'A="$(cd "$T" 2> /dev/null && pwd)"')" "1:1"
+check "local hides the status of mktemp" "$(scan 'set -e
+f() {
+  local T="$(mktemp -d)" || return 1
+  T="$(cd "$T" && pwd -P)"
+}')" "1:1"
+check "|| true is no check" "$(scan "set -e
+T=\"\$(mktemp -d)\" || true
+$C")" "1:1"
+check "a plain cd into the unchecked folder" "$(scan "$U
+cd \"\$T\"
+cd \"\$T\" || exit 1")" "1:2"
+check "if ! mktemp" "$(scan 'if ! T="$(mktemp -d)"; then exit 1; fi
+cd "$T"')" "0:0"
+check "if [ -z ]" "$(scan "$U"'
+if [ -z "$T" ]; then exit 1; fi
+cd "$T"')" "0:0"
+check "[ -z ] && exit" "$(scan "$U"'
+[ -z "$T" ] && exit 1
+cd "$T"')" "0:0"
+check "a check between the two steps on one line" "$(scan "$U; [ -n \"\$T\" ] || exit 1; $C")" "0:0"
+check "-e on the first line" "$(scan "#!/bin/bash -e
+$U
+$C")" "0:0"
+
 # mac/fast-tmux-suites repairs these two files: drop this filter once it is on main.
 out="$(bash "$CHECK" --root "$DIR" 2>&1)"; rc=$?
 left="$(grep -v -e '^scripts/test-tmux\.sh:' -e '^scripts/tests/mac-agent\.test\.sh:' <<< "$out")"

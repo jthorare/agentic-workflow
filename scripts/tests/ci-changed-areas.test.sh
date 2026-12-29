@@ -90,6 +90,10 @@ expect "an AOT smoke script or its expected output runs dotnet" \
   "$(printf 'src/Aw.Kernel.AotSmoke/run.sh\nsrc/Aw.Kernel.Data.AotSmoke/expected.txt\n')" \
   "$(printf 'bash=false\ndotnet=true\ntla=false')"
 
+expect "an aot-smoke script under src/*/ also runs the bash tests (mktemp-guard scans it)" \
+  "$(printf 'src/Meta/aot-smoke/run.sh\n')" \
+  "$(printf 'bash=true\ndotnet=true\ntla=false')"
+
 expect "a packet JSON Schema change runs dotnet (its golden test compares it with the records)" \
   "$(printf 'schemas/packets/tasks.schema.json\n')" \
   "$(printf 'bash=false\ndotnet=true\ntla=false')"
