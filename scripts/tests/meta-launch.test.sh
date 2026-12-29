@@ -25,7 +25,7 @@ PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '[^A-Za-z0-9_/.,:=@%+-]' | p
 # has since gained only the team's `-L <team>`, the legacy-socket check lines and remain-on-exit (#2856) (`bash meta-launch.test.sh --print-golden
 # <scripts dir>` regenerates it; review the diff); the test compares the current scripts to it.
 golden_transcript() {
-  local S="$1" G; G="$(mktemp -d ${LOGS:+"$LOGS/golden.XXXXXX"})"   # under $LOGS, so a stopped run leaves nothing
+  local S="$1" G; G="$(mktemp -d ${LOGS:+"$LOGS/golden.XXXXXX"})" && [ -n "$G" ] || return 1   # under $LOGS, so a stopped run leaves nothing
   (
     export HOME="$G/home" AW_STATE_DIR="$G/state" AW_WARP_LAUNCH_DIR="$G/warp" CALLS="$G/calls"
     export SHELL=/bin/bash   # the golden names bash, whatever the box's login shell is
@@ -79,8 +79,9 @@ fi
 # The cases run in parts, side by side. A part has its own tmux server (test-tmux.sh), its own $WORK with HOME, state and stubs,
 # and takes nothing from another part. META_LAUNCH_SERIAL=1 runs the parts one by one.
 setup_part() {
-WORK="$(mktemp -d)"
-trap 'killstubs "" 2> /dev/null; kill $(jobs -p) 2> /dev/null; tmux -L t1-legacy kill-server 2> /dev/null; ttmux_cleanup; rm -r "$WORK"' EXIT
+# a full disk: with an empty $WORK the trap below would search for every path on the computer
+WORK="$(mktemp -d)" && [ -n "$WORK" ] || exit 1
+trap 'killstubs "" 2> /dev/null; kill $(jobs -pr) 2> /dev/null; tmux -L t1-legacy kill-server 2> /dev/null; ttmux_cleanup; rm -r "$WORK"' EXIT
 for v in $(compgen -e | grep '^AW_META_'); do unset "$v"; done   # the caller may be a meta session: its team config, bin and claude must not reach the stubs
 export HOME="$WORK/home" AW_STATE_DIR="$WORK/state" AW_WARP_LAUNCH_DIR="$WORK/warp"
 mkdir -p "$HOME/.claude/projects/p" "$WORK/repo" "$WORK/prompts" "$AW_STATE_DIR/meta"
@@ -127,7 +128,13 @@ stop_server() {
   for _ in $(seq 600); do kill -0 "$p" 2> /dev/null || return 0; sleep 0.05; done
 }
 # killstubs [name]: this part's stubs (all of them with ''), each with its child: a stub killed alone leaves its `sleep 600` behind.
-killstubs() { local p; for p in $(pgrep -f "$WORK/${1-codex}"); do kill $(pgrep -P "$p") "$p" 2> /dev/null; done; sleep 0.1; }
+# It signals only below a temp folder of mktemp's: an empty or short folder name would match other people's processes.
+killstubs() {
+  local p dir="${WORK:-}"
+  case "${dir##*/}" in tmp.?*) [ -d "$dir" ] || return 1 ;; *) return 1 ;; esac
+  for p in $(pgrep -f "$dir/${1-codex}"); do kill $(pgrep -P "$p") "$p" 2> /dev/null; done
+  sleep 0.1
+}
 reset() { # a fresh tmux server and lane state
   stop_server
   find "$AW_STATE_DIR/meta/lane-sessions" -mindepth 1 -delete 2> /dev/null   # files and the start-lock directory alike
@@ -1129,15 +1136,17 @@ run_part() {
 }
 
 PARTS="golden base launcher agents misc"
-LOGS="$(mktemp -d)"; PIDS=""
-trap 'for p in $PIDS; do kill "$p" 2> /dev/null; done; wait; find "$LOGS" -delete' EXIT
+LOGS="$(mktemp -d)" && [ -n "$LOGS" ] || exit 1
+PIDS=""
+# only children that still run: a pid that was waited for can be another process by now
+trap 'for p in $(jobs -pr); do kill "$p" 2> /dev/null; done; wait; find "$LOGS" -delete' EXIT
 trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
 # Three lanes, not one per part: some cases are about what a loaded computer does to the launcher, so the load stays low.
 # A lane passes a stop on to the part it runs, so the part's EXIT trap takes its server, processes and $WORK with it.
 for lane in "golden base misc" "launcher" "agents"; do
   (
-    rc=0; p=""
-    trap 'kill "$p" 2> /dev/null; wait "$p"; exit 143' TERM HUP
+    rc=0
+    trap 'for p in $(jobs -pr); do kill "$p" 2> /dev/null; done; wait; exit 143' TERM HUP
     for part in $lane; do
       (run_part "$part") > "$LOGS/$part" 2>&1 < /dev/null & p=$!
       wait "$p" || rc=1

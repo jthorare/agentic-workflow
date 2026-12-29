@@ -64,7 +64,9 @@ red_run() { mkdir -p "$B/runs/$1"; echo fail >"$B/runs/$1/verdict"; }
 # Each part below gets a box, a stand-in Claude and a tmux server of its own, so the parts run side by side.
 # A part starts from a box that was just set up: it takes nothing from another part. MAC_AGENT_SERIAL=1 runs them one by one.
 run_part() {
-  T="$(cd "$(mktemp -d /tmp/aw-mac-agent.XXXXXX)" && pwd -P)"   # short: macOS takes 104 characters for a socket path
+  # short: macOS takes 104 characters for a socket path. Checked first: bash 3.2's `cd ""` stays here, and the trap removes $T
+  T="$(mktemp -d /tmp/aw-mac-agent.XXXXXX)" && [ -n "$T" ] || exit 1
+  T="$(cd "$T" && pwd -P)" || exit 1
   mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox; A=$B/agent; C=$T/claude
   # shellcheck disable=SC2154
   trap 'tm kill-server; for p in $WAIT $LOOP; do kill "$p" 2>/dev/null; done; rm -rf "$T"' EXIT   # tmux-isolation: ok (tm gives -S "$A/tmux.sock")
@@ -266,12 +268,12 @@ check "the tick released the lock" test ! -e "$A/lock"
 }
 
 PARTS="start turns limits supervisor usage crash"
-LOGS="$(mktemp -d)"; PIDS=""
-trap 'for p in $PIDS; do kill "$p" 2>/dev/null; done; wait; find "$LOGS" -delete' EXIT
+LOGS="$(mktemp -d)" && [ -n "$LOGS" ] || exit 1
+# only children that still run: a pid that was waited for can be another process by now
+trap 'for p in $(jobs -pr); do kill "$p" 2>/dev/null; done; wait; find "$LOGS" -delete' EXIT
 trap 'exit 143' TERM INT HUP
 for part in $PARTS; do
   (run_part "$part") >"$LOGS/$part" 2>&1 &
-  PIDS="$PIDS $!"
   [ "${MAC_AGENT_SERIAL:-}" != 1 ] || wait
 done
 wait
