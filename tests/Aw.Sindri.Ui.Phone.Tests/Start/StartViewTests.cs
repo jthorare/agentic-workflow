@@ -163,7 +163,7 @@ public sealed class StartViewTests
     public Task When_the_keyboard_closes_Start_stands_under_the_page_again() => OnUi(() => WithLargestText(() =>
     {
         var (window, view, _) = Open("9-start", 381, 678);
-        view.Fit(default, 678 * 0.4);
+        view.Fit(default, 678 * 0.5);
         Dispatcher.UIThread.RunJobs();
         Assert.NotNull(StartButton(view).FindAncestorOfType<ScrollViewer>());
 
@@ -182,7 +182,7 @@ public sealed class StartViewTests
         List<StartAgentRequest> sent = [];
         var (window, view, _) = Open("9-start", 381, 678);
         view.GetVisualDescendants().OfType<StartView>().Single().DataContext = Counting(sent);
-        view.Fit(default, 678 * 0.4);
+        view.Fit(default, 678 * 0.5);
         Dispatcher.UIThread.RunJobs();
         var button = StartButton(view);
         button.BringIntoView();

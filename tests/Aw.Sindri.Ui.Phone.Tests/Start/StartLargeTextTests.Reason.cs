@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Start;
+using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Start;
@@ -28,6 +29,29 @@ public sealed partial class StartLargeTextTests
         var reason = view.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && string.Equals(t.Text, StartWords.NotSignedIn("Codex"), StringComparison.Ordinal));
         var at = reason.TranslatePoint(default, page)!.Value.Y;
         Assert.True(at >= -0.5 && at + reason.Bounds.Height <= page.Viewport.Height + 0.5, string.Create(CultureInfo.InvariantCulture, $"the reason is at {at}, {reason.Bounds.Height} high, in a page of {page.Viewport.Height}"));
+        window.Close();
+    });
+
+    // why: moving the reason sets its text anew, which is not a new reason
+    [Fact]
+    public Task A_change_of_layout_leaves_the_form_scrolled_where_it_was() => OnUi(1, () =>
+    {
+        var (window, view) = Open("9-start", open: false);
+        var start = view.GetVisualDescendants().OfType<StartView>().Single();
+        start.DataContext = Form("studio-mac", signedIn: false);
+        view.Fit(Edges(open: false), Keyboard(open: false));
+        Dispatcher.UIThread.RunJobs();
+        var page = start.FindControl<ScrollViewer>("Page")!;
+        page.Offset = new Vector(0, 100);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(page.Offset.Y > 0, "the form does not scroll");
+
+        PhoneTextScale.Apply(Application.Current!.Resources, Largest);
+        Dispatcher.UIThread.RunJobs();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.NotNull(start.FindControl<TextBlock>("WhereLine")!.FindAncestorOfType<ScrollViewer>());
+        Assert.True(page.Offset.Y > 0, "the form went back to its top");
         window.Close();
     });
 
