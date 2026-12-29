@@ -13,6 +13,9 @@ internal sealed class LinkScreens
     private bool _drawnUp;
     private HomeViewModel? _home;
     private bool _comparing;
+    private bool _away;
+    private bool _covered;
+    private bool _off;   // what the tabs were last told
 
     /// <summary>The screens over a session.</summary>
     /// <param name="session">The link.</param>
@@ -30,7 +33,37 @@ internal sealed class LinkScreens
 
     /// <summary>Stops or restarts the reads behind the tabs.</summary>
     /// <param name="away">True while the app is not on the screen.</param>
-    internal void Away(bool away) => _home?.Away(away);
+    internal void Away(bool away)
+    {
+        _away = away;
+        _off = Off(_session.State);
+        _home?.Away(_off);
+    }
+
+    /// <summary>Stops the reads behind the tabs while another page covers them, as while the app is away: nobody sees what they would bring.</summary>
+    /// <param name="covered">True while another page is up.</param>
+    internal void Cover(bool covered)
+    {
+        _covered = covered;
+        // why: while the link moves to another computer, the tabs of this one stay as they were told last
+        if (_session.Current?.Id == _home?.Computer.Id)
+        {
+            Tell(Off(_session.State));
+        }
+    }
+
+    // why: a link that is gone reads nothing anyway, and telling it "away" would take down the pictures and the count its banner keeps. A page over the tabs
+    // already hides them, and its terminal stays.
+    private bool Off(LinkState state) => _away || (_covered && state.Phase == LinkPhase.Connected && _home is { Sheet: null });
+
+    private void Tell(bool off)
+    {
+        if (_home is not null && off != _off)
+        {
+            _off = off;
+            _home.Away(off);
+        }
+    }
 
     /// <summary>Says the words of the tabs' banner again.</summary>
     internal void NetworkChanged() => _home?.Redraw();
@@ -91,9 +124,22 @@ internal sealed class LinkScreens
             // The port is read at each call: a reconnect may forward another one.
             Uri Forward() => RemoteSindri.Address(_session.StateOf(computer.Id).LocalPort ?? 0);
             _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll), new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id)));
+            _off = false;
+        }
+
+        // why: off is told before the state and on after it, so that no read starts for a page nobody sees
+        var off = Off(state);
+        if (off)
+        {
+            Tell(off: true);
         }
 
         _home.Follow(state);
+        if (!off)
+        {
+            Tell(off: false);
+        }
+
         return _home;
     }
 
