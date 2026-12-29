@@ -54,6 +54,32 @@ public sealed class SessionPageTests
     });
 
     [Fact]
+    public Task A_session_that_ends_after_a_fold_leaves_no_dead_terminal_beside_the_chat() => OnUi(() =>
+    {
+        var (window, page, view) = Show(Opened);
+        _ = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.Parent is Border).Focus();
+        Dispatcher.UIThread.RunJobs();
+        window.Width = Closed;
+        Dispatcher.UIThread.RunJobs();
+        window.Width = Opened;
+        Dispatcher.UIThread.RunJobs();
+
+        _computer.Now = FakeSession.View("ended", FakeSession.Said(1, "mate", "Ready."));
+        page.Reload.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: false });
+        Assert.Equal(0, _computer.Streams);
+
+        window.Width = Closed;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: false });
+        Assert.Equal(0, _computer.Streams);
+        window.Close();
+    });
+
+    [Fact]
     public Task Closing_the_phone_while_typing_to_the_agent_keeps_the_chat_in_front() => OnUi(() =>
     {
         var (window, page, view) = Show(Closed);
