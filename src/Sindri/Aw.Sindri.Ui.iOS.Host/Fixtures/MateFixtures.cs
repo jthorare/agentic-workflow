@@ -69,10 +69,12 @@ internal static class MateFixtures
         ["9t-mate-older-fails"] = () => home("older-fails"),
         ["9u-mate-empty-first-answer"] = () => home("empty-first"),
         ["9v-mate-link-on-computer"] = () => LinkTapped(home("links")),
+        ["9w-mate-update"] = () => home("old"),
+        ["9x-mate-chat-update"] = () => home("old-chat"),
     };
 
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long', 'older', 'history', 'older-fails', 'empty-first' or 'links'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long', 'older', 'history', 'older-fails', 'empty-first', 'links', 'old' or 'old-chat'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {
@@ -95,7 +97,7 @@ internal static class MateFixtures
         try
         {
             var tab = new MateTab(mate, new ChatTalk(
-                (_, _, _) => Task.FromResult<Result<MateMessagesView>>(reads.Count > 1 ? reads.Dequeue() : reads.Peek()),
+                (_, _, _) => Task.FromResult(Read(sample, reads)),
                 static (_, _) => Task.FromResult<Result<MateMessageResult>>(SindriUiErrors.Unreachable.With("the link dropped")),
                 clock, MateChatWords.Subject)
             {
@@ -109,6 +111,19 @@ internal static class MateFixtures
             mate?.Dispose();
         }
     }
+
+    // the next of the sample's reads; a Sindri from before the Mate's routes refuses them to a phone
+    private static Result<MateMessagesView> Read(string sample, Queue<MateMessagesView> reads)
+    {
+        if (Is(sample, "old") || Is(sample, "old-chat"))
+        {
+            return OldRoute();
+        }
+
+        return reads.Count > 1 ? reads.Dequeue() : reads.Peek();
+    }
+
+    private static Error OldRoute() => new("SND-AUTH-002", ErrorKind.Forbidden, "made up");
 
     // What reads older messages: after a wait that is long enough to say so, or never. Without it they are left to the computer.
     private static Func<long, string, CancellationToken, Task<Result<MateMessagesView>>>? Older(string sample) => sample switch
@@ -132,6 +147,11 @@ internal static class MateFixtures
         var later = Is(sample, "stops") ? Stands("stopped") : first;
         var start = Is(sample, "starting") ? new TaskCompletionSource<Result<MateStatusView>>(TaskCreationOptions.RunContinuationsAsynchronously).Task : first;   // why: a start that never ends
         var unread = Is(sample, "unread") || Is(sample, "checking") ? Task.FromResult<Result<MateStatusView>>(new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri's API doesn't answer")) : null;
+        if (Is(sample, "old"))
+        {
+            unread = Task.FromResult<Result<MateStatusView>>(OldRoute());
+        }
+
         var read = 0;
         return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target), Is(sample, "checking") ? new StillClock() : TimeProvider.System);   // why: a look that stays on screen
     }

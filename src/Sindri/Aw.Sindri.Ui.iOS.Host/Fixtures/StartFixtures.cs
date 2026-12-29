@@ -47,6 +47,7 @@ internal static class StartFixtures
         Add("9i-start-agents", static () => Listed(Form(_choices), row: 1));
         Add("9j-start-repos", static () => Listed(Form(_choices), row: 0));
         Add("9h-start-refused", static () => Tapped(worktree: false, static () => Failed("SND-AGENT-014")));
+        Add("9o-start-update", static () => Older());
         return screens;
     }
 
@@ -63,6 +64,16 @@ internal static class StartFixtures
         var form = new StartViewModel(new StartPorts(
             "studio-mac", _ => Read(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", place,
             () => slow ? Task.CompletedTask : _never.Task, new StillClock(), static (_, _) => { }));
+        form.Reload.Execute(parameter: null);
+        return form;
+    }
+
+    // a Sindri from before the start route refuses it to a phone
+    private static StartViewModel Older()
+    {
+        var form = new StartViewModel(new StartPorts(
+            "studio-mac", static _ => Task.FromResult<Result<AgentLastStartView>>(new Error("SND-AUTH-002", ErrorKind.Forbidden, "made up")),
+            static _ => Failed("SND-UI-002"), static () => "0123456789abcdef", KeptPrompt.InMemory(), static () => _never.Task, new StillClock(), static (_, _) => { }));
         form.Reload.Execute(parameter: null);
         return form;
     }

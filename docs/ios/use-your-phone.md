@@ -144,8 +144,11 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 | **Couldn't load older messages. Scroll up to try again.** | Scroll up again. |
 | **Not sure it started.** | Look on the computer. Then tap **Check again**. |
 | **It may still be starting.** | Wait. Then tap **Check again**. |
-| **The computer couldn't start it. Check tmux and the repo there, then try again.** | Check both on the computer. |
-| **Sindri on the computer doesn't let this phone start agents.** | Update Sindri on the computer. |
+| **The computer couldn't make the worktree in 60 seconds. Try again, or turn Worktree off.** | Start again, or turn **Worktree** off. |
+| **The computer couldn't make the worktree. Check the repo there, or turn Worktree off.** | Check the repo on the computer, or turn **Worktree** off. |
+| **The computer couldn't start it. Check tmux there, then try again.** | Check tmux on the computer. Then start again. |
+| **The computer couldn't start it. Look at Sindri on the computer, then try again.** | Look at Sindri on the computer. Then start again. |
+| **Update Sindri on the computer to start agents from here.** | Update Sindri on the computer. |
 | **Sindri can't see which agents are stopped on this computer** | Read the line under it. Just after Sindri starts, wait. If it says that Sindri doesn't send this, update Sindri. If the read failed, run `aw-meta status` on the computer. |
 
 ## What the phone can't do
