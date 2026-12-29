@@ -72,6 +72,12 @@ internal static class ApiGoldenRows
             return;
         }
 
+        if (slug is "board-cards-card" && scenario is "waiting")
+        {
+            ApiGolden.Match(body, host.Home, slug, scenario, [new NormalizationRule("sent-at", "\"at\": \"[^\"]*\"", "\"at\": \"<time>\"")]);   // a waiting message carries the database's own time
+            return;
+        }
+
         ApiGolden.Match(body, host.Home, slug, scenario);
     }
 }
