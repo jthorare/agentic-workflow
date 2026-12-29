@@ -54,7 +54,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-CODEIDX-006` | The embedding server failed or gave an answer Sindri can't read. | Start Ollama. Sindri tries the embedding again once it answers. |
 | `SND-CODEIDX-007` | Sindri has no network sandbox to run graphify in, so it did not build the code graph. | Run `scripts/install-deps.sh`, or set `index.graph.enabled: false`. |
 | `SND-CODEIDX-008` | graphify is missing, failed, took too long or wrote a graph Sindri can't use. C#, TypeScript and JavaScript files still have symbols. | Run `scripts/install-deps.sh`. If graphify is installed, `sindri doctor --json` says why it failed. |
-| `SND-CODEIDX-009` | graphify or the embedding model is not the pinned one, or the model is not installed. | Start Ollama and run `scripts/install-deps.sh`. If the profile names another model, run `ollama pull <model>`. |
+| `SND-CODEIDX-009` | graphify or the embedding model is not the pinned one, or the model is not installed, or the index was made with another model than the profile names. | Start Ollama and run `scripts/install-deps.sh`. If the profile names another model, run `ollama pull <model>`. If the index was made with another model, set the old model back. |
 | `SND-CODEIDX-010` | The index file is damaged, or a new one failed its check and was not published. | Nothing to do: Sindri deletes it and builds it again. `sindri jobs` shows the build. |
 | `SND-CODEIDX-011` | The symbol reference names no symbol in the index, or the repo is not one this caller can read. | Find the reference with `sindri code-index symbols <name>`. |
 | `SND-CODEIDX-012` | The query is empty, too long or over a limit, or a git ref is badly written. | Correct what the message names and ask again. |
@@ -228,7 +228,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-LAUNCH-008` | A start is already under way for this item. | Wait until it starts or fails, then look again. If a session already works on it, write in that session. |
 | `SND-LAUNCH-009` | The start took too long, or tmux did not start the session. A session or a window may have opened. | Run `sindri agents` first. If the message names tmux, do what it says. |
 | `SND-LAUNCH-010` | The agent has used its budget for today, or it has a budget and Sindri can't read its spend. | Budget used: wait for tomorrow, raise `agents.<id>.dailyBudget` or pick another agent. Spend can't be read: remove that key or pick another agent. |
-| `SND-LAUNCH-011` | `launcher.json` is wrong or can't be read. Sindri starts no agent while the whole file is unusable; a bad entry only stops that agent. | Correct what the message names. `sindri launch init --force` replaces the file. |
+| `SND-LAUNCH-011` | `launcher.json` is wrong or can't be read. An unusable file stops every agent. A bad `viewer` or `host` stops the starts you make yourself. A bad agent entry stops only that agent. | Correct what the message names. `sindri launch init --force` replaces the file. |
 | `SND-LAUNCH-012` | This agent entry isn't approved to run a step with nobody watching, or it changed after the approval. | Run `sindri launch show <id>` and put its `argvHash` under `agents.<id>.stepArgvHash` in the profile. |
 | `SND-LAUNCH-013` | The agent can't take the model or the permissions that the step asks for. | Choose an agent or a model that the message allows. |
 | `SND-LAUNCH-014` | The sandbox can't run on this computer. | Run `sindri doctor` and repair what it says about the sandbox. |
