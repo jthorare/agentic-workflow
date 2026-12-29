@@ -10,6 +10,8 @@ Do this on your Mac, once. You need no Apple account, and it installs no backgro
 6. Check: `bash scripts/ios-sim.sh --check`. Do what it prints, then run it again until it says `ready`.
 7. Start the app: `bash scripts/ios-sim.sh`. The first build takes several minutes. It ends with a list of things to try.
 
+To pair a real iPhone with your Mac, follow [pair-your-phone.md](pair-your-phone.md).
+
 For the Mac box and the TestFlight release, follow [setup.md](setup.md).
 
 ## A separate account for the Mac box (recommended)
