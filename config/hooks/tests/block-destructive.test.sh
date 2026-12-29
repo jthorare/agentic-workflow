@@ -149,4 +149,24 @@ big "1 MB of short commands, then reset --hard" "$WORK/many" 2
 { repeat 'x <<a ' 174762; printf '\nbody\na\nrm -rf x'; } > "$WORK/heredocs"
 big "1 MB of heredoc openers, then rm -rf" "$WORK/heredocs" 2
 
+# The command is also read as the shell reads it: a comment, a shift, a heredoc word with a hyphen and a joined line hide
+# nothing.
+blocked "apostrophe in a comment line" $'# don\'t\ngit reset --hard'
+blocked "apostrophe in a trailing comment" $'ls # don\'t\nrm -rf x'
+blocked "heredoc opener in a comment" $'# cat <<EOF\ngit reset --hard'
+blocked "shift in arithmetic" $'echo $((1 << n))\ngit reset --hard'
+blocked "shift in (( ))" $'(( x = 1<<n ))\nrm -rf x'
+blocked "heredoc word with a hyphen" $'cat <<END-X\nbody\nEND-X\ngit reset --hard'
+blocked "reset --hard split by a backslash" $'git reset \\\n--hard'
+blocked "rm -rf split by a backslash" $'rm \\\n  -rf x'
+blocked "a word split by a backslash" $'git res\\\net --hard'
+blocked "a # inside quotes inside \$( ) is no comment" 'echo "$(echo "a #b")"; git reset --hard'
+blocked "a # inside \${ } is no comment" 'echo ${v:- #}; git reset --hard'
+blocked "a # inside quotes inside a commit message substitution" 'git commit -m "$(printf "fix #12")" && git reset --hard'
+blocked "a # after \$( )" 'echo $(date)#x; rm -rf x'
+blocked "a # in a parameter pattern" 'b=${l%% #*}; git reset --hard'
+blocked "a commented-out reset stays blocked: when in doubt it is not a comment" 'ls # && git reset --hard'
+allowed "body of a heredoc with a hyphen" $'cat <<END-X\ngit reset --hard\nEND-X'
+allowed "heredoc body after a continued opener" $'cat <<EOF \\\n> f\nrm -rf x\nEOF'
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1
