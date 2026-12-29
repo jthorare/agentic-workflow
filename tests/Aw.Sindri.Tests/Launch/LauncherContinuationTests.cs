@@ -27,7 +27,7 @@ public sealed class LauncherContinuationTests : IDisposable
     private ValueTask<string?> Refusal(IProcessTable? processes) => Make(processes).Refusal(_origin.Launch(), _origin, Token);
 
     private Launcher Make(IProcessTable? processes) =>
-        new(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => _tmux, new FakeTerminalViewer(), new LauncherOptions(_home), new FakeTimeProvider(KnownInstants.Epoch))
+        new(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Cursor]), _ => _tmux, new FakeTerminalViewer(), new LauncherOptions(_home), new FakeTimeProvider(KnownInstants.Epoch))
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             Processes = processes,
@@ -64,6 +64,33 @@ public sealed class LauncherContinuationTests : IDisposable
         _ = _processes.With(new ProcessEntry(43, 1, "claude", 0, 1));
 
         Assert.Equal("process 43 (claude) is an agent whose folder can't be read, so it may still work in the step's worktree", await Refusal(_processes));
+    }
+
+    // issue 7364: what hides a process's folder hides its program path too; the real shapes of a Cursor and a Claude Code process then
+    [Theory]
+    [InlineData("node", "/h/.local/bin/agent")]
+    [InlineData("node", "/h/.local/bin/cursor-agent")]
+    [InlineData("MainThread", "agent")]
+    [InlineData("2.1.358", "ugrep")]
+    [InlineData("2.1.358", "/h/.local/share/claude/versions/2.1.358")]
+    [InlineData("node", "/h/.local/share/claude/versions/2.1.358")]
+    public async Task An_agent_that_only_its_program_path_would_name_refuses(string comm, string argv0)
+    {
+        _ = _processes.With(new ProcessEntry(45, 1, comm, 0, 1) { Argv0 = argv0 });
+
+        Assert.Equal($"process 45 ({comm}) is an agent whose folder can't be read, so it may still work in the step's worktree", await Refusal(_processes));
+    }
+
+    [Theory]
+    [InlineData("ssh-agent", "/usr/bin/ssh-agent")]
+    [InlineData("gpg-agent", "gpg-agent")]
+    [InlineData("node", "/usr/bin/node")]
+    [InlineData("python3.12", "/usr/bin/python3.12")]
+    public async Task A_program_that_only_looks_like_one_is_accepted(string comm, string argv0)
+    {
+        _ = _processes.With(new ProcessEntry(46, 1, comm, 0, 1) { Argv0 = argv0 });
+
+        Assert.Null(await Refusal(_processes));
     }
 
     // why: on Linux the folders of many processes can't be read, so only an agent's counts
