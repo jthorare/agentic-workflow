@@ -1,4 +1,6 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Infrastructure.Mate;
 using Aw.Sindri.Testing.Mate;
@@ -29,5 +31,13 @@ public sealed class FileMateRecordStoreTests : MateRecordStoreContract, IDisposa
         File.WriteAllText(Path.Combine(_folder, "state.json"), "{ not json");
 
         Assert.Equal("SND-MATE-002", Create().Load().Error.Code);
+    }
+
+    [Fact]
+    public void A_record_of_an_older_build_reads_as_a_mate_that_never_changed_its_agent()
+    {
+        File.WriteAllText(Path.Combine(_folder, "state.json"), """{"wanted":true,"agent":"claude-code","conversation":"0a1b2c3d-0000-4000-8000-00000000000a","note":null}""");
+
+        Assert.Equal(new MateRecord(Wanted: true, AgentId.From("claude-code"), SessionId.From("0a1b2c3d-0000-4000-8000-00000000000a")), Create().Load().Value);
     }
 }

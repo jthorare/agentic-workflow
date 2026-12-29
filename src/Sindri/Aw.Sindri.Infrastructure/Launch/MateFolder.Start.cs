@@ -1,17 +1,20 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Infrastructure.Launch;
 
-/// <summary>Whether the Mate has reported its start (<see cref="MateFolder"/>, continued), from two files in the Mate's folder.</summary>
+/// <summary>What the Mate's hooks reported (<see cref="MateFolder"/>, continued): its start, from two files in the Mate's folder, and that its last turn ended at a usage limit.</summary>
 internal sealed partial class MateFolder
 {
     private const string ExpectedName = "start-hook";
     private const string ReportName = "started";
     private const string SettingsName = "start.json";
+    private const string LimitName = "limit";
 
     public bool Started() => !File.Exists(StartFile(ExpectedName)) || File.Exists(StartFile(ReportName));
+
+    /// <summary>Whether the last turn ended at a usage limit; a new prompt and a new start take the mark away (issue 5696).</summary>
+    internal bool LimitHit() => File.Exists(StartFile(LimitName));
 
     /// <summary>Call before each start: forgets the report of the start before, and gives the arguments that make the agent report this one.</summary>
     /// <param name="hooked">Whether the agent runs a session-start hook.</param>
@@ -23,9 +26,10 @@ internal sealed partial class MateFolder
         {
             File.Delete(StartFile(ReportName));
             File.Delete(StartFile(ExpectedName));
+            File.Delete(StartFile(LimitName));
             if (hooked)
             {
-                before.Arguments = ["--settings", StepPolicyFile.WriteStartTouching(StartFile(SettingsName), StartFile(ReportName))];
+                before.Arguments = ["--settings", StepPolicyFile.WriteMate(StartFile(SettingsName), StartFile(ReportName), StartFile(LimitName))];
                 File.Create(StartFile(ExpectedName)).Dispose();
             }
 
@@ -38,5 +42,5 @@ internal sealed partial class MateFolder
         }
     }
 
-    private string StartFile(string name) => Path.Combine(home.Path, MateSession.FolderName, name);
+    private string StartFile(string name) => System.IO.Path.Combine(Path, name);
 }

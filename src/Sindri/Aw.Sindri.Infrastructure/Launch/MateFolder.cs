@@ -18,6 +18,10 @@ namespace Aw.Sindri.Infrastructure.Launch;
 internal sealed partial class MateFolder(ISindriHome home) : IMateStartReport
 {
     internal const string AntigravityPluginName = "sindri-mate";
+    private readonly ISindriHome _home = home;
+
+    /// <summary>The folder, which is the Mate's working directory.</summary>
+    internal string Path => System.IO.Path.Combine(_home.Path, MateSession.FolderName);
 
     /// <summary>The loopback URL of the Mate's MCP forwarder.</summary>
     /// <param name="port">The forwarder's port.</param>
@@ -25,17 +29,27 @@ internal sealed partial class MateFolder(ISindriHome home) : IMateStartReport
     internal static string ForwarderUrl(int port) =>
         string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}{MateSession.McpPath}");
 
-    internal Result<(string Folder, string McpConfig)> Prepare(int forwarderPort, AgentId agent, string? agentsDoc = null)
+    internal Result<(string Folder, string McpConfig)> Prepare(int forwarderPort, AgentId agent, string? agentsDoc = null, string? handoff = null)
     {
-        var folder = Path.Combine(home.Path, MateSession.FolderName);
-        var config = Path.Combine(folder, "mcp.json");
+        var folder = Path;
+        var config = System.IO.Path.Combine(folder, "mcp.json");
         try
         {
             OwnerOnly.EnsureDirectory(folder);
             OwnerOnly.WriteAtomically(config, Encoding.UTF8.GetBytes(Config(forwarderPort, includeType: true)));
             if (agentsDoc is not null)
             {
-                OwnerOnly.WriteAtomically(Path.Combine(folder, "AGENTS.md"), Encoding.UTF8.GetBytes(agentsDoc));
+                OwnerOnly.WriteAtomically(System.IO.Path.Combine(folder, "AGENTS.md"), Encoding.UTF8.GetBytes(agentsDoc));
+            }
+
+            var handoffPath = System.IO.Path.Combine(folder, MateSession.HandoffFile);
+            if (handoff is not null)
+            {
+                OwnerOnly.WriteAtomically(handoffPath, Encoding.UTF8.GetBytes(handoff));
+            }
+            else
+            {
+                _ = OwnerOnly.TryDelete(handoffPath);
             }
 
             if (string.Equals(agent.Value, "antigravity", StringComparison.Ordinal))
@@ -55,14 +69,14 @@ internal sealed partial class MateFolder(ISindriHome home) : IMateStartReport
     // the owner's real HOME (login, MCP OAuth tokens such as Linear, skills, git/gh config).
     private static void StageAntigravityPlugin(string folder, int forwarderPort)
     {
-        var agentsDir = Path.Combine(folder, ".agents");
-        var pluginsDir = Path.Combine(agentsDir, "plugins");
-        var pluginDir = Path.Combine(pluginsDir, AntigravityPluginName);
+        var agentsDir = System.IO.Path.Combine(folder, ".agents");
+        var pluginsDir = System.IO.Path.Combine(agentsDir, "plugins");
+        var pluginDir = System.IO.Path.Combine(pluginsDir, AntigravityPluginName);
         OwnerOnly.EnsureDirectory(agentsDir);
         OwnerOnly.EnsureDirectory(pluginsDir);
         OwnerOnly.EnsureDirectory(pluginDir);
-        OwnerOnly.WriteAtomically(Path.Combine(pluginDir, "plugin.json"), Encoding.UTF8.GetBytes("{\n  \"name\": \"" + AntigravityPluginName + "\"\n}\n"));
-        OwnerOnly.WriteAtomically(Path.Combine(pluginDir, "mcp_config.json"), Encoding.UTF8.GetBytes(Config(forwarderPort, includeType: false)));
+        OwnerOnly.WriteAtomically(System.IO.Path.Combine(pluginDir, "plugin.json"), Encoding.UTF8.GetBytes("{\n  \"name\": \"" + AntigravityPluginName + "\"\n}\n"));
+        OwnerOnly.WriteAtomically(System.IO.Path.Combine(pluginDir, "mcp_config.json"), Encoding.UTF8.GetBytes(Config(forwarderPort, includeType: false)));
     }
 
     // the one server the Mate may use: the forwarder's URL, with no header and no secret

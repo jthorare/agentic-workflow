@@ -38,7 +38,15 @@ internal static class TurnHookCommands
     internal static string Started => Run(MakeDirectory + "touch " + Prefix + LaunchFiles.StartedSuffix + "\" 2>/dev/null");
 
     /// <summary>Touches the file at a full path, for a session that has no launch variables. It never fails the hook.</summary>
-    internal static string Touch(string path) => "touch '" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "' 2>/dev/null; exit 0";
+    internal static string Touch(string path) => "touch " + Quoted(path) + " 2>/dev/null; exit 0";
+
+    /// <summary>Touches the file at a full path when the failed turn's hook input names a usage or billing limit. It never fails the hook.</summary>
+    internal static string TouchAtLimit(string path) => "if grep -E '" + LimitError + "' >/dev/null 2>&1; then touch " + Quoted(path) + " 2>/dev/null; fi; exit 0";
+
+    /// <summary>Removes the file at a full path. It never fails the hook.</summary>
+    internal static string Remove(string path) => "rm -f " + Quoted(path) + " 2>/dev/null; exit 0";
+
+    private static string Quoted(string path) => "'" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
     /// <summary>A resumed session is ready and waits at its prompt, which is the end of a turn for whoever waits to type. It runs no background work yet.</summary>
     internal static string Resumed => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Background + " " + Since);

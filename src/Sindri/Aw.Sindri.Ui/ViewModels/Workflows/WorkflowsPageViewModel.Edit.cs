@@ -15,7 +15,7 @@ internal sealed partial class WorkflowsPageViewModel
     public bool IsEditing { get; private set { Set(ref field, value); OnChanged(nameof(ShowsEdit)); } }
 
     /// <summary>True while the step settings sheet is open. It locks the edit bar, so the sheet's typed text is never reloaded under the person.</summary>
-    public bool IsSettingsOpen { get; private set { Set(ref field, value); OnChanged(nameof(StepSummaryText)); OnChanged(nameof(HasStepSummary)); OnChanged(nameof(CanOpenSettings)); OnChanged(nameof(ShowsStepRow)); } }
+    public bool IsSettingsOpen { get; private set { Set(ref field, value); OnChanged(nameof(StepSummaryText)); OnChanged(nameof(HasStepSummary)); OnChanged(nameof(CanOpenSettings)); OnChanged(nameof(ShowsStepRow)); SyncStepAgent(); } }
 
     /// <summary>True when Step settings is offered: a step is selected, the sheet is shut and the workflow can be edited.</summary>
     public bool CanOpenSettings => !IsSettingsOpen && CanEdit && Runs.Graph?.SelectedId is not null;
@@ -228,20 +228,23 @@ internal sealed partial class WorkflowsPageViewModel
         else if (string.Equals(e.PropertyName, nameof(OpsEditor.Slug), StringComparison.Ordinal))
         {
             OnChanged(nameof(CanSave));
+            SyncStepAgent();
         }
         else if (string.Equals(e.PropertyName, nameof(OpsEditor.IsSending), StringComparison.Ordinal))
         {
             OnChanged(nameof(SaveText));
             OnChanged(nameof(CanSave));
+            SyncStepAgent();
             if (!Editor.IsSending && _leaveWhenSaved)
             {
                 _leaveWhenSaved = false;   // Done was pressed during the save: its result decides
                 LeaveIfSaved();
             }
         }
-        else if (string.Equals(e.PropertyName, nameof(OpsEditor.NeedsReload), StringComparison.Ordinal))
+        else if (string.Equals(e.PropertyName, nameof(OpsEditor.NeedsReload), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(OpsEditor.ReloadPromptText), StringComparison.Ordinal))
         {
             OnChanged(nameof(CanSave));
+            SyncStepAgent();
         }
     }
 
@@ -249,9 +252,10 @@ internal sealed partial class WorkflowsPageViewModel
     {
         OnChanged(nameof(HasNoFields));
         OnChanged(nameof(CanSave));
+        SyncStepAgent();
         foreach (var field in e.NewItems?.OfType<ConfigFieldViewModel>() ?? [])
         {
-            field.PropertyChanged += (_, _) => OnChanged(nameof(CanSave));   // a new step's Save turns on as its required fields are filled
+            field.PropertyChanged += (_, args) => OnWatchedFieldChanged(field, args.PropertyName);
         }
     }
 }

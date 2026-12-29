@@ -18,7 +18,7 @@ public sealed partial class MateKeeperTests
         var held = new HeldLease();
         var clock = new SteppedClock(new FakeTimeProvider());
         await using var services = new ServiceCollection().AddSingleton(Keeper()).BuildServiceProvider();
-        using var service = new MateHost(services.GetRequiredService<IServiceScopeFactory>(), held, _snapshot, clock, NullLogger<MateHost>.Instance);
+        using var service = new MateHost(services.GetRequiredService<IServiceScopeFactory>(), held, _snapshot, _starts, clock, NullLogger<MateHost>.Instance);
 
         await service.StartAsync(Token);
         try
@@ -31,8 +31,12 @@ public sealed partial class MateKeeperTests
             await clock.Armed();
             Assert.Contains(Seen, Assert.Single(_host.Started).Argv, StringComparer.Ordinal);
 
-            await clock.Step(TimeSpan.FromSeconds(30));
-            await clock.Armed();
+            for (var waited = 0; waited < 30; waited += 3)   // the host counts the 30 s in steps of 3
+            {
+                await clock.Step(TimeSpan.FromSeconds(3));
+                await clock.Armed();
+            }
+
             _ = Assert.Single(_host.Started);
         }
         finally

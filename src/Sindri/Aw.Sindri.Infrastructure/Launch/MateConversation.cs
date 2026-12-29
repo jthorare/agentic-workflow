@@ -28,12 +28,13 @@ internal sealed record MateConversation(SessionId? Id, IReadOnlyList<string> Arg
             return Fresh(agent, note: null);
         }
 
-        if (last.Agent is { } was && !string.Equals(was.Value, agent.Id.Value, StringComparison.Ordinal))
+        var known = last.ConversationWith(agent.Id);   // the one it had when it was the Mate before another agent, too (issue 5696)
+        if (known is null && last.Agent is { } was && was != agent.Id)
         {
             return Fresh(agent, $"This is a new conversation: the last one ran on {was.Value}, and the Mate now starts on {agent.Id.Value}.");
         }
 
-        if (last.Conversation is not { } id)
+        if (known is not { } id)
         {
             return Fresh(agent, "This is a new conversation: Sindri did not know the id of the last one, so it could not be resumed.");
         }
