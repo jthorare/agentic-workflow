@@ -137,6 +137,32 @@ public sealed class SpokenStartAndChatTests
         return Task.CompletedTask;
     });
 
+    // why: a repo that came or went must not make the other buttons anew, or VoiceOver loses its place in the open list
+    [Fact]
+    public Task A_read_that_adds_and_drops_a_repo_keeps_the_other_buttons_of_the_open_list() => OnUi(() =>
+    {
+        var read = Repos("api", "web", "ops");
+        var form = Form(() => Task.FromResult(read));
+        var window = Show(new StartView { DataContext = form });
+        Button[] Choices() => [.. window.GetVisualDescendants().OfType<Button>().Where(static b => b.DataContext is StartChoice && b.IsEffectivelyVisible)];
+        form.Repos[2].Open.Execute(parameter: null);
+        form.Rows[0].Toggle.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+        var before = Choices().ToDictionary(Name, StringComparer.Ordinal);
+
+        read = Repos("web", "lab", "ops");
+        form.Reload.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+
+        var after = Choices();
+        Assert.True(form.Rows[0].IsOpen);
+        Assert.Equal(["web", "lab", "ops, selected"], after.Select(Name), StringComparer.Ordinal);
+        Assert.Same(before["web"], after[0]);
+        Assert.Same(before["ops, selected"], after[2]);
+        window.Close();
+        return Task.CompletedTask;
+    });
+
     [Theory]
     [InlineData(true, 1, "Codex isn't signed in on the computer.")]
     [InlineData(false, 2, StartWords.NotOnboarded)]
@@ -252,6 +278,12 @@ public sealed class SpokenStartAndChatTests
         window.Close();
         return Task.CompletedTask;
     });
+
+    private static Result<AgentLastStartView> Repos(params string[] names) => new AgentLastStartView(
+        "api",
+        "codex",
+        [.. names.Select(static n => new StartRepoView(n, Onboarded: true))],
+        [new("codex", "Codex", Installed: true, SignedIn: true)]);
 
     private static Result<AgentLastStartView> Unreachable() => new Error("SND-UI-002", ErrorKind.Unavailable, "no answer");
 
