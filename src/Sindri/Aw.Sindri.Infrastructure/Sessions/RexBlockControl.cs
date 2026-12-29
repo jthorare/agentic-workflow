@@ -13,7 +13,7 @@ internal sealed class RexBlockControl(RexControl control, string session, string
     private const int Tail = 512 * 1024;   // of a longer one only the newest part is read: Rex keeps up to 64 MiB
     private const int Longest = 4 * 1024 * 1024;   // read at most, for a view that stays scrolled back while the program prints on
     private readonly RexControl _control = control;
-    private long _from;
+    private long? _from;   // where the last capture's read started
 
     /// <summary>False once the connection ended.</summary>
     internal bool Open => _control.IsOpen;
@@ -39,17 +39,20 @@ internal sealed class RexBlockControl(RexControl control, string session, string
         var screen = RexScreen.Read(content);
         if (RexControlJson.Number(reply.Payload, "id") is not { } id)
         {
+            _from = 0;
             return screen;
         }
 
         // why: rows are counted from where the read starts, so it starts at the same place until that gets too far back
         var total = RexControlJson.Number(reply.Payload, "total") ?? 0;
-        if (_from == 0 || _from > total || total - _from > (scrolled ? Longest : 2 * Tail))
+        var from = _from is { } last && last <= total && total - last <= (scrolled ? Longest : 2 * Tail) ? last : Math.Max(0, total - Tail);
+        _from = from;
+        if (await Rest(id, from, cancellationToken).ConfigureAwait(false) is not { } rest)
         {
-            _from = await Start(id, Math.Max(0, total - Tail), cancellationToken).ConfigureAwait(false);
+            return null;
         }
 
-        return await Rest(id, _from, cancellationToken).ConfigureAwait(false) is { } rest ? screen with { Text = rest, From = _from } : null;
+        return from == 0 ? RexScreen.Read(rest) : screen with { Text = rest, From = from };
     }
 
     /// <summary>Types text as it is.</summary>
@@ -96,7 +99,7 @@ internal sealed class RexBlockControl(RexControl control, string session, string
     private async Task<string?> Rest(long id, long from, CancellationToken cancellationToken)
     {
         var text = new StringBuilder();
-        for (var (at, end) = (from, false); !end;)
+        for (var (at, end) = (await Start(id, from, cancellationToken).ConfigureAwait(false), false); !end;)
         {
             var part = await Read(id, at, 960 * 1024, cancellationToken).ConfigureAwait(false);
             if (RexControlJson.Text(part, "data") is not { } data || text.Length > Longest)

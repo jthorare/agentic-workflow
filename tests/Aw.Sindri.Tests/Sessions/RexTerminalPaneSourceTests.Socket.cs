@@ -126,6 +126,26 @@ public sealed partial class RexTerminalPaneSourceTests
     }
 
     [Fact]
+    public async Task A_view_scrolled_to_the_top_keeps_its_lines_while_the_history_grows_long()
+    {
+        await using var rex = await Server();
+        rex.Screen = "\u001b[?2004h" + Long(100);   // 100 kB
+        await using var pane = (await Rex().Open(Ref(), new HostSize(100, 10), Token)).Value;
+        using var limit = Limit();
+        await using var frames = pane.Frames(limit.Token).GetAsyncEnumerator(limit.Token);
+        _ = await Until(frames, static f => f.Seq == 1);
+        Assert.True((await pane.Scroll(90, Token)).IsSuccess);
+        var top = (await Until(frames, static f => f.Back == 90)).Rows;
+
+        foreach (var rows in (int[])[700, 1_500])   // 0.7 MB, then 1.5 MB: past what is read of a live view
+        {
+            rex.Screen = "\u001b[?2004h" + Long(rows);
+
+            Assert.Equal(top, (await Until(frames, f => f.Hist == rows - 10)).Rows, StringComparer.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task A_long_history_of_wide_characters_is_read_whole_across_its_parts()
     {
         await using var rex = await Server();
@@ -167,6 +187,9 @@ public sealed partial class RexTerminalPaneSourceTests
 
         Assert.Equal(["claude> ready", "line two"], (await First(pane)).Rows);
     }
+
+    private static string Long(int rows) =>
+        string.Concat(Enumerable.Range(1, rows).Select(static i => i.ToString(CultureInfo.InvariantCulture) + new string('x', 1_000) + "\n"));
 
     private static string Wide(int row) => row.ToString(CultureInfo.InvariantCulture) + " ééééééééééééééééééééééééééééééééé€€€€€€€€€€€€€€€€€€€€€€€";
 
