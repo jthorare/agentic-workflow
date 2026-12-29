@@ -48,7 +48,7 @@
       <!-- Under the sentence when the two do not fit a line, and both stop growing as the banner's do: the list is over them. -->
       <l:BesideOrUnder Spacing="8">
         <TextBlock Classes="phone-text once" FontSize="{DynamicResource Phone.Size.Notice}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
-        <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" VerticalAlignment="Center" Content="Try again" Command="{Binding Reload}" />
+        <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" VerticalAlignment="Center" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding Problem}" />
       </l:BesideOrUnder>
     </Border>
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">

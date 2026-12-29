@@ -70,14 +70,14 @@ public sealed class PhoneWallAsksTests
         Assert.Equal(Sizes(quiet), Sizes(asking), StringComparer.Ordinal);
     });
 
-    // why: what the terminal says about itself, and its "Retry", stand at its top
+    // why: what the terminal says about itself, and its "Try again", stand at its top
     [Theory]
     [InlineData(381, 1, null, null)]
     [InlineData(866, Largest, null, null)]
     [InlineData(381, 1, """{"t":"ready","readOnly":true}""", "View only. Type into this one on the computer.")]
     [InlineData(381, Largest, """{"t":"ready","readOnly":true}""", "View only. Type into this one on the computer.")]
-    [InlineData(381, 1, null, "Retry")]
-    [InlineData(381, Largest, null, "Retry")]
+    [InlineData(381, 1, null, "Try again")]
+    [InlineData(381, Largest, null, "Try again")]
     public Task The_line_never_lies_over_the_terminal(int width, double text, string? says, string? shows) => WallScreen.OnUi(text, async () =>
     {
         using var wall = await WallScreen.Show(40, width);
@@ -90,7 +90,7 @@ public sealed class PhoneWallAsksTests
         }
         else if (shows is not null)
         {
-            wall.Links["a"].Close(4016);   // the session is gone: the words and "Retry" come
+            wall.Links["a"].Close(4016);   // the session is gone: the words and "Try again" come
         }
 
         for (var i = 0; i < 500 && shows is not null && !Says(wall.Window, shows); i++)
