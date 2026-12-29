@@ -72,8 +72,15 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         {
             Set(ref field, value);
             Date();
+            Place();
         }
     }
+
+    /// <summary>Gets <see cref="Problem"/> while no card shows: it stands where the board would.</summary>
+    public string? ProblemOver => ProblemUnder is null ? Problem : null;
+
+    /// <summary>Gets <see cref="Problem"/> while a card or its page shows: it stands under them, so that none moves under a finger.</summary>
+    public string? ProblemUnder => Cards.Count > 0 || Panes.IsGone ? Problem : null;
 
     /// <summary>Gets the line that says from when the board is, after a lost link or a failed read; else null.</summary>
     public string? Old { get; private set => Set(ref field, value); }
@@ -177,6 +184,12 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         }
     }
 
+    private void Place()
+    {
+        OnChanged(nameof(ProblemOver));
+        OnChanged(nameof(ProblemUnder));
+    }
+
     private void Date() => Old = (_stale || Problem is not null) && _readAt is { } at
         ? CardLabels.LastRead(_clock, at)
         : null;
@@ -229,6 +242,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         BackLabel = _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
         Gone = Panes.IsGone ? Gone : GoneNow;
         (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
+        Place();
     }
 
     private List<CardFacts> Listed() => _radar ? Left() : _column is null ? [] : In(_column);

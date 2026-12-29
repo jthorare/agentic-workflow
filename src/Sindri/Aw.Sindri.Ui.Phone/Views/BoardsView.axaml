@@ -25,7 +25,6 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Classes="phone-caption" Text="{Binding SourceText}" TextWrapping="Wrap" IsVisible="{Binding SourceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
@@ -44,13 +43,26 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
     </Style>
     <!-- While a reply is typed at large text, its Send button needs the room that the open phone's pills take. -->
-    <Style Selector="v|PhoneView.cramped Panel#SplitPills">
+    <Style Selector="v|PhoneView.cramped Panel#SplitPills, v|PhoneView.cramped ScrollViewer#Under">
       <Setter Property="IsVisible" Value="False" />
     </Style>
   </UserControl.Styles>
-  <DockPanel>
-  <!-- How old the board is stands under the list and under a card's page: a line that comes or goes above them would move them under a finger. -->
-  <TextBlock DockPanel.Dock="Bottom" Margin="16,8,16,0" Classes="phone-caption" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  <DockPanel x:Name="Page">
+  <!-- What comes and goes by itself stands under the list and under a card's page: a line above them would move them under a finger.
+       While a reply is typed at large text the keyboard leaves no room for it.
+       At the largest text these lines are taller than the page leaves, so they scroll and the list keeps its least. -->
+  <ScrollViewer x:Name="Under" DockPanel.Dock="Bottom" HorizontalScrollBarVisibility="Disabled" MaxHeight="{Binding #Page.Bounds.Height, Converter={x:Static v:BoardsView.PillRoom}}">
+  <StackPanel Margin="16,0,16,0">
+    <Border Classes="phone-card alarm" Margin="0,8,0,0" Padding="{DynamicResource Phone.Card.Inset}" Classes.shown="{Binding ProblemUnder, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-text" Text="{Binding ProblemUnder}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding ProblemUnder}" />
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="phone-caption" Margin="0,8,0,0" Text="{Binding SourceText}" TextWrapping="Wrap" IsVisible="{Binding SourceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="phone-caption" Margin="0,8,0,0" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </StackPanel>
+  </ScrollViewer>
   <!-- The note stands under the list. When it leaves the list no room, it leads the page, which then scrolls. -->
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">
   <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
@@ -67,10 +79,10 @@
     <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
       <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
       <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
-      <Border Classes="phone-card alarm" Padding="{DynamicResource Phone.Card.Inset}" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Classes="phone-card alarm" Padding="{DynamicResource Phone.Card.Inset}" Classes.shown="{Binding ProblemOver, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="phone-text once" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
-          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding Problem}" />
+          <TextBlock Classes="phone-text once" Text="{Binding ProblemOver}" AutomationProperties.LiveSetting="Assertive" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding ProblemOver}" />
         </StackPanel>
       </Border>
       <TextBlock Classes="phone-caption" Text="{Binding LoadingLine}" IsVisible="{Binding IsLoading}" />
@@ -86,15 +98,6 @@
     <Button DockPanel.Dock="Top" Classes="phone nav" Margin="8,0,16,0" Content="{Binding BackLabel}" Command="{Binding Panes.Back}" IsVisible="{Binding Panes.IsPage}" />
     <ScrollViewer x:Name="Side">
       <StackPanel Margin="{Binding Panes.IsPage, Converter={x:Static v:BoardsView.Edges}}">
-        <!-- A card's own page covers the list, so it says for itself that a read failed. -->
-        <StackPanel Spacing="8" IsVisible="{Binding Panes.IsPage}">
-          <Border Classes="phone-card alarm" Margin="0,0,0,8" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <StackPanel Spacing="8">
-              <TextBlock Classes="phone-text" Text="{Binding Problem}" />
-              <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding Problem}" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
         <TextBlock Classes="phone-text" Margin="12" Text="{Binding Gone}" TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" AutomationProperties.LiveSetting="Polite" />
         <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" />
       </StackPanel>
