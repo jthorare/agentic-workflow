@@ -28,6 +28,12 @@ internal sealed partial class OpsEditor(ISindriApi api) : ObservableObject
     /// <summary>The nodes of the workflow as read.</summary>
     public IReadOnlyList<EditorNode> Nodes { get; private set => Set(ref field, value); } = [];
 
+    /// <summary>The id of the step the form is open for (a pending new step, else the selected node), or null.</summary>
+    internal string? ActiveNodeId => _pending?.Id ?? _selected;
+
+    /// <summary>The block type of the step the form is open for, or null.</summary>
+    internal string? ActiveBlockType => _pending?.Type ?? Nodes.FirstOrDefault(n => string.Equals(n.Id, _selected, StringComparison.Ordinal))?.Type;
+
     /// <summary>The block types by group, as the picker shows them.</summary>
     public IReadOnlyList<WorkflowBlockGroup> Groups { get; private set => Set(ref field, value); } = [];
 
