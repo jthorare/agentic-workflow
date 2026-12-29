@@ -59,7 +59,7 @@ internal static partial class CommandTable
         ["worktree" or "worktrees", ..] => new WorktreeVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["resources", ..] => new ResourceVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["toolkit" or "toolkits", ..] => new ToolkitVerbs(host.Client, host.Output, new JobFollower(host.Client, host.Output, host.Services.GetRequiredService<TimeProvider>()), (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct, again),
-        ["workshop", ..] => new WorkshopVerbs(host.Client, host.Output, Directory.GetCurrentDirectory(), new KeyboardPrompt(Console.In, Console.Error, Interactive()), start.EnsureRunning).Run(args, ct),
+        ["workshop", ..] => new WorkshopVerbs(host.Client, host.Output, Directory.GetCurrentDirectory(), new KeyboardPrompt(Console.In, Console.Error, KeyboardPrompt.AtTerminal(Console.IsInputRedirected, Console.IsOutputRedirected, Console.IsErrorRedirected)), start.EnsureRunning).Run(args, ct),
         ["mate", .. var mate] => new MateVerbs(host.Client, host.Output, start.EnsureRunning).Run(mate, ct),
         ["instructions", .. var said] => new InstructionsVerbs(host.Client, host.Output, Console.In, (launch, c) => start.EnsureRunning(launch, c)).Run(said, ct),
         ["digest", ..] => new DigestVerb(host.Client, host.Output, c => start.EnsureRunning(launch: false, c)).Run(args, ct),

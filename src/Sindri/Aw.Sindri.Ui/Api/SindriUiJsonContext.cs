@@ -96,6 +96,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.MateMessagesView))]   // the chat with the Mate (issue 5668)
 [JsonSerializable(typeof(Boards.MateMessageBody))]
 [JsonSerializable(typeof(Boards.MateMessageResult))]
+[JsonSerializable(typeof(Sessions.SessionMessagesView))]   // the chat with any session (issue 7040)
 [JsonSerializable(typeof(Boards.CreateBoardBody))]
 [JsonSerializable(typeof(Boards.BoardCreatedResult))]
 [JsonSerializable(typeof(Boards.SyncBoardLinearResult))]
@@ -124,6 +125,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Worktrees.SweepWorktreesBody))]
 [JsonSerializable(typeof(Worktrees.SweepWorktreesResult))]
 [JsonSerializable(typeof(Worktrees.RemovedWorktree))]
+[JsonSerializable(typeof(Sessions.RemovedSessionWorktree))]
 [JsonSerializable(typeof(HomeView))]
 [JsonSerializable(typeof(UsageLimitsView))]
 [JsonSerializable(typeof(HomeRowOne))]

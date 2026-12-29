@@ -10,6 +10,8 @@ Aw.Sindri.Ui.Phone.Platform.IAppLock.IsAvailable.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IAppLock.Name.get -> string!
 Aw.Sindri.Ui.Phone.Platform.IAppLock.Unlock(Aw.Sindri.Ui.Phone.Platform.UnlockMethod method, string! reason, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore
+Aw.Sindri.Ui.Phone.Platform.IPhoneStore.ChatFolder.get -> string?
+Aw.Sindri.Ui.Phone.Platform.IPhoneStore.ForgetChats(string! computer) -> void
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Load() -> Aw.Sindri.Ui.Phone.Platform.PhoneData!
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Save(Aw.Sindri.Ui.Phone.Platform.PhoneData! data) -> void
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem
@@ -42,8 +44,9 @@ Aw.Sindri.Ui.Phone.Platform.PhoneData.LockOn.get -> bool
 Aw.Sindri.Ui.Phone.Platform.PhoneData.LockOn.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhoneData.PhoneData(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Ui.Phone.Platform.SavedComputer!>! Computers, bool LockOn, System.TimeSpan LockAfter) -> void
 Aw.Sindri.Ui.Phone.Platform.NetworkShape
-Aw.Sindri.Ui.Phone.Platform.NetworkShape.Changed(bool usable, System.Collections.Generic.IReadOnlyList<string!>! interfaces) -> bool
+Aw.Sindri.Ui.Phone.Platform.NetworkShape.Changed(bool usable, System.Collections.Generic.IReadOnlyList<string!>! interfaces, System.Collections.Generic.IReadOnlyList<System.Net.IPAddress!>? addresses, System.Collections.Generic.IReadOnlyList<string!>! gateways) -> bool
 Aw.Sindri.Ui.Phone.Platform.NetworkShape.HasNetwork.get -> bool
+static Aw.Sindri.Ui.Phone.Platform.NetworkShape.InUse(System.Collections.Generic.IReadOnlyList<string!>! interfaces) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Ui.Phone.Platform.NetworkShape.NetworkShape() -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.PhonePorts!

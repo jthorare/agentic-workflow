@@ -172,9 +172,12 @@ tests/Aw.<Name>.Tests/ProcessEnvironment.cs     # the xUnit collection (parallel
 tests/Aw.<Name>.Tests/HttpJsonProfileTests.cs   # the http JSON options equal the AwJson profile (Lane=unit)
 ```
 
-`LoopbackBinding.Build(args, environment, clock)` refuses any command-line argument (`ArgumentException`), builds the
-host with `WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [] })`, clears every configuration source
-(`ASPNETCORE_*`/`DOTNET_*` environment variables reach the host's configuration otherwise, even with `Args = []`) and adds
+`LoopbackBinding.Build(args, environment, clock)` refuses any command-line argument (`ArgumentException`) and builds the
+host with its own `CreateBuilder()`. That is the package's one call of `WebApplication.CreateSlimBuilder`, which
+`BannedSymbols.All.txt` refuses everywhere else (`RS0030`). Its options set the build folder as the content root, pin the
+environment to Production and turn the reload of `appsettings.json` off. Without them the builder watches every folder
+under the working directory. `CreateBuilder()` then clears every configuration source
+(`ASPNETCORE_*`/`DOTNET_*` environment variables reach the host's configuration otherwise) and adds
 an empty in-memory one (the host writes its own settings), clears ASP.NET's logging providers (so Kernel telemetry,
 started in `Compose`, is the only logger and ASP.NET's own log lines are scrubbed JSON too), pins `PreferHostingUrls` off, and listens with
 `Listen(IPAddress.Loopback, port)` only. The port is `AW_<NAME>_PORT` from the environment `Composition` gets, `0` (a free

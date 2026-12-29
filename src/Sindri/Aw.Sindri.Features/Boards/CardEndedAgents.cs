@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The cards whose agent ended and can be resumed, each with why a Resume would be refused, so the board says it before a card is opened. It asks most of the questions of the card's seat (<see cref="CardSeats"/>)
 /// about what the board read already holds, so it can differ from the seat; an ended card costs a few file checks. When in doubt a card is left out.
 /// </summary>
-internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, SilentLaunches silent, ICardWakes wakes)
+internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, SilentLaunches silent, ICardWakes wakes, CardWakeTurns? turns = null)
 {
     public async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardSeatRefusal?>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
     {
@@ -56,7 +56,7 @@ internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, S
             return FrozenDictionary<BoardCardId, CardSeatRefusal?>.Empty;
         }
 
-        return ended.ToDictionary(static card => card, card => CardWakeSentences.Held(card, [.. uncertain.Value.Where(w => w.Card == card)]));
+        return ended.ToDictionary(static card => card, card => CardWakeSentences.Held(card, [.. uncertain.Value.Where(w => w.Card == card)], turns));
     }
 
     // the ended launch whose conversation the card's seat would offer to resume, or null

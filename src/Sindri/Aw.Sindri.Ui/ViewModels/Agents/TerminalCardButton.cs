@@ -15,7 +15,7 @@ internal enum TerminalCardButton
     /// <summary>Copy resume command.</summary>
     CopyResume,
 
-    /// <summary>Ended one-off with a worktree.</summary>
+    /// <summary>Ended, with a worktree of its own.</summary>
     RemoveWorktree,
 
     /// <summary>Ended one-off.</summary>
