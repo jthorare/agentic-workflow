@@ -3,6 +3,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <content>What a tap on a board, a column or a place to move to does.</content>
 internal sealed partial class BoardsViewModel
 {
+    /// <summary>Gets the line that says a move is on its way to the computer, or null.</summary>
+    public string? MovingLine { get; }
+
     // why: a tapped board is marked before it is read; one that can't be read gives the mark back to the board on the screen
     private void Failed(string why)
     {
