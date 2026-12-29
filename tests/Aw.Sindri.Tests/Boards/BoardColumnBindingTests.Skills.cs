@@ -315,7 +315,7 @@ public sealed partial class BoardColumnBindingTests
         internal async Task<Result<ListColumnSkillsResponse>> ListSkills(BoardId board, IAgentSkills? skills = null, ITextScrubber? scrubber = null, bool signedIn = true)
         {
             var slice = Harness.Boards.Slice;
-            var check = new ColumnSkillCheck(Bindings, new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen), new OnlyPrChampion());
+            var check = new ColumnSkillCheck(Bindings, new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen), new OnlyPrChampion(), new PassThroughScrubber());
             using var human = signedIn ? Harness.Boards.Human() : null;
             return await new ListColumnSkillsService(check, skills ?? new OnlyPrChampion(), scrubber ?? new PassThroughScrubber(), slice.Callers).Handle(new ListColumnSkillsRequest(board.Value), Token);
         }
@@ -325,7 +325,7 @@ public sealed partial class BoardColumnBindingTests
             var slice = Harness.Boards.Slice;
             var repos = new BoardRepos(slice.Profiles, Harness.Boards.Tree, slice.Clock, Harness.Boards.Seen);
             var service = new SaveBoardBindingService(
-                Bindings, Harness.Boards.Views.Progress, slice.Callers, new ColumnSkillCheck(Bindings, repos, new OnlyPrChampion()));
+                Bindings, Harness.Boards.Views.Progress, slice.Callers, new ColumnSkillCheck(Bindings, repos, new OnlyPrChampion(), new PassThroughScrubber()));
             using (Harness.Boards.Human())
             {
                 return await service.Handle(

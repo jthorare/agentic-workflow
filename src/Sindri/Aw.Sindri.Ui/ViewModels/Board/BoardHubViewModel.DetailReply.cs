@@ -233,6 +233,7 @@ internal sealed partial class BoardHubViewModel
         if (!released.IsError)
         {
             _ = _unsureStarts.Remove(card);   // released: the next Start is a new request
+            _ = _unsureSwitches.Remove(card);
         }
 
         await LoadReplies(cancellationToken).ConfigureAwait(true);
