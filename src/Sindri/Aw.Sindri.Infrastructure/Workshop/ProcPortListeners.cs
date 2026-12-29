@@ -26,14 +26,15 @@ internal static class ProcPortListeners
         }
 
         var holders = Directory.EnumerateDirectories("/proc").SelectMany(folder => Holds(folder, sockets)).ToLookup(static h => h.Socket, static h => h.Pid, StringComparer.Ordinal);
-        return Resolve(sockets, holders, () => Sockets(port));
+        return Resolve(sockets, holders, () => Sockets(port), Comm);
     }
 
     // why: a socket that closed between reading /proc/net/tcp and walking /proc/*/fd has no holder left; confirm it is still open before reporting it as another user's program (#7386)
     internal static IReadOnlyList<WorkshopListener> Resolve(
         IReadOnlyDictionary<string, IPAddress> sockets,
         ILookup<string, int> holders,
-        Func<IReadOnlyDictionary<string, IPAddress>> recheck)
+        Func<IReadOnlyDictionary<string, IPAddress>> recheck,
+        Func<int, string?> comm)
     {
         IReadOnlyDictionary<string, IPAddress>? stillOpen = null;
         var found = new List<WorkshopListener>(sockets.Count);
@@ -49,7 +50,7 @@ internal static class ProcPortListeners
                 }
             }
 
-            found.Add(One(pids, address));
+            found.Add(new WorkshopListener(pids, pids.Length == 0 ? null : comm(pids[0]), address));
         }
 
         return found;
@@ -62,8 +63,7 @@ internal static class ProcPortListeners
             .DistinctBy(static r => r[InodeField], StringComparer.Ordinal).ToDictionary(static r => "socket:[" + r[InodeField] + "]", static r => Address(r[AddressField]), StringComparer.Ordinal);
     }
 
-    private static WorkshopListener One(int[] pids, IPAddress address) =>
-        new(pids, pids.Length == 0 ? null : ProcFiles.Stat(string.Create(CultureInfo.InvariantCulture, $"/proc/{pids[0]}/stat"))?.Comm, address);
+    private static string? Comm(int pid) => ProcFiles.Stat(string.Create(CultureInfo.InvariantCulture, $"/proc/{pid}/stat"))?.Comm;
 
     /// <summary>Reads an address as the tables write it: words of 32 bits in the byte order of the computer.</summary>
     /// <param name="field">The address and the port.</param>

@@ -17,7 +17,7 @@ public sealed class WorkshopPortPoolTests
     private const int RangeEnd = WorkshopPortPool.First + WorkshopPortPool.Count;
 
     [Fact]
-    public void IsFree_rejects_a_port_held_on_ipv4_or_ipv6_loopback()
+    public async Task IsFree_rejects_a_port_held_on_ipv4_or_ipv6_loopback()
     {
         var pool = new WorkshopPortPool();
         var port = pool.Take();
@@ -39,12 +39,29 @@ public sealed class WorkshopPortPoolTests
                 Assert.False(WorkshopPortPool.IsFree(port, active: null));
             }
 
-            Assert.True(WorkshopPortPool.IsFree(port, active: null));
+            // why: a parallel test's fork can briefly hold a closed TcpListener fd until exec (#6572)
+            Assert.True(await WaitUntilFree(port));
         }
         finally
         {
             pool.Return([port]);
         }
+    }
+
+    private static async Task<bool> WaitUntilFree(int port)
+    {
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed < TimeSpan.FromSeconds(1))
+        {
+            if (WorkshopPortPool.IsFree(port, active: null))
+            {
+                return true;
+            }
+
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        return WorkshopPortPool.IsFree(port, active: null);
     }
 
     [Fact]
@@ -68,7 +85,7 @@ public sealed class WorkshopPortPoolTests
     }
 
     [Fact]
-    public void Two_pools_in_the_same_process_do_not_hand_out_the_same_port_until_returned()
+    public void Two_pools_in_the_same_process_do_not_hand_out_the_same_port()
     {
         var first = new WorkshopPortPool();
         var second = new WorkshopPortPool();

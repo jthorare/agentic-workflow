@@ -82,9 +82,9 @@ internal sealed class WorkshopPortPool
 
     private static bool CanBind(IPAddress address, int port, bool allowUnavailable = false)
     {
-        using var probe = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
         try
         {
+            using var probe = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
             probe.Bind(new IPEndPoint(address, port));
             return true;
         }
