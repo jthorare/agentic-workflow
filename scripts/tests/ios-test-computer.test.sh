@@ -295,6 +295,21 @@ ok "StopFailure runs in place of Stop" "Stop UserPromptSubmit StopFailure " "$(l
 ok "and marks the launch" "limit" "$(cat "$TMP/c/s/launches/failed" 2> /dev/null)"
 ok "no stop is reported for that turn" "SessionStart UserPromptSubmit Stop UserPromptSubmit " "$(events_of)"
 
+echo "The_start_hook_of_a_launch_runs_and_the_resume_one_only_on_a_resume"
+# A session a person opens fresh gets this hook only, and Sindri types nothing to it before the hook ran.
+START="$TMP/c/s/launches/l2.start.json"
+python3 - "$START" <<'PY'
+import json, sys
+of = lambda e: {"hooks": [{"type": "command", "command": 'echo ' + e + ' >> "$AW_SINDRI_HOME/launches/events"'}]}
+json.dump({"hooks": {"SessionStart": [dict(of("Resumed"), matcher="resume"), of("Started")], "Stop": [of("Stop")]}}, open(sys.argv[1], "w"))
+PY
+rm -f "$TMP/c/s/launches/events"
+talk "$TMP/again" --settings "$START" --session-id start-one > /dev/null; ok "a fresh session answers" 0 $?
+ok "it reports its start, then its stops" "Started Stop Stop " "$(lines_of "$TMP/c/s/launches/events")"
+rm -f "$TMP/c/s/launches/events"
+talk "$TMP/again" --settings "$START" --resume start-one > /dev/null; ok "a resumed one answers" 0 $?
+ok "and runs the resume hook too" "Resumed Started Stop Stop " "$(lines_of "$TMP/c/s/launches/events")"
+
 echo "Other_lines_and_other_files_change_nothing"
 rm -f "$TMP/hook/payloads" "$TMP/hook/slept" "$TMP/c/s/launches/events"
 printf 'busy bees\nbusy 0\nthe limit is near\n' > "$TMP/plain"
