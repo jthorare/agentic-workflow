@@ -71,8 +71,10 @@ Open. Try this:
  7. Leave the app, come back: it says it is connecting and never shows old data as live.
  8. Quit Sindri on the computer: the phone gives the reason and a "Try again".
  9. Open and close the phone in Device Hub with the app running: the layout follows and nothing is lost.
-10. Boards: tap a board, a column and a card. "Move to" moves the card.
-11. Start an agent: Wall, then +. Choose a repo and an agent, type the task, tap Start.
+Steps 10 to 13 need a real computer, not --screen.
+10. Start Sindri again and connect. Boards: tap a board, a column and a card. "Move to" moves the card.
+11. Start an agent in a test repo: Wall, then +. Choose a repo and an agent, type the task, tap Start.
+    It starts a real agent without permission prompts.
 12. Chat: Wall, then the speech bubble of a Claude or Codex session. Type in "Message the agent", tap Send.
 13. Notifications: tap the computer's name, then Notifications. Turn a switch on. A build without
     Apple's permission says that it got no address.
